@@ -116,6 +116,7 @@
 #include <QTimeZone>
 #include <QDesktopServices>
 #include "swaplaunchpolicy.h"
+#include "portmappolicy.h"
 #include <QSettings>
 #include <QShortcut>
 #include <QKeyEvent>
@@ -659,7 +660,7 @@ QString localStratumEndpoint() {
 
 constexpr int kDineroMainnetP2PPort = 20999;
 QString p2pPortMapAllowedKey() {
-  return QStringLiteral("network/p2p_portmap_user_enabled_v2");
+  return PortMapPolicy::key();
 }
 
 // ─────── SV2 pool miner (dinero-sv2-miner) ───────
@@ -2562,13 +2563,12 @@ void MainWindow::setupUI() {
     "QMenuBar::item:selected { background: #2d323b; color: #eef2f6; } "
     "QMenuBar::item:pressed { background: #353b45; }"
   );
-  // Router access is an explicit choice. Outbound syncing works without it;
-  // router discovery can block shutdown on networks with unresponsive IGDs.
-  // The setting takes effect on the next daemon restart.
+  // On unless the user turned it off (PortMapPolicy). Takes effect on the
+  // next daemon restart.
   auto *networkMenu = menuBar->addMenu(tr("&Network"));
   auto *portmapAction = networkMenu->addAction(tr("Enable router port mapping (UPnP/NAT-PMP)"));
   portmapAction->setCheckable(true);
-  portmapAction->setChecked(QSettings().value(p2pPortMapAllowedKey(), false).toBool());
+  portmapAction->setChecked(PortMapPolicy::enabled(QSettings()));
   connect(portmapAction, &QAction::toggled, this, [this](bool enabled) {
     QSettings().setValue(p2pPortMapAllowedKey(), enabled);
     QMessageBox::information(this, tr("Router port mapping"),
@@ -15242,7 +15242,7 @@ void MainWindow::maybeAutoStartDaemon() {
 }
 
 bool MainWindow::isP2PPortMappingEnabled() {
-  return QSettings().value(p2pPortMapAllowedKey(), false).toBool();
+  return PortMapPolicy::enabled(QSettings());
 }
 
 // Defined in main.cpp: sweep any orphaned dinerod/dinero-seeder squatting the

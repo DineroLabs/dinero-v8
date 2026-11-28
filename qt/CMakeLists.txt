@@ -1610,6 +1610,12 @@ if(BUILD_TESTING)
   target_compile_definitions(test_recovery_words_policy PRIVATE QT_NO_KEYWORDS)
   add_test(NAME RecoveryWordsPolicy COMMAND test_recovery_words_policy)
 
+  add_executable(test_port_map_policy tests/test_port_map_policy.cpp)
+  target_include_directories(test_port_map_policy PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_port_map_policy PRIVATE Qt6::Core Qt6::Test)
+  target_compile_definitions(test_port_map_policy PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME PortMapPolicy COMMAND test_port_map_policy)
+
   # Pure request classification; no RPC client, server, socket or node.
   add_executable(test_rpc_retry_policy tests/test_rpc_retry_policy.cpp)
   target_include_directories(test_rpc_retry_policy PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
