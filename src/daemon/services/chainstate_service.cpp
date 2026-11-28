@@ -7999,6 +7999,23 @@ StatusOr<ChainstateService::OrchardPreactivationEnrollment> ChainstateService::e
 
 StatusOr<wallet::OrchardAccount0RecoveryProgress> ChainstateService::recoverOrchardAccount0(
         WalletManager& wallet,uint64_t expected_session,bool restart){
+    // Block delivery can update the account while a pass restores its catalog.
+    // That refusal is retryable by contract, and a pass commits nothing before
+    // it, so recapture and try again, as the other catalog readers do. Only the
+    // first pass may restart: a retry must keep the staging that pass wrote.
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    for(unsigned tries=0;;++tries){
+        try{return recoverOrchardAccount0Once(wallet,expected_session,restart&&tries==0);}
+        catch(const wallet::OrchardAccountDelivery::CatalogChanged&){if(tries==3)return Status::Invalid;}
+        catch(...){return Status::Invalid;}
+    }
+#else
+    return recoverOrchardAccount0Once(wallet,expected_session,restart);
+#endif
+}
+
+StatusOr<wallet::OrchardAccount0RecoveryProgress> ChainstateService::recoverOrchardAccount0Once(
+        WalletManager& wallet,uint64_t expected_session,bool restart){
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     try {
         const auto captured=getRuntimeAccountReplayForWallet(wallet,expected_session);
@@ -8092,6 +8109,7 @@ StatusOr<wallet::OrchardAccount0RecoveryProgress> ChainstateService::recoverOrch
         }
         wallet::OrchardAccountDelivery::CommitRecoveredAccount0(wallet,expected_session,std::move(prepared));
         return result;
+    }catch(const wallet::OrchardAccountDelivery::CatalogChanged&){throw;
     }catch(...){return Status::Invalid;}
 #else
     (void)wallet;(void)expected_session;(void)restart;return Status::Internal;
