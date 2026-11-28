@@ -8,6 +8,7 @@
 #include "daemon/services/stale_tip_recovery.h"  // issue #214: StaleTipState + decision
 #include "daemon/services/anchor_reconnect_policy.h"  // 2026-09-16: connect-only gap fix
 #include "primitives/uint256.h"
+#include "network/bounded_worker.h"
 #include "network/port_mapper.h"
 #include "network/stun_client.h"      // NAT traversal Phase C1 (unique_ptr<StunClient> member)
 #include "network/tor_control.h"
@@ -426,11 +427,9 @@ private:
     // Port-mapping discovery (UPnP SSDP + IGD SOAP, NAT-PMP) is synchronous
     // and can stall for tens of seconds on routers that respond to SSDP but
     // hang on SOAP. Running it on P2PService::Start() froze dinero-qt at
-    // launch. Move the discovery off the init thread; StopPortMapping joins.
-    std::thread port_mapping_worker_;
-    std::atomic<bool> port_mapping_cancel_{false};
-    std::mutex port_mapping_wait_mutex_;
-    std::condition_variable port_mapping_wait_cv_;
+    // launch. Move the discovery off the init thread. StopPortMapping waits a
+    // bounded time; a worker still blocked in a router call is abandoned.
+    network::BoundedWorker port_mapping_worker_;
 
     // NAT traversal Phase C1: STUN client + mirror of last result. Shared
     // so the QuicEndpoint's STUN handler can hold it weakly: a datagram

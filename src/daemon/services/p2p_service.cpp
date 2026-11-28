@@ -1689,15 +1689,6 @@ void P2PService::StartPortMappingIfEnabled() {
         port_mapping_message_ = "discovering (background)";
     }
 
-    // Defensive: if a prior worker is still around (e.g. Start was somehow
-    // re-entered), join it before launching another.
-    if (port_mapping_worker_.joinable()) {
-        port_mapping_cancel_.store(true);
-        port_mapping_wait_cv_.notify_all();
-        port_mapping_worker_.join();
-    }
-    port_mapping_cancel_.store(false);
-
     if (logger_interface_) {
         logger_interface_->info("[P2PService] P2P port mapping discovery dispatched in background (" +
                                 network::PortMappingModeName(mode) + ", timeout " +
@@ -1707,24 +1698,29 @@ void P2PService::StartPortMappingIfEnabled() {
     const int retry_seconds = std::max(
         30, config_->GetInt("p2p.portmap_retry_seconds", 300));
 
-    port_mapping_worker_ = std::thread([this, portmap_config, mode,
-                                        discovery_timeout_seconds,
-                                        retry_seconds]() mutable {
+    // Start() stops any previous worker first, bounded. The worker reaches
+    // this service only inside state->WithOwner(), and does all router I/O
+    // outside it, so StopPortMapping can abandon a worker stuck in a router
+    // call without the worker ever touching this service afterwards.
+    port_mapping_worker_.Start([this, portmap_config, mode,
+                                discovery_timeout_seconds,
+                                retry_seconds](
+                                   const std::shared_ptr<network::BoundedWorker::State>& state) mutable {
         network::PortMappingSession session;
         std::string advertised_host;
         uint16_t advertised_port = 0;
         bool mapped_once = false;
 
-        while (!port_mapping_cancel_.load()) {
+        while (!state->Cancelled()) {
             const auto deadline = std::chrono::steady_clock::now() +
                                   std::chrono::seconds(discovery_timeout_seconds);
-            portmap_config.should_abort = [this, deadline]() {
-                return port_mapping_cancel_.load() ||
+            portmap_config.should_abort = [state, deadline]() {
+                return state->Cancelled() ||
                        std::chrono::steady_clock::now() >= deadline;
             };
 
             const auto result = session.Start(portmap_config);
-            if (port_mapping_cancel_.load()) break;
+            if (state->Cancelled()) break;
 
             const bool timed_out = std::chrono::steady_clock::now() >= deadline;
             if (timed_out) session.Stop();
@@ -1735,88 +1731,91 @@ void P2PService::StartPortMappingIfEnabled() {
                 ParseEndpoint(result.external_address, portmap_config.external_port,
                               &next_host, &next_port);
 
-            {
-                std::lock_guard<std::mutex> lock(port_mapping_status_mutex_);
-                ++port_mapping_attempts_;
-                port_mapping_active_ = result.success && !timed_out;
-                if (port_mapping_active_ && mapped_once) ++port_mapping_renewals_;
-                if (p2p_mgr_) p2p_mgr_->set_port_mapping_active(port_mapping_active_);
-                port_mapping_protocol_ = port_mapping_active_ ? result.protocol : "";
-                port_mapping_external_address_ = port_mapping_active_
-                    ? result.external_address : "";
-                if (timed_out) {
-                    port_mapping_message_ = "discovery timed out after " +
-                        std::to_string(discovery_timeout_seconds) + "s; retry scheduled";
-                } else if (port_mapping_active_) {
-                    port_mapping_message_ = result.message + "; automatic renewal armed";
-                } else {
-                    port_mapping_message_ =
-                        (result.message.empty() ? "unavailable" : result.message) +
-                        "; retry scheduled";
+            // Publish under WithOwner only: no router I/O in here.
+            const bool owner_present = state->WithOwner([&] {
+                {
+                    std::lock_guard<std::mutex> lock(port_mapping_status_mutex_);
+                    ++port_mapping_attempts_;
+                    port_mapping_active_ = result.success && !timed_out;
+                    if (port_mapping_active_ && mapped_once) ++port_mapping_renewals_;
+                    if (p2p_mgr_) p2p_mgr_->set_port_mapping_active(port_mapping_active_);
+                    port_mapping_protocol_ = port_mapping_active_ ? result.protocol : "";
+                    port_mapping_external_address_ = port_mapping_active_
+                        ? result.external_address : "";
+                    if (timed_out) {
+                        port_mapping_message_ = "discovery timed out after " +
+                            std::to_string(discovery_timeout_seconds) + "s; retry scheduled";
+                    } else if (port_mapping_active_) {
+                        port_mapping_message_ = result.message + "; automatic renewal armed";
+                    } else {
+                        port_mapping_message_ =
+                            (result.message.empty() ? "unavailable" : result.message) +
+                            "; retry scheduled";
+                    }
                 }
-            }
 
-            if (!advertised_host.empty() &&
-                (!have_advertise || advertised_host != next_host || advertised_port != next_port) &&
-                p2p_mgr_) {
-                p2p_mgr_->remove_explicit_advertised_address(advertised_host,
-                                                             advertised_port);
-                advertised_host.clear();
-                advertised_port = 0;
-            }
-            if (have_advertise && !timed_out && p2p_mgr_) {
-                p2p_mgr_->add_advertised_address(next_host, next_port, /*learned=*/false,
-                                                 dinero::p2p::CandidateSource::PortMapping);
-                advertised_host = next_host;
-                advertised_port = next_port;
-            }
-
-            if (logger_interface_) {
-                if (result.success && !timed_out) {
-                    logger_interface_->info(
-                        "[P2PService] P2P port mapping " +
-                        std::string(mapped_once ? "renewed" : "established") + " via " +
-                        result.protocol + ": " + result.message);
-                } else {
-                    logger_interface_->warning(
-                        "[P2PService] P2P port mapping unavailable (" +
-                        network::PortMappingModeName(mode) + "): " +
-                        (timed_out ? "discovery timeout" : result.message) +
-                        "; retrying in " + std::to_string(retry_seconds) + "s");
+                if (!advertised_host.empty() &&
+                    (!have_advertise || advertised_host != next_host || advertised_port != next_port) &&
+                    p2p_mgr_) {
+                    p2p_mgr_->remove_explicit_advertised_address(advertised_host,
+                                                                 advertised_port);
+                    advertised_host.clear();
+                    advertised_port = 0;
                 }
-            }
+                if (have_advertise && !timed_out && p2p_mgr_) {
+                    p2p_mgr_->add_advertised_address(next_host, next_port, /*learned=*/false,
+                                                     dinero::p2p::CandidateSource::PortMapping);
+                    advertised_host = next_host;
+                    advertised_port = next_port;
+                }
+
+                if (logger_interface_) {
+                    if (result.success && !timed_out) {
+                        logger_interface_->info(
+                            "[P2PService] P2P port mapping " +
+                            std::string(mapped_once ? "renewed" : "established") + " via " +
+                            result.protocol + ": " + result.message);
+                    } else {
+                        logger_interface_->warning(
+                            "[P2PService] P2P port mapping unavailable (" +
+                            network::PortMappingModeName(mode) + "): " +
+                            (timed_out ? "discovery timeout" : result.message) +
+                            "; retrying in " + std::to_string(retry_seconds) + "s");
+                    }
+                }
+            });
+            if (!owner_present) break;
             mapped_once = mapped_once || (result.success && !timed_out);
 
             const auto delay = network::PortMappingNextActionDelay(
                 result.success && !timed_out,
                 portmap_config.lifetime_seconds,
                 retry_seconds);
-            std::unique_lock<std::mutex> wait_lock(port_mapping_wait_mutex_);
-            port_mapping_wait_cv_.wait_for(wait_lock, delay, [this] {
-                return port_mapping_cancel_.load();
-            });
+            state->WaitCancelled(std::chrono::duration_cast<std::chrono::milliseconds>(delay));
         }
 
         session.Stop();
-        if (!advertised_host.empty() && p2p_mgr_) {
-            p2p_mgr_->remove_explicit_advertised_address(advertised_host,
-                                                         advertised_port);
+        if (!advertised_host.empty()) {
+            state->WithOwner([&] {
+                if (p2p_mgr_) {
+                    p2p_mgr_->remove_explicit_advertised_address(advertised_host,
+                                                                 advertised_port);
+                }
+            });
         }
     });
 }
 
 void P2PService::StopPortMapping() {
-    // Signal cancel first so a worker that's mid-discovery exits without
-    // publishing or holding a stale router mapping. Then join: the worker
-    // is bounded by the underlying miniupnpc / libnatpmp call timing out
-    // (a few seconds in the worst case). We intentionally block shutdown
-    // here rather than detach so the captured `this` stays valid.
-    port_mapping_cancel_.store(true);
-    port_mapping_wait_cv_.notify_all();
-    if (port_mapping_worker_.joinable()) {
-        port_mapping_worker_.join();
+    // Cancel, then wait a bounded time. miniupnpc and libnatpmp calls cannot
+    // be interrupted, and a router that never answers must not hold up
+    // shutdown past the watchdog. A worker still blocked is abandoned: it
+    // can no longer reach this service, and its mapping lease expires.
+    if (port_mapping_worker_.Stop() == network::BoundedWorker::StopResult::Abandoned &&
+        logger_interface_) {
+        logger_interface_->warning(
+            "[P2PService] Port mapping worker still waiting on the router; leaving it behind");
     }
-    port_mapping_cancel_.store(false);
 
     {
         std::lock_guard<std::mutex> lock(port_mapping_status_mutex_);
