@@ -623,6 +623,8 @@ set_tests_properties(PeerGovernor PortMappingPolicy PROPERTIES
   LABELS "network;p2p;dynamic-p2p;smoke"
   TIMEOUT 10
 )
+# The NAT-PMP silent-gateway case waits 4 s on purpose; slow runners need room.
+set_tests_properties(PortMappingPolicy PROPERTIES TIMEOUT 30)
 
 add_executable(test_clock_source
   tests/network/test_clock_source.cpp

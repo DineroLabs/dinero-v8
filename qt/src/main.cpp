@@ -67,6 +67,7 @@
 #include "i18n.h"
 
 #include "swaplaunchpolicy.h"
+#include "portmappolicy.h"
 #include "minercontroller.h"
 #include <solo_miner/build_identity.h>
 
@@ -84,12 +85,8 @@ namespace {
 
 constexpr int kDineroMainnetP2PPort = 20999;
 
-QString p2pPortMapAllowedKey() {
-    return QStringLiteral("network/p2p_portmap_user_enabled_v2");
-}
-
 bool p2pPortMappingAllowed() {
-    return QSettings().value(p2pPortMapAllowedKey(), false).toBool();
+    return PortMapPolicy::enabled(QSettings());
 }
 
 QString bundledTorPath() {

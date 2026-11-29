@@ -45,13 +45,13 @@ jobs:
       - name: Build page and language tests
         run: |
           cmake --build build-qt-pages --parallel 4 --target \
-            test_orchard_tab test_wallet_layout test_wallet_navigation test_i18n
+            test_orchard_tab test_wallet_layout test_wallet_navigation test_i18n test_port_map_policy
       - name: Run them
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
           ctest --test-dir build-qt-pages --output-on-failure --no-tests=error \
-            -R '^(OrchardTab|WalletLayout|WalletNavigation|QtI18nChain|QtSeedPhraseNeverTranslated|QtUniversalTermsUntranslated)$' | tee qt-wallet-pages.txt
-          # All six must have run: a renamed or dropped test is a failure,
+            -R '^(OrchardTab|WalletLayout|WalletNavigation|QtI18nChain|QtSeedPhraseNeverTranslated|QtUniversalTermsUntranslated|PortMapPolicy)$' | tee qt-wallet-pages.txt
+          # All seven must have run: a renamed or dropped test is a failure,
           # not a quiet pass.
-          grep -Eq '100% tests passed, 0 tests failed out of 6$' qt-wallet-pages.txt
+          grep -Eq '100% tests passed, 0 tests failed out of 7$' qt-wallet-pages.txt

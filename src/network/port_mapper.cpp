@@ -1,6 +1,7 @@
 #include "network/port_mapper.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cctype>
 #include <cstring>
 #include <sstream>
@@ -26,6 +27,10 @@
 namespace dinero::network {
 namespace {
 
+// How long Stop() may spend asking the router to remove a NAT-PMP mapping.
+// If the router does not answer, the lease expires on its own.
+[[maybe_unused]] constexpr std::chrono::seconds kStopRouterBudget{2};
+
 std::string LowerAscii(std::string value) {
     std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) {
         return static_cast<char>(std::tolower(c));
@@ -46,6 +51,8 @@ std::string InAddrToString(const in_addr& addr) {
     return std::string(buffer);
 }
 
+constexpr long kNatPmpWaitSliceUsec = 100000;
+
 int ReadNatPmpResponse(natpmp_t* natpmp,
                        natpmpresp_t* response,
                        const std::function<bool()>& should_abort) {
@@ -61,6 +68,16 @@ int ReadNatPmpResponse(natpmp_t* natpmp,
 
         timeval timeout;
         getnatpmprequesttimeout(natpmp, &timeout);
+        // libnatpmp's retry wait doubles up to 64 s. Wait in short slices so
+        // should_abort is seen promptly; readnatpmpresponseorretry resends
+        // only once its own retry time has passed, so polling early is safe.
+        if (timeout.tv_sec < 0) {
+            timeout.tv_sec = 0;
+            timeout.tv_usec = 0;
+        } else if (timeout.tv_sec > 0 || timeout.tv_usec > kNatPmpWaitSliceUsec) {
+            timeout.tv_sec = 0;
+            timeout.tv_usec = kNatPmpWaitSliceUsec;
+        }
         select(natpmp->s + 1, &fds, nullptr, nullptr, &timeout);
 
         rc = readnatpmpresponseorretry(natpmp, response);
@@ -175,6 +192,7 @@ PortMappingResult PortMappingSession::Start(const PortMappingConfig& config) {
         if (TryNatPmp(config, &result)) {
             active_ = true;
             protocol_ = "NAT-PMP";
+            natpmp_gateway_ = config.natpmp_gateway;
             return result;
         }
     }
@@ -198,6 +216,9 @@ void PortMappingSession::Stop() {
 
     active_ = false;
     protocol_.clear();
+    upnp_control_url_.clear();
+    upnp_service_type_.clear();
+    natpmp_gateway_ = 0;
     internal_port_ = 0;
     external_port_ = 0;
     mode_ = PortMappingMode::Disabled;
@@ -263,6 +284,8 @@ bool PortMappingSession::TryUpnp(const PortMappingConfig& config, PortMappingRes
 
     char external_ip[64] = {0};
     UPNP_GetExternalIPAddress(urls.controlURL, data.first.servicetype, external_ip);
+    const std::string control_url = urls.controlURL ? urls.controlURL : "";
+    const std::string service_type = data.first.servicetype;
 
     const std::string external_port = PortToString(config.external_port);
     const std::string internal_port = PortToString(config.internal_port);
@@ -287,6 +310,8 @@ bool PortMappingSession::TryUpnp(const PortMappingConfig& config, PortMappingRes
         return false;
     }
 
+    upnp_control_url_ = control_url;
+    upnp_service_type_ = service_type;
     if (result) {
         result->success = true;
         result->protocol = "UPnP";
@@ -306,7 +331,7 @@ bool PortMappingSession::TryNatPmp(const PortMappingConfig& config, PortMappingR
 #if defined(DINERO_HAVE_NATPMP)
     natpmp_t natpmp;
     std::memset(&natpmp, 0, sizeof(natpmp));
-    if (initnatpmp(&natpmp, 0, 0) < 0) {
+    if (initnatpmp(&natpmp, config.natpmp_gateway != 0 ? 1 : 0, config.natpmp_gateway) < 0) {
         if (result) {
             result->message = "NAT-PMP init failed";
         }
@@ -385,43 +410,18 @@ bool PortMappingSession::TryNatPmp(const PortMappingConfig& config, PortMappingR
 
 void PortMappingSession::StopUpnp() {
 #if defined(DINERO_HAVE_MINIUPNPC)
-    int discover_error = 0;
-#if defined(MINIUPNPC_API_VERSION) && MINIUPNPC_API_VERSION >= 14
-    UPNPDev* devices = upnpDiscover(2000, nullptr, nullptr, 0, 0, 2, &discover_error);
-#else
-    UPNPDev* devices = upnpDiscover(2000, nullptr, nullptr, 0, 0, &discover_error);
-#endif
-    if (!devices) {
+    // Delete through the router that took the mapping. Discovering it again
+    // here (SSDP plus every device's description) made shutdown wait on the
+    // whole LAN.
+    if (upnp_control_url_.empty()) {
         return;
     }
-
-    UPNPUrls urls;
-    IGDdatas data;
-    char lan_address[64] = {0};
-    char wan_address[64] = {0};
-    std::memset(&urls, 0, sizeof(urls));
-    std::memset(&data, 0, sizeof(data));
-#if defined(MINIUPNPC_API_VERSION) && MINIUPNPC_API_VERSION >= 18
-    const int valid_igd = UPNP_GetValidIGD(devices,
-                                           &urls,
-                                           &data,
-                                           lan_address,
-                                           sizeof(lan_address),
-                                           wan_address,
-                                           sizeof(wan_address));
-#else
-    const int valid_igd = UPNP_GetValidIGD(devices, &urls, &data, lan_address, sizeof(lan_address));
-#endif
-    if (valid_igd > 0) {
-        const std::string external_port = PortToString(external_port_);
-        UPNP_DeletePortMapping(urls.controlURL,
-                               data.first.servicetype,
-                               external_port.c_str(),
-                               "TCP",
-                               nullptr);
-    }
-    FreeUPNPUrls(&urls);
-    freeUPNPDevlist(devices);
+    const std::string external_port = PortToString(external_port_);
+    UPNP_DeletePortMapping(upnp_control_url_.c_str(),
+                           upnp_service_type_.c_str(),
+                           external_port.c_str(),
+                           "TCP",
+                           nullptr);
 #endif
 }
 
@@ -429,7 +429,7 @@ void PortMappingSession::StopNatPmp() {
 #if defined(DINERO_HAVE_NATPMP)
     natpmp_t natpmp;
     std::memset(&natpmp, 0, sizeof(natpmp));
-    if (initnatpmp(&natpmp, 0, 0) < 0) {
+    if (initnatpmp(&natpmp, natpmp_gateway_ != 0 ? 1 : 0, natpmp_gateway_) < 0) {
         return;
     }
 
@@ -440,7 +440,10 @@ void PortMappingSession::StopNatPmp() {
                                   0) == 0) {
         natpmpresp_t response;
         std::memset(&response, 0, sizeof(response));
-        ReadNatPmpResponse(&natpmp, &response, {});
+        const auto deadline = std::chrono::steady_clock::now() + kStopRouterBudget;
+        ReadNatPmpResponse(&natpmp, &response, [deadline] {
+            return std::chrono::steady_clock::now() >= deadline;
+        });
     }
     closenatpmp(&natpmp);
 #endif
