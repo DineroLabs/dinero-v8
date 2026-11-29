@@ -347,7 +347,9 @@ bool PortMappingSession::TryNatPmp(const PortMappingConfig& config, PortMappingR
     }
 
     std::string public_address;
-    if (sendpublicaddressrequest(&natpmp) == 0) {
+    // Returns bytes sent (2) on success. Its reply must be read here: libnatpmp
+    // would otherwise hand it back as the answer to the mapping request.
+    if (sendpublicaddressrequest(&natpmp) >= 0) {
         natpmpresp_t public_response;
         std::memset(&public_response, 0, sizeof(public_response));
         const int public_rc = ReadNatPmpResponse(&natpmp, &public_response, config.should_abort);
@@ -364,21 +366,34 @@ bool PortMappingSession::TryNatPmp(const PortMappingConfig& config, PortMappingR
         return false;
     }
 
-    if (sendnewportmappingrequest(&natpmp,
-                                  NATPMP_PROTOCOL_TCP,
-                                  config.internal_port,
-                                  config.external_port,
-                                  config.lifetime_seconds) < 0) {
-        closenatpmp(&natpmp);
-        if (result) {
-            result->message = "NAT-PMP port mapping request failed";
-        }
-        return false;
-    }
-
+    // A gateway slower than libnatpmp's 250 ms resend answers the address
+    // request twice. libnatpmp accepts that late reply as the answer to the
+    // mapping request and drops the request as answered, so skip it and ask
+    // again. Mapping requests are idempotent.
+    constexpr int kMaxStaleAddressReplies = 4;
     natpmpresp_t response;
-    std::memset(&response, 0, sizeof(response));
-    const int rc = ReadNatPmpResponse(&natpmp, &response, config.should_abort);
+    int rc = NATPMP_ERR_NOPENDINGREQ;
+    for (int attempt = 0; attempt <= kMaxStaleAddressReplies; ++attempt) {
+        if (attempt > 0 && AbortRequested(config)) {
+            break;
+        }
+        if (sendnewportmappingrequest(&natpmp,
+                                      NATPMP_PROTOCOL_TCP,
+                                      config.internal_port,
+                                      config.external_port,
+                                      config.lifetime_seconds) < 0) {
+            closenatpmp(&natpmp);
+            if (result) {
+                result->message = "NAT-PMP port mapping request failed";
+            }
+            return false;
+        }
+        std::memset(&response, 0, sizeof(response));
+        rc = ReadNatPmpResponse(&natpmp, &response, config.should_abort);
+        if (rc < 0 || response.type != NATPMP_RESPTYPE_PUBLICADDRESS) {
+            break;
+        }
+    }
     closenatpmp(&natpmp);
 
     if (rc < 0 || response.type != NATPMP_RESPTYPE_TCPPORTMAPPING) {
