@@ -2357,14 +2357,19 @@ static void HistoryExtensionMidIterationCase(unsigned flip_call,const std::strin
             <<" verifies: "<<verifies.load()<<" calls: "<<calls.load();
         requests.pop_front();
     }
+    const auto prefix=host.ReadyWalletPrefix();ASSERT_TRUE(prefix);
+    EXPECT_EQ(prefix->target,one);
+    EXPECT_EQ(prefix->Body(102),first->WireBytes());
+    EXPECT_ANY_THROW(prefix->Body(103));
     ASSERT_TRUE(host.Enqueue({"archive",91,0},second->WireBytes()));
     const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
     while(!host.Ready()&&std::chrono::steady_clock::now()<deadline)std::this_thread::sleep_for(std::chrono::milliseconds(10));
     const auto complete=host.Ready();ASSERT_TRUE(complete);
     EXPECT_EQ(complete->target,two);EXPECT_EQ(complete->Body(102),first->WireBytes());
     EXPECT_EQ(complete->Body(103),second->WireBytes());
+    ASSERT_TRUE(host.ReadyWalletPrefix());EXPECT_EQ(host.ReadyWalletPrefix()->target,one);
     EXPECT_EQ(host.Observe().verified_height,103u);EXPECT_TRUE(host.Observe().error.empty());
-    EXPECT_EQ(verifies.load(),1u);host.Stop();
+    EXPECT_EQ(verifies.load(),1u);host.Stop();EXPECT_FALSE(host.ReadyWalletPrefix());
 }
 TEST(OrchardPhoneHistory, RestartWithEveryBodyCachedRequestsNothing){
     // A restarted phone whose public cache already holds every selected body
@@ -2745,6 +2750,8 @@ TEST(OrchardPhoneHistory, ABlockAfterVerificationKeepsTheCheckpointAndAReorganis
     ASSERT_TRUE(until([&]{return bool(host.Ready());}));
     auto moved=host.ReadyCheckpoint();ASSERT_TRUE(moved);EXPECT_EQ(moved->target,at_second);
     EXPECT_EQ(moved->Body(103),second->WireBytes());
+    const auto stable_prefix=host.ReadyWalletPrefix();ASSERT_TRUE(stable_prefix);
+    EXPECT_EQ(stable_prefix->target,at_first);
 
     // A tip on a chain the headers do not connect to the checkpoint (a
     // reorganisation): no checkpoint for it, from either question.
@@ -2756,11 +2763,16 @@ TEST(OrchardPhoneHistory, ABlockAfterVerificationKeepsTheCheckpointAndAReorganis
     EXPECT_FALSE(host.ReadyCheckpointFor(same_block_other_catalog));
     auto other_base=at_second;other_base.base.data[0]^=1;
     EXPECT_FALSE(host.ReadyCheckpointFor(other_base));
-    // And once the worker itself sees the selected target replaced, it withdraws what it had.
-    {std::lock_guard lock(mutex);target=same_height_other_block;}
+    // A replacement above the common base withdraws the tip checkpoint but
+    // leaves the already-validated wallet prefix available. Returning to the
+    // base models the common ancestor without requiring a second mined fork.
+    {std::lock_guard lock(mutex);target=at_first;}
+    ASSERT_TRUE(requested()) << "the worker must observe the replacement and restart tip verification";
     ASSERT_TRUE(until([&]{return !host.ReadyCheckpoint();}));
     EXPECT_FALSE(host.Ready());
-    host.Stop();EXPECT_FALSE(host.ReadyCheckpoint());
+    auto after_fork=host.ReadyWalletPrefix();ASSERT_TRUE(after_fork);
+    EXPECT_EQ(after_fork->target,at_first);EXPECT_EQ(after_fork->Body(102),first->WireBytes());
+    host.Stop();EXPECT_FALSE(host.ReadyCheckpoint());EXPECT_FALSE(host.ReadyWalletPrefix());
 }
 TEST(OrchardPhoneHistory, CorruptFirstBodyNeverPublishesAndStopDiscardsFlight){
     using namespace consensus;using Access=OrchardSnapshotStoreTestAccess;using Download=p2p::OrchardPhoneHistoryDownload;
