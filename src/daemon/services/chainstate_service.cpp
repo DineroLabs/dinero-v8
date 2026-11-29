@@ -16717,7 +16717,9 @@ std::optional<uint32_t> ChainstateService::RecoverTransparentSnapshotWallet(
             if(!v5_parent_mode){
                 recovery_base=base_height;
                 path=config_?config_->GetString("assumeutxo_snapshot",""):"";
-            }else if(recovery_base>=base_height||base_height-recovery_base>20000||target-recovery_base>20000){
+            }else if(recovery_base>=base_height||
+                     base_height-recovery_base>kMaxV5ParentRecoveryBlocks||
+                     target-recovery_base>kMaxV5ParentRecoveryBlocks){
                 return fail("v5 activation-parent source out of range for this base");
             }
             if(path.empty())return fail("retained snapshot file is unavailable");
