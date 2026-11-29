@@ -121,6 +121,11 @@ Use the current stable `v8.1.12` release from:
 Older `v2.x` and `v3.0.0-alpha` material is historical and should not be used
 for new installs or fleet deployment.
 
+## Whitepapers
+
+- [`docs/whitepapers/dinero-whitepaper.md`](docs/whitepapers/dinero-whitepaper.md) — *Dinero: A Post-Quantum, Utreexo-Native Monetary System* (Rev 1.0, November 2026). Describes the deployed protocol: Utreexo in the consensus header, ML-DSA-65 (FIPS 204) post-quantum signatures via witness-v3 P2MR outputs, the Zcash Orchard shielded pool active from block 150000, Taproot and the covenant model, monetary policy, and full upstream acknowledgments.
+- [`docs/whitepapers/utreexo-whitepaper.md`](docs/whitepapers/utreexo-whitepaper.md) — *Utreexo in Production* (Rev 1.0, November 2026). The engineering paper on running Utreexo as a consensus-critical component: 128-byte header layout, two-pass block validation, stateless verification via state-transition proofs, and the eight consensus-critical bugs found and fixed during live deployment.
+
 ## What Is In This Repo
 
 - `dinerod` and `dinero-cli` for full nodes, bridge nodes, and operators
