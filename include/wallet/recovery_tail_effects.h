@@ -1,4 +1,5 @@
 #pragma once
+#include "wallet/recovery_limits.h"
 #include "wallet/recovery_tail_types.h"
 #include "wallet/runtime_account_replay.h"
 

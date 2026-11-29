@@ -5,9 +5,9 @@
 
 namespace dinero {
 namespace {
-// The stage-B recovery window admits at most 20000 blocks above the base; the
-// event walk may additionally traverse reorg churn that nets away.
-constexpr size_t kMaxTailBlocks = 20000;
+// The event walk may traverse reorg churn that nets away. The selected tail
+// itself shares the v6 activation-parent bound with chainstate recovery.
+constexpr size_t kMaxTailBlocks = kMaxV5ParentRecoveryBlocks;
 constexpr uint64_t kMaxTailEvents = 65536;
 constexpr size_t kMaxTailOutputs = size_t(1) << 21;
 constexpr size_t kMaxTailSpends = size_t(1) << 21;

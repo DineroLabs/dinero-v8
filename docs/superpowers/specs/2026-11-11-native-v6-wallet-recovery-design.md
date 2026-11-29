@@ -95,6 +95,15 @@ Why not the others (recorded, not silent):
 
 ## 5. Stages
 
+**2026-11-28 capacity finding:** The fixed H149999 V5 recovery source reached
+its original 20,000-block span limit at H170000. A phone at H171800 can validate
+the compact-v6 chain but cannot complete transparent wallet recovery under that
+limit, even with the correct source file. The bounded v6 tail and V5-parent
+checks now allow 40,000 blocks (through H189999); the separate 256 MiB material,
+event, output and spend limits remain. This is a finite runway, not a permanent
+solution: publish a later authenticated wallet source or redesign the recovery
+base before H190000, and qualify the updated bound on a physical phone.
+
 - **A: this doc** + the retryable-misclassification fix (small, immediate value: phones stop
   hot-looping on a permanent refusal) + refusal tests for the current behavior.
 - **B: the V5 wallet-source mode** — read the preserved container as a recovery source against a
