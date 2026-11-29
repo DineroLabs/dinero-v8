@@ -230,6 +230,14 @@ BATCH_BALANCE="$(rpc_result "getaddressbatch" "{\"addresses\":[\"$MINER_ADDR\",\
 [ "$(echo "$BATCH_BALANCE" | jq -r --arg address "$RECIPIENT_ADDR" '.addresses[$address].unconfirmed')" = "125000000" ] || fail "batch recipient address must include the pending receive credit"
 pass "batch and single-address mempool overlays agree for pending spends and receives"
 
+BALANCE_ONLY="$(rpc_result "getaddressbatch" "{\"addresses\":[\"$MINER_ADDR\",\"$RECIPIENT_ADDR\"],\"history_count\":0}")"
+[ "$(echo "$BALANCE_ONLY" | jq -r '.history_count')" = "0" ] || fail "balance-only batch must report zero requested history"
+[ "$(echo "$BALANCE_ONLY" | jq -r '.history_complete')" = "false" ] || fail "balance-only batch must not claim complete transaction history"
+[ "$(echo "$BALANCE_ONLY" | jq -r '[.addresses[].transactions | length] | all(. == 0)')" = "true" ] || fail "balance-only batch must skip transaction history"
+[ "$(echo "$BALANCE_ONLY" | jq -r --arg address "$MINER_ADDR" '.addresses[$address].unconfirmed')" = "-$SOURCE_PENDING_DELTA" ] || fail "balance-only batch must retain the pending spend delta"
+[ "$(echo "$BALANCE_ONLY" | jq -r --arg address "$RECIPIENT_ADDR" '.addresses[$address].estimated_balance')" = "125000000" ] || fail "balance-only batch must retain the estimated receive balance"
+pass "balance-only batch returns current amounts without history"
+
 info "Running two distinct address batches concurrently"
 rpc_raw "getaddressbatch" "{\"addresses\":[\"$MINER_ADDR\",\"$RECIPIENT_ADDR\"],\"history_count\":2}" \
     > "$DATADIR/batch-a.json" &

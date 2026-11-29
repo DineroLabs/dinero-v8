@@ -793,7 +793,7 @@ Json rpc_getaddresshistory(const ExecutionContext& ctx, const Json& params) {
         result["address"] = address;
         result["from_height"] = from_height;
         result["transactions"] = txs_arr;
-        result["history_complete"] = coverage.Complete(assumed_utxo);
+        result["history_complete"] = count > 0 && coverage.Complete(assumed_utxo);
         result["history_coverage"] = coverage.ToJson(assumed_utxo);
 
     } catch (const std::exception& e) {
@@ -836,7 +836,10 @@ static Json computeAddressBatch(const ExecutionContext& ctx,
 
         int count = params.isMember("history_count") && params["history_count"].isInt()
             ? params["history_count"].asInt() : 50;
-        count = std::max(1, std::min(count, MAX_BATCH_HISTORY));
+        // Zero requests balance-only discovery. It avoids the historical
+        // block walk, which can outlast a public bridge's HTTP gateway timeout
+        // for unused gap addresses even after the UTXO scan is complete.
+        count = std::max(0, std::min(count, MAX_BATCH_HISTORY));
 
         struct AddressState {
             std::string address;
@@ -1087,9 +1090,9 @@ Json rpc_getaddressbatch(const ExecutionContext& ctx, const Json& params) {
     }
     int history_count = params.isMember("history_count") && params["history_count"].isInt()
         ? params["history_count"].asInt() : 50;
-    if (history_count < 1 || history_count > MAX_BATCH_HISTORY) {
+    if (history_count < 0 || history_count > MAX_BATCH_HISTORY) {
         result["error"]["code"] = -8;
-        result["error"]["message"] = "history_count must be between 1 and 50";
+        result["error"]["message"] = "history_count must be between 0 and 50";
         return result;
     }
 
