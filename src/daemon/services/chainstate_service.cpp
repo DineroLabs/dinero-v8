@@ -8000,9 +8000,11 @@ StatusOr<ChainstateService::OrchardPreactivationEnrollment> ChainstateService::e
 StatusOr<wallet::OrchardAccount0RecoveryProgress> ChainstateService::recoverOrchardAccount0(
         WalletManager& wallet,uint64_t expected_session,bool restart){
     // Block delivery can update the account while a pass restores its catalog.
-    // That refusal is retryable by contract, and a pass commits nothing before
-    // it, so recapture and try again, as the other catalog readers do. Only the
-    // first pass may restart: a retry must keep the staging that pass wrote.
+    // That refusal is retryable by contract, and a refused pass never reaches
+    // CommitRecoveredAccount0 (replay steps it applied are ordinary delivery
+    // writes the next pass resumes from), so recapture and try again, as the
+    // other catalog readers do. Only the first pass may restart: a retry must
+    // keep the staging that pass wrote.
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     for(unsigned tries=0;;++tries){
         try{return recoverOrchardAccount0Once(wallet,expected_session,restart&&tries==0);}
