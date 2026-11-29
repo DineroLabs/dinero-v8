@@ -233,6 +233,7 @@ pass "batch and single-address mempool overlays agree for pending spends and rec
 BALANCE_ONLY="$(rpc_result "getaddressbatch" "{\"addresses\":[\"$MINER_ADDR\",\"$RECIPIENT_ADDR\"],\"history_count\":0}")"
 [ "$(echo "$BALANCE_ONLY" | jq -r '.history_count')" = "0" ] || fail "balance-only batch must report zero requested history"
 [ "$(echo "$BALANCE_ONLY" | jq -r '.history_complete')" = "false" ] || fail "balance-only batch must not claim complete transaction history"
+[ "$(echo "$BALANCE_ONLY" | jq -r '.history_coverage.stop_reason')" = "not_requested" ] || fail "balance-only batch must identify unrequested history"
 [ "$(echo "$BALANCE_ONLY" | jq -r '[.addresses[].transactions | length] | all(. == 0)')" = "true" ] || fail "balance-only batch must skip transaction history"
 [ "$(echo "$BALANCE_ONLY" | jq -r --arg address "$MINER_ADDR" '.addresses[$address].unconfirmed')" = "-$SOURCE_PENDING_DELTA" ] || fail "balance-only batch must retain the pending spend delta"
 [ "$(echo "$BALANCE_ONLY" | jq -r --arg address "$RECIPIENT_ADDR" '.addresses[$address].estimated_balance')" = "125000000" ] || fail "balance-only batch must retain the estimated receive balance"

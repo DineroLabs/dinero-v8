@@ -793,7 +793,7 @@ Json rpc_getaddresshistory(const ExecutionContext& ctx, const Json& params) {
         result["address"] = address;
         result["from_height"] = from_height;
         result["transactions"] = txs_arr;
-        result["history_complete"] = count > 0 && coverage.Complete(assumed_utxo);
+        result["history_complete"] = coverage.Complete(assumed_utxo);
         result["history_coverage"] = coverage.ToJson(assumed_utxo);
 
     } catch (const std::exception& e) {
@@ -1049,8 +1049,9 @@ static Json computeAddressBatch(const ExecutionContext& ctx,
         coverage.stopped_at_limit = history_transactions >= static_cast<size_t>(count);
         coverage.Finish(*chain_db);
         result["tip_height"] = tip_height;
-        result["history_complete"] = coverage.Complete(assumed_utxo);
+        result["history_complete"] = count > 0 && coverage.Complete(assumed_utxo);
         result["history_coverage"] = coverage.ToJson(assumed_utxo);
+        if (count == 0) result["history_coverage"]["stop_reason"] = "not_requested";
         result["history_count"] = count;
         result["history_limit"] = MAX_BATCH_HISTORY;
         result["history_scope"] = "wallet_global";
