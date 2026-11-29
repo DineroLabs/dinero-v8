@@ -88,7 +88,21 @@ public:
         const auto name=Name(kind,id);Fd file(::openat(dir.fd,name.c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK));
         const auto before=Stat(file.fd);File(before);Need(SameFile(before,Named(dir.fd,name)));
         Bytes header(HeaderBytes);ReadExact(file.fd,header);const auto length=Number(header,HeaderBytes-8);
-        Need(length<=maximum&&header==Header(kind,id,length)&&uint64_t(before.st_size)==HeaderBytes+length+32);
+        const auto expected=Header(kind,id,length);
+#if defined(__APPLE__)
+        // An iOS app update can move the same data directory to another APFS
+        // volume: its inode stays the same while st_dev changes. These cells
+        // contain public DATA, never an authorization seal. Accept that one
+        // changed header field only; the stored header and payload still need
+        // their exact digest below, and every body is revalidated against the
+        // selected chain before it is used.
+        const bool header_matches=
+            std::equal(header.begin(),header.begin()+40,expected.begin())&&
+            std::equal(header.begin()+48,header.end(),expected.begin()+48);
+#else
+        const bool header_matches=header==expected;
+#endif
+        Need(length<=maximum&&header_matches&&uint64_t(before.st_size)==HeaderBytes+length+32);
         crypto::CSHA256 hash;hash.Write(header.data(),header.size());uint64_t left=length;
         std::array<uint8_t,65536> chunk{};
         while(left){const auto n=size_t(std::min<uint64_t>(left,chunk.size()));ReadExact(file.fd,{chunk.data(),n});hash.Write(chunk.data(),n);left-=n;}
