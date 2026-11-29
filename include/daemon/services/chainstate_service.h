@@ -1744,6 +1744,10 @@ public:
         std::shared_ptr<ChainstateService> owner);
 
 private:
+    // One recoverOrchardAccount0 pass. Lets OrchardAccountDelivery::CatalogChanged
+    // through so the caller can retry it; every other failure is a Status.
+    StatusOr<wallet::OrchardAccount0RecoveryProgress> recoverOrchardAccount0Once(
+        WalletManager&,uint64_t expected_session,bool restart);
     // Refill the full-node coin cache only after restoring the selected forest
     // and exact snapshot lifecycle. Frozen rows alone do not authorize a spend.
     bool RestoreStatefulSnapshotCoinCache(std::string& error);
