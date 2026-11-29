@@ -58,7 +58,9 @@
 # exact across height-inconsistent links). Every header still runs
 # ValidateHistoricalHeader; no open-ended file allowance.
 6 sha256 include/consensus/header_chain.h 0f40ad4cafc8d0566ec04b19bbff24607f91aa78e38f5cdd6cdebd0595543041
-6 sha256 src/consensus/header_chain.cpp 6654b0f6e94fab4d675192afec8afe0b8aa90b82cd633eea304e6d15a5be698e
+# v8.2.8: remove unconditional per-header console output during restoration.
+# Chainwork comparison, tie breaking, and selected-header assignment are unchanged.
+6 sha256 src/consensus/header_chain.cpp fe4dc922593cce2aadcf23035563a10de529bc7034e921d166a962eefe517f34
 
 # Compact-v6 cold startup: exact process-local authenticated catalog data reuse.
 # Complete graph, byte-integrity, live-source and selected-state checks remain.
