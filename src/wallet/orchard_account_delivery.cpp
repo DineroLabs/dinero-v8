@@ -715,7 +715,10 @@ std::unique_ptr<OrchardAccount0RecoveryPlan> OrchardAccountDelivery::PrepareReco
             std::pair<sqlite3_int64,int64_t> before;
             {auto lease=w.AcquireDatabaseLease();before=RecoveryStamp(lease->Database());}
             auto inventory=ReadCatalogForReplay(w,session,view);Check(inventory.accounts.size()==1&&inventory.accounts.front().number==0);
-            {auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session&&RecoveryStamp(lease->Database())==before);}
+            // A write between the two leases (block delivery) changed what was
+            // read: retryable. A different session keeps its hard refusal.
+            {auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session);
+             if(RecoveryStamp(lease->Database())!=before)throw CatalogChanged();}
             data->stamp=before;return std::move(inventory.accounts.front().state);
         };
         auto current=read_complete();
