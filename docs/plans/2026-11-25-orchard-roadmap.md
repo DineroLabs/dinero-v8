@@ -152,6 +152,24 @@ network's existing minimum and is refused.
 - Spam at today's minimum: a block of about a million virtual bytes holds
   about 107 two-action shields, about 0.011 DIN per block.
 
+### Status on 2026-11-29 (v8.2.7 on dinero-main, #981)
+- Reproduced on a node before the fix: a three-note send at the default fee
+  was signed, refused, refused again on retry, and its notes stayed reserved.
+- Done, node: a spend or unshield whose fee is below the minimum for its size
+  is refused when it is queued, before anything is reserved
+  (`fee_below_minimum`, with `required_fee_una` and `virtual_size`); any
+  queued operation, shields included, is checked again before it is signed;
+  a queued, unsigned operation can be cancelled (`wallet.orchard.cancelreserved`),
+  which releases what it set aside. The cancel was used once on a mainnet
+  desktop wallet and did what the tests said.
+- Done, desktop: the page shows the fee the node asked for and sends it only
+  after a new review; a refusal when finishing points at cancelling; saved
+  requests have a Cancel action.
+- Not done: clients still do not compute the fee before asking (stage 1
+  proper), so a larger payment costs one refused attempt first; a shield is
+  not priced when it is queued, only before signing; an operation that is
+  already SIGNED and refused has no way out; phones (out of scope for now).
+
 ### Build, in this order
 - Stage 0 (done): the facts above.
 - Stage 1, the fix: every client computes the fee from the size of the
