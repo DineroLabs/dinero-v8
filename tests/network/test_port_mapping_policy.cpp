@@ -4,6 +4,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <thread>
 
@@ -123,6 +124,92 @@ void NatPmpSilentGatewayHonoursAbortPromptly() {
     close(silent);
 #endif
 }
+
+// A NAT-PMP gateway that answers: the public address it reports must be the
+// one advertised, and its reply must not be taken as the mapping reply. With
+// first_address_delay_ms past libnatpmp's 250 ms resend, the gateway answers
+// the address request twice, leaving one stale reply behind.
+void NatPmpAnsweringGatewayReportsPublicAddress(int first_address_delay_ms) {
+    std::printf("  -- answering gateway, first address reply after %d ms\n",
+                first_address_delay_ms);
+#ifdef _WIN32
+    using Socket = SOCKET;
+    const Socket kBad = INVALID_SOCKET;
+#else
+    using Socket = int;
+    const Socket kBad = -1;
+#endif
+    Socket gw = socket(AF_INET, SOCK_DGRAM, 0);
+    check(gw != kBad, "answering NAT-PMP gateway socket opens");
+    if (gw == kBad) return;
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(5351);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    const bool bound = bind(gw, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0;
+    check(bound, "answering NAT-PMP gateway binds 127.0.0.1:5351");
+
+    std::atomic<bool> stop{false};
+    std::atomic<int> address_requests{0};
+    std::thread gateway([&] {
+        while (bound && !stop.load()) {
+            fd_set fds;
+            FD_ZERO(&fds);
+            FD_SET(gw, &fds);
+            timeval tv{0, 50000};
+            if (select(static_cast<int>(gw) + 1, &fds, nullptr, nullptr, &tv) <= 0) continue;
+            unsigned char req[16] = {0};
+            sockaddr_in from{};
+            socklen_t from_len = sizeof(from);
+            const auto n = recvfrom(gw, reinterpret_cast<char*>(req), sizeof(req), 0,
+                                    reinterpret_cast<sockaddr*>(&from), &from_len);
+            if (n < 2 || req[0] != 0) continue;
+            unsigned char resp[16] = {0};
+            int len = 0;
+            resp[1] = static_cast<unsigned char>(128 + req[1]);
+            if (req[1] == 0 && n == 2) {
+                if (address_requests.fetch_add(1) == 0 && first_address_delay_ms > 0) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(first_address_delay_ms));
+                }
+                resp[8] = 203; resp[9] = 0; resp[10] = 113; resp[11] = 7;  // 203.0.113.7
+                len = 12;
+            } else if ((req[1] == 1 || req[1] == 2) && n == 12) {
+                std::memcpy(resp + 8, req + 4, 8);  // private port, public port, lifetime
+                len = 16;
+            } else {
+                continue;
+            }
+            sendto(gw, reinterpret_cast<const char*>(resp), len, 0,
+                   reinterpret_cast<const sockaddr*>(&from), from_len);
+        }
+    });
+
+    if (bound) {
+        dinero::network::PortMappingConfig config;
+        config.mode = dinero::network::PortMappingMode::NatPmp;
+        config.internal_port = 20999;
+        config.external_port = 20999;
+        config.natpmp_gateway = htonl(INADDR_LOOPBACK);
+        const auto abort_at = Clock::now() + std::chrono::seconds(10);
+        config.should_abort = [abort_at] { return Clock::now() >= abort_at; };
+        dinero::network::PortMappingSession session;
+        const auto result = session.Start(config);
+        std::printf("  (NAT-PMP answering gateway: %s -> %s)\n",
+                    result.message.c_str(), result.external_address.c_str());
+        check(address_requests.load() >= 1, "the gateway was asked for its public address");
+        check(result.success, "an answering NAT-PMP gateway maps the port");
+        check(result.external_address == "203.0.113.7:20999",
+              "the gateway's public address is advertised with the mapped port");
+        session.Stop();
+    }
+    stop.store(true);
+    gateway.join();
+#ifdef _WIN32
+    closesocket(gw);
+#else
+    close(gw);
+#endif
+}
 #endif
 
 }  // namespace
@@ -152,8 +239,10 @@ int main() {
     WSAStartup(MAKEWORD(2, 2), &wsa);
 #endif
     NatPmpSilentGatewayHonoursAbortPromptly();
+    NatPmpAnsweringGatewayReportsPublicAddress(0);
+    NatPmpAnsweringGatewayReportsPublicAddress(400);
 #else
-    std::printf("  SKIP NAT-PMP silent gateway (libnatpmp not compiled in)\n");
+    std::printf("  SKIP NAT-PMP gateway tests (libnatpmp not compiled in)\n");
 #endif
 
     if (g_fails != 0) {
