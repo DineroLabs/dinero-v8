@@ -21,7 +21,9 @@
 #include "crypto/sha256.h"
 #include "consensus/merkle_root.h"
 #include <algorithm>
+#include <array>
 #include <cstring>
+#include <optional>
 #include "common/annotated_mutex.h"
 #include "consensus/utxo_publication.h"
 #include "storage/chain_db.h"
@@ -134,9 +136,24 @@ void CheckReplay(const RuntimeOrchardReplay& replay,const OrchardBlockContext& c
     const auto check=[](const storage::OrchardStoredState& s) {
         if(s.block_hash.IsNull() || s.pool_balance>orchard::kMaxMoneyUna ||
            s.frontier.size()>storage::ORCHARD_STORED_FRONTIER_LIMIT)Corrupt();
+        // The durable outbox head is decoded on every page read. On a phone,
+        // recomputing the same Orchard root dominates those reads. Reuse only
+        // a root already checked from these EXACT canonical frontier bytes;
+        // changed bytes or mismatched state metadata still fail closed. Keep
+        // the two most recent frontiers per reader thread (next and parent),
+        // bounded to 8 KiB and never persisted as chain authority.
+        struct VerifiedFrontier {std::string bytes;uint64_t size;orchard::Hash root;};
+        static thread_local std::array<std::optional<VerifiedFrontier>,2> recent;
+        static thread_local size_t replace=0;
+        for(const auto& entry:recent)if(entry&&entry->bytes==s.frontier){
+            if(entry->size!=s.tree_size||!std::equal(entry->root.begin(),entry->root.end(),s.anchor.begin()))Corrupt();
+            return;
+        }
         const auto tree=orchard::OrchardFrontier::Decode({
             reinterpret_cast<const uint8_t*>(s.frontier.data()),s.frontier.size()});
         if(tree.Size()!=s.tree_size || !std::equal(tree.Root().begin(),tree.Root().end(),s.anchor.begin()))Corrupt();
+        recent[replace]=VerifiedFrontier{s.frontier,tree.Size(),tree.Root()};
+        replace=(replace+1)%recent.size();
     };
     check(replay.next);
     if(replay.next.height!=c.height || replay.next.block_hash!=c.block_hash)Corrupt();
