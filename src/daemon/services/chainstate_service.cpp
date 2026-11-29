@@ -19,6 +19,7 @@
 #include "wallet/p2mr_address.h"
 #include "mining/orchard_mining_template.h"
 #include "wallet/selected_history.h"
+#include "wallet/recovery_limits.h"
 #include <sqlite3.h>
 #include "consensus/utreexo_maturity_leaf_activation.h"
 #include "consensus/csn_replay_data.h"

@@ -1,12 +1,9 @@
 #pragma once
+#include "wallet/recovery_limits.h"
 #include "wallet/recovery_tail_types.h"
 #include "wallet/runtime_account_replay.h"
 
 namespace dinero {
-// The preserved V5 wallet source is fixed at the Orchard activation parent.
-// Mainnet crossed the former 20,000-block window in November 2026; keep the
-// v6 composition bounded while allowing current phones to recover from it.
-inline constexpr uint32_t kMaxV5ParentRecoveryBlocks = 40000;
 // Walks the replay's verified activation prefix (when present) and its outbox
 // events, folding connects/disconnects into the final selected chain. Throws
 // std::runtime_error on any structural violation (fail closed): a base other
