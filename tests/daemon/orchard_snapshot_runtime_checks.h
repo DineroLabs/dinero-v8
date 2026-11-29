@@ -2228,6 +2228,34 @@ TEST(OrchardHistoryCache, FreshGuardReadsExactPublicBytesAndNeverOverwritesOrAdo
     {daemon::DatadirGuard guard;ASSERT_TRUE(guard.Acquire(root,error))<<error;Cache cache(guard);
         EXPECT_EQ(history_cache_test::Read(cache,id),bytes);}
 }
+#if defined(__APPLE__)
+TEST(OrchardHistoryCache, IOSContainerVolumeMoveRetainsPublicDataButNotAnotherRoot){
+    using Cache=p2p::OrchardHistoryCache;
+    const auto root=history_cache_test::Root("ios-volume-move");std::string error;
+    daemon::DatadirGuard guard;ASSERT_TRUE(guard.Acquire(root,error))<<error;Cache cache(guard);
+    uint256 id;id.data[0]=73;const std::vector<uint8_t> body(256,29);
+    cache.Put('b',id,body.size(),body.size(),[&](const auto& sink){sink(body);});
+    const auto cell=history_cache_test::Cell(root);
+    const auto change_header=[&](size_t byte){
+        std::ifstream source(cell,std::ios::binary);
+        std::vector<uint8_t> encoded(std::istreambuf_iterator<char>{source},
+                                     std::istreambuf_iterator<char>{});
+        ASSERT_EQ(encoded.size(),97+body.size()+32);
+        encoded[byte]^=1;
+        std::array<uint8_t,32> digest{};
+        crypto::CSHA256().Write(encoded.data(),encoded.size()-digest.size()).Finalize(digest.data());
+        std::copy(digest.begin(),digest.end(),encoded.end()-digest.size());
+        ASSERT_EQ(::chmod(cell.c_str(),0600),0);
+        {std::ofstream output(cell,std::ios::binary|std::ios::trunc);
+         output.write(reinterpret_cast<const char*>(encoded.data()),encoded.size());ASSERT_TRUE(output.good());}
+        ASSERT_EQ(::chmod(cell.c_str(),0400),0);
+    };
+    change_header(40); // iOS changed st_dev but retained the directory inode.
+    EXPECT_EQ(history_cache_test::Read(cache,id),body);
+    change_header(48); // A different inode is still another root.
+    EXPECT_ANY_THROW(history_cache_test::Read(cache,id));
+}
+#endif
 TEST(OrchardHistoryCache, DamageLinksModeAndDirectoryOrRootReplacementRefuse){
     using Cache=p2p::OrchardHistoryCache;
     for(const std::string fault:{"payload","truncate","mode","hardlink","symlink","directory","root","foreign-root"}){
