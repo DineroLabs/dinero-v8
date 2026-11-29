@@ -1324,17 +1324,15 @@ void HeaderChainSelector::UpdateBestHeader(const HeaderIndexEntry* new_entry) {
     // 3. Ties break deterministically by hash
 
     if (!best_header_) {
-        // First header
-        std::cerr << "[HeaderChainSelector] 🏆 FIRST best_header: height=" << new_entry->height
-                  << " hash=" << new_entry->hash.GetHex().substr(0, 16) << "..." << std::endl;
+        // Header-store restoration can visit the entire chain repeatedly.
+        // Keep this hot path free of per-header console output: the phone
+        // otherwise writes hundreds of thousands of lines per startup.
         best_header_ = new_entry;
         return;
     }
 
     if (new_entry->chainwork > best_header_->chainwork) {
         // New chain has more work
-        std::cerr << "[HeaderChainSelector] 🏆 NEW BEST: height=" << new_entry->height
-                  << " beats " << best_header_->height << std::endl;
         best_header_ = new_entry;
     } else if (new_entry->chainwork == best_header_->chainwork) {
         // Tie-breaker: lower hash wins (deterministic)
