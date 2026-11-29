@@ -16816,15 +16816,36 @@ std::optional<uint32_t> ChainstateService::RecoverTransparentSnapshotWallet(
             verified_legacy_origins.emplace_back(coin.txid,coin.output);
         }
         if(!pending_legacy_origins.empty())return fail("waiting for owned legacy coin creation history");
+        // Obtain the immutable replay before taking the selected-source lock:
+        // constructing it can wait for a history download or replay a large
+        // prefix. Once it exists, bind it to the selected tip under that lock
+        // before walking its typed effects. A newly mined block must not make
+        // a 20-second extraction lose the exact-tip fence on every attempt.
+        std::shared_ptr<const RuntimeAccountReplay> selected_replay;
+        if(v5_parent_mode&&!partial_base){
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+            const auto replay=getRuntimeAccountReplay();
+            if(!replay.ok())return fail("waiting for verified post-snapshot typed history");
+            selected_replay=*replay;
+#else
+            return fail("waiting for verified post-snapshot typed history");
+#endif
+        }
+        std::unique_lock<std::mutex> snapshot(snapshot_load_mutex_);
+        std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
         if(v5_parent_mode){
             if(!partial_base){
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
-                // The verified replay supplies the late tip. Its extraction
-                // is outside the final locks; the exact selected accumulator
-                // check below refuses a concurrent block or reorganisation.
-                const auto replay=getRuntimeAccountReplay();
-                if(!replay.ok())return fail("waiting for verified post-snapshot typed history");
-                auto effects=ReadRecoveryTailEffects(**replay);
+                const auto replay_tip=selected_replay->Point(selected_replay->Head()).checkpoint;
+                const auto selected_tip=UtreexoRpcSnapshotUnderLock();
+                if(!selected_tip.ok()||selected_tip->height!=replay_tip.height||
+                   selected_tip->block_hash!=replay_tip.block_hash)
+                    return fail("selected wallet recovery source changed; retry");
+                // Extraction walks only the pinned replay. Holding the
+                // selected-source lock through extraction and wallet apply
+                // lets the resulting wallet receipt describe an exact tip,
+                // even while peers announce later blocks.
+                auto effects=ReadRecoveryTailEffects(*selected_replay);
                 if(effects.base_height!=recovery_base||effects.base_hash!=base_header.GetHash())
                     return fail("typed history base does not match the configured V5 source");
                 if(effects.blocks.empty())
@@ -16845,8 +16866,6 @@ std::optional<uint32_t> ChainstateService::RecoverTransparentSnapshotWallet(
         }
         for(const auto& [txid,output]:verified_legacy_origins)
             builder->AddVerifiedLegacyOrigin(txid,output);
-        std::unique_lock<std::mutex> snapshot(snapshot_load_mutex_);
-        std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
         const auto current=UtreexoRpcSnapshotUnderLock();
         if(!current.ok()||current->block_hash!=tip||current->height!=target||
            GetSnapshotWalletRecoveryBaseHeight()!=base_height||
