@@ -47,6 +47,11 @@ public:
     std::shared_ptr<const orchard::WalletStateBytes> recovery{};
   };
   static constexpr size_t kMaxPending = 128;
+  // Which construction the entry's saved plan replays: 1 is the original one,
+  // which only the locally patched Orchard library can rebuild; 2 is the
+  // current one. No value when the entry holds no saved plan; 0 for a plan
+  // this build does not recognise. Reads the plan's first bytes only.
+  [[nodiscard]] static std::optional<unsigned> SavedPlanVersion(const Entry &) noexcept;
   [[nodiscard]] static OrchardOperationQueue Empty(orchard::SigningDomain);
   [[nodiscard]] OrchardOperationQueue
   Reserve(const orchard::Hash &operation_id,

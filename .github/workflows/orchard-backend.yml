@@ -1728,7 +1728,7 @@ jobs:
           python3 - <<'PYCODE'
           from pathlib import Path
           log=Path('orchard-operation-status-execution.log').read_text()
-          for case in ['MalformedRequestsRefuseBeforeServices', 'RegistryAndBackendOrServiceAbsenceRefuse', 'ReservedSignedAndReopenPreserveDurableBytes', 'ActualConfirmationLagUndoAndReinclusionRemainReadOnly', 'ActualConflictingInclusionRetainsReservationAndRewindsObservation', 'IncompleteCatalogAndSqlReadRefuseWithoutPrefix', 'CatalogSqlFailureIsNotRetried', 'WalletBindingLockUnknownCatalogAndCapturedLag']:
+          for case in ['MalformedRequestsRefuseBeforeServices', 'RegistryAndBackendOrServiceAbsenceRefuse', 'SavedPlanVersionIsReadFromThePlanItself', 'ReservedSignedAndReopenPreserveDurableBytes', 'ActualConfirmationLagUndoAndReinclusionRemainReadOnly', 'ActualConflictingInclusionRetainsReservationAndRewindsObservation', 'IncompleteCatalogAndSqlReadRefuseWithoutPrefix', 'CatalogSqlFailureIsNotRetried', 'WalletBindingLockUnknownCatalogAndCapturedLag']:
               assert log.count('[       OK ] OrchardOperationStatus.'+case+' (')==1,case
           assert '100% tests passed, 0 tests failed out of 1' in log
           PYCODE
