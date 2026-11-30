@@ -309,6 +309,48 @@ TEST(OrchardTransactionRpc, TheForestIsCheckedAgainstATipThatHoldsAnOrchardTrans
     // Put back, it matches again.
     (void)ShieldedStateStartupTestAccess::ReplaceForest(*f.f.service,tips);
     EXPECT_EQ(ShieldedStateStartupTestAccess::TipForestBeforeReorg(*f.f.service),"matches");
+// When a body is delivered for a block that already has one, the stored
+// position is kept if the existing body reads back. "Reads back" was judged
+// with the historical decoder, which cannot read a block that holds an
+// Orchard transaction: for such a block every delivery rewrote the stored
+// position to the new copy and logged the good one as stale.
+TEST(OrchardTransactionRpc, AStoredBodyWithAnOrchardTransactionIsKeptWhenItIsDeliveredAgain) {
+    CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    ASSERT_TRUE(block->Transactions()[1].IsOrchard());
+    const auto hash=block->Header().GetHash();
+    const auto before=f.f.db.getHeaderMetadata(hash);ASSERT_TRUE(before.ok());
+    ASSERT_TRUE(before->status_flags&BLOCK_HAVE_DATA);ASSERT_GT(before->data_size,0u);
+    // Another position for the same block, as a second delivery would give.
+    // It is deliberately not a real copy: if the stored position is rewritten
+    // to it, the block can no longer be read at all.
+    const FilePosition other(before->file_number,uint64_t(before->data_pos)+7,before->data_size);
+    f.f.service->PersistStoredBodyPosition(hash,other);
+    const auto after=f.f.db.getHeaderMetadata(hash);ASSERT_TRUE(after.ok());
+    EXPECT_EQ(after->file_number,before->file_number);
+    EXPECT_EQ(after->data_pos,before->data_pos)<<"the stored position of a readable body was rewritten";
+    EXPECT_EQ(after->data_size,before->data_size);
+    EXPECT_TRUE(f.f.service->getRuntimeBlockByHash(hash).ok());
+}
+// A block whose stored body could not be read is marked, and the mark is
+// lifted once a body that reads back has been stored. The read-back used the
+// historical decoder only, so the mark could never be lifted for a block that
+// holds an Orchard transaction. Nothing marks such a block today (every path
+// that marks one holds a historically decoded body); this closes the trap for
+// the day something does.
+TEST(OrchardTransactionRpc, AnUnreadableMarkIsLiftedForABlockWithAnOrchardTransaction) {
+    CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    const auto hash=block->Header().GetHash();
+    const auto metadata=f.f.db.getHeaderMetadata(hash);ASSERT_TRUE(metadata.ok());
+    ShieldedStateStartupTestAccess::MarkBodyUnreadable(*f.f.service,hash);
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::BodyMarkedUnreadable(*f.f.service,hash));
+    f.f.service->PersistStoredBodyPosition(hash,FilePosition(metadata->file_number,metadata->data_pos,metadata->data_size));
+    EXPECT_FALSE(ShieldedStateStartupTestAccess::BodyMarkedUnreadable(*f.f.service,hash));
+    // A body that does not read back keeps its mark: remove the body flag.
+    ShieldedStateStartupTestAccess::MarkBodyUnreadable(*f.f.service,hash);
+    auto absent=*metadata;absent.status_flags&=~uint32_t(BLOCK_HAVE_DATA);absent.data_size=0;
+    ASSERT_EQ(f.f.db.putHeaderMetadata(f.f.token,hash,absent),Status::Ok);
+    f.f.service->PersistStoredBodyPosition(hash,FilePosition(metadata->file_number,uint64_t(metadata->data_pos)+7,metadata->data_size));
+    EXPECT_TRUE(ShieldedStateStartupTestAccess::BodyMarkedUnreadable(*f.f.service,hash));
 }
 TEST(OrchardTransactionRpc, IndexIdentityOrdinalAndUnavailableOwnersRefuse) {
     CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());

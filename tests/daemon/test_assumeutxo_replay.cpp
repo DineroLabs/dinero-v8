@@ -407,6 +407,8 @@ struct ShieldedStateStartupTestAccess {
         }
         return "?";
     }
+    static void MarkBodyUnreadable(ChainstateService& s,const uint256& hash) {s.unreadable_blocks_.mark(hash);}
+    static bool BodyMarkedUnreadable(ChainstateService& s,const uint256& hash) {return s.unreadable_blocks_.contains(hash);}
     static bool BoundaryTipIs(const ChainstateService& s,const CBlockIndex* tip) {return s.active_tip_==tip;}
     static bool AuditBoundary(ChainstateService& s) {return s.VerifyConsensusJournalAtActiveTip();}
     static auto& CatalogWriterMutex(ChainstateService& s){return s.activation_mutex_;}
