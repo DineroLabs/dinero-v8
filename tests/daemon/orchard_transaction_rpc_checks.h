@@ -290,6 +290,25 @@ TEST(OrchardTransactionRpc, RebuildingTheTransactionIndexCoversABlockWithAnOrcha
         EXPECT_EQ(location->first,hash);EXPECT_EQ(location->second,uint32_t(i));
         EXPECT_TRUE(f.f.service->getTransactionInclusion(ids[i]).ok())<<i;
     }
+// Before a stateful reorganisation disconnects anything, the forest is
+// compared with the commitment in the active tip's header; a mismatch aborts
+// the reorganisation. The tip was read with the historical decoder, which
+// cannot read a block that holds an Orchard transaction, and on an unreadable
+// tip the check was skipped with a warning: for every such tip the reorg
+// went ahead unchecked.
+TEST(OrchardTransactionRpc, TheForestIsCheckedAgainstATipThatHoldsAnOrchardTransaction) {
+    CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    ASSERT_TRUE(block->Transactions()[1].IsOrchard());
+    ASSERT_EQ(f.f.service->GetActiveTip()->hash,block->Header().GetHash());
+    // The forest matches the tip's header: said, not "could not read the tip".
+    EXPECT_EQ(ShieldedStateStartupTestAccess::TipForestBeforeReorg(*f.f.service),"matches");
+    // A forest that is not the tip's (here: an empty one) is a mismatch, which
+    // is what aborts the reorganisation.
+    const auto tips=ShieldedStateStartupTestAccess::ReplaceForest(*f.f.service,consensus::UtreexoForest{});
+    EXPECT_EQ(ShieldedStateStartupTestAccess::TipForestBeforeReorg(*f.f.service),"mismatch");
+    // Put back, it matches again.
+    (void)ShieldedStateStartupTestAccess::ReplaceForest(*f.f.service,tips);
+    EXPECT_EQ(ShieldedStateStartupTestAccess::TipForestBeforeReorg(*f.f.service),"matches");
 }
 TEST(OrchardTransactionRpc, IndexIdentityOrdinalAndUnavailableOwnersRefuse) {
     CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());

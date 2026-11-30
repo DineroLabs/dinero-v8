@@ -2032,6 +2032,13 @@ private:
     };
 
     bool VerifyForkPointForestUnderLock(CBlockIndex*);
+    // Before a stateful reorganisation disconnects anything: does the forest
+    // still match the commitment in the active tip's header (the state after
+    // that block)? Unavailable: the header's commitment could not be read.
+    // The tip is read with whichever reader fits it: the historical decoder
+    // cannot read a block that holds an Orchard transaction.
+    enum class TipForestCheck { Matches, Mismatch, Unavailable };
+    TipForestCheck CheckTipForestBeforeReorgUnderLock(uint256* expected = nullptr, uint256* actual = nullptr);
     bool PrepareRuntimeReorgUnderLock(const std::vector<CBlockIndex*>& disconnect,
         const std::vector<CBlockIndex*>& connect, std::unique_ptr<RuntimeReorgTransition>&);
     bool DisconnectOrchardTip(CBlockIndex*);

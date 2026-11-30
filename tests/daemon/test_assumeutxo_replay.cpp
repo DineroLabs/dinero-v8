@@ -390,6 +390,23 @@ struct ShieldedStateStartupTestAccess {
         return s.ConnectTip(next,&error,&invalid);
     }
     static bool DisconnectBoundary(ChainstateService& s,CBlockIndex* next) {return s.DisconnectTip(next);}
+    // Swap the live forest for another one, returning the one that was there.
+    static consensus::UtreexoForest ReplaceForest(ChainstateService& s,const consensus::UtreexoForest& forest) {
+        auto lock=s.AcquireBlockIngressActivationLock();
+        consensus::UtreexoForest previous=s.consensus_utxo_set_->GetForest();
+        s.consensus_utxo_set_->ReplaceForestGuarded(forest);
+        return previous;
+    }
+    // "matches", "mismatch" or "unavailable" (the type itself is private).
+    static std::string TipForestBeforeReorg(ChainstateService& s) {
+        auto lock=s.AcquireBlockIngressActivationLock();
+        switch(s.CheckTipForestBeforeReorgUnderLock()) {
+            case ChainstateService::TipForestCheck::Matches: return "matches";
+            case ChainstateService::TipForestCheck::Mismatch: return "mismatch";
+            case ChainstateService::TipForestCheck::Unavailable: return "unavailable";
+        }
+        return "?";
+    }
     static bool BoundaryTipIs(const ChainstateService& s,const CBlockIndex* tip) {return s.active_tip_==tip;}
     static bool AuditBoundary(ChainstateService& s) {return s.VerifyConsensusJournalAtActiveTip();}
     static auto& CatalogWriterMutex(ChainstateService& s){return s.activation_mutex_;}
