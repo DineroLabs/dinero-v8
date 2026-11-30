@@ -49,7 +49,11 @@ jobs:
       - name: Run them
         env:
           QT_QPA_PLATFORM: offscreen
+        # A step without `shell: bash` runs `bash -e` with no pipefail: say
+        # it, so the pipe into tee cannot hide a failing ctest. (The count
+        # check below would catch it too; this does not rely on that.)
         run: |
+          set -o pipefail
           ctest --test-dir build-qt-pages --output-on-failure --no-tests=error \
             -R '^(OrchardTab|WalletLayout|WalletNavigation|QtI18nChain|QtSeedPhraseNeverTranslated|QtUniversalTermsUntranslated|PortMapPolicy)$' | tee qt-wallet-pages.txt
           # All seven must have run: a renamed or dropped test is a failure,
