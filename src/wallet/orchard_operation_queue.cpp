@@ -351,6 +351,15 @@ OrchardOperationQueue::CancelReserved(const Hash &id) const {
   next.entries_.erase(id);
   return next;
 }
+OrchardOperationQueue
+OrchardOperationQueue::CancelUnsentSpend(const Hash &id) const {
+  auto it = entries_.find(id);
+  Check(it != entries_.end() && it->second.phase == Phase::Ready &&
+        !it->second.shield_request && !it->second.shield_ready_time);
+  auto next = *this;
+  next.entries_.erase(id);
+  return next;
+}
 WalletStateBytes OrchardOperationQueue::Encode() const {
   Writer w;
   // Preserve byte-identical legacy encoding unless a real bound request exists.

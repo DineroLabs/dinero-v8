@@ -1,4 +1,10 @@
-# Draft Orchard envelope, profile 1
+# Orchard envelope, profile 1
+
+> **Status, 2026-11-30.** Written as a draft before integration. The envelope
+> is now the format in production: these bytes are routed into mempool
+> admission and block connection, and Orchard is active on mainnet. Where the
+> text below says "candidate", "staged" or "not wired into admission", read it
+> as history. Two statements are corrected in place and marked.
 
 This is an implementation candidate on the integration branch, not a
 frozen consensus protocol. No new bytes are routed into production admission.
@@ -66,7 +72,8 @@ output, require a supported native witness program, reject unexpected witness
 and enforce the complete script/stack rules before producing any full-validation
 result or populating its cache. The staged host `OrchardTransparent` component
 now implements restricted native P2WPKH/key-path Taproot checks, maturity and
-contextual locks. It is not wired into admission, and the original synthetic
+contextual locks. (Corrected 2026-11-30: it is wired into mempool admission and
+block connection.) The original synthetic
 signing fixture is not a valid transparent spend. See
 `docs/design/orchard-transparent-authorization-2026-09-24.md` for exact signing
 rules and the remaining combined-authorization gate.
@@ -105,7 +112,12 @@ No historical transaction is reinterpreted or production activation selected.
 
 ## Pinned signature-encoding review
 
-`Cargo.lock` selects reddsa 0.5.2 and pasta_curves 0.5.2. Orchard's RedPallas
+(Corrected 2026-11-30: `Cargo.lock` now selects reddsa 0.6.1 and pasta_curves
+0.6.1. The code reading in this section was done on 0.5.2 and has not been
+repeated line by line on 0.6.1; the property it describes is still enforced by
+the reject-only test cases named below, which pass on 0.6.1.)
+
+`Cargo.lock` selected reddsa 0.5.2 and pasta_curves 0.5.2. Orchard's RedPallas
 wrapper calls reddsa `VerificationKey::verify`; `verify_prehashed` decodes R with
 `GroupEncoding::from_bytes` and S with `PrimeField::from_repr`, rejecting failed
 conversions before the signature equation. Pasta's compressed point decoder uses

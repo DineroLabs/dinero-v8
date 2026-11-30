@@ -1,9 +1,16 @@
-# Draft Orchard transparent authorization
+# Orchard transparent authorization
 
-This staged component implements transparent signatures and spendability over
-`OrchardCoinSnapshot`. It is not connected to mempool/block admission and does
-not activate Orchard. The new rules need protocol review and integration tests
-before the format is frozen. Historical transaction authorization is unchanged.
+> **Status, 2026-11-30.** This document was written as a draft in September
+> 2026, before integration. It is no longer a draft description: the component
+> is wired into mempool admission and into block connection, and Orchard is
+> active on mainnet. The rules below are the ones in force. The original first
+> paragraph is kept underneath for the record.
+
+*As first written:* This staged component implements transparent signatures and
+spendability over `OrchardCoinSnapshot`. It is not connected to mempool/block
+admission and does not activate Orchard. The new rules need protocol review and
+integration tests before the format is frozen. Historical transaction
+authorization is unchanged.
 
 ## Supported inputs
 

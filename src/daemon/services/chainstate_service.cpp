@@ -10170,19 +10170,48 @@ void ChainstateService::PersistStoredBodyPosition(const uint256& hash, const Fil
     // the newly repaired body unreadable after we clear it.
     auto activation_lock = AcquireBlockIngressActivationLock();
     if (!chain_db_) return;
+    // A stored body that the reader for its kind can read back. The historical
+    // decoder cannot read a block that holds an Orchard transaction; at an
+    // activated height such a body is read through the typed reader.
+    const auto typed_body_readable = [&]() -> bool {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+        if (!block_storage_) return false;
+        const auto metadata = chain_db_->getHeaderMetadata(hash);
+        if (!metadata.ok() || !consensus::OrchardActiveForHeight(Params(), metadata->height) ||
+            !(metadata->status_flags & BLOCK_HAVE_DATA) || metadata->data_size == 0) return false;
+        try {
+            const auto typed = ReadRuntimeBlockUnderLock(*chain_db_, block_storage_.get(), hash, metadata->height);
+            return typed.ok() && typed->IsOrchardProfile();
+        } catch (const std::exception&) {
+            return false;
+        }
+#else
+        return false;
+#endif
+    };
     const auto release_readable_quarantine = [&]() {
         // Deep fork-heal testing exposed bodies downloaded below the active tip
         // that never reach the ordinary scheduler drain. Metadata publication
         // must repair their readability marker too, but only after a strict
         // read verifies the stored bytes/hash. This grants no consensus validity.
+        // Either reader: with the historical one alone, a block that holds an
+        // Orchard transaction could never leave the quarantine.
         if (unreadable_blocks_.contains(hash) &&
-            ReadStoredBlock(hash).status() == Status::Ok) {
+            (ReadStoredBlock(hash).status() == Status::Ok || typed_body_readable())) {
             unreadable_blocks_.clear(hash);
         }
     };
     if (pos.offset > std::numeric_limits<uint32_t>::max()) {
         if (logger_) logger_->warning("[#309] PersistStoredBodyPosition: data offset exceeds uint32 for " +
                                       hash.GetHex().substr(0, 16));
+        return;
+    }
+    // A block that holds an Orchard transaction and already has a readable
+    // body keeps it. The archival helper below judges "already readable" with
+    // the historical decoder, so for such a block it rewrote the stored
+    // position to every newly delivered copy and reported the good one stale.
+    if (typed_body_readable()) {
+        release_readable_quarantine();
         return;
     }
     const auto persist_result = storage::PersistVerifiedArchivalBodyPosition(
@@ -14737,19 +14766,9 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
     // This prevents cascading corruption during disconnect/reconnect.
     // ═══════════════════════════════════════════════════════════════════════════
     if (!disconnect_path.empty() && consensus_utxo_set_ && active_tip_) {
-        // Get current forest commitment
-        auto current_commitment = consensus_utxo_set_->SnapshotForestCommitment();
-
-        // Fetch the active tip block to get its utreexo_root (AFTER-state)
-        auto block_result = ReadStoredBlock(active_tip_->hash);
-        if (block_result.status() == Status::Ok) {
-            const Block& tip_block = block_result.value();
-            const uint256& expected_root = tip_block.header.utreexo_root;
-
-            // Convert forest commitment to uint256 for comparison
-            uint256 forest_root;
-            std::memcpy(forest_root.begin(), current_commitment.data(), 32);
-
+        uint256 expected_root, forest_root;
+        const auto verdict = CheckTipForestBeforeReorgUnderLock(&expected_root, &forest_root);
+        if (verdict != TipForestCheck::Unavailable) {
             std::cout << "════════════════════════════════════════════════════════════════" << std::endl;
             std::cout << "🔍 [PHASE 3.3] Forest snapshot validation" << std::endl;
             std::cout << "════════════════════════════════════════════════════════════════" << std::endl;
@@ -14757,19 +14776,19 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
             std::cout << "   Expected utreexo_root: " << expected_root.GetHex().substr(0, 16) << "..." << std::endl;
             std::cout << "   Forest commitment:     " << forest_root.GetHex().substr(0, 16) << "..." << std::endl;
             std::cout << "════════════════════════════════════════════════════════════════" << std::endl;
-
-            if (forest_root != expected_root) {
-                if (logger_) {
-                    logger_->error("❌ [PHASE 3.3] FOREST SNAPSHOT MISMATCH!");
-                    logger_->error("   Expected (tip header): " + expected_root.GetHex());
-                    logger_->error("   Actual (forest):       " + forest_root.GetHex());
-                    logger_->error("   Active tip height:     " + std::to_string(active_tip_->height));
-                    logger_->error("   ABORTING REORG - forest state corrupted or out of sync");
-                    logger_->error("   Manual intervention required: resync or restore from backup");
-                }
-                return;
+        }
+        if (verdict == TipForestCheck::Mismatch) {
+            if (logger_) {
+                logger_->error("❌ [PHASE 3.3] FOREST SNAPSHOT MISMATCH!");
+                logger_->error("   Expected (tip header): " + expected_root.GetHex());
+                logger_->error("   Actual (forest):       " + forest_root.GetHex());
+                logger_->error("   Active tip height:     " + std::to_string(active_tip_->height));
+                logger_->error("   ABORTING REORG - forest state corrupted or out of sync");
+                logger_->error("   Manual intervention required: resync or restore from backup");
             }
-
+            return;
+        }
+        if (verdict == TipForestCheck::Matches) {
             if (logger_) logger_->info("[PHASE 3.3] Forest snapshot validated: commitment matches tip header");
         } else {
             // Can't fetch block - this is unusual but not necessarily fatal
@@ -20401,6 +20420,41 @@ bool ChainstateService::PrepareRuntimeReorgUnderLock(
 #endif
 }
 
+ChainstateService::TipForestCheck ChainstateService::CheckTipForestBeforeReorgUnderLock(
+        uint256* expected_out, uint256* actual_out) {
+    activation_mutex_.AssertHeld("tip forest check before reorg");
+    if (!consensus_utxo_set_ || !active_tip_) return TipForestCheck::Unavailable;
+    std::optional<uint256> expected;
+    try {
+        // The header's utreexo_root is the state AFTER applying that block.
+        const auto block = ReadStoredBlock(active_tip_->hash);
+        if (block.status() == Status::Ok) {
+            expected = block.value().header.utreexo_root;
+        }
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+        else if (chain_db_ && block_storage_ &&
+                 consensus::OrchardActiveForHeight(Params(), active_tip_->height)) {
+            // A tip that holds an Orchard transaction: the historical decoder
+            // cannot read it, and this check used to be skipped for every
+            // such tip. Same header field, read through the typed reader (as
+            // VerifyForkPointForestUnderLock does for a fork point).
+            const auto typed = ReadRuntimeBlockUnderLock(*chain_db_, block_storage_.get(),
+                                                         active_tip_->hash, active_tip_->height);
+            if (typed.ok() && typed->IsOrchardProfile()) expected = typed->Orchard().Header().utreexo_root;
+        }
+#endif
+    } catch (const std::exception&) {
+        return TipForestCheck::Unavailable;
+    }
+    if (!expected) return TipForestCheck::Unavailable;
+    const auto commitment = consensus_utxo_set_->SnapshotForestCommitment();
+    if (commitment.size() != 32) return TipForestCheck::Unavailable;
+    uint256 forest_root;
+    std::memcpy(forest_root.begin(), commitment.data(), 32);
+    if (expected_out) *expected_out = *expected;
+    if (actual_out) *actual_out = forest_root;
+    return forest_root == *expected ? TipForestCheck::Matches : TipForestCheck::Mismatch;
+}
 bool ChainstateService::VerifyForkPointForestUnderLock(CBlockIndex* fork) {
     activation_mutex_.AssertHeld("fork-point forest verification");
     if(!fork)return false;

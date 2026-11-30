@@ -65,6 +65,8 @@ public:
   SetReady(const orchard::Hash &,
            const consensus::VerifiedOrchardAuthorizations &) const;
   [[nodiscard]] OrchardAccountState CancelReserved(const orchard::Hash &) const;
+  // A signed spend the chain has not observed. See the queue's method.
+  [[nodiscard]] OrchardAccountState CancelUnsentSpend(const orchard::Hash &) const;
   const OrchardWalletScanState &Scan() const noexcept;
   const OrchardOperationQueue &Operations() const noexcept;
   // Derived selected-chain observations, not permission to delete signed
