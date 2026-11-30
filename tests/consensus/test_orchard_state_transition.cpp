@@ -53,6 +53,36 @@ int main(int argc,char**argv) {
         view.spent_nullifier={};
         LookupReject(Status::Internal,[&]{(void)PrepareOrchardStateTransition(c,{},shields,view);});
         Require(funded.Next().pool_balance==5000 && funded.Next().tree_size==2);
-        std::cout<<"Orchard state transition: honest funding/spend, parent/tree binding, anchors, nullifiers, activation, pool and lookup failure separation passed\n";
+
+        // Every bundle's anchor, whatever its flags, from the anchor rule height.
+        Require(OrchardAnchorRuleHeight(0)==UINT32_MAX && OrchardAnchorRuleHeight(1)==UINT32_MAX);
+        Require(OrchardAnchorRuleHeight(2)==0 && Fixture(base).domain.network_code==2);
+        StateReject(StateError::Context,[&]{(void)OrchardAnchorRuleHeight(3);});
+        const std::vector<VerifiedOrchardAuthorizations> anchored_at_activation{
+            Authorized(base,false,20000,"/combined-anchored-shield.bundle")};
+        const std::vector<VerifiedOrchardAuthorizations> anchored{
+            Authorized(base,false,20001,"/combined-anchored-shield.bundle")};
+        OrchardStateLookups strict{
+            [&](const uint256& a)->StatusOr<bool>{return a==funded.Next().anchor;},
+            [](const uint256&)->StatusOr<bool>{return false;}};
+        // Spends disabled, anchor = a real root of the funded parent: accepted.
+        const auto anchored_ok=PrepareOrchardStateTransition(next,funded.Next(),anchored,strict);
+        Require(anchored_ok.Next().pool_balance==10000 && anchored_ok.Next().tree_size==4);
+        CheckOrchardAnchorPolicy(anchored,strict);
+        // The same root unknown to the selected parent: refused by consensus and policy.
+        OrchardStateLookups unknown{
+            [](const uint256&)->StatusOr<bool>{return false;},
+            [](const uint256&)->StatusOr<bool>{return false;}};
+        // At activation no root exists yet: refused as an anchor, not a lookup error.
+        StateReject(StateError::Anchor,[&]{(void)PrepareOrchardStateTransition(c,{},anchored_at_activation,unknown);});
+        StateReject(StateError::Anchor,[&]{(void)PrepareOrchardStateTransition(next,funded.Next(),anchored,unknown);});
+        StateReject(StateError::Anchor,[&]{CheckOrchardAnchorPolicy(anchored,unknown);});
+        unknown.active_anchor=[](const uint256&)->StatusOr<bool>{return Status::Io;};
+        LookupReject(Status::Io,[&]{CheckOrchardAnchorPolicy(anchored,unknown);});
+        // An empty-root shield (every shield this wallet builds) needs no lookup.
+        unknown.active_anchor={};
+        CheckOrchardAnchorPolicy(shields,unknown);
+        (void)PrepareOrchardStateTransition(c,{},shields,unknown);
+        std::cout<<"Orchard state transition: honest funding/spend, parent/tree binding, anchors (every bundle from the anchor rule height, and relay policy), nullifiers, activation, pool and lookup failure separation passed\n";
     } catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
 }

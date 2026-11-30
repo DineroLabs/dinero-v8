@@ -236,4 +236,27 @@ fn main() {
         .unwrap();
     assert_eq!(received.0.value().inner(), 4500);
     save(dir, "combined-spend", &spend, d);
+
+    // Appended last so every fixture above keeps its RNG stream. A valid
+    // spends-disabled shield whose anchor is NOT the empty root (the funded
+    // root above): consensus never checks it below the anchor rule height,
+    // and relay policy must check it against the active anchors.
+    let mut builder =
+        Builder::new(BundleType::DEFAULT, version, Flags::SPENDS_DISABLED, anchor).unwrap();
+    builder
+        .add_output(None, recipient, NoteValue::from_raw(5000), [0; 512])
+        .unwrap();
+    let (unproven, _) = builder
+        .build_with_profile1_shuffle::<i64>(&mut rng)
+        .unwrap()
+        .unwrap();
+    assert_eq!(unproven.anchor().to_bytes(), anchor.to_bytes());
+    let effect: [u8; 32] = unproven.commitment(TxVersion::V5).unwrap().into();
+    let d = intent(effect, unproven.actions().len(), -5000, 32);
+    let anchored = unproven
+        .create_proof(&pk, &mut rng)
+        .unwrap()
+        .apply_signatures(&mut rng, d, &[])
+        .unwrap();
+    save(dir, "combined-anchored-shield", &anchored, d);
 }

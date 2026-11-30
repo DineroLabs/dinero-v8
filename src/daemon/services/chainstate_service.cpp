@@ -24927,6 +24927,7 @@ std::vector<uint8_t> ChainstateService::finalizeRuntimeWalletShield(
     consensus::AccumulateOrchardInputResources(parsed,snapshot.Coins(),usage);
     const auto authorization=consensus::VerifyOrchardAuthorizations(snapshot,selected->context.domain,selected->context.height,selected->Mtp());
     (void)consensus::CheckOrchardTransactions(selected->context,selected->parent,{&authorization,1},selected->Lookups());
+    consensus::CheckOrchardAnchorPolicy({&authorization,1},selected->Lookups());
     auto bytes=envelope->CanonicalBytes(); // Preallocate before the durable Ready commit.
     const std::function<void()> current_source=selected->compact_coins?std::function<void()>([&]{
         activation_mutex_.AssertHeld("compact shield Ready commit");
@@ -25009,6 +25010,7 @@ ChainstateService::AuthorizeOrchardWalletTransaction(const orchard::TransactionE
     auto authorization=std::make_shared<const consensus::VerifiedOrchardAuthorizations>(
         consensus::VerifyOrchardAuthorizations(snapshot,selected->context.domain,selected->context.height,selected->Mtp()));
     (void)consensus::CheckOrchardTransactions(selected->context,selected->parent,{authorization.get(),1},selected->Lookups());
+    consensus::CheckOrchardAnchorPolicy({authorization.get(),1},selected->Lookups());
     return authorization;
 #else
     (void)envelope;(void)domain;(void)activation;
@@ -25072,6 +25074,7 @@ MempoolOrchardValidation ChainstateService::ValidateOrchardPoolProofsUnderLock(
             consensus::AccumulateOrchardInputResources(parsed,snapshot.Coins(),usage);
             const auto verified=consensus::VerifyOrchardAuthorizations(snapshot,context.domain,context.height,mtp);
             const auto checked=consensus::CheckOrchardTransactions(context,parent,{&verified,1},lookups);
+            consensus::CheckOrchardAnchorPolicy({&verified,1},lookups);
             const auto& flow=checked.Flows().at(0);
             // Each independent reservation must fit the selected parent in
             // every selection order; pending deposits cannot fund withdrawals.
@@ -25149,6 +25152,7 @@ MempoolSelectionValidation ChainstateService::ValidateOrchardSelectionProofsUnde
             transactions, selected->context, selected->coins, selected->Mtp());
         (void)consensus::CheckOrchardTransactions(selected->context, selected->parent,
             checked.Authorizations(), selected->Lookups());
+        consensus::CheckOrchardAnchorPolicy(checked.Authorizations(), selected->Lookups());
         for (const auto& transaction : checked.Transactions()) {
             if (!result.fees.emplace(transaction.txid.AsUint256(), transaction.fee).second)
                 return MempoolSelectionValidation{};
