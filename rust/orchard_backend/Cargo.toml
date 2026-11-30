@@ -25,6 +25,3 @@ sha2 = "=0.10.9"
 
 [profile.release]
 panic = "unwind"
-
-[patch.crates-io]
-orchard = { path = "vendor/orchard" }

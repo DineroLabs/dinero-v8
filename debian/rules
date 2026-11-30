@@ -20,11 +20,6 @@ DEB_OPENSSL_VERSION := 3.5.7
 %:
 	dh $@ --buildsystem=cmake
 
-# dh_clean normally removes *.orig files, including the tracked Orchard
-# vendor manifest. Keep that source file intact across package builds.
-override_dh_clean:
-	dh_clean -Xrust/orchard_backend/vendor/orchard/Cargo.toml.orig
-
 # postinst reads the example by this exact path to seed /etc/dinero/dinero.conf.
 # Debian's default dh_compress would append .gz and silently skip that step.
 override_dh_compress:
