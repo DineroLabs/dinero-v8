@@ -949,9 +949,11 @@ private Q_SLOTS:
         // A smaller amount is a new payment: asked again, and usable.
         amount->setText("1.5");
         QVERIFY(review->isEnabled());
-        // An answer for another account, a malformed one, and a node that does
-        // not know the request leave the fee alone and block nothing.
+        // An answer for another account, a malformed one, a node with no fee
+        // floor (it answers 0) and a node that does not know the request
+        // leave the fee alone and block nothing.
         for(const QJsonValue reply:{QJsonValue(QJsonObject{{"account",7},{"required_fee_una",12466}}),
+                                    QJsonValue(QJsonObject{{"account",0},{"required_fee_una",0},{"virtual_size",9309}}),
                                     QJsonValue(QJsonObject{{"account",0},{"required_fee_una","12466"}}),
                                     QJsonValue(QJsonObject{{"error","Method not found"}}),
                                     QJsonValue(QJsonObject{{"error","Authenticated Orchard replay source unavailable"}})}) {
