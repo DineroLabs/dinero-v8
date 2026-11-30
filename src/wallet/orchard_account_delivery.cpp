@@ -1834,6 +1834,10 @@ OrchardAccountDelivery::IssuedReceiver OrchardAccountDelivery::IssueCatalogWithR
 namespace {
 // 1: an attempt was started and its outcome is not recorded. 2: admitted once.
 constexpr int kSubmissionPending=1,kSubmissionSent=2;
+// attempts: submissions started whose outcome is not recorded yet.
+constexpr const char* kSubmissionTable=
+    "CREATE TABLE IF NOT EXISTS orchard_submission_v1(operation_id BLOB PRIMARY KEY CHECK(length(operation_id)=32),"
+    "state INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID";
 struct SubmissionStatement {
     sqlite3_stmt* p=nullptr;
     SubmissionStatement(sqlite3* db,const char* sql){Check(sqlite3_prepare_v2(db,sql,-1,&p,nullptr)==SQLITE_OK);}
@@ -1857,21 +1861,27 @@ void OrchardAccountDelivery::RecordSubmissionAttempt(WalletManager& w,uint64_t s
     Check(id!=orchard::Hash{});
     auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session&&lease->Database());
     auto* db=lease->Database();Transaction tx(db);
-    Exec(db,"CREATE TABLE IF NOT EXISTS orchard_submission_v1(operation_id BLOB PRIMARY KEY CHECK(length(operation_id)=32),"
-            "state INTEGER NOT NULL CHECK(state IN(1,2))) WITHOUT ROWID");
-    // An operation already admitted once stays so; one already pending stays pending.
-    SubmissionStatement q(db,"INSERT OR IGNORE INTO orchard_submission_v1(operation_id,state) VALUES(?,1)");q.Id(id);q.Done();
+    Exec(db,kSubmissionTable);
+    // An operation already admitted once stays so. Every attempt in flight is
+    // counted, so that one attempt's refusal cannot erase another's mark.
+    SubmissionStatement q(db,"INSERT INTO orchard_submission_v1(operation_id,state,attempts) VALUES(?,1,1) "
+        "ON CONFLICT(operation_id) DO UPDATE SET attempts=attempts+1");q.Id(id);q.Done();
     Check(SubmissionState(db,id).has_value());tx.Commit();
 }
 void OrchardAccountDelivery::RecordSubmissionOutcome(WalletManager& w,uint64_t session,const orchard::Hash& id,bool may_have_left){
     Check(id!=orchard::Hash{});
     auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session&&lease->Database());
     auto* db=lease->Database();Transaction tx(db);
-    const auto state=SubmissionState(db,id);Check(state.has_value()); // an outcome follows a recorded attempt
+    Exec(db,kSubmissionTable);
     if(may_have_left){
-        SubmissionStatement q(db,"UPDATE orchard_submission_v1 SET state=2 WHERE operation_id=?");q.Id(id);q.Done();
-    }else if(*state==kSubmissionPending){
-        SubmissionStatement q(db,"DELETE FROM orchard_submission_v1 WHERE operation_id=? AND state=1");q.Id(id);q.Done();
+        // Never depends on the row still being there: an admission is always recorded.
+        SubmissionStatement q(db,"INSERT INTO orchard_submission_v1(operation_id,state,attempts) VALUES(?,2,0) "
+            "ON CONFLICT(operation_id) DO UPDATE SET state=2,attempts=max(attempts-1,0)");q.Id(id);q.Done();
+    }else{
+        // This attempt is over. The mark goes only when no other attempt is
+        // still in flight and the operation was never admitted.
+        SubmissionStatement less(db,"UPDATE orchard_submission_v1 SET attempts=max(attempts-1,0) WHERE operation_id=?");less.Id(id);less.Done();
+        SubmissionStatement gone(db,"DELETE FROM orchard_submission_v1 WHERE operation_id=? AND state=1 AND attempts=0");gone.Id(id);gone.Done();
     }
     tx.Commit();
 }

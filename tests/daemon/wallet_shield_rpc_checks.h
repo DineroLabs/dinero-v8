@@ -195,13 +195,21 @@ TEST(WalletShieldRpc, SubmissionRecordIsCrashSafeAndNeverForgetsAnAdmission){
     f.Reopen();ASSERT_TRUE(f.wallet->EnsureRuntimeWalletBindings());EXPECT_TRUE(f.MayHaveLeft(a));
     // Refused, never admitted: nothing remains.
     outcome(a,false);EXPECT_FALSE(f.MayHaveLeft(a));
-    attempt(a);attempt(a);outcome(a,false);EXPECT_FALSE(f.MayHaveLeft(a));
+    attempt(a);attempt(a);outcome(a,false);EXPECT_TRUE(f.MayHaveLeft(a));   // one of the two is still in flight
+    outcome(a,false);EXPECT_FALSE(f.MayHaveLeft(a));
     // Admitted once: a later refusal does not undo it.
     attempt(b);outcome(b,true);EXPECT_TRUE(f.MayHaveLeft(b));
     attempt(b);EXPECT_TRUE(f.MayHaveLeft(b));outcome(b,false);EXPECT_TRUE(f.MayHaveLeft(b));
     f.Reopen();ASSERT_TRUE(f.wallet->EnsureRuntimeWalletBindings());EXPECT_TRUE(f.MayHaveLeft(b));EXPECT_FALSE(f.MayHaveLeft(a));
-    // An outcome with no recorded attempt, and the empty id, are refused.
-    EXPECT_THROW(outcome(c,true),std::exception);EXPECT_FALSE(f.MayHaveLeft(c));
+    // Two calls for one operation at once: the refusal of one must not erase
+    // the mark of the other, which is then admitted.
+    attempt(c);attempt(c);outcome(c,false);EXPECT_TRUE(f.MayHaveLeft(c));   // the other is still in flight
+    outcome(c,true);EXPECT_TRUE(f.MayHaveLeft(c));
+    const orchard::Hash d{10},e{11};
+    attempt(d);attempt(d);outcome(d,false);outcome(d,false);EXPECT_FALSE(f.MayHaveLeft(d));   // both refused
+    // An admission is recorded even if its mark is gone, and a stray refusal changes nothing.
+    outcome(e,true);EXPECT_TRUE(f.MayHaveLeft(e));
+    outcome(orchard::Hash{12},false);EXPECT_FALSE(f.MayHaveLeft(orchard::Hash{12}));
     EXPECT_THROW(attempt(orchard::Hash{}),std::exception);
 }
 TEST(WalletShieldRpc, SharedReservationsManualLocksAndInsufficientFundsDoNotIssueChange){
