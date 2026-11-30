@@ -160,7 +160,7 @@ TEST(OrchardOperationStatus, ReservedSignedAndReopenPreserveDurableBytes) {
     const auto authorization=f.Prove(request);const auto ready=f.Ready(1,request.revision,authorization);const auto signed_bytes=f.Snapshot();
     const auto signed_state=f.List();ASSERT_FALSE(signed_state.isMember("error"));EXPECT_EQ(signed_state["operations"][0]["durable_state"].asString(),"signed");
     EXPECT_FALSE(signed_state["operations"][0].isMember("completion_method"));
-    EXPECT_EQ(signed_state["account_revision"].asUInt64(),ready.revision);EXPECT_EQ(signed_state["operations"][0].size(),4u);EXPECT_TRUE(signed_state["operations"][0]["chain_observation"].isNull());EXPECT_EQ(signed_state["operations"][0]["txid"].asString(),MempoolTransaction::FromOrchard(authorization.Transaction()).GetTxid().AsUint256().GetHex());EXPECT_EQ(f.Snapshot(),signed_bytes);
+    EXPECT_EQ(signed_state["account_revision"].asUInt64(),ready.revision);ASSERT_TRUE(signed_state["operations"][0].isMember("may_have_left"));EXPECT_FALSE(signed_state["operations"][0]["may_have_left"].asBool());EXPECT_EQ(signed_state["operations"][0].size(),5u);EXPECT_TRUE(signed_state["operations"][0]["chain_observation"].isNull());EXPECT_EQ(signed_state["operations"][0]["txid"].asString(),MempoolTransaction::FromOrchard(authorization.Transaction()).GetTxid().AsUint256().GetHex());EXPECT_EQ(f.Snapshot(),signed_bytes);
     const auto other=f.List(17);ASSERT_FALSE(other.isMember("error"));EXPECT_TRUE(other["operations"].empty());EXPECT_EQ(f.Snapshot(),signed_bytes);
     {auto use=WalletService::AcquireWalletUse(f.wallet);use->Wallet().open("canonical-recovery");}
     EXPECT_TRUE(f.List().isMember("error"));EXPECT_EQ(f.Snapshot(),signed_bytes);

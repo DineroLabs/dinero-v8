@@ -17,11 +17,11 @@ struct HttpRpcRequestTestAccess {
     }
 };
 namespace {
-constexpr std::array<const char*,8> mutations{{
+constexpr std::array<const char*,9> mutations{{
     "wallet.orchard.createaccount","wallet.orchard.getnewaddress",
     "wallet.orchard.queueshield","wallet.orchard.finishshield",
     "wallet.orchard.queuespend","wallet.orchard.finishspend",
-    "wallet.orchard.cancelreserved","wallet.orchard.exportviewingkey"}};
+    "wallet.orchard.cancelreserved","wallet.orchard.cancelsigned","wallet.orchard.exportviewingkey"}};
 constexpr std::array<const char*,5> observations{{
     "wallet.orchard.getwalletbinding","wallet.orchard.getbalance",
     "wallet.orchard.listaccounts","wallet.orchard.listoperations",
