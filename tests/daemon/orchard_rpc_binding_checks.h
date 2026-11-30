@@ -1,12 +1,12 @@
 #pragma once
 namespace dinero {
 namespace {
-const std::array<const char*,10> OrchardBoundMethods{
+const std::array<const char*,11> OrchardBoundMethods{
     "wallet.orchard.createaccount","wallet.orchard.getnewaddress",
     "wallet.orchard.getbalance","wallet.orchard.listoperations",
     "wallet.orchard.queuespend","wallet.orchard.finishspend",
     "wallet.orchard.queueshield","wallet.orchard.finishshield",
-    "wallet.orchard.cancelreserved","wallet.orchard.cancelsigned"};
+    "wallet.orchard.cancelreserved","wallet.orchard.cancelsigned","wallet.orchard.exportviewingkey"};
 din::Json OrchardBindingRequest(const char* name="canonical-recovery") {
     din::Json p;p["wallet_name"]=name;return p;
 }
@@ -18,6 +18,9 @@ din::Json OrchardBoundShape(const std::string& method) {
     }
     if(method.ends_with("cancelsigned")){
         auto p=OrchardOperationListRequest();p["operation_id"]=std::string(63,'0')+"1";p["may_still_confirm"]=true;return p;
+    }
+    if(method.ends_with("exportviewingkey")){
+        auto p=OrchardOperationListRequest();p["reveals_all_payments"]=true;return p;
     }
     return OrchardOperationListRequest();
 }

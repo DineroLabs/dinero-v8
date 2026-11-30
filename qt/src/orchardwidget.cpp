@@ -237,6 +237,28 @@ void OrchardWidget::setupUi() {
     rl->addStretch();
     root->addWidget(receive);
 
+    // --- Viewing key (for an auditor or accountant) ---
+    auto* viewing = new QGroupBox("Let someone see this account's payments", this);
+    viewing->setObjectName("orchardViewing");
+    auto* vl = new QHBoxLayout(viewing);
+    viewingKeyButton_ = ChromeButton(QString::fromUtf8("Show viewing key…"),
+        "A key that lets someone see every payment of this account. It cannot spend.", "orchardViewingKeyButton", viewing);
+    viewingKey_ = new QLineEdit(viewing);
+    viewingKey_->setObjectName("orchardViewingKey");
+    viewingKey_->setReadOnly(true);
+    viewingKey_->setMinimumWidth(420);
+    viewingKey_->setVisible(false);
+    copyViewingKey_ = ChromeButton("Copy", "Copy the viewing key to the clipboard", "orchardCopyViewingKey", viewing);
+    copyViewingKey_->setVisible(false);
+    hideViewingKey_ = ChromeButton("Hide", "Remove the viewing key from the screen", "orchardHideViewingKey", viewing);
+    hideViewingKey_->setVisible(false);
+    vl->addWidget(viewingKeyButton_);
+    vl->addWidget(viewingKey_, 1);
+    vl->addWidget(copyViewingKey_);
+    vl->addWidget(hideViewingKey_);
+    vl->addStretch();
+    root->addWidget(viewing);
+
     status_ = new QLabel(this);
     status_->setObjectName("orchardStatus");
     status_->setWordWrap(true);
@@ -308,6 +330,10 @@ void OrchardWidget::setupUi() {
 
     connect(createAccount_, &QPushButton::clicked, this, &OrchardWidget::onCreateAccount);
     connect(newAddress_, &QPushButton::clicked, this, &OrchardWidget::onNewAddress);
+    connect(viewingKeyButton_, &QPushButton::clicked, this, &OrchardWidget::onExportViewingKey);
+    connect(copyViewingKey_, &QPushButton::clicked, this,
+            [this] { QApplication::clipboard()->setText(viewingKey_->text()); showStatus("Viewing key copied", false); });
+    connect(hideViewingKey_, &QPushButton::clicked, this, [this] { hideViewingKey(); updateForm(); });
     connect(review_, &QPushButton::clicked, this, &OrchardWidget::onReview);
     connect(retry_, &QPushButton::clicked, this, &OrchardWidget::onRetry);
     connect(copyAddress_, &QPushButton::clicked, this,
@@ -327,6 +353,7 @@ void OrchardWidget::setWalletScope(const QString& walletName) {
     const bool unfinished = payment_ && !OF::IsFinal(payment_->state()) && payment_->state() != OF::State::Draft;
     const QString previous = wallet_;
     ++generation_;  // replies for the previous wallet no longer match
+    hideViewingKey();
     wallet_ = walletName;
     walletBinding_.clear();
     clearHistory("History unknown");
@@ -384,6 +411,7 @@ void OrchardWidget::onConnectionContextChanged() {
 void OrchardWidget::setWalletUnlocked(bool unlocked) {
     const bool newlyUnlocked=unlocked&&!unlocked_;
     unlocked_ = unlocked;
+    if(!unlocked)hideViewingKey();   // a locked wallet shows no key
     if(newlyUnlocked)refreshAccounts();
     updateForm();
 }
@@ -452,6 +480,7 @@ void OrchardWidget::onAccountChanged(int index) {
     }
     if(operationsErrorVisible_)showStatus({},false);
     ++generation_; // Late balances, errors and effects belong to the old account selection.
+    hideViewingKey();
     account_=next.account;accountSelected_=true;accountsInFlight_=false;activationInFlight_=false;
     payment_.reset();clearAccountView();revision_=next.revision;
     if(OF::LooksLikeOrchardAddress(next.firstReceiveAddress,chain_)) {
@@ -514,6 +543,33 @@ void OrchardWidget::onCreateAccount() {
     if(!unlocked_ || !activationObserved_ || !OC::ValidBinding(walletBinding_) || creatingAccount_ ||
        !accountsSnapshot_ || !accountsSnapshot_->accounts.isEmpty() || !canChooseAccount())return;
     creatingAccount_=true;send("create",OC::kCreateAccount,OC::AccountParams(0));updateForm();
+}
+void OrchardWidget::hideViewingKey() {
+    viewingKeyInFlight_ = false;
+    viewingKey_->clear();
+    viewingKey_->setVisible(false);
+    copyViewingKey_->setVisible(false);
+    hideViewingKey_->setVisible(false);
+}
+void OrchardWidget::onExportViewingKey() {
+    if(!accountKnown() || !unlocked_ || !OC::ValidBinding(walletBinding_) || viewingKeyInFlight_)return;
+    const auto generation=generation_;const auto binding=walletBinding_;
+    QMessageBox box(this);box.setWindowTitle("Show viewing key");box.setIcon(QMessageBox::Warning);
+    box.setText("Show the viewing key of this private account?");
+    box.setInformativeText("Anyone who has this key can see every payment this account has received and made, "
+                           "and every one it receives or makes from now on. It cannot be taken back once shared. "
+                           "The key cannot spend your money. Give it only to someone who should see all of that, "
+                           "such as an accountant.");
+    auto* go=box.addButton("Show the key",QMessageBox::AcceptRole);
+    auto* keep=box.addButton("Keep it private",QMessageBox::RejectRole);box.setDefaultButton(keep);box.exec();
+    if(box.clickedButton()!=go)return;
+    // The dialog processes events: act only on the same wallet and account.
+    if(generation!=generation_ || binding!=walletBinding_ || !accountKnown() || !unlocked_) {
+        showStatus("Wallet or account changed; ask for the viewing key again.",true);return;
+    }
+    viewingKeyInFlight_=true;
+    send("viewkey", OC::kExportViewingKey, OC::ViewingKeyParams(account_));
+    updateForm();
 }
 void OrchardWidget::onNewAddress() {
     if(!accountKnown() || !unlocked_ || !activationObserved_ || !OC::ValidBinding(walletBinding_))return;
@@ -669,6 +725,7 @@ void OrchardWidget::updateForm() {
         : "Create the first private receiving account for this wallet.");
     accountSelector_->setEnabled(accountsSnapshot_ && canChooseAccount() && OC::ValidBinding(walletBinding_));
     newAddress_->setEnabled(accountKnown() && unlocked_ && activationObserved_ && OC::ValidBinding(walletBinding_) && revision_!=0);
+    viewingKeyButton_->setEnabled(accountKnown() && unlocked_ && OC::ValidBinding(walletBinding_) && !viewingKeyInFlight_);
     review_->setEnabled(blocker.isEmpty());
     resume_->setEnabled(selectedResumableOperation()!=nullptr);
     cancel_->setEnabled(selectedCancellableOperation()!=nullptr);
@@ -933,6 +990,20 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
             if(!feeChosenByUser_)fee_->setText(OF::FormatDin(*fee));
         } else if(object.value("error_code").toString()=="insufficient_funds") {
             estimatedFeeUna_.reset();estimateInsufficient_=true;
+        }
+        updateForm();return;
+    }
+    if(shortName=="viewkey") {
+        if(!viewingKeyInFlight_)return;   // hidden, or the wallet or account changed, since it was asked for
+        viewingKeyInFlight_=false;
+        if(const auto key=OC::ParseViewingKey(result,account_,chain_)) {
+            viewingKey_->setText(*key);viewingKey_->setCursorPosition(0);
+            viewingKey_->setVisible(true);copyViewingKey_->setVisible(true);hideViewingKey_->setVisible(true);
+            showStatus("This key shows every payment of this account. It cannot spend.",false);
+        } else {
+            const auto error=OC::InBandError(result).value_or(QString());
+            showStatus(error.isEmpty() ? QString("The node's answer was not understood. No viewing key is shown.")
+                                       : FriendlyError(error),true);
         }
         updateForm();return;
     }

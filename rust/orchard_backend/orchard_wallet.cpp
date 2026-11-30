@@ -49,6 +49,18 @@ std::string WalletReceiver::EncodeAddress(WalletNetwork network)const {
     if(text.length>90)throw BackendError(DINERO_ORCHARD_FORMAT);
     return {reinterpret_cast<const char*>(text.text),text.length};
 }
+static_assert(sizeof(DineroOrchardViewingKeyText)==196);
+static_assert(offsetof(DineroOrchardViewingKeyText,text)==4);
+std::string EncodeViewingKey(const FullViewingKeyBytes& fvk,WalletNetwork network) {
+    DineroOrchardViewingKeyText text{};Check(dinero_orchard_viewing_key_encode_v1(fvk.data(),uint8_t(network),&text));
+    if(text.length>sizeof(text.text))throw BackendError(DINERO_ORCHARD_FORMAT);
+    return {reinterpret_cast<const char*>(text.text),text.length};
+}
+FullViewingKeyBytes DecodeViewingKey(std::string_view text,WalletNetwork network) {
+    FullViewingKeyBytes fvk{};
+    Check(dinero_orchard_viewing_key_decode_v1(reinterpret_cast<const uint8_t*>(text.data()),text.size(),uint8_t(network),fvk.data()));
+    return fvk;
+}
 
 static_assert(sizeof(DineroOrchardNoteFacts)==632);
 static_assert(offsetof(DineroOrchardNoteFacts,memo)==115);

@@ -4,6 +4,7 @@
 
 #include <QApplication>
 #include <QComboBox>
+#include <QClipboard>
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
@@ -767,6 +768,79 @@ private Q_SLOTS:
     // payment ("check the saved payments before starting another") and had
     // no way to clear the row. A reserved, unsigned request can now be
     // cancelled on the node; nothing was sent for it.
+    // The viewing key is asked for only after the user agrees to what it
+    // reveals, is shown only from a reply that is this account's key, and
+    // leaves the screen when the wallet is locked or changed.
+    void theViewingKeyIsShownOnlyAfterAgreeingAndNeverOutlivesTheWallet() {
+        ready();
+        auto* button=Find<QPushButton>(tab_,"orchardViewingKeyButton");
+        auto* field=Find<QLineEdit>(tab_,"orchardViewingKey");
+        auto* copy=Find<QPushButton>(tab_,"orchardCopyViewingKey");
+        auto* hide=Find<QPushButton>(tab_,"orchardHideViewingKey");
+        auto* status=Find<QLabel>(tab_,"orchardStatus");
+        const QString key="rdinview1"+QString(150,'q');
+        const auto requests=[this]{int n=0;for(const auto& r:sent_)if(r.method=="wallet.orchard.exportviewingkey")++n;return n;};
+        QVERIFY(button->isEnabled());QVERIFY(field->isHidden());QVERIFY(copy->isHidden());
+        // Declining sends nothing.
+        QTimer::singleShot(100,[]{if(auto* box=qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))box->reject();});
+        button->click();
+        QCOMPARE(requests(),0);QVERIFY(field->isHidden());
+        // Agreeing sends exactly the documented request.
+        confirmNextDialog();button->click();
+        QCOMPARE(requests(),1);
+        Sent sent=last("wallet.orchard.exportviewingkey");
+        QCOMPARE(sent.params.value("account").toInt(),0);
+        QCOMPARE(sent.params.value("reveals_all_payments").toBool(),true);
+        QVERIFY(sent.params.value("reveals_all_payments").isBool());
+        QCOMPARE(sent.params.value("wallet_binding").toString(),QString(64,'a'));
+        QCOMPARE(sent.params.size(),3);
+        QVERIFY(!button->isEnabled());                         // one call at a time
+        // Replies that are not this account's viewing key show nothing.
+        const QList<QJsonObject> wrong{
+            {{"account",1},{"can_spend",false},{"viewing_key",key}},                       // another account
+            {{"account",0},{"can_spend",true},{"viewing_key",key}},                        // claims it can spend
+            {{"account",0},{"viewing_key",key}},                                           // does not say
+            {{"account",0},{"can_spend",false},{"viewing_key","rdinorch1"+QString(150,'q')}}, // an address
+            {{"account",0},{"can_spend",false},{"viewing_key","dinview1"+QString(150,'q')}},  // another network
+            {{"account",0},{"can_spend",false},{"viewing_key","rdinview1"+QString(150,'Q')}}, // not the text form
+            {{"account",0},{"can_spend",false},{"viewing_key","rdinview1qq"}}};            // too short
+        for(const auto& reply:wrong) {
+            rawReply(sent,reply);
+            QVERIFY2(field->isHidden(),QJsonDocument(reply).toJson().constData());QVERIFY(field->text().isEmpty());
+            QVERIFY(status->text().contains("No viewing key is shown"));
+            QVERIFY(button->isEnabled());
+            confirmNextDialog();button->click();sent=last("wallet.orchard.exportviewingkey");
+        }
+        // The node's refusal is shown, and no key.
+        rawReply(sent,QJsonObject{{"error","Wallet is locked"},{"error_code","wallet_locked"}});
+        QVERIFY(field->isHidden());QVERIFY(!status->text().isEmpty());QVERIFY(button->isEnabled());
+        // The real reply shows the key, with its warning, and it can be copied and hidden.
+        confirmNextDialog();button->click();sent=last("wallet.orchard.exportviewingkey");
+        rawReply(sent,QJsonObject{{"account",0},{"can_spend",false},{"viewing_key",key}});
+        QVERIFY(!field->isHidden());QCOMPARE(field->text(),key);QVERIFY(field->isReadOnly());
+        QVERIFY(status->text().contains("every payment"));QVERIFY(status->text().contains("cannot spend"));
+        copy->click();QCOMPARE(QApplication::clipboard()->text(),key);
+        hide->click();QVERIFY(field->isHidden());QVERIFY(field->text().isEmpty());QVERIFY(hide->isHidden());
+        // A late copy of the reply after hiding shows nothing.
+        rawReply(sent,QJsonObject{{"account",0},{"can_spend",false},{"viewing_key",key}});
+        QVERIFY(field->isHidden());QVERIFY(field->text().isEmpty());
+        // Locking the wallet removes a shown key, and a locked wallet cannot ask.
+        confirmNextDialog();button->click();sent=last("wallet.orchard.exportviewingkey");
+        rawReply(sent,QJsonObject{{"account",0},{"can_spend",false},{"viewing_key",key}});
+        QVERIFY(!field->isHidden());
+        tab_->setWalletUnlocked(false);
+        QVERIFY(field->isHidden());QVERIFY(field->text().isEmpty());QVERIFY(!button->isEnabled());
+        // Changing the wallet removes a shown key; the old wallet's reply is ignored.
+        tab_->setWalletUnlocked(true);
+        confirmNextDialog();button->click();sent=last("wallet.orchard.exportviewingkey");
+        rawReply(sent,QJsonObject{{"account",0},{"can_spend",false},{"viewing_key",key}});
+        QVERIFY(!field->isHidden());
+        confirmNextDialog();button->click();const Sent pending=last("wallet.orchard.exportviewingkey");
+        tab_->setWalletScope("bob");
+        QVERIFY(field->isHidden());QVERIFY(field->text().isEmpty());
+        rawReply(pending,QJsonObject{{"account",0},{"can_spend",false},{"viewing_key",key}});
+        QVERIFY(field->isHidden());QVERIFY(field->text().isEmpty());
+    }
     void aReservedRequestCanBeCancelledAndASignedOneCannot() {
         for(const auto& method:QStringList{"wallet.orchard.finishshield","wallet.orchard.finishspend"}) {
             ready();
