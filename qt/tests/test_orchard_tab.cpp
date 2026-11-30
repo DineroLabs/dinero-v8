@@ -966,6 +966,28 @@ private Q_SLOTS:
         QMetaObject::invokeMethod(tab_,"onEstimateDue");
         for(qsizetype i=before;i<sent_.size();++i)QVERIFY(sent_[i].method!="wallet.orchard.estimatefee");
     }
+    // A request saved by a much older version cannot be finished. The node
+    // cancels it and says so; the page shows that as the end of it, with no
+    // Retry, and reads the saved requests and the balance again.
+    void aRetiredSavedRequestIsShownAsCancelledWithNoRetry() {
+        ready();rawReply(last("wallet.orchard.listoperations"),[&]{
+            auto s=storedSnapshot("wallet.orchard.finishspend");auto rows=s["operations"].toArray();auto row=rows[0].toObject();
+            row["durable_state"]="reserved";row.remove("txid");rows[0]=row;s["operations"]=rows;return s;}());
+        auto* table=Find<QTableWidget>(tab_,"orchardOperationsTable");table->selectRow(0);
+        auto* resume=Find<QPushButton>(tab_,"orchardResume");QVERIFY(resume->isEnabled());
+        confirmNextDialog();resume->click();
+        const Sent finish=last("wallet.orchard.finishspend");
+        const auto count=sent_.size();
+        rawReply(finish,QJsonObject{{"error","retired"},{"error_code","saved_plan_retired"},{"retryable",false},{"cancelled",true}});
+        QVERIFY(tab_->paymentState().has_value());
+        QCOMPARE(*tab_->paymentState(),OrchardFlow::State::Archived);
+        const auto detail=Find<QLabel>(tab_,"orchardPaymentDetail")->text();
+        QVERIFY2(detail.contains("older version"),qPrintable(detail));
+        QVERIFY(detail.contains("nothing was sent"));QVERIFY(detail.contains("Start the payment again"));
+        QVERIFY(!Find<QPushButton>(tab_,"orchardRetry")->isVisible());
+        QMetaObject::invokeMethod(tab_,"onRetry");QMetaObject::invokeMethod(tab_,"onPoll");
+        for(qsizetype i=count;i<sent_.size();++i)QVERIFY(!sent_[i].method.startsWith("wallet.orchard.finish"));
+    }
     void connectionChangeCannotRetargetPendingPayment() {
         ready();fillSend();confirmNextDialog();Find<QPushButton>(tab_,"orchardReview")->click();const auto queue=last("wallet.orchard.queuespend");
         const auto count=sent_.size();QMetaObject::invokeMethod(tab_,"onConnectionContextChanged",Qt::DirectConnection);
