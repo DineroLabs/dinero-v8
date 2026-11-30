@@ -73,6 +73,7 @@ private Q_SLOTS:
     void onRetry();
     void onResumeSelected();
     void onCancelSelected();
+    void onEstimateDue();
     void onPoll();
     void updateForm();
 
@@ -151,6 +152,17 @@ private:
     QPushButton* retry_;
     QPushButton* resume_;
     QPushButton* cancel_ = nullptr;
+    // The fee the node says the payment being typed needs (sends and
+    // unshields). Asked a moment after the recipient and amount stop
+    // changing; never for a shield.
+    QString estimateIntentKey() const;
+    QTimer* estimateTimer_ = nullptr;
+    QString estimateKey_;                      // the intent the fields below belong to
+    QString estimateToken_;                    // the request in flight, if any
+    quint64 estimateSerial_ = 0;
+    std::optional<quint64> estimatedFeeUna_;   // what the node answered for estimateKey_
+    bool estimateInsufficient_ = false;        // the account cannot pay it plus its fee
+    bool feeChosenByUser_ = false;             // the user typed a fee: never overwritten
     QString cancelOperationId_;   // the request a cancel call is in flight for
     QTableWidget* operations_;
     QLabel* operationsEmpty_;

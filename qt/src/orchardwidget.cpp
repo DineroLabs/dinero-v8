@@ -313,6 +313,11 @@ void OrchardWidget::setupUi() {
     connect(copyAddress_, &QPushButton::clicked, this,
             [this] { QApplication::clipboard()->setText(receiveAddress_->text()); showStatus("Address copied", false); });
     for (auto* e : {recipient_, amount_, fee_, memo_}) connect(e, &QLineEdit::textChanged, this, &OrchardWidget::updateForm);
+    connect(fee_, &QLineEdit::textEdited, this, [this] { feeChosenByUser_ = true; });
+    estimateTimer_ = new QTimer(this);
+    estimateTimer_->setSingleShot(true);
+    estimateTimer_->setInterval(400);
+    connect(estimateTimer_, &QTimer::timeout, this, &OrchardWidget::onEstimateDue);
     connect(mode_, &QComboBox::currentIndexChanged, this, &OrchardWidget::updateForm);
 }
 
@@ -403,6 +408,7 @@ void OrchardWidget::send(const QString& shortName, const QString& method, const 
         bound["wallet_binding"]=walletBinding_;
     }
     const auto requestId=shortName=="history" ? historyRequestTag_ : shortName=="cancel" ? cancelOperationId_ :
+        shortName=="estimate" ? estimateToken_ :
         (shortName=="queue" || shortName=="finish") && payment_ ? payment_->requestId() : QString();
     const QString tag = OF::ReplyTag::Make(shortName, wallet_, generation_,requestId);
     const auto sendingGeneration=generation_;const auto sendingWallet=wallet_;const auto sendingBinding=walletBinding_;
@@ -428,6 +434,7 @@ void OrchardWidget::clearAccountView() {
     receiveAddress_->clear();receiveAddress_->setVisible(false);copyAddress_->setVisible(false);
     operations_->setRowCount(0);operations_->setVisible(false);operationsEmpty_->setVisible(true);
     detailTxid_.clear();txDetails_.clear();txProblems_.clear();cancelOperationId_.clear();
+    estimateKey_.clear();estimateToken_.clear();estimatedFeeUna_.reset();estimateInsufficient_=false;feeChosenByUser_=false;
     if(operationDetail_){operationDetail_->setVisible(false);operationDetail_->setText({});}
 }
 void OrchardWidget::refreshAccounts() {
@@ -585,9 +592,39 @@ void OrchardWidget::onResumeSelected() {
     showPayment();updateForm();send("finish",payment_->finishMethod(),payment_->finishParams());
 }
 
+// The payment being typed, as far as the fee depends on it: empty when there
+// is nothing the node could price (a shield, an unfinished form, no account).
+QString OrchardWidget::estimateIntentKey() const {
+    const QString mode = mode_->currentData().toString();
+    const QString to = recipient_->text().trimmed();
+    const auto amount = OF::ParseDin(amount_->text());
+    if (mode == "shield" || !amount || wallet_.isEmpty() || !OC::ValidBinding(walletBinding_) || !unlocked_ ||
+        !activationObserved_ || !accountKnown() || revision_ == 0) return {};
+    if (mode == "unshield" ? !OF::LooksLikeTransparentAddress(to, chain_) : !OF::LooksLikeOrchardAddress(to, chain_)) return {};
+    return QString("%1|%2|%3|%4|%5").arg(generation_).arg(account_).arg(mode, to).arg(*amount);
+}
+void OrchardWidget::onEstimateDue() {
+    const QString key = estimateIntentKey();
+    if (key.isEmpty() || key != estimateKey_) return;
+    OC::Request r;
+    r.kind = OC::Request::Kind::Spend;
+    r.account = account_;
+    const OC::Recipient to{recipient_->text().trimmed(), *OF::ParseDin(amount_->text()), {}};
+    if (mode_->currentData().toString() == "unshield") r.outputs = {to};
+    else r.payments = {to};
+    // A reply tag's request part must be 64 hex characters.
+    estimateToken_ = QString("%1").arg(++estimateSerial_, 64, 16, QLatin1Char('0'));
+    send("estimate", OC::kEstimateFee, OC::EstimateParams(r));
+}
 void OrchardWidget::updateForm() {
     const QString mode = mode_->currentData().toString();
     const QString to = recipient_->text().trimmed();
+    // A different payment: what the node said about the previous one no
+    // longer applies. Ask again once the fields have settled.
+    if (const QString key = estimateIntentKey(); key != estimateKey_) {
+        estimateKey_ = key;estimatedFeeUna_.reset();estimateInsufficient_ = false;estimateToken_.clear();
+        if (estimateTimer_) { if (key.isEmpty()) estimateTimer_->stop(); else estimateTimer_->start(); }
+    }
     QString blocker;
     if (wallet_.isEmpty()) blocker = "load a wallet";
     else if (walletBinding_.isEmpty()) blocker = "verify the selected wallet";
@@ -605,6 +642,9 @@ void OrchardWidget::updateForm() {
         blocker = "enter a public address (" + OF::TransparentHrp(chain_) + "1…)";
     else if (!OF::ParseDin(amount_->text())) blocker = "enter an amount in DIN (up to 8 decimals)";
     else if (!ParseFee(fee_->text())) blocker = "enter the fee in DIN";
+    else if (estimateInsufficient_) blocker = "lower the amount: this account cannot cover it plus the network fee";
+    else if (estimatedFeeUna_ && *ParseFee(fee_->text()) < *estimatedFeeUna_)
+        blocker = QString("raise the fee to at least %1 DIN (the network minimum for this payment)").arg(OF::FormatDin(*estimatedFeeUna_));
     else if (memo_->text().toUtf8().size() > OC::kMaxMemoBytes) blocker = "shorten the note (512 bytes at most)";
     else if (mode == "unshield" && !memo_->text().isEmpty()) blocker = "remove the note (public payments cannot carry one)";
     memo_->setEnabled(mode != "unshield");
@@ -814,6 +854,7 @@ void OrchardWidget::onRpcResult(const QString& method, const QJsonValue& result)
     if(tag->method=="history" && (!historyInFlight_ || tag->requestId!=historyRequestTag_))return;
     if(tag->method=="txdetail" && tag->requestId!=detailTxid_)return;
     if(tag->method=="cancel" && (cancelOperationId_.isEmpty() || tag->requestId!=cancelOperationId_))return;
+    if(tag->method=="estimate" && (estimateToken_.isEmpty() || tag->requestId!=estimateToken_))return;
     handle(tag->method, result);
 }
 
@@ -829,6 +870,7 @@ void OrchardWidget::onRpcErrorDetailed(const QString& method, int, const QString
     if(tag->method=="history" && (!historyInFlight_ || tag->requestId!=historyRequestTag_))return;
     if(tag->method=="txdetail" && tag->requestId!=detailTxid_)return;
     if(tag->method=="cancel" && (cancelOperationId_.isEmpty() || tag->requestId!=cancelOperationId_))return;
+    if(tag->method=="estimate" && (estimateToken_.isEmpty() || tag->requestId!=estimateToken_))return;
     QJsonObject failure{{"error", message}};
     const auto detail = data.toObject().value("orchard").toObject();
     auto token = [](const QJsonValue& value, int limit) {
@@ -864,6 +906,21 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
         updateForm();return;
     }
 
+    if(shortName=="estimate") {
+        // Only for the payment that is still on the form (the reply guard
+        // dropped anything older). A node that does not know the request, or
+        // is busy, simply leaves the fee as it is.
+        estimateToken_.clear();
+        const auto fee=OF::RequiredFeeUna(result);
+        const bool mine=object.value("account").isDouble() && object.value("account").toDouble()==double(account_);
+        if(!object.contains("error") && fee && mine) {
+            estimatedFeeUna_=fee;estimateInsufficient_=false;
+            if(!feeChosenByUser_)fee_->setText(OF::FormatDin(*fee));
+        } else if(object.value("error_code").toString()=="insufficient_funds") {
+            estimatedFeeUna_.reset();estimateInsufficient_=true;
+        }
+        updateForm();return;
+    }
     if(shortName=="cancel") {
         const QString id=cancelOperationId_;cancelOperationId_.clear();
         if(OC::ParseCancelled(result,account_,id)) {
