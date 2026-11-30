@@ -347,6 +347,7 @@ TEST(OrchardTransactionRpc, RebuildingTheTransactionIndexCoversABlockWithAnOrcha
         EXPECT_EQ(location->first,hash);EXPECT_EQ(location->second,uint32_t(i));
         EXPECT_TRUE(f.f.service->getTransactionInclusion(ids[i]).ok())<<i;
     }
+}
 // Before a stateful reorganisation disconnects anything, the forest is
 // compared with the commitment in the active tip's header; a mismatch aborts
 // the reorganisation. The tip was read with the historical decoder, which
@@ -366,6 +367,7 @@ TEST(OrchardTransactionRpc, TheForestIsCheckedAgainstATipThatHoldsAnOrchardTrans
     // Put back, it matches again.
     (void)ShieldedStateStartupTestAccess::ReplaceForest(*f.f.service,tips);
     EXPECT_EQ(ShieldedStateStartupTestAccess::TipForestBeforeReorg(*f.f.service),"matches");
+}
 // When a body is delivered for a block that already has one, the stored
 // position is kept if the existing body reads back. "Reads back" was judged
 // with the historical decoder, which cannot read a block that holds an
