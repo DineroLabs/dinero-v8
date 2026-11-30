@@ -63,8 +63,8 @@ incrementalmerkletree 0.9 and zip32 0.3 with `rust/orchard_backend` on v8.2.0.
 Two Rust static libraries in one binary risk duplicate std symbols, so until
 v8.2.1 this crate links into the test only. At v8.2.1 it becomes an rlib
 dependency of `orchard_backend`, which then ships one static library. Checked
-on 2026-10-28: `orchard_backend` with these crates added builds against its
-patched `vendor/orchard`, and no existing pin moves (22 crates are added).
+on 2026-10-28: `orchard_backend` with these crates added builds (at that time against a
+patched local Orchard copy, since removed), and no existing pin moves (22 crates are added).
 
 The Rust secp256k1 crate is linked either way, through zcash_transparent. Its C
 symbols carry a `rustsecp256k1_v0_14_` prefix, so they do not clash with

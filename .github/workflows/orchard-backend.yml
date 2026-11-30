@@ -5,8 +5,8 @@ on:
     paths:
       - 'rust/orchard_backend/**'
       - '.github/workflows/orchard-backend.yml'
-      - 'scripts/ci/check_orchard_vendor_provenance.py'
-      - 'scripts/ci/test_check_orchard_vendor_provenance.py'
+      - 'scripts/ci/check_orchard_unpatched.py'
+      - 'scripts/ci/test_check_orchard_unpatched.py'
       - 'CMakeLists.txt'
       - 'include/**'
       - 'src/**'
@@ -21,8 +21,8 @@ on:
     paths:
       - 'rust/orchard_backend/**'
       - '.github/workflows/orchard-backend.yml'
-      - 'scripts/ci/check_orchard_vendor_provenance.py'
-      - 'scripts/ci/test_check_orchard_vendor_provenance.py'
+      - 'scripts/ci/check_orchard_unpatched.py'
+      - 'scripts/ci/test_check_orchard_unpatched.py'
       - 'CMakeLists.txt'
       - 'include/**'
       - 'src/**'
@@ -48,13 +48,13 @@ jobs:
       CARGO_BUILD_JOBS: '2'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Vendored Orchard crate is upstream plus the reviewed patch
+      - name: Orchard is the unmodified crates.io crate, with no local copy
         # No pipe: without `shell: bash` a step runs `bash -e` with no
         # pipefail, and a pipe into tee would report tee's success for a
         # failed check.
         run: |
-          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/ci -p test_check_orchard_vendor_provenance.py
-          python3 scripts/ci/check_orchard_vendor_provenance.py
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/ci -p test_check_orchard_unpatched.py
+          python3 scripts/ci/check_orchard_unpatched.py
       - name: Read pinned compiler
         id: rust-pin
         run: |
