@@ -601,6 +601,8 @@ QString OrchardWidget::estimateIntentKey() const {
     if (mode == "shield" || !amount || wallet_.isEmpty() || !OC::ValidBinding(walletBinding_) || !unlocked_ ||
         !activationObserved_ || !accountKnown() || revision_ == 0) return {};
     if (mode == "unshield" ? !OF::LooksLikeTransparentAddress(to, chain_) : !OF::LooksLikeOrchardAddress(to, chain_)) return {};
+    // The note is not part of the key on purpose: every Orchard output carries
+    // a memo of the same fixed size (512 bytes), so it cannot change the fee.
     return QString("%1|%2|%3|%4|%5").arg(generation_).arg(account_).arg(mode, to).arg(*amount);
 }
 void OrchardWidget::onEstimateDue() {
@@ -913,6 +915,8 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
         estimateToken_.clear();
         const auto fee=OF::RequiredFeeUna(result);
         const bool mine=object.value("account").isDouble() && object.value("account").toDouble()==double(account_);
+        // A node with no fee floor (no mempool) answers 0. RequiredFeeUna
+        // accepts 1 and above only, so that is no advice and changes nothing.
         if(!object.contains("error") && fee && mine) {
             estimatedFeeUna_=fee;estimateInsufficient_=false;
             if(!feeChosenByUser_)fee_->setText(OF::FormatDin(*fee));
