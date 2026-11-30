@@ -1248,12 +1248,13 @@ public:
     std::unique_ptr<wallet::OrchardQueuedSpend> queueRuntimeWalletShieldPayment(
         WalletManager&,uint64_t session,uint32_t account,uint64_t expected_revision,
         const std::array<uint8_t,32>& operation,std::span<const orchard::WalletPayment>,
-        uint64_t fee_una,wallet::OrchardProofJobs&);
+        uint64_t fee_una,wallet::OrchardProofJobs&,
+        double min_fee_rate=0.0); // A new shield whose fee is below this rate at its size refuses before anything is reserved.
     std::unique_ptr<wallet::OrchardQueuedSpend> queueRuntimeWalletShield(
         WalletManager&,uint64_t session,uint32_t account,uint64_t expected_revision,
         const std::array<uint8_t,32>& operation,std::span<const orchard::ResolvedInput>,
         std::span<const orchard::WalletPayment>,std::span<const orchard::TransparentOutput>,
-        uint64_t fee_una,wallet::OrchardProofJobs&);
+        uint64_t fee_una,wallet::OrchardProofJobs&,double min_fee_rate=0.0);
     // Own proof/request, resolve selected coins, sign with exact wallet keys,
     // recheck the selected head and verify both authorizations, then retain
     // Ready in a checked FULL commit before returning any signed bytes. Caller

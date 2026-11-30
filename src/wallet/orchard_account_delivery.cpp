@@ -1669,6 +1669,36 @@ void RequireOrchardFeeRate(uint64_t fee,uint64_t vsize,double min_fee_rate){
     while(needed>0&&meets(needed-1))--needed;
     throw OrchardFeeBelowMinimum(needed,vsize);
 }
+std::optional<uint64_t> ShieldVirtualSizeBound(std::span<const orchard::ResolvedInput> inputs,
+        std::span<const orchard::TransparentOutput> outputs,size_t payments,uint64_t fee){
+    Check(payments>0&&payments<=DINERO_ORCHARD_V1_MAX_ACTIONS);
+    // What SignShieldInput produces: one 64-byte signature for a taproot coin;
+    // a DER signature (at most 72 bytes) with its hash-type byte, and a
+    // 33-byte public key, for a witness-v0 key-hash coin.
+    std::vector<orchard::EnvelopeInput> bare,signed_inputs;bare.reserve(inputs.size());signed_inputs.reserve(inputs.size());
+    for(const auto& input:inputs){
+        const auto& script=input.script_pub_key;
+        std::vector<std::vector<uint8_t>> witness;
+        if(script.size()==34&&script[0]==0x51&&script[1]==0x20)witness={std::vector<uint8_t>(64)};
+        else if(script.size()==22&&script[0]==0&&script[1]==20)witness={std::vector<uint8_t>(73),std::vector<uint8_t>(33)};
+        else return std::nullopt;
+        bare.push_back({input.txid_wire,input.output_index,input.sequence,{},{}});
+        signed_inputs.push_back({input.txid_wire,input.output_index,input.sequence,{},std::move(witness)});
+    }
+    const std::vector<orchard::TransparentOutput> transparent(outputs.begin(),outputs.end());
+    // A bundle has at least two actions; a shield spends no note.
+    const auto actions=static_cast<uint32_t>(std::max<size_t>(payments,2));
+    const uint64_t weight=3*uint64_t(orchard::EnvelopeBytesForActions(bare,transparent,fee,actions))+
+        uint64_t(orchard::EnvelopeBytesForActions(signed_inputs,transparent,fee,actions));
+    return (weight+3)/4;
+}
+void RequireShieldFeeRateBeforeChange(std::span<const orchard::ResolvedInput> inputs,bool has_change,
+        size_t payments,uint64_t fee,double min_fee_rate){
+    if(!(min_fee_rate>0.0))return;
+    std::vector<orchard::TransparentOutput> outputs;
+    if(has_change){std::vector<uint8_t> script(34,0);script[0]=0x51;script[1]=0x20;outputs.push_back({1,std::move(script)});}
+    if(const auto size=ShieldVirtualSizeBound(inputs,outputs,payments,fee))RequireOrchardFeeRate(fee,*size,min_fee_rate);
+}
 uint64_t OrchardVirtualSize(const orchard::TransactionEnvelope& envelope){
     const uint64_t weight=3*uint64_t(envelope.TxidPreimage().size())+uint64_t(envelope.CanonicalBytes().size());
     return (weight+3)/4;
@@ -2317,12 +2347,18 @@ std::unique_ptr<OrchardAccountDelivery::QueuedSpend> OrchardAccountDelivery::Tak
 OrchardAccountDelivery::ShieldResult OrchardAccountDelivery::CommitShieldReservation(
         WalletManager& w,uint64_t session,std::unique_ptr<OrchardCatalogRecoveryPlan> prepared,
         std::span<const orchard::ResolvedInput> inputs,std::span<const orchard::TransparentOutput> outputs,OrchardProofJobs* jobs,
-        const AuthenticatedShieldInputs* source){
+        const AuthenticatedShieldInputs* source,double min_fee_rate){
     Check(prepared&&prepared->data_&&prepared->data_->usable&&prepared->data_->session==session&&prepared->data_->shield);
     auto& data=*prepared->data_;auto& shield=*data.shield;
     if(shield.existing){ShieldResult result;result.queued.result=TakePreparedShieldRetry(w,session,*prepared);return result;}
     Check(!shield.existing_only&&!inputs.empty()&&inputs.size()<=1024&&outputs.size()<=1024&&shield.bound==bool(jobs));
     const auto& p=shield.profile;const auto& id=shield.id;const auto& payments=shield.payments;const auto fee=shield.fee;
+    // A new shield only (a stored one returned above). Its coins are chosen,
+    // so its size is known: refuse a fee the mempool would refuse before
+    // anything is written, reserved or proved, naming the fee that suffices.
+    if(min_fee_rate>0.0)
+        if(const auto size=ShieldVirtualSizeBound(inputs,outputs,payments.size(),fee))
+            RequireOrchardFeeRate(fee,*size,min_fee_rate);
     auto current=data.accounts[shield.index].result;
     std::optional<orchard::Hash> request;
     if(shield.bound){

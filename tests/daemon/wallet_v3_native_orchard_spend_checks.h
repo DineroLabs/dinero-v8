@@ -872,7 +872,10 @@ TEST(WalletV3NativeOrchardSpend, FinishShieldBelowFeeFloorRefusedBeforeSigningAn
     request["request_id"]=id_hex(0xe2);request["fee_una"]=Json::UInt64(5000); // below 1 una/vB for any shield
     request["payments"]=din::arr();
     pay["address"]=created["address"];pay["amount_una"]=Json::UInt64(20000);request["payments"].append(pay);
+    // Queued as a pre-upgrade wallet would have: no floor at queue time.
+    f.f.ingress->mempool().setMinFeeRate(0.0);
     const auto queued=rpc_context_wallet_orchard_queueshield(ctx,request);
+    f.f.ingress->mempool().setMinFeeRate(1.0);
     ASSERT_FALSE(queued.isMember("error")) << queued.toStyledString();
     ASSERT_EQ(proved(0xe2),wallet::OrchardProofJobs::State::Succeeded);
     din::Json stored;stored["account"]=Json::UInt64(3);stored["request_id"]=id_hex(0xe2);
@@ -892,6 +895,126 @@ TEST(WalletV3NativeOrchardSpend, FinishShieldBelowFeeFloorRefusedBeforeSigningAn
     ASSERT_FALSE(cancelled.isMember("error")) << cancelled.toStyledString();
     EXPECT_TRUE(queued_ops().empty()) << queued_ops().toStyledString();
     f.context.tx_ingress=nullptr;
+}
+
+// A shield's size depends on the coins chosen for it, so its fee could only
+// be judged once it was signed: it was queued and proved, and only then
+// refused. The size the chosen coins give is known when they are chosen. A
+// fee below the floor now refuses before anything is reserved, and names a
+// fee that is then accepted all the way into the mempool.
+TEST(WalletV3NativeOrchardSpend, ShieldBelowFeeFloorRefusedBeforeReservingAndNamesTheFeeThatWorks) {
+    OrchardCreationFixture f;
+    NativeV3IndexScope v3(f,"v3-native-queue-shield-fee-floor-index");
+    std::string error;
+    const auto deliver=[&]{
+        ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+            WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    };
+    deliver();
+    f.context.tx_ingress=f.f.ingress.get();
+    auto ctx=f.RequestContext();
+    const auto created=rpc_context_wallet_orchard_createaccount(ctx,OrchardCreationRequest());
+    ASSERT_FALSE(created.isMember("error")) << created.toStyledString();
+    const auto [body,bundle]=f.Shield(f.AccountKeys());(void)bundle;
+    (void)f.Mine(body);
+    deliver();
+    const auto own=rpc_context_wallet_getnewaddress(ctx,din::obj());
+    ASSERT_FALSE(own.isMember("error")) << own.toStyledString();
+    const auto own_address=own.isMember("address")?own["address"].asString():own.asString();
+    const auto id_hex=[](uint8_t tag){std::vector<uint8_t> id(32);id[0]=tag;return util::hex(id);};
+    const auto proved=[&](uint8_t tag){
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        orchard::Hash op{};op[0]=tag;return ServiceProofTerminal(use->OrchardProofs(),op);
+    };
+    {   // Give the wallet a transparent coin of its own to shield.
+        din::Json request,out;
+        request["account"]=Json::UInt64(3);
+        request["expected_revision"]=Json::UInt64(f.Account().revision);
+        request["request_id"]=id_hex(0xf0);request["fee_una"]=Json::UInt64(10000);
+        request["payments"]=din::arr();request["outputs"]=din::arr();
+        out["address"]=own_address;out["amount_una"]=Json::UInt64(100000);request["outputs"].append(out);
+        ASSERT_FALSE(rpc_context_wallet_orchard_queuespend(ctx,request).isMember("error"));
+        ASSERT_EQ(proved(0xf0),wallet::OrchardProofJobs::State::Succeeded);
+        din::Json finish;finish["account"]=Json::UInt64(3);finish["request_id"]=request["request_id"];
+        const auto finished=rpc_context_wallet_orchard_finishspend(ctx,finish);
+        ASSERT_TRUE(finished["admitted"].asBool()) << finished.toStyledString();
+        const auto pooled=f.f.ingress->mempool().getMempoolEntry(uint256::FromHexUnsafe(finished["txid"].asString()));
+        ASSERT_TRUE(bool(pooled));ASSERT_TRUE(f.Mine(pooled->tx));
+        deliver();
+    }
+    ASSERT_EQ(f.f.ingress->mempool().getMinFeeRate(),1.0);
+    const auto open_ops=[&]{
+        din::Json open=din::arr();
+        const auto all=rpc_context_wallet_orchard_listoperations(ctx,OrchardOperationListRequest());
+        for(const auto& op:all["operations"])if(!op.isMember("chain_observation")||op["chain_observation"].isNull())open.append(op);
+        return open;
+    };
+    const auto shield=[&](uint8_t tag,uint64_t fee){
+        din::Json request,pay;
+        request["account"]=Json::UInt64(3);
+        request["expected_revision"]=Json::UInt64(f.Account().revision);
+        request["request_id"]=id_hex(tag);request["fee_una"]=Json::UInt64(fee);
+        request["payments"]=din::arr();
+        pay["address"]=created["address"];pay["amount_una"]=Json::UInt64(20000);request["payments"].append(pay);
+        return rpc_context_wallet_orchard_queueshield(ctx,request);
+    };
+    const auto revision=f.Account().revision;const auto bytes=f.Snapshot();
+    const auto low=shield(0xf1,5000);
+    ASSERT_TRUE(low.isMember("error")) << "queued below the floor: " << low.toStyledString();
+    EXPECT_EQ(low["error_code"].asString(),"fee_below_minimum") << low.toStyledString();
+    EXPECT_FALSE(low["retryable"].asBool());
+    const auto required=low["required_fee_una"].asUInt64();
+    EXPECT_EQ(required,low["virtual_size"].asUInt64());   // the floor is 1 una per virtual byte
+    EXPECT_GT(required,5000u);
+    // Nothing was reserved, written or queued for proving.
+    EXPECT_TRUE(open_ops().empty()) << open_ops().toStyledString();
+    EXPECT_EQ(f.Account().revision,revision);EXPECT_EQ(f.Snapshot(),bytes);
+    // One una short is still refused; the named fee is accepted.
+    const auto short_by_one=shield(0xf2,required-1);
+    EXPECT_EQ(short_by_one["error_code"].asString(),"fee_below_minimum") << short_by_one.toStyledString();
+    EXPECT_TRUE(open_ops().empty());EXPECT_EQ(f.Snapshot(),bytes);
+    const auto queued=shield(0xf3,required);
+    ASSERT_FALSE(queued.isMember("error")) << queued.toStyledString();
+    ASSERT_EQ(proved(0xf3),wallet::OrchardProofJobs::State::Succeeded);
+    din::Json finish;finish["account"]=Json::UInt64(3);finish["request_id"]=id_hex(0xf3);
+    const auto finished=rpc_context_wallet_orchard_finishshield(ctx,finish);
+    ASSERT_FALSE(finished.isMember("error")) << finished.toStyledString();
+    ASSERT_TRUE(finished["admitted"].asBool()) << finished.toStyledString();
+    const auto pooled=f.f.ingress->mempool().getMempoolEntry(uint256::FromHexUnsafe(finished["txid"].asString()));
+    ASSERT_TRUE(bool(pooled));
+    // The size priced at queue time is the signed size: exactly for taproot
+    // coins, and never below it (a key-hash signature varies by a byte or two).
+    const auto actual=uint64_t(pooled->tx.GetVirtualSize());
+    EXPECT_LE(actual,required);EXPECT_LE(required-actual,queued["input_count"].asUInt64());
+    bool taproot=true;
+    for(const auto& input:pooled->tx.Orchard().Inputs())taproot=taproot&&input.witness.size()==1;
+    if(taproot)EXPECT_EQ(actual,required);
+    f.context.tx_ingress=nullptr;
+}
+
+// The size of a shield from the coins chosen for it.
+TEST(WalletV3NativeOrchardSpend, ShieldSizeBoundKnowsOnlyTheCoinsTheSignerSigns) {
+    const auto coin=[](uint8_t tag,std::vector<uint8_t> script){
+        orchard::ResolvedInput input;input.txid_wire[0]=tag;input.sequence=UINT32_MAX;input.amount_una=50000;
+        input.script_pub_key=std::move(script);return input;
+    };
+    std::vector<uint8_t> taproot(34,7);taproot[0]=0x51;taproot[1]=0x20;
+    std::vector<uint8_t> keyhash(22,7);keyhash[0]=0;keyhash[1]=20;
+    std::vector<uint8_t> other{0x76,0xa9,0x14};other.resize(25,7);
+    const std::vector<orchard::TransparentOutput> change{{1000,taproot}};
+    const std::vector<orchard::ResolvedInput> one{coin(1,taproot)},two{coin(1,taproot),coin(2,taproot)},
+        mixed{coin(1,taproot),coin(2,keyhash)},unknown{coin(1,taproot),coin(2,other)};
+    const auto a=wallet::ShieldVirtualSizeBound(one,change,1,10000);
+    const auto b=wallet::ShieldVirtualSizeBound(two,change,1,10000);
+    const auto c=wallet::ShieldVirtualSizeBound(mixed,change,1,10000);
+    ASSERT_TRUE(a&&b&&c);
+    // Each input adds its 48 unsigned bytes in full and its witness at a quarter.
+    EXPECT_EQ(*b-*a,48u+(4u+64u)/4u);
+    EXPECT_GT(*c,*b);EXPECT_LE(*c-*b,(4u+73u+4u+33u-4u-64u+3u)/4u);
+    EXPECT_EQ(wallet::ShieldVirtualSizeBound(one,{},1,10000),*a-(12u+34u));
+    EXPECT_EQ(wallet::ShieldVirtualSizeBound(one,change,2,10000),a);     // two actions either way
+    EXPECT_GT(*wallet::ShieldVirtualSizeBound(one,change,3,10000),*a);
+    EXPECT_FALSE(wallet::ShieldVirtualSizeBound(unknown,change,1,10000));
 }
 
 } // namespace dinero

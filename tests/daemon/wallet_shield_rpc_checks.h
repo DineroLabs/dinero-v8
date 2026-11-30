@@ -75,6 +75,11 @@ struct ShieldRpcFixture:ShieldReservationFixture {
     // Signs the RPC-queued shield (Ready) without any fee floor, as a node
     // before v8.2.7 did. finishshield now refuses a not-yet-signed shield below
     // the floor; an already signed one is still resent unchanged.
+    // As a node before v8.2.8 queued it: the fee was not judged when the coins were chosen.
+    auto QueueRpcWithoutFloor(const din::Json& request){
+        auto& pool=f.ingress->mempool();const auto floor=pool.getMinFeeRate();pool.setMinFeeRate(0.0);
+        auto result=QueueRpc(request);pool.setMinFeeRate(floor);return result;
+    }
     void SignWithoutFloor(uint64_t fee){
         auto payments=Payments();payments[0].memo[0]=1; // memo_hex "0100", as Request() sends
         auto use=WalletService::AcquireWalletUse(wallet);auto source=ChainstateService::AcquireWalletIndexUse(f.service);
@@ -132,7 +137,12 @@ TEST(WalletShieldRpc, AutomaticSelectionRetryReadyAdmissionMiningAndRecovery){
 }
 TEST(WalletShieldRpc, LowFeeRefusalRetainsExactReadyAcrossReopenAndRetry){
     ShieldRpcFixture f;const auto request=f.Request(1000);
-    const auto queued=f.QueueRpc(request);ASSERT_FALSE(queued.isMember("error"))<<queued.toStyledString();
+    // v8.2.8: a new request with this fee is refused when its coins are chosen, and nothing is reserved.
+    {const auto untouched=f.Snapshot();const auto refused=f.QueueRpc(request);
+     EXPECT_EQ(refused["error_code"].asString(),"fee_below_minimum")<<refused.toStyledString();
+     EXPECT_GT(refused["required_fee_una"].asUInt64(),1000u);EXPECT_EQ(f.Snapshot(),untouched);
+     EXPECT_TRUE(f.Account(3).account.Operations().Entries().empty());}
+    const auto queued=f.QueueRpcWithoutFloor(request);ASSERT_FALSE(queued.isMember("error"))<<queued.toStyledString();
     f.Complete();
     // v8.2.7: not yet signed, it is refused before signing and stays reserved.
     {const auto reserved=f.Snapshot();const auto early=f.FinishRpc(request);
@@ -259,7 +269,8 @@ TEST(OrchardProofStatus, IdleQueuedCancelledAndMissingJobsRetainReservation) {
 }
 TEST(OrchardShieldFinishById, StoredSelectionAndAdmissionResultSurviveReopen) {
     for(const uint64_t fee:{1000u,10000u}) {
-        ShieldRpcFixture f;const auto request=f.Request(fee);ASSERT_FALSE(f.QueueRpc(request).isMember("error"));f.Complete();
+        ShieldRpcFixture f;const auto request=f.Request(fee);
+        ASSERT_FALSE((fee==1000?f.QueueRpcWithoutFloor(request):f.QueueRpc(request)).isMember("error"));f.Complete();
         din::Json id;id["account"]=request["account"];id["request_id"]=request["request_id"];
         RegisterOrchardAccountRpc();const auto* method=g_rpcRegistry.lookup("wallet.orchard.finishshield");ASSERT_NE(method,nullptr);
         if(fee==1000)f.SignWithoutFloor(fee); // Signed before v8.2.7; finish refuses to sign it now.

@@ -968,6 +968,42 @@ private Q_SLOTS:
         QMetaObject::invokeMethod(tab_,"onEstimateDue");
         for(qsizetype i=before;i<sent_.size();++i)QVERIFY(sent_[i].method!="wallet.orchard.estimatefee");
     }
+    // A shield whose fee is too low for the coins chosen for it is refused by
+    // the node when it is queued (nothing reserved), exactly as a payment is.
+    // The page shows the minimum, puts it in the fee field and sends it only
+    // on a new review, under a new request id.
+    void aShieldRefusedForItsFeeShowsTheMinimumAndStartsANewRequest() {
+        ready();
+        Find<QComboBox>(tab_,"orchardMode")->setCurrentIndex(0);
+        Find<QLineEdit>(tab_,"orchardRecipient")->setText("rdinorch1qqqqrecipient");
+        Find<QLineEdit>(tab_,"orchardAmount")->setText("1.5");
+        auto* review=Find<QPushButton>(tab_,"orchardReview");
+        QVERIFY(review->isEnabled());
+        confirmNextDialog();review->click();
+        const Sent first=last("wallet.orchard.queueshield");
+        QCOMPARE(first.params.value("fee_una").toVariant().toULongLong(),quint64(10000));
+        const auto count=sent_.size();
+        const QJsonObject refusal{{"error_code","fee_below_minimum"},{"required_fee_una",9309},{"virtual_size",9309}};
+        QVERIFY(QMetaObject::invokeMethod(tab_,"onRpcErrorDetailed",Qt::DirectConnection,
+            Q_ARG(QString,first.tag),Q_ARG(int,-32000),
+            Q_ARG(QString,QString("Network fee is below the minimum for this payment's size")),
+            Q_ARG(QJsonValue,QJsonValue(QJsonObject{{"orchard",refusal}}))));
+        QVERIFY(tab_->paymentState().has_value());
+        QCOMPARE(*tab_->paymentState(),OrchardFlow::State::FeeTooLow);
+        QVERIFY(Find<QLabel>(tab_,"orchardPaymentDetail")->text().contains("0.00009309 DIN"));
+        QVERIFY(Find<QLabel>(tab_,"orchardPaymentDetail")->text().contains("Nothing was sent"));
+        QVERIFY(!Find<QPushButton>(tab_,"orchardRetry")->isVisible());
+        QCOMPARE(Find<QLineEdit>(tab_,"orchardFee")->text(),QString("0.00009309"));
+        QMetaObject::invokeMethod(tab_,"onPoll");QMetaObject::invokeMethod(tab_,"onRetry");
+        for(qsizetype i=count;i<sent_.size();++i)QVERIFY(!sent_[i].method.startsWith("wallet.orchard.queue"));
+        QVERIFY(review->isEnabled());
+        confirmNextDialog();review->click();
+        const Sent second=last("wallet.orchard.queueshield");
+        QVERIFY(second.tag!=first.tag);
+        QCOMPARE(second.params.value("fee_una").toVariant().toULongLong(),quint64(9309));
+        QVERIFY(second.params.value("request_id").toString()!=first.params.value("request_id").toString());
+        QCOMPARE(second.params.value("payments"),first.params.value("payments"));
+    }
     void connectionChangeCannotRetargetPendingPayment() {
         ready();fillSend();confirmNextDialog();Find<QPushButton>(tab_,"orchardReview")->click();const auto queue=last("wallet.orchard.queuespend");
         const auto count=sent_.size();QMetaObject::invokeMethod(tab_,"onConnectionContextChanged",Qt::DirectConnection);

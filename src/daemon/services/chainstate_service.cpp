@@ -24311,7 +24311,7 @@ bool ChainstateService::CheckImportedFundingCreation(const Block& body,const Blo
 std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalletShieldPayment(
         WalletManager& wallet,uint64_t session,uint32_t account,uint64_t expected,
         const std::array<uint8_t,32>& operation,std::span<const orchard::WalletPayment> payments,
-        uint64_t fee,wallet::OrchardProofJobs& jobs){
+        uint64_t fee,wallet::OrchardProofJobs& jobs,double min_fee_rate){
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     if(payments.empty()||payments.size()>DINERO_ORCHARD_V1_MAX_ACTIONS||fee>orchard::kMaxMoneyUna)
         throw std::runtime_error("Shield payment bound");
@@ -24437,6 +24437,8 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
                 }
             };
             auto authority=wallet::AuthenticatedShieldInputs::Grant(wallet,session,point.height,point.block_hash,source.root,std::move(wallet_inputs),current);
+            // Its coins are chosen: judge the fee before a change address is issued.
+            wallet::RequireShieldFeeRateBeforeChange(inputs,total>required,payments.size(),fee,min_fee_rate);
             current();std::vector<orchard::TransparentOutput> outputs;
             {auto lease=wallet.AcquireDatabaseLease();
              if(lease->Session()!=session||!sqlite3_get_autocommit(lease->Database()))throw std::runtime_error("Imported shield wallet session changed");
@@ -24444,7 +24446,7 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
                 const auto decoded=DecodeWitnessAddress(address,network==0?"din":network==1?"tdin":"rdin");
                 if(!decoded.is_valid||decoded.witness_version!=1||decoded.witness_program.size()!=32)throw std::runtime_error("Imported shield change issuance failed");
                 outputs.push_back({total-required,decoded.script_pubkey});}}
-            prepared=wallet::OrchardAccountDelivery::CommitShieldReservation(wallet,session,std::move(catalog),inputs,outputs,&jobs,&authority).queued;
+            prepared=wallet::OrchardAccountDelivery::CommitShieldReservation(wallet,session,std::move(catalog),inputs,outputs,&jobs,&authority,min_fee_rate).queued;
         }else{
         // Existing request lookup requires current state and complete catalog
         // ownership, not a general compact coin view. This empty capture grants
@@ -24562,6 +24564,8 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
                     throw std::runtime_error("Compact input original cohort changed before commit");
                 (void)compact_startup_->owner->CaptureWalletInputsUnderLock(activation_mutex_,selected->context,*header,proofs);
             };
+            // Its coins are chosen: judge the fee before a change address is issued.
+            wallet::RequireShieldFeeRateBeforeChange(inputs,total>required,payments.size(),fee,min_fee_rate);
             current();std::vector<orchard::TransparentOutput> outputs;
             {auto lease=wallet.AcquireDatabaseLease();if(lease->Session()!=session||!sqlite3_get_autocommit(lease->Database()))
                 throw std::runtime_error("Compact input wallet session changed");
@@ -24572,7 +24576,7 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
             auto authority=wallet::AuthenticatedShieldInputs::Grant(wallet,session,candidate_height,candidate_base,candidate_root,std::move(wallet_inputs),current,
                 std::move(input_kinds),std::move(post_base_kinds));
             prepared=wallet::OrchardAccountDelivery::CommitShieldReservation(wallet,session,std::move(catalog),inputs,outputs,&jobs,
-                &authority).queued;
+                &authority,min_fee_rate).queued;
         }else{
         const auto candidates=wallet::OrchardAccountDelivery::ReadPreparedShieldCandidates(
             wallet,session,profile,expected,*catalog);
@@ -24594,6 +24598,8 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
             if(inputs.size()==1024)throw std::runtime_error("Shield selection input capacity exceeded");
         }
         if(total<required)throw std::runtime_error("Insufficient available mature shield funds");
+        // Its coins are chosen: judge the fee before a change address is issued.
+        wallet::RequireShieldFeeRateBeforeChange(inputs,total>required,payments.size(),fee,min_fee_rate);
         // Pin the same session for real change issuance, then release it
         // before the sole reservation writer rechecks session/catalog/inputs.
         // Failed reservation may retain an unused issued change address.
@@ -24623,13 +24629,13 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
         }
         } // Change-issuance lease ends before reservation ownership.
         prepared=wallet::OrchardAccountDelivery::CommitShieldReservation(wallet,session,std::move(catalog),
-            inputs,outputs,&jobs).queued;
+            inputs,outputs,&jobs,nullptr,min_fee_rate).queued;
         }
         }
     }
     return std::move(prepared).Publish();
 #else
-    (void)wallet;(void)session;(void)account;(void)expected;(void)operation;(void)payments;(void)fee;(void)jobs;
+    (void)wallet;(void)session;(void)account;(void)expected;(void)operation;(void)payments;(void)fee;(void)jobs;(void)min_fee_rate;
     throw std::runtime_error("Authenticated Orchard wallet backend unavailable");
 #endif
 }
@@ -24638,7 +24644,7 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
         WalletManager& wallet,uint64_t session,uint32_t account,uint64_t expected,
         const std::array<uint8_t,32>& operation,
         std::span<const orchard::ResolvedInput> inputs,std::span<const orchard::WalletPayment> payments,
-        std::span<const orchard::TransparentOutput> outputs,uint64_t fee,wallet::OrchardProofJobs& jobs) {
+        std::span<const orchard::TransparentOutput> outputs,uint64_t fee,wallet::OrchardProofJobs& jobs,double min_fee_rate) {
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     if(inputs.empty()||inputs.size()>1024)
         throw std::runtime_error("Shield input bound");
@@ -24680,12 +24686,12 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
             throw std::runtime_error("Shield coinbase input is immature");
     }
     prepared=wallet::OrchardAccountDelivery::CommitShieldReservation(wallet,session,std::move(catalog),
-        inputs,outputs,&jobs).queued;
+        inputs,outputs,&jobs,nullptr,min_fee_rate).queued;
     } // Selected owner and captured coin view leave before executor publication.
     return std::move(prepared).Publish();
 #else
     (void)wallet;(void)session;(void)account;(void)expected;(void)operation;
-    (void)inputs;(void)payments;(void)outputs;(void)fee;(void)jobs;
+    (void)inputs;(void)payments;(void)outputs;(void)fee;(void)jobs;(void)min_fee_rate;
     throw std::runtime_error("Authenticated Orchard wallet backend unavailable");
 #endif
 }
