@@ -196,7 +196,7 @@ TEST(WalletShieldRpc, SubmissionRecordIsCrashSafeAndNeverForgetsAnAdmission){
     EXPECT_THROW(attempt(orchard::Hash{}),std::exception);
     // A shield signed here and handed to nothing is known not to have left.
     const auto request=f.Request(1000);
-    ASSERT_FALSE(f.QueueRpc(request).isMember("error"));f.Complete();f.SignWithoutFloor(1000);
+    ASSERT_FALSE(f.QueueRpcWithoutFloor(request).isMember("error"));f.Complete();f.SignWithoutFloor(1000);
     const orchard::Hash id{81};
     EXPECT_FALSE(f.MayHaveLeft(id));
     // Stopped after the attempt was recorded and before its outcome was: may have left.
