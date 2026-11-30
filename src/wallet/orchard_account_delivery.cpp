@@ -2873,6 +2873,14 @@ OrchardAccountDelivery::RequestProof OrchardAccountDelivery::ReadCatalogProofWit
         // Invokes the immutable source only outside wallet/SQLite ownership.
         Check(requested->state.account.Scan().Checkpoint()==points(head).checkpoint);
     }
+    // The only place a saved plan is rebuilt. A plan of the first format
+    // cannot be rebuilt by this build: cancel the operation here (no wallet
+    // owner is held) instead of failing on its bytes, and say so.
+    if(OrchardOperationQueue::SavedPlanVersion(entry)==std::optional<unsigned>(1)){
+        recovery_keys.reset();
+        (void)CancelReservedForReplay(w,session,p,view,id,&jobs);
+        throw OrchardSavedPlanRetired();
+    }
     const auto& details=entry.shield_request?*entry.shield_request:*entry.spend_request;
     auto signing=orchard::SigningContext::Create(p.domain,0,entry.inputs,details.outputs,details.fee_una);
     auto plan=orchard::WalletBundlePlan::Restore(*recovery_keys,*entry.recovery);

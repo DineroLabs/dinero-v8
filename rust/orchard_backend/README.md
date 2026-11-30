@@ -2,18 +2,15 @@
 
 ## Current dependency and qualification scope
 
-The current integration uses **Orchard 0.16.0 with a local patch**, selected by
-`Cargo.toml` and `Cargo.lock`. The `[patch.crates-io]` entry selects
-`vendor/orchard`; it is not an unmodified crates.io build. The original upstream
-identity and the saved profile-1 shuffle compatibility changes are recorded in
-[vendor/orchard/UPSTREAM.md](vendor/orchard/UPSTREAM.md). Preserve and review that
-patch when upgrading. `scripts/ci/check_orchard_vendor_provenance.py` (run by
-the Orchard workflow) proves that `vendor/orchard` is the upstream 0.16.0
-archive plus exactly `vendor/orchard.local.patch` and that note; the patch
-changes how the builder orders actions for one saved-plan format and does not
-touch verification. The selected bundle is `orchard_v2()`, with the
-`FixedPostNu6_2` circuit key and version-5 commitments. No local proof arithmetic
-is introduced by the compatibility patch.
+The current integration uses **unmodified Orchard 0.16.0 from crates.io**,
+pinned by `Cargo.toml` and by its checksum in `Cargo.lock`. There is no
+`[patch]` entry and no vendored copy. (Until v8.2.8 a local copy carried one
+extra function that replayed an older action shuffle for plans saved by the
+first Orchard builds. It is gone: the wallet cancels an unsigned operation that
+still holds such a plan when it is asked to finish, and
+`committed_saved_plans_rebuild_to_the_recorded_transaction` fails if a library
+upgrade ever changes how current plans rebuild.) The selected bundle is
+`orchard_v2()`, with the `FixedPostNu6_2` circuit key and version-5 commitments.
 
 Host transaction, wallet, provider and desktop integration now exists. Its
 component evidence does not establish final installed-application or network
