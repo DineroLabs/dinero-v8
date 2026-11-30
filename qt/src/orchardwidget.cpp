@@ -606,25 +606,33 @@ const OC::Operation* OrchardWidget::selectedCancellableOperation() const {
     const auto row=operations_->currentRow();
     if(row<0 || row>=operationsSnapshot_->operations.size())return nullptr;
     const auto& op=operationsSnapshot_->operations[row];
-    return OC::Cancellable(op) ? &op : nullptr;
+    return (OC::Cancellable(op) || OC::CancellableSigned(op)) ? &op : nullptr;
 }
 void OrchardWidget::onCancelSelected() {
     const auto* selected=selectedCancellableOperation();if(!selected)return;
     const auto reviewed=*selected;const auto generation=generation_;const auto binding=walletBinding_;
-    QMessageBox box(this);box.setWindowTitle("Cancel saved request");box.setIcon(QMessageBox::Question);
-    box.setText("Cancel request "+reviewed.operationId.left(16)+QString::fromUtf8("…?"));
-    box.setInformativeText("Nothing was sent for this request. Cancelling removes it from this wallet and releases "
-                           "what it had set aside. To make the payment after all, start it again as a new one.");
+    const bool signedPayment=OC::CancellableSigned(reviewed);
+    QMessageBox box(this);box.setWindowTitle(signedPayment ? "Cancel signed payment" : "Cancel saved request");
+    box.setIcon(signedPayment ? QMessageBox::Warning : QMessageBox::Question);
+    box.setText((signedPayment ? "Cancel signed payment " : "Cancel request ")+reviewed.operationId.left(16)+QString::fromUtf8("…?"));
+    box.setInformativeText(signedPayment
+        ? "This payment was signed, but this computer never sent it. Cancelling removes it from this wallet and "
+          "releases its money. If a copy of this wallet on another device sent it, it can still go through after you "
+          "cancel it here."
+        : "Nothing was sent for this request. Cancelling removes it from this wallet and releases "
+          "what it had set aside. To make the payment after all, start it again as a new one.");
     auto* go=box.addButton("Cancel this request",QMessageBox::AcceptRole);
     auto* keep=box.addButton("Keep it",QMessageBox::RejectRole);box.setDefaultButton(keep);box.exec();
     if(box.clickedButton()!=go)return;
     // The dialog processes events: act only on the same wallet and the same row.
     selected=selectedCancellableOperation();
-    if(generation!=generation_ || binding!=walletBinding_ || !selected || selected->operationId!=reviewed.operationId) {
+    if(generation!=generation_ || binding!=walletBinding_ || !selected || selected->operationId!=reviewed.operationId ||
+       OC::CancellableSigned(*selected)!=signedPayment) {
         showStatus("Wallet or saved request changed; select it again.",true);return;
     }
-    cancelOperationId_=reviewed.operationId;
-    send("cancel", OC::kCancelReserved, OC::CancelParams(account_, cancelOperationId_));
+    cancelOperationId_=reviewed.operationId;cancelWasSigned_=signedPayment;
+    if(signedPayment)send("cancel", OC::kCancelSigned, OC::CancelSignedParams(account_, cancelOperationId_));
+    else send("cancel", OC::kCancelReserved, OC::CancelParams(account_, cancelOperationId_));
     updateForm();
 }
 void OrchardWidget::onResumeSelected() {
@@ -726,9 +734,12 @@ void OrchardWidget::updateForm() {
         const bool chosen=operationsSnapshot_ && row>=0 && row<operationsSnapshot_->operations.size();
         const auto* op=chosen?&operationsSnapshot_->operations[row]:nullptr;
         cancel_->setToolTip(!op ? "Select a saved request that was queued but never sent."
+            : !op->outcome.isEmpty() ? "This request has already been seen on the chain."
+            : OC::CancellableSigned(*op)
+                ? (unlocked_ ? "Remove this signed payment. This computer never sent it; its money is released."
+                             : "Unlock the wallet to cancel this payment.")
             : op->durableState=="signed" || !op->txid.isEmpty()
                 ? "This request is already signed, so it cannot be cancelled here."
-            : !op->outcome.isEmpty() ? "This request has already been seen on the chain."
             : !unlocked_ ? "Unlock the wallet to cancel this request."
             : "Remove this queued request. Nothing was sent for it; what it set aside is released.");
     }
@@ -1001,7 +1012,8 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
         if(OC::ParseCancelled(result,account_,id)) {
             // A payment of this page that was following that request is over.
             if(payment_ && payment_->requestId()==id){payment_.reset();callInFlight_=false;showPayment();}
-            showStatus("Request cancelled. Nothing was sent for it.",false);
+            showStatus(cancelWasSigned_ ? "Payment cancelled. This computer did not send it."
+                                        : "Request cancelled. Nothing was sent for it.",false);
             refreshOperations();refreshBalance();
         } else {
             const auto code=object.value("error_code").toString();
@@ -1010,6 +1022,9 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
                 showStatus("That request is already signed, so it cannot be cancelled here. Nothing was changed.",true);
             else if(code=="operation_not_found") {
                 showStatus("That request is no longer on the node. Reading the list again.",true);
+                refreshOperations();
+            } else if(code=="operation_may_have_left" || code=="operation_in_mempool" || code=="operation_observed") {
+                showStatus("That payment has been sent, or may have been, so it cannot be cancelled. Nothing was changed.",true);
                 refreshOperations();
             } else showStatus(error.isEmpty() ? QString("The node's answer was not understood. Nothing is assumed to have "
                                                         "been cancelled.") : FriendlyError(error),true);

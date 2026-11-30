@@ -656,6 +656,237 @@ TEST(WalletV3NativeOrchardSpend, CancelReservedReleasesQueuedSpendAndRefusesSign
     f.context.tx_ingress=nullptr;
 }
 
+// A signed payment that this node is known never to have handed to the
+// network can be cancelled, and only such a one. The fixture below signs a
+// payment as the finish request does, without submitting it.
+namespace {
+struct SignedSpendCancel {
+    OrchardCreationFixture f;
+    NativeV3IndexScope v3;
+    ExecutionContext ctx;
+    din::Json created;
+    std::string error;
+    explicit SignedSpendCancel(const char* name):v3(f,name){
+        Deliver();f.context.tx_ingress=f.f.ingress.get();ctx=f.RequestContext();
+        created=rpc_context_wallet_orchard_createaccount(ctx,OrchardCreationRequest());
+        OrchardAdmissionFixture::Require(!created.isMember("error"));
+        (void)f.Mine(ShieldThreeNotes(f,f.AccountKeys(),150000));Deliver();
+        OrchardAdmissionFixture::Require(f.Account().account.Scan().BalanceUna()==450000u);
+    }
+    ~SignedSpendCancel(){f.context.tx_ingress=nullptr;}
+    void Deliver(){
+        OrchardAdmissionFixture::Require(f.wallet->RecoverActiveWalletFromCanonicalSource(&error)==
+            WalletService::CanonicalRecovery::AppliedPrefix);
+    }
+    static std::string Id(uint8_t tag){std::vector<uint8_t> id(32);id[0]=tag;return util::hex(id);}
+    static orchard::Hash Op(uint8_t tag){orchard::Hash op{};op[0]=tag;return op;}
+    // Queued as an older node would have: the fee is below today's floor.
+    din::Json Queue(uint8_t tag,uint64_t fee,bool floor=true){
+        din::Json request,pay;
+        request["account"]=Json::UInt64(3);request["expected_revision"]=Json::UInt64(f.Account().revision);
+        request["request_id"]=Id(tag);request["fee_una"]=Json::UInt64(fee);
+        request["payments"]=din::arr();request["outputs"]=din::arr();
+        pay["address"]=created["address"];pay["amount_una"]=Json::UInt64(400000);request["payments"].append(pay);
+        auto& pool=f.f.ingress->mempool();const auto before=pool.getMinFeeRate();if(!floor)pool.setMinFeeRate(0.0);
+        auto result=rpc_context_wallet_orchard_queuespend(ctx,request);pool.setMinFeeRate(before);
+        if(!result.isMember("error")){
+            auto use=WalletService::AcquireWalletUse(f.wallet);
+            OrchardAdmissionFixture::Require(ServiceProofTerminal(use->OrchardProofs(),Op(tag))==wallet::OrchardProofJobs::State::Succeeded);
+        }
+        return result;
+    }
+    // Sign and store, as wallet.orchard.finishspend does, and submit nothing.
+    std::vector<uint8_t> SignOnly(uint8_t tag){
+        auto use=WalletService::AcquireWalletUse(f.wallet);auto source=ChainstateService::AcquireWalletIndexUse(f.f.service);
+        const auto session=use->Wallet().AcquireDatabaseLease()->Session();
+        const auto view=f.f.service->getRuntimeAccountReplayForWallet(use->Wallet(),session);OrchardAdmissionFixture::Require(view.ok());
+        const auto context=(*view)->Profile();
+        const wallet::OrchardAccountDelivery::Profile profile{context.domain,context.activation_height,3};
+        auto& jobs=use->OrchardProofs();
+        const auto captured=wallet::OrchardAccountDelivery::ReadStoredCatalogRequestProofForReplay(
+            use->Wallet(),session,profile,**view,Op(tag),false,jobs,true);
+        OrchardAdmissionFixture::Require(captured.proof&&captured.durable.spend_request);
+        const auto envelope=orchard::TransactionEnvelope::Create(0,{},captured.durable.spend_request->outputs,
+            captured.durable.spend_request->fee_una,captured.proof->Bytes());
+        const auto authorization=f.f.service->AuthorizeOrchardWalletTransaction(envelope,profile.domain,profile.activation);
+        OrchardAdmissionFixture::Require(bool(authorization));
+        (void)wallet::OrchardAccountDelivery::FinalizeCatalogProofForReplay(use->Wallet(),session,profile,**view,Op(tag),*authorization,jobs);
+        return authorization->Orchard().CanonicalBytes();
+    }
+    din::Json Finish(uint8_t tag){
+        din::Json finish;finish["account"]=Json::UInt64(3);finish["request_id"]=Id(tag);
+        return rpc_context_wallet_orchard_finishspend(ctx,finish);
+    }
+    din::Json Cancel(uint8_t tag,std::optional<din::Json> accept=din::Json(true)){
+        din::Json request;request["account"]=Json::UInt64(3);request["operation_id"]=Id(tag);
+        if(accept)request["may_still_confirm"]=*accept;
+        return rpc_context_wallet_orchard_cancelsigned(ctx,request);
+    }
+    din::Json Listed(){return rpc_context_wallet_orchard_listoperations(ctx,OrchardOperationListRequest())["operations"];}
+    uint64_t Reserved(){return rpc_context_wallet_orchard_getbalance(ctx,OrchardOperationListRequest())["reserved_confirmed_una"].asUInt64();}
+    bool MayHaveLeft(uint8_t tag){
+        auto use=WalletService::AcquireWalletUse(f.wallet);const auto session=use->Wallet().AcquireDatabaseLease()->Session();
+        return wallet::OrchardAccountDelivery::SubmissionMayHaveLeft(use->Wallet(),session,Op(tag));
+    }
+};
+}
+TEST(WalletV3NativeOrchardSpend, ASignedPaymentThatNeverLeftCanBeCancelledAndOnlySuchAOne) {
+    SignedSpendCancel t("v3-native-orchard-cancel-signed-index");auto& f=t.f;
+    // Signed with a fee that today's mempool refuses; handed to nothing.
+    ASSERT_FALSE(t.Queue(0xa1,5000,false).isMember("error"));
+    // Not signed yet: this request refuses and points to the other one.
+    {const auto early=t.Cancel(0xa1);EXPECT_EQ(early["error_code"].asString(),"operation_not_signed")<<early.toStyledString();}
+    (void)t.SignOnly(0xa1);
+    ASSERT_EQ(t.Listed().size(),1u);
+    EXPECT_EQ(t.Listed()[0]["durable_state"].asString(),"signed");
+    ASSERT_TRUE(t.Listed()[0].isMember("may_have_left"));EXPECT_FALSE(t.Listed()[0]["may_have_left"].asBool());
+    EXPECT_FALSE(t.MayHaveLeft(0xa1));EXPECT_EQ(t.Reserved(),450000u);
+    // The mempool refuses it. It still never left.
+    const auto refused=t.Finish(0xa1);ASSERT_FALSE(refused.isMember("error"))<<refused.toStyledString();
+    EXPECT_FALSE(refused["admitted"].asBool());EXPECT_EQ(f.f.ingress->mempool().size(),0u);
+    EXPECT_FALSE(t.Listed()[0]["may_have_left"].asBool());
+    // The caller must accept what the node cannot know.
+    const auto revision=f.Account().revision;
+    for(const auto& unsaid:std::vector<std::optional<din::Json>>{std::nullopt,din::Json(false),din::Json("true")}){
+        const auto ask=t.Cancel(0xa1,unsaid);
+        EXPECT_EQ(ask["error_code"].asString(),"confirmation_required")<<ask.toStyledString();
+    }
+    {const auto unknown=t.Cancel(0xa9);EXPECT_EQ(unknown["error_code"].asString(),"operation_not_found")<<unknown.toStyledString();}
+    EXPECT_EQ(f.Account().revision,revision);EXPECT_EQ(t.Reserved(),450000u);
+    // Cancelled: the entry is gone and its notes are free.
+    const auto cancelled=t.Cancel(0xa1);ASSERT_FALSE(cancelled.isMember("error"))<<cancelled.toStyledString();
+    EXPECT_TRUE(cancelled["cancelled"].asBool());EXPECT_EQ(cancelled["operation_id"].asString(),SignedSpendCancel::Id(0xa1));
+    EXPECT_EQ(cancelled["account_revision"].asUInt64(),f.Account().revision);EXPECT_EQ(f.Account().revision,revision+1);
+    EXPECT_TRUE(t.Listed().empty())<<t.Listed().toStyledString();EXPECT_EQ(t.Reserved(),0u);
+    // It is never sent afterwards: not by a finish, and not by a finish that
+    // had already read it (the attempt itself is refused).
+    EXPECT_TRUE(t.Finish(0xa1).isMember("error"));EXPECT_EQ(f.f.ingress->mempool().size(),0u);
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);const auto session=use->Wallet().AcquireDatabaseLease()->Session();
+        EXPECT_THROW(wallet::OrchardAccountDelivery::RecordSubmissionAttempt(use->Wallet(),session,SignedSpendCancel::Op(0xa1)),
+            wallet::OrchardOperationNotCancellable);
+    }
+    EXPECT_EQ(t.Cancel(0xa1)["error_code"].asString(),"operation_not_found");
+    // The freed notes pay a new request, which is admitted. That one cannot be
+    // cancelled: while it waits in the mempool, and after it has left it.
+    ASSERT_FALSE(t.Queue(0xa2,20000).isMember("error"));
+    const auto sent=t.Finish(0xa2);ASSERT_TRUE(sent["admitted"].asBool())<<sent.toStyledString();
+    EXPECT_TRUE(t.Listed()[0]["may_have_left"].asBool());
+    const auto after=f.Account().revision;
+    EXPECT_EQ(t.Cancel(0xa2)["error_code"].asString(),"operation_in_mempool");
+    ASSERT_TRUE(f.f.ingress->mempool().removeTransaction(uint256::FromHexUnsafe(sent["txid"].asString())));
+    EXPECT_EQ(t.Cancel(0xa2)["error_code"].asString(),"operation_may_have_left");
+    EXPECT_EQ(f.Account().revision,after);ASSERT_EQ(t.Listed().size(),1u);EXPECT_EQ(t.Reserved(),450000u);
+    // Nor once the chain has seen it.
+    const auto again=t.Finish(0xa2);ASSERT_TRUE(again["admitted"].asBool())<<again.toStyledString();
+    const auto pooled=f.f.ingress->mempool().getMempoolEntry(uint256::FromHexUnsafe(again["txid"].asString()));
+    ASSERT_TRUE(bool(pooled));ASSERT_TRUE(f.Mine(pooled->tx));t.Deliver();
+    EXPECT_EQ(t.Cancel(0xa2)["error_code"].asString(),"operation_observed");
+}
+// The node cannot know whether a copy of this wallet elsewhere sent the
+// payment. If it did and it confirms after the cancel here, the wallet must
+// see its notes as spent, and a reorganisation must not bring the entry back.
+TEST(WalletV3NativeOrchardSpend, ACancelledSignedPaymentThatConfirmsAnywayIsSeenAsSpent) {
+    SignedSpendCancel t("v3-native-orchard-cancel-signed-late-index");auto& f=t.f;
+    constexpr uint64_t fee=20000;
+    ASSERT_FALSE(t.Queue(0xb1,fee).isMember("error"));
+    const auto bytes=t.SignOnly(0xb1);
+    ASSERT_FALSE(t.Cancel(0xb1).isMember("error"));
+    ASSERT_TRUE(t.Listed().empty());EXPECT_EQ(t.Reserved(),0u);
+    // The very transaction that was cancelled confirms (sent from elsewhere).
+    ASSERT_TRUE(f.Mine(MempoolTransaction::FromOrchard(orchard::TransactionEnvelope::DecodeExact(bytes))));t.Deliver();
+    EXPECT_EQ(f.Account().account.Scan().BalanceUna(),450000u-fee);
+    EXPECT_TRUE(t.Listed().empty())<<t.Listed().toStyledString();
+    // Its notes are spent: what is left is the payment to self and the change, not the old notes twice.
+    const auto balance=rpc_context_wallet_orchard_getbalance(t.ctx,OrchardOperationListRequest());
+    EXPECT_EQ(balance["confirmed_una"].asUInt64(),450000u-fee)<<balance.toStyledString();
+    EXPECT_EQ(balance["reserved_confirmed_una"].asUInt64(),0u);
+    const auto more=t.Queue(0xb2,fee);
+    // A new payment uses what the confirmed one left (its payment to this account and its change), nothing else.
+    ASSERT_FALSE(more.isMember("error"))<<more.toStyledString();
+    EXPECT_EQ(t.Reserved(),450000u-fee);
+}
+
+// Undoing a block restores the account's notes from an older snapshot. The
+// list of operations is not taken from that snapshot, so a cancelled entry
+// must stay gone and its notes stay free.
+TEST(WalletV3NativeOrchardSpend, ACancelledSignedPaymentStaysCancelledWhenABlockIsUndone) {
+    SignedSpendCancel t("v3-native-orchard-cancel-signed-undo-index");auto& f=t.f;
+    ASSERT_FALSE(t.Queue(0xb5,20000).isMember("error"));
+    (void)t.SignOnly(0xb5);
+    f.MineEmpty();t.Deliver();                       // the cancel happens after this block
+    ASSERT_FALSE(t.Cancel(0xb5).isMember("error"));
+    ASSERT_TRUE(t.Listed().empty());EXPECT_EQ(t.Reserved(),0u);
+    f.MineEmpty();t.Deliver();
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,f.f.service->GetActiveTip()));t.Deliver();
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,f.f.service->GetActiveTip()));t.Deliver();
+    EXPECT_TRUE(t.Listed().empty())<<t.Listed().toStyledString();EXPECT_EQ(t.Reserved(),0u);
+    EXPECT_EQ(f.Account().account.Scan().BalanceUna(),450000u);
+    EXPECT_TRUE(t.MayHaveLeft(0xb5));                // cancelled: never to be handed to anything
+}
+
+// Audit follow-up. Two DIFFERENT valid payments that spend the same notes:
+// the mempool must refuse the second while the first is pending, and the
+// block rule must refuse a block that holds both. Both rules were enforced
+// and neither had a test with two distinct transactions.
+TEST(WalletV3NativeOrchardSpend, TwoDifferentPaymentsOfTheSameNotesCannotBothBePendingOrShareABlock) {
+    SignedSpendCancel t("v3-native-orchard-same-notes-index");auto& f=t.f;
+    // Sign one payment, cancel it (which frees its notes), sign another with another fee.
+    ASSERT_FALSE(t.Queue(0xc1,20000).isMember("error"));
+    const auto first=t.SignOnly(0xc1);
+    ASSERT_FALSE(t.Cancel(0xc1).isMember("error"));
+    ASSERT_FALSE(t.Queue(0xc2,21000).isMember("error"));
+    const auto second=t.SignOnly(0xc2);
+    const auto a=orchard::TransactionEnvelope::DecodeExact(first),b=orchard::TransactionEnvelope::DecodeExact(second);
+    const auto body_a=MempoolTransaction::FromOrchard(a),body_b=MempoolTransaction::FromOrchard(b);
+    ASSERT_NE(body_a.GetTxid().AsUint256(),body_b.GetTxid().AsUint256());
+    {   // Really the same notes: every spent-marker of one is a spent-marker of the other.
+        const auto x=body_a.OrchardNullifiers(),y=body_b.OrchardNullifiers();
+        ASSERT_FALSE(x.empty());
+        const std::set<std::array<uint8_t,32>> xs(x.begin(),x.end()),ys(y.begin(),y.end());
+        size_t shared=0;for(const auto& n:xs)shared+=ys.count(n);
+        ASSERT_GE(shared,3u);
+    }
+    // Mempool: the first is admitted, the second is refused for the conflict, in either order.
+    for(const auto& order:{std::pair{&body_a,&body_b},std::pair{&body_b,&body_a}}){
+        auto& pool=f.f.ingress->mempool();pool.clear();
+        const auto one=f.f.ingress->SubmitBody(*order.first,TxOrigin::INTERNAL);
+        ASSERT_TRUE(one.accepted())<<one.message;
+        const auto two=f.f.ingress->SubmitBody(*order.second,TxOrigin::INTERNAL);
+        EXPECT_FALSE(two.accepted());
+        EXPECT_NE(two.message.find("Conflicting Orchard nullifier"),std::string::npos)<<two.message;
+        EXPECT_EQ(pool.size(),1u);
+        EXPECT_TRUE(pool.hasTransaction(order.first->GetTxid().AsUint256()));
+        EXPECT_FALSE(pool.hasTransaction(order.second->GetTxid().AsUint256()));
+    }
+    f.f.ingress->mempool().clear();
+    // Block rule: each is valid on its own against the selected parent; together they are refused.
+    auto use=WalletService::AcquireWalletUse(f.wallet);auto source=ChainstateService::AcquireWalletIndexUse(f.f.service);
+    const auto session=use->Wallet().AcquireDatabaseLease()->Session();
+    const auto view=f.f.service->getRuntimeAccountReplayForWallet(use->Wallet(),session);ASSERT_TRUE(view.ok());
+    const auto profile=(*view)->Profile();
+    const auto verified_a=f.f.service->AuthorizeOrchardWalletTransaction(a,profile.domain,profile.activation_height);
+    const auto verified_b=f.f.service->AuthorizeOrchardWalletTransaction(b,profile.domain,profile.activation_height);
+    ASSERT_TRUE(verified_a&&verified_b);
+    const auto tip=f.f.service->GetActiveTip();ASSERT_NE(tip,nullptr);
+    const consensus::OrchardTransactionContext context{uint32_t(tip->height)+1,tip->hash,profile.activation_height,profile.domain};
+    const auto stored=f.f.db.getOrchardState();ASSERT_TRUE(stored.ok());
+    const std::optional<storage::OrchardStoredState> parent(*stored);
+    const consensus::OrchardStateLookups lookups{
+        [](const uint256&)->StatusOr<bool>{return true;},     // every anchor is a past root
+        [](const uint256&)->StatusOr<bool>{return false;}};   // nothing is spent yet
+    const std::vector<consensus::VerifiedOrchardAuthorizations> only_a{*verified_a},only_b{*verified_b},
+        both{*verified_a,*verified_b},reversed{*verified_b,*verified_a};
+    EXPECT_NO_THROW((void)consensus::CheckOrchardTransactions(context,parent,only_a,lookups));
+    EXPECT_NO_THROW((void)consensus::CheckOrchardTransactions(context,parent,only_b,lookups));
+    for(const auto* block:{&both,&reversed}){
+        bool refused=false;
+        try{(void)consensus::CheckOrchardTransactions(context,parent,*block,lookups);}
+        catch(const consensus::OrchardStateError& e){refused=e.Code()==consensus::OrchardStateErrorCode::DuplicateNullifier;}
+        EXPECT_TRUE(refused);
+    }
+}
+
 // The owner's stuck row is a queued shield. A shield's transparent inputs and
 // change are held only by its entry: while it is queued no other shield can
 // use the coin; once cancelled, a new shield takes the same coin and confirms.
@@ -855,6 +1086,11 @@ TEST(WalletV3NativeOrchardSpend, FinishShieldBelowFeeFloorRefusedBeforeSigningAn
         din::Json finish;finish["account"]=Json::UInt64(3);finish["request_id"]=request["request_id"];
         const auto finished=rpc_context_wallet_orchard_finishspend(ctx,finish);
         ASSERT_TRUE(finished["admitted"].asBool()) << finished.toStyledString();
+        {   // A payment the mempool admitted is recorded as one that may have left this node.
+            auto use=WalletService::AcquireWalletUse(f.wallet);orchard::Hash op{};op[0]=0xe0;
+            const auto session=use->Wallet().AcquireDatabaseLease()->Session();
+            EXPECT_TRUE(wallet::OrchardAccountDelivery::SubmissionMayHaveLeft(use->Wallet(),session,op));
+        }
         const auto pooled=f.f.ingress->mempool().getMempoolEntry(uint256::FromHexUnsafe(finished["txid"].asString()));
         ASSERT_TRUE(bool(pooled));ASSERT_TRUE(f.Mine(pooled->tx));
         deliver();

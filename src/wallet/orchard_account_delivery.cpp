@@ -1850,9 +1850,99 @@ OrchardAccountDelivery::IssuedReceiver OrchardAccountDelivery::IssueCatalogWithR
     }
     captured->Recheck(*fresh);tx.Commit();return result;
 }
+namespace {
+// One row per operation signed by a binary that keeps this record.
+// sent: 0 = never admitted, 1 = admitted at least once (never goes back),
+// 2 = cancelled while never admitted: must never be handed to anything.
+// attempts: submissions started whose outcome is not recorded yet.
+// An operation with NO row was signed by an earlier binary: unknown.
+constexpr const char* kSubmissionTable=
+    "CREATE TABLE IF NOT EXISTS orchard_submission_v1(operation_id BLOB PRIMARY KEY CHECK(length(operation_id)=32),"
+    "sent INTEGER NOT NULL,attempts INTEGER NOT NULL) WITHOUT ROWID";
+struct SubmissionStatement {
+    sqlite3_stmt* p=nullptr;
+    SubmissionStatement(sqlite3* db,const char* sql){Check(sqlite3_prepare_v2(db,sql,-1,&p,nullptr)==SQLITE_OK);}
+    ~SubmissionStatement(){sqlite3_finalize(p);}
+    void Id(const orchard::Hash& id){Check(sqlite3_bind_blob(p,1,id.data(),int(id.size()),SQLITE_TRANSIENT)==SQLITE_OK);}
+    void Done(){Check(sqlite3_step(p)==SQLITE_DONE);}
+};
+struct SubmissionRow { bool sent; int64_t attempts; bool cancelled; };
+std::optional<SubmissionRow> SubmissionRead(sqlite3* db,const orchard::Hash& id){
+    {
+        SubmissionStatement table(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='orchard_submission_v1'");
+        const int rc=sqlite3_step(table.p);Check(rc==SQLITE_ROW||rc==SQLITE_DONE);
+        if(rc==SQLITE_DONE)return std::nullopt;
+    }
+    SubmissionStatement q(db,"SELECT sent,attempts FROM orchard_submission_v1 WHERE operation_id=?");q.Id(id);
+    const int rc=sqlite3_step(q.p);Check(rc==SQLITE_ROW||rc==SQLITE_DONE);
+    if(rc==SQLITE_DONE)return std::nullopt;
+    const auto sent=sqlite3_column_int64(q.p,0),attempts=sqlite3_column_int64(q.p,1);
+    Check((sent==0||sent==1||sent==2)&&attempts>=0);return SubmissionRow{sent==1,attempts,sent==2};
+}
+// In the transaction that makes the operation signed: it exists as signed
+// and has never been handed to anything.
+void RecordSignedInTransaction(sqlite3* db,const orchard::Hash& id){
+    Check(db&&!sqlite3_get_autocommit(db)&&id!=orchard::Hash{});
+    Exec(db,kSubmissionTable);
+    SubmissionStatement q(db,"INSERT OR IGNORE INTO orchard_submission_v1(operation_id,sent,attempts) VALUES(?,0,0)");q.Id(id);q.Done();
+}
+}
+void OrchardAccountDelivery::RecordSubmissionAttempt(WalletManager& w,uint64_t session,const orchard::Hash& id){
+    Check(id!=orchard::Hash{});
+    auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session&&lease->Database());
+    auto* db=lease->Database();Transaction tx(db);
+    Exec(db,kSubmissionTable);
+    // A cancelled operation is never sent: refuse before the caller submits.
+    if(const auto row=SubmissionRead(db,id);row&&row->cancelled)
+        throw OrchardOperationNotCancellable(OrchardOperationNotCancellable::Code::Cancelled);
+    // Every attempt in flight is counted, so that one attempt's refusal cannot
+    // clear another's. An operation with no row was signed by an earlier
+    // binary: what it did with it is unknown, so it is recorded as sent.
+    SubmissionStatement q(db,"INSERT INTO orchard_submission_v1(operation_id,sent,attempts) VALUES(?,1,1) "
+        "ON CONFLICT(operation_id) DO UPDATE SET attempts=attempts+1");q.Id(id);q.Done();
+    const auto row=SubmissionRead(db,id);Check(row&&row->attempts>0);tx.Commit();
+}
+void OrchardAccountDelivery::RecordSubmissionOutcome(WalletManager& w,uint64_t session,const orchard::Hash& id,bool may_have_left){
+    Check(id!=orchard::Hash{});
+    auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session&&lease->Database());
+    auto* db=lease->Database();Transaction tx(db);
+    Exec(db,kSubmissionTable);
+    if(may_have_left){
+        // Never depends on the row still being there: an admission is always recorded.
+        SubmissionStatement q(db,"INSERT INTO orchard_submission_v1(operation_id,sent,attempts) VALUES(?,1,0) "
+            "ON CONFLICT(operation_id) DO UPDATE SET sent=1,attempts=max(attempts-1,0)");q.Id(id);q.Done();
+        // (An attempt on a cancelled operation is refused before submission, so none reaches here.)
+    }else{
+        // This attempt is over. Nothing else changes: "never admitted" was
+        // recorded when the operation was signed, and "sent" is never undone.
+        SubmissionStatement q(db,"UPDATE orchard_submission_v1 SET attempts=max(attempts-1,0) WHERE operation_id=?");q.Id(id);q.Done();
+    }
+    tx.Commit();
+}
+bool OrchardAccountDelivery::SubmissionMayHaveLeft(WalletManager& w,uint64_t session,const orchard::Hash& id){
+    auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session&&lease->Database());
+    auto* db=lease->Database();Transaction tx(db);
+    const auto row=SubmissionRead(db,id);tx.Commit();
+    // Known not to have left only when this binary signed it, never saw it
+    // admitted, and has no attempt whose outcome is unrecorded.
+    return !row||row->sent||row->cancelled||row->attempts>0;
+}
 uint64_t OrchardAccountDelivery::CancelReservedForReplay(
         WalletManager& w,uint64_t session,const Profile& p,const RuntimeAccountReplay& view,
         const orchard::Hash& id,OrchardProofJobs* jobs){
+    return CancelOperationForReplay(w,session,p,view,id,jobs,nullptr);
+}
+uint64_t OrchardAccountDelivery::CancelSignedSpendForReplay(
+        WalletManager& w,uint64_t session,const Profile& p,const RuntimeAccountReplay& view,
+        const orchard::Hash& id,const std::function<bool(const std::vector<uint8_t>&)>& in_mempool){
+    Check(bool(in_mempool));
+    return CancelOperationForReplay(w,session,p,view,id,nullptr,&in_mempool);
+}
+uint64_t OrchardAccountDelivery::CancelOperationForReplay(
+        WalletManager& w,uint64_t session,const Profile& p,const RuntimeAccountReplay& view,
+        const orchard::Hash& id,OrchardProofJobs* jobs,
+        const std::function<bool(const std::vector<uint8_t>&)>* signed_in_mempool){
+    using Refusal=OrchardOperationNotCancellable;
     Check(p.domain.network_code<=2&&p.account<0x80000000&&p.activation>0);
     const auto context=view.Profile();
     Check(context.activation_height==p.activation&&context.domain.network_code==p.domain.network_code&&
@@ -1872,11 +1962,18 @@ uint64_t OrchardAccountDelivery::CancelReservedForReplay(
     const auto entry=entries.find(id);
     if(entry==entries.end())
         throw OrchardOperationNotCancellable(OrchardOperationNotCancellable::Code::NotFound);
-    if(entry->second.phase!=OrchardOperationQueue::Phase::Reserved)
-        throw OrchardOperationNotCancellable(OrchardOperationNotCancellable::Code::Signed);
+    if(signed_in_mempool){
+        if(entry->second.phase!=OrchardOperationQueue::Phase::Ready)throw Refusal(Refusal::Code::NotSigned);
+        if(entry->second.shield_request||entry->second.shield_ready_time)throw Refusal(Refusal::Code::Shield);
+        if(found->state.account.Observations().contains(id))throw Refusal(Refusal::Code::Observed);
+        // No wallet owner is held here: the mempool may be asked.
+        if((*signed_in_mempool)(entry->second.transaction))throw Refusal(Refusal::Code::InMempool);
+    }else if(entry->second.phase!=OrchardOperationQueue::Phase::Reserved)
+        throw Refusal(Refusal::Code::Signed);
     // The entry is the whole reservation: its notes, or a shield's transparent
     // inputs and change, are held only by it (CommitShieldReservation).
-    auto encoded=found->state.account.CancelReserved(id).Encode();
+    auto encoded=(signed_in_mempool?found->state.account.CancelUnsentSpend(id):
+        found->state.account.CancelReserved(id)).Encode();
     const auto expected_revision=found->state.revision;
     Check(expected_revision<uint64_t(INT64_MAX));
     const auto revision=expected_revision+1;
@@ -1891,6 +1988,16 @@ uint64_t OrchardAccountDelivery::CancelReservedForReplay(
         Check(lease->Session()==session&&lease->Database()&&w.database_leases_==1);
         RequireShieldFullSync(lease->Database());Transaction tx(lease->Database());
         {auto fresh=Owner::CaptureCatalog(w,session,p);captured->Recheck(*fresh);}
+        if(signed_in_mempool){
+            // In the same transaction as the removal: positive evidence that
+            // it never left (signed under the record, never admitted, nothing
+            // in flight), and from now on it is never handed to anything.
+            auto* db=lease->Database();
+            const auto row=SubmissionRead(db,id);
+            if(!row||row->sent||row->cancelled||row->attempts>0)throw Refusal(Refusal::Code::MayHaveLeft);
+            SubmissionStatement mark(db,"UPDATE orchard_submission_v1 SET sent=2 WHERE operation_id=? AND sent=0 AND attempts=0");
+            mark.Id(id);mark.Done();Check(sqlite3_changes(db)==1);
+        }
         {
             Owner owner(w,session,p,true,false);
             Check(owner.store.StageReplaceRetaining(expected_revision,encoded)==revision);
@@ -2892,6 +2999,7 @@ OrchardAccountDelivery::FinalizedProof OrchardAccountDelivery::CommitCatalogFina
             if(data->shield)lease->StageShieldHistoryInTransaction(*owner.seed,
                 Owner::ShieldHistory(result.state.account.Operations().Entries().at(id)),already_ready);
             if(!already_ready){
+                RecordSignedInTransaction(lease->Database(),id); // signed here, handed to nothing yet
                 const auto revision=owner.store.StageReplaceRetaining(current.revision,encoded);
                 Check(revision==result.state.revision);
                 auto& bytes=*data->captured->bytes[data->index];

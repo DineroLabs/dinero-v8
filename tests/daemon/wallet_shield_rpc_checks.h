@@ -80,6 +80,10 @@ struct ShieldRpcFixture:ShieldReservationFixture {
         auto& pool=f.ingress->mempool();const auto floor=pool.getMinFeeRate();pool.setMinFeeRate(0.0);
         auto result=QueueRpc(request);pool.setMinFeeRate(floor);return result;
     }
+    bool MayHaveLeft(const orchard::Hash& id=orchard::Hash{81}){
+        auto use=WalletService::AcquireWalletUse(wallet);
+        return wallet::OrchardAccountDelivery::SubmissionMayHaveLeft(use->Wallet(),Selected().session,id);
+    }
     void SignWithoutFloor(uint64_t fee){
         auto payments=Payments();payments[0].memo[0]=1; // memo_hex "0100", as Request() sends
         auto use=WalletService::AcquireWalletUse(wallet);auto source=ChainstateService::AcquireWalletIndexUse(f.service);
@@ -105,7 +109,7 @@ TEST(OrchardOperationStatus, StoredShieldCompletionMethodSurvivesReadyAndReopen)
     const auto finished=f.FinishRpc(id);ASSERT_FALSE(finished.isMember("error"))<<finished.toStyledString();
     const auto ready=f.Snapshot();const auto signed_list=list();ASSERT_FALSE(signed_list.isMember("error"));
     EXPECT_EQ(signed_list["operations"][0]["completion_method"],row["completion_method"]);
-    EXPECT_EQ(signed_list["operations"][0]["txid"],finished["txid"]);EXPECT_EQ(signed_list["operations"][0]["saved_plan_version"].asUInt(),2u);EXPECT_EQ(signed_list["operations"][0].size(),6u);EXPECT_EQ(f.Snapshot(),ready);
+    EXPECT_EQ(signed_list["operations"][0]["txid"],finished["txid"]);EXPECT_EQ(signed_list["operations"][0]["saved_plan_version"].asUInt(),2u);EXPECT_TRUE(signed_list["operations"][0].isMember("may_have_left"));EXPECT_EQ(signed_list["operations"][0].size(),7u);EXPECT_EQ(f.Snapshot(),ready);
     f.Reopen();ASSERT_TRUE(f.wallet->EnsureRuntimeWalletBindings());EXPECT_EQ(list(),signed_list);EXPECT_EQ(f.Snapshot(),ready);
     const auto again=f.FinishRpc(id);ASSERT_FALSE(again.isMember("error"));EXPECT_TRUE(again["already_in_mempool"].asBool());
     EXPECT_EQ(again["txid"],finished["txid"]);EXPECT_EQ(f.broadcasts,1u);EXPECT_EQ(f.Snapshot(),ready);
@@ -164,12 +168,61 @@ TEST(WalletShieldRpc, LowFeeRefusalRetainsExactReadyAcrossReopenAndRetry){
     EXPECT_LT(1000.0/body.GetVirtualSize(),f.f.ingress->mempool().getMinFeeRate());
     EXPECT_EQ(finished["txid"].asString(),body.GetTxid().AsUint256().GetHex());
     EXPECT_EQ(f.broadcasts,0u);EXPECT_EQ(f.f.ingress->mempool().size(),0u);
+    // The mempool refused it and it was never admitted: nothing says it may have left this node.
+    EXPECT_FALSE(f.MayHaveLeft());
     const auto ready=f.Snapshot();f.Reopen();ASSERT_TRUE(f.wallet->EnsureRuntimeWalletBindings());
+    EXPECT_FALSE(f.MayHaveLeft());
     const auto retry=f.FinishRpc(request);ASSERT_FALSE(retry.isMember("error"))<<retry.toStyledString();
     EXPECT_FALSE(retry["admitted"].asBool());EXPECT_EQ(retry["submission_code"],finished["submission_code"]);
     EXPECT_EQ(retry["submission_message"],finished["submission_message"]);EXPECT_EQ(retry["txid"],finished["txid"]);
     EXPECT_EQ(f.Account(3).account.Operations().Entries().at(orchard::Hash{81}).transaction,entry.transaction);
     EXPECT_EQ(f.Snapshot(),ready);EXPECT_EQ(f.broadcasts,0u);EXPECT_EQ(f.f.ingress->mempool().size(),0u);
+}
+// Whether a signed operation's transaction may have left this node. Unknown
+// never reads as safe: only an operation signed under this record, never
+// admitted, and with no attempt in flight is known not to have left.
+TEST(WalletShieldRpc, SubmissionRecordIsCrashSafeAndNeverForgetsAnAdmission){
+    ShieldRpcFixture f;using Delivery=wallet::OrchardAccountDelivery;
+    const auto attempt=[&](const orchard::Hash& id){auto use=WalletService::AcquireWalletUse(f.wallet);
+        Delivery::RecordSubmissionAttempt(use->Wallet(),f.Selected().session,id);};
+    const auto outcome=[&](const orchard::Hash& id,bool left){auto use=WalletService::AcquireWalletUse(f.wallet);
+        Delivery::RecordSubmissionOutcome(use->Wallet(),f.Selected().session,id,left);};
+    // An operation this record knows nothing about (signed by an earlier
+    // binary) may have left, and stays so whatever happens to it later.
+    const orchard::Hash old{7};
+    EXPECT_TRUE(f.MayHaveLeft(old));
+    attempt(old);outcome(old,false);EXPECT_TRUE(f.MayHaveLeft(old));
+    outcome(orchard::Hash{12},false);EXPECT_TRUE(f.MayHaveLeft(orchard::Hash{12}));
+    EXPECT_THROW(attempt(orchard::Hash{}),std::exception);
+    // A shield signed here and handed to nothing is known not to have left.
+    const auto request=f.Request(1000);
+    ASSERT_FALSE(f.QueueRpcWithoutFloor(request).isMember("error"));f.Complete();f.SignWithoutFloor(1000);
+    const orchard::Hash id{81};
+    EXPECT_FALSE(f.MayHaveLeft(id));
+    // Stopped after the attempt was recorded and before its outcome was: may have left.
+    attempt(id);EXPECT_TRUE(f.MayHaveLeft(id));
+    f.Reopen();ASSERT_TRUE(f.wallet->EnsureRuntimeWalletBindings());EXPECT_TRUE(f.MayHaveLeft(id));
+    // Refused, never admitted, nothing else in flight: known not to have left again.
+    outcome(id,false);EXPECT_FALSE(f.MayHaveLeft(id));
+    // Two calls at once: the refusal of one does not clear the other.
+    attempt(id);attempt(id);outcome(id,false);EXPECT_TRUE(f.MayHaveLeft(id));
+    outcome(id,false);EXPECT_FALSE(f.MayHaveLeft(id));
+    // ... and when the other is admitted, that is kept for good.
+    attempt(id);attempt(id);outcome(id,false);outcome(id,true);EXPECT_TRUE(f.MayHaveLeft(id));
+    attempt(id);outcome(id,false);EXPECT_TRUE(f.MayHaveLeft(id));
+    f.Reopen();ASSERT_TRUE(f.wallet->EnsureRuntimeWalletBindings());EXPECT_TRUE(f.MayHaveLeft(id));
+}
+// A signed shield is not cancelled by the request for signed payments: its
+// history row and its transparent coins are not handled there.
+TEST(WalletShieldRpc, ASignedShieldIsNotCancelledAsASignedPayment){
+    ShieldRpcFixture f;const auto request=f.Request(1000);
+    ASSERT_FALSE(f.QueueRpcWithoutFloor(request).isMember("error"));f.Complete();f.SignWithoutFloor(1000);
+    ASSERT_FALSE(f.MayHaveLeft());const auto before=f.Snapshot();
+    din::Json cancel;cancel["account"]=request["account"];cancel["operation_id"]=request["request_id"];cancel["may_still_confirm"]=true;
+    const auto refused=rpc_context_wallet_orchard_cancelsigned(f.execution,cancel);
+    EXPECT_EQ(refused["error_code"].asString(),"operation_is_shield")<<refused.toStyledString();
+    EXPECT_EQ(f.Snapshot(),before);
+    EXPECT_EQ(f.Account(3).account.Operations().Entries().at(orchard::Hash{81}).phase,wallet::OrchardOperationQueue::Phase::Ready);
 }
 TEST(WalletShieldRpc, SharedReservationsManualLocksAndInsufficientFundsDoNotIssueChange){
     for(int mode:{0,1,2,3}){
@@ -276,6 +329,7 @@ TEST(OrchardShieldFinishById, StoredSelectionAndAdmissionResultSurviveReopen) {
         if(fee==1000)f.SignWithoutFloor(fee); // Signed before v8.2.7; finish refuses to sign it now.
         const auto finished=(*method)(f.execution,OrchardBoundParamsForTest(f.execution,id));ASSERT_FALSE(finished.isMember("error"))<<finished.toStyledString();
         EXPECT_EQ(finished["admitted"].asBool(),fee==10000);EXPECT_EQ(f.broadcasts,fee==10000?1u:0u);
+        EXPECT_EQ(f.MayHaveLeft(),fee==10000);   // admitted: may have left; refused and never admitted: not
         const auto before=f.Snapshot();const auto account=f.Account(3);const auto bytes=account.account.Operations().Entries().at(orchard::Hash{81}).transaction;ASSERT_FALSE(bytes.empty());
         f.Reopen();ASSERT_TRUE(f.wallet->EnsureRuntimeWalletBindings());
         const auto again=(*method)(f.execution,OrchardBoundParamsForTest(f.execution,id));ASSERT_FALSE(again.isMember("error"))<<again.toStyledString();

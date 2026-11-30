@@ -888,6 +888,67 @@ private Q_SLOTS:
         QVERIFY(!cancel->isEnabled());
         QVERIFY(cancel->toolTip().contains("signed"));
     }
+    // A signed payment can be cancelled only when the node says it never left
+    // this computer; never a shield, never when the node does not say, and
+    // the user is told that a copy of the wallet elsewhere may have sent it.
+    void aSignedPaymentIsOfferedForCancellingOnlyWhenTheNodeSaysItNeverLeft() {
+        const auto snapshot=[&](const QString& method,const QJsonValue& left){
+            auto s=storedSnapshot(method);auto rows=s["operations"].toArray();auto row=rows[0].toObject();
+            if(!left.isUndefined())row["may_have_left"]=left;rows[0]=row;s["operations"]=rows;return s;
+        };
+        struct Case { QString method; QJsonValue left; bool offered; };
+        for(const Case& c:QList<Case>{
+                {"wallet.orchard.finishspend",QJsonValue(false),true},
+                {"wallet.orchard.finishspend",QJsonValue(true),false},
+                {"wallet.orchard.finishspend",QJsonValue(QJsonValue::Undefined),false},   // an older node does not say
+                {"wallet.orchard.finishshield",QJsonValue(false),false}}) {
+            ready();rawReply(last("wallet.orchard.listoperations"),snapshot(c.method,c.left));
+            auto* table=Find<QTableWidget>(tab_,"orchardOperationsTable");auto* cancel=Find<QPushButton>(tab_,"orchardCancel");
+            QCOMPARE(table->rowCount(),1);table->selectRow(0);
+            QCOMPARE(cancel->isEnabled(),c.offered);
+            cleanup();init();
+        }
+        // A value that is not yes or no is not a list the page accepts.
+        ready();const auto before=Find<QTableWidget>(tab_,"orchardOperationsTable")->rowCount();
+        rawReply(last("wallet.orchard.listoperations"),snapshot("wallet.orchard.finishspend",QJsonValue("no")));
+        QCOMPARE(Find<QTableWidget>(tab_,"orchardOperationsTable")->rowCount(),before);
+        cleanup();init();
+
+        ready();rawReply(last("wallet.orchard.listoperations"),snapshot("wallet.orchard.finishspend",QJsonValue(false)));
+        auto* table=Find<QTableWidget>(tab_,"orchardOperationsTable");auto* cancel=Find<QPushButton>(tab_,"orchardCancel");
+        table->selectRow(0);QVERIFY(cancel->isEnabled());
+        QVERIFY(cancel->toolTip().contains("never sent"));
+        // The warning says what the node cannot know; declining sends nothing.
+        QString warning;
+        QTimer::singleShot(100,[&warning]{if(auto* box=qobject_cast<QMessageBox*>(QApplication::activeModalWidget())){
+            warning=box->informativeText();box->reject();}});
+        auto count=sent_.size();cancel->click();
+        QVERIFY(warning.contains("another device"));QVERIFY(warning.contains("can still go through"));
+        for(qsizetype i=count;i<sent_.size();++i)QVERIFY(!sent_[i].method.startsWith("wallet.orchard.cancel"));
+        // Agreeing sends the request for signed payments, with the acceptance.
+        confirmNextDialog();cancel->click();
+        Sent sent=last("wallet.orchard.cancelsigned");
+        QCOMPARE(sent.params.value("account").toInt(),0);
+        QCOMPARE(sent.params.value("operation_id").toString(),QString(64,'b'));
+        QCOMPARE(sent.params.value("may_still_confirm").toBool(),true);QVERIFY(sent.params.value("may_still_confirm").isBool());
+        QCOMPARE(sent.params.value("wallet_binding").toString(),QString(64,'a'));
+        QCOMPARE(sent.params.size(),4);
+        for(qsizetype i=count;i<sent_.size();++i)QVERIFY(sent_[i].method!="wallet.orchard.cancelreserved");
+        // The node refuses because it was sent after all: said plainly, list read again.
+        count=sent_.size();
+        rawReply(sent,QJsonObject{{"error","may have left"},{"error_code","operation_may_have_left"},{"retryable",false}});
+        QVERIFY(Find<QLabel>(tab_,"orchardStatus")->text().contains("cannot be cancelled"));
+        QVERIFY(Find<QLabel>(tab_,"orchardStatus")->text().contains("Nothing was changed"));
+        bool reread=false;for(qsizetype i=count;i<sent_.size();++i)reread=reread||sent_[i].method=="wallet.orchard.listoperations";
+        QVERIFY(reread);
+        rawReply(last("wallet.orchard.listoperations"),snapshot("wallet.orchard.finishspend",QJsonValue(false)));
+        // The node confirms: the page says this computer did not send it.
+        table->selectRow(0);QVERIFY(cancel->isEnabled());
+        confirmNextDialog();cancel->click();sent=last("wallet.orchard.cancelsigned");
+        rawReply(sent,QJsonObject{{"account",0},{"operation_id",QString(64,'b')},{"account_revision",6},{"cancelled",true}});
+        QVERIFY(Find<QLabel>(tab_,"orchardStatus")->text().contains("Payment cancelled"));
+        QVERIFY(Find<QLabel>(tab_,"orchardStatus")->text().contains("did not send it"));
+    }
     void cancelRefusalsAndMismatchedRepliesChangeNothing() {
         const auto reserved=[&]{
             auto snapshot=storedSnapshot("wallet.orchard.finishshield");
