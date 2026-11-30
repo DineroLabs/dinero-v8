@@ -83,6 +83,28 @@ int main(int argc,char**argv) {
         unknown.active_anchor={};
         CheckOrchardAnchorPolicy(shields,unknown);
         (void)PrepareOrchardStateTransition(c,{},shields,unknown);
-        std::cout<<"Orchard state transition: honest funding/spend, parent/tree binding, anchors (every bundle from the anchor rule height, and relay policy), nullifiers, activation, pool and lookup failure separation passed\n";
+        // Below the anchor rule height (mainnet today, rule not active) consensus
+        // is exactly as before: a spends-disabled bundle's anchor is not
+        // checked, a spending bundle's is. Relay policy refuses the former.
+        auto mainnet=c;mainnet.domain.network_code=0;
+        auto mainnet_next=next;mainnet_next.domain.network_code=0;
+        Require(mainnet.height<OrchardAnchorRuleHeight(0));
+        const std::vector<VerifiedOrchardAuthorizations> mainnet_anchored_at_activation{
+            Authorized(base,false,20000,"/mainnet-anchored-shield.bundle",0)};
+        const std::vector<VerifiedOrchardAuthorizations> mainnet_anchored{
+            Authorized(base,false,20001,"/mainnet-anchored-shield.bundle",0)};
+        const std::vector<VerifiedOrchardAuthorizations> mainnet_spends{
+            Authorized(base,true,20001,"/mainnet-spend.bundle",0)};
+        unknown.active_anchor=[](const uint256&)->StatusOr<bool>{return false;};
+        const auto off_activation=PrepareOrchardStateTransition(mainnet,{},mainnet_anchored_at_activation,unknown);
+        Require(off_activation.Next().pool_balance==5000 && off_activation.Next().tree_size==2);
+        const auto off=PrepareOrchardStateTransition(mainnet_next,funded.Next(),mainnet_anchored,unknown);
+        Require(off.Next().pool_balance==10000 && off.Next().tree_size==4);
+        StateReject(StateError::Anchor,[&]{CheckOrchardAnchorPolicy(mainnet_anchored,unknown);});
+        StateReject(StateError::Anchor,[&]{(void)PrepareOrchardStateTransition(mainnet_next,funded.Next(),mainnet_spends,unknown);});
+        strict.active_anchor=[&](const uint256& a)->StatusOr<bool>{return a==funded.Next().anchor;};
+        const auto off_paid=PrepareOrchardStateTransition(mainnet_next,funded.Next(),mainnet_spends,strict);
+        Require(off_paid.Next().pool_balance==4500);
+        std::cout<<"Orchard state transition: honest funding/spend, parent/tree binding, anchors (every bundle from the anchor rule height, unchanged below it, and relay policy), nullifiers, activation, pool and lookup failure separation passed\n";
     } catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
 }

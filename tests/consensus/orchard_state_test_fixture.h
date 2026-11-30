@@ -7,8 +7,8 @@ static_assert(!std::is_default_constructible_v<PreparedOrchardState>);
 static_assert(!std::is_copy_assignable_v<PreparedOrchardState>);
 static uint256 H(uint8_t n) { uint256 h; h.data[0]=n; return h; }
 static VerifiedOrchardAuthorizations Authorized(const std::string& base, bool spending, uint32_t height,
-    const char* bundle=nullptr) {
-    Fixture f(base); f.view.height=height;
+    const char* bundle=nullptr, uint8_t network=2) {
+    Fixture f(base); f.view.height=height; f.domain.network_code=network;
     f.bundle=Load(base+(bundle?bundle:spending?"/combined-spend.bundle":"/combined-shield.bundle"));
     f.outputs[0].script_pub_key=f.view.coins.at(Point(f.inputs[0])).scriptPubKey;
     f.outputs[1].script_pub_key=f.view.coins.at(Point(f.inputs[1])).scriptPubKey;
