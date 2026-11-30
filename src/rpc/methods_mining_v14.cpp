@@ -1422,10 +1422,13 @@ din::Json rpc_mining_submit(const ExecutionContext& ctx, const din::Json& params
     if (accept_result.retained()) {
         // Not a refusal of the work. The node kept the block; it did not
         // become the tip. Say so, so that a miner or pool does not record
-        // valid work as invalid.
+        // valid work as invalid. The job is left as it is: the same solution
+        // sent again gets this same answer, and the job goes stale by itself
+        // when the tip moves. Nothing is announced to peers from here, and
+        // the text promises nothing about what happens to the block later.
         result["code"] = "block-retained";
         result["error"] = "The block was kept but is not the tip: another block at this height is preferred or is "
-                          "still being prepared. It is connected if that changes. Ask for a new job.";
+                          "still being prepared. The node keeps it as a candidate. Ask for a new job.";
         ::dinero::g_logger.warning("[mining.submit] KEPT, NOT TIP: " + accept_result.reason);
         return result;
     }

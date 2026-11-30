@@ -708,6 +708,10 @@ TEST(WalletV3NativeOrchardSpend, AMinedBlockThatLosesToAKeptSiblingIsReportedAsK
         EXPECT_EQ(answer["code"].asString(),"block-retained")<<answer.toStyledString();
         EXPECT_NE(answer["code"].asString(),"block-rejected");
         EXPECT_NE(answer["error"].asString().find("kept"),std::string::npos)<<answer.toStyledString();
+        {   // The same solution sent again gets the same answer; nothing changes.
+            din::Json again;again["job_id"]=job["job_id"];again["nonce"]=header.nonce;
+            EXPECT_EQ(::rpc_mining_submit(f.execution,again),answer);
+        }
         // Kept means kept: its body is stored, and the tip did not move to it.
         const auto stored=f.f.service->getRuntimeBlockByHash(hash);
         EXPECT_TRUE(stored.ok());
