@@ -13,6 +13,7 @@ din::Json rpc_context_wallet_sendmany(const ExecutionContext&, const din::Json&)
 void registerShieldedWalletMethods();
 void registerV7PqWalletMethods();
 #include "rpc/orchard_account_rpc.h"
+#include <openssl/sha.h>
 
 namespace dinero {
 
@@ -1035,6 +1036,30 @@ TEST(WalletV3NativeInterim, WizardCreatesTwentyIssuedTaprootAndOneIssuedP2MR) {
     }
     EXPECT_EQ(taproot,20);
     EXPECT_EQ(p2mr,1);
+}
+
+TEST(WalletV3NativeInterim, MobileCreationNamesFromFirstAddressAndSealsBirth) {
+    CanonicalRecoveryFixture f(false,false);
+    (void)f.MineToWallet();
+    NativeV3IndexScope v3(f,"v3-mobile-generated-birth-index");
+    registerV7PqWalletMethods();
+    ExecutionContext request;request.daemon=&f.context;
+    auto create=din::obj();
+    create["name_from_first_address"]=true;
+    create["word_count"]=12;
+    const auto created=rpc_context_wallet_createhd(request,create);
+    ASSERT_FALSE(created.isMember("error"))<<created.toStyledString();
+    const auto address=created["first_address"].asString();
+    std::array<unsigned char,SHA256_DIGEST_LENGTH> digest{};
+    SHA256(reinterpret_cast<const unsigned char*>(address.data()),address.size(),digest.data());
+    static constexpr char hex[]="0123456789abcdef";
+    std::string expected="dinerodpi-";
+    for(size_t i=0;i<8;++i) {expected.push_back(hex[digest[i]>>4]);expected.push_back(hex[digest[i]&15]);}
+    EXPECT_EQ(created["wallet_name"].asString(),expected);
+    auto use=WalletService::AcquireWalletUse(f.wallet);
+    auto lease=use->Wallet().AcquireDatabaseLease();
+    EXPECT_EQ(lease->WalletName(),expected);
+    EXPECT_TRUE(lease->SealedFreshBirthHeight(lease->Session()).has_value());
 }
 
 TEST(WalletV3NativeInterim, EncryptedV3CreationIssuesThreeAddressesAndRelocks) {
