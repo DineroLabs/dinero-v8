@@ -95,12 +95,12 @@ TEST(OrchardOperationStatus, StoredShieldCompletionMethodSurvivesReadyAndReopen)
     ASSERT_FALSE(reserved.isMember("error"))<<reserved.toStyledString();ASSERT_EQ(reserved["operations"].size(),1u);
     const auto& row=reserved["operations"][0];EXPECT_EQ(row["operation_id"],original["request_id"]);
     EXPECT_EQ(row["completion_method"].asString(),"wallet.orchard.finishshield");
-    EXPECT_EQ(row["durable_state"].asString(),"reserved");EXPECT_EQ(row.size(),4u);EXPECT_EQ(f.Snapshot(),before);EXPECT_EQ(f.broadcasts,0u);
+    EXPECT_EQ(row["durable_state"].asString(),"reserved");EXPECT_EQ(row["saved_plan_version"].asUInt(),2u);EXPECT_EQ(row.size(),5u);EXPECT_EQ(f.Snapshot(),before);EXPECT_EQ(f.broadcasts,0u);
     din::Json id;id["account"]=original["account"];id["request_id"]=row["operation_id"];
     const auto finished=f.FinishRpc(id);ASSERT_FALSE(finished.isMember("error"))<<finished.toStyledString();
     const auto ready=f.Snapshot();const auto signed_list=list();ASSERT_FALSE(signed_list.isMember("error"));
     EXPECT_EQ(signed_list["operations"][0]["completion_method"],row["completion_method"]);
-    EXPECT_EQ(signed_list["operations"][0]["txid"],finished["txid"]);EXPECT_EQ(signed_list["operations"][0].size(),5u);EXPECT_EQ(f.Snapshot(),ready);
+    EXPECT_EQ(signed_list["operations"][0]["txid"],finished["txid"]);EXPECT_EQ(signed_list["operations"][0]["saved_plan_version"].asUInt(),2u);EXPECT_EQ(signed_list["operations"][0].size(),6u);EXPECT_EQ(f.Snapshot(),ready);
     f.Reopen();ASSERT_TRUE(f.wallet->EnsureRuntimeWalletBindings());EXPECT_EQ(list(),signed_list);EXPECT_EQ(f.Snapshot(),ready);
     const auto again=f.FinishRpc(id);ASSERT_FALSE(again.isMember("error"));EXPECT_TRUE(again["already_in_mempool"].asBool());
     EXPECT_EQ(again["txid"],finished["txid"]);EXPECT_EQ(f.broadcasts,1u);EXPECT_EQ(f.Snapshot(),ready);

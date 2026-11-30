@@ -514,9 +514,18 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
             return result;
         }
         din::Json operations=din::arr();
+        // Unsigned operations whose saved plan only the locally patched
+        // Orchard library can rebuild. While any wallet reports one, that
+        // patch cannot be dropped.
+        uint64_t unsigned_version_1_plans=0;
         for (const auto& [id,entry]:found->state.account.Operations().Entries()) {
             din::Json operation;
             operation["operation_id"]=util::hex(std::vector<unsigned char>(id.begin(),id.end()));
+            if (const auto plan=dinero::wallet::OrchardOperationQueue::SavedPlanVersion(entry)) {
+                operation["saved_plan_version"]=Json::UInt(*plan);
+                if (*plan==1 && entry.phase==dinero::wallet::OrchardOperationQueue::Phase::Reserved)
+                    ++unsigned_version_1_plans;
+            }
             // These optional details were restored with the authenticated
             // operation. Never infer a completion method from an input count,
             // transaction shape or caller label. Old intents remain visible
@@ -572,6 +581,7 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
         result["captured_source_sequence"]=Json::UInt64(view->Head().sequence);
         result["captured_source_digest"]=view->Head().digest.GetHex();
         result["operations"]=std::move(operations);
+        result["unsigned_version_1_plans"]=Json::UInt64(unsigned_version_1_plans);
 #else
         (void)ctx;
         throw std::runtime_error("Orchard wallet backend unavailable");
@@ -1240,7 +1250,7 @@ void RegisterOrchardAccountRpc(){
         "List authenticated durable pending Orchard operations for an existing account.",
         {{"account","integer","Existing account number (0 through 2147483647).",true}},
         {"object","Account revision, captured progress and operation IDs with durable states."},
-        "Requires an unlocked wallet and complete authenticated complete account catalog. Reserved and signed describe stored wallet states. Signed entries include their transaction ID. chain_observation is null when no outcome is recorded, otherwise it identifies the confirmed or conflicting transaction and block at the reported account checkpoint. Compare account and captured source progress before interpreting it as current. Does not return signed bytes or change reservations."};
+        "Requires an unlocked wallet and complete authenticated complete account catalog. Reserved and signed describe stored wallet states. Signed entries include their transaction ID. chain_observation is null when no outcome is recorded, otherwise it identifies the confirmed or conflicting transaction and block at the reported account checkpoint. Compare account and captured source progress before interpreting it as current. An operation that holds a saved plan reports saved_plan_version (1: the original construction, 2: the current one, 0: not recognised); unsigned_version_1_plans counts the reserved operations still at version 1. Does not return signed bytes or change reservations."};
     RegisterBoundOrchard(operations,rpc_context_wallet_orchard_listoperations);
     const RpcMethodMeta creation{
         "wallet.orchard.createaccount","wallet",
