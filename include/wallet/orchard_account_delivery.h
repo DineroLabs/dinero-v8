@@ -23,6 +23,11 @@ public:
 private:
     Code code_;
 };
+// A request that names an Orchard account this wallet does not have.
+class OrchardAccountNotFound final : public std::runtime_error {
+public:
+    OrchardAccountNotFound() : std::runtime_error("No such Orchard account in this wallet") {}
+};
 // A cancel request for an operation that is not a Reserved entry of this account.
 class OrchardOperationNotCancellable final : public std::runtime_error {
 public:
@@ -211,6 +216,14 @@ public:
     // This does not assert chain catch-up or change the narrow legacy read API.
     static IssuedReceiver IssueCatalogReceiverForReplay(WalletManager&,uint64_t session,
         const Profile&,const RuntimeAccountReplay&,orchard::WalletScope);
+
+    // Text form of an existing account's full viewing key, for an auditor.
+    // Whoever holds it sees every payment the account received and made, and
+    // cannot spend. Needs the unlocked wallet (the key is derived from its
+    // seed and is not stored). Reads only: no account, address or state is
+    // written. An account the wallet does not have refuses with
+    // OrchardAccountNotFound.
+    static std::string ExportViewingKeyText(WalletManager&,uint64_t session,uint32_t account);
 
     // Remove one Reserved (not yet signed) operation and release what it held:
     // its notes, or a shield's transparent inputs, live only in that entry.

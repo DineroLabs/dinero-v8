@@ -130,6 +130,27 @@ inline QJsonObject EstimateParams(const Request& r) {
 // sent for such a request; the node removes it and releases what it set
 // aside. A signed request is refused by the node (operation_signed).
 inline const QString kCancelReserved = QStringLiteral("wallet.orchard.cancelreserved");
+// The account's full viewing key as text, for an auditor. The request must
+// say that it shows every private payment; the page asks the user first.
+inline const QString kExportViewingKey = QStringLiteral("wallet.orchard.exportviewingkey");
+inline QJsonObject ViewingKeyParams(quint64 account) {
+    return QJsonObject{{"account", QJsonValue(qint64(account))}, {"reveals_all_payments", true}};
+}
+// The key, only from a reply for THIS account that says it cannot spend and
+// carries a key of this network's viewing-key form (never an address).
+inline std::optional<QString> ParseViewingKey(const QJsonValue& v, quint64 account, const QString& chain) {
+    if (!v.isObject()) return {};
+    const auto o = v.toObject();
+    if (o.contains("error")) return {};
+    if (!o.value("account").isDouble() || o.value("account").toDouble() != double(account)) return {};
+    if (!o.value("can_spend").isBool() || o.value("can_spend").toBool()) return {};
+    const auto key = o.value("viewing_key").toString();
+    const QString c = chain.toLower();
+    const QString prefix = (c == "main" || c == "mainnet") ? "dinview1" : (c == "test" || c == "testnet") ? "tdinview1" : "rdinview1";
+    if (!key.startsWith(prefix) || key.size() > 192 || key.size() < prefix.size() + 100) return {};
+    for (const QChar ch : key) if (!((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9'))) return {};
+    return key;
+}
 inline QJsonObject CancelParams(quint64 account, const QString& operationId) {
     return QJsonObject{{"account", QJsonValue(qint64(account))}, {"operation_id", operationId}};
 }
