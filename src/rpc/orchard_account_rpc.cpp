@@ -983,8 +983,11 @@ din::Json OrchardShieldCall(const ExecutionContext& ctx,const din::Json& params,
             result["submission_code"]=dinero::TxRejectCodeToString(submitted.code);result["submission_message"]=submitted.message;
             return result;
         }
+        // Price the shield against this node's live relay floor once its coins
+        // are chosen and before anything is reserved, as a spend is.
+        const auto pool=ctx.daemon->mempool?std::dynamic_pointer_cast<dinero::MempoolService>(ctx.daemon->mempool):nullptr;
         const auto queued=source->queueRuntimeWalletShieldPayment(wallet_use->Wallet(),session,request.account,
-            request.revision,request.id,payments,request.fee,jobs);
+            request.revision,request.id,payments,request.fee,jobs,pool?pool->mempool().getMinFeeRate():0.0);
         if(!queued||!queued->durable||!queued->durable->shield_request)throw std::runtime_error("Missing committed complete shield request");
         result["account_revision"]=Json::UInt64(queued->revision);result["proof_queued"]=queued->enqueued;
         result["existing_request"]=queued->existing_request;result["archived"]=queued->archived;

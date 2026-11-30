@@ -57,6 +57,18 @@ public:
 // fee/vsize is below min_fee_rate, with the mempool's comparison exactly.
 // A rate of 0 checks nothing (no mempool).
 void RequireOrchardFeeRate(uint64_t fee,uint64_t vsize,double min_fee_rate);
+// The largest virtual size a shield spending these coins can have once it is
+// signed. A taproot coin's signature has one size, so for those the bound is
+// the exact size; a witness-v0 key-hash coin's signature varies by a few
+// bytes and its largest size is used. No value when a coin is of a kind the
+// shield signer does not sign: its size is then not known here.
+std::optional<uint64_t> ShieldVirtualSizeBound(std::span<const orchard::ResolvedInput> inputs,
+    std::span<const orchard::TransparentOutput> outputs,size_t payments,uint64_t fee);
+// The same check for a shield whose coins are chosen and whose change address
+// is not issued yet, so that a refusal uses up no address. Change, when there
+// is any, goes to a taproot address: its size does not depend on which one.
+void RequireShieldFeeRateBeforeChange(std::span<const orchard::ResolvedInput> inputs,bool has_change,
+    size_t payments,uint64_t fee,double min_fee_rate);
 // The mempool's virtual size of an Orchard transaction: weight is three times
 // the txid preimage plus the canonical bytes (orchard_mempool_transaction.cpp).
 uint64_t OrchardVirtualSize(const orchard::TransactionEnvelope&);
@@ -664,7 +676,7 @@ public:
     static bool PreparedShieldNeedsInputSelection(const OrchardCatalogRecoveryPlan&);
     static ShieldResult CommitShieldReservation(WalletManager&,uint64_t,std::unique_ptr<OrchardCatalogRecoveryPlan>,
         std::span<const orchard::ResolvedInput>,std::span<const orchard::TransparentOutput>,OrchardProofJobs*,
-        const AuthenticatedShieldInputs* = nullptr);
+        const AuthenticatedShieldInputs* = nullptr,double min_fee_rate=0.0);
 private:
     static ShieldResult ReserveShieldForReplay(WalletManager&,uint64_t,const Profile&,uint64_t,
         const RuntimeAccountReplay&,const orchard::Hash&,std::span<const orchard::ResolvedInput>,
