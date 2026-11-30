@@ -11714,6 +11714,17 @@ void ChainstateService::RequestBlocks(const std::vector<std::string>& block_hash
             bool has_proofless_block = false;
             if (chain_db_ && hasBlockByHash(hash_u256)) {
                 if (stateless_mode) {
+                    // Not reached today. RequestBlocks has one caller, the
+                    // validated-headers handler, and that handler returns
+                    // before calling it when utreexo_stateless is set (the
+                    // download scheduler owns fetching in that mode). So this
+                    // historical-only read is never asked for a block that
+                    // holds an Orchard transaction. If a second caller is
+                    // ever added for stateless mode, this read must first
+                    // learn the typed block format: it would report such a
+                    // stored block as unusable and fetch it again. A typed
+                    // read here needs the activation lock, which must not be
+                    // taken under block_request_state_mutex_.
                     auto block_result = getBlockByHash(hash_u256);
                     if (block_result.status() == Status::Ok) {
                         has_usable_block = block_result.value().utreexo.has_value();
