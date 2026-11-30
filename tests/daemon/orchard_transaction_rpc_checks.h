@@ -3,6 +3,10 @@
 #include <iterator>
 din::Json rpc_context_gettransaction(const ExecutionContext& ctx, const din::Json& params);  // methods_blockchain_context.cpp
 din::Json rpc_context_getblockfilters(const ExecutionContext& ctx, const din::Json& params);
+void AddWalletTransactionChainDetail(const ExecutionContext& ctx, const std::string& txid, din::Json& result);  // methods_wallet_context.cpp
+bool DpiChainAnchor(const dinero::ChainstateService& chainstate, din::Json& anchor);  // dpi_rpc_handlers.cpp
+bool WalletGetPrevoutInfo(dinero::ChainstateService* chainstate, dinero::ChainDB* chain_db, dinero::BlockStorage* block_storage,
+    uint32_t current_height, const uint256& prev_txid, uint32_t vout, int64_t& out_value, std::vector<uint8_t>& out_script);
 namespace dinero {
 class ChainDBTransactionReadTestPeer {
 public:
@@ -198,6 +202,59 @@ TEST(OrchardTransactionRpc, ExplorerLookupFindsEveryTransactionOfABlockWithAnOrc
     EXPECT_EQ(ExplorerTransactionRpc(f.context,id.GetHex()),second);
     const auto absent=ExplorerTransactionRpc(f.context,std::string(63,'0')+"7");
     EXPECT_EQ(absent["error"].asString(),"Transaction not found in blockchain");EXPECT_EQ(absent["status"].asString(),"not_found");
+}
+// wallet.gettransaction walked the chain reading every block as a historical
+// block and skipped the ones that did not read. For a transaction in a block
+// that also holds an Orchard transaction it answered "detailed breakdown
+// unavailable (block may be pruned)", and a coin made in such a block had no
+// amount, so the transaction that spent it had no fee.
+TEST(OrchardTransactionRpc, WalletTransactionDetailCoversABlockWithAnOrchardTransaction) {
+    CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    const auto hash=block->Header().GetHash().GetHex();
+    const auto tip=f.f.db.getTip();ASSERT_TRUE(tip.ok());
+    const auto& reward=block->Transactions()[0];const auto& shielded=block->Transactions()[1];
+    ASSERT_FALSE(reward.IsOrchard());ASSERT_TRUE(shielded.IsOrchard());
+    ExecutionContext context;context.daemon=&f.context;
+
+    din::Json first;
+    ::AddWalletTransactionChainDetail(context,reward.GetTxid().AsUint256().GetHex(),first);
+    EXPECT_FALSE(first.isMember("note"))<<first.toStyledString();
+    EXPECT_EQ(first["blockhash"].asString(),hash);EXPECT_EQ(first["blockheight"].asUInt(),uint32_t(tip->height));
+    ASSERT_EQ(first["outputs"].size(),reward.Historical().vout.size())<<first.toStyledString();
+    EXPECT_EQ(first["output_count"].asUInt(),reward.Historical().vout.size());
+
+    din::Json second;
+    ::AddWalletTransactionChainDetail(context,shielded.GetTxid().AsUint256().GetHex(),second);
+    EXPECT_FALSE(second.isMember("note"))<<second.toStyledString();
+    EXPECT_EQ(second["blockhash"].asString(),hash);EXPECT_EQ(second["blockheight"].asUInt(),uint32_t(tip->height));
+    EXPECT_EQ(second["classification"].asString(),"orchard");
+
+    // A coin made in that block: its amount and script are found.
+    int64_t value=-1;std::vector<uint8_t> script;
+    ASSERT_TRUE(::WalletGetPrevoutInfo(f.f.service.get(),&f.f.db,f.files.get(),uint32_t(tip->height),
+        reward.GetTxid().AsUint256(),0,value,script));
+    EXPECT_EQ(value,reward.Historical().vout[0].value.GetInt64());
+    EXPECT_EQ(script,reward.Historical().vout[0].scriptPubKey);
+    EXPECT_FALSE(::WalletGetPrevoutInfo(f.f.service.get(),&f.f.db,f.files.get(),uint32_t(tip->height),
+        reward.GetTxid().AsUint256(),uint32_t(reward.Historical().vout.size()),value,script));
+
+    din::Json absent;
+    ::AddWalletTransactionChainDetail(context,std::string(63,'0')+"7",absent);
+    EXPECT_TRUE(absent.isMember("note"));EXPECT_FALSE(absent.isMember("blockhash"));
+}
+// A payment proof names the selected tip's header so the payer can check
+// the work on it. The whole tip block was read as a historical block; on a
+// tip that holds an Orchard transaction that read fails, and the proof went
+// out with no anchor.
+TEST(OrchardTransactionRpc, PaymentProofAnchorNamesATipThatHoldsAnOrchardTransaction) {
+    CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    const auto tip=f.f.db.getTip();ASSERT_TRUE(tip.ok());
+    din::Json anchor;
+    ASSERT_TRUE(::DpiChainAnchor(*f.f.service,anchor));
+    EXPECT_EQ(anchor["block_hash"].asString(),block->Header().GetHash().GetHex());
+    EXPECT_EQ(anchor["height"].asUInt64(),uint64_t(tip->height));
+    const auto bytes=block->Header().SerializeForHash();
+    EXPECT_EQ(anchor["raw_header"].asString(),util::hex(std::vector<uint8_t>(bytes.begin(),bytes.end())));
 }
 // Measured on the v8.2.6 Mac pilot (2026-11-24): the selected-tip audit, which
 // stages and abandons a full disconnect of the tip on the live forest, ran
