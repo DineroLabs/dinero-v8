@@ -73,6 +73,10 @@ void OrchardRpcFailure(din::Json& result,const std::exception& error) {
             case Code::RequestNotCurrent:result["error_code"]="request_not_current";break;
         }
     }
+    if(dynamic_cast<const dinero::wallet::OrchardSavedPlanRetired*>(&error)) {
+        // The operation is gone. Asking again cannot bring it back.
+        result["error_code"]="saved_plan_retired";result["retryable"]=false;result["cancelled"]=true;
+    }
     if(const auto* cancel=dynamic_cast<const dinero::wallet::OrchardOperationNotCancellable*>(&error)) {
         result["error_code"]=cancel->Reason()==dinero::wallet::OrchardOperationNotCancellable::Code::Signed
             ? "operation_signed" : "operation_not_found";
