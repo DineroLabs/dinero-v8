@@ -282,11 +282,16 @@ OrchardOperationQueue OrchardOperationQueue::ReserveRequest(
   next.entries_.at(id).request_commitment = request;
   return next;
 }
+namespace { std::atomic<bool> g_report_current_plans_as_version_1{false}; }
+void OrchardOperationQueue::ReportCurrentPlansAsVersion1ForTest(bool on) noexcept {
+  g_report_current_plans_as_version_1.store(on);
+}
 std::optional<unsigned> OrchardOperationQueue::SavedPlanVersion(const Entry &entry) noexcept {
   if (!entry.recovery) return std::nullopt;
   static constexpr std::array<uint8_t, 7> plan{'D', 'N', 'O', 'P', 'L', 'N', '0'};
   const auto bytes = entry.recovery->Bytes();
   if (bytes.size() < 8 || !std::equal(plan.begin(), plan.end(), bytes.begin())) return 0u;
+  if (bytes[7] == '2' && g_report_current_plans_as_version_1.load()) return 1u;
   return bytes[7] == '1' ? 1u : bytes[7] == '2' ? 2u : 0u;
 }
 OrchardOperationQueue OrchardOperationQueue::ReserveSpendRequest(
@@ -342,6 +347,15 @@ OrchardOperationQueue
 OrchardOperationQueue::CancelReserved(const Hash &id) const {
   auto it = entries_.find(id);
   Check(it != entries_.end() && it->second.phase == Phase::Reserved);
+  auto next = *this;
+  next.entries_.erase(id);
+  return next;
+}
+OrchardOperationQueue
+OrchardOperationQueue::CancelUnsentSpend(const Hash &id) const {
+  auto it = entries_.find(id);
+  Check(it != entries_.end() && it->second.phase == Phase::Ready &&
+        !it->second.shield_request && !it->second.shield_ready_time);
   auto next = *this;
   next.entries_.erase(id);
   return next;
