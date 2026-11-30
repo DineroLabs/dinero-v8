@@ -15545,6 +15545,7 @@ std::pair<uint64_t, uint64_t> ChainstateService::RebuildTxIndex() {
     int tip_height = tip_result.value().height;
     uint64_t indexed_blocks = 0;
     uint64_t indexed_txs = 0;
+    uint64_t unreadable_blocks = 0;
 
     if (logger_) logger_->info("[RebuildTxIndex] Building tx index for " +
                  std::to_string(tip_height + 1) + " blocks...");
@@ -15555,15 +15556,30 @@ std::pair<uint64_t, uint64_t> ChainstateService::RebuildTxIndex() {
         auto hash_result = chain_db_->getBlockHashByHeight(h);
         if (!hash_result.ok()) continue;
 
+        // The transaction ids of the block, in order. The historical decoder
+        // cannot read a block that holds an Orchard transaction; such a block
+        // is read through the typed reader, which reads both kinds.
+        std::vector<uint256> txids;
         auto block_result = getBlockByHash(hash_result.value());
-        if (!block_result.ok()) continue;
-
-        const auto& block = block_result.value();
+        if (block_result.ok()) {
+            txids.reserve(block_result.value().vtx.size());
+            for (const auto& tx : block_result.value().vtx) txids.push_back(tx.GetTxid().AsUint256());
+        } else {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+            const auto typed = getRuntimeBlockByHash(hash_result.value());
+            if (!typed.ok() || !*typed || !(*typed)->IsOrchardProfile()) { ++unreadable_blocks; continue; }
+            const auto& transactions = (*typed)->Orchard().Transactions();
+            txids.reserve(transactions.size());
+            for (const auto& tx : transactions) txids.push_back(tx.GetTxid().AsUint256());
+#else
+            ++unreadable_blocks;
+            continue;
+#endif
+        }
         rocksdb::WriteBatch batch;
 
-        for (uint32_t tx_idx = 0; tx_idx < block.vtx.size(); tx_idx++) {
-            auto txid = block.vtx[tx_idx].GetTxid().AsUint256();
-            chain_db_->putTxIndex(token, txid, hash_result.value(), tx_idx, &batch);
+        for (uint32_t tx_idx = 0; tx_idx < txids.size(); tx_idx++) {
+            chain_db_->putTxIndex(token, txids[tx_idx], hash_result.value(), tx_idx, &batch);
             indexed_txs++;
         }
 
@@ -15578,6 +15594,12 @@ std::pair<uint64_t, uint64_t> ChainstateService::RebuildTxIndex() {
 
     if (logger_) logger_->info("[RebuildTxIndex] Complete: " +
                  std::to_string(indexed_txs) + " transactions indexed");
+    // A block that could not be read leaves its transactions out of the index.
+    // Say so: a pruned or snapshot-started node has many such blocks by design,
+    // a full archive should have none.
+    if (unreadable_blocks && logger_)
+        logger_->warning("[RebuildTxIndex] " + std::to_string(unreadable_blocks) +
+                         " block(s) could not be read; their transactions are not in the index");
 
     return {indexed_blocks, indexed_txs};
 }
