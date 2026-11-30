@@ -825,6 +825,68 @@ TEST(WalletV3NativeOrchardSpend, ACancelledSignedPaymentStaysCancelledWhenABlock
     EXPECT_TRUE(t.MayHaveLeft(0xb5));                // cancelled: never to be handed to anything
 }
 
+// Audit follow-up. Two DIFFERENT valid payments that spend the same notes:
+// the mempool must refuse the second while the first is pending, and the
+// block rule must refuse a block that holds both. Both rules were enforced
+// and neither had a test with two distinct transactions.
+TEST(WalletV3NativeOrchardSpend, TwoDifferentPaymentsOfTheSameNotesCannotBothBePendingOrShareABlock) {
+    SignedSpendCancel t("v3-native-orchard-same-notes-index");auto& f=t.f;
+    // Sign one payment, cancel it (which frees its notes), sign another with another fee.
+    ASSERT_FALSE(t.Queue(0xc1,20000).isMember("error"));
+    const auto first=t.SignOnly(0xc1);
+    ASSERT_FALSE(t.Cancel(0xc1).isMember("error"));
+    ASSERT_FALSE(t.Queue(0xc2,21000).isMember("error"));
+    const auto second=t.SignOnly(0xc2);
+    const auto a=orchard::TransactionEnvelope::DecodeExact(first),b=orchard::TransactionEnvelope::DecodeExact(second);
+    const auto body_a=MempoolTransaction::FromOrchard(a),body_b=MempoolTransaction::FromOrchard(b);
+    ASSERT_NE(body_a.GetTxid().AsUint256(),body_b.GetTxid().AsUint256());
+    {   // Really the same notes: every spent-marker of one is a spent-marker of the other.
+        const auto x=body_a.OrchardNullifiers(),y=body_b.OrchardNullifiers();
+        ASSERT_FALSE(x.empty());
+        const std::set<std::array<uint8_t,32>> xs(x.begin(),x.end()),ys(y.begin(),y.end());
+        size_t shared=0;for(const auto& n:xs)shared+=ys.count(n);
+        ASSERT_GE(shared,3u);
+    }
+    // Mempool: the first is admitted, the second is refused for the conflict, in either order.
+    for(const auto& order:{std::pair{&body_a,&body_b},std::pair{&body_b,&body_a}}){
+        auto& pool=f.f.ingress->mempool();pool.clear();
+        const auto one=f.f.ingress->SubmitBody(*order.first,TxOrigin::INTERNAL);
+        ASSERT_TRUE(one.accepted())<<one.message;
+        const auto two=f.f.ingress->SubmitBody(*order.second,TxOrigin::INTERNAL);
+        EXPECT_FALSE(two.accepted());
+        EXPECT_NE(two.message.find("Conflicting Orchard nullifier"),std::string::npos)<<two.message;
+        EXPECT_EQ(pool.size(),1u);
+        EXPECT_TRUE(pool.hasTransaction(order.first->GetTxid().AsUint256()));
+        EXPECT_FALSE(pool.hasTransaction(order.second->GetTxid().AsUint256()));
+    }
+    f.f.ingress->mempool().clear();
+    // Block rule: each is valid on its own against the selected parent; together they are refused.
+    auto use=WalletService::AcquireWalletUse(f.wallet);auto source=ChainstateService::AcquireWalletIndexUse(f.f.service);
+    const auto session=use->Wallet().AcquireDatabaseLease()->Session();
+    const auto view=f.f.service->getRuntimeAccountReplayForWallet(use->Wallet(),session);ASSERT_TRUE(view.ok());
+    const auto profile=(*view)->Profile();
+    const auto verified_a=f.f.service->AuthorizeOrchardWalletTransaction(a,profile.domain,profile.activation_height);
+    const auto verified_b=f.f.service->AuthorizeOrchardWalletTransaction(b,profile.domain,profile.activation_height);
+    ASSERT_TRUE(verified_a&&verified_b);
+    const auto tip=f.f.service->GetActiveTip();ASSERT_NE(tip,nullptr);
+    const consensus::OrchardTransactionContext context{uint32_t(tip->height)+1,tip->hash,profile.activation_height,profile.domain};
+    const auto stored=f.f.db.getOrchardState();ASSERT_TRUE(stored.ok());
+    const std::optional<storage::OrchardStoredState> parent(*stored);
+    const consensus::OrchardStateLookups lookups{
+        [](const uint256&)->StatusOr<bool>{return true;},     // every anchor is a past root
+        [](const uint256&)->StatusOr<bool>{return false;}};   // nothing is spent yet
+    const std::vector<consensus::VerifiedOrchardAuthorizations> only_a{*verified_a},only_b{*verified_b},
+        both{*verified_a,*verified_b},reversed{*verified_b,*verified_a};
+    EXPECT_NO_THROW((void)consensus::CheckOrchardTransactions(context,parent,only_a,lookups));
+    EXPECT_NO_THROW((void)consensus::CheckOrchardTransactions(context,parent,only_b,lookups));
+    for(const auto* block:{&both,&reversed}){
+        bool refused=false;
+        try{(void)consensus::CheckOrchardTransactions(context,parent,*block,lookups);}
+        catch(const consensus::OrchardStateError& e){refused=e.Code()==consensus::OrchardStateErrorCode::DuplicateNullifier;}
+        EXPECT_TRUE(refused);
+    }
+}
+
 // The owner's stuck row is a queued shield. A shield's transparent inputs and
 // change are held only by its entry: while it is queued no other shield can
 // use the coin; once cancelled, a new shield takes the same coin and confirms.
