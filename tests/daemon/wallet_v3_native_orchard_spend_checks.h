@@ -656,6 +656,78 @@ TEST(WalletV3NativeOrchardSpend, CancelReservedReleasesQueuedSpendAndRefusesSign
     f.context.tx_ingress=nullptr;
 }
 
+// An unsigned operation saved by the first Orchard builds holds a plan this
+// build cannot rebuild. Asked to finish after a restart (its proof is gone),
+// it is cancelled cleanly: nothing is sent, its money is free, and the answer
+// says to make the payment again. Nothing is reported as damaged.
+TEST(WalletV3NativeOrchardSpend, AnUnsignedOperationWithAnOldPlanIsCancelledWhenAskedToFinish) {
+    OrchardCreationFixture f;
+    NativeV3IndexScope v3(f,"v3-native-orchard-old-plan-index");
+    std::string error;
+    const auto deliver=[&]{
+        ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+            WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    };
+    deliver();
+    f.context.tx_ingress=f.f.ingress.get();
+    auto ctx=f.RequestContext();
+    const auto created=rpc_context_wallet_orchard_createaccount(ctx,OrchardCreationRequest());
+    ASSERT_FALSE(created.isMember("error")) << created.toStyledString();
+    (void)f.Mine(ShieldThreeNotes(f,f.AccountKeys(),150000));
+    deliver();
+    const auto id_hex=[](uint8_t tag){std::vector<uint8_t> id(32);id[0]=tag;return util::hex(id);};
+    const auto listing=[&]{return rpc_context_wallet_orchard_listoperations(ctx,OrchardOperationListRequest());};
+    const auto reserved=[&]{
+        return rpc_context_wallet_orchard_getbalance(ctx,OrchardOperationListRequest())["reserved_confirmed_una"].asUInt64();
+    };
+    din::Json request,pay;
+    request["account"]=Json::UInt64(3);request["expected_revision"]=Json::UInt64(f.Account().revision);
+    request["request_id"]=id_hex(0xd7);request["fee_una"]=Json::UInt64(20000);
+    request["payments"]=din::arr();request["outputs"]=din::arr();
+    pay["address"]=created["address"];pay["amount_una"]=Json::UInt64(400000);request["payments"].append(pay);
+    ASSERT_FALSE(rpc_context_wallet_orchard_queuespend(ctx,request).isMember("error"));
+    {   // As after a restart: the proof that was being made is gone.
+        auto use=WalletService::AcquireWalletUse(f.wallet);orchard::Hash op{};op[0]=0xd7;
+        ASSERT_EQ(ServiceProofTerminal(use->OrchardProofs(),op),wallet::OrchardProofJobs::State::Succeeded);
+        (void)use->OrchardProofs().TakeResult(op);
+        ASSERT_FALSE(use->OrchardProofs().Query(op).has_value());
+    }
+    ASSERT_EQ(reserved(),450000u);
+    struct OldPlans {
+        OldPlans(){wallet::OrchardOperationQueue::ReportCurrentPlansAsVersion1ForTest(true);}
+        ~OldPlans(){wallet::OrchardOperationQueue::ReportCurrentPlansAsVersion1ForTest(false);}
+    };
+    din::Json finish;finish["account"]=Json::UInt64(3);finish["request_id"]=id_hex(0xd7);
+    {
+        OldPlans old;
+        const auto before=listing();
+        ASSERT_EQ(before["operations"].size(),1u);
+        EXPECT_EQ(before["operations"][0]["saved_plan_version"].asUInt(),1u);
+        EXPECT_EQ(before["unsigned_version_1_plans"].asUInt64(),1u);
+        const auto retired=rpc_context_wallet_orchard_finishspend(ctx,finish);
+        EXPECT_EQ(retired["error_code"].asString(),"saved_plan_retired") << retired.toStyledString();
+        EXPECT_TRUE(retired["cancelled"].asBool());EXPECT_FALSE(retired["retryable"].asBool());
+        EXPECT_NE(retired["error"].asString().find("Make the payment again"),std::string::npos) << retired.toStyledString();
+        const auto after=listing();
+        ASSERT_FALSE(after.isMember("error")) << after.toStyledString();
+        EXPECT_TRUE(after["operations"].empty()) << after.toStyledString();
+        EXPECT_EQ(after["unsigned_version_1_plans"].asUInt64(),0u);
+    }
+    EXPECT_EQ(reserved(),0u);EXPECT_EQ(f.f.ingress->mempool().size(),0u);
+    EXPECT_EQ(f.Account().account.Scan().BalanceUna(),450000u);
+    // The payment is made again and goes through.
+    request["expected_revision"]=Json::UInt64(f.Account().revision);request["request_id"]=id_hex(0xd8);
+    ASSERT_FALSE(rpc_context_wallet_orchard_queuespend(ctx,request).isMember("error"));
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);orchard::Hash op{};op[0]=0xd8;
+        ASSERT_EQ(ServiceProofTerminal(use->OrchardProofs(),op),wallet::OrchardProofJobs::State::Succeeded);
+    }
+    finish["request_id"]=id_hex(0xd8);
+    const auto sent=rpc_context_wallet_orchard_finishspend(ctx,finish);
+    ASSERT_TRUE(sent["admitted"].asBool()) << sent.toStyledString();
+    f.context.tx_ingress=nullptr;
+}
+
 // The owner's stuck row is a queued shield. A shield's transparent inputs and
 // change are held only by its entry: while it is queued no other shield can
 // use the coin; once cancelled, a new shield takes the same coin and confirms.
