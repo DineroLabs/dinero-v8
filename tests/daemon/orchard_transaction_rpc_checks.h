@@ -267,6 +267,30 @@ TEST(OrchardTransactionRpc, UndoMetadataAuditReadsABlockWithAnOrchardTransaction
     ASSERT_EQ(f.f.db.putHeaderMetadata(f.f.token,block->Header().GetHash(),*metadata),Status::Ok);
     EXPECT_EQ(f.f.service->AuditUndoMetadataForRestamp(1,false,true).failed,0u);
 }
+// The transaction index can be rebuilt from the stored blocks (the reindextx
+// request). It read every block with the historical decoder, which cannot
+// read a block that holds an Orchard transaction, and skipped what it could
+// not read: after a rebuild none of that block's transactions could be found
+// again, with no error anywhere.
+TEST(OrchardTransactionRpc, RebuildingTheTransactionIndexCoversABlockWithAnOrchardTransaction) {
+    CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    const auto hash=block->Header().GetHash();
+    ASSERT_GE(block->Transactions().size(),2u);ASSERT_TRUE(block->Transactions()[1].IsOrchard());
+    std::vector<uint256> ids;
+    for(const auto& tx:block->Transactions())ids.push_back(tx.GetTxid().AsUint256());
+    for(const auto& id:ids){ASSERT_TRUE(f.f.db.getTxLocation(id).ok());ASSERT_TRUE(f.f.service->getTransactionInclusion(id).ok());}
+    // Lose the index rows, as a wiped or damaged index would.
+    for(const auto& id:ids)ASSERT_EQ(f.f.db.deleteTxIndex(f.f.token,id),Status::Ok);
+    for(const auto& id:ids)ASSERT_EQ(f.f.db.getTxLocation(id).status(),Status::NotFound);
+    const auto rebuilt=f.f.service->RebuildTxIndex();
+    EXPECT_GE(rebuilt.second,ids.size());
+    for(size_t i=0;i<ids.size();++i){
+        const auto location=f.f.db.getTxLocation(ids[i]);
+        ASSERT_TRUE(location.ok())<<"transaction "<<i<<" of the block was left out of the rebuilt index";
+        EXPECT_EQ(location->first,hash);EXPECT_EQ(location->second,uint32_t(i));
+        EXPECT_TRUE(f.f.service->getTransactionInclusion(ids[i]).ok())<<i;
+    }
+}
 TEST(OrchardTransactionRpc, IndexIdentityOrdinalAndUnavailableOwnersRefuse) {
     CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
     const auto id=block->Transactions()[1].GetTxid().AsUint256();const auto hash=block->Header().GetHash();
