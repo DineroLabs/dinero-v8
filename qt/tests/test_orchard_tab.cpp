@@ -879,6 +879,93 @@ private Q_SLOTS:
         Find<QTableWidget>(tab_,"orchardOperationsTable")->selectRow(0);
         QVERIFY(Find<QPushButton>(tab_,"orchardCancel")->isEnabled());
     }
+    // v8.2.8: the page learned the right fee only from a refusal. It now asks
+    // the node for it once the recipient and amount have settled, puts it in
+    // the fee field unless the user typed their own, and does not let a typed
+    // fee below it through. A shield is never priced this way.
+    void theFeeIsAskedForBeforeReviewAndUsedUnlessTheUserTypedOne() {
+        ready();
+        const auto asked=[&]{int n=0;for(const auto& r:sent_)if(r.method=="wallet.orchard.estimatefee")++n;return n;};
+        QCOMPARE(asked(),0);
+        fillSend();
+        auto* fee=Find<QLineEdit>(tab_,"orchardFee");auto* review=Find<QPushButton>(tab_,"orchardReview");
+        auto* hint=Find<QLabel>(tab_,"orchardFormHint");
+        QCOMPARE(fee->text(),QString("0.0001"));
+        QMetaObject::invokeMethod(tab_,"onEstimateDue");
+        QCOMPARE(asked(),1);
+        const Sent first=last("wallet.orchard.estimatefee");
+        QCOMPARE(first.params.size(),4);     // account, payments, outputs and the wallet binding
+        QCOMPARE(first.params.value("account").toInt(),0);
+        QCOMPARE(first.params.value("wallet_binding").toString(),QString(64,'a'));
+        QCOMPARE(first.params.value("outputs").toArray().size(),0);
+        const auto pay=first.params.value("payments").toArray();
+        QCOMPARE(pay.size(),1);
+        QCOMPARE(pay[0].toObject().value("address").toString(),QString("rdinorch1qqqqrecipient"));
+        QCOMPARE(pay[0].toObject().value("amount_una").toVariant().toULongLong(),quint64(150000000));
+        const QJsonObject answer{{"account",0},{"account_revision",5},{"required_fee_una",12466},{"virtual_size",12466},{"actions",3}};
+        rawReply(first,answer);
+        QCOMPARE(fee->text(),QString("0.00012466"));
+        QVERIFY(review->isEnabled());
+        // The same payment is not asked about twice.
+        QMetaObject::invokeMethod(tab_,"updateForm");
+        QCOMPARE(asked(),1);
+        // Review sends the estimated fee.
+        confirmNextDialog();review->click();
+        QCOMPARE(last("wallet.orchard.queuespend").params.value("fee_una").toVariant().toULongLong(),quint64(12466));
+    }
+    void aTypedFeeIsKeptButNotBelowWhatTheNodeAskedFor() {
+        ready();fillSend();
+        auto* fee=Find<QLineEdit>(tab_,"orchardFee");auto* review=Find<QPushButton>(tab_,"orchardReview");
+        auto* hint=Find<QLabel>(tab_,"orchardFormHint");
+        fee->selectAll();QTest::keyClicks(fee,"0.0005");          // typed by the user
+        QMetaObject::invokeMethod(tab_,"onEstimateDue");
+        const QJsonObject answer{{"account",0},{"account_revision",5},{"required_fee_una",12466},{"virtual_size",12466},{"actions",3}};
+        rawReply(last("wallet.orchard.estimatefee"),answer);
+        QCOMPARE(fee->text(),QString("0.0005"));                  // higher than needed: theirs to choose
+        QVERIFY(review->isEnabled());
+        fee->selectAll();QTest::keyClicks(fee,"0.0001");          // lower than needed
+        QVERIFY(!review->isEnabled());
+        QVERIFY2(hint->text().contains("0.00012466 DIN"),qPrintable(hint->text()));
+        fee->selectAll();QTest::keyClicks(fee,"0.00012466");
+        QVERIFY(review->isEnabled());
+    }
+    void feeEstimateRepliesForAnotherPaymentAndRefusalsAreHandled() {
+        ready();fillSend();
+        auto* fee=Find<QLineEdit>(tab_,"orchardFee");auto* review=Find<QPushButton>(tab_,"orchardReview");
+        auto* hint=Find<QLabel>(tab_,"orchardFormHint");auto* amount=Find<QLineEdit>(tab_,"orchardAmount");
+        QMetaObject::invokeMethod(tab_,"onEstimateDue");
+        const Sent stale=last("wallet.orchard.estimatefee");
+        // The amount changes before the answer arrives: that answer is for
+        // another payment and must not touch the form.
+        amount->setText("2.5");
+        rawReply(stale,QJsonObject{{"account",0},{"account_revision",5},{"required_fee_una",99999},{"virtual_size",99999},{"actions",8}});
+        QCOMPARE(fee->text(),QString("0.0001"));
+        QVERIFY(review->isEnabled());
+        // The node says the account cannot pay it plus the fee.
+        QMetaObject::invokeMethod(tab_,"onEstimateDue");
+        rawReply(last("wallet.orchard.estimatefee"),QJsonObject{{"error","Insufficient Orchard funds for this payment and its fee"},{"error_code","insufficient_funds"},{"retryable",false}});
+        QVERIFY(!review->isEnabled());
+        QVERIFY2(hint->text().contains("lower the amount"),qPrintable(hint->text()));
+        // A smaller amount is a new payment: asked again, and usable.
+        amount->setText("1.5");
+        QVERIFY(review->isEnabled());
+        // An answer for another account, a malformed one, and a node that does
+        // not know the request leave the fee alone and block nothing.
+        for(const QJsonValue reply:{QJsonValue(QJsonObject{{"account",7},{"required_fee_una",12466}}),
+                                    QJsonValue(QJsonObject{{"account",0},{"required_fee_una","12466"}}),
+                                    QJsonValue(QJsonObject{{"error","Method not found"}}),
+                                    QJsonValue(QJsonObject{{"error","Authenticated Orchard replay source unavailable"}})}) {
+            QMetaObject::invokeMethod(tab_,"onEstimateDue");
+            rawReply(last("wallet.orchard.estimatefee"),reply);
+            QCOMPARE(fee->text(),QString("0.0001"));
+            QVERIFY(review->isEnabled());
+        }
+        // A shield is not priced this way.
+        const auto before=sent_.size();
+        Find<QComboBox>(tab_,"orchardMode")->setCurrentIndex(0);
+        QMetaObject::invokeMethod(tab_,"onEstimateDue");
+        for(qsizetype i=before;i<sent_.size();++i)QVERIFY(sent_[i].method!="wallet.orchard.estimatefee");
+    }
     void connectionChangeCannotRetargetPendingPayment() {
         ready();fillSend();confirmNextDialog();Find<QPushButton>(tab_,"orchardReview")->click();const auto queue=last("wallet.orchard.queuespend");
         const auto count=sent_.size();QMetaObject::invokeMethod(tab_,"onConnectionContextChanged",Qt::DirectConnection);

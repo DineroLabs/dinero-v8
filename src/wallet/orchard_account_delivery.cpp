@@ -1580,6 +1580,84 @@ std::vector<OrchardAccountDelivery::Enrolled> OrchardAccountDelivery::Owner::Val
     }
     ValidateRetainedInventory(inventory,view);return inventory;
 }
+namespace {
+// The notes a spend takes for `required` (amounts plus fee) and the size of
+// the transaction that results. Larger notes first, stable tie break, at most
+// the action limit. Nothing here reserves or writes. nullopt: the unreserved
+// notes cannot cover `required` within the limit.
+struct SpendShape {
+    std::vector<const ScannedOrchardNote*> notes;
+    uint64_t selected=0;
+    bool change=false;
+    uint32_t actions=0;
+    uint64_t virtual_size=0;
+};
+std::optional<SpendShape> SizeSpendForIntent(const OrchardAccountState& account,const std::set<orchard::Hash>& reserved,
+        size_t payments,std::span<const orchard::TransparentOutput> outputs,uint64_t required,uint64_t fee){
+    struct Candidate{const ScannedOrchardNote* note;orchard::Hash nullifier;};std::vector<Candidate> candidates;
+    for(const auto& note:account.Scan().Notes()){
+        Check(note.note&&note.witness);orchard::Hash nullifier{};
+        std::copy_n(note.note->Facts().nullifier,nullifier.size(),nullifier.begin());
+        if(!reserved.contains(nullifier))candidates.push_back({&note,nullifier});
+    }
+    // Bounded action count: prefer larger existing notes, with a stable tie
+    // break. An insufficient bounded selection refuses; no partial reservation.
+    std::sort(candidates.begin(),candidates.end(),[](const auto& a,const auto& b){
+        const auto av=a.note->note->Facts().amount,bv=b.note->note->Facts().amount;
+        return av!=bv?av>bv:a.nullifier<b.nullifier;
+    });
+    SpendShape shape;
+    for(const auto& candidate:candidates){
+        if(shape.selected>=required||shape.notes.size()==DINERO_ORCHARD_V1_MAX_ACTIONS)break;
+        const auto amount=candidate.note->note->Facts().amount;
+        Check(amount<=orchard::kMaxMoneyUna-shape.selected);shape.selected+=amount;
+        shape.notes.push_back(candidate.note);
+    }
+    if(shape.selected<required||shape.notes.empty())return std::nullopt;
+    shape.change=shape.selected>required;
+    const size_t recipients=payments+(shape.change?1:0);
+    if(recipients>DINERO_ORCHARD_V1_MAX_ACTIONS)return std::nullopt;
+    shape.actions=static_cast<uint32_t>(std::max<size_t>({shape.notes.size(),recipients,2}));
+    shape.virtual_size=orchard::InputlessEnvelopeBytes({outputs.begin(),outputs.end()},fee,shape.actions);
+    return shape;
+}
+}
+OrchardAccountDelivery::SpendFeeEstimate OrchardAccountDelivery::EstimateSpendFee(const CatalogEnrolled& inventory,
+        uint32_t number,std::span<const orchard::WalletPayment> payments,
+        std::span<const orchard::TransparentOutput> outputs,double min_fee_rate){
+    Check((!payments.empty()||!outputs.empty())&&payments.size()<=DINERO_ORCHARD_V1_MAX_ACTIONS);
+    uint64_t amounts=0;
+    const auto add=[&](uint64_t amount){Check(amount>0&&amount<=orchard::kMaxMoneyUna-amounts);amounts+=amount;};
+    for(const auto& payment:payments)add(payment.amount_una);
+    for(const auto& output:outputs)add(output.amount_una);
+    const Enrolled* requested=nullptr;
+    // Notes held by every saved operation of every account are not available,
+    // exactly as the queue path counts them.
+    std::set<orchard::Hash> reserved;
+    for(const auto& enrolled:inventory.accounts){
+        if(enrolled.number==number)requested=&enrolled;
+        for(const auto& [operation,entry]:enrolled.state.account.Operations().Entries())
+            for(const auto& nullifier:entry.nullifiers)reserved.insert(nullifier);
+    }
+    if(!requested)throw std::runtime_error("Orchard account not found");
+    // Start from no fee and raise it to what the resulting size needs, until
+    // a fee covers the size it itself produces. The fee only rises, and the
+    // size is bounded by the action limit, so this ends; the bound below is a
+    // guard, not an expectation.
+    uint64_t fee=0;
+    for(int round=0;round<4*int(DINERO_ORCHARD_V1_MAX_ACTIONS)+8;++round){
+        if(fee>orchard::kMaxMoneyUna-amounts)throw OrchardInsufficientForFee();
+        const auto shape=SizeSpendForIntent(requested->state.account,reserved,payments.size(),outputs,amounts+fee,fee);
+        if(!shape)throw OrchardInsufficientForFee();
+        try{
+            RequireOrchardFeeRate(fee,shape->virtual_size,min_fee_rate);
+            return {fee,shape->virtual_size,shape->actions,requested->state.revision};
+        }catch(const OrchardFeeBelowMinimum& below){
+            Check(below.RequiredFeeUna()>fee);fee=below.RequiredFeeUna();
+        }
+    }
+    throw std::runtime_error("Orchard fee estimate did not settle");
+}
 void RequireOrchardFeeRate(uint64_t fee,uint64_t vsize,double min_fee_rate){
     if(!(min_fee_rate>0.0))return;
     Check(vsize>0);
@@ -2438,25 +2516,13 @@ OrchardAccountDelivery::SpendResult OrchardAccountDelivery::ReserveSpendWithRest
         Check(operations.insert(operation).second);
         for(const auto& nullifier:entry.nullifiers)Check(reserved.insert(nullifier).second);
     }
-    struct Candidate{const ScannedOrchardNote* note;orchard::Hash nullifier;};std::vector<Candidate> candidates;
-    for(const auto& note:current.account.Scan().Notes()){
-        Check(note.note&&note.witness);orchard::Hash nullifier{};
-        std::copy_n(note.note->Facts().nullifier,nullifier.size(),nullifier.begin());
-        if(!reserved.contains(nullifier))candidates.push_back({&note,nullifier});
-    }
-    // Bounded action count: prefer larger existing notes, with a stable tie
-    // break. An insufficient bounded selection refuses; no partial reservation.
-    std::sort(candidates.begin(),candidates.end(),[](const auto& a,const auto& b){
-        const auto av=a.note->note->Facts().amount,bv=b.note->note->Facts().amount;
-        return av!=bv?av>bv:a.nullifier<b.nullifier;
-    });
-    uint64_t selected=0;std::vector<orchard::WalletSpendInput> inputs;
-    for(const auto& candidate:candidates){
-        if(selected>=required||inputs.size()==DINERO_ORCHARD_V1_MAX_ACTIONS)break;
-        const auto amount=candidate.note->note->Facts().amount;
-        Check(amount<=orchard::kMaxMoneyUna-selected);selected+=amount;
-        inputs.push_back({*candidate.note->note,*candidate.note->witness});
-    }
+    // One function selects the notes and sizes the result, for this path and
+    // for the fee estimate (EstimateSpendFee): they cannot disagree.
+    const auto shape=SizeSpendForIntent(current.account,reserved,payments.size(),outputs,required,fee);
+    Check(shape.has_value());
+    uint64_t selected=shape->selected;std::vector<orchard::WalletSpendInput> inputs;
+    inputs.reserve(shape->notes.size());
+    for(const auto* note:shape->notes)inputs.push_back({*note->note,*note->witness});
     Check(selected>=required&&!inputs.empty());
     std::vector<orchard::WalletPayment> recipients(payments.begin(),payments.end());
     auto account=current.account;
@@ -2465,13 +2531,14 @@ OrchardAccountDelivery::SpendResult OrchardAccountDelivery::ReserveSpendWithRest
         auto issued=account.IssueReceiver(orchard::WalletScope::Internal);account=std::move(issued.first);
         recipients.push_back({selected-required,std::move(issued.second)});
     }
+    Check(shape->change==(selected>required)&&
+          shape->actions==static_cast<uint32_t>(std::max<size_t>({inputs.size(),recipients.size(),2})));
     if(min_fee_rate>0.0){
         // Priced exactly as admission will price it (fee/vsize < floor refuses):
         // a spend has no transparent inputs, so its size is known now. Refusing
         // here leaves nothing behind; refusing at admission would leave a signed
         // operation that every retry resubmits unchanged, its notes reserved.
-        const auto actions=static_cast<uint32_t>(std::max<size_t>({inputs.size(),recipients.size(),2}));
-        RequireOrchardFeeRate(fee,orchard::InputlessEnvelopeBytes({outputs.begin(),outputs.end()},fee,actions),min_fee_rate);
+        RequireOrchardFeeRate(fee,shape->virtual_size,min_fee_rate);
     }
     orchard::Hash anchor{};const auto& checkpoint=current.account.Scan().Checkpoint();
     Check(checkpoint.height>=p.activation);std::copy(checkpoint.anchor.begin(),checkpoint.anchor.end(),anchor.begin());

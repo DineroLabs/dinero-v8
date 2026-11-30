@@ -425,6 +425,122 @@ TEST(WalletV3NativeOrchardSpend, ThreeNoteSendBelowFeeFloorRefusedBeforeReservin
     f.context.tx_ingress=nullptr;
 }
 
+// v8.2.8 fee estimate: every client sent a fixed fee and learned the right one
+// only from a refusal. wallet.orchard.estimatefee names it first. It runs the
+// queue path's own note selection and sizing, repeated until the fee covers
+// the size that fee itself produces, and changes nothing. What it names is
+// exactly what the queue then accepts, and one una less is refused with the
+// same figure.
+TEST(WalletV3NativeOrchardSpend, EstimateFeeNamesTheFeeTheQueueAcceptsAndReservesNothing) {
+    OrchardCreationFixture f;
+    NativeV3IndexScope v3(f,"v3-native-orchard-fee-estimate-index");
+    std::string error;
+    const auto deliver=[&]{
+        ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+            WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    };
+    deliver();
+    f.context.tx_ingress=f.f.ingress.get();
+    auto ctx=f.RequestContext();
+    const auto created=rpc_context_wallet_orchard_createaccount(ctx,OrchardCreationRequest());
+    ASSERT_FALSE(created.isMember("error")) << created.toStyledString();
+    (void)f.Mine(ShieldThreeNotes(f,f.AccountKeys(),150000));
+    deliver();
+    ASSERT_EQ(f.Account().account.Scan().BalanceUna(),450000u);
+    ASSERT_EQ(f.f.ingress->mempool().getMinFeeRate(),1.0);
+    const auto revision=f.Account().revision;
+
+    const auto intent=[&](uint64_t amount){
+        din::Json request,pay;
+        request["account"]=Json::UInt64(3);
+        request["payments"]=din::arr();request["outputs"]=din::arr();
+        pay["address"]=created["address"];pay["amount_una"]=Json::UInt64(amount);
+        request["payments"].append(pay);
+        return request;
+    };
+    const auto estimate=[&](uint64_t amount){return rpc_context_wallet_orchard_estimatefee(ctx,intent(amount));};
+    uint8_t tag=0xc0;
+    const auto queue=[&](uint64_t amount,uint64_t fee){
+        auto request=intent(amount);
+        request["expected_revision"]=Json::UInt64(f.Account().revision);
+        std::vector<uint8_t> id(32);id[0]=++tag;request["request_id"]=util::hex(id);
+        request["fee_una"]=Json::UInt64(fee);
+        return std::pair{request,rpc_context_wallet_orchard_queuespend(ctx,request)};
+    };
+    const auto untouched=[&](const char* when){
+        EXPECT_EQ(f.Account().revision,revision) << when;
+        const auto balance=rpc_context_wallet_orchard_getbalance(ctx,OrchardOperationListRequest());
+        EXPECT_EQ(balance["reserved_confirmed_una"].asUInt64(),0u) << when << balance.toStyledString();
+        EXPECT_EQ(balance["unreserved_confirmed_una"].asUInt64(),450000u) << when;
+        const auto listed=rpc_context_wallet_orchard_listoperations(ctx,OrchardOperationListRequest());
+        ASSERT_TRUE(listed["operations"].isArray()) << when << listed.toStyledString();
+        EXPECT_TRUE(listed["operations"].empty()) << when;
+    };
+
+    // One note covers it: two actions (the payment and the change).
+    const auto small=estimate(100000);
+    ASSERT_FALSE(small.isMember("error")) << small.toStyledString();
+    EXPECT_EQ(small["actions"].asUInt(),2u);
+    EXPECT_EQ(small["required_fee_una"].asUInt64(),small["virtual_size"].asUInt64());
+    EXPECT_GT(small["required_fee_una"].asUInt64(),9000u);EXPECT_LT(small["required_fee_una"].asUInt64(),10000u);
+    EXPECT_EQ(small["account_revision"].asUInt64(),revision);
+    // Two notes cover the amount, but not the amount plus the fee two actions
+    // need: the fee itself pulls in the third note, and that is three actions.
+    const auto pulled=estimate(295000);
+    ASSERT_FALSE(pulled.isMember("error")) << pulled.toStyledString();
+    EXPECT_EQ(pulled["actions"].asUInt(),3u);
+    EXPECT_GT(pulled["required_fee_una"].asUInt64(),12000u);EXPECT_LT(pulled["required_fee_una"].asUInt64(),13000u);
+    // All three notes, with room for the fee.
+    const auto large=estimate(400000);
+    ASSERT_FALSE(large.isMember("error")) << large.toStyledString();
+    EXPECT_EQ(large["actions"].asUInt(),3u);
+    // More than the account can pay once the fee is counted: said, not guessed.
+    const auto beyond=estimate(449000);
+    ASSERT_TRUE(beyond.isMember("error")) << beyond.toStyledString();
+    EXPECT_EQ(beyond["error_code"].asString(),"insufficient_funds") << beyond.toStyledString();
+    EXPECT_FALSE(beyond.isMember("required_fee_una"));
+    // An unknown account and a malformed intent are refused.
+    {auto other=intent(100000);other["account"]=Json::UInt64(9);
+     EXPECT_TRUE(rpc_context_wallet_orchard_estimatefee(ctx,other).isMember("error"));
+     auto extra=intent(100000);extra["fee_una"]=Json::UInt64(1);
+     EXPECT_TRUE(rpc_context_wallet_orchard_estimatefee(ctx,extra).isMember("error"));}
+    untouched("after the estimates");
+
+    // The queue agrees with every estimate: one una less is refused, naming
+    // the estimate, and nothing is left behind.
+    for(const auto& [amount,answer]:{std::pair{uint64_t(100000),small},std::pair{uint64_t(295000),pulled},std::pair{uint64_t(400000),large}}){
+        const auto fee=answer["required_fee_una"].asUInt64();
+        const auto [low_request,low]=queue(amount,fee-1);(void)low_request;
+        ASSERT_TRUE(low.isMember("error")) << amount << low.toStyledString();
+        EXPECT_EQ(low["error_code"].asString(),"fee_below_minimum") << amount << low.toStyledString();
+        EXPECT_EQ(low["required_fee_una"].asUInt64(),fee) << amount;
+        EXPECT_EQ(low["virtual_size"].asUInt64(),answer["virtual_size"].asUInt64()) << amount;
+    }
+    untouched("after the refused queue attempts");
+
+    // The estimated fee is accepted and admitted at exactly the estimated size.
+    const auto fee=pulled["required_fee_una"].asUInt64();
+    const auto [request,queued]=queue(295000,fee);
+    ASSERT_FALSE(queued.isMember("error")) << queued.toStyledString();
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        orchard::Hash op{};op[0]=tag;
+        ASSERT_EQ(ServiceProofTerminal(use->OrchardProofs(),op),wallet::OrchardProofJobs::State::Succeeded);
+    }
+    din::Json finish;finish["account"]=Json::UInt64(3);finish["request_id"]=request["request_id"];
+    const auto finished=rpc_context_wallet_orchard_finishspend(ctx,finish);
+    ASSERT_FALSE(finished.isMember("error")) << finished.toStyledString();
+    ASSERT_TRUE(finished["admitted"].asBool()) << finished.toStyledString();
+    const auto pooled=f.f.ingress->mempool().getMempoolEntry(uint256::FromHexUnsafe(finished["txid"].asString()));
+    ASSERT_TRUE(bool(pooled));
+    EXPECT_EQ(pooled->tx.GetVirtualSize(),pulled["virtual_size"].asUInt64());
+    EXPECT_EQ(pooled->tx.ExplicitFee(),std::optional<uint64_t>(fee));
+    // With those notes held, an estimate counts only what is left.
+    const auto after=estimate(100000);
+    EXPECT_EQ(after["error_code"].asString(),"insufficient_funds") << after.toStyledString();
+    f.context.tx_ingress=nullptr;
+}
+
 // v8.2.7 cancel: a queued (Reserved, unsigned) operation held its notes and
 // blocked the desktop's Orchard page with no way out. cancelreserved removes
 // it and releases the notes, frees its finished proof, and refuses an unknown

@@ -47,6 +47,12 @@ public:
 private:
     uint64_t required_fee_una_,virtual_size_;
 };
+// A fee estimate found that the account cannot pay the amounts plus the fee
+// they need, at any fee (OrchardAccountDelivery::EstimateSpendFee).
+class OrchardInsufficientForFee final : public std::runtime_error {
+public:
+    OrchardInsufficientForFee():std::runtime_error("Insufficient Orchard funds for this payment and its fee"){}
+};
 // Throws OrchardFeeBelowMinimum, naming the smallest admissible fee, when
 // fee/vsize is below min_fee_rate, with the mempool's comparison exactly.
 // A rate of 0 checks nothing (no mempool).
@@ -376,6 +382,23 @@ public:
         OrchardAccountCatalog::Snapshot catalog;
         std::vector<Enrolled> accounts;
     };
+    // What a spend or unshield of this intent would cost, without reserving
+    // or changing anything. It runs the SAME note selection and sizing as the
+    // queue path (one function, SizeSpendForIntent in the .cpp) and repeats
+    // it until the fee covers the size that fee itself produces: a higher fee
+    // can take one more note, or add or drop the change output, and that
+    // changes the action count. The figure is advice for the caller's fee
+    // field; the queue-time check remains the authority and may still refuse
+    // (an account that moved, a reconciled operation).
+    struct SpendFeeEstimate {
+        uint64_t required_fee_una=0;
+        uint64_t virtual_size=0;
+        uint32_t actions=0;
+        uint64_t account_revision=0;
+    };
+    static SpendFeeEstimate EstimateSpendFee(const CatalogEnrolled& inventory,uint32_t account,
+        std::span<const orchard::WalletPayment> payments,std::span<const orchard::TransparentOutput> outputs,
+        double min_fee_rate);
     // Capture the complete authenticated declared inventory in one transaction,
     // restore owned current/parent payloads after releasing this API's owners,
     // then authenticate/recheck the full capture before return. A caller's outer

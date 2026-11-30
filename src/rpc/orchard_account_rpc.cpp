@@ -78,6 +78,9 @@ void OrchardRpcFailure(din::Json& result,const std::exception& error) {
             ? "operation_signed" : "operation_not_found";
         result["retryable"]=false;
     }
+    if(dynamic_cast<const dinero::wallet::OrchardInsufficientForFee*>(&error)) {
+        result["error_code"]="insufficient_funds";result["retryable"]=false;
+    }
     if(const auto* fee=dynamic_cast<const dinero::wallet::OrchardFeeBelowMinimum*>(&error)) {
         // Nothing was reserved. Retrying the same request cannot succeed; a
         // higher fee or a payment that uses fewer notes can.
@@ -842,6 +845,72 @@ din::Json OrchardSpendCall(const ExecutionContext& ctx,const din::Json& params,b
 }
 
 } // namespace
+// What fee a spend or unshield of this intent needs on this node, before the
+// client asks to queue it. Read-only: nothing is reserved, proved or stored.
+din::Json rpc_context_wallet_orchard_estimatefee(const ExecutionContext& ctx,const din::Json& params){
+    din::Json result;
+    try {
+        constexpr std::array<std::string_view,3> fields{"account","payments","outputs"};
+        if(!params.isObject()||params.size()!=fields.size())
+            throw std::runtime_error("Usage: wallet.orchard.estimatefee {account, payments, outputs}");
+        for(const auto field:fields)if(!params.isMember(std::string(field)))
+            throw std::runtime_error("Usage: wallet.orchard.estimatefee {account, payments, outputs}");
+        // The same strict parsing as a queue request, with a placeholder id,
+        // revision and fee that this read never uses.
+        auto normalized=params;
+        normalized["request_id"]=std::string(63,'0')+"1";normalized["expected_revision"]=Json::UInt64(1);
+        normalized["fee_una"]=Json::UInt64(0);
+        const auto request=ParseSpendRequest(normalized);
+#if DINERO_WALLET_RAW_ORCHARD
+        if(!ctx.daemon)throw std::runtime_error("Daemon services unavailable");
+        auto source=std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
+        auto wallet=std::dynamic_pointer_cast<dinero::WalletService>(ctx.daemon->wallet);
+        auto source_use=dinero::ChainstateService::AcquireWalletIndexUse(source);
+        auto wallet_use=dinero::WalletService::AcquireWalletUse(wallet);
+        uint64_t session;
+        {
+            auto lease=wallet_use->Wallet().AcquireDatabaseLease();
+            CheckOrchardRequestWallet(ctx,*lease);
+            session=lease->Session();
+        }
+        if(source->IsInSafeMode())throw std::runtime_error("Orchard wallet source unavailable in safe mode");
+        // A read: asked again by its caller rather than rebuilding the replay.
+        const dinero::ChainstateService::ReaderReplayRetryScope ask_again;
+        const auto view=source->getRuntimeAccountReplayForWallet(wallet_use->Wallet(),session);
+        if(!view.ok())throw std::runtime_error("Authenticated Orchard replay source unavailable");
+        const auto origin_event=(*view)->Event(1);const auto& context=origin_event->context;
+        if(context.domain.network_code>2)throw std::runtime_error("Unsupported Orchard source network");
+        uint64_t total=0;
+        const auto amount=[&](uint64_t value){
+            if(value>dinero::orchard::kMaxMoneyUna-total)throw std::runtime_error("Spend exceeds money range");
+            total+=value;
+        };
+        std::vector<dinero::orchard::WalletPayment> payments;
+        std::vector<dinero::orchard::TransparentOutput> outputs;
+        payments.reserve(request.payments.size());outputs.reserve(request.outputs.size());
+        for(const auto& item:request.payments){
+            amount(item.amount);
+            payments.push_back({item.amount,dinero::orchard::WalletReceiver::DecodeAddress(item.address,
+                static_cast<dinero::orchard::WalletNetwork>(context.domain.network_code)),item.memo});
+        }
+        for(const auto& item:request.outputs){amount(item.amount);outputs.push_back({item.amount,SpendOutputScript(item.address,context.domain.network_code)});}
+        const auto inventory=dinero::wallet::OrchardAccountDelivery::ObserveCatalogForReplay(
+            wallet_use->Wallet(),session,**view);
+        const auto pool=ctx.daemon->mempool?std::dynamic_pointer_cast<dinero::MempoolService>(ctx.daemon->mempool):nullptr;
+        const double min_fee_rate=pool?pool->mempool().getMinFeeRate():0.0;
+        const auto estimate=dinero::wallet::OrchardAccountDelivery::EstimateSpendFee(
+            *inventory,request.account,payments,outputs,min_fee_rate);
+        result["account"]=Json::UInt64(request.account);
+        result["account_revision"]=Json::UInt64(estimate.account_revision);
+        result["required_fee_una"]=Json::UInt64(estimate.required_fee_una);
+        result["virtual_size"]=Json::UInt64(estimate.virtual_size);
+        result["actions"]=Json::UInt(estimate.actions);
+#else
+        (void)ctx;(void)request;throw std::runtime_error("Orchard wallet backend unavailable");
+#endif
+    } catch(const std::exception& e){OrchardRpcFailure(result,e);}
+    return result;
+}
 din::Json rpc_context_wallet_orchard_queuespend(const ExecutionContext& ctx,const din::Json& params){return OrchardSpendCall(ctx,params,false);}
 din::Json rpc_context_wallet_orchard_finishspend(const ExecutionContext& ctx,const din::Json& params){return OrchardSpendCall(ctx,params,true);}
 
@@ -1111,6 +1180,16 @@ void RegisterOrchardAccountRpc(){
         {"object","Operation ID, committed account revision, durable state and whether this call queued a proof."},
         "Requires an unlocked wallet, complete authenticated account catalog and checked replay source. Amounts are integers in atomic units. Matching retries preserve the original reservation without requeueing. Queued and reserved do not mean sent, admitted or confirmed. No cancellation, transparent-input shielding or automatic submission is provided by this method."};
     RegisterBoundOrchard(spending,rpc_context_wallet_orchard_queuespend);
+
+    const RpcMethodMeta estimate{
+        "wallet.orchard.estimatefee","wallet",
+        "Report the fee a spend or unshield of this intent needs on this node, without reserving anything.",
+        {{"account","integer","Existing source account number.",true},
+         {"payments","array","Ordered Orchard recipients: address, amount_una and optional memo_hex (up to 512 bytes).",true},
+         {"outputs","array","Ordered transparent recipients: address and amount_una.",true}},
+        {"object","account, account_revision, required_fee_una, virtual_size and actions."},
+        "Requires an unlocked wallet and complete authenticated account catalog. Read-only: selects notes and sizes the transaction exactly as wallet.orchard.queuespend would at the returned fee, against this node's current relay minimum. Advice only: queuespend checks again and may refuse if the account changed. Refuses when the account cannot pay the amounts plus that fee."};
+    RegisterBoundOrchard(estimate,rpc_context_wallet_orchard_estimatefee);
 
     const RpcMethodMeta completion{
         "wallet.orchard.finishspend","wallet",

@@ -114,6 +114,18 @@ inline QString FinishMethod(const Request& r) { return r.kind == Request::Kind::
 
 inline QJsonObject AccountParams(quint64 account) { return QJsonObject{{"account", QJsonValue(qint64(account))}}; }
 
+// What fee a send or unshield of this intent needs on this node, asked before
+// anything is queued. Read-only on the node. A shield is not priced this way
+// (its size depends on the public coins it spends, known only when it is
+// signed). Exact field set, like the queue request without its id, revision
+// and fee.
+inline const QString kEstimateFee = QStringLiteral("wallet.orchard.estimatefee");
+inline QJsonObject EstimateParams(const Request& r) {
+    return QJsonObject{{"account", QJsonValue(qint64(r.account))},
+                       {"payments", RecipientsJson(r.payments, true)},
+                       {"outputs", RecipientsJson(r.outputs, false)}};
+}
+
 // Cancelling a saved request that was reserved but never signed. Nothing was
 // sent for such a request; the node removes it and releases what it set
 // aside. A signed request is refused by the node (operation_signed).
