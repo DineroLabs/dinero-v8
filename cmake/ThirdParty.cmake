@@ -443,9 +443,16 @@ else()
         "Rebuild vendored OpenSSL with: OPENSSL_REBUILD=1 ./scripts/build-openssl-vendored.sh"
         " (Windows: powershell -File .\\scripts\\build-openssl-vendored.ps1)")
     endif()
-    if(NOT OPENSSL_METADATA_ARCH STREQUAL "" AND NOT OPENSSL_METADATA_ARCH STREQUAL CMAKE_SYSTEM_PROCESSOR)
+    # CMake running on Apple Silicon still reports the host processor when
+    # producing a single-architecture Intel macOS slice. Compare OpenSSL with
+    # the requested output architecture, which is what the linker consumes.
+    set(OPENSSL_EXPECTED_ARCH "${CMAKE_SYSTEM_PROCESSOR}")
+    if(APPLE AND CMAKE_OSX_ARCHITECTURES MATCHES "^(arm64|x86_64)$")
+      set(OPENSSL_EXPECTED_ARCH "${CMAKE_OSX_ARCHITECTURES}")
+    endif()
+    if(NOT OPENSSL_METADATA_ARCH STREQUAL "" AND NOT OPENSSL_METADATA_ARCH STREQUAL OPENSSL_EXPECTED_ARCH)
       message(FATAL_ERROR
-        "Vendored OpenSSL was built for ${OPENSSL_METADATA_ARCH}, but this build targets ${CMAKE_SYSTEM_PROCESSOR}. "
+        "Vendored OpenSSL was built for ${OPENSSL_METADATA_ARCH}, but this build targets ${OPENSSL_EXPECTED_ARCH}. "
         "Rebuild vendored OpenSSL with: OPENSSL_REBUILD=1 ./scripts/build-openssl-vendored.sh"
         " (Windows: powershell -File .\\scripts\\build-openssl-vendored.ps1)")
     endif()
