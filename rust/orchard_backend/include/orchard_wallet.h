@@ -23,6 +23,11 @@ private:
     const std::array<uint8_t,43> raw_;
 };
 
+// Text form of a full viewing key, for handing to an auditor. Whoever holds
+// it sees every payment the account received and made; it cannot spend.
+[[nodiscard]] std::string EncodeViewingKey(const FullViewingKeyBytes&, WalletNetwork);
+[[nodiscard]] FullViewingKeyBytes DecodeViewingKey(std::string_view, WalletNetwork expected_network);
+
 // Opaque move-only spending-key owner. No raw spending key leaves Rust.
 // The existing wallet must supply its protected master seed; this component
 // neither generates entropy nor reads/writes a wallet or mainnet data directory.

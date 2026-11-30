@@ -73,6 +73,9 @@ void OrchardRpcFailure(din::Json& result,const std::exception& error) {
             case Code::RequestNotCurrent:result["error_code"]="request_not_current";break;
         }
     }
+    if(dynamic_cast<const dinero::wallet::OrchardAccountNotFound*>(&error)) {
+        result["error_code"]="account_not_found";result["retryable"]=false;
+    }
     if(const auto* cancel=dynamic_cast<const dinero::wallet::OrchardOperationNotCancellable*>(&error)) {
         result["error_code"]=cancel->Reason()==dinero::wallet::OrchardOperationNotCancellable::Code::Signed
             ? "operation_signed" : "operation_not_found";
@@ -326,6 +329,43 @@ din::Json OrchardAccountRequest(const ExecutionContext& ctx,const din::Json& par
 
 } // namespace
 din::Json rpc_context_wallet_orchard_getnewaddress(const ExecutionContext& ctx,const din::Json& params){return OrchardAccountRequest(ctx,params,false);}
+// The account's full viewing key as text. It is a secret of a particular
+// kind: it cannot spend, but it shows every payment the account received and
+// made, for as long as the account is used. The caller must say so.
+din::Json rpc_context_wallet_orchard_exportviewingkey(const ExecutionContext& ctx,const din::Json& params){
+    din::Json result;
+    try {
+        static const char* usage="Usage: wallet.orchard.exportviewingkey {account: unsigned_integer, reveals_all_payments: true}";
+        if(!params.isObject()||!params.isMember("account")||params.size()!=1+params.isMember("reveals_all_payments"))
+            throw std::runtime_error(usage);
+        const auto& number=params["account"];
+        if((number.type()!=::Json::uintValue&&number.type()!=::Json::intValue)||
+           (number.type()==::Json::intValue&&number.asInt64()<0)||number.asUInt64()>=0x80000000ULL)
+            throw std::runtime_error("Orchard account number must be an integer from 0 through 2147483647");
+        if(!params.isMember("reveals_all_payments")||!params["reveals_all_payments"].isBool()||
+           !params["reveals_all_payments"].asBool())
+            throw OrchardBindingError("confirmation_required",
+                "A viewing key shows every private payment this account received and made, past and future, to whoever holds it. It cannot spend. To export it, send reveals_all_payments: true.");
+#if DINERO_WALLET_RAW_ORCHARD
+        if(!ctx.daemon)throw std::runtime_error("Daemon services unavailable");
+        auto wallet=std::dynamic_pointer_cast<dinero::WalletService>(ctx.daemon->wallet);
+        auto wallet_use=dinero::WalletService::AcquireWalletUse(wallet);
+        uint64_t session;
+        {
+            auto lease=wallet_use->Wallet().AcquireDatabaseLease();
+            CheckOrchardRequestWallet(ctx,*lease);
+            session=lease->Session();
+        }
+        const auto account=static_cast<uint32_t>(number.asUInt64());
+        result["viewing_key"]=dinero::wallet::OrchardAccountDelivery::ExportViewingKeyText(wallet_use->Wallet(),session,account);
+        result["account"]=Json::UInt64(account);
+        result["can_spend"]=false;
+#else
+        (void)ctx;throw std::runtime_error("Orchard wallet backend unavailable");
+#endif
+    } catch(const std::exception& e) {OrchardRpcFailure(result,e);}
+    return result;
+}
 din::Json rpc_context_wallet_orchard_createaccount(const ExecutionContext& ctx,const din::Json& params){return OrchardAccountRequest(ctx,params,true);}
 
 namespace {
@@ -1211,6 +1251,14 @@ void RegisterOrchardAccountRpc(){
         {"object","Address, account number and committed account revision."},
         "Requires an unlocked wallet, authenticated complete account catalog and complete current/reached account history. Unknown recovery inventory refuses. Does not create an account or report spend readiness."};
     RegisterBoundOrchard(metadata,rpc_context_wallet_orchard_getnewaddress);
+    const RpcMethodMeta viewing{
+        "wallet.orchard.exportviewingkey","wallet",
+        "Return the full viewing key of an existing Orchard account as text, for an auditor or accountant.",
+        {{"account","integer","Existing account number (0 through 2147483647).",true},
+         {"reveals_all_payments","boolean","Must be true: the caller accepts that the key shows every private payment of the account.",true}},
+        {"object","viewing_key (text), account, can_spend (always false)."},
+        "Requires an unlocked wallet. Whoever holds the key sees every payment the account received and made, past and future; it cannot spend and cannot be revoked. Without reveals_all_payments: true the request refuses with error_code confirmation_required. An account the wallet does not have refuses with account_not_found. Writes nothing. There is no import of a viewing key in this release."};
+    RegisterBoundOrchard(viewing,rpc_context_wallet_orchard_exportviewingkey);
     const RpcMethodMeta balance{
         "wallet.orchard.getbalance","wallet",
         "Read authenticated confirmed Orchard note amounts and durable reservations at an account checkpoint.",

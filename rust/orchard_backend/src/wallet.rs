@@ -14,6 +14,8 @@ use zip32::{AccountId, DiversifierIndex, Scope};
 const COIN_TYPE: u32 = 1448;
 const ADDRESS_PROFILE: u8 = 1;
 const MAX_ADDRESS_CHARS: usize = 90;
+const VIEWING_KEY_PROFILE: u8 = 1;
+const MAX_VIEWING_KEY_CHARS: usize = 192;
 
 pub struct WalletKeys {
     spending_key: Zeroizing<[u8; 32]>,
@@ -85,11 +87,56 @@ fn decode_address(text: &str, network: u8) -> Result<[u8; 43], Status> {
     }
     Ok(raw)
 }
+fn viewing_hrp(network: u8) -> Result<Hrp, Status> {
+    Hrp::parse(match network {
+        0 => "dinview",
+        1 => "tdinview",
+        2 => "rdinview",
+        _ => return Err(Status::Format),
+    })
+    .map_err(|_| Status::Format)
+}
+// Text form of a full viewing key, for handing to an auditor. It shows every
+// payment the account received and made; it cannot spend. Its own prefix
+// keeps it from being read as an address, and the address prefix from being
+// read as a key.
+fn encode_viewing_key(raw: &[u8; 96], network: u8) -> Result<String, Status> {
+    FullViewingKey::from_bytes(raw).ok_or(Status::Encoding)?;
+    let mut payload = [0u8; 97];
+    payload[0] = VIEWING_KEY_PROFILE;
+    payload[1..].copy_from_slice(raw);
+    bech32::encode::<Bech32m>(viewing_hrp(network)?, &payload).map_err(|_| Status::Encoding)
+}
+fn decode_viewing_key(text: &str, network: u8) -> Result<[u8; 96], Status> {
+    if text.len() > MAX_VIEWING_KEY_CHARS {
+        return Err(Status::Limit);
+    }
+    let decoded = CheckedHrpstring::new::<Bech32m>(text).map_err(|_| Status::Encoding)?;
+    if decoded.hrp() != viewing_hrp(network)? {
+        return Err(Status::Format);
+    }
+    let payload: Vec<_> = decoded.byte_iter().collect();
+    if payload.len() != 97 || payload[0] != VIEWING_KEY_PROFILE {
+        return Err(Status::Format);
+    }
+    let raw: [u8; 96] = payload[1..].try_into().map_err(|_| Status::Format)?;
+    // Exact re-encoding also rejects a key that is not valid, nonzero padding
+    // and mixed case.
+    if encode_viewing_key(&raw, network)? != text.to_ascii_lowercase() {
+        return Err(Status::Encoding);
+    }
+    Ok(raw)
+}
 
 #[repr(C)]
 pub struct AddressText {
     length: u32,
     text: [u8; 96],
+}
+#[repr(C)]
+pub struct ViewingKeyText {
+    length: u32,
+    text: [u8; 192],
 }
 
 /// # Safety
@@ -220,6 +267,63 @@ pub unsafe extern "C" fn dinero_orchard_address_decode_v1(
     })
 }
 /// # Safety
+/// FVK is 96 readable bytes. Output is aligned writable non-aliasing storage,
+/// unchanged on failure. The text reveals the account's whole payment history.
+#[no_mangle]
+pub unsafe extern "C" fn dinero_orchard_viewing_key_encode_v1(
+    fvk: *const u8,
+    network: u8,
+    output: *mut ViewingKeyText,
+) -> i32 {
+    if fvk.is_null() || output.is_null() {
+        return Status::NullArgument as i32;
+    }
+    boundary(|| {
+        let raw: &[u8; 96] = unsafe { &*fvk.cast() };
+        let encoded = encode_viewing_key(raw, network)?;
+        if encoded.len() > MAX_VIEWING_KEY_CHARS {
+            return Err(Status::Limit);
+        }
+        let mut result = ViewingKeyText {
+            length: encoded.len() as u32,
+            text: [0; 192],
+        };
+        result.text[..encoded.len()].copy_from_slice(encoded.as_bytes());
+        unsafe {
+            output.write(result);
+        }
+        Ok(())
+    })
+}
+/// # Safety
+/// Text is length immutable bytes and output is 96 writable non-aliasing bytes,
+/// unchanged on failure. Expected network is explicit.
+#[no_mangle]
+pub unsafe extern "C" fn dinero_orchard_viewing_key_decode_v1(
+    text: *const u8,
+    length: usize,
+    network: u8,
+    output: *mut u8,
+) -> i32 {
+    if length > MAX_VIEWING_KEY_CHARS {
+        return Status::Limit as i32;
+    }
+    if text.is_null() || output.is_null() {
+        return Status::NullArgument as i32;
+    }
+    boundary(|| {
+        let bytes = unsafe { std::slice::from_raw_parts(text, length) };
+        let key = decode_viewing_key(
+            std::str::from_utf8(bytes).map_err(|_| Status::Encoding)?,
+            network,
+        )?;
+        unsafe {
+            std::ptr::copy_nonoverlapping(key.as_ptr(), output, key.len());
+        }
+        Ok(())
+    })
+}
+/// # Safety
 /// Null or a live owned handle; consumed even on panic. No concurrent use/free.
 #[no_mangle]
 pub unsafe extern "C" fn dinero_orchard_wallet_free_v1(handle: *mut WalletKeys) -> i32 {
@@ -290,6 +394,78 @@ mod tests {
             Status::Format as i32
         );
         assert_eq!(external, saved);
+    }
+    #[test]
+    fn viewing_key_text_round_trips_and_is_not_an_address() {
+        let fvk = WalletKeys::derive(&[9; 32], 2)
+            .unwrap()
+            .viewing()
+            .unwrap();
+        let raw = fvk.to_bytes();
+        for (network, prefix) in [(0u8, "dinview1"), (1, "tdinview1"), (2, "rdinview1")] {
+            let text = encode_viewing_key(&raw, network).unwrap();
+            assert!(text.starts_with(prefix), "{text}");
+            assert!(text.len() <= MAX_VIEWING_KEY_CHARS);
+            assert_eq!(decode_viewing_key(&text, network).unwrap(), raw);
+            assert_eq!(
+                decode_viewing_key(&text.to_ascii_uppercase(), network).unwrap(),
+                raw
+            );
+            // Another network's key, an address, and a damaged key all refuse.
+            assert!(decode_viewing_key(&text, (network + 1) % 3).is_err());
+            assert!(decode_address(&text, network).is_err());
+            let mut damaged = text.clone().into_bytes();
+            let last = damaged.len() - 1;
+            damaged[last] = if damaged[last] == b'q' { b'p' } else { b'q' };
+            assert!(decode_viewing_key(std::str::from_utf8(&damaged).unwrap(), network).is_err());
+            let mut mixed = text.clone().into_bytes();
+            mixed[last] = mixed[last].to_ascii_uppercase();
+            if mixed[last] != damaged[last] && mixed != text.as_bytes() {
+                assert!(decode_viewing_key(std::str::from_utf8(&mixed).unwrap(), network).is_err());
+            }
+        }
+        // An address is not a viewing key.
+        let address = encode_address(
+            &fvk.address_at(0u32, Scope::External).to_raw_address_bytes(),
+            0,
+        )
+        .unwrap();
+        assert!(decode_viewing_key(&address, 0).is_err());
+        // Bytes that are not a key are not encoded.
+        assert!(encode_viewing_key(&[0xff; 96], 0).is_err());
+        assert!(encode_viewing_key(&raw, 3).is_err());
+
+        // The exported functions: same text, and nothing written on refusal.
+        let mut out = ViewingKeyText {
+            length: 7,
+            text: [0x55; 192],
+        };
+        assert_eq!(
+            unsafe { dinero_orchard_viewing_key_encode_v1([0xffu8; 96].as_ptr(), 0, &mut out) },
+            Status::Encoding as i32
+        );
+        assert_eq!(out.length, 7);
+        assert_eq!(
+            unsafe { dinero_orchard_viewing_key_encode_v1(raw.as_ptr(), 0, &mut out) },
+            0
+        );
+        let text = encode_viewing_key(&raw, 0).unwrap();
+        assert_eq!(&out.text[..out.length as usize], text.as_bytes());
+        let mut back = [0x33u8; 96];
+        assert_eq!(
+            unsafe {
+                dinero_orchard_viewing_key_decode_v1(text.as_ptr(), text.len(), 1, back.as_mut_ptr())
+            },
+            Status::Format as i32
+        );
+        assert_eq!(back, [0x33u8; 96]);
+        assert_eq!(
+            unsafe {
+                dinero_orchard_viewing_key_decode_v1(text.as_ptr(), text.len(), 0, back.as_mut_ptr())
+            },
+            0
+        );
+        assert_eq!(back, raw);
     }
     #[test]
     fn explicit_network_profile_checksum_and_receiver_are_required() {

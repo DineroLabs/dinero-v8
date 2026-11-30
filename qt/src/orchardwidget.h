@@ -69,6 +69,7 @@ private Q_SLOTS:
     void onAccountChanged(int index);
     void onCreateAccount();
     void onNewAddress();
+    void onExportViewingKey();
     void onReview();
     void onRetry();
     void onResumeSelected();
@@ -140,6 +141,14 @@ private:
     QPushButton* newAddress_;
     QLineEdit* receiveAddress_;
     QPushButton* copyAddress_;
+    // The viewing key is shown only after the user asked for it and agreed,
+    // and is cleared when the wallet, the account or the lock state changes.
+    QPushButton* viewingKeyButton_ = nullptr;
+    QLineEdit* viewingKey_ = nullptr;
+    QPushButton* copyViewingKey_ = nullptr;
+    QPushButton* hideViewingKey_ = nullptr;
+    bool viewingKeyInFlight_ = false;
+    void hideViewingKey();
     QComboBox* mode_;
     QLineEdit* recipient_;
     QLineEdit* amount_;

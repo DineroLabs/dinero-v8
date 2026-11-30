@@ -1673,6 +1673,25 @@ uint64_t OrchardVirtualSize(const orchard::TransactionEnvelope& envelope){
     const uint64_t weight=3*uint64_t(envelope.TxidPreimage().size())+uint64_t(envelope.CanonicalBytes().size());
     return (weight+3)/4;
 }
+std::string OrchardAccountDelivery::ExportViewingKeyText(WalletManager& w,uint64_t session,uint32_t account){
+    Check(account<0x80000000);
+    auto lease=w.AcquireDatabaseLease();
+    Check(lease->Session()==session&&lease->Database());
+    lease->RequireOrchardWalletReady();
+    // A locked wallet refuses here; the key exists only as derived from the seed.
+    auto seed=lease->CopyRecoverySeed(session);
+    std::optional<uint8_t> network;
+    {
+        Transaction tx(lease->Database());
+        const auto catalog=OrchardAccountCatalog::Read(lease->Database(),seed->Bytes());
+        if(catalog)for(const auto& entry:catalog->accounts)if(entry.account==account)network=entry.network;
+        tx.Commit();
+    }
+    if(!network)throw OrchardAccountNotFound();
+    Check(*network<=2);
+    const Owner::ViewingKey viewing(orchard::WalletKeys::FromSeed(seed->Bytes(),account));
+    return orchard::EncodeViewingKey(viewing.bytes,static_cast<orchard::WalletNetwork>(*network));
+}
 OrchardAccountDelivery::IssuedReceiver OrchardAccountDelivery::IssueCatalogReceiverForReplay(
         WalletManager& w,uint64_t session,const Profile& p,const RuntimeAccountReplay& view,orchard::WalletScope scope){
     return IssueCatalogWithRestorePoints(w,session,p,view,scope,false,
