@@ -16745,30 +16745,14 @@ std::optional<uint32_t> ChainstateService::RecoverTransparentSnapshotWallet(
         genesis.vtx.push_back(generation);
         auto snapshot_data=ReadSnapshotWalletSourceFile(path,base_header,recovery_base,genesis);
         const bool partial_base=v5_parent_mode&&v6_partial_base_for_tests;
-        // The composed tail (stage C): post-base blocks are typed Orchard
-        // candidates, so their transparent effects come from the verified
-        // account replay (activation prefix + outbox), not raw bodies. The
-        // replay is immutable; capture and extraction stay outside the final
-        // locks, and the tip binding is rechecked under them below.
         std::vector<RecoveryTailBlock> typed_tail;
-        if(v5_parent_mode&&!partial_base){
-#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
-            const auto replay=getRuntimeAccountReplay();
-            if(!replay.ok())return fail("waiting for verified post-snapshot typed history");
-            auto effects=ReadRecoveryTailEffects(**replay);
-            if(effects.base_height!=recovery_base||effects.base_hash!=base_header.GetHash())
-                return fail("typed history base does not match the configured V5 source");
-            if(effects.blocks.empty()||effects.blocks.back().hash!=tip||effects.blocks.back().height!=target)
-                return fail("waiting for verified post-snapshot typed history");
-            typed_tail=std::move(effects.blocks);
-#else
-            return fail("waiting for verified post-snapshot typed history");
-#endif
-        }
-        // Partial v5-parent mode carries no post-base bodies: the history's
-        // captured tip IS the base header. The composed mode binds the real tip.
-        SelectedWalletHistory::Builder builder(network,genesis_hash,
-            partial_base?base_header.GetHash():tip);
+        // The V5 parent path verifies the costly fixed source and owned
+        // creation bodies before binding the moving tip from its typed tail.
+        // Ordinary post-snapshot recovery still owns exact bodies through the
+        // tip captured above.
+        std::unique_ptr<SelectedWalletHistory::Builder> builder;
+        if(!v5_parent_mode)
+            builder=std::make_unique<SelectedWalletHistory::Builder>(network,genesis_hash,tip);
         std::reverse(ancestry.begin(),ancestry.end());size_t material=0,missing=0;
         const auto* daemon=DaemonContext::instance();
         const auto peers=daemon&&daemon->chainstate.get()==this?std::dynamic_pointer_cast<P2PService>(daemon->p2p):nullptr;
@@ -16787,7 +16771,7 @@ std::optional<uint32_t> ChainstateService::RecoverTransparentSnapshotWallet(
             if(body->GetHash()!=hash||body->vtx.empty()||consensus::ComputeMerkleRoot(body->vtx,&mutated)!=body->header.merkle_root||mutated)
                 return fail("selected recovery body inclusion failed");
             const auto size=body->Serialize().size();if(size>128*1024*1024-material)return fail("wallet recovery bodies exceed material limit");
-            material+=size;builder.AppendBlock(*body);
+            material+=size;builder->AppendBlock(*body);
         }
         if(missing)return fail("waiting for selected post-snapshot wallet history");
         // Old leaves bind value/script/outpoint but not height/coinbase. Verify
@@ -16796,6 +16780,8 @@ std::optional<uint32_t> ChainstateService::RecoverTransparentSnapshotWallet(
         // header selector need not retain a second in-memory copy of the prefix.
         std::map<uint32_t,uint256> legacy_ancestry;
         legacy_ancestry.emplace(recovery_base,base_header.GetHash());
+        std::vector<std::pair<uint256,uint32_t>> verified_legacy_origins;
+        std::set<uint256> pending_legacy_origins;
         for(const auto& coin:snapshot_data.coins){
             if(coin.maturity_bound||!scripts.contains(coin.script))continue;
             while(legacy_ancestry.begin()->first>coin.height){
@@ -16807,7 +16793,15 @@ std::optional<uint32_t> ChainstateService::RecoverTransparentSnapshotWallet(
                 legacy_ancestry.emplace(height-1,header->prev_block_hash);
             }
             const auto origin=legacy_ancestry.at(coin.height);
-            const auto body=read_body(origin);if(!body)return fail("waiting for owned legacy coin creation history");
+            const auto body=read_body(origin);
+            if(!body){
+                // The downloader is asynchronous and bounded to eight public
+                // bodies. Queue a batch now; a single missing origin used to
+                // make each phone retry discover only one more block.
+                pending_legacy_origins.insert(origin);
+                if(pending_legacy_origins.size()>=8)break;
+                continue;
+            }
             bool mutated=false;if(body->GetHash()!=origin||consensus::ComputeMerkleRoot(body->vtx,&mutated)!=body->header.merkle_root||mutated)
                 return fail("legacy owned coin creation inclusion failed");
             bool found=false;
@@ -16819,10 +16813,59 @@ std::optional<uint32_t> ChainstateService::RecoverTransparentSnapshotWallet(
                 found=true;break;
             }
             if(!found)return fail("legacy owned coin creation missing");
-            builder.AddVerifiedLegacyOrigin(coin.txid,coin.output);
+            verified_legacy_origins.emplace_back(coin.txid,coin.output);
+        }
+        if(!pending_legacy_origins.empty())return fail("waiting for owned legacy coin creation history");
+        // Obtain the immutable replay before taking the selected-source lock:
+        // constructing it can wait for a history download or replay a large
+        // prefix. Once it exists, bind it to the selected tip under that lock
+        // before walking its typed effects. A newly mined block must not make
+        // a 20-second extraction lose the exact-tip fence on every attempt.
+        std::shared_ptr<const RuntimeAccountReplay> selected_replay;
+        if(v5_parent_mode&&!partial_base){
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+            const auto replay=getRuntimeAccountReplay();
+            if(!replay.ok())return fail("waiting for verified post-snapshot typed history");
+            selected_replay=*replay;
+#else
+            return fail("waiting for verified post-snapshot typed history");
+#endif
         }
         std::unique_lock<std::mutex> snapshot(snapshot_load_mutex_);
         std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+        if(v5_parent_mode){
+            if(!partial_base){
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+                const auto replay_tip=selected_replay->Point(selected_replay->Head()).checkpoint;
+                const auto selected_tip=UtreexoRpcSnapshotUnderLock();
+                if(!selected_tip.ok()||selected_tip->height!=replay_tip.height||
+                   selected_tip->block_hash!=replay_tip.block_hash)
+                    return fail("selected wallet recovery source changed; retry");
+                // Extraction walks only the pinned replay. Holding the
+                // selected-source lock through extraction and wallet apply
+                // lets the resulting wallet receipt describe an exact tip,
+                // even while peers announce later blocks.
+                auto effects=ReadRecoveryTailEffects(*selected_replay);
+                if(effects.base_height!=recovery_base||effects.base_hash!=base_header.GetHash())
+                    return fail("typed history base does not match the configured V5 source");
+                if(effects.blocks.empty())
+                    return fail("waiting for verified post-snapshot typed history");
+                target=effects.blocks.back().height;tip=effects.blocks.back().hash;
+                if(target<base_height||target-base_height>20000||target<recovery_base||
+                   target-recovery_base>kMaxV5ParentRecoveryBlocks)
+                    return fail("v5 activation-parent source out of range for this base");
+                typed_tail=std::move(effects.blocks);
+#else
+                return fail("waiting for verified post-snapshot typed history");
+#endif
+            }
+            // Partial test mode carries no post-base bodies; its prepared tip
+            // is the base header. Composed mode binds the current selected tip.
+            builder=std::make_unique<SelectedWalletHistory::Builder>(network,genesis_hash,
+                partial_base?base_header.GetHash():tip);
+        }
+        for(const auto& [txid,output]:verified_legacy_origins)
+            builder->AddVerifiedLegacyOrigin(txid,output);
         const auto current=UtreexoRpcSnapshotUnderLock();
         if(!current.ok()||current->block_hash!=tip||current->height!=target||
            GetSnapshotWalletRecoveryBaseHeight()!=base_height||
@@ -16838,11 +16881,11 @@ std::optional<uint32_t> ChainstateService::RecoverTransparentSnapshotWallet(
             lifetime=assumeutxo_lifecycle_->AcquireSnapshotUse(base_header.GetHash(),base_height);
             if(!lifetime)return fail("snapshot lifecycle changed before wallet recovery");
         }
-        builder.SetSnapshot(recovery_base+1,std::move(snapshot_data),std::move(scripts));
+        builder->SetSnapshot(recovery_base+1,std::move(snapshot_data),std::move(scripts));
         // Under the final locks the captured tip is unchanged, so a composed
         // tail that ends exactly at that tip is the live selected chain.
-        if(!typed_tail.empty())builder.SetTypedTail(std::move(typed_tail));
-        const auto immutable=builder.Build();
+        if(!typed_tail.empty())builder->SetTypedTail(std::move(typed_tail));
+        const auto immutable=builder->Build();
         if(!wallet.RescanFromSelectedHistory(int(recovery_base+1),0,*immutable,session))
             return fail("authenticated snapshot wallet application failed");
         // Partial mode reports the base it actually recovered to, never the
