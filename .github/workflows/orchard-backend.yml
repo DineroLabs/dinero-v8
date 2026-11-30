@@ -1446,7 +1446,7 @@ jobs:
           import re
           from pathlib import Path
           log=Path('wallet-shield-rpc-execution.log').read_text()
-          expected=['MalformedIntentRefusesBeforeServices', 'RegistryAndBackendPolicyRemainExplicit', 'AutomaticSelectionRetryReadyAdmissionMiningAndRecovery', 'SharedReservationsManualLocksAndInsufficientFundsDoNotIssueChange', 'CandidateReadAndBindingErrorsLeaveNoPartialSelection', 'ReadyFailureRetainsOwnedProofAndPreventsSubmission', 'LowFeeRefusalRetainsExactReadyAcrossReopenAndRetry']
+          expected=['MalformedIntentRefusesBeforeServices', 'RegistryAndBackendPolicyRemainExplicit', 'AutomaticSelectionRetryReadyAdmissionMiningAndRecovery', 'SubmissionRecordIsCrashSafeAndNeverForgetsAnAdmission', 'SharedReservationsManualLocksAndInsufficientFundsDoNotIssueChange', 'CandidateReadAndBindingErrorsLeaveNoPartialSelection', 'ReadyFailureRetainsOwnedProofAndPreventsSubmission', 'LowFeeRefusalRetainsExactReadyAcrossReopenAndRetry']
           actual=re.findall(r'\[       OK \] WalletShieldRpc\.(\w+) \(',log)
           assert sorted(actual)==sorted(expected)
           assert '100% tests passed, 0 tests failed out of 1' in log

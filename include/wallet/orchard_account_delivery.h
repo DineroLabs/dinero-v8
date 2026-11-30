@@ -212,6 +212,22 @@ public:
     static IssuedReceiver IssueCatalogReceiverForReplay(WalletManager&,uint64_t session,
         const Profile&,const RuntimeAccountReplay&,orchard::WalletScope);
 
+    // Whether a signed operation's transaction may have left this node. Kept
+    // in its own table, outside every sealed Orchard snapshot, so a binary
+    // that predates it opens the wallet unchanged and ignores it.
+    //
+    // The order is crash-safe: RecordSubmissionAttempt is committed BEFORE
+    // the transaction is handed to the mempool (which relays at once), and
+    // RecordSubmissionOutcome after. A crash in between leaves the attempt
+    // mark, which reads as "may have left". A refusal removes the mark of an
+    // operation that has never been admitted; an admission is never undone.
+    // Needs neither the seed nor an unlocked wallet. An operation with no
+    // record was never submitted by a binary that keeps this record, which
+    // says nothing about what an earlier binary did with it.
+    static void RecordSubmissionAttempt(WalletManager&,uint64_t session,const orchard::Hash& operation);
+    static void RecordSubmissionOutcome(WalletManager&,uint64_t session,const orchard::Hash& operation,bool may_have_left);
+    [[nodiscard]] static bool SubmissionMayHaveLeft(WalletManager&,uint64_t session,const orchard::Hash& operation);
+
     // Remove one Reserved (not yet signed) operation and release what it held:
     // its notes, or a shield's transparent inputs, live only in that entry.
     // Same capture/recheck/FULL-transaction discipline as issuance. A signed

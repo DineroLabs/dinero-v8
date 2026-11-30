@@ -1831,6 +1831,55 @@ OrchardAccountDelivery::IssuedReceiver OrchardAccountDelivery::IssueCatalogWithR
     }
     captured->Recheck(*fresh);tx.Commit();return result;
 }
+namespace {
+// 1: an attempt was started and its outcome is not recorded. 2: admitted once.
+constexpr int kSubmissionPending=1,kSubmissionSent=2;
+struct SubmissionStatement {
+    sqlite3_stmt* p=nullptr;
+    SubmissionStatement(sqlite3* db,const char* sql){Check(sqlite3_prepare_v2(db,sql,-1,&p,nullptr)==SQLITE_OK);}
+    ~SubmissionStatement(){sqlite3_finalize(p);}
+    void Id(const orchard::Hash& id){Check(sqlite3_bind_blob(p,1,id.data(),int(id.size()),SQLITE_TRANSIENT)==SQLITE_OK);}
+    void Done(){Check(sqlite3_step(p)==SQLITE_DONE);}
+};
+bool SubmissionTable(sqlite3* db){
+    SubmissionStatement q(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='orchard_submission_v1'");
+    const int rc=sqlite3_step(q.p);Check(rc==SQLITE_ROW||rc==SQLITE_DONE);return rc==SQLITE_ROW;
+}
+std::optional<int> SubmissionState(sqlite3* db,const orchard::Hash& id){
+    if(!SubmissionTable(db))return std::nullopt;
+    SubmissionStatement q(db,"SELECT state FROM orchard_submission_v1 WHERE operation_id=?");q.Id(id);
+    const int rc=sqlite3_step(q.p);Check(rc==SQLITE_ROW||rc==SQLITE_DONE);
+    if(rc==SQLITE_DONE)return std::nullopt;
+    const int state=sqlite3_column_int(q.p,0);Check(state==kSubmissionPending||state==kSubmissionSent);return state;
+}
+}
+void OrchardAccountDelivery::RecordSubmissionAttempt(WalletManager& w,uint64_t session,const orchard::Hash& id){
+    Check(id!=orchard::Hash{});
+    auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session&&lease->Database());
+    auto* db=lease->Database();Transaction tx(db);
+    Exec(db,"CREATE TABLE IF NOT EXISTS orchard_submission_v1(operation_id BLOB PRIMARY KEY CHECK(length(operation_id)=32),"
+            "state INTEGER NOT NULL CHECK(state IN(1,2))) WITHOUT ROWID");
+    // An operation already admitted once stays so; one already pending stays pending.
+    SubmissionStatement q(db,"INSERT OR IGNORE INTO orchard_submission_v1(operation_id,state) VALUES(?,1)");q.Id(id);q.Done();
+    Check(SubmissionState(db,id).has_value());tx.Commit();
+}
+void OrchardAccountDelivery::RecordSubmissionOutcome(WalletManager& w,uint64_t session,const orchard::Hash& id,bool may_have_left){
+    Check(id!=orchard::Hash{});
+    auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session&&lease->Database());
+    auto* db=lease->Database();Transaction tx(db);
+    const auto state=SubmissionState(db,id);Check(state.has_value()); // an outcome follows a recorded attempt
+    if(may_have_left){
+        SubmissionStatement q(db,"UPDATE orchard_submission_v1 SET state=2 WHERE operation_id=?");q.Id(id);q.Done();
+    }else if(*state==kSubmissionPending){
+        SubmissionStatement q(db,"DELETE FROM orchard_submission_v1 WHERE operation_id=? AND state=1");q.Id(id);q.Done();
+    }
+    tx.Commit();
+}
+bool OrchardAccountDelivery::SubmissionMayHaveLeft(WalletManager& w,uint64_t session,const orchard::Hash& id){
+    auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session&&lease->Database());
+    auto* db=lease->Database();Transaction tx(db);
+    const bool known=SubmissionState(db,id).has_value();tx.Commit();return known;
+}
 uint64_t OrchardAccountDelivery::CancelReservedForReplay(
         WalletManager& w,uint64_t session,const Profile& p,const RuntimeAccountReplay& view,
         const orchard::Hash& id,OrchardProofJobs* jobs){

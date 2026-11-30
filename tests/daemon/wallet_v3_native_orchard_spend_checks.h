@@ -855,6 +855,11 @@ TEST(WalletV3NativeOrchardSpend, FinishShieldBelowFeeFloorRefusedBeforeSigningAn
         din::Json finish;finish["account"]=Json::UInt64(3);finish["request_id"]=request["request_id"];
         const auto finished=rpc_context_wallet_orchard_finishspend(ctx,finish);
         ASSERT_TRUE(finished["admitted"].asBool()) << finished.toStyledString();
+        {   // A payment the mempool admitted is recorded as one that may have left this node.
+            auto use=WalletService::AcquireWalletUse(f.wallet);orchard::Hash op{};op[0]=0xe0;
+            const auto session=use->Wallet().AcquireDatabaseLease()->Session();
+            EXPECT_TRUE(wallet::OrchardAccountDelivery::SubmissionMayHaveLeft(use->Wallet(),session,op));
+        }
         const auto pooled=f.f.ingress->mempool().getMempoolEntry(uint256::FromHexUnsafe(finished["txid"].asString()));
         ASSERT_TRUE(bool(pooled));ASSERT_TRUE(f.Mine(pooled->tx));
         deliver();

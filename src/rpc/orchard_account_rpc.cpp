@@ -731,6 +731,19 @@ std::vector<uint8_t> SpendOutputScript(const std::string& address,uint8_t networ
 } // namespace
 
 namespace {
+#if DINERO_WALLET_RAW_ORCHARD
+// Record what admission said, after the fact. A failure to record leaves the
+// attempt mark, which reads as "may have left": never the other way round,
+// and never an error for a transaction that was in fact handed over.
+void OrchardRecordSubmissionOutcome(dinero::WalletManager& wallet,uint64_t session,
+        const dinero::orchard::Hash& operation,const dinero::TxAcceptResult& submitted) noexcept {
+    try {
+        dinero::wallet::OrchardAccountDelivery::RecordSubmissionOutcome(wallet,session,operation,
+            submitted.accepted()||submitted.code==dinero::TxRejectCode::ALREADY_IN_MEMPOOL||
+            submitted.code==dinero::TxRejectCode::ALREADY_IN_CHAIN);
+    } catch(...) {}
+}
+#endif
 din::Json OrchardSpendCall(const ExecutionContext& ctx,const din::Json& params,bool finishing){
     din::Json result;
     try {
@@ -821,7 +834,10 @@ din::Json OrchardSpendCall(const ExecutionContext& ctx,const din::Json& params,b
             // before retiring the job. Admission may fail or be interrupted;
             // retry retains the same Ready transaction, never a fresh proof.
             const auto body=dinero::MempoolTransaction::FromOrchard(authorization->Transaction());
+            // Durably note the attempt before the mempool can relay it.
+            dinero::wallet::OrchardAccountDelivery::RecordSubmissionAttempt(wallet_use->Wallet(),session,request.id);
             const auto submitted=ingress->SubmitBody(body,dinero::TxOrigin::WALLET);
+            OrchardRecordSubmissionOutcome(wallet_use->Wallet(),session,request.id,submitted);
             result["operation_id"]=util::hex(std::vector<unsigned char>(request.id.begin(),request.id.end()));
             result["account"]=Json::UInt64(request.account);result["account_revision"]=Json::UInt64(finalized.state.revision);
             result["durable_state"]="signed";result["txid"]=body.GetTxid().AsUint256().GetHex();
@@ -984,9 +1000,12 @@ din::Json OrchardShieldCall(const ExecutionContext& ctx,const din::Json& params,
             const auto body=dinero::MempoolTransaction::FromOrchard(envelope);
             // Ready already committed. No wallet SQLite or selected owner is
             // held here; admission captures its own current source/pool state.
+            // Durably note the attempt before the mempool can relay it.
+            dinero::wallet::OrchardAccountDelivery::RecordSubmissionAttempt(wallet_use->Wallet(),session,request.id);
             const auto submitted=input_proof.empty()?ingress->SubmitBody(body,dinero::TxOrigin::WALLET):
                 ingress->SubmitProofBody(dinero::UtreexoTransactionPayload::Decode(input_proof,
                     dinero::RelayTransactionReadMode::AvailableFamilies),dinero::TxOrigin::WALLET);
+            OrchardRecordSubmissionOutcome(wallet_use->Wallet(),session,request.id,submitted);
             result["durable_state"]="signed";result["txid"]=body.GetTxid().AsUint256().GetHex();
             result["admitted"]=submitted.accepted();
             result["already_in_mempool"]=submitted.code==dinero::TxRejectCode::ALREADY_IN_MEMPOOL;
