@@ -421,4 +421,83 @@ mod tests {
         corrupt[source_start] ^= 1;
         assert!(restore(&keys, &corrupt).is_err());
     }
+
+    // Saved plans, committed as files. A plan replays its recorded randomness
+    // through the Orchard builder; if the builder ever orders or draws
+    // differently (another library version, another shuffle), the same plan
+    // gives another transaction and a user's saved, unsigned operation can no
+    // longer be finished. Every build must turn these files into exactly the
+    // recorded commitments and nullifiers, in the recorded order.
+    const SHIELD_PLAN: &[u8] = include_bytes!("../../tests/fixtures/saved-plan-shield.plan");
+    const SHIELD_FACTS: &[u8] = include_bytes!("../../tests/fixtures/saved-plan-shield.facts");
+    const SPEND_PLAN: &[u8] = include_bytes!("../../tests/fixtures/saved-plan-spend.plan");
+    const SPEND_FACTS: &[u8] = include_bytes!("../../tests/fixtures/saved-plan-spend.facts");
+    fn recorded(facts: &BundleFacts) -> Vec<u8> {
+        let n = facts.action_count as usize;
+        let mut out = facts.effect.to_vec();
+        out.extend_from_slice(&facts.action_count.to_le_bytes());
+        out.extend_from_slice(&facts.value_balance.to_le_bytes());
+        out.extend_from_slice(&facts.anchor);
+        for i in 0..n {
+            out.extend_from_slice(&facts.nullifiers[i]);
+            out.extend_from_slice(&facts.commitments[i]);
+        }
+        out
+    }
+    fn fixture_keys() -> WalletKeys {
+        WalletKeys::derive(&[7; 64], 0).unwrap()
+    }
+    #[test]
+    fn committed_saved_plans_rebuild_to_the_recorded_transaction() {
+        for (plan, facts, actions) in [(SHIELD_PLAN, SHIELD_FACTS, 5u32), (SPEND_PLAN, SPEND_FACTS, 3u32)] {
+            assert_eq!(&plan[..8], MAGIC);
+            let restored = restore(&fixture_keys(), plan).unwrap();
+            assert_eq!(restored.facts.action_count, actions);
+            assert!(recorded(&restored.facts) == facts, "a saved plan no longer rebuilds to its transaction");
+            assert!(restored.recovery.as_ref().unwrap().as_slice() == plan);
+        }
+    }
+    // Writes the files above. Run once, by hand, when the plan format itself
+    // is changed on purpose:
+    //   DINERO_WRITE_PLAN_FIXTURES=tests/fixtures cargo test -- --ignored write_saved_plan_fixtures
+    #[test]
+    #[ignore]
+    fn write_saved_plan_fixtures() {
+        let dir = std::env::var("DINERO_WRITE_PLAN_FIXTURES").expect("set DINERO_WRITE_PLAN_FIXTURES");
+        let keys = fixture_keys();
+        let other = WalletKeys::derive(&[9; 64], 0).unwrap();
+        let shield = prepare(
+            &keys,
+            &[
+                payment(&other, 5000),
+                payment(&keys, 6000),
+                payment(&other, 7000),
+                payment(&keys, 8000),
+                payment(&other, 9000),
+            ],
+        )
+        .unwrap();
+        std::fs::write(format!("{dir}/saved-plan-shield.plan"), shield.recovery.as_ref().unwrap().as_slice()).unwrap();
+        std::fs::write(format!("{dir}/saved-plan-shield.facts"), recorded(&shield.facts)).unwrap();
+
+        let mut funding = prepare(&keys, &[payment(&keys, 50000)]).unwrap();
+        let effect = funding.facts.effect;
+        let bytes = prove(&mut funding, &[3; 32], &effect, -50000).unwrap();
+        let parsed = ParsedBundle::decode(&bytes).unwrap();
+        let note = (0..parsed.bundle.actions().len())
+            .find_map(|i| crate::wallet_note::receive(&parsed, &keys.viewing().unwrap().to_bytes(), 0, i).unwrap())
+            .unwrap();
+        let nodes: [MerkleHashOrchard; 32] = std::array::from_fn(|i| MerkleHashOrchard::empty_root((i as u8).into()));
+        let anchor = MerklePath::from_parts(0, nodes).root(note.note.commitment().into()).to_bytes();
+        let path = nodes.map(|n| n.to_bytes());
+        let spend = prepare_spend(
+            &keys,
+            &[WitnessedNote { note: &note, position: 0, path }],
+            anchor,
+            &[payment(&other, 10000), payment(&other, 11000), payment(&other, 12000)],
+        )
+        .unwrap();
+        std::fs::write(format!("{dir}/saved-plan-spend.plan"), spend.recovery.as_ref().unwrap().as_slice()).unwrap();
+        std::fs::write(format!("{dir}/saved-plan-spend.facts"), recorded(&spend.facts)).unwrap();
+    }
 }
