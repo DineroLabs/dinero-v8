@@ -80,8 +80,9 @@
 
 # Owner directive 2026-11-30 (audit finding: anchor unchecked when spends are
 # disabled): from OrchardAnchorRuleHeight(network) EVERY bundle's anchor must be
-# the empty root or an active root. Mainnet/testnet UINT32_MAX (no activation
-# yet; no block-validity change); regtest from Orchard activation. Adds the
+# the empty root or an active root. Mainnet from height 180000 (owner-chosen;
+# a full scan of mainnet history found no bundle this rule would refuse);
+# testnet UINT32_MAX (Orchard inactive there); regtest from Orchard activation. Adds the
 # relay/mining policy CheckOrchardAnchorPolicy, which no block path calls.
 6 sha256 include/consensus/orchard_state_transition.h c323ccb020a32c461fa785d0a6b1bdb106b5efd3f815aa2deaeebe76cd8fba2e
-6 sha256 src/consensus/orchard_state_transition.cpp ddaad8831ffb92e5500fc1dc5d96e714c05fdad8dff60350f78309877f74cb8b
+6 sha256 src/consensus/orchard_state_transition.cpp 0a0df2f0507eb424d737756abdca086ffab3f4c99d7e073fb8d75ce6c314b157

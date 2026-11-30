@@ -55,7 +55,7 @@ int main(int argc,char**argv) {
         Require(funded.Next().pool_balance==5000 && funded.Next().tree_size==2);
 
         // Every bundle's anchor, whatever its flags, from the anchor rule height.
-        Require(OrchardAnchorRuleHeight(0)==UINT32_MAX && OrchardAnchorRuleHeight(1)==UINT32_MAX);
+        Require(OrchardAnchorRuleHeight(0)==180000 && OrchardAnchorRuleHeight(1)==UINT32_MAX);
         Require(OrchardAnchorRuleHeight(2)==0 && Fixture(base).domain.network_code==2);
         StateReject(StateError::Context,[&]{(void)OrchardAnchorRuleHeight(3);});
         const std::vector<VerifiedOrchardAuthorizations> anchored_at_activation{
@@ -83,7 +83,7 @@ int main(int argc,char**argv) {
         unknown.active_anchor={};
         CheckOrchardAnchorPolicy(shields,unknown);
         (void)PrepareOrchardStateTransition(c,{},shields,unknown);
-        // Below the anchor rule height (mainnet today, rule not active) consensus
+        // Below the anchor rule height (mainnet before 180000) consensus
         // is exactly as before: a spends-disabled bundle's anchor is not
         // checked, a spending bundle's is. Relay policy refuses the former.
         auto mainnet=c;mainnet.domain.network_code=0;
@@ -105,6 +105,19 @@ int main(int argc,char**argv) {
         strict.active_anchor=[&](const uint256& a)->StatusOr<bool>{return a==funded.Next().anchor;};
         const auto off_paid=PrepareOrchardStateTransition(mainnet_next,funded.Next(),mainnet_spends,strict);
         Require(off_paid.Next().pool_balance==4500);
+        // Mainnet boundary: the block before the rule height is unchanged, the
+        // rule height itself checks every bundle's anchor. Authorized(...,h)
+        // builds a transaction for block h+1.
+        const uint32_t rule=OrchardAnchorRuleHeight(0);
+        auto below=mainnet;below.height=rule-1;below.activation_height=rule-1;
+        auto at=mainnet;at.height=rule;at.activation_height=rule;
+        const std::vector<VerifiedOrchardAuthorizations> anchored_below{
+            Authorized(base,false,rule-2,"/mainnet-anchored-shield.bundle",0)};
+        const std::vector<VerifiedOrchardAuthorizations> anchored_at{
+            Authorized(base,false,rule-1,"/mainnet-anchored-shield.bundle",0)};
+        const auto below_ok=PrepareOrchardStateTransition(below,{},anchored_below,unknown);
+        Require(below_ok.Next().pool_balance==5000 && below_ok.Next().tree_size==2);
+        StateReject(StateError::Anchor,[&]{(void)PrepareOrchardStateTransition(at,{},anchored_at,unknown);});
         std::cout<<"Orchard state transition: honest funding/spend, parent/tree binding, anchors (every bundle from the anchor rule height, unchanged below it, and relay policy), nullifiers, activation, pool and lookup failure separation passed\n";
     } catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
 }
