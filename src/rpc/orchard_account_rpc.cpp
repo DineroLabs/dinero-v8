@@ -74,9 +74,19 @@ void OrchardRpcFailure(din::Json& result,const std::exception& error) {
         }
     }
     if(const auto* cancel=dynamic_cast<const dinero::wallet::OrchardOperationNotCancellable*>(&error)) {
-        result["error_code"]=cancel->Reason()==dinero::wallet::OrchardOperationNotCancellable::Code::Signed
-            ? "operation_signed" : "operation_not_found";
-        result["retryable"]=false;
+        using Code=dinero::wallet::OrchardOperationNotCancellable::Code;
+        const char* code="operation_not_found";
+        switch(cancel->Reason()) {
+            case Code::Signed:code="operation_signed";break;
+            case Code::NotSigned:code="operation_not_signed";break;
+            case Code::Shield:code="operation_is_shield";break;
+            case Code::MayHaveLeft:code="operation_may_have_left";break;
+            case Code::InMempool:code="operation_in_mempool";break;
+            case Code::Observed:code="operation_observed";break;
+            case Code::Cancelled:code="operation_cancelled";break;
+            default:break;
+        }
+        result["error_code"]=code;result["retryable"]=false;
     }
     if(dynamic_cast<const dinero::wallet::OrchardInsufficientForFee*>(&error)) {
         result["error_code"]="insufficient_funds";result["retryable"]=false;
@@ -544,6 +554,10 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
                     break;
                 case dinero::wallet::OrchardOperationQueue::Phase::Ready:
                     operation["durable_state"]="signed";
+                    // False only when this node signed it and is known never to
+                    // have handed it to the network (see the submission record).
+                    operation["may_have_left"]=dinero::wallet::OrchardAccountDelivery::SubmissionMayHaveLeft(
+                        wallet_use->Wallet(),session,id);
                     {
                         const auto id=dinero::orchard::TransactionEnvelope::DecodeExact(entry.transaction).Txid();
                         dinero::uint256 txid;std::copy(id.begin(),id.end(),txid.begin());
@@ -1079,6 +1093,63 @@ din::Json rpc_context_wallet_orchard_cancelreserved(const ExecutionContext& ctx,
     return result;
 }
 
+// Cancel a SIGNED payment that is known not to have left this node, and
+// release its notes. The node cannot know whether a copy of this wallet on
+// another machine sent it, so the caller must accept that it may still confirm.
+din::Json rpc_context_wallet_orchard_cancelsigned(const ExecutionContext& ctx,const din::Json& params){
+    din::Json result;
+    try {
+        if(!params.isObject()||!params.isMember("account")||!params.isMember("operation_id")||
+           params.size()!=2+params.isMember("may_still_confirm"))
+            throw std::runtime_error("Usage: wallet.orchard.cancelsigned {account, operation_id, may_still_confirm: true}");
+        const auto account=SpendInteger(params["account"],"account");
+        if(account>=0x80000000ULL)throw std::runtime_error("Orchard account number is out of range");
+        const auto bytes=SpendHex(SpendText(params["operation_id"],"operation_id",64));
+        std::array<uint8_t,32> id{}; // orchard::Hash; that header is absent with Orchard off
+        if(bytes.size()!=id.size()||std::none_of(bytes.begin(),bytes.end(),[](auto n){return n!=0;}))
+            throw std::runtime_error("operation_id must be nonzero 32-byte hex");
+        std::copy(bytes.begin(),bytes.end(),id.begin());
+        if(!params.isMember("may_still_confirm")||!params["may_still_confirm"].isBool()||!params["may_still_confirm"].asBool())
+            throw OrchardBindingError("confirmation_required",
+                "This payment is signed. This node did not send it, but if a copy of this wallet on another device did, it can still confirm after you cancel it here. To cancel, send may_still_confirm: true.");
+#if DINERO_WALLET_RAW_ORCHARD
+        if(!ctx.daemon)throw std::runtime_error("Daemon services unavailable");
+        auto source=std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
+        auto wallet=std::dynamic_pointer_cast<dinero::WalletService>(ctx.daemon->wallet);
+        auto source_use=dinero::ChainstateService::AcquireWalletIndexUse(source);
+        auto wallet_use=dinero::WalletService::AcquireWalletUse(wallet);
+        uint64_t session;
+        {
+            auto lease=wallet_use->Wallet().AcquireDatabaseLease();
+            CheckOrchardRequestWallet(ctx,*lease);
+            session=lease->Session();
+        }
+        if(source->IsInSafeMode())throw std::runtime_error("Orchard wallet changes unavailable in safe mode");
+        // Without the mempool the node cannot tell whether the payment is waiting there.
+        auto pool=ctx.daemon->mempool?std::dynamic_pointer_cast<dinero::MempoolService>(ctx.daemon->mempool):nullptr;
+        if(!pool)throw std::runtime_error("Canonical Orchard transaction ingress unavailable");
+        const auto view=source->getRuntimeAccountReplayForWallet(wallet_use->Wallet(),session);
+        if(!view.ok())throw std::runtime_error("Authenticated Orchard replay source unavailable");
+        const auto context=(*view)->Profile();
+        const dinero::wallet::OrchardAccountDelivery::Profile profile{
+            context.domain,context.activation_height,static_cast<uint32_t>(account)};
+        const auto revision=dinero::wallet::OrchardAccountDelivery::CancelSignedSpendForReplay(
+            wallet_use->Wallet(),session,profile,**view,id,[&](const std::vector<uint8_t>& transaction){
+                const auto body=dinero::MempoolTransaction::FromOrchard(
+                    dinero::orchard::TransactionEnvelope::DecodeExact(transaction));
+                return pool->mempool().hasTransaction(body.GetTxid().AsUint256());
+            });
+        result["account"]=Json::UInt64(account);
+        result["operation_id"]=params["operation_id"].asString();
+        result["account_revision"]=Json::UInt64(revision);
+        result["cancelled"]=true;
+#else
+        (void)ctx;(void)id;throw std::runtime_error("Orchard wallet backend unavailable");
+#endif
+    }catch(const std::exception& e){OrchardRpcFailure(result,e);}
+    return result;
+}
+
 din::Json rpc_context_orchard_getactivationstatus(const ExecutionContext& ctx,const din::Json& params) {
     din::Json result;
     try {
@@ -1199,6 +1270,15 @@ void RegisterOrchardAccountRpc(){
         {"object","account, operation_id, the new account_revision and cancelled=true."},
         "Requires an unlocked wallet and complete authenticated account catalog. Only durable_state reserved can be cancelled: nothing was signed or sent for it. A signed operation refuses with operation_signed and an unknown ID with operation_not_found; neither changes anything. An in-memory proof for the operation is cancelled or discarded."};
     RegisterBoundOrchard(cancellation,rpc_context_wallet_orchard_cancelreserved);
+    const RpcMethodMeta signed_cancellation{
+        "wallet.orchard.cancelsigned","wallet",
+        "Cancel a signed Orchard payment that this node is known never to have handed to the network, releasing its notes.",
+        {{"account","integer","Existing Orchard operation owner account.",true},
+         {"operation_id","string","operation_id from wallet.orchard.listoperations (nonzero 32-byte hex).",true},
+         {"may_still_confirm","boolean","Must be true: the caller accepts that a copy of this wallet elsewhere may have sent the payment, in which case it can still confirm.",true}},
+        {"object","account, operation_id, the new account_revision and cancelled=true."},
+        "Requires an unlocked wallet and complete authenticated account catalog. Only a signed payment whose listoperations entry says may_have_left=false can be cancelled. Refusals, with nothing changed: confirmation_required (may_still_confirm not true), operation_not_found, operation_not_signed (use wallet.orchard.cancelreserved), operation_is_shield (a signed shield cannot be cancelled), operation_may_have_left, operation_in_mempool, operation_observed. After a cancel the payment is never sent by this node: a later finish for it refuses with operation_cancelled. If a copy of this wallet on another device sent it, it can still confirm; the notes are then seen as spent."};
+    RegisterBoundOrchard(signed_cancellation,rpc_context_wallet_orchard_cancelsigned);
 
     const RpcMethodMeta spending{
         "wallet.orchard.queuespend","wallet",

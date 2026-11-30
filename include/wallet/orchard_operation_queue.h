@@ -64,6 +64,11 @@ public:
   // archival and reorg reconciliation must be supplied by the wallet host.
   [[nodiscard]] OrchardOperationQueue
   CancelReserved(const orchard::Hash &) const;
+  // Remove a signed spend (never a shield). The entry cannot know whether its
+  // transaction left the node: the wallet host must have established that it
+  // did not, that it is not in the mempool, and that the chain has not seen it.
+  [[nodiscard]] OrchardOperationQueue
+  CancelUnsentSpend(const orchard::Hash &) const;
   const std::map<orchard::Hash, Entry> &Entries() const noexcept {
     return entries_;
   }

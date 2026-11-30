@@ -163,6 +163,7 @@ private:
     std::optional<quint64> estimatedFeeUna_;   // what the node answered for estimateKey_
     bool estimateInsufficient_ = false;        // the account cannot pay it plus its fee
     bool feeChosenByUser_ = false;             // the user typed a fee: never overwritten
+    bool cancelWasSigned_ = false;   // which kind of cancel the request in flight is
     QString cancelOperationId_;   // the request a cancel call is in flight for
     QTableWidget* operations_;
     QLabel* operationsEmpty_;

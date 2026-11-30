@@ -380,10 +380,22 @@ struct Operation {
     QString outcome;  // empty means no recorded observation at this checkpoint
     quint64 height = 0;
     QString completionMethod; // absent for old intents; never infer it
+    // Only what the node said. Absent (an older node) is not "false".
+    std::optional<bool> mayHaveLeft;
 };
 // Reserved, not signed, and nothing observed on chain for it.
 inline bool Cancellable(const Operation& op) {
     return op.durableState == "reserved" && op.outcome.isEmpty() && op.txid.isEmpty() && op.operationId.size() == 64;
+}
+// A signed payment (never a shield) that the node says it never handed to
+// the network, with nothing observed on chain for it.
+inline bool CancellableSigned(const Operation& op) {
+    return op.durableState == "signed" && op.outcome.isEmpty() && op.operationId.size() == 64 &&
+        op.completionMethod == QStringLiteral("wallet.orchard.finishspend") && op.mayHaveLeft.has_value() && !*op.mayHaveLeft;
+}
+inline const QString kCancelSigned = QStringLiteral("wallet.orchard.cancelsigned");
+inline QJsonObject CancelSignedParams(quint64 account, const QString& operationId) {
+    return QJsonObject{{"account", QJsonValue(qint64(account))}, {"operation_id", operationId}, {"may_still_confirm", true}};
 }
 struct OperationsReply {
     quint64 accountRevision = 0, accountSequence = 0, sourceSequence = 0;
@@ -420,6 +432,10 @@ inline std::optional<OperationsReply> ParseOperations(const QJsonValue& v) {
             if(!op.value("completion_method").isString())return {};
             x.completionMethod=op.value("completion_method").toString();
             if(x.completionMethod!=kFinishShield && x.completionMethod!=kFinishSpend)return {};
+        }
+        if(op.contains("may_have_left")) {
+            if(phase!="signed" || !op.value("may_have_left").isBool())return {};
+            x.mayHaveLeft=op.value("may_have_left").toBool();
         }
         seen.insert(x.operationId);
         const auto obs=op.value("chain_observation");

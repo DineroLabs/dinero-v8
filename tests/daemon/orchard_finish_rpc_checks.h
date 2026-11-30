@@ -191,7 +191,7 @@ TEST(OrchardOperationStatus, StoredSpendCompletionMethodSurvivesReadyAndReopen) 
         const auto finished=f.Finish(id);ASSERT_FALSE(finished.isMember("error"))<<finished.toStyledString();
         const auto ready=f.Snapshot();const auto signed_list=list();ASSERT_FALSE(signed_list.isMember("error"));
         EXPECT_EQ(signed_list["operations"][0]["completion_method"],row["completion_method"]);
-        EXPECT_EQ(signed_list["operations"][0]["txid"],finished["txid"]);EXPECT_EQ(signed_list["operations"][0]["saved_plan_version"].asUInt(),2u);EXPECT_EQ(signed_list["operations"][0].size(),6u);EXPECT_EQ(f.Snapshot(),ready);
+        EXPECT_EQ(signed_list["operations"][0]["txid"],finished["txid"]);EXPECT_EQ(signed_list["operations"][0]["saved_plan_version"].asUInt(),2u);EXPECT_TRUE(signed_list["operations"][0].isMember("may_have_left"));EXPECT_EQ(signed_list["operations"][0].size(),7u);EXPECT_EQ(f.Snapshot(),ready);
         {auto use=WalletService::AcquireWalletUse(f.wallet);use->Wallet().open("canonical-recovery");use->Wallet().unlockWallet("canonical-fixture-pass",0);}
         ASSERT_TRUE(f.wallet->EnsureRuntimeWalletBindings());EXPECT_EQ(list(),signed_list);EXPECT_EQ(f.Snapshot(),ready);
         const auto again=f.Finish(id);ASSERT_FALSE(again.isMember("error"));EXPECT_TRUE(again["already_in_mempool"].asBool());

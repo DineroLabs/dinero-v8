@@ -26,13 +26,23 @@ private:
 // A cancel request for an operation that is not a Reserved entry of this account.
 class OrchardOperationNotCancellable final : public std::runtime_error {
 public:
-    enum class Code { NotFound, Signed };
+    enum class Code { NotFound, Signed, NotSigned, Shield, MayHaveLeft, InMempool, Observed, Cancelled };
     explicit OrchardOperationNotCancellable(Code code)
-        : std::runtime_error(code==Code::Signed
-              ? "The operation is already signed and cannot be cancelled"
-              : "No such Orchard operation in this account"), code_(code) {}
+        : std::runtime_error(Text(code)), code_(code) {}
     Code Reason() const noexcept { return code_; }
 private:
+    static const char* Text(Code code) noexcept {
+        switch(code){
+            case Code::Signed: return "The operation is already signed and cannot be cancelled";
+            case Code::NotSigned: return "The operation is not signed yet; cancel it as a saved request";
+            case Code::Shield: return "A signed shield cannot be cancelled";
+            case Code::MayHaveLeft: return "The payment was handed to the network, or may have been; it cannot be cancelled";
+            case Code::InMempool: return "The payment is waiting to be confirmed; it cannot be cancelled";
+            case Code::Observed: return "The chain has already seen this payment; it cannot be cancelled";
+            case Code::Cancelled: return "The operation was cancelled; it is not sent";
+            default: return "No such Orchard operation in this account";
+        }
+    }
     Code code_;
 };
 // A spend whose fee cannot meet the mempool's minimum rate at its exact size.
@@ -229,6 +239,27 @@ public:
     static void RecordSubmissionAttempt(WalletManager&,uint64_t session,const orchard::Hash& operation);
     static void RecordSubmissionOutcome(WalletManager&,uint64_t session,const orchard::Hash& operation,bool may_have_left);
     [[nodiscard]] static bool SubmissionMayHaveLeft(WalletManager&,uint64_t session,const orchard::Hash& operation);
+
+    // Remove one SIGNED spend whose transaction is known not to have left
+    // this node, and release its notes. Refuses with
+    // OrchardOperationNotCancellable unless all hold: the entry is a signed
+    // spend (not a shield); the account has no chain observation of it; the
+    // submission record says it was signed here, never admitted, and has no
+    // attempt in flight; and in_mempool, called with the signed bytes before
+    // the write and with no wallet owner held, says it is not waiting there.
+    // The removal and a "cancelled" mark in the submission record commit
+    // together; RecordSubmissionAttempt refuses a cancelled operation, so a
+    // finish that read the entry earlier cannot send it afterwards.
+    // What this cannot know: whether a copy of this wallet elsewhere sent it.
+    // The caller must say so to the user.
+    static uint64_t CancelSignedSpendForReplay(WalletManager&,uint64_t session,
+        const Profile&,const RuntimeAccountReplay&,const orchard::Hash& operation_id,
+        const std::function<bool(const std::vector<uint8_t>& transaction)>& in_mempool);
+private:
+    static uint64_t CancelOperationForReplay(WalletManager&,uint64_t session,
+        const Profile&,const RuntimeAccountReplay&,const orchard::Hash& operation_id,OrchardProofJobs*,
+        const std::function<bool(const std::vector<uint8_t>&)>* signed_in_mempool);
+public:
 
     // Remove one Reserved (not yet signed) operation and release what it held:
     // its notes, or a shield's transparent inputs, live only in that entry.
