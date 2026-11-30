@@ -178,39 +178,39 @@ TEST(WalletShieldRpc, LowFeeRefusalRetainsExactReadyAcrossReopenAndRetry){
     EXPECT_EQ(f.Account(3).account.Operations().Entries().at(orchard::Hash{81}).transaction,entry.transaction);
     EXPECT_EQ(f.Snapshot(),ready);EXPECT_EQ(f.broadcasts,0u);EXPECT_EQ(f.f.ingress->mempool().size(),0u);
 }
-// Whether a signed operation's transaction may have left this node. The
-// attempt is recorded before the mempool gets it, the outcome after, so a
-// crash between the two reads as "may have left"; an admission is never
-// forgotten, and a refusal of something never admitted leaves nothing.
+// Whether a signed operation's transaction may have left this node. Unknown
+// never reads as safe: only an operation signed under this record, never
+// admitted, and with no attempt in flight is known not to have left.
 TEST(WalletShieldRpc, SubmissionRecordIsCrashSafeAndNeverForgetsAnAdmission){
     ShieldRpcFixture f;using Delivery=wallet::OrchardAccountDelivery;
-    const orchard::Hash a{7},b{8},c{9};
     const auto attempt=[&](const orchard::Hash& id){auto use=WalletService::AcquireWalletUse(f.wallet);
         Delivery::RecordSubmissionAttempt(use->Wallet(),f.Selected().session,id);};
     const auto outcome=[&](const orchard::Hash& id,bool left){auto use=WalletService::AcquireWalletUse(f.wallet);
         Delivery::RecordSubmissionOutcome(use->Wallet(),f.Selected().session,id,left);};
-    EXPECT_FALSE(f.MayHaveLeft(a));                       // never submitted
-    // Stopped after the attempt was recorded and before its outcome was: may have left.
-    attempt(a);EXPECT_TRUE(f.MayHaveLeft(a));EXPECT_FALSE(f.MayHaveLeft(b));
-    f.Reopen();ASSERT_TRUE(f.wallet->EnsureRuntimeWalletBindings());EXPECT_TRUE(f.MayHaveLeft(a));
-    // Refused, never admitted: nothing remains.
-    outcome(a,false);EXPECT_FALSE(f.MayHaveLeft(a));
-    attempt(a);attempt(a);outcome(a,false);EXPECT_TRUE(f.MayHaveLeft(a));   // one of the two is still in flight
-    outcome(a,false);EXPECT_FALSE(f.MayHaveLeft(a));
-    // Admitted once: a later refusal does not undo it.
-    attempt(b);outcome(b,true);EXPECT_TRUE(f.MayHaveLeft(b));
-    attempt(b);EXPECT_TRUE(f.MayHaveLeft(b));outcome(b,false);EXPECT_TRUE(f.MayHaveLeft(b));
-    f.Reopen();ASSERT_TRUE(f.wallet->EnsureRuntimeWalletBindings());EXPECT_TRUE(f.MayHaveLeft(b));EXPECT_FALSE(f.MayHaveLeft(a));
-    // Two calls for one operation at once: the refusal of one must not erase
-    // the mark of the other, which is then admitted.
-    attempt(c);attempt(c);outcome(c,false);EXPECT_TRUE(f.MayHaveLeft(c));   // the other is still in flight
-    outcome(c,true);EXPECT_TRUE(f.MayHaveLeft(c));
-    const orchard::Hash d{10},e{11};
-    attempt(d);attempt(d);outcome(d,false);outcome(d,false);EXPECT_FALSE(f.MayHaveLeft(d));   // both refused
-    // An admission is recorded even if its mark is gone, and a stray refusal changes nothing.
-    outcome(e,true);EXPECT_TRUE(f.MayHaveLeft(e));
-    outcome(orchard::Hash{12},false);EXPECT_FALSE(f.MayHaveLeft(orchard::Hash{12}));
+    // An operation this record knows nothing about (signed by an earlier
+    // binary) may have left, and stays so whatever happens to it later.
+    const orchard::Hash old{7};
+    EXPECT_TRUE(f.MayHaveLeft(old));
+    attempt(old);outcome(old,false);EXPECT_TRUE(f.MayHaveLeft(old));
+    outcome(orchard::Hash{12},false);EXPECT_TRUE(f.MayHaveLeft(orchard::Hash{12}));
     EXPECT_THROW(attempt(orchard::Hash{}),std::exception);
+    // A shield signed here and handed to nothing is known not to have left.
+    const auto request=f.Request(1000);
+    ASSERT_FALSE(f.QueueRpc(request).isMember("error"));f.Complete();f.SignWithoutFloor(1000);
+    const orchard::Hash id{81};
+    EXPECT_FALSE(f.MayHaveLeft(id));
+    // Stopped after the attempt was recorded and before its outcome was: may have left.
+    attempt(id);EXPECT_TRUE(f.MayHaveLeft(id));
+    f.Reopen();ASSERT_TRUE(f.wallet->EnsureRuntimeWalletBindings());EXPECT_TRUE(f.MayHaveLeft(id));
+    // Refused, never admitted, nothing else in flight: known not to have left again.
+    outcome(id,false);EXPECT_FALSE(f.MayHaveLeft(id));
+    // Two calls at once: the refusal of one does not clear the other.
+    attempt(id);attempt(id);outcome(id,false);EXPECT_TRUE(f.MayHaveLeft(id));
+    outcome(id,false);EXPECT_FALSE(f.MayHaveLeft(id));
+    // ... and when the other is admitted, that is kept for good.
+    attempt(id);attempt(id);outcome(id,false);outcome(id,true);EXPECT_TRUE(f.MayHaveLeft(id));
+    attempt(id);outcome(id,false);EXPECT_TRUE(f.MayHaveLeft(id));
+    f.Reopen();ASSERT_TRUE(f.wallet->EnsureRuntimeWalletBindings());EXPECT_TRUE(f.MayHaveLeft(id));
 }
 TEST(WalletShieldRpc, SharedReservationsManualLocksAndInsufficientFundsDoNotIssueChange){
     for(int mode:{0,1,2,3}){

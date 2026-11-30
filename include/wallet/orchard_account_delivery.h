@@ -216,14 +216,16 @@ public:
     // in its own table, outside every sealed Orchard snapshot, so a binary
     // that predates it opens the wallet unchanged and ignores it.
     //
-    // The order is crash-safe: RecordSubmissionAttempt is committed BEFORE
-    // the transaction is handed to the mempool (which relays at once), and
-    // RecordSubmissionOutcome after. A crash in between leaves the attempt
-    // mark, which reads as "may have left". A refusal removes the mark of an
-    // operation that has never been admitted; an admission is never undone.
-    // Needs neither the seed nor an unlocked wallet. An operation with no
-    // record was never submitted by a binary that keeps this record, which
-    // says nothing about what an earlier binary did with it.
+    // A row is written in the transaction that makes an operation signed:
+    // signed here, handed to nothing. RecordSubmissionAttempt is committed
+    // BEFORE the transaction is handed to the mempool (which relays at once),
+    // and RecordSubmissionOutcome after. A crash in between leaves an attempt
+    // counted, which reads as "may have left". An admission is never undone.
+    // Attempts in flight are counted, so overlapping calls cannot clear each
+    // other. Needs neither the seed nor an unlocked wallet.
+    //
+    // Unknown never reads as safe: an operation with no row (signed by an
+    // earlier binary) may have left, and its first attempt records it as sent.
     static void RecordSubmissionAttempt(WalletManager&,uint64_t session,const orchard::Hash& operation);
     static void RecordSubmissionOutcome(WalletManager&,uint64_t session,const orchard::Hash& operation,bool may_have_left);
     [[nodiscard]] static bool SubmissionMayHaveLeft(WalletManager&,uint64_t session,const orchard::Hash& operation);
