@@ -397,10 +397,7 @@ mod tests {
     }
     #[test]
     fn viewing_key_text_round_trips_and_is_not_an_address() {
-        let fvk = WalletKeys::derive(&[9; 32], 2)
-            .unwrap()
-            .viewing()
-            .unwrap();
+        let fvk = WalletKeys::derive(&[9; 32], 2).unwrap().viewing().unwrap();
         let raw = fvk.to_bytes();
         for (network, prefix) in [(0u8, "dinview1"), (1, "tdinview1"), (2, "rdinview1")] {
             let text = encode_viewing_key(&raw, network).unwrap();
@@ -454,14 +451,24 @@ mod tests {
         let mut back = [0x33u8; 96];
         assert_eq!(
             unsafe {
-                dinero_orchard_viewing_key_decode_v1(text.as_ptr(), text.len(), 1, back.as_mut_ptr())
+                dinero_orchard_viewing_key_decode_v1(
+                    text.as_ptr(),
+                    text.len(),
+                    1,
+                    back.as_mut_ptr(),
+                )
             },
             Status::Format as i32
         );
         assert_eq!(back, [0x33u8; 96]);
         assert_eq!(
             unsafe {
-                dinero_orchard_viewing_key_decode_v1(text.as_ptr(), text.len(), 0, back.as_mut_ptr())
+                dinero_orchard_viewing_key_decode_v1(
+                    text.as_ptr(),
+                    text.len(),
+                    0,
+                    back.as_mut_ptr(),
+                )
             },
             0
         );
