@@ -25735,7 +25735,15 @@ std::optional<BlockAcceptResult> ChainstateService::TryAcceptOrchardBlockFromRPC
             if (!extends_selected || parent_preparation_pending)
                 return BlockAcceptResult{BlockRejectCode::STORED_NOT_VALIDATED,
                     "Orchard branch body retained pending canonical validation", hash, height, false, false};
-            return reject(BlockRejectCode::CONNECT_FAILED, "Orchard block retained for canonical retry", hash, height);
+            // It extends the selected tip, nothing found it invalid, and it
+            // was not connected: another block at this height is preferred
+            // (equal work, lower hash) or is still being prepared. The body
+            // is stored and stays a candidate. That is "kept", the same as
+            // above, and not a failed connection: a refusal here told miners
+            // their valid block was rejected and counted an honest peer's
+            // block as failed.
+            return BlockAcceptResult{BlockRejectCode::STORED_NOT_VALIDATED,
+                "Orchard block retained: another block at this height is preferred or still being prepared", hash, height, false, false};
         }
         return BlockAcceptResult{BlockRejectCode::OK, "Orchard block connected", hash, height, true, false};
     } catch (const OrchardHeaderError& e) {

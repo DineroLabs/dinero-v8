@@ -656,6 +656,66 @@ TEST(WalletV3NativeOrchardSpend, CancelReservedReleasesQueuedSpendAndRefusesSign
     f.context.tx_ingress=nullptr;
 }
 
+// Issue #1030. A miner submits a valid block on the tip while the node
+// prefers another block at that height (lower hash, equal work) that it has
+// not connected. The block is kept, not refused: the node must say so, and
+// must not tell the miner "block-rejected", which reads as invalid work.
+// When the submitted block is the preferred one, it is connected.
+TEST(WalletV3NativeOrchardSpend, AMinedBlockThatLosesToAKeptSiblingIsReportedAsKeptNotRejected) {
+    for(const bool submitted_wins:{false,true}) {
+        OrchardCreationFixture f;
+        NativeV3IndexScope v3(f,submitted_wins?"v3-mined-sibling-wins-index":"v3-mined-sibling-kept-index");
+        din::Json request;request["address"]=OrchardMiningPayout;
+        {   // The sibling: of the first valid hashes, take the middle one, so
+            // that later blocks can fall on either side of it.
+            const auto first=::rpc_mining_getjob(f.execution,request);
+            ASSERT_TRUE(first.isMember("job_id"))<<first.toStyledString();
+            auto h=OrchardRpcMiningFixture::Header(first);const auto bound=uint256::FromHexUnsafe(first["target"].asString());
+            std::vector<std::pair<uint256,uint32_t>> valid;
+            for(uint32_t nonce=0;nonce<400000&&valid.size()<65;++nonce){h.nonce=nonce;const auto x=h.GetHash();if(!(bound<x))valid.emplace_back(x,nonce);}
+            ASSERT_EQ(valid.size(),65u);std::sort(valid.begin(),valid.end());
+            din::Json solution;solution["job_id"]=first["job_id"];solution["nonce"]=valid[32].second;
+            ASSERT_TRUE(::rpc_mining_submit(f.execution,solution).isNull());
+            ASSERT_EQ(f.f.service->GetActiveTip()->hash,valid[32].first);
+        }
+        const auto sibling=f.f.service->GetActiveTip()->hash;const auto height=uint32_t(f.f.service->GetActiveTip()->height);
+        // The sibling stays known to the node, but is no longer the tip.
+        ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,f.f.service->GetActiveTip()));
+        const auto parent=f.f.service->GetActiveTip()->hash;
+        ASSERT_EQ(uint32_t(f.f.service->GetActiveTip()->height)+1,height);
+        const auto job=::rpc_mining_getjob(f.execution,request);
+        ASSERT_TRUE(job.isMember("job_id"))<<job.toStyledString();
+        auto header=OrchardRpcMiningFixture::Header(job);
+        // Equal work: the lower hash is preferred. Choose which side the new block falls on.
+        const auto target=uint256::FromHexUnsafe(job["target"].asString());
+        din::Json answer;bool tried=false;uint256 hash;size_t enough_work=0;
+        for(uint32_t nonce=0;nonce<400000&&!tried;++nonce) {
+            header.nonce=nonce;hash=header.GetHash();
+            if(target<hash)continue;                               // not enough work
+            ++enough_work;
+            if((hash<sibling)!=submitted_wins)continue;            // on the other side of the tie
+            din::Json solution;solution["job_id"]=job["job_id"];solution["nonce"]=nonce;
+            answer=::rpc_mining_submit(f.execution,solution);tried=true;
+        }
+        ASSERT_TRUE(tried)<<"no nonce on the wanted side of the tie; with enough work: "<<enough_work
+            <<" sibling "<<sibling.GetHex()<<" target "<<target.GetHex();
+        if(submitted_wins) {
+            EXPECT_TRUE(answer.isNull())<<answer.toStyledString();
+            EXPECT_EQ(f.f.service->GetActiveTip()->hash,hash);
+            continue;
+        }
+        ASSERT_TRUE(answer.isObject())<<"a block that lost to its sibling was reported as connected";
+        EXPECT_EQ(answer["code"].asString(),"block-retained")<<answer.toStyledString();
+        EXPECT_NE(answer["code"].asString(),"block-rejected");
+        EXPECT_NE(answer["error"].asString().find("kept"),std::string::npos)<<answer.toStyledString();
+        // Kept means kept: its body is stored, and the tip did not move to it.
+        const auto stored=f.f.service->getRuntimeBlockByHash(hash);
+        EXPECT_TRUE(stored.ok());
+        EXPECT_NE(f.f.service->GetActiveTip()->hash,hash);
+        EXPECT_TRUE(f.f.service->GetActiveTip()->hash==parent||f.f.service->GetActiveTip()->hash==sibling);
+    }
+}
+
 // The owner's stuck row is a queued shield. A shield's transparent inputs and
 // change are held only by its entry: while it is queued no other shield can
 // use the coin; once cancelled, a new shield takes the same coin and confirms.

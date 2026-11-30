@@ -1236,6 +1236,9 @@ din::Json rpc_mining_getjob(const ExecutionContext& ctx, const din::Json& params
 //   high-hash                        — hash does not meet target
 //   coinbase-modified-after-template — utreexo root integrity check failed
 //   block-rejected                   — consensus validation failed
+//   block-retained                   — valid so far and kept, but not the tip:
+//                                      another block at this height is preferred
+//                                      or still being prepared
 //
 din::Json rpc_mining_submit(const ExecutionContext& ctx, const din::Json& params) {
     din::Json result;
@@ -1416,6 +1419,16 @@ din::Json rpc_mining_submit(const ExecutionContext& ctx, const din::Json& params
 
     auto accept_result = ::dinero::BlockAcceptor::AcceptBlockFromRPC(block_hex, "mining_submit");
 
+    if (accept_result.retained()) {
+        // Not a refusal of the work. The node kept the block; it did not
+        // become the tip. Say so, so that a miner or pool does not record
+        // valid work as invalid.
+        result["code"] = "block-retained";
+        result["error"] = "The block was kept but is not the tip: another block at this height is preferred or is "
+                          "still being prepared. It is connected if that changes. Ask for a new job.";
+        ::dinero::g_logger.warning("[mining.submit] KEPT, NOT TIP: " + accept_result.reason);
+        return result;
+    }
     if (accept_result.rejected() || (job->orchard && (!accept_result.connected ||
         accept_result.block_hash != hash || accept_result.height != job->height))) {
         result["code"] = "block-rejected";
