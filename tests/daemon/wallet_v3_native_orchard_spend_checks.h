@@ -724,6 +724,10 @@ TEST(WalletV3NativeOrchardSpend, CancelReservedShieldReleasesItsTransparentCoin)
     ASSERT_EQ(listed().size(),1u);
     EXPECT_EQ(listed()[0]["durable_state"].asString(),"reserved");
     EXPECT_EQ(listed()[0]["completion_method"].asString(),"wallet.orchard.finishshield");
+    // A plan saved today is the current construction, never the original one.
+    ASSERT_TRUE(listed()[0].isMember("saved_plan_version")) << listed()[0].toStyledString();
+    EXPECT_EQ(listed()[0]["saved_plan_version"].asUInt(),2u);
+    EXPECT_EQ(rpc_context_wallet_orchard_listoperations(ctx,OrchardOperationListRequest())["unsigned_version_1_plans"].asUInt64(),0u);
     // The queued shield holds the only coin.
     const auto [blocked_request,blocked]=shield(0xd2);(void)blocked_request;
     EXPECT_TRUE(blocked.isMember("error")) << "a second shield used the held coin: " << blocked.toStyledString();

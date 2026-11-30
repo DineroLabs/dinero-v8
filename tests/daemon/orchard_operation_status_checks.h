@@ -128,6 +128,25 @@ TEST(OrchardOperationStatus, AccountListUsesWholeCatalogAndReopensWithoutMutatio
     auto wrong=f.RequestContext();wrong.walletName="another-wallet";const auto mismatch=rpc_context_wallet_orchard_listaccounts(wrong,params);
     EXPECT_TRUE(mismatch.isMember("error"));EXPECT_FALSE(mismatch.isMember("accounts"));EXPECT_EQ(f.Snapshot(),before);
 }
+// The saved plan of an operation says which construction it replays. Version
+// 1 can be rebuilt only by the locally patched Orchard library, so a wallet
+// must be able to say whether it still holds one.
+TEST(OrchardOperationStatus, SavedPlanVersionIsReadFromThePlanItself) {
+    using Queue=wallet::OrchardOperationQueue;
+    const auto with=[](const std::string& text){
+        Queue::Entry entry;
+        entry.recovery=std::make_shared<const orchard::WalletStateBytes>(
+            std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(text.data()),text.size()));
+        return Queue::SavedPlanVersion(entry);
+    };
+    EXPECT_EQ(Queue::SavedPlanVersion(Queue::Entry{}),std::nullopt);
+    EXPECT_EQ(with("DNOPLN01 the rest of a plan"),std::optional<unsigned>(1));
+    EXPECT_EQ(with("DNOPLN02 the rest of a plan"),std::optional<unsigned>(2));
+    EXPECT_EQ(with("DNOPLN01"),std::optional<unsigned>(1));
+    EXPECT_EQ(with("DNOPLN03 a later plan"),std::optional<unsigned>(0));
+    EXPECT_EQ(with("DNOPLN0"),std::optional<unsigned>(0));
+    EXPECT_EQ(with("XNOPLN01 not a plan"),std::optional<unsigned>(0));
+}
 TEST(OrchardOperationStatus, ReservedSignedAndReopenPreserveDurableBytes) {
     OrchardOperationStatusFixture f;const auto empty_bytes=f.Snapshot();const auto empty=f.List();
     ASSERT_FALSE(empty.isMember("error"))<<empty["error"].asString();ASSERT_TRUE(empty["operations"].isArray());EXPECT_TRUE(empty["operations"].empty());EXPECT_EQ(f.Snapshot(),empty_bytes);
@@ -136,6 +155,7 @@ TEST(OrchardOperationStatus, ReservedSignedAndReopenPreserveDurableBytes) {
     EXPECT_EQ(reserved["operations"][0]["operation_id"].asString(),std::string("01")+std::string(62,'0'));
     EXPECT_EQ(reserved["operations"][0]["durable_state"].asString(),"reserved");EXPECT_EQ(reserved["account_revision"].asUInt64(),request.revision);
     EXPECT_FALSE(reserved["operations"][0].isMember("completion_method"));
+    EXPECT_EQ(reserved["unsigned_version_1_plans"].asUInt64(),0u);EXPECT_TRUE(reserved.isMember("unsigned_version_1_plans"));
     EXPECT_EQ(reserved["operations"][0].size(),3u);EXPECT_TRUE(reserved["operations"][0]["chain_observation"].isNull());EXPECT_FALSE(reserved["operations"][0].isMember("txid"));EXPECT_EQ(f.Snapshot(),reserved_bytes);
     const auto authorization=f.Prove(request);const auto ready=f.Ready(1,request.revision,authorization);const auto signed_bytes=f.Snapshot();
     const auto signed_state=f.List();ASSERT_FALSE(signed_state.isMember("error"));EXPECT_EQ(signed_state["operations"][0]["durable_state"].asString(),"signed");

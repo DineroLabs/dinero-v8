@@ -282,6 +282,13 @@ OrchardOperationQueue OrchardOperationQueue::ReserveRequest(
   next.entries_.at(id).request_commitment = request;
   return next;
 }
+std::optional<unsigned> OrchardOperationQueue::SavedPlanVersion(const Entry &entry) noexcept {
+  if (!entry.recovery) return std::nullopt;
+  static constexpr std::array<uint8_t, 7> plan{'D', 'N', 'O', 'P', 'L', 'N', '0'};
+  const auto bytes = entry.recovery->Bytes();
+  if (bytes.size() < 8 || !std::equal(plan.begin(), plan.end(), bytes.begin())) return 0u;
+  return bytes[7] == '1' ? 1u : bytes[7] == '2' ? 2u : 0u;
+}
 OrchardOperationQueue OrchardOperationQueue::ReserveSpendRequest(
     const Hash &id, const WalletProvingIntent &intent, const Hash &request,
     const SpendRequest &details, std::shared_ptr<const WalletStateBytes> recovery) const {
