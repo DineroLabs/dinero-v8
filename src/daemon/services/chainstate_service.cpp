@@ -10170,19 +10170,48 @@ void ChainstateService::PersistStoredBodyPosition(const uint256& hash, const Fil
     // the newly repaired body unreadable after we clear it.
     auto activation_lock = AcquireBlockIngressActivationLock();
     if (!chain_db_) return;
+    // A stored body that the reader for its kind can read back. The historical
+    // decoder cannot read a block that holds an Orchard transaction; at an
+    // activated height such a body is read through the typed reader.
+    const auto typed_body_readable = [&]() -> bool {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+        if (!block_storage_) return false;
+        const auto metadata = chain_db_->getHeaderMetadata(hash);
+        if (!metadata.ok() || !consensus::OrchardActiveForHeight(Params(), metadata->height) ||
+            !(metadata->status_flags & BLOCK_HAVE_DATA) || metadata->data_size == 0) return false;
+        try {
+            const auto typed = ReadRuntimeBlockUnderLock(*chain_db_, block_storage_.get(), hash, metadata->height);
+            return typed.ok() && typed->IsOrchardProfile();
+        } catch (const std::exception&) {
+            return false;
+        }
+#else
+        return false;
+#endif
+    };
     const auto release_readable_quarantine = [&]() {
         // Deep fork-heal testing exposed bodies downloaded below the active tip
         // that never reach the ordinary scheduler drain. Metadata publication
         // must repair their readability marker too, but only after a strict
         // read verifies the stored bytes/hash. This grants no consensus validity.
+        // Either reader: with the historical one alone, a block that holds an
+        // Orchard transaction could never leave the quarantine.
         if (unreadable_blocks_.contains(hash) &&
-            ReadStoredBlock(hash).status() == Status::Ok) {
+            (ReadStoredBlock(hash).status() == Status::Ok || typed_body_readable())) {
             unreadable_blocks_.clear(hash);
         }
     };
     if (pos.offset > std::numeric_limits<uint32_t>::max()) {
         if (logger_) logger_->warning("[#309] PersistStoredBodyPosition: data offset exceeds uint32 for " +
                                       hash.GetHex().substr(0, 16));
+        return;
+    }
+    // A block that holds an Orchard transaction and already has a readable
+    // body keeps it. The archival helper below judges "already readable" with
+    // the historical decoder, so for such a block it rewrote the stored
+    // position to every newly delivered copy and reported the good one stale.
+    if (typed_body_readable()) {
+        release_readable_quarantine();
         return;
     }
     const auto persist_result = storage::PersistVerifiedArchivalBodyPosition(
