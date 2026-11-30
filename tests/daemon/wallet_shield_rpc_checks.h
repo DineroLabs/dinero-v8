@@ -216,7 +216,7 @@ TEST(WalletShieldRpc, SubmissionRecordIsCrashSafeAndNeverForgetsAnAdmission){
 // history row and its transparent coins are not handled there.
 TEST(WalletShieldRpc, ASignedShieldIsNotCancelledAsASignedPayment){
     ShieldRpcFixture f;const auto request=f.Request(1000);
-    ASSERT_FALSE(f.QueueRpc(request).isMember("error"));f.Complete();f.SignWithoutFloor(1000);
+    ASSERT_FALSE(f.QueueRpcWithoutFloor(request).isMember("error"));f.Complete();f.SignWithoutFloor(1000);
     ASSERT_FALSE(f.MayHaveLeft());const auto before=f.Snapshot();
     din::Json cancel;cancel["account"]=request["account"];cancel["operation_id"]=request["request_id"];cancel["may_still_confirm"]=true;
     const auto refused=rpc_context_wallet_orchard_cancelsigned(f.execution,cancel);
