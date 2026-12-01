@@ -259,9 +259,15 @@ anchor 220 (32), tree size 252 (8), pool balance 260 (8), nullifier count
 for the height, and reads fields only after `SHA-256(preimage) == root`
 and the coinbase DNRS equals `root`.
 
-Server cost today: each call walks the stored Orchard undo chain from the
-tip to activation and hashes the nullifier set once per state point. Fine at
-today's volume; the per-block preimage index (5.1) replaces it when needed.
+Server cost: per-block Orchard states are cached in memory under the chain
+lock and refreshed incrementally (one undo record per new block; a reorg
+replaces the entries above the fork). Measured 2026-12-01 on a clone of a
+mainnet chain database at tip 175386 (25,387 Orchard heights): the first
+request after start walks the whole history in 49 ms; a repeat at the same
+tip takes 0.005 ms; the nullifier-set scan (2 nullifiers) 0.06 ms; the cache
+holds about 4 MB. Each state point still hashes the full nullifier set,
+which grows with Orchard use; the per-block preimage index (5.1) replaces
+that when needed.
 
 ## 6. Phase 2 (only when needed)
 
