@@ -112,6 +112,19 @@ jbyteArray ReturnFrontier(JNIEnv* env, const DineroOrchardFrontier& frontier) {
               bytes.begin() + 44);
     return ReturnBytes(env, bytes);
 }
+
+jbyteArray ReturnWitness(JNIEnv* env, const DineroOrchardWitness* witness) {
+    DineroOrchardStoredWitness stored{};
+    const auto status = dinero_orchard_witness_encode_v1(witness, &stored);
+    if (status != DINERO_ORCHARD_OK || stored.length == 0 ||
+        stored.length > DINERO_ORCHARD_V1_MAX_WITNESS_BYTES) {
+        OPENSSL_cleanse(&stored, sizeof(stored));
+        return nullptr;
+    }
+    jbyteArray result = ReturnBytes(env, stored.bytes, stored.length);
+    OPENSSL_cleanse(&stored, sizeof(stored));
+    return result;
+}
 #endif
 
 } // namespace
@@ -339,6 +352,136 @@ Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeOrchardReceiveNote(
 #else
     (void)env; (void)bundle; (void)viewing_key; (void)scope; (void)action_index;
     return nullptr;
+#endif
+}
+
+// The wallet scanner creates a path from an authenticated public frontier and
+// action list. The Java side checks each output against the verified statepoint.
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeOrchardWitnessCreate(
+    JNIEnv* env, jobject, jbyteArray parent, jbyteArray commitments, jint action_index) {
+#if DINERO_NODECORE_ORCHARD_RUNTIME
+    if (parent == nullptr || commitments == nullptr || action_index < 0) return nullptr;
+    const jsize parent_size = env->GetArrayLength(parent);
+    const jsize leaves_size = env->GetArrayLength(commitments);
+    if (parent_size < 16 || parent_size > DINERO_ORCHARD_V1_MAX_FRONTIER_BYTES ||
+        leaves_size <= 0 || leaves_size > DINERO_ORCHARD_V1_MAX_ACTIONS * 32 ||
+        leaves_size % 32 != 0 || action_index >= leaves_size / 32) return nullptr;
+    std::vector<uint8_t> parent_bytes(static_cast<size_t>(parent_size));
+    std::vector<uint8_t> leaves(static_cast<size_t>(leaves_size));
+    env->GetByteArrayRegion(parent, 0, parent_size,
+                            reinterpret_cast<jbyte*>(parent_bytes.data()));
+    env->GetByteArrayRegion(commitments, 0, leaves_size,
+                            reinterpret_cast<jbyte*>(leaves.data()));
+    if (env->ExceptionCheck()) return nullptr;
+    DineroOrchardWitness* raw = nullptr;
+    if (dinero_orchard_witness_create_v1(parent_bytes.data(), parent_bytes.size(),
+            leaves.data(), leaves.size() / 32, static_cast<size_t>(action_index), &raw) !=
+            DINERO_ORCHARD_OK || raw == nullptr) {
+        if (raw != nullptr) (void)dinero_orchard_witness_free_v1(raw);
+        return nullptr;
+    }
+    std::unique_ptr<DineroOrchardWitness, decltype(&dinero_orchard_witness_free_v1)> witness(
+        raw, dinero_orchard_witness_free_v1);
+    return ReturnWitness(env, witness.get());
+#else
+    (void)env; (void)parent; (void)commitments; (void)action_index;
+    return nullptr;
+#endif
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeOrchardWitnessAdvance(
+    JNIEnv* env, jobject, jbyteArray encoded, jbyteArray commitment,
+    jbyteArray parent_root, jlong parent_leaf_count,
+    jbyteArray commitments, jbyteArray next_root) {
+#if DINERO_NODECORE_ORCHARD_RUNTIME
+    if (encoded == nullptr || commitment == nullptr || parent_root == nullptr ||
+        commitments == nullptr || next_root == nullptr || parent_leaf_count < 0 ||
+        static_cast<uint64_t>(parent_leaf_count) > (uint64_t{1} << 32)) return nullptr;
+    const jsize encoded_size = env->GetArrayLength(encoded);
+    const jsize leaves_size = env->GetArrayLength(commitments);
+    if (encoded_size <= 0 || encoded_size > DINERO_ORCHARD_V1_MAX_WITNESS_BYTES ||
+        env->GetArrayLength(commitment) != 32 || env->GetArrayLength(parent_root) != 32 ||
+        env->GetArrayLength(next_root) != 32 || leaves_size < 0 ||
+        leaves_size > DINERO_ORCHARD_V1_MAX_ACTIONS * 32 || leaves_size % 32 != 0)
+        return nullptr;
+    std::vector<uint8_t> bytes(static_cast<size_t>(encoded_size));
+    std::vector<uint8_t> leaves(static_cast<size_t>(leaves_size));
+    std::array<uint8_t, 32> cmx{}, parent_hash{}, next_hash{};
+    env->GetByteArrayRegion(encoded, 0, encoded_size, reinterpret_cast<jbyte*>(bytes.data()));
+    env->GetByteArrayRegion(commitment, 0, 32, reinterpret_cast<jbyte*>(cmx.data()));
+    env->GetByteArrayRegion(parent_root, 0, 32,
+                            reinterpret_cast<jbyte*>(parent_hash.data()));
+    env->GetByteArrayRegion(next_root, 0, 32,
+                            reinterpret_cast<jbyte*>(next_hash.data()));
+    if (leaves_size != 0) env->GetByteArrayRegion(commitments, 0, leaves_size,
+                                                  reinterpret_cast<jbyte*>(leaves.data()));
+    if (env->ExceptionCheck()) return nullptr;
+    DineroOrchardWitness* old_raw = nullptr;
+    if (dinero_orchard_witness_decode_v1(bytes.data(), bytes.size(), cmx.data(),
+            parent_hash.data(), static_cast<uint64_t>(parent_leaf_count), &old_raw) !=
+            DINERO_ORCHARD_OK || old_raw == nullptr) {
+        if (old_raw != nullptr) (void)dinero_orchard_witness_free_v1(old_raw);
+        return nullptr;
+    }
+    std::unique_ptr<DineroOrchardWitness, decltype(&dinero_orchard_witness_free_v1)> old(
+        old_raw, dinero_orchard_witness_free_v1);
+    DineroOrchardWitness* next_raw = nullptr;
+    if (dinero_orchard_witness_append_v1(old.get(),
+            leaves.empty() ? nullptr : leaves.data(), leaves.size() / 32,
+            parent_hash.data(), next_hash.data(), &next_raw) != DINERO_ORCHARD_OK ||
+        next_raw == nullptr) {
+        if (next_raw != nullptr) (void)dinero_orchard_witness_free_v1(next_raw);
+        return nullptr;
+    }
+    std::unique_ptr<DineroOrchardWitness, decltype(&dinero_orchard_witness_free_v1)> next(
+        next_raw, dinero_orchard_witness_free_v1);
+    return ReturnWitness(env, next.get());
+#else
+    (void)env; (void)encoded; (void)commitment; (void)parent_root;
+    (void)parent_leaf_count; (void)commitments; (void)next_root;
+    return nullptr;
+#endif
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeOrchardWitnessCheck(
+    JNIEnv* env, jobject, jbyteArray encoded, jbyteArray commitment,
+    jbyteArray root, jlong leaf_count, jlong position) {
+#if DINERO_NODECORE_ORCHARD_RUNTIME
+    if (encoded == nullptr || commitment == nullptr || root == nullptr ||
+        leaf_count < 0 || static_cast<uint64_t>(leaf_count) > (uint64_t{1} << 32) ||
+        position < 0 || position > UINT32_MAX) return JNI_FALSE;
+    const jsize encoded_size = env->GetArrayLength(encoded);
+    if (encoded_size <= 0 || encoded_size > DINERO_ORCHARD_V1_MAX_WITNESS_BYTES ||
+        env->GetArrayLength(commitment) != 32 || env->GetArrayLength(root) != 32)
+        return JNI_FALSE;
+    std::vector<uint8_t> bytes(static_cast<size_t>(encoded_size));
+    std::array<uint8_t, 32> cmx{}, root_hash{};
+    env->GetByteArrayRegion(encoded, 0, encoded_size, reinterpret_cast<jbyte*>(bytes.data()));
+    env->GetByteArrayRegion(commitment, 0, 32, reinterpret_cast<jbyte*>(cmx.data()));
+    env->GetByteArrayRegion(root, 0, 32, reinterpret_cast<jbyte*>(root_hash.data()));
+    if (env->ExceptionCheck()) return JNI_FALSE;
+    DineroOrchardWitness* raw = nullptr;
+    if (dinero_orchard_witness_decode_v1(bytes.data(), bytes.size(), cmx.data(),
+            root_hash.data(), static_cast<uint64_t>(leaf_count), &raw) != DINERO_ORCHARD_OK ||
+        raw == nullptr) {
+        if (raw != nullptr) (void)dinero_orchard_witness_free_v1(raw);
+        return JNI_FALSE;
+    }
+    std::unique_ptr<DineroOrchardWitness, decltype(&dinero_orchard_witness_free_v1)> witness(
+        raw, dinero_orchard_witness_free_v1);
+    DineroOrchardWitnessFacts facts{};
+    const auto status = dinero_orchard_witness_facts_v1(witness.get(), &facts);
+    return status == DINERO_ORCHARD_OK && facts.leaf_count == static_cast<uint64_t>(leaf_count) &&
+        facts.position == static_cast<uint32_t>(position) &&
+        CRYPTO_memcmp(facts.root, root_hash.data(), 32) == 0 &&
+        CRYPTO_memcmp(facts.commitment, cmx.data(), 32) == 0 ? JNI_TRUE : JNI_FALSE;
+#else
+    (void)env; (void)encoded; (void)commitment; (void)root;
+    (void)leaf_count; (void)position;
+    return JNI_FALSE;
 #endif
 }
 
