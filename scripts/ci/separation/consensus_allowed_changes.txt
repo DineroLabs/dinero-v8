@@ -86,3 +86,10 @@
 # relay/mining policy CheckOrchardAnchorPolicy, which no block path calls.
 6 sha256 include/consensus/orchard_state_transition.h c323ccb020a32c461fa785d0a6b1bdb106b5efd3f815aa2deaeebe76cd8fba2e
 6 sha256 src/consensus/orchard_state_transition.cpp 0a0df2f0507eb424d737756abdca086ffab3f4c99d7e073fb8d75ce6c314b157
+
+# v8.2.8 contingency (PR #1039): if Light v2 qualification extends the release
+# window, move only the mainnet anchor-rule boundary from 180000 to 220000.
+# These are exact reviewed bytes; the earlier 180000 versions remain allowed
+# for release-branch builds that do not take the contingency.
+6 sha256 include/consensus/orchard_state_transition.h 5163dee876f43eebc17b9d0eb4513305a809514fd60e5f68e5a9c9e8a0ce3ea8
+6 sha256 src/consensus/orchard_state_transition.cpp 0f1ecc4f2667f16f42df95fa4f4d3d4550fd1f15945b49ff6187095a2b95ae4e
