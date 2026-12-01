@@ -130,6 +130,27 @@ inline QJsonObject EstimateParams(const Request& r) {
 // sent for such a request; the node removes it and releases what it set
 // aside. A signed request is refused by the node (operation_signed).
 inline const QString kCancelReserved = QStringLiteral("wallet.orchard.cancelreserved");
+// The account's full viewing key as text, for an auditor. The request must
+// say that it shows every private payment; the page asks the user first.
+inline const QString kExportViewingKey = QStringLiteral("wallet.orchard.exportviewingkey");
+inline QJsonObject ViewingKeyParams(quint64 account) {
+    return QJsonObject{{"account", QJsonValue(qint64(account))}, {"reveals_all_payments", true}};
+}
+// The key, only from a reply for THIS account that says it cannot spend and
+// carries a key of this network's viewing-key form (never an address).
+inline std::optional<QString> ParseViewingKey(const QJsonValue& v, quint64 account, const QString& chain) {
+    if (!v.isObject()) return {};
+    const auto o = v.toObject();
+    if (o.contains("error")) return {};
+    if (!o.value("account").isDouble() || o.value("account").toDouble() != double(account)) return {};
+    if (!o.value("can_spend").isBool() || o.value("can_spend").toBool()) return {};
+    const auto key = o.value("viewing_key").toString();
+    const QString c = chain.toLower();
+    const QString prefix = (c == "main" || c == "mainnet") ? "dinview1" : (c == "test" || c == "testnet") ? "tdinview1" : "rdinview1";
+    if (!key.startsWith(prefix) || key.size() > 192 || key.size() < prefix.size() + 100) return {};
+    for (const QChar ch : key) if (!((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9'))) return {};
+    return key;
+}
 inline QJsonObject CancelParams(quint64 account, const QString& operationId) {
     return QJsonObject{{"account", QJsonValue(qint64(account))}, {"operation_id", operationId}};
 }
@@ -380,10 +401,22 @@ struct Operation {
     QString outcome;  // empty means no recorded observation at this checkpoint
     quint64 height = 0;
     QString completionMethod; // absent for old intents; never infer it
+    // Only what the node said. Absent (an older node) is not "false".
+    std::optional<bool> mayHaveLeft;
 };
 // Reserved, not signed, and nothing observed on chain for it.
 inline bool Cancellable(const Operation& op) {
     return op.durableState == "reserved" && op.outcome.isEmpty() && op.txid.isEmpty() && op.operationId.size() == 64;
+}
+// A signed payment (never a shield) that the node says it never handed to
+// the network, with nothing observed on chain for it.
+inline bool CancellableSigned(const Operation& op) {
+    return op.durableState == "signed" && op.outcome.isEmpty() && op.operationId.size() == 64 &&
+        op.completionMethod == QStringLiteral("wallet.orchard.finishspend") && op.mayHaveLeft.has_value() && !*op.mayHaveLeft;
+}
+inline const QString kCancelSigned = QStringLiteral("wallet.orchard.cancelsigned");
+inline QJsonObject CancelSignedParams(quint64 account, const QString& operationId) {
+    return QJsonObject{{"account", QJsonValue(qint64(account))}, {"operation_id", operationId}, {"may_still_confirm", true}};
 }
 struct OperationsReply {
     quint64 accountRevision = 0, accountSequence = 0, sourceSequence = 0;
@@ -420,6 +453,10 @@ inline std::optional<OperationsReply> ParseOperations(const QJsonValue& v) {
             if(!op.value("completion_method").isString())return {};
             x.completionMethod=op.value("completion_method").toString();
             if(x.completionMethod!=kFinishShield && x.completionMethod!=kFinishSpend)return {};
+        }
+        if(op.contains("may_have_left")) {
+            if(phase!="signed" || !op.value("may_have_left").isBool())return {};
+            x.mayHaveLeft=op.value("may_have_left").toBool();
         }
         seen.insert(x.operationId);
         const auto obs=op.value("chain_observation");

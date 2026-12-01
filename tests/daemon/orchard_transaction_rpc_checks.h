@@ -3,6 +3,10 @@
 #include <iterator>
 din::Json rpc_context_gettransaction(const ExecutionContext& ctx, const din::Json& params);  // methods_blockchain_context.cpp
 din::Json rpc_context_getblockfilters(const ExecutionContext& ctx, const din::Json& params);
+void AddWalletTransactionChainDetail(const ExecutionContext& ctx, const std::string& txid, din::Json& result);  // methods_wallet_context.cpp
+bool DpiChainAnchor(const dinero::ChainstateService& chainstate, din::Json& anchor);  // dpi_rpc_handlers.cpp
+bool WalletGetPrevoutInfo(dinero::ChainstateService* chainstate, dinero::ChainDB* chain_db, dinero::BlockStorage* block_storage,
+    uint32_t current_height, const uint256& prev_txid, uint32_t vout, int64_t& out_value, std::vector<uint8_t>& out_script);
 namespace dinero {
 class ChainDBTransactionReadTestPeer {
 public:
@@ -199,6 +203,59 @@ TEST(OrchardTransactionRpc, ExplorerLookupFindsEveryTransactionOfABlockWithAnOrc
     const auto absent=ExplorerTransactionRpc(f.context,std::string(63,'0')+"7");
     EXPECT_EQ(absent["error"].asString(),"Transaction not found in blockchain");EXPECT_EQ(absent["status"].asString(),"not_found");
 }
+// wallet.gettransaction walked the chain reading every block as a historical
+// block and skipped the ones that did not read. For a transaction in a block
+// that also holds an Orchard transaction it answered "detailed breakdown
+// unavailable (block may be pruned)", and a coin made in such a block had no
+// amount, so the transaction that spent it had no fee.
+TEST(OrchardTransactionRpc, WalletTransactionDetailCoversABlockWithAnOrchardTransaction) {
+    CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    const auto hash=block->Header().GetHash().GetHex();
+    const auto tip=f.f.db.getTip();ASSERT_TRUE(tip.ok());
+    const auto& reward=block->Transactions()[0];const auto& shielded=block->Transactions()[1];
+    ASSERT_FALSE(reward.IsOrchard());ASSERT_TRUE(shielded.IsOrchard());
+    ExecutionContext context;context.daemon=&f.context;
+
+    din::Json first;
+    ::AddWalletTransactionChainDetail(context,reward.GetTxid().AsUint256().GetHex(),first);
+    EXPECT_FALSE(first.isMember("note"))<<first.toStyledString();
+    EXPECT_EQ(first["blockhash"].asString(),hash);EXPECT_EQ(first["blockheight"].asUInt(),uint32_t(tip->height));
+    ASSERT_EQ(first["outputs"].size(),reward.Historical().vout.size())<<first.toStyledString();
+    EXPECT_EQ(first["output_count"].asUInt(),reward.Historical().vout.size());
+
+    din::Json second;
+    ::AddWalletTransactionChainDetail(context,shielded.GetTxid().AsUint256().GetHex(),second);
+    EXPECT_FALSE(second.isMember("note"))<<second.toStyledString();
+    EXPECT_EQ(second["blockhash"].asString(),hash);EXPECT_EQ(second["blockheight"].asUInt(),uint32_t(tip->height));
+    EXPECT_EQ(second["classification"].asString(),"orchard");
+
+    // A coin made in that block: its amount and script are found.
+    int64_t value=-1;std::vector<uint8_t> script;
+    ASSERT_TRUE(::WalletGetPrevoutInfo(f.f.service.get(),&f.f.db,f.files.get(),uint32_t(tip->height),
+        reward.GetTxid().AsUint256(),0,value,script));
+    EXPECT_EQ(value,reward.Historical().vout[0].value.GetInt64());
+    EXPECT_EQ(script,reward.Historical().vout[0].scriptPubKey);
+    EXPECT_FALSE(::WalletGetPrevoutInfo(f.f.service.get(),&f.f.db,f.files.get(),uint32_t(tip->height),
+        reward.GetTxid().AsUint256(),uint32_t(reward.Historical().vout.size()),value,script));
+
+    din::Json absent;
+    ::AddWalletTransactionChainDetail(context,std::string(63,'0')+"7",absent);
+    EXPECT_TRUE(absent.isMember("note"));EXPECT_FALSE(absent.isMember("blockhash"));
+}
+// A payment proof names the selected tip's header so the payer can check
+// the work on it. The whole tip block was read as a historical block; on a
+// tip that holds an Orchard transaction that read fails, and the proof went
+// out with no anchor.
+TEST(OrchardTransactionRpc, PaymentProofAnchorNamesATipThatHoldsAnOrchardTransaction) {
+    CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    const auto tip=f.f.db.getTip();ASSERT_TRUE(tip.ok());
+    din::Json anchor;
+    ASSERT_TRUE(::DpiChainAnchor(*f.f.service,anchor));
+    EXPECT_EQ(anchor["block_hash"].asString(),block->Header().GetHash().GetHex());
+    EXPECT_EQ(anchor["height"].asUInt64(),uint64_t(tip->height));
+    const auto bytes=block->Header().SerializeForHash();
+    EXPECT_EQ(anchor["raw_header"].asString(),util::hex(std::vector<uint8_t>(bytes.begin(),bytes.end())));
+}
 // Measured on the v8.2.6 Mac pilot (2026-11-24): the selected-tip audit, which
 // stages and abandons a full disconnect of the tip on the live forest, ran
 // five times for every accepted block (about 4 s each, under the selected
@@ -266,6 +323,93 @@ TEST(OrchardTransactionRpc, UndoMetadataAuditReadsABlockWithAnOrchardTransaction
     EXPECT_EQ(broken.entries.front().reason,"typed block has no undo locator");
     ASSERT_EQ(f.f.db.putHeaderMetadata(f.f.token,block->Header().GetHash(),*metadata),Status::Ok);
     EXPECT_EQ(f.f.service->AuditUndoMetadataForRestamp(1,false,true).failed,0u);
+}
+// The transaction index can be rebuilt from the stored blocks (the reindextx
+// request). It read every block with the historical decoder, which cannot
+// read a block that holds an Orchard transaction, and skipped what it could
+// not read: after a rebuild none of that block's transactions could be found
+// again, with no error anywhere.
+TEST(OrchardTransactionRpc, RebuildingTheTransactionIndexCoversABlockWithAnOrchardTransaction) {
+    CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    const auto hash=block->Header().GetHash();
+    ASSERT_GE(block->Transactions().size(),2u);ASSERT_TRUE(block->Transactions()[1].IsOrchard());
+    std::vector<uint256> ids;
+    for(const auto& tx:block->Transactions())ids.push_back(tx.GetTxid().AsUint256());
+    for(const auto& id:ids){ASSERT_TRUE(f.f.db.getTxLocation(id).ok());ASSERT_TRUE(f.f.service->getTransactionInclusion(id).ok());}
+    // Lose the index rows, as a wiped or damaged index would.
+    for(const auto& id:ids)ASSERT_EQ(f.f.db.deleteTxIndex(f.f.token,id),Status::Ok);
+    for(const auto& id:ids)ASSERT_EQ(f.f.db.getTxLocation(id).status(),Status::NotFound);
+    const auto rebuilt=f.f.service->RebuildTxIndex();
+    EXPECT_GE(rebuilt.second,ids.size());
+    for(size_t i=0;i<ids.size();++i){
+        const auto location=f.f.db.getTxLocation(ids[i]);
+        ASSERT_TRUE(location.ok())<<"transaction "<<i<<" of the block was left out of the rebuilt index";
+        EXPECT_EQ(location->first,hash);EXPECT_EQ(location->second,uint32_t(i));
+        EXPECT_TRUE(f.f.service->getTransactionInclusion(ids[i]).ok())<<i;
+    }
+}
+// Before a stateful reorganisation disconnects anything, the forest is
+// compared with the commitment in the active tip's header; a mismatch aborts
+// the reorganisation. The tip was read with the historical decoder, which
+// cannot read a block that holds an Orchard transaction, and on an unreadable
+// tip the check was skipped with a warning: for every such tip the reorg
+// went ahead unchecked.
+TEST(OrchardTransactionRpc, TheForestIsCheckedAgainstATipThatHoldsAnOrchardTransaction) {
+    CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    ASSERT_TRUE(block->Transactions()[1].IsOrchard());
+    ASSERT_EQ(f.f.service->GetActiveTip()->hash,block->Header().GetHash());
+    // The forest matches the tip's header: said, not "could not read the tip".
+    EXPECT_EQ(ShieldedStateStartupTestAccess::TipForestBeforeReorg(*f.f.service),"matches");
+    // A forest that is not the tip's (here: an empty one) is a mismatch, which
+    // is what aborts the reorganisation.
+    const auto tips=ShieldedStateStartupTestAccess::ReplaceForest(*f.f.service,consensus::UtreexoForest{});
+    EXPECT_EQ(ShieldedStateStartupTestAccess::TipForestBeforeReorg(*f.f.service),"mismatch");
+    // Put back, it matches again.
+    (void)ShieldedStateStartupTestAccess::ReplaceForest(*f.f.service,tips);
+    EXPECT_EQ(ShieldedStateStartupTestAccess::TipForestBeforeReorg(*f.f.service),"matches");
+}
+// When a body is delivered for a block that already has one, the stored
+// position is kept if the existing body reads back. "Reads back" was judged
+// with the historical decoder, which cannot read a block that holds an
+// Orchard transaction: for such a block every delivery rewrote the stored
+// position to the new copy and logged the good one as stale.
+TEST(OrchardTransactionRpc, AStoredBodyWithAnOrchardTransactionIsKeptWhenItIsDeliveredAgain) {
+    CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    ASSERT_TRUE(block->Transactions()[1].IsOrchard());
+    const auto hash=block->Header().GetHash();
+    const auto before=f.f.db.getHeaderMetadata(hash);ASSERT_TRUE(before.ok());
+    ASSERT_TRUE(before->status_flags&BLOCK_HAVE_DATA);ASSERT_GT(before->data_size,0u);
+    // Another position for the same block, as a second delivery would give.
+    // It is deliberately not a real copy: if the stored position is rewritten
+    // to it, the block can no longer be read at all.
+    const FilePosition other(before->file_number,uint64_t(before->data_pos)+7,before->data_size);
+    f.f.service->PersistStoredBodyPosition(hash,other);
+    const auto after=f.f.db.getHeaderMetadata(hash);ASSERT_TRUE(after.ok());
+    EXPECT_EQ(after->file_number,before->file_number);
+    EXPECT_EQ(after->data_pos,before->data_pos)<<"the stored position of a readable body was rewritten";
+    EXPECT_EQ(after->data_size,before->data_size);
+    EXPECT_TRUE(f.f.service->getRuntimeBlockByHash(hash).ok());
+}
+// A block whose stored body could not be read is marked, and the mark is
+// lifted once a body that reads back has been stored. The read-back used the
+// historical decoder only, so the mark could never be lifted for a block that
+// holds an Orchard transaction. Nothing marks such a block today (every path
+// that marks one holds a historically decoded body); this closes the trap for
+// the day something does.
+TEST(OrchardTransactionRpc, AnUnreadableMarkIsLiftedForABlockWithAnOrchardTransaction) {
+    CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    const auto hash=block->Header().GetHash();
+    const auto metadata=f.f.db.getHeaderMetadata(hash);ASSERT_TRUE(metadata.ok());
+    ShieldedStateStartupTestAccess::MarkBodyUnreadable(*f.f.service,hash);
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::BodyMarkedUnreadable(*f.f.service,hash));
+    f.f.service->PersistStoredBodyPosition(hash,FilePosition(metadata->file_number,metadata->data_pos,metadata->data_size));
+    EXPECT_FALSE(ShieldedStateStartupTestAccess::BodyMarkedUnreadable(*f.f.service,hash));
+    // A body that does not read back keeps its mark: remove the body flag.
+    ShieldedStateStartupTestAccess::MarkBodyUnreadable(*f.f.service,hash);
+    auto absent=*metadata;absent.status_flags&=~uint32_t(BLOCK_HAVE_DATA);absent.data_size=0;
+    ASSERT_EQ(f.f.db.putHeaderMetadata(f.f.token,hash,absent),Status::Ok);
+    f.f.service->PersistStoredBodyPosition(hash,FilePosition(metadata->file_number,uint64_t(metadata->data_pos)+7,metadata->data_size));
+    EXPECT_TRUE(ShieldedStateStartupTestAccess::BodyMarkedUnreadable(*f.f.service,hash));
 }
 TEST(OrchardTransactionRpc, IndexIdentityOrdinalAndUnavailableOwnersRefuse) {
     CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());

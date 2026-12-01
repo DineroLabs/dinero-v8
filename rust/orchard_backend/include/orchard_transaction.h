@@ -94,4 +94,9 @@ private:
 // Used to price a spend before anything is reserved or proved.
 [[nodiscard]] std::size_t InputlessEnvelopeBytes(const std::vector<TransparentOutput>& outputs,
     std::uint64_t fee, std::uint32_t actions);
+// Exact canonical size of an envelope with these transparent inputs (only
+// their witness item sizes matter) and such a bundle. Used to price a shield
+// from the coins chosen for it, before anything is reserved or proved.
+[[nodiscard]] std::size_t EnvelopeBytesForActions(const std::vector<EnvelopeInput>& inputs,
+    const std::vector<TransparentOutput>& outputs, std::uint64_t fee, std::uint32_t actions);
 } // namespace dinero::orchard

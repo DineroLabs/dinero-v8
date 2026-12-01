@@ -128,6 +128,10 @@ std::size_t InputlessEnvelopeBytes(const std::vector<TransparentOutput>& outputs
     std::uint64_t fee, std::uint32_t actions) {
     return Check({},outputs,fee,BundleBytesForActions(actions));
 }
+std::size_t EnvelopeBytesForActions(const std::vector<EnvelopeInput>& inputs,
+    const std::vector<TransparentOutput>& outputs, std::uint64_t fee, std::uint32_t actions) {
+    return Check(inputs,outputs,fee,BundleBytesForActions(actions));
+}
 TransactionEnvelope::TransactionEnvelope(std::uint32_t lock_time, std::vector<EnvelopeInput> inputs,
     std::vector<TransparentOutput> outputs, std::uint64_t fee, Bytes bundle_bytes,
     ParsedBundle bundle, Bytes bytes)
