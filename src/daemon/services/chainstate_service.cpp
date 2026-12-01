@@ -12974,12 +12974,44 @@ void ChainstateService::ActivateBestChain() {
     }
     std::unique_ptr<ActivationParentPlan> request;
     ActivateBestChainPass(nullptr,request,may_prepare,inverse.get());
-    if(!request || !CompleteActivationParentPlan(*request)) {
+    if(!request) {
+        DispatchQueuedCsnBodyRefetches();
+        return;
+    }
+    const auto preparation_started=std::chrono::steady_clock::now();
+    const auto& requested_best=request->snapshot.best;
+    try {
+        if(logger_) logger_->info("[ActivateBestChain] Detached preparation started: height="+
+            std::to_string(std::get<3>(requested_best))+" hash="+
+            std::get<0>(requested_best).GetHex().substr(0,16));
+    } catch (...) { /* Diagnostics must not change activation. */ }
+    const bool preparation_completed=CompleteActivationParentPlan(*request);
+    const auto preparation_ms=std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now()-preparation_started).count();
+    try {
+        if(logger_) logger_->info("[ActivateBestChain] Detached preparation "+
+            std::string(preparation_completed?"completed":"failed")+": height="+
+            std::to_string(std::get<3>(requested_best))+" hash="+
+            std::get<0>(requested_best).GetHex().substr(0,16)+" elapsed_ms="+
+            std::to_string(preparation_ms));
+    } catch (...) { /* Diagnostics must not change activation. */ }
+    if(!preparation_completed) {
         DispatchQueuedCsnBodyRefetches();
         return;
     }
     std::unique_ptr<ActivationParentPlan> unused;
+    const auto rebind_started=std::chrono::steady_clock::now();
     ActivateBestChainPass(request.get(),unused,false,inverse.get());
+    const auto rebind_ms=std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now()-rebind_started).count();
+    try {
+        const auto selected=GetSyncSnapshot();
+        if(logger_) logger_->info("[ActivateBestChain] Prepared plan rebind returned: requested_height="+
+            std::to_string(std::get<3>(requested_best))+" selected_height="+
+            std::to_string(selected.active_tip_height)+" selected_hash="+
+            (selected.has_active_tip?selected.active_tip_hash.GetHex().substr(0,16):"none")+
+            " elapsed_ms="+std::to_string(rebind_ms));
+    } catch (...) { /* Diagnostics must not change activation. */ }
     DispatchQueuedCsnBodyRefetches();
 }
 
@@ -13011,9 +13043,17 @@ void ChainstateService::DispatchQueuedCsnBodyRefetches() {
 }
 
 bool ChainstateService::CompleteActivationParentPlan(ActivationParentPlan& request) {
-    if(activation_mutex_.HeldByCurrentThread() || ParentPreparationScope::current)return false;
-    if(request.outgoing && !CompleteOrchardOutgoing(*request.outgoing))return false;
-    if(request.historical && !CompleteHistoricalBranch(*request.historical))return false;
+    const auto fail=[&](const char* stage) {
+        try {
+            if(logger_) logger_->warning("[ActivateBestChain] Detached preparation failed at "+
+                std::string(stage)+": height="+std::to_string(std::get<3>(request.snapshot.best))+
+                " hash="+std::get<0>(request.snapshot.best).GetHex().substr(0,16));
+        } catch (...) { /* Diagnostics must not change activation. */ }
+        return false;
+    };
+    if(activation_mutex_.HeldByCurrentThread() || ParentPreparationScope::current)return fail("selected-lock-held");
+    if(request.outgoing && !CompleteOrchardOutgoing(*request.outgoing))return fail("outgoing-branch");
+    if(request.historical && !CompleteHistoricalBranch(*request.historical))return fail("historical-branch");
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     if(request.parent) {
         const auto& captured=*request.parent->state_;
@@ -13037,27 +13077,27 @@ bool ChainstateService::CompleteActivationParentPlan(ActivationParentPlan& reque
                 shared->state_->db_!=captured.db_ || shared->state_->blocks_!=captured.blocks_ ||
                 shared->state_->target_.height!=captured.target_.height ||
                 shared->state_->target_.hash!=captured.target_.hash ||
-                shared->state_->target_.chainwork!=captured.target_.chainwork)return false;
+                shared->state_->target_.chainwork!=captured.target_.chainwork)return fail("selected-parent");
             shared->state_->branch_target_=captured.branch_target_;
             request.parent=std::move(shared);
             if(!CompletePreparedOrchardBranch(*request.parent,
-                request.parent->state_->boundary_->serialized_bytes))return false;
-        } else if(!CompletePreparedOrchardParent(*request.parent))return false;
+                request.parent->state_->boundary_->serialized_bytes))return fail("selected-branch");
+        } else if(!CompletePreparedOrchardParent(*request.parent))return fail("independent-parent-or-branch");
     }
 #else
-    if(request.parent && !CompletePreparedOrchardParent(*request.parent))return false;
+    if(request.parent && !CompletePreparedOrchardParent(*request.parent))return fail("parent-without-runtime-reader");
 #endif
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     // Stored single extensions use the same captured proof owner as ingress.
     // First activation needs its independent historical parent completed first.
     if(request.extension) {
-        if(!CompleteOrchardExtension(*request.extension)) return false;
+        if(!CompleteOrchardExtension(*request.extension)) return fail("orchard-extension");
     } else if(!request.extension_wire.empty()) {
         request.extension=PrepareOrchardExtension(request.extension_wire,request.parent.get());
-        if(!request.extension || !request.extension->proved_coins || !request.extension->proved_state) return false;
+        if(!request.extension || !request.extension->proved_coins || !request.extension->proved_state) return fail("orchard-extension-wire");
     }
 #endif
-    if(!request.parent && !request.extension && !request.historical) return false;
+    if(!request.parent && !request.extension && !request.historical) return fail("no-prepared-material");
     return true;
 }
 
@@ -22464,7 +22504,17 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
         for(const auto* n:connects) snapshot.connects.push_back(ActivationParentPlan::Capture(*n));
         snapshot.generation=ReadBlockStatusGeneration();
         if(!snapshot.generation.usable()) return false;
-        if(prepared && !(snapshot==prepared->snapshot))return false;
+        if(prepared && !(snapshot==prepared->snapshot)) {
+            if(logger_) logger_->warning("[ActivateBestChain] Prepared plan rebind refused: snapshot changed"
+                " (active="+std::to_string(snapshot.active!=prepared->snapshot.active)+
+                " fork="+std::to_string(snapshot.fork!=prepared->snapshot.fork)+
+                " best="+std::to_string(snapshot.best!=prepared->snapshot.best)+
+                " disconnects="+std::to_string(snapshot.disconnects!=prepared->snapshot.disconnects)+
+                " connects="+std::to_string(snapshot.connects!=prepared->snapshot.connects)+
+                " generation="+std::to_string(snapshot.generation.state!=prepared->snapshot.generation.state ||
+                    snapshot.generation.value!=prepared->snapshot.generation.value)+")");
+            return false;
+        }
         if(historical_plan && uint64_t(best->height)+1<activation) {
             if(!fork)return false;
             if(prepared) {
@@ -22623,9 +22673,15 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
             return true;
         };
         if(prepared) {
-            if(!prepared->parent || !matches(*prepared->parent)) return false;
+            if(!prepared->parent || !matches(*prepared->parent)) {
+                if(logger_) logger_->warning("[ActivateBestChain] Prepared plan rebind refused: parent material changed");
+                return false;
+            }
             if(single_extension && !prepared->extension)return false;
-            if(prepared->outgoing && !BindOrchardOutgoingUnderLock(*prepared->outgoing,disconnects,fork))return false;
+            if(prepared->outgoing && !BindOrchardOutgoingUnderLock(*prepared->outgoing,disconnects,fork)) {
+                if(logger_) logger_->warning("[ActivateBestChain] Prepared plan rebind refused: outgoing branch changed");
+                return false;
+            }
             const bool outgoing_required=!disconnects.empty() && fork && active_tip_ &&
                 (compact_startup_ || active_tip_->height>=activation);
             if(outgoing_required!=bool(prepared->outgoing))return false;
