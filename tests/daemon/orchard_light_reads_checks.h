@@ -348,7 +348,10 @@ TEST(LightV2OrchardReads, AReorgReplacesTheCachedBranchAndOnlyTheNewBlocksAreRea
     ASSERT_EQ(tip(), fork);
     // No request while the chain is short: the cache next sees a different
     // branch of the same height and must replace every entry above the fork.
-    f.MineEmpty(); f.MineEmpty(); f.MineEmpty();
+    // A block built with the old branch's payout and timestamp can reproduce
+    // its invalidated hash. Give the replacement branch a different payout.
+    ASSERT_NE(f.receive_address, OrchardMiningPayout);
+    (void)f.MineToWallet(); (void)f.MineToWallet(); (void)f.MineToWallet();
     ASSERT_EQ(tip(), fork + 3);
     for (uint32_t h = fork + 1; h <= tip(); ++h)
         ASSERT_NE(*f.f.db.getBlockHashByHeight(int(h)), old_hashes[h - fork - 1]) << h;
