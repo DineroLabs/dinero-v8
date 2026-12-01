@@ -12974,12 +12974,44 @@ void ChainstateService::ActivateBestChain() {
     }
     std::unique_ptr<ActivationParentPlan> request;
     ActivateBestChainPass(nullptr,request,may_prepare,inverse.get());
-    if(!request || !CompleteActivationParentPlan(*request)) {
+    if(!request) {
+        DispatchQueuedCsnBodyRefetches();
+        return;
+    }
+    const auto preparation_started=std::chrono::steady_clock::now();
+    const auto& requested_best=request->snapshot.best;
+    try {
+        if(logger_) logger_->info("[ActivateBestChain] Detached preparation started: height="+
+            std::to_string(std::get<3>(requested_best))+" hash="+
+            std::get<0>(requested_best).GetHex().substr(0,16));
+    } catch (...) { /* Diagnostics must not change activation. */ }
+    const bool preparation_completed=CompleteActivationParentPlan(*request);
+    const auto preparation_ms=std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now()-preparation_started).count();
+    try {
+        if(logger_) logger_->info("[ActivateBestChain] Detached preparation "+
+            std::string(preparation_completed?"completed":"failed")+": height="+
+            std::to_string(std::get<3>(requested_best))+" hash="+
+            std::get<0>(requested_best).GetHex().substr(0,16)+" elapsed_ms="+
+            std::to_string(preparation_ms));
+    } catch (...) { /* Diagnostics must not change activation. */ }
+    if(!preparation_completed) {
         DispatchQueuedCsnBodyRefetches();
         return;
     }
     std::unique_ptr<ActivationParentPlan> unused;
+    const auto rebind_started=std::chrono::steady_clock::now();
     ActivateBestChainPass(request.get(),unused,false,inverse.get());
+    const auto rebind_ms=std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now()-rebind_started).count();
+    try {
+        const auto selected=GetSyncSnapshot();
+        if(logger_) logger_->info("[ActivateBestChain] Prepared plan rebind returned: requested_height="+
+            std::to_string(std::get<3>(requested_best))+" selected_height="+
+            std::to_string(selected.active_tip_height)+" selected_hash="+
+            (selected.has_active_tip?selected.active_tip_hash.GetHex().substr(0,16):"none")+
+            " elapsed_ms="+std::to_string(rebind_ms));
+    } catch (...) { /* Diagnostics must not change activation. */ }
     DispatchQueuedCsnBodyRefetches();
 }
 
@@ -13011,9 +13043,17 @@ void ChainstateService::DispatchQueuedCsnBodyRefetches() {
 }
 
 bool ChainstateService::CompleteActivationParentPlan(ActivationParentPlan& request) {
-    if(activation_mutex_.HeldByCurrentThread() || ParentPreparationScope::current)return false;
-    if(request.outgoing && !CompleteOrchardOutgoing(*request.outgoing))return false;
-    if(request.historical && !CompleteHistoricalBranch(*request.historical))return false;
+    const auto fail=[&](const char* stage) {
+        try {
+            if(logger_) logger_->warning("[ActivateBestChain] Detached preparation failed at "+
+                std::string(stage)+": height="+std::to_string(std::get<3>(request.snapshot.best))+
+                " hash="+std::get<0>(request.snapshot.best).GetHex().substr(0,16));
+        } catch (...) { /* Diagnostics must not change activation. */ }
+        return false;
+    };
+    if(activation_mutex_.HeldByCurrentThread() || ParentPreparationScope::current)return fail("selected-lock-held");
+    if(request.outgoing && !CompleteOrchardOutgoing(*request.outgoing))return fail("outgoing-branch");
+    if(request.historical && !CompleteHistoricalBranch(*request.historical))return fail("historical-branch");
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     if(request.parent) {
         const auto& captured=*request.parent->state_;
@@ -13037,27 +13077,27 @@ bool ChainstateService::CompleteActivationParentPlan(ActivationParentPlan& reque
                 shared->state_->db_!=captured.db_ || shared->state_->blocks_!=captured.blocks_ ||
                 shared->state_->target_.height!=captured.target_.height ||
                 shared->state_->target_.hash!=captured.target_.hash ||
-                shared->state_->target_.chainwork!=captured.target_.chainwork)return false;
+                shared->state_->target_.chainwork!=captured.target_.chainwork)return fail("selected-parent");
             shared->state_->branch_target_=captured.branch_target_;
             request.parent=std::move(shared);
             if(!CompletePreparedOrchardBranch(*request.parent,
-                request.parent->state_->boundary_->serialized_bytes))return false;
-        } else if(!CompletePreparedOrchardParent(*request.parent))return false;
+                request.parent->state_->boundary_->serialized_bytes))return fail("selected-branch");
+        } else if(!CompletePreparedOrchardParent(*request.parent))return fail("independent-parent-or-branch");
     }
 #else
-    if(request.parent && !CompletePreparedOrchardParent(*request.parent))return false;
+    if(request.parent && !CompletePreparedOrchardParent(*request.parent))return fail("parent-without-runtime-reader");
 #endif
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     // Stored single extensions use the same captured proof owner as ingress.
     // First activation needs its independent historical parent completed first.
     if(request.extension) {
-        if(!CompleteOrchardExtension(*request.extension)) return false;
+        if(!CompleteOrchardExtension(*request.extension)) return fail("orchard-extension");
     } else if(!request.extension_wire.empty()) {
         request.extension=PrepareOrchardExtension(request.extension_wire,request.parent.get());
-        if(!request.extension || !request.extension->proved_coins || !request.extension->proved_state) return false;
+        if(!request.extension || !request.extension->proved_coins || !request.extension->proved_state) return fail("orchard-extension-wire");
     }
 #endif
-    if(!request.parent && !request.extension && !request.historical) return false;
+    if(!request.parent && !request.extension && !request.historical) return fail("no-prepared-material");
     return true;
 }
 
@@ -21993,7 +22033,17 @@ bool ChainstateService::CompletePreparedOrchardParent(PreparedOrchardParent& pre
             }
         }
         return CompletePreparedOrchardBranch(prepared,material);
-    } catch (...) { return false; }
+    } catch (const std::exception& e) {
+        try {
+            if(logger_)logger_->warning(std::string("[OrchardParent] Detached preparation exception: ")+e.what());
+        } catch (...) { /* Diagnostics must not change activation. */ }
+        return false;
+    } catch (...) {
+        try {
+            if(logger_)logger_->warning("[OrchardParent] Detached preparation unknown exception");
+        } catch (...) { /* Diagnostics must not change activation. */ }
+        return false;
+    }
 #else
     (void)prepared;(void)prepare_catalog;(void)audit_canonical;return false;
 #endif
@@ -22001,35 +22051,63 @@ bool ChainstateService::CompletePreparedOrchardParent(PreparedOrchardParent& pre
 
 bool ChainstateService::CompletePreparedOrchardBranch(PreparedOrchardParent& prepared,size_t material) {
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
-    if(activation_mutex_.HeldByCurrentThread() || ParentPreparationScope::current)return false;
+    const auto started=std::chrono::steady_clock::now();
+    uint32_t attempted_height=0;
+    uint32_t report_target_height=0;
+    size_t report_branch_blocks=0;
+    bool report_cached_catalog=false;
+    const auto report=[&](bool failed,const char* detail,const char* reason=nullptr) noexcept {
+        try {
+            if(!logger_)return;
+            const auto elapsed=std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now()-started).count();
+            const auto message="[OrchardBranchReplay] "+std::string(detail)+
+                (reason?" reason="+std::string(reason):std::string{})+
+                " target_height="+std::to_string(report_target_height)+
+                " branch_blocks="+std::to_string(report_branch_blocks)+
+                " cached_catalog="+std::to_string(report_cached_catalog)+
+                " attempted_height="+std::to_string(attempted_height)+
+                " elapsed_ms="+std::to_string(elapsed);
+            if(failed)logger_->warning(message);else logger_->info(message);
+        } catch (...) { /* Diagnostics must not change activation. */ }
+    };
+    const auto fail=[&](const char* stage) {report(true,"failed",stage);return false;};
+    if(activation_mutex_.HeldByCurrentThread() || ParentPreparationScope::current)return fail("selected-lock-held");
     try {
         const auto target=prepared.state_->target_;
         constexpr auto limits=SelectedParentReplayWorkLimits();
         if(prepared.state_->source_!=this || !prepared.state_->history_ ||
             !prepared.state_->history_->Finished() || prepared.state_->branch_replay_ ||
-            material>limits.serialized_bytes)return false;
+            material>limits.serialized_bytes)return fail("owner-or-material-policy");
         const auto& validated=prepared.state_->replay_.ValidatedTarget();
         if(validated.height!=target.height || validated.hash!=target.hash ||
-            validated.chainwork!=target.chainwork)return false;
+            validated.chainwork!=target.chainwork)return fail("parent-identity");
         if(prepared.state_->branch_target_) {
             const auto branch_target=*prepared.state_->branch_target_;
-            if(!OrchardBranchReplay::TargetWithinWorkPolicy(target.height,branch_target.height)) return false;
+            if(!OrchardBranchReplay::TargetWithinWorkPolicy(target.height,branch_target.height)) return fail("branch-work-policy");
             auto& captured=prepared.state_->branch_headers_;
             captured.resize(branch_target.height-target.height);
+            report_target_height=branch_target.height;
+            report_branch_blocks=captured.size();
+            report(false,"started");
             auto hash=branch_target.hash;
             for(size_t remaining=captured.size();remaining;--remaining) {
                 const auto h=uint32_t(target.height+remaining);
+                attempted_height=h;
                 const auto header=prepared.state_->db_->getHeader(hash);
                 const auto height=prepared.state_->db_->getBlockHeight(hash);
                 const auto work=prepared.state_->db_->getBlockWork(hash);
                 if(!header.ok() || header->GetHash()!=hash || !height.ok() || *height!=int(h) ||
-                    !work.ok()) return false;
+                    !work.ok()) return fail("header-capture");
                 captured[remaining-1]={hash,*header,*work};hash=header->prev_block_hash;
             }
-            if(hash!=target.hash) return false;
+            if(hash!=target.hash) return fail("branch-parent-link");
             auto& parent_material=*prepared.state_->boundary_;
             std::shared_ptr<const OrchardInitialCatalog> initial;
             {std::lock_guard lock(parent_material.initial_catalog_mutex);initial=parent_material.initial_catalog;}
+            attempted_height=target.height;
+            report_cached_catalog=bool(initial);
+            report(false,"building branch owner");
             auto replay=std::make_unique<OrchardBranchReplay>(prepared.state_->replay_,*prepared.state_->history_,branch_target,initial);
             if(!initial) {
                 std::lock_guard lock(parent_material.initial_catalog_mutex);
@@ -22037,22 +22115,32 @@ bool ChainstateService::CompletePreparedOrchardBranch(PreparedOrchardParent& pre
             }
             const auto now=std::chrono::duration_cast<std::chrono::seconds>(
                 std::chrono::system_clock::now().time_since_epoch()).count();
+            auto last_progress=std::chrono::steady_clock::now();
             for(size_t i=0;i<captured.size();++i) {
                 const auto height=uint32_t(target.height+1+i);const auto& h=captured[i];
+                attempted_height=height;
                 const auto body=ReadRuntimeBlockUnderLock(*prepared.state_->db_,
                     prepared.state_->blocks_.get(),h.hash,height);
                 if(!body.ok() || !body->IsOrchardProfile() ||
-                    body->Orchard().Header().SerializeForHash()!=h.header.SerializeForHash()) return false;
+                    body->Orchard().Header().SerializeForHash()!=h.header.SerializeForHash()) return fail("branch-body");
                 const auto& wire=body->Orchard().WireBytes();
-                if(wire.size()>limits.serialized_bytes-material) return false;
+                if(wire.size()>limits.serialized_bytes-material) return fail("branch-material-policy");
                 material+=wire.size();
                 replay->Append(body->Orchard(),height,h.work,now>0?uint64_t(now):0);
                 prepared.state_->branch_bodies_.push_back({h.hash,height,*body});
+                const auto progress_now=std::chrono::steady_clock::now();
+                if(progress_now-last_progress>=std::chrono::seconds(30)) {
+                    report(false,"progress");
+                    last_progress=progress_now;
+                }
             }
             replay->Finish();prepared.state_->branch_replay_=std::move(replay);
+            report(false,"completed");
         }
         return true;
-    } catch (...) {return false;}
+    } catch (const std::exception& e) {
+        report(true,"exception",e.what());return false;
+    } catch (...) {report(true,"unknown exception");return false;}
 #else
     (void)prepared;(void)material;return false;
 #endif
@@ -22464,7 +22552,17 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
         for(const auto* n:connects) snapshot.connects.push_back(ActivationParentPlan::Capture(*n));
         snapshot.generation=ReadBlockStatusGeneration();
         if(!snapshot.generation.usable()) return false;
-        if(prepared && !(snapshot==prepared->snapshot))return false;
+        if(prepared && !(snapshot==prepared->snapshot)) {
+            if(logger_) logger_->warning("[ActivateBestChain] Prepared plan rebind refused: snapshot changed"
+                " (active="+std::to_string(snapshot.active!=prepared->snapshot.active)+
+                " fork="+std::to_string(snapshot.fork!=prepared->snapshot.fork)+
+                " best="+std::to_string(snapshot.best!=prepared->snapshot.best)+
+                " disconnects="+std::to_string(snapshot.disconnects!=prepared->snapshot.disconnects)+
+                " connects="+std::to_string(snapshot.connects!=prepared->snapshot.connects)+
+                " generation="+std::to_string(snapshot.generation.state!=prepared->snapshot.generation.state ||
+                    snapshot.generation.value!=prepared->snapshot.generation.value)+")");
+            return false;
+        }
         if(historical_plan && uint64_t(best->height)+1<activation) {
             if(!fork)return false;
             if(prepared) {
@@ -22623,9 +22721,15 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
             return true;
         };
         if(prepared) {
-            if(!prepared->parent || !matches(*prepared->parent)) return false;
+            if(!prepared->parent || !matches(*prepared->parent)) {
+                if(logger_) logger_->warning("[ActivateBestChain] Prepared plan rebind refused: parent material changed");
+                return false;
+            }
             if(single_extension && !prepared->extension)return false;
-            if(prepared->outgoing && !BindOrchardOutgoingUnderLock(*prepared->outgoing,disconnects,fork))return false;
+            if(prepared->outgoing && !BindOrchardOutgoingUnderLock(*prepared->outgoing,disconnects,fork)) {
+                if(logger_) logger_->warning("[ActivateBestChain] Prepared plan rebind refused: outgoing branch changed");
+                return false;
+            }
             const bool outgoing_required=!disconnects.empty() && fork && active_tip_ &&
                 (compact_startup_ || active_tip_->height>=activation);
             if(outgoing_required!=bool(prepared->outgoing))return false;
