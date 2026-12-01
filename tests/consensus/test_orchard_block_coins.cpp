@@ -53,6 +53,10 @@ static void Mixed(const std::string& base) {
     CoinReject(CoinError::OutputCollision,[&]{(void)Prepare(c,collision,wires);});
     auto immature=view;immature.coins.at(point).height=c.height;immature.coins.at(point).isCoinbase=true;
     CoinReject(CoinError::ImmatureCoinbase,[&]{(void)Prepare(c,immature,{Wire(conflict)});});
+    // The old shielded pool is retired at Orchard activation: a block that
+    // carries a transaction of that kind is refused, whatever else is valid.
+    auto retired=conflict;retired.version=Transaction::TX_VERSION_SHIELDED;retired.shielded_bundle_bytes={1,2,3};
+    CoinReject(CoinError::RetiredPool,[&]{(void)Prepare(c,view,{Wire(retired)});});
     auto duplicate=conflict;duplicate.vin.push_back(duplicate.vin[0]);
     CoinReject(CoinError::DuplicateInput,[&]{(void)Prepare(c,view,{Wire(duplicate)});});
     auto missing=view;missing.coins.erase(point);

@@ -4,6 +4,7 @@
 
 #include <QApplication>
 #include <QComboBox>
+#include <QClipboard>
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
@@ -767,6 +768,79 @@ private Q_SLOTS:
     // payment ("check the saved payments before starting another") and had
     // no way to clear the row. A reserved, unsigned request can now be
     // cancelled on the node; nothing was sent for it.
+    // The viewing key is asked for only after the user agrees to what it
+    // reveals, is shown only from a reply that is this account's key, and
+    // leaves the screen when the wallet is locked or changed.
+    void theViewingKeyIsShownOnlyAfterAgreeingAndNeverOutlivesTheWallet() {
+        ready();
+        auto* button=Find<QPushButton>(tab_,"orchardViewingKeyButton");
+        auto* field=Find<QLineEdit>(tab_,"orchardViewingKey");
+        auto* copy=Find<QPushButton>(tab_,"orchardCopyViewingKey");
+        auto* hide=Find<QPushButton>(tab_,"orchardHideViewingKey");
+        auto* status=Find<QLabel>(tab_,"orchardStatus");
+        const QString key="rdinview1"+QString(150,'q');
+        const auto requests=[this]{int n=0;for(const auto& r:sent_)if(r.method=="wallet.orchard.exportviewingkey")++n;return n;};
+        QVERIFY(button->isEnabled());QVERIFY(field->isHidden());QVERIFY(copy->isHidden());
+        // Declining sends nothing.
+        QTimer::singleShot(100,[]{if(auto* box=qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))box->reject();});
+        button->click();
+        QCOMPARE(requests(),0);QVERIFY(field->isHidden());
+        // Agreeing sends exactly the documented request.
+        confirmNextDialog();button->click();
+        QCOMPARE(requests(),1);
+        Sent sent=last("wallet.orchard.exportviewingkey");
+        QCOMPARE(sent.params.value("account").toInt(),0);
+        QCOMPARE(sent.params.value("reveals_all_payments").toBool(),true);
+        QVERIFY(sent.params.value("reveals_all_payments").isBool());
+        QCOMPARE(sent.params.value("wallet_binding").toString(),QString(64,'a'));
+        QCOMPARE(sent.params.size(),3);
+        QVERIFY(!button->isEnabled());                         // one call at a time
+        // Replies that are not this account's viewing key show nothing.
+        const QList<QJsonObject> wrong{
+            {{"account",1},{"can_spend",false},{"viewing_key",key}},                       // another account
+            {{"account",0},{"can_spend",true},{"viewing_key",key}},                        // claims it can spend
+            {{"account",0},{"viewing_key",key}},                                           // does not say
+            {{"account",0},{"can_spend",false},{"viewing_key","rdinorch1"+QString(150,'q')}}, // an address
+            {{"account",0},{"can_spend",false},{"viewing_key","dinview1"+QString(150,'q')}},  // another network
+            {{"account",0},{"can_spend",false},{"viewing_key","rdinview1"+QString(150,'Q')}}, // not the text form
+            {{"account",0},{"can_spend",false},{"viewing_key","rdinview1qq"}}};            // too short
+        for(const auto& reply:wrong) {
+            rawReply(sent,reply);
+            QVERIFY2(field->isHidden(),QJsonDocument(reply).toJson().constData());QVERIFY(field->text().isEmpty());
+            QVERIFY(status->text().contains("No viewing key is shown"));
+            QVERIFY(button->isEnabled());
+            confirmNextDialog();button->click();sent=last("wallet.orchard.exportviewingkey");
+        }
+        // The node's refusal is shown, and no key.
+        rawReply(sent,QJsonObject{{"error","Wallet is locked"},{"error_code","wallet_locked"}});
+        QVERIFY(field->isHidden());QVERIFY(!status->text().isEmpty());QVERIFY(button->isEnabled());
+        // The real reply shows the key, with its warning, and it can be copied and hidden.
+        confirmNextDialog();button->click();sent=last("wallet.orchard.exportviewingkey");
+        rawReply(sent,QJsonObject{{"account",0},{"can_spend",false},{"viewing_key",key}});
+        QVERIFY(!field->isHidden());QCOMPARE(field->text(),key);QVERIFY(field->isReadOnly());
+        QVERIFY(status->text().contains("every payment"));QVERIFY(status->text().contains("cannot spend"));
+        copy->click();QCOMPARE(QApplication::clipboard()->text(),key);
+        hide->click();QVERIFY(field->isHidden());QVERIFY(field->text().isEmpty());QVERIFY(hide->isHidden());
+        // A late copy of the reply after hiding shows nothing.
+        rawReply(sent,QJsonObject{{"account",0},{"can_spend",false},{"viewing_key",key}});
+        QVERIFY(field->isHidden());QVERIFY(field->text().isEmpty());
+        // Locking the wallet removes a shown key, and a locked wallet cannot ask.
+        confirmNextDialog();button->click();sent=last("wallet.orchard.exportviewingkey");
+        rawReply(sent,QJsonObject{{"account",0},{"can_spend",false},{"viewing_key",key}});
+        QVERIFY(!field->isHidden());
+        tab_->setWalletUnlocked(false);
+        QVERIFY(field->isHidden());QVERIFY(field->text().isEmpty());QVERIFY(!button->isEnabled());
+        // Changing the wallet removes a shown key; the old wallet's reply is ignored.
+        tab_->setWalletUnlocked(true);
+        confirmNextDialog();button->click();sent=last("wallet.orchard.exportviewingkey");
+        rawReply(sent,QJsonObject{{"account",0},{"can_spend",false},{"viewing_key",key}});
+        QVERIFY(!field->isHidden());
+        confirmNextDialog();button->click();const Sent pending=last("wallet.orchard.exportviewingkey");
+        tab_->setWalletScope("bob");
+        QVERIFY(field->isHidden());QVERIFY(field->text().isEmpty());
+        rawReply(pending,QJsonObject{{"account",0},{"can_spend",false},{"viewing_key",key}});
+        QVERIFY(field->isHidden());QVERIFY(field->text().isEmpty());
+    }
     void aReservedRequestCanBeCancelledAndASignedOneCannot() {
         for(const auto& method:QStringList{"wallet.orchard.finishshield","wallet.orchard.finishspend"}) {
             ready();
@@ -813,6 +887,67 @@ private Q_SLOTS:
         table->selectRow(0);
         QVERIFY(!cancel->isEnabled());
         QVERIFY(cancel->toolTip().contains("signed"));
+    }
+    // A signed payment can be cancelled only when the node says it never left
+    // this computer; never a shield, never when the node does not say, and
+    // the user is told that a copy of the wallet elsewhere may have sent it.
+    void aSignedPaymentIsOfferedForCancellingOnlyWhenTheNodeSaysItNeverLeft() {
+        const auto snapshot=[&](const QString& method,const QJsonValue& left){
+            auto s=storedSnapshot(method);auto rows=s["operations"].toArray();auto row=rows[0].toObject();
+            if(!left.isUndefined())row["may_have_left"]=left;rows[0]=row;s["operations"]=rows;return s;
+        };
+        struct Case { QString method; QJsonValue left; bool offered; };
+        for(const Case& c:QList<Case>{
+                {"wallet.orchard.finishspend",QJsonValue(false),true},
+                {"wallet.orchard.finishspend",QJsonValue(true),false},
+                {"wallet.orchard.finishspend",QJsonValue(QJsonValue::Undefined),false},   // an older node does not say
+                {"wallet.orchard.finishshield",QJsonValue(false),false}}) {
+            ready();rawReply(last("wallet.orchard.listoperations"),snapshot(c.method,c.left));
+            auto* table=Find<QTableWidget>(tab_,"orchardOperationsTable");auto* cancel=Find<QPushButton>(tab_,"orchardCancel");
+            QCOMPARE(table->rowCount(),1);table->selectRow(0);
+            QCOMPARE(cancel->isEnabled(),c.offered);
+            cleanup();init();
+        }
+        // A value that is not yes or no is not a list the page accepts.
+        ready();const auto before=Find<QTableWidget>(tab_,"orchardOperationsTable")->rowCount();
+        rawReply(last("wallet.orchard.listoperations"),snapshot("wallet.orchard.finishspend",QJsonValue("no")));
+        QCOMPARE(Find<QTableWidget>(tab_,"orchardOperationsTable")->rowCount(),before);
+        cleanup();init();
+
+        ready();rawReply(last("wallet.orchard.listoperations"),snapshot("wallet.orchard.finishspend",QJsonValue(false)));
+        auto* table=Find<QTableWidget>(tab_,"orchardOperationsTable");auto* cancel=Find<QPushButton>(tab_,"orchardCancel");
+        table->selectRow(0);QVERIFY(cancel->isEnabled());
+        QVERIFY(cancel->toolTip().contains("never sent"));
+        // The warning says what the node cannot know; declining sends nothing.
+        QString warning;
+        QTimer::singleShot(100,[&warning]{if(auto* box=qobject_cast<QMessageBox*>(QApplication::activeModalWidget())){
+            warning=box->informativeText();box->reject();}});
+        auto count=sent_.size();cancel->click();
+        QVERIFY(warning.contains("another device"));QVERIFY(warning.contains("can still go through"));
+        for(qsizetype i=count;i<sent_.size();++i)QVERIFY(!sent_[i].method.startsWith("wallet.orchard.cancel"));
+        // Agreeing sends the request for signed payments, with the acceptance.
+        confirmNextDialog();cancel->click();
+        Sent sent=last("wallet.orchard.cancelsigned");
+        QCOMPARE(sent.params.value("account").toInt(),0);
+        QCOMPARE(sent.params.value("operation_id").toString(),QString(64,'b'));
+        QCOMPARE(sent.params.value("may_still_confirm").toBool(),true);QVERIFY(sent.params.value("may_still_confirm").isBool());
+        QCOMPARE(sent.params.value("wallet_binding").toString(),QString(64,'a'));
+        QCOMPARE(sent.params.size(),4);
+        for(qsizetype i=count;i<sent_.size();++i)QVERIFY(sent_[i].method!="wallet.orchard.cancelreserved");
+        // The node refuses because it was sent after all: said plainly, list read again.
+        count=sent_.size();
+        rawReply(sent,QJsonObject{{"error","may have left"},{"error_code","operation_may_have_left"},{"retryable",false}});
+        QVERIFY(Find<QLabel>(tab_,"orchardStatus")->text().contains("cannot be cancelled"));
+        QVERIFY(Find<QLabel>(tab_,"orchardStatus")->text().contains("Nothing was changed"));
+        bool reread=false;for(qsizetype i=count;i<sent_.size();++i)reread=reread||sent_[i].method=="wallet.orchard.listoperations";
+        QVERIFY(reread);
+        rawReply(last("wallet.orchard.listoperations"),snapshot("wallet.orchard.finishspend",QJsonValue(false)));
+        // The node confirms: the page says this computer did not send it.
+        table->selectRow(0);QVERIFY(cancel->isEnabled());
+        confirmNextDialog();cancel->click();sent=last("wallet.orchard.cancelsigned");
+        rawReply(sent,QJsonObject{{"account",0},{"operation_id",QString(64,'b')},{"account_revision",6},{"cancelled",true}});
+        QVERIFY(Find<QLabel>(tab_,"orchardStatus")->text().contains("Payment cancelled"));
+        QVERIFY(Find<QLabel>(tab_,"orchardStatus")->text().contains("did not send it"));
     }
     void cancelRefusalsAndMismatchedRepliesChangeNothing() {
         const auto reserved=[&]{
@@ -878,6 +1013,153 @@ private Q_SLOTS:
         rawReply(last("wallet.orchard.listoperations"),snapshot);
         Find<QTableWidget>(tab_,"orchardOperationsTable")->selectRow(0);
         QVERIFY(Find<QPushButton>(tab_,"orchardCancel")->isEnabled());
+    }
+    // v8.2.8: the page learned the right fee only from a refusal. It now asks
+    // the node for it once the recipient and amount have settled, puts it in
+    // the fee field unless the user typed their own, and does not let a typed
+    // fee below it through. A shield is never priced this way.
+    void theFeeIsAskedForBeforeReviewAndUsedUnlessTheUserTypedOne() {
+        ready();
+        const auto asked=[&]{int n=0;for(const auto& r:sent_)if(r.method=="wallet.orchard.estimatefee")++n;return n;};
+        QCOMPARE(asked(),0);
+        fillSend();
+        auto* fee=Find<QLineEdit>(tab_,"orchardFee");auto* review=Find<QPushButton>(tab_,"orchardReview");
+        auto* hint=Find<QLabel>(tab_,"orchardFormHint");
+        QCOMPARE(fee->text(),QString("0.0001"));
+        QMetaObject::invokeMethod(tab_,"onEstimateDue");
+        QCOMPARE(asked(),1);
+        const Sent first=last("wallet.orchard.estimatefee");
+        QCOMPARE(first.params.size(),4);     // account, payments, outputs and the wallet binding
+        QCOMPARE(first.params.value("account").toInt(),0);
+        QCOMPARE(first.params.value("wallet_binding").toString(),QString(64,'a'));
+        QCOMPARE(first.params.value("outputs").toArray().size(),0);
+        const auto pay=first.params.value("payments").toArray();
+        QCOMPARE(pay.size(),1);
+        QCOMPARE(pay[0].toObject().value("address").toString(),QString("rdinorch1qqqqrecipient"));
+        QCOMPARE(pay[0].toObject().value("amount_una").toVariant().toULongLong(),quint64(150000000));
+        const QJsonObject answer{{"account",0},{"account_revision",5},{"required_fee_una",12466},{"virtual_size",12466},{"actions",3}};
+        rawReply(first,answer);
+        QCOMPARE(fee->text(),QString("0.00012466"));
+        QVERIFY(review->isEnabled());
+        // The same payment is not asked about twice.
+        QMetaObject::invokeMethod(tab_,"updateForm");
+        QCOMPARE(asked(),1);
+        // Review sends the estimated fee.
+        confirmNextDialog();review->click();
+        QCOMPARE(last("wallet.orchard.queuespend").params.value("fee_una").toVariant().toULongLong(),quint64(12466));
+    }
+    void aTypedFeeIsKeptButNotBelowWhatTheNodeAskedFor() {
+        ready();fillSend();
+        auto* fee=Find<QLineEdit>(tab_,"orchardFee");auto* review=Find<QPushButton>(tab_,"orchardReview");
+        auto* hint=Find<QLabel>(tab_,"orchardFormHint");
+        fee->selectAll();QTest::keyClicks(fee,"0.0005");          // typed by the user
+        QMetaObject::invokeMethod(tab_,"onEstimateDue");
+        const QJsonObject answer{{"account",0},{"account_revision",5},{"required_fee_una",12466},{"virtual_size",12466},{"actions",3}};
+        rawReply(last("wallet.orchard.estimatefee"),answer);
+        QCOMPARE(fee->text(),QString("0.0005"));                  // higher than needed: theirs to choose
+        QVERIFY(review->isEnabled());
+        fee->selectAll();QTest::keyClicks(fee,"0.0001");          // lower than needed
+        QVERIFY(!review->isEnabled());
+        QVERIFY2(hint->text().contains("0.00012466 DIN"),qPrintable(hint->text()));
+        fee->selectAll();QTest::keyClicks(fee,"0.00012466");
+        QVERIFY(review->isEnabled());
+    }
+    void feeEstimateRepliesForAnotherPaymentAndRefusalsAreHandled() {
+        ready();fillSend();
+        auto* fee=Find<QLineEdit>(tab_,"orchardFee");auto* review=Find<QPushButton>(tab_,"orchardReview");
+        auto* hint=Find<QLabel>(tab_,"orchardFormHint");auto* amount=Find<QLineEdit>(tab_,"orchardAmount");
+        QMetaObject::invokeMethod(tab_,"onEstimateDue");
+        const Sent stale=last("wallet.orchard.estimatefee");
+        // The amount changes before the answer arrives: that answer is for
+        // another payment and must not touch the form.
+        amount->setText("2.5");
+        rawReply(stale,QJsonObject{{"account",0},{"account_revision",5},{"required_fee_una",99999},{"virtual_size",99999},{"actions",8}});
+        QCOMPARE(fee->text(),QString("0.0001"));
+        QVERIFY(review->isEnabled());
+        // The node says the account cannot pay it plus the fee.
+        QMetaObject::invokeMethod(tab_,"onEstimateDue");
+        rawReply(last("wallet.orchard.estimatefee"),QJsonObject{{"error","Insufficient Orchard funds for this payment and its fee"},{"error_code","insufficient_funds"},{"retryable",false}});
+        QVERIFY(!review->isEnabled());
+        QVERIFY2(hint->text().contains("lower the amount"),qPrintable(hint->text()));
+        // A smaller amount is a new payment: asked again, and usable.
+        amount->setText("1.5");
+        QVERIFY(review->isEnabled());
+        // An answer for another account, a malformed one, a node with no fee
+        // floor (it answers 0) and a node that does not know the request
+        // leave the fee alone and block nothing.
+        for(const QJsonValue reply:{QJsonValue(QJsonObject{{"account",7},{"required_fee_una",12466}}),
+                                    QJsonValue(QJsonObject{{"account",0},{"required_fee_una",0},{"virtual_size",9309}}),
+                                    QJsonValue(QJsonObject{{"account",0},{"required_fee_una","12466"}}),
+                                    QJsonValue(QJsonObject{{"error","Method not found"}}),
+                                    QJsonValue(QJsonObject{{"error","Authenticated Orchard replay source unavailable"}})}) {
+            QMetaObject::invokeMethod(tab_,"onEstimateDue");
+            rawReply(last("wallet.orchard.estimatefee"),reply);
+            QCOMPARE(fee->text(),QString("0.0001"));
+            QVERIFY(review->isEnabled());
+        }
+        // A shield is not priced this way.
+        const auto before=sent_.size();
+        Find<QComboBox>(tab_,"orchardMode")->setCurrentIndex(0);
+        QMetaObject::invokeMethod(tab_,"onEstimateDue");
+        for(qsizetype i=before;i<sent_.size();++i)QVERIFY(sent_[i].method!="wallet.orchard.estimatefee");
+    }
+    // A shield whose fee is too low for the coins chosen for it is refused by
+    // the node when it is queued (nothing reserved), exactly as a payment is.
+    // The page shows the minimum, puts it in the fee field and sends it only
+    // on a new review, under a new request id.
+    void aShieldRefusedForItsFeeShowsTheMinimumAndStartsANewRequest() {
+        ready();
+        Find<QComboBox>(tab_,"orchardMode")->setCurrentIndex(0);
+        Find<QLineEdit>(tab_,"orchardRecipient")->setText("rdinorch1qqqqrecipient");
+        Find<QLineEdit>(tab_,"orchardAmount")->setText("1.5");
+        auto* review=Find<QPushButton>(tab_,"orchardReview");
+        QVERIFY(review->isEnabled());
+        confirmNextDialog();review->click();
+        const Sent first=last("wallet.orchard.queueshield");
+        QCOMPARE(first.params.value("fee_una").toVariant().toULongLong(),quint64(10000));
+        const auto count=sent_.size();
+        const QJsonObject refusal{{"error_code","fee_below_minimum"},{"required_fee_una",9309},{"virtual_size",9309}};
+        QVERIFY(QMetaObject::invokeMethod(tab_,"onRpcErrorDetailed",Qt::DirectConnection,
+            Q_ARG(QString,first.tag),Q_ARG(int,-32000),
+            Q_ARG(QString,QString("Network fee is below the minimum for this payment's size")),
+            Q_ARG(QJsonValue,QJsonValue(QJsonObject{{"orchard",refusal}}))));
+        QVERIFY(tab_->paymentState().has_value());
+        QCOMPARE(*tab_->paymentState(),OrchardFlow::State::FeeTooLow);
+        QVERIFY(Find<QLabel>(tab_,"orchardPaymentDetail")->text().contains("0.00009309 DIN"));
+        QVERIFY(Find<QLabel>(tab_,"orchardPaymentDetail")->text().contains("Nothing was sent"));
+        QVERIFY(!Find<QPushButton>(tab_,"orchardRetry")->isVisible());
+        QCOMPARE(Find<QLineEdit>(tab_,"orchardFee")->text(),QString("0.00009309"));
+        QMetaObject::invokeMethod(tab_,"onPoll");QMetaObject::invokeMethod(tab_,"onRetry");
+        for(qsizetype i=count;i<sent_.size();++i)QVERIFY(!sent_[i].method.startsWith("wallet.orchard.queue"));
+        QVERIFY(review->isEnabled());
+        confirmNextDialog();review->click();
+        const Sent second=last("wallet.orchard.queueshield");
+        QVERIFY(second.tag!=first.tag);
+        QCOMPARE(second.params.value("fee_una").toVariant().toULongLong(),quint64(9309));
+        QVERIFY(second.params.value("request_id").toString()!=first.params.value("request_id").toString());
+        QCOMPARE(second.params.value("payments"),first.params.value("payments"));
+    }
+    // A request saved by a much older version cannot be finished. The node
+    // cancels it and says so; the page shows that as the end of it, with no
+    // Retry, and reads the saved requests and the balance again.
+    void aRetiredSavedRequestIsShownAsCancelledWithNoRetry() {
+        ready();rawReply(last("wallet.orchard.listoperations"),[&]{
+            auto s=storedSnapshot("wallet.orchard.finishspend");auto rows=s["operations"].toArray();auto row=rows[0].toObject();
+            row["durable_state"]="reserved";row.remove("txid");rows[0]=row;s["operations"]=rows;return s;}());
+        auto* table=Find<QTableWidget>(tab_,"orchardOperationsTable");table->selectRow(0);
+        auto* resume=Find<QPushButton>(tab_,"orchardResume");QVERIFY(resume->isEnabled());
+        confirmNextDialog();resume->click();
+        const Sent finish=last("wallet.orchard.finishspend");
+        const auto count=sent_.size();
+        rawReply(finish,QJsonObject{{"error","retired"},{"error_code","saved_plan_retired"},{"retryable",false},{"cancelled",true}});
+        QVERIFY(tab_->paymentState().has_value());
+        QCOMPARE(*tab_->paymentState(),OrchardFlow::State::Archived);
+        const auto detail=Find<QLabel>(tab_,"orchardPaymentDetail")->text();
+        QVERIFY2(detail.contains("older version"),qPrintable(detail));
+        QVERIFY(detail.contains("nothing was sent"));QVERIFY(detail.contains("Start the payment again"));
+        QVERIFY(!Find<QPushButton>(tab_,"orchardRetry")->isVisible());
+        QMetaObject::invokeMethod(tab_,"onRetry");QMetaObject::invokeMethod(tab_,"onPoll");
+        for(qsizetype i=count;i<sent_.size();++i)QVERIFY(!sent_[i].method.startsWith("wallet.orchard.finish"));
     }
     void connectionChangeCannotRetargetPendingPayment() {
         ready();fillSend();confirmNextDialog();Find<QPushButton>(tab_,"orchardReview")->click();const auto queue=last("wallet.orchard.queuespend");

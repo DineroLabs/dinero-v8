@@ -98,12 +98,10 @@ fn finish_plan(
     prefix: Zeroizing<Vec<u8>>,
     mut rng: recovery::BuildRng,
 ) -> Result<WalletPlan, Status> {
-    let result = if rng.is_profile1() {
-        builder.build_with_profile1_shuffle::<i64>(&mut rng)
-    } else {
-        builder.build::<i64>(&mut rng)
-    };
-    let (bundle, _) = result.map_err(|_| Status::Format)?.ok_or(Status::Format)?;
+    let (bundle, _) = builder
+        .build::<i64>(&mut rng)
+        .map_err(|_| Status::Format)?
+        .ok_or(Status::Format)?;
     if bundle.actions().len() > MAX_ACTIONS || *bundle.value_balance() != balance {
         return Err(Status::Format);
     }
@@ -153,7 +151,7 @@ fn prepare_with_rng(
     )
     .map_err(|_| Status::Format)?;
     let total = add_payments(&mut builder, &fvk, payments)?;
-    let prefix = recovery::prefix(keys, &[], [0; 32], payments, rng.is_profile1())?;
+    let prefix = recovery::prefix(keys, &[], [0; 32], payments)?;
     finish_plan(builder, -(total as i64), None, prefix, rng)
 }
 fn prepare_spend(
@@ -174,7 +172,7 @@ fn prepare_spend_with_rng(
     if inputs.is_empty() || inputs.len() > MAX_ACTIONS {
         return Err(Status::Limit);
     }
-    let prefix = recovery::prefix(keys, inputs, anchor, payments, rng.is_profile1())?;
+    let prefix = recovery::prefix(keys, inputs, anchor, payments)?;
     let anchor = Option::<Anchor>::from(Anchor::from_bytes(anchor)).ok_or(Status::Encoding)?;
     let fvk = keys.viewing()?;
     let mut builder = Builder::new(

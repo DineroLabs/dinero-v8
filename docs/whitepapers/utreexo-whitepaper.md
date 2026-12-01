@@ -2,8 +2,8 @@
 
 **Revision 1.0 — November 2026**
 
-**Armin Hajdarevic**
-**arminhaj@stanford.edu**
+**Team Dinero**
+**Team@DineroLabs.org**
 
 > **Revision history.** Rev 0.1 (February 2026) described this work before Dinero's mainnet launched. Rev 1.0 corrects dates (Dinero's genesis is 17 April 2026, not 2025 as stated in the earlier draft; that date predated the actual genesis-time constant) and brings the "bugs found and fixed" accounting into line with what Section 6 actually documents. The engineering content — header layout, validation algorithm, state-transition proofs — is unchanged.
 

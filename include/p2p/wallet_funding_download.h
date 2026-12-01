@@ -27,7 +27,9 @@ public:
         std::lock_guard lock(mutex_);if(stop_)return {};
         if(const auto it=ready_.find(hash);it!=ready_.end())return it->second;
         if(!std::count(wanted_.begin(),wanted_.end(),hash)){
-            if(wanted_.size()>=MaximumBodies)throw std::runtime_error("Funding body request capacity exceeded");
+            // The wallet retries incomplete historical material. A full
+            // bounded queue means "pending", not a permanent RPC error.
+            if(wanted_.size()>=MaximumBodies)return {};
             wanted_.push_back(hash);cv_.notify_one();
         }
         return {};

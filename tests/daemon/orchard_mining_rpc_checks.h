@@ -33,6 +33,31 @@ public:
     }
 };
 }
+// What a miner is told about its block. A block the node kept but did not
+// make the tip is "block-retained", never "block-rejected": the work was not
+// refused. Runs without a node, so it holds on every machine.
+TEST(OrchardMiningRpc, AKeptBlockIsAnsweredAsRetainedNotRejected) {
+    uint256 hash;hash.data[0]=7;uint256 other;other.data[0]=8;
+    const auto answer=[&](BlockAcceptResult accepted,bool orchard_job){
+        return ::MiningSubmitRefusal(accepted,orchard_job,hash,104);};
+    for(const bool orchard_job:{true,false}) {
+        const auto kept=answer({BlockRejectCode::STORED_NOT_VALIDATED,"retained",hash,104,false,false},orchard_job);
+        ASSERT_TRUE(kept.isObject());
+        EXPECT_EQ(kept["code"].asString(),"block-retained");
+        EXPECT_NE(kept["error"].asString().find("kept"),std::string::npos)<<kept.toStyledString();
+        EXPECT_EQ(kept["error"].asString().find("connected if"),std::string::npos);   // promises nothing about later
+        const auto refused=answer(BlockAcceptResult::Rejected(BlockRejectCode::CONNECT_FAILED,"connect failed",hash,104),orchard_job);
+        EXPECT_EQ(refused["code"].asString(),"block-rejected");EXPECT_EQ(refused["error"].asString(),"connect failed");
+        const auto invalid=answer(BlockAcceptResult::Rejected(BlockRejectCode::INVALID_TRANSACTION,"invalid",hash,104),orchard_job);
+        EXPECT_EQ(invalid["code"].asString(),"block-rejected");
+        EXPECT_TRUE(answer({BlockRejectCode::OK,"connected",hash,104,true,false},orchard_job).isNull());
+    }
+    // An Orchard job counts only when this very block was connected at this height.
+    EXPECT_EQ(answer({BlockRejectCode::OK,"ok",hash,104,false,false},true)["code"].asString(),"block-rejected");
+    EXPECT_EQ(answer({BlockRejectCode::OK,"ok",other,104,true,false},true)["code"].asString(),"block-rejected");
+    EXPECT_EQ(answer({BlockRejectCode::OK,"ok",hash,105,true,false},true)["code"].asString(),"block-rejected");
+    EXPECT_TRUE(answer({BlockRejectCode::OK,"ok",other,105,false,false},false).isNull());
+}
 TEST(OrchardMiningRpc, LegacyGbtRefusesAtBoundaryAndCapablePoolGetsTypedContract) {
     OrchardRpcMiningFixture f;din::Json p;p["address"]=OrchardMiningPayout;
     const auto legacy=::rpc_getblocktemplate_v14(f.execution,p);

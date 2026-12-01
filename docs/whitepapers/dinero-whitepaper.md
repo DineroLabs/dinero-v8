@@ -2,8 +2,8 @@
 
 **Revision 1.0 — November 2026**
 
-**Armin Hajdarevic**
-**arminhaj@stanford.edu**
+**Team Dinero**
+**Team@DineroLabs.org**
 
 > **Revision history.** This is Revision 1.0, which describes the protocol as deployed on Dinero mainnet (genesis 17 April 2026, Orchard shielded pool active since block 150000 on 10 November 2026). Revision 0.1 ("A Two-Lane Monetary System", March 2026) described a CLSAG-based private lane that was not deployed. The private lane that actually shipped is derived from the Zcash Orchard protocol. Where Rev 0.1 and the deployed protocol differ, this revision follows the deployed protocol.
 
@@ -302,4 +302,4 @@ Dinero does not exist in a vacuum. Every major component of this protocol traces
 
 Dinero is an integration project. The cryptographic and protocol-design innovations acknowledged above were created by their respective authors; Dinero's specific contribution is the combination — Utreexo in the consensus header, ML-DSA-65 at the consensus layer from block 0 with a scheme registry for further PQ schemes, Orchard as the shielded pool, Taproot and a narrow covenant model for the transparent lane, and the engineering discipline required to run those components on a live chain. Where errors remain in this document, they are the author's alone.
 
-*— Armin Hajdarevic, November 2026.*
+*— Team Dinero, November 2026.*

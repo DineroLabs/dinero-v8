@@ -47,6 +47,18 @@ public:
     std::shared_ptr<const orchard::WalletStateBytes> recovery{};
   };
   static constexpr size_t kMaxPending = 128;
+  // Which construction the entry's saved plan replays: 1 is the original one,
+  // which only the locally patched Orchard library can rebuild; 2 is the
+  // current one. No value when the entry holds no saved plan; 0 for a plan
+  // this build does not recognise. Reads the plan's first bytes only.
+  [[nodiscard]] static std::optional<unsigned> SavedPlanVersion(const Entry &) noexcept;
+  // Tests only. No build can make a version-1 plan any more, so a test that
+  // needs a wallet holding one asks for current plans to be reported as
+  // version 1 while it runs. It is present in release builds on purpose:
+  // this file is compiled once into a library that the node and the tests
+  // both link, so leaving it out would mean building that library twice. It
+  // is off unless a test turns it on, and nothing outside tests calls it.
+  static void ReportCurrentPlansAsVersion1ForTest(bool) noexcept;
   [[nodiscard]] static OrchardOperationQueue Empty(orchard::SigningDomain);
   [[nodiscard]] OrchardOperationQueue
   Reserve(const orchard::Hash &operation_id,
@@ -59,6 +71,11 @@ public:
   // archival and reorg reconciliation must be supplied by the wallet host.
   [[nodiscard]] OrchardOperationQueue
   CancelReserved(const orchard::Hash &) const;
+  // Remove a signed spend (never a shield). The entry cannot know whether its
+  // transaction left the node: the wallet host must have established that it
+  // did not, that it is not in the mempool, and that the chain has not seen it.
+  [[nodiscard]] OrchardOperationQueue
+  CancelUnsentSpend(const orchard::Hash &) const;
   const std::map<orchard::Hash, Entry> &Entries() const noexcept {
     return entries_;
   }

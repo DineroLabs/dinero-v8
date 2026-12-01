@@ -32,6 +32,7 @@ din::Json rpc_context_getblockhash(const ExecutionContext&, const din::Json&);
 din::Json rpc_getblocktemplate_v14(const ExecutionContext&, const din::Json&);
 din::Json rpc_mining_getjob(const ExecutionContext&, const din::Json&);
 din::Json rpc_mining_submit(const ExecutionContext&, const din::Json&);
+din::Json MiningSubmitRefusal(const ::dinero::BlockAcceptResult&, bool orchard_job, const ::dinero::uint256& hash, uint64_t height);
 din::Json rpc_context_getblock(const ExecutionContext&, const din::Json&);
 din::Json rpc_context_getblockheader(const ExecutionContext&, const din::Json&);
 din::Json rpc_context_wallet_getrawtransaction(const ExecutionContext&, const din::Json&);
@@ -390,6 +391,25 @@ struct ShieldedStateStartupTestAccess {
         return s.ConnectTip(next,&error,&invalid);
     }
     static bool DisconnectBoundary(ChainstateService& s,CBlockIndex* next) {return s.DisconnectTip(next);}
+    // Swap the live forest for another one, returning the one that was there.
+    static consensus::UtreexoForest ReplaceForest(ChainstateService& s,const consensus::UtreexoForest& forest) {
+        auto lock=s.AcquireBlockIngressActivationLock();
+        consensus::UtreexoForest previous=s.consensus_utxo_set_->GetForest();
+        s.consensus_utxo_set_->ReplaceForestGuarded(forest);
+        return previous;
+    }
+    // "matches", "mismatch" or "unavailable" (the type itself is private).
+    static std::string TipForestBeforeReorg(ChainstateService& s) {
+        auto lock=s.AcquireBlockIngressActivationLock();
+        switch(s.CheckTipForestBeforeReorgUnderLock()) {
+            case ChainstateService::TipForestCheck::Matches: return "matches";
+            case ChainstateService::TipForestCheck::Mismatch: return "mismatch";
+            case ChainstateService::TipForestCheck::Unavailable: return "unavailable";
+        }
+        return "?";
+    }
+    static void MarkBodyUnreadable(ChainstateService& s,const uint256& hash) {s.unreadable_blocks_.mark(hash);}
+    static bool BodyMarkedUnreadable(ChainstateService& s,const uint256& hash) {return s.unreadable_blocks_.contains(hash);}
     static bool BoundaryTipIs(const ChainstateService& s,const CBlockIndex* tip) {return s.active_tip_==tip;}
     static bool AuditBoundary(ChainstateService& s) {return s.VerifyConsensusJournalAtActiveTip();}
     static auto& CatalogWriterMutex(ChainstateService& s){return s.activation_mutex_;}

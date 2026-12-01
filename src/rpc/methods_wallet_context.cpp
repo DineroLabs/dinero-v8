@@ -39,6 +39,7 @@
 #include "wallet/runtime_wallet_balance.h"
 #if DINERO_WALLET_RAW_ORCHARD
 #include "wallet/runtime_ordinary_tip.h"
+#include "orchard_transaction.h"
 #endif
 #include "wallet/hd_wallet.h"
 #include "wallet/wallet_transaction_signer.h"
@@ -5620,7 +5621,7 @@ din::Json rpc_context_wallet_listtransactions(const ExecutionContext& ctx, const
 }
 
 /**
- * GetPrevoutInfo - Helper to lookup previous output information
+ * WalletGetPrevoutInfo - Helper to lookup previous output information
  *
  * Searches for a specific output from a previous transaction.
  * Tries multiple sources in order of efficiency:
@@ -5634,10 +5635,9 @@ din::Json rpc_context_wallet_listtransactions(const ExecutionContext& ctx, const
  * @param out_script [OUT] scriptPubKey of the output
  * @return true if prevout was found, false otherwise
  */
-template<typename ChainDBType>
-static bool GetPrevoutInfo(
+bool WalletGetPrevoutInfo(
     dinero::ChainstateService* chainstate,
-    ChainDBType* chain_db,
+    dinero::ChainDB* chain_db,
     dinero::BlockStorage* block_storage,
     uint32_t current_height,
     const uint256& prev_txid,
@@ -5645,7 +5645,32 @@ static bool GetPrevoutInfo(
     int64_t& out_value,
     std::vector<uint8_t>& out_script)
 {
-    // Search through blocks to find the previous transaction
+    if (chainstate) {
+        // Through the transaction index, with the reader that knows every
+        // transaction format (as blockchain.gettransaction does). The walk
+        // below reads each block as a historical block and skips the ones
+        // that do not read, so a coin created in a block that holds an
+        // Orchard transaction was never found.
+        const auto made = chainstate->getTransactionInclusion(prev_txid);
+        if (!made.ok()) return false;
+        if (made->body.IsOrchard()) {
+#if DINERO_WALLET_RAW_ORCHARD
+            const auto& outputs = made->body.Orchard().Outputs();
+            if (vout >= outputs.size()) return false;
+            out_value = static_cast<int64_t>(outputs[vout].amount_una);
+            out_script = outputs[vout].script_pub_key;
+            return true;
+#else
+            return false;  // a build without Orchard cannot read its outputs
+#endif
+        }
+        const auto& tx = made->body.Historical();
+        if (vout >= tx.vout.size()) return false;
+        out_value = tx.vout[vout].value.GetInt64();
+        out_script = tx.vout[vout].scriptPubKey;
+        return true;
+    }
+    // Without a chainstate service (tools, some tests): walk the chain.
     for (int32_t height = current_height; height >= 0; --height) {
         std::string block_hash_str = dinero::storage::GetBlockHash(chain_db, height);
         if (block_hash_str.empty()) continue;
@@ -5677,6 +5702,138 @@ static bool GetPrevoutInfo(
     }
 
     return false;  // Transaction not found
+}
+
+/**
+ * The chain part of wallet.gettransaction: block, inputs, outputs and fee of a
+ * confirmed transaction. The transaction is found through the transaction
+ * index with the reader that knows every transaction format. The walk that
+ * follows reads each block as a historical block and skips the ones that do
+ * not read, so on its own it never found a transaction in a block that holds
+ * an Orchard transaction.
+ */
+void AddWalletTransactionChainDetail(const ExecutionContext& ctx, const std::string& txid, din::Json& result) {
+    if (!ctx.daemon || !ctx.daemon->chainstate) return;
+    auto chainstate = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
+    if (!chainstate) return;
+    auto* chain_db = chainstate->GetChainDB();
+    if (!chain_db) return;
+
+    uint32_t current_height = chainstate->getBlockHeight();
+    uint256 target_txid = uint256::FromHexUnsafe(txid);
+    bool found_in_chain = false;
+
+    const auto render = [&](const dinero::Transaction& tx, const uint256& block_hash, int32_t height) {
+
+        // Add detailed breakdown
+        result["blockhash"] = block_hash.GetHex();
+        result["blockheight"] = static_cast<int>(height);
+
+        // Input breakdown
+        din::Json inputs_array = din::arr();
+        int64_t total_input = 0;
+        for (const auto& input : tx.vin) {
+            din::Json input_obj;
+            input_obj["txid"] = input.prevout.txid.AsUint256().GetHex();
+            input_obj["vout"] = static_cast<int>(input.prevout.vout);
+
+            // Lookup prevout amount (if not coinbase)
+            if (!tx.IsCoinbase()) {
+                int64_t prevout_value = 0;
+                std::vector<uint8_t> prevout_script;
+
+                if (WalletGetPrevoutInfo(
+                        chainstate.get(),
+                        chain_db,
+                        ctx.daemon ? ctx.daemon->block_storage.get() : nullptr,
+                        current_height,
+                        input.prevout.txid.AsUint256(),
+                        input.prevout.vout,
+                        prevout_value,
+                        prevout_script)) {
+                    input_obj["value"] = static_cast<double>(prevout_value) / 1e8;
+                    total_input += prevout_value;
+                }
+            }
+
+            inputs_array.append(input_obj);
+        }
+        result["inputs"] = inputs_array;
+        result["input_count"] = static_cast<int>(tx.vin.size());
+
+        // Output breakdown
+        din::Json outputs_array = din::arr();
+        uint64_t total_output = 0;
+        bool has_confidential_outputs = false;
+        for (size_t i = 0; i < tx.vout.size(); ++i) {
+            const auto& output = tx.vout[i];
+            din::Json output_obj;
+            output_obj["vout"] = static_cast<int>(i);
+            PopulateWalletOutputDisplay(output_obj, output);
+            output_obj["type"] = output.IsTaproot() ? "taproot" : (output.IsSegWitV0() ? "segwit_v0" : "legacy");
+            has_confidential_outputs = has_confidential_outputs || output.is_confidential;
+
+            // Check if this is a change output by comparing with wallet addresses
+            // For now, mark as "output" - wallet could enhance this
+            output_obj["category"] = "output";
+
+            outputs_array.append(output_obj);
+            if (!output.is_confidential) {
+                total_output += output.value.GetUna();  // Phase M.6.2
+            }
+        }
+        result["outputs"] = outputs_array;
+        result["output_count"] = static_cast<int>(tx.vout.size());
+        result["has_confidential_outputs"] = has_confidential_outputs;
+
+        // Add fee calculation (if inputs were resolved)
+        if (!tx.IsCoinbase() && total_input > 0 && !has_confidential_outputs) {
+            int64_t fee = total_input - static_cast<int64_t>(total_output);
+            result["fee"] = static_cast<double>(fee) / 1e8;
+            result["fee_una"] = static_cast<double>(fee);
+        } else if (has_confidential_outputs) {
+            result["fee_hidden"] = true;
+        }
+
+    };
+
+    const auto made = chainstate->getTransactionInclusion(target_txid);
+    if (made.ok()) {
+        found_in_chain = true;
+        if (made->body.IsOrchard()) {
+            result["blockhash"] = made->block_hash.GetHex();
+            result["blockheight"] = static_cast<int>(made->height);
+            result["classification"] = "orchard";
+            result["hint"] = "Use blockchain.gettransaction for the inputs, outputs and fee";
+        } else {
+            render(made->body.Historical(), made->block_hash, static_cast<int32_t>(made->height));
+        }
+    }
+
+    for (int32_t height = current_height; !found_in_chain && height >= 0 && height > static_cast<int32_t>(current_height) - 1000; --height) {
+        std::string block_hash_str = dinero::storage::GetBlockHash(chain_db, height);
+        if (block_hash_str.empty()) continue;
+
+        uint256 block_hash = uint256::FromHexUnsafe(block_hash_str);
+        auto block_result = ReadWalletRpcBlock(
+            chainstate.get(),
+            chain_db,
+            ctx.daemon ? ctx.daemon->block_storage.get() : nullptr,
+            block_hash);
+        if (block_result.status() != dinero::Status::Ok) continue;
+
+        for (const auto& tx : block_result.value().vtx) {
+            if (tx.GetTxid().AsUint256() == target_txid) {
+                found_in_chain = true;
+                render(tx, block_hash, height);
+                break;
+            }
+        }
+    }
+
+    if (!found_in_chain) {
+        result["note"] = "Transaction confirmed but detailed breakdown unavailable (block may be pruned)";
+    }
 }
 
 /**
@@ -5747,117 +5904,7 @@ din::Json rpc_context_wallet_gettransaction(const ExecutionContext& ctx, const d
         result["label"] = tx_info.label;
 
         // Try to get detailed breakdown from blockchain
-        if (ctx.daemon->chainstate) {
-            auto chainstate = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
-            if (chainstate) {
-                auto* chain_db = chainstate->GetChainDB();
-                if (chain_db) {
-                    // Search for transaction in blockchain for detailed breakdown
-                    uint32_t current_height = chainstate->getBlockHeight();
-                    uint256 target_txid = uint256::FromHexUnsafe(txid);
-                    bool found_in_chain = false;
-
-                    for (int32_t height = current_height; height >= 0 && height > static_cast<int32_t>(current_height) - 1000; --height) {
-                        std::string block_hash_str = dinero::storage::GetBlockHash(chain_db, height);
-                        if (block_hash_str.empty()) continue;
-
-                        uint256 block_hash = uint256::FromHexUnsafe(block_hash_str);
-                        auto block_result = ReadWalletRpcBlock(
-                            chainstate.get(),
-                            chain_db,
-                            ctx.daemon ? ctx.daemon->block_storage.get() : nullptr,
-                            block_hash);
-                        if (block_result.status() != dinero::Status::Ok) continue;
-
-                        const dinero::Block& block = block_result.value();
-
-                        for (const auto& tx : block.vtx) {
-                            if (tx.GetTxid().AsUint256() == target_txid) {
-                                found_in_chain = true;
-
-                                // Add detailed breakdown
-                                result["blockhash"] = block_hash.GetHex();
-                                result["blockheight"] = static_cast<int>(height);
-
-                                // Input breakdown
-                                din::Json inputs_array = din::arr();
-                                int64_t total_input = 0;
-                                for (const auto& input : tx.vin) {
-                                    din::Json input_obj;
-                                    input_obj["txid"] = input.prevout.txid.AsUint256().GetHex();
-                                    input_obj["vout"] = static_cast<int>(input.prevout.vout);
-
-                                    // Lookup prevout amount (if not coinbase)
-                                    if (!tx.IsCoinbase()) {
-                                        int64_t prevout_value = 0;
-                                        std::vector<uint8_t> prevout_script;
-
-                                        if (GetPrevoutInfo(
-                                                chainstate.get(),
-                                                chain_db,
-                                                ctx.daemon ? ctx.daemon->block_storage.get() : nullptr,
-                                                current_height,
-                                                input.prevout.txid.AsUint256(),
-                                                input.prevout.vout,
-                                                prevout_value,
-                                                prevout_script)) {
-                                            input_obj["value"] = static_cast<double>(prevout_value) / 1e8;
-                                            total_input += prevout_value;
-                                        }
-                                    }
-
-                                    inputs_array.append(input_obj);
-                                }
-                                result["inputs"] = inputs_array;
-                                result["input_count"] = static_cast<int>(tx.vin.size());
-
-                                // Output breakdown
-                                din::Json outputs_array = din::arr();
-                                uint64_t total_output = 0;
-                                bool has_confidential_outputs = false;
-                                for (size_t i = 0; i < tx.vout.size(); ++i) {
-                                    const auto& output = tx.vout[i];
-                                    din::Json output_obj;
-                                    output_obj["vout"] = static_cast<int>(i);
-                                    PopulateWalletOutputDisplay(output_obj, output);
-                                    output_obj["type"] = output.IsTaproot() ? "taproot" : (output.IsSegWitV0() ? "segwit_v0" : "legacy");
-                                    has_confidential_outputs = has_confidential_outputs || output.is_confidential;
-
-                                    // Check if this is a change output by comparing with wallet addresses
-                                    // For now, mark as "output" - wallet could enhance this
-                                    output_obj["category"] = "output";
-
-                                    outputs_array.append(output_obj);
-                                    if (!output.is_confidential) {
-                                        total_output += output.value.GetUna();  // Phase M.6.2
-                                    }
-                                }
-                                result["outputs"] = outputs_array;
-                                result["output_count"] = static_cast<int>(tx.vout.size());
-                                result["has_confidential_outputs"] = has_confidential_outputs;
-
-                                // Add fee calculation (if inputs were resolved)
-                                if (!tx.IsCoinbase() && total_input > 0 && !has_confidential_outputs) {
-                                    int64_t fee = total_input - static_cast<int64_t>(total_output);
-                                    result["fee"] = static_cast<double>(fee) / 1e8;
-                                    result["fee_una"] = static_cast<double>(fee);
-                                } else if (has_confidential_outputs) {
-                                    result["fee_hidden"] = true;
-                                }
-
-                                break;
-                            }
-                        }
-
-                        if (found_in_chain) break;
-                    }
-
-                    if (!found_in_chain) {
-                        result["note"] = "Transaction confirmed but detailed breakdown unavailable (block may be pruned)";
-                    }
-                }
-            }
-        }
+        AddWalletTransactionChainDetail(ctx, txid, result);
 
         if (RefuseAfterLegacyTransparentRead(ctx, wallet_service, result)) return result;
     } catch (const std::exception& e) {

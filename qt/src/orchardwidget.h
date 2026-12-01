@@ -69,10 +69,12 @@ private Q_SLOTS:
     void onAccountChanged(int index);
     void onCreateAccount();
     void onNewAddress();
+    void onExportViewingKey();
     void onReview();
     void onRetry();
     void onResumeSelected();
     void onCancelSelected();
+    void onEstimateDue();
     void onPoll();
     void updateForm();
 
@@ -139,6 +141,14 @@ private:
     QPushButton* newAddress_;
     QLineEdit* receiveAddress_;
     QPushButton* copyAddress_;
+    // The viewing key is shown only after the user asked for it and agreed,
+    // and is cleared when the wallet, the account or the lock state changes.
+    QPushButton* viewingKeyButton_ = nullptr;
+    QLineEdit* viewingKey_ = nullptr;
+    QPushButton* copyViewingKey_ = nullptr;
+    QPushButton* hideViewingKey_ = nullptr;
+    bool viewingKeyInFlight_ = false;
+    void hideViewingKey();
     QComboBox* mode_;
     QLineEdit* recipient_;
     QLineEdit* amount_;
@@ -151,6 +161,18 @@ private:
     QPushButton* retry_;
     QPushButton* resume_;
     QPushButton* cancel_ = nullptr;
+    // The fee the node says the payment being typed needs (sends and
+    // unshields). Asked a moment after the recipient and amount stop
+    // changing; never for a shield.
+    QString estimateIntentKey() const;
+    QTimer* estimateTimer_ = nullptr;
+    QString estimateKey_;                      // the intent the fields below belong to
+    QString estimateToken_;                    // the request in flight, if any
+    quint64 estimateSerial_ = 0;
+    std::optional<quint64> estimatedFeeUna_;   // what the node answered for estimateKey_
+    bool estimateInsufficient_ = false;        // the account cannot pay it plus its fee
+    bool feeChosenByUser_ = false;             // the user typed a fee: never overwritten
+    bool cancelWasSigned_ = false;   // which kind of cancel the request in flight is
     QString cancelOperationId_;   // the request a cancel call is in flight for
     QTableWidget* operations_;
     QLabel* operationsEmpty_;

@@ -10170,19 +10170,48 @@ void ChainstateService::PersistStoredBodyPosition(const uint256& hash, const Fil
     // the newly repaired body unreadable after we clear it.
     auto activation_lock = AcquireBlockIngressActivationLock();
     if (!chain_db_) return;
+    // A stored body that the reader for its kind can read back. The historical
+    // decoder cannot read a block that holds an Orchard transaction; at an
+    // activated height such a body is read through the typed reader.
+    const auto typed_body_readable = [&]() -> bool {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+        if (!block_storage_) return false;
+        const auto metadata = chain_db_->getHeaderMetadata(hash);
+        if (!metadata.ok() || !consensus::OrchardActiveForHeight(Params(), metadata->height) ||
+            !(metadata->status_flags & BLOCK_HAVE_DATA) || metadata->data_size == 0) return false;
+        try {
+            const auto typed = ReadRuntimeBlockUnderLock(*chain_db_, block_storage_.get(), hash, metadata->height);
+            return typed.ok() && typed->IsOrchardProfile();
+        } catch (const std::exception&) {
+            return false;
+        }
+#else
+        return false;
+#endif
+    };
     const auto release_readable_quarantine = [&]() {
         // Deep fork-heal testing exposed bodies downloaded below the active tip
         // that never reach the ordinary scheduler drain. Metadata publication
         // must repair their readability marker too, but only after a strict
         // read verifies the stored bytes/hash. This grants no consensus validity.
+        // Either reader: with the historical one alone, a block that holds an
+        // Orchard transaction could never leave the quarantine.
         if (unreadable_blocks_.contains(hash) &&
-            ReadStoredBlock(hash).status() == Status::Ok) {
+            (ReadStoredBlock(hash).status() == Status::Ok || typed_body_readable())) {
             unreadable_blocks_.clear(hash);
         }
     };
     if (pos.offset > std::numeric_limits<uint32_t>::max()) {
         if (logger_) logger_->warning("[#309] PersistStoredBodyPosition: data offset exceeds uint32 for " +
                                       hash.GetHex().substr(0, 16));
+        return;
+    }
+    // A block that holds an Orchard transaction and already has a readable
+    // body keeps it. The archival helper below judges "already readable" with
+    // the historical decoder, so for such a block it rewrote the stored
+    // position to every newly delivered copy and reported the good one stale.
+    if (typed_body_readable()) {
+        release_readable_quarantine();
         return;
     }
     const auto persist_result = storage::PersistVerifiedArchivalBodyPosition(
@@ -11714,6 +11743,17 @@ void ChainstateService::RequestBlocks(const std::vector<std::string>& block_hash
             bool has_proofless_block = false;
             if (chain_db_ && hasBlockByHash(hash_u256)) {
                 if (stateless_mode) {
+                    // Not reached today. RequestBlocks has one caller, the
+                    // validated-headers handler, and that handler returns
+                    // before calling it when utreexo_stateless is set (the
+                    // download scheduler owns fetching in that mode). So this
+                    // historical-only read is never asked for a block that
+                    // holds an Orchard transaction. If a second caller is
+                    // ever added for stateless mode, this read must first
+                    // learn the typed block format: it would report such a
+                    // stored block as unusable and fetch it again. A typed
+                    // read here needs the activation lock, which must not be
+                    // taken under block_request_state_mutex_.
                     auto block_result = getBlockByHash(hash_u256);
                     if (block_result.status() == Status::Ok) {
                         has_usable_block = block_result.value().utreexo.has_value();
@@ -14726,19 +14766,9 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
     // This prevents cascading corruption during disconnect/reconnect.
     // ═══════════════════════════════════════════════════════════════════════════
     if (!disconnect_path.empty() && consensus_utxo_set_ && active_tip_) {
-        // Get current forest commitment
-        auto current_commitment = consensus_utxo_set_->SnapshotForestCommitment();
-
-        // Fetch the active tip block to get its utreexo_root (AFTER-state)
-        auto block_result = ReadStoredBlock(active_tip_->hash);
-        if (block_result.status() == Status::Ok) {
-            const Block& tip_block = block_result.value();
-            const uint256& expected_root = tip_block.header.utreexo_root;
-
-            // Convert forest commitment to uint256 for comparison
-            uint256 forest_root;
-            std::memcpy(forest_root.begin(), current_commitment.data(), 32);
-
+        uint256 expected_root, forest_root;
+        const auto verdict = CheckTipForestBeforeReorgUnderLock(&expected_root, &forest_root);
+        if (verdict != TipForestCheck::Unavailable) {
             std::cout << "════════════════════════════════════════════════════════════════" << std::endl;
             std::cout << "🔍 [PHASE 3.3] Forest snapshot validation" << std::endl;
             std::cout << "════════════════════════════════════════════════════════════════" << std::endl;
@@ -14746,19 +14776,19 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
             std::cout << "   Expected utreexo_root: " << expected_root.GetHex().substr(0, 16) << "..." << std::endl;
             std::cout << "   Forest commitment:     " << forest_root.GetHex().substr(0, 16) << "..." << std::endl;
             std::cout << "════════════════════════════════════════════════════════════════" << std::endl;
-
-            if (forest_root != expected_root) {
-                if (logger_) {
-                    logger_->error("❌ [PHASE 3.3] FOREST SNAPSHOT MISMATCH!");
-                    logger_->error("   Expected (tip header): " + expected_root.GetHex());
-                    logger_->error("   Actual (forest):       " + forest_root.GetHex());
-                    logger_->error("   Active tip height:     " + std::to_string(active_tip_->height));
-                    logger_->error("   ABORTING REORG - forest state corrupted or out of sync");
-                    logger_->error("   Manual intervention required: resync or restore from backup");
-                }
-                return;
+        }
+        if (verdict == TipForestCheck::Mismatch) {
+            if (logger_) {
+                logger_->error("❌ [PHASE 3.3] FOREST SNAPSHOT MISMATCH!");
+                logger_->error("   Expected (tip header): " + expected_root.GetHex());
+                logger_->error("   Actual (forest):       " + forest_root.GetHex());
+                logger_->error("   Active tip height:     " + std::to_string(active_tip_->height));
+                logger_->error("   ABORTING REORG - forest state corrupted or out of sync");
+                logger_->error("   Manual intervention required: resync or restore from backup");
             }
-
+            return;
+        }
+        if (verdict == TipForestCheck::Matches) {
             if (logger_) logger_->info("[PHASE 3.3] Forest snapshot validated: commitment matches tip header");
         } else {
             // Can't fetch block - this is unusual but not necessarily fatal
@@ -15545,6 +15575,7 @@ std::pair<uint64_t, uint64_t> ChainstateService::RebuildTxIndex() {
     int tip_height = tip_result.value().height;
     uint64_t indexed_blocks = 0;
     uint64_t indexed_txs = 0;
+    uint64_t unreadable_blocks = 0;
 
     if (logger_) logger_->info("[RebuildTxIndex] Building tx index for " +
                  std::to_string(tip_height + 1) + " blocks...");
@@ -15555,15 +15586,30 @@ std::pair<uint64_t, uint64_t> ChainstateService::RebuildTxIndex() {
         auto hash_result = chain_db_->getBlockHashByHeight(h);
         if (!hash_result.ok()) continue;
 
+        // The transaction ids of the block, in order. The historical decoder
+        // cannot read a block that holds an Orchard transaction; such a block
+        // is read through the typed reader, which reads both kinds.
+        std::vector<uint256> txids;
         auto block_result = getBlockByHash(hash_result.value());
-        if (!block_result.ok()) continue;
-
-        const auto& block = block_result.value();
+        if (block_result.ok()) {
+            txids.reserve(block_result.value().vtx.size());
+            for (const auto& tx : block_result.value().vtx) txids.push_back(tx.GetTxid().AsUint256());
+        } else {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+            const auto typed = getRuntimeBlockByHash(hash_result.value());
+            if (!typed.ok() || !*typed || !(*typed)->IsOrchardProfile()) { ++unreadable_blocks; continue; }
+            const auto& transactions = (*typed)->Orchard().Transactions();
+            txids.reserve(transactions.size());
+            for (const auto& tx : transactions) txids.push_back(tx.GetTxid().AsUint256());
+#else
+            ++unreadable_blocks;
+            continue;
+#endif
+        }
         rocksdb::WriteBatch batch;
 
-        for (uint32_t tx_idx = 0; tx_idx < block.vtx.size(); tx_idx++) {
-            auto txid = block.vtx[tx_idx].GetTxid().AsUint256();
-            chain_db_->putTxIndex(token, txid, hash_result.value(), tx_idx, &batch);
+        for (uint32_t tx_idx = 0; tx_idx < txids.size(); tx_idx++) {
+            chain_db_->putTxIndex(token, txids[tx_idx], hash_result.value(), tx_idx, &batch);
             indexed_txs++;
         }
 
@@ -15578,6 +15624,12 @@ std::pair<uint64_t, uint64_t> ChainstateService::RebuildTxIndex() {
 
     if (logger_) logger_->info("[RebuildTxIndex] Complete: " +
                  std::to_string(indexed_txs) + " transactions indexed");
+    // A block that could not be read leaves its transactions out of the index.
+    // Say so: a pruned or snapshot-started node has many such blocks by design,
+    // a full archive should have none.
+    if (unreadable_blocks && logger_)
+        logger_->warning("[RebuildTxIndex] " + std::to_string(unreadable_blocks) +
+                         " block(s) could not be read; their transactions are not in the index");
 
     return {indexed_blocks, indexed_txs};
 }
@@ -16745,30 +16797,14 @@ std::optional<uint32_t> ChainstateService::RecoverTransparentSnapshotWallet(
         genesis.vtx.push_back(generation);
         auto snapshot_data=ReadSnapshotWalletSourceFile(path,base_header,recovery_base,genesis);
         const bool partial_base=v5_parent_mode&&v6_partial_base_for_tests;
-        // The composed tail (stage C): post-base blocks are typed Orchard
-        // candidates, so their transparent effects come from the verified
-        // account replay (activation prefix + outbox), not raw bodies. The
-        // replay is immutable; capture and extraction stay outside the final
-        // locks, and the tip binding is rechecked under them below.
         std::vector<RecoveryTailBlock> typed_tail;
-        if(v5_parent_mode&&!partial_base){
-#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
-            const auto replay=getRuntimeAccountReplay();
-            if(!replay.ok())return fail("waiting for verified post-snapshot typed history");
-            auto effects=ReadRecoveryTailEffects(**replay);
-            if(effects.base_height!=recovery_base||effects.base_hash!=base_header.GetHash())
-                return fail("typed history base does not match the configured V5 source");
-            if(effects.blocks.empty()||effects.blocks.back().hash!=tip||effects.blocks.back().height!=target)
-                return fail("waiting for verified post-snapshot typed history");
-            typed_tail=std::move(effects.blocks);
-#else
-            return fail("waiting for verified post-snapshot typed history");
-#endif
-        }
-        // Partial v5-parent mode carries no post-base bodies: the history's
-        // captured tip IS the base header. The composed mode binds the real tip.
-        SelectedWalletHistory::Builder builder(network,genesis_hash,
-            partial_base?base_header.GetHash():tip);
+        // The V5 parent path verifies the costly fixed source and owned
+        // creation bodies before binding the moving tip from its typed tail.
+        // Ordinary post-snapshot recovery still owns exact bodies through the
+        // tip captured above.
+        std::unique_ptr<SelectedWalletHistory::Builder> builder;
+        if(!v5_parent_mode)
+            builder=std::make_unique<SelectedWalletHistory::Builder>(network,genesis_hash,tip);
         std::reverse(ancestry.begin(),ancestry.end());size_t material=0,missing=0;
         const auto* daemon=DaemonContext::instance();
         const auto peers=daemon&&daemon->chainstate.get()==this?std::dynamic_pointer_cast<P2PService>(daemon->p2p):nullptr;
@@ -16787,7 +16823,7 @@ std::optional<uint32_t> ChainstateService::RecoverTransparentSnapshotWallet(
             if(body->GetHash()!=hash||body->vtx.empty()||consensus::ComputeMerkleRoot(body->vtx,&mutated)!=body->header.merkle_root||mutated)
                 return fail("selected recovery body inclusion failed");
             const auto size=body->Serialize().size();if(size>128*1024*1024-material)return fail("wallet recovery bodies exceed material limit");
-            material+=size;builder.AppendBlock(*body);
+            material+=size;builder->AppendBlock(*body);
         }
         if(missing)return fail("waiting for selected post-snapshot wallet history");
         // Old leaves bind value/script/outpoint but not height/coinbase. Verify
@@ -16796,6 +16832,8 @@ std::optional<uint32_t> ChainstateService::RecoverTransparentSnapshotWallet(
         // header selector need not retain a second in-memory copy of the prefix.
         std::map<uint32_t,uint256> legacy_ancestry;
         legacy_ancestry.emplace(recovery_base,base_header.GetHash());
+        std::vector<std::pair<uint256,uint32_t>> verified_legacy_origins;
+        std::set<uint256> pending_legacy_origins;
         for(const auto& coin:snapshot_data.coins){
             if(coin.maturity_bound||!scripts.contains(coin.script))continue;
             while(legacy_ancestry.begin()->first>coin.height){
@@ -16807,7 +16845,15 @@ std::optional<uint32_t> ChainstateService::RecoverTransparentSnapshotWallet(
                 legacy_ancestry.emplace(height-1,header->prev_block_hash);
             }
             const auto origin=legacy_ancestry.at(coin.height);
-            const auto body=read_body(origin);if(!body)return fail("waiting for owned legacy coin creation history");
+            const auto body=read_body(origin);
+            if(!body){
+                // The downloader is asynchronous and bounded to eight public
+                // bodies. Queue a batch now; a single missing origin used to
+                // make each phone retry discover only one more block.
+                pending_legacy_origins.insert(origin);
+                if(pending_legacy_origins.size()>=8)break;
+                continue;
+            }
             bool mutated=false;if(body->GetHash()!=origin||consensus::ComputeMerkleRoot(body->vtx,&mutated)!=body->header.merkle_root||mutated)
                 return fail("legacy owned coin creation inclusion failed");
             bool found=false;
@@ -16819,10 +16865,59 @@ std::optional<uint32_t> ChainstateService::RecoverTransparentSnapshotWallet(
                 found=true;break;
             }
             if(!found)return fail("legacy owned coin creation missing");
-            builder.AddVerifiedLegacyOrigin(coin.txid,coin.output);
+            verified_legacy_origins.emplace_back(coin.txid,coin.output);
+        }
+        if(!pending_legacy_origins.empty())return fail("waiting for owned legacy coin creation history");
+        // Obtain the immutable replay before taking the selected-source lock:
+        // constructing it can wait for a history download or replay a large
+        // prefix. Once it exists, bind it to the selected tip under that lock
+        // before walking its typed effects. A newly mined block must not make
+        // a 20-second extraction lose the exact-tip fence on every attempt.
+        std::shared_ptr<const RuntimeAccountReplay> selected_replay;
+        if(v5_parent_mode&&!partial_base){
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+            const auto replay=getRuntimeAccountReplay();
+            if(!replay.ok())return fail("waiting for verified post-snapshot typed history");
+            selected_replay=*replay;
+#else
+            return fail("waiting for verified post-snapshot typed history");
+#endif
         }
         std::unique_lock<std::mutex> snapshot(snapshot_load_mutex_);
         std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+        if(v5_parent_mode){
+            if(!partial_base){
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+                const auto replay_tip=selected_replay->Point(selected_replay->Head()).checkpoint;
+                const auto selected_tip=UtreexoRpcSnapshotUnderLock();
+                if(!selected_tip.ok()||selected_tip->height!=replay_tip.height||
+                   selected_tip->block_hash!=replay_tip.block_hash)
+                    return fail("selected wallet recovery source changed; retry");
+                // Extraction walks only the pinned replay. Holding the
+                // selected-source lock through extraction and wallet apply
+                // lets the resulting wallet receipt describe an exact tip,
+                // even while peers announce later blocks.
+                auto effects=ReadRecoveryTailEffects(*selected_replay);
+                if(effects.base_height!=recovery_base||effects.base_hash!=base_header.GetHash())
+                    return fail("typed history base does not match the configured V5 source");
+                if(effects.blocks.empty())
+                    return fail("waiting for verified post-snapshot typed history");
+                target=effects.blocks.back().height;tip=effects.blocks.back().hash;
+                if(target<base_height||target-base_height>20000||target<recovery_base||
+                   target-recovery_base>kMaxV5ParentRecoveryBlocks)
+                    return fail("v5 activation-parent source out of range for this base");
+                typed_tail=std::move(effects.blocks);
+#else
+                return fail("waiting for verified post-snapshot typed history");
+#endif
+            }
+            // Partial test mode carries no post-base bodies; its prepared tip
+            // is the base header. Composed mode binds the current selected tip.
+            builder=std::make_unique<SelectedWalletHistory::Builder>(network,genesis_hash,
+                partial_base?base_header.GetHash():tip);
+        }
+        for(const auto& [txid,output]:verified_legacy_origins)
+            builder->AddVerifiedLegacyOrigin(txid,output);
         const auto current=UtreexoRpcSnapshotUnderLock();
         if(!current.ok()||current->block_hash!=tip||current->height!=target||
            GetSnapshotWalletRecoveryBaseHeight()!=base_height||
@@ -16838,11 +16933,11 @@ std::optional<uint32_t> ChainstateService::RecoverTransparentSnapshotWallet(
             lifetime=assumeutxo_lifecycle_->AcquireSnapshotUse(base_header.GetHash(),base_height);
             if(!lifetime)return fail("snapshot lifecycle changed before wallet recovery");
         }
-        builder.SetSnapshot(recovery_base+1,std::move(snapshot_data),std::move(scripts));
+        builder->SetSnapshot(recovery_base+1,std::move(snapshot_data),std::move(scripts));
         // Under the final locks the captured tip is unchanged, so a composed
         // tail that ends exactly at that tip is the live selected chain.
-        if(!typed_tail.empty())builder.SetTypedTail(std::move(typed_tail));
-        const auto immutable=builder.Build();
+        if(!typed_tail.empty())builder->SetTypedTail(std::move(typed_tail));
+        const auto immutable=builder->Build();
         if(!wallet.RescanFromSelectedHistory(int(recovery_base+1),0,*immutable,session))
             return fail("authenticated snapshot wallet application failed");
         // Partial mode reports the base it actually recovered to, never the
@@ -20325,6 +20420,41 @@ bool ChainstateService::PrepareRuntimeReorgUnderLock(
 #endif
 }
 
+ChainstateService::TipForestCheck ChainstateService::CheckTipForestBeforeReorgUnderLock(
+        uint256* expected_out, uint256* actual_out) {
+    activation_mutex_.AssertHeld("tip forest check before reorg");
+    if (!consensus_utxo_set_ || !active_tip_) return TipForestCheck::Unavailable;
+    std::optional<uint256> expected;
+    try {
+        // The header's utreexo_root is the state AFTER applying that block.
+        const auto block = ReadStoredBlock(active_tip_->hash);
+        if (block.status() == Status::Ok) {
+            expected = block.value().header.utreexo_root;
+        }
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+        else if (chain_db_ && block_storage_ &&
+                 consensus::OrchardActiveForHeight(Params(), active_tip_->height)) {
+            // A tip that holds an Orchard transaction: the historical decoder
+            // cannot read it, and this check used to be skipped for every
+            // such tip. Same header field, read through the typed reader (as
+            // VerifyForkPointForestUnderLock does for a fork point).
+            const auto typed = ReadRuntimeBlockUnderLock(*chain_db_, block_storage_.get(),
+                                                         active_tip_->hash, active_tip_->height);
+            if (typed.ok() && typed->IsOrchardProfile()) expected = typed->Orchard().Header().utreexo_root;
+        }
+#endif
+    } catch (const std::exception&) {
+        return TipForestCheck::Unavailable;
+    }
+    if (!expected) return TipForestCheck::Unavailable;
+    const auto commitment = consensus_utxo_set_->SnapshotForestCommitment();
+    if (commitment.size() != 32) return TipForestCheck::Unavailable;
+    uint256 forest_root;
+    std::memcpy(forest_root.begin(), commitment.data(), 32);
+    if (expected_out) *expected_out = *expected;
+    if (actual_out) *actual_out = forest_root;
+    return forest_root == *expected ? TipForestCheck::Matches : TipForestCheck::Mismatch;
+}
 bool ChainstateService::VerifyForkPointForestUnderLock(CBlockIndex* fork) {
     activation_mutex_.AssertHeld("fork-point forest verification");
     if(!fork)return false;
@@ -24235,7 +24365,7 @@ bool ChainstateService::CheckImportedFundingCreation(const Block& body,const Blo
 std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalletShieldPayment(
         WalletManager& wallet,uint64_t session,uint32_t account,uint64_t expected,
         const std::array<uint8_t,32>& operation,std::span<const orchard::WalletPayment> payments,
-        uint64_t fee,wallet::OrchardProofJobs& jobs){
+        uint64_t fee,wallet::OrchardProofJobs& jobs,double min_fee_rate){
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     if(payments.empty()||payments.size()>DINERO_ORCHARD_V1_MAX_ACTIONS||fee>orchard::kMaxMoneyUna)
         throw std::runtime_error("Shield payment bound");
@@ -24361,6 +24491,8 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
                 }
             };
             auto authority=wallet::AuthenticatedShieldInputs::Grant(wallet,session,point.height,point.block_hash,source.root,std::move(wallet_inputs),current);
+            // Its coins are chosen: judge the fee before a change address is issued.
+            wallet::RequireShieldFeeRateBeforeChange(inputs,total>required,payments.size(),fee,min_fee_rate);
             current();std::vector<orchard::TransparentOutput> outputs;
             {auto lease=wallet.AcquireDatabaseLease();
              if(lease->Session()!=session||!sqlite3_get_autocommit(lease->Database()))throw std::runtime_error("Imported shield wallet session changed");
@@ -24368,7 +24500,7 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
                 const auto decoded=DecodeWitnessAddress(address,network==0?"din":network==1?"tdin":"rdin");
                 if(!decoded.is_valid||decoded.witness_version!=1||decoded.witness_program.size()!=32)throw std::runtime_error("Imported shield change issuance failed");
                 outputs.push_back({total-required,decoded.script_pubkey});}}
-            prepared=wallet::OrchardAccountDelivery::CommitShieldReservation(wallet,session,std::move(catalog),inputs,outputs,&jobs,&authority).queued;
+            prepared=wallet::OrchardAccountDelivery::CommitShieldReservation(wallet,session,std::move(catalog),inputs,outputs,&jobs,&authority,min_fee_rate).queued;
         }else{
         // Existing request lookup requires current state and complete catalog
         // ownership, not a general compact coin view. This empty capture grants
@@ -24486,6 +24618,8 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
                     throw std::runtime_error("Compact input original cohort changed before commit");
                 (void)compact_startup_->owner->CaptureWalletInputsUnderLock(activation_mutex_,selected->context,*header,proofs);
             };
+            // Its coins are chosen: judge the fee before a change address is issued.
+            wallet::RequireShieldFeeRateBeforeChange(inputs,total>required,payments.size(),fee,min_fee_rate);
             current();std::vector<orchard::TransparentOutput> outputs;
             {auto lease=wallet.AcquireDatabaseLease();if(lease->Session()!=session||!sqlite3_get_autocommit(lease->Database()))
                 throw std::runtime_error("Compact input wallet session changed");
@@ -24496,7 +24630,7 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
             auto authority=wallet::AuthenticatedShieldInputs::Grant(wallet,session,candidate_height,candidate_base,candidate_root,std::move(wallet_inputs),current,
                 std::move(input_kinds),std::move(post_base_kinds));
             prepared=wallet::OrchardAccountDelivery::CommitShieldReservation(wallet,session,std::move(catalog),inputs,outputs,&jobs,
-                &authority).queued;
+                &authority,min_fee_rate).queued;
         }else{
         const auto candidates=wallet::OrchardAccountDelivery::ReadPreparedShieldCandidates(
             wallet,session,profile,expected,*catalog);
@@ -24518,6 +24652,8 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
             if(inputs.size()==1024)throw std::runtime_error("Shield selection input capacity exceeded");
         }
         if(total<required)throw std::runtime_error("Insufficient available mature shield funds");
+        // Its coins are chosen: judge the fee before a change address is issued.
+        wallet::RequireShieldFeeRateBeforeChange(inputs,total>required,payments.size(),fee,min_fee_rate);
         // Pin the same session for real change issuance, then release it
         // before the sole reservation writer rechecks session/catalog/inputs.
         // Failed reservation may retain an unused issued change address.
@@ -24547,13 +24683,13 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
         }
         } // Change-issuance lease ends before reservation ownership.
         prepared=wallet::OrchardAccountDelivery::CommitShieldReservation(wallet,session,std::move(catalog),
-            inputs,outputs,&jobs).queued;
+            inputs,outputs,&jobs,nullptr,min_fee_rate).queued;
         }
         }
     }
     return std::move(prepared).Publish();
 #else
-    (void)wallet;(void)session;(void)account;(void)expected;(void)operation;(void)payments;(void)fee;(void)jobs;
+    (void)wallet;(void)session;(void)account;(void)expected;(void)operation;(void)payments;(void)fee;(void)jobs;(void)min_fee_rate;
     throw std::runtime_error("Authenticated Orchard wallet backend unavailable");
 #endif
 }
@@ -24562,7 +24698,7 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
         WalletManager& wallet,uint64_t session,uint32_t account,uint64_t expected,
         const std::array<uint8_t,32>& operation,
         std::span<const orchard::ResolvedInput> inputs,std::span<const orchard::WalletPayment> payments,
-        std::span<const orchard::TransparentOutput> outputs,uint64_t fee,wallet::OrchardProofJobs& jobs) {
+        std::span<const orchard::TransparentOutput> outputs,uint64_t fee,wallet::OrchardProofJobs& jobs,double min_fee_rate) {
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     if(inputs.empty()||inputs.size()>1024)
         throw std::runtime_error("Shield input bound");
@@ -24604,12 +24740,12 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
             throw std::runtime_error("Shield coinbase input is immature");
     }
     prepared=wallet::OrchardAccountDelivery::CommitShieldReservation(wallet,session,std::move(catalog),
-        inputs,outputs,&jobs).queued;
+        inputs,outputs,&jobs,nullptr,min_fee_rate).queued;
     } // Selected owner and captured coin view leave before executor publication.
     return std::move(prepared).Publish();
 #else
     (void)wallet;(void)session;(void)account;(void)expected;(void)operation;
-    (void)inputs;(void)payments;(void)outputs;(void)fee;(void)jobs;
+    (void)inputs;(void)payments;(void)outputs;(void)fee;(void)jobs;(void)min_fee_rate;
     throw std::runtime_error("Authenticated Orchard wallet backend unavailable");
 #endif
 }
@@ -24791,6 +24927,7 @@ std::vector<uint8_t> ChainstateService::finalizeRuntimeWalletShield(
     consensus::AccumulateOrchardInputResources(parsed,snapshot.Coins(),usage);
     const auto authorization=consensus::VerifyOrchardAuthorizations(snapshot,selected->context.domain,selected->context.height,selected->Mtp());
     (void)consensus::CheckOrchardTransactions(selected->context,selected->parent,{&authorization,1},selected->Lookups());
+    consensus::CheckOrchardAnchorPolicy({&authorization,1},selected->Lookups());
     auto bytes=envelope->CanonicalBytes(); // Preallocate before the durable Ready commit.
     const std::function<void()> current_source=selected->compact_coins?std::function<void()>([&]{
         activation_mutex_.AssertHeld("compact shield Ready commit");
@@ -24873,6 +25010,7 @@ ChainstateService::AuthorizeOrchardWalletTransaction(const orchard::TransactionE
     auto authorization=std::make_shared<const consensus::VerifiedOrchardAuthorizations>(
         consensus::VerifyOrchardAuthorizations(snapshot,selected->context.domain,selected->context.height,selected->Mtp()));
     (void)consensus::CheckOrchardTransactions(selected->context,selected->parent,{authorization.get(),1},selected->Lookups());
+    consensus::CheckOrchardAnchorPolicy({authorization.get(),1},selected->Lookups());
     return authorization;
 #else
     (void)envelope;(void)domain;(void)activation;
@@ -24936,6 +25074,7 @@ MempoolOrchardValidation ChainstateService::ValidateOrchardPoolProofsUnderLock(
             consensus::AccumulateOrchardInputResources(parsed,snapshot.Coins(),usage);
             const auto verified=consensus::VerifyOrchardAuthorizations(snapshot,context.domain,context.height,mtp);
             const auto checked=consensus::CheckOrchardTransactions(context,parent,{&verified,1},lookups);
+            consensus::CheckOrchardAnchorPolicy({&verified,1},lookups);
             const auto& flow=checked.Flows().at(0);
             // Each independent reservation must fit the selected parent in
             // every selection order; pending deposits cannot fund withdrawals.
@@ -25013,6 +25152,7 @@ MempoolSelectionValidation ChainstateService::ValidateOrchardSelectionProofsUnde
             transactions, selected->context, selected->coins, selected->Mtp());
         (void)consensus::CheckOrchardTransactions(selected->context, selected->parent,
             checked.Authorizations(), selected->Lookups());
+        consensus::CheckOrchardAnchorPolicy(checked.Authorizations(), selected->Lookups());
         for (const auto& transaction : checked.Transactions()) {
             if (!result.fees.emplace(transaction.txid.AsUint256(), transaction.fee).second)
                 return MempoolSelectionValidation{};
@@ -25599,7 +25739,15 @@ std::optional<BlockAcceptResult> ChainstateService::TryAcceptOrchardBlockFromRPC
             if (!extends_selected || parent_preparation_pending)
                 return BlockAcceptResult{BlockRejectCode::STORED_NOT_VALIDATED,
                     "Orchard branch body retained pending canonical validation", hash, height, false, false};
-            return reject(BlockRejectCode::CONNECT_FAILED, "Orchard block retained for canonical retry", hash, height);
+            // It extends the selected tip, nothing found it invalid, and it
+            // was not connected: another block at this height is preferred
+            // (equal work, lower hash) or is still being prepared. The body
+            // is stored and stays a candidate. That is "kept", the same as
+            // above, and not a failed connection: a refusal here told miners
+            // their valid block was rejected and counted an honest peer's
+            // block as failed.
+            return BlockAcceptResult{BlockRejectCode::STORED_NOT_VALIDATED,
+                "Orchard block retained: another block at this height is preferred or still being prepared", hash, height, false, false};
         }
         return BlockAcceptResult{BlockRejectCode::OK, "Orchard block connected", hash, height, true, false};
     } catch (const OrchardHeaderError& e) {

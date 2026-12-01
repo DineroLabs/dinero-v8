@@ -237,6 +237,28 @@ void OrchardWidget::setupUi() {
     rl->addStretch();
     root->addWidget(receive);
 
+    // --- Viewing key (for an auditor or accountant) ---
+    auto* viewing = new QGroupBox("Let someone see this account's payments", this);
+    viewing->setObjectName("orchardViewing");
+    auto* vl = new QHBoxLayout(viewing);
+    viewingKeyButton_ = ChromeButton(QString::fromUtf8("Show viewing key…"),
+        "A key that lets someone see every payment of this account. It cannot spend.", "orchardViewingKeyButton", viewing);
+    viewingKey_ = new QLineEdit(viewing);
+    viewingKey_->setObjectName("orchardViewingKey");
+    viewingKey_->setReadOnly(true);
+    viewingKey_->setMinimumWidth(420);
+    viewingKey_->setVisible(false);
+    copyViewingKey_ = ChromeButton("Copy", "Copy the viewing key to the clipboard", "orchardCopyViewingKey", viewing);
+    copyViewingKey_->setVisible(false);
+    hideViewingKey_ = ChromeButton("Hide", "Remove the viewing key from the screen", "orchardHideViewingKey", viewing);
+    hideViewingKey_->setVisible(false);
+    vl->addWidget(viewingKeyButton_);
+    vl->addWidget(viewingKey_, 1);
+    vl->addWidget(copyViewingKey_);
+    vl->addWidget(hideViewingKey_);
+    vl->addStretch();
+    root->addWidget(viewing);
+
     status_ = new QLabel(this);
     status_->setObjectName("orchardStatus");
     status_->setWordWrap(true);
@@ -308,11 +330,20 @@ void OrchardWidget::setupUi() {
 
     connect(createAccount_, &QPushButton::clicked, this, &OrchardWidget::onCreateAccount);
     connect(newAddress_, &QPushButton::clicked, this, &OrchardWidget::onNewAddress);
+    connect(viewingKeyButton_, &QPushButton::clicked, this, &OrchardWidget::onExportViewingKey);
+    connect(copyViewingKey_, &QPushButton::clicked, this,
+            [this] { QApplication::clipboard()->setText(viewingKey_->text()); showStatus("Viewing key copied", false); });
+    connect(hideViewingKey_, &QPushButton::clicked, this, [this] { hideViewingKey(); updateForm(); });
     connect(review_, &QPushButton::clicked, this, &OrchardWidget::onReview);
     connect(retry_, &QPushButton::clicked, this, &OrchardWidget::onRetry);
     connect(copyAddress_, &QPushButton::clicked, this,
             [this] { QApplication::clipboard()->setText(receiveAddress_->text()); showStatus("Address copied", false); });
     for (auto* e : {recipient_, amount_, fee_, memo_}) connect(e, &QLineEdit::textChanged, this, &OrchardWidget::updateForm);
+    connect(fee_, &QLineEdit::textEdited, this, [this] { feeChosenByUser_ = true; });
+    estimateTimer_ = new QTimer(this);
+    estimateTimer_->setSingleShot(true);
+    estimateTimer_->setInterval(400);
+    connect(estimateTimer_, &QTimer::timeout, this, &OrchardWidget::onEstimateDue);
     connect(mode_, &QComboBox::currentIndexChanged, this, &OrchardWidget::updateForm);
 }
 
@@ -322,6 +353,7 @@ void OrchardWidget::setWalletScope(const QString& walletName) {
     const bool unfinished = payment_ && !OF::IsFinal(payment_->state()) && payment_->state() != OF::State::Draft;
     const QString previous = wallet_;
     ++generation_;  // replies for the previous wallet no longer match
+    hideViewingKey();
     wallet_ = walletName;
     walletBinding_.clear();
     clearHistory("History unknown");
@@ -379,6 +411,7 @@ void OrchardWidget::onConnectionContextChanged() {
 void OrchardWidget::setWalletUnlocked(bool unlocked) {
     const bool newlyUnlocked=unlocked&&!unlocked_;
     unlocked_ = unlocked;
+    if(!unlocked)hideViewingKey();   // a locked wallet shows no key
     if(newlyUnlocked)refreshAccounts();
     updateForm();
 }
@@ -403,6 +436,7 @@ void OrchardWidget::send(const QString& shortName, const QString& method, const 
         bound["wallet_binding"]=walletBinding_;
     }
     const auto requestId=shortName=="history" ? historyRequestTag_ : shortName=="cancel" ? cancelOperationId_ :
+        shortName=="estimate" ? estimateToken_ :
         (shortName=="queue" || shortName=="finish") && payment_ ? payment_->requestId() : QString();
     const QString tag = OF::ReplyTag::Make(shortName, wallet_, generation_,requestId);
     const auto sendingGeneration=generation_;const auto sendingWallet=wallet_;const auto sendingBinding=walletBinding_;
@@ -428,6 +462,7 @@ void OrchardWidget::clearAccountView() {
     receiveAddress_->clear();receiveAddress_->setVisible(false);copyAddress_->setVisible(false);
     operations_->setRowCount(0);operations_->setVisible(false);operationsEmpty_->setVisible(true);
     detailTxid_.clear();txDetails_.clear();txProblems_.clear();cancelOperationId_.clear();
+    estimateKey_.clear();estimateToken_.clear();estimatedFeeUna_.reset();estimateInsufficient_=false;feeChosenByUser_=false;
     if(operationDetail_){operationDetail_->setVisible(false);operationDetail_->setText({});}
 }
 void OrchardWidget::refreshAccounts() {
@@ -445,6 +480,7 @@ void OrchardWidget::onAccountChanged(int index) {
     }
     if(operationsErrorVisible_)showStatus({},false);
     ++generation_; // Late balances, errors and effects belong to the old account selection.
+    hideViewingKey();
     account_=next.account;accountSelected_=true;accountsInFlight_=false;activationInFlight_=false;
     payment_.reset();clearAccountView();revision_=next.revision;
     if(OF::LooksLikeOrchardAddress(next.firstReceiveAddress,chain_)) {
@@ -508,6 +544,33 @@ void OrchardWidget::onCreateAccount() {
        !accountsSnapshot_ || !accountsSnapshot_->accounts.isEmpty() || !canChooseAccount())return;
     creatingAccount_=true;send("create",OC::kCreateAccount,OC::AccountParams(0));updateForm();
 }
+void OrchardWidget::hideViewingKey() {
+    viewingKeyInFlight_ = false;
+    viewingKey_->clear();
+    viewingKey_->setVisible(false);
+    copyViewingKey_->setVisible(false);
+    hideViewingKey_->setVisible(false);
+}
+void OrchardWidget::onExportViewingKey() {
+    if(!accountKnown() || !unlocked_ || !OC::ValidBinding(walletBinding_) || viewingKeyInFlight_)return;
+    const auto generation=generation_;const auto binding=walletBinding_;
+    QMessageBox box(this);box.setWindowTitle("Show viewing key");box.setIcon(QMessageBox::Warning);
+    box.setText("Show the viewing key of this private account?");
+    box.setInformativeText("Anyone who has this key can see every payment this account has received and made, "
+                           "and every one it receives or makes from now on. It cannot be taken back once shared. "
+                           "The key cannot spend your money. Give it only to someone who should see all of that, "
+                           "such as an accountant.");
+    auto* go=box.addButton("Show the key",QMessageBox::AcceptRole);
+    auto* keep=box.addButton("Keep it private",QMessageBox::RejectRole);box.setDefaultButton(keep);box.exec();
+    if(box.clickedButton()!=go)return;
+    // The dialog processes events: act only on the same wallet and account.
+    if(generation!=generation_ || binding!=walletBinding_ || !accountKnown() || !unlocked_) {
+        showStatus("Wallet or account changed; ask for the viewing key again.",true);return;
+    }
+    viewingKeyInFlight_=true;
+    send("viewkey", OC::kExportViewingKey, OC::ViewingKeyParams(account_));
+    updateForm();
+}
 void OrchardWidget::onNewAddress() {
     if(!accountKnown() || !unlocked_ || !activationObserved_ || !OC::ValidBinding(walletBinding_))return;
     send("address", OC::kNewAddress, OC::AccountParams(account_));
@@ -543,25 +606,33 @@ const OC::Operation* OrchardWidget::selectedCancellableOperation() const {
     const auto row=operations_->currentRow();
     if(row<0 || row>=operationsSnapshot_->operations.size())return nullptr;
     const auto& op=operationsSnapshot_->operations[row];
-    return OC::Cancellable(op) ? &op : nullptr;
+    return (OC::Cancellable(op) || OC::CancellableSigned(op)) ? &op : nullptr;
 }
 void OrchardWidget::onCancelSelected() {
     const auto* selected=selectedCancellableOperation();if(!selected)return;
     const auto reviewed=*selected;const auto generation=generation_;const auto binding=walletBinding_;
-    QMessageBox box(this);box.setWindowTitle("Cancel saved request");box.setIcon(QMessageBox::Question);
-    box.setText("Cancel request "+reviewed.operationId.left(16)+QString::fromUtf8("…?"));
-    box.setInformativeText("Nothing was sent for this request. Cancelling removes it from this wallet and releases "
-                           "what it had set aside. To make the payment after all, start it again as a new one.");
+    const bool signedPayment=OC::CancellableSigned(reviewed);
+    QMessageBox box(this);box.setWindowTitle(signedPayment ? "Cancel signed payment" : "Cancel saved request");
+    box.setIcon(signedPayment ? QMessageBox::Warning : QMessageBox::Question);
+    box.setText((signedPayment ? "Cancel signed payment " : "Cancel request ")+reviewed.operationId.left(16)+QString::fromUtf8("…?"));
+    box.setInformativeText(signedPayment
+        ? "This payment was signed, but this computer never sent it. Cancelling removes it from this wallet and "
+          "releases its money. If a copy of this wallet on another device sent it, it can still go through after you "
+          "cancel it here."
+        : "Nothing was sent for this request. Cancelling removes it from this wallet and releases "
+          "what it had set aside. To make the payment after all, start it again as a new one.");
     auto* go=box.addButton("Cancel this request",QMessageBox::AcceptRole);
     auto* keep=box.addButton("Keep it",QMessageBox::RejectRole);box.setDefaultButton(keep);box.exec();
     if(box.clickedButton()!=go)return;
     // The dialog processes events: act only on the same wallet and the same row.
     selected=selectedCancellableOperation();
-    if(generation!=generation_ || binding!=walletBinding_ || !selected || selected->operationId!=reviewed.operationId) {
+    if(generation!=generation_ || binding!=walletBinding_ || !selected || selected->operationId!=reviewed.operationId ||
+       OC::CancellableSigned(*selected)!=signedPayment) {
         showStatus("Wallet or saved request changed; select it again.",true);return;
     }
-    cancelOperationId_=reviewed.operationId;
-    send("cancel", OC::kCancelReserved, OC::CancelParams(account_, cancelOperationId_));
+    cancelOperationId_=reviewed.operationId;cancelWasSigned_=signedPayment;
+    if(signedPayment)send("cancel", OC::kCancelSigned, OC::CancelSignedParams(account_, cancelOperationId_));
+    else send("cancel", OC::kCancelReserved, OC::CancelParams(account_, cancelOperationId_));
     updateForm();
 }
 void OrchardWidget::onResumeSelected() {
@@ -585,9 +656,41 @@ void OrchardWidget::onResumeSelected() {
     showPayment();updateForm();send("finish",payment_->finishMethod(),payment_->finishParams());
 }
 
+// The payment being typed, as far as the fee depends on it: empty when there
+// is nothing the node could price (a shield, an unfinished form, no account).
+QString OrchardWidget::estimateIntentKey() const {
+    const QString mode = mode_->currentData().toString();
+    const QString to = recipient_->text().trimmed();
+    const auto amount = OF::ParseDin(amount_->text());
+    if (mode == "shield" || !amount || wallet_.isEmpty() || !OC::ValidBinding(walletBinding_) || !unlocked_ ||
+        !activationObserved_ || !accountKnown() || revision_ == 0) return {};
+    if (mode == "unshield" ? !OF::LooksLikeTransparentAddress(to, chain_) : !OF::LooksLikeOrchardAddress(to, chain_)) return {};
+    // The note is not part of the key on purpose: every Orchard output carries
+    // a memo of the same fixed size (512 bytes), so it cannot change the fee.
+    return QString("%1|%2|%3|%4|%5").arg(generation_).arg(account_).arg(mode, to).arg(*amount);
+}
+void OrchardWidget::onEstimateDue() {
+    const QString key = estimateIntentKey();
+    if (key.isEmpty() || key != estimateKey_) return;
+    OC::Request r;
+    r.kind = OC::Request::Kind::Spend;
+    r.account = account_;
+    const OC::Recipient to{recipient_->text().trimmed(), *OF::ParseDin(amount_->text()), {}};
+    if (mode_->currentData().toString() == "unshield") r.outputs = {to};
+    else r.payments = {to};
+    // A reply tag's request part must be 64 hex characters.
+    estimateToken_ = QString("%1").arg(++estimateSerial_, 64, 16, QLatin1Char('0'));
+    send("estimate", OC::kEstimateFee, OC::EstimateParams(r));
+}
 void OrchardWidget::updateForm() {
     const QString mode = mode_->currentData().toString();
     const QString to = recipient_->text().trimmed();
+    // A different payment: what the node said about the previous one no
+    // longer applies. Ask again once the fields have settled.
+    if (const QString key = estimateIntentKey(); key != estimateKey_) {
+        estimateKey_ = key;estimatedFeeUna_.reset();estimateInsufficient_ = false;estimateToken_.clear();
+        if (estimateTimer_) { if (key.isEmpty()) estimateTimer_->stop(); else estimateTimer_->start(); }
+    }
     QString blocker;
     if (wallet_.isEmpty()) blocker = "load a wallet";
     else if (walletBinding_.isEmpty()) blocker = "verify the selected wallet";
@@ -605,6 +708,9 @@ void OrchardWidget::updateForm() {
         blocker = "enter a public address (" + OF::TransparentHrp(chain_) + "1…)";
     else if (!OF::ParseDin(amount_->text())) blocker = "enter an amount in DIN (up to 8 decimals)";
     else if (!ParseFee(fee_->text())) blocker = "enter the fee in DIN";
+    else if (estimateInsufficient_) blocker = "lower the amount: this account cannot cover it plus the network fee";
+    else if (estimatedFeeUna_ && *ParseFee(fee_->text()) < *estimatedFeeUna_)
+        blocker = QString("raise the fee to at least %1 DIN (the network minimum for this payment)").arg(OF::FormatDin(*estimatedFeeUna_));
     else if (memo_->text().toUtf8().size() > OC::kMaxMemoBytes) blocker = "shorten the note (512 bytes at most)";
     else if (mode == "unshield" && !memo_->text().isEmpty()) blocker = "remove the note (public payments cannot carry one)";
     memo_->setEnabled(mode != "unshield");
@@ -619,6 +725,7 @@ void OrchardWidget::updateForm() {
         : "Create the first private receiving account for this wallet.");
     accountSelector_->setEnabled(accountsSnapshot_ && canChooseAccount() && OC::ValidBinding(walletBinding_));
     newAddress_->setEnabled(accountKnown() && unlocked_ && activationObserved_ && OC::ValidBinding(walletBinding_) && revision_!=0);
+    viewingKeyButton_->setEnabled(accountKnown() && unlocked_ && OC::ValidBinding(walletBinding_) && !viewingKeyInFlight_);
     review_->setEnabled(blocker.isEmpty());
     resume_->setEnabled(selectedResumableOperation()!=nullptr);
     cancel_->setEnabled(selectedCancellableOperation()!=nullptr);
@@ -627,9 +734,12 @@ void OrchardWidget::updateForm() {
         const bool chosen=operationsSnapshot_ && row>=0 && row<operationsSnapshot_->operations.size();
         const auto* op=chosen?&operationsSnapshot_->operations[row]:nullptr;
         cancel_->setToolTip(!op ? "Select a saved request that was queued but never sent."
+            : !op->outcome.isEmpty() ? "This request has already been seen on the chain."
+            : OC::CancellableSigned(*op)
+                ? (unlocked_ ? "Remove this signed payment. This computer never sent it; its money is released."
+                             : "Unlock the wallet to cancel this payment.")
             : op->durableState=="signed" || !op->txid.isEmpty()
                 ? "This request is already signed, so it cannot be cancelled here."
-            : !op->outcome.isEmpty() ? "This request has already been seen on the chain."
             : !unlocked_ ? "Unlock the wallet to cancel this request."
             : "Remove this queued request. Nothing was sent for it; what it set aside is released.");
     }
@@ -814,6 +924,7 @@ void OrchardWidget::onRpcResult(const QString& method, const QJsonValue& result)
     if(tag->method=="history" && (!historyInFlight_ || tag->requestId!=historyRequestTag_))return;
     if(tag->method=="txdetail" && tag->requestId!=detailTxid_)return;
     if(tag->method=="cancel" && (cancelOperationId_.isEmpty() || tag->requestId!=cancelOperationId_))return;
+    if(tag->method=="estimate" && (estimateToken_.isEmpty() || tag->requestId!=estimateToken_))return;
     handle(tag->method, result);
 }
 
@@ -829,6 +940,7 @@ void OrchardWidget::onRpcErrorDetailed(const QString& method, int, const QString
     if(tag->method=="history" && (!historyInFlight_ || tag->requestId!=historyRequestTag_))return;
     if(tag->method=="txdetail" && tag->requestId!=detailTxid_)return;
     if(tag->method=="cancel" && (cancelOperationId_.isEmpty() || tag->requestId!=cancelOperationId_))return;
+    if(tag->method=="estimate" && (estimateToken_.isEmpty() || tag->requestId!=estimateToken_))return;
     QJsonObject failure{{"error", message}};
     const auto detail = data.toObject().value("orchard").toObject();
     auto token = [](const QJsonValue& value, int limit) {
@@ -864,12 +976,44 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
         updateForm();return;
     }
 
+    if(shortName=="estimate") {
+        // Only for the payment that is still on the form (the reply guard
+        // dropped anything older). A node that does not know the request, or
+        // is busy, simply leaves the fee as it is.
+        estimateToken_.clear();
+        const auto fee=OF::RequiredFeeUna(result);
+        const bool mine=object.value("account").isDouble() && object.value("account").toDouble()==double(account_);
+        // A node with no fee floor (no mempool) answers 0. RequiredFeeUna
+        // accepts 1 and above only, so that is no advice and changes nothing.
+        if(!object.contains("error") && fee && mine) {
+            estimatedFeeUna_=fee;estimateInsufficient_=false;
+            if(!feeChosenByUser_)fee_->setText(OF::FormatDin(*fee));
+        } else if(object.value("error_code").toString()=="insufficient_funds") {
+            estimatedFeeUna_.reset();estimateInsufficient_=true;
+        }
+        updateForm();return;
+    }
+    if(shortName=="viewkey") {
+        if(!viewingKeyInFlight_)return;   // hidden, or the wallet or account changed, since it was asked for
+        viewingKeyInFlight_=false;
+        if(const auto key=OC::ParseViewingKey(result,account_,chain_)) {
+            viewingKey_->setText(*key);viewingKey_->setCursorPosition(0);
+            viewingKey_->setVisible(true);copyViewingKey_->setVisible(true);hideViewingKey_->setVisible(true);
+            showStatus("This key shows every payment of this account. It cannot spend.",false);
+        } else {
+            const auto error=OC::InBandError(result).value_or(QString());
+            showStatus(error.isEmpty() ? QString("The node's answer was not understood. No viewing key is shown.")
+                                       : FriendlyError(error),true);
+        }
+        updateForm();return;
+    }
     if(shortName=="cancel") {
         const QString id=cancelOperationId_;cancelOperationId_.clear();
         if(OC::ParseCancelled(result,account_,id)) {
             // A payment of this page that was following that request is over.
             if(payment_ && payment_->requestId()==id){payment_.reset();callInFlight_=false;showPayment();}
-            showStatus("Request cancelled. Nothing was sent for it.",false);
+            showStatus(cancelWasSigned_ ? "Payment cancelled. This computer did not send it."
+                                        : "Request cancelled. Nothing was sent for it.",false);
             refreshOperations();refreshBalance();
         } else {
             const auto code=object.value("error_code").toString();
@@ -878,6 +1022,9 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
                 showStatus("That request is already signed, so it cannot be cancelled here. Nothing was changed.",true);
             else if(code=="operation_not_found") {
                 showStatus("That request is no longer on the node. Reading the list again.",true);
+                refreshOperations();
+            } else if(code=="operation_may_have_left" || code=="operation_in_mempool" || code=="operation_observed") {
+                showStatus("That payment has been sent, or may have been, so it cannot be cancelled. Nothing was changed.",true);
                 refreshOperations();
             } else showStatus(error.isEmpty() ? QString("The node's answer was not understood. Nothing is assumed to have "
                                                         "been cancelled.") : FriendlyError(error),true);

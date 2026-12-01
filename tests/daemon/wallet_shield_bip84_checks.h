@@ -116,6 +116,14 @@ TEST(WalletShieldBip84, RecordedSeedPathSignsMinesAndRecoversWithoutRelabel) {
     ASSERT_EQ(envelope.Inputs().size(),1u);const auto& witness=envelope.Inputs()[0].witness;
     ASSERT_EQ(witness.size(),2u);EXPECT_EQ(witness[1],f.public_key);
     ASSERT_GE(witness[0].size(),9u);ASSERT_LE(witness[0].size(),73u);EXPECT_EQ(witness[0].back(),1u);
+    // The size a shield of this coin is priced at when it is queued is never
+    // below its signed size, and above it by less than one virtual byte.
+    {
+        const auto inputs=f.Inputs();const auto outputs=f.Outputs();
+        const auto bound=wallet::ShieldVirtualSizeBound(inputs,outputs,f.Payments().size(),10000);
+        ASSERT_TRUE(bound);const auto actual=wallet::OrchardVirtualSize(envelope);
+        EXPECT_LE(actual,*bound);EXPECT_LE(*bound-actual,1u);
+    }
     std::unique_ptr<secp256k1_context,decltype(&secp256k1_context_destroy)> secp(
         secp256k1_context_create(SECP256K1_CONTEXT_VERIFY),secp256k1_context_destroy);
     ASSERT_TRUE(secp);secp256k1_ecdsa_signature signature{};

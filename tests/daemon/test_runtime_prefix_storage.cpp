@@ -27,6 +27,9 @@ struct RuntimeAccountReplayTestAccess {
         return RuntimeAccountReplay::Capture(source);
     }
 };
+namespace outbox_detail {
+void CheckReplay(const RuntimeOrchardReplay&,const OrchardBlockContext&);
+}
 }
 static const auto token=ChainWriteToken::CreateForTesting();
 static CBlockIndex DiskIndex(const ChainDB& db,const BlockHeader& header,uint32_t height) {
@@ -161,6 +164,18 @@ static void Run(const std::string& base) {
     const auto first=ReadRuntimeOutboxUnderLock(db,c);
     CHECK(first.head.sequence==1&&first.events.size()==1&&first.events[0].orchard_replay);
     CHECK(first.events[0].body==block.WireBytes());
+    // The outbox head is read repeatedly by phone replay. A cached frontier
+    // root may be reused only for identical canonical bytes, and it must
+    // still reject changed state metadata on a cache hit.
+    const auto& verified=*first.events[0].orchard_replay;
+    outbox_detail::CheckReplay(verified,c);
+    auto wrong_anchor=verified;wrong_anchor.next.anchor.begin()[0]^=1;
+    LookupReject(Status::Corruption,[&]{outbox_detail::CheckReplay(wrong_anchor,c);});
+    auto wrong_frontier=verified;wrong_frontier.next.frontier.push_back('\0');
+    bool malformed_refused=false;
+    try{outbox_detail::CheckReplay(wrong_frontier,c);}catch(const std::exception&){malformed_refused=true;}
+    CHECK(malformed_refused);
+    outbox_detail::CheckReplay(verified,c);
     const auto first_state=RequiredValue(db.getOrchardState());
     {
         auto owner=PreparedOrchardChainstateWrite::DisconnectIndexed(activation,db,token,files,index,live,c,

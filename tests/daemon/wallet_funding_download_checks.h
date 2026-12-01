@@ -109,7 +109,7 @@ TEST(WalletFundingDownload, BoundedRequestsAndStoppedOwner){
         [](const auto&,const auto&,const auto&){return false;});
     EXPECT_THROW(download.Request(uint256{}),std::invalid_argument);
     for(unsigned i=1;i<=p2p::WalletFundingDownload::MaximumBodies;++i){uint256 id;id.begin()[0]=i;EXPECT_FALSE(download.Request(id));}
-    uint256 extra;extra.begin()[0]=100;EXPECT_THROW(download.Request(extra),std::runtime_error);
+    uint256 extra;extra.begin()[0]=100;EXPECT_FALSE(download.Request(extra));
     download.Stop();EXPECT_FALSE(download.Request(extra));
 }
 #ifdef DINERO_TEST_ORCHARD_ORIGIN

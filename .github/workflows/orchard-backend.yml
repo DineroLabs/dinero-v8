@@ -5,6 +5,8 @@ on:
     paths:
       - 'rust/orchard_backend/**'
       - '.github/workflows/orchard-backend.yml'
+      - 'scripts/ci/check_orchard_unpatched.py'
+      - 'scripts/ci/test_check_orchard_unpatched.py'
       - 'CMakeLists.txt'
       - 'include/**'
       - 'src/**'
@@ -19,6 +21,8 @@ on:
     paths:
       - 'rust/orchard_backend/**'
       - '.github/workflows/orchard-backend.yml'
+      - 'scripts/ci/check_orchard_unpatched.py'
+      - 'scripts/ci/test_check_orchard_unpatched.py'
       - 'CMakeLists.txt'
       - 'include/**'
       - 'src/**'
@@ -44,6 +48,13 @@ jobs:
       CARGO_BUILD_JOBS: '2'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Orchard is the unmodified crates.io crate, with no local copy
+        # No pipe: without `shell: bash` a step runs `bash -e` with no
+        # pipefail, and a pipe into tee would report tee's success for a
+        # failed check.
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/ci -p test_check_orchard_unpatched.py
+          python3 scripts/ci/check_orchard_unpatched.py
       - name: Read pinned compiler
         id: rust-pin
         run: |
@@ -1435,7 +1446,7 @@ jobs:
           import re
           from pathlib import Path
           log=Path('wallet-shield-rpc-execution.log').read_text()
-          expected=['MalformedIntentRefusesBeforeServices', 'RegistryAndBackendPolicyRemainExplicit', 'AutomaticSelectionRetryReadyAdmissionMiningAndRecovery', 'SharedReservationsManualLocksAndInsufficientFundsDoNotIssueChange', 'CandidateReadAndBindingErrorsLeaveNoPartialSelection', 'ReadyFailureRetainsOwnedProofAndPreventsSubmission', 'LowFeeRefusalRetainsExactReadyAcrossReopenAndRetry']
+          expected=['MalformedIntentRefusesBeforeServices', 'RegistryAndBackendPolicyRemainExplicit', 'AutomaticSelectionRetryReadyAdmissionMiningAndRecovery', 'SubmissionRecordIsCrashSafeAndNeverForgetsAnAdmission', 'ASignedShieldIsNotCancelledAsASignedPayment', 'SharedReservationsManualLocksAndInsufficientFundsDoNotIssueChange', 'CandidateReadAndBindingErrorsLeaveNoPartialSelection', 'ReadyFailureRetainsOwnedProofAndPreventsSubmission', 'LowFeeRefusalRetainsExactReadyAcrossReopenAndRetry']
           actual=re.findall(r'\[       OK \] WalletShieldRpc\.(\w+) \(',log)
           assert sorted(actual)==sorted(expected)
           assert '100% tests passed, 0 tests failed out of 1' in log
@@ -1728,7 +1739,7 @@ jobs:
           python3 - <<'PYCODE'
           from pathlib import Path
           log=Path('orchard-operation-status-execution.log').read_text()
-          for case in ['MalformedRequestsRefuseBeforeServices', 'RegistryAndBackendOrServiceAbsenceRefuse', 'ReservedSignedAndReopenPreserveDurableBytes', 'ActualConfirmationLagUndoAndReinclusionRemainReadOnly', 'ActualConflictingInclusionRetainsReservationAndRewindsObservation', 'IncompleteCatalogAndSqlReadRefuseWithoutPrefix', 'CatalogSqlFailureIsNotRetried', 'WalletBindingLockUnknownCatalogAndCapturedLag']:
+          for case in ['MalformedRequestsRefuseBeforeServices', 'RegistryAndBackendOrServiceAbsenceRefuse', 'SavedPlanVersionIsReadFromThePlanItself', 'ReservedSignedAndReopenPreserveDurableBytes', 'ActualConfirmationLagUndoAndReinclusionRemainReadOnly', 'ActualConflictingInclusionRetainsReservationAndRewindsObservation', 'IncompleteCatalogAndSqlReadRefuseWithoutPrefix', 'CatalogSqlFailureIsNotRetried', 'WalletBindingLockUnknownCatalogAndCapturedLag']:
               assert log.count('[       OK ] OrchardOperationStatus.'+case+' (')==1,case
           assert '100% tests passed, 0 tests failed out of 1' in log
           PYCODE
@@ -1988,7 +1999,7 @@ jobs:
           python3 - <<'PYCODE'
           from pathlib import Path
           log=Path('orchard-account-creation-execution.log').read_text()
-          for case in ['MalformedRequestsRefuseBeforeServices', 'RegistryAndBackendOrServiceAbsenceRefuse', 'ActualRpcAllocatesNonconsecutiveOwnersAtOriginAndReopens', 'RequiredWritesCommitAndBorrowedOwnerPreserveCatalogAndRows', 'DeletedDeclaredForeignAndCorruptRetainedOwnersNeverRecreate', 'UnknownRecoveryMissingCatalogAndUntrackedRowsNeverInitialize', 'CreatedOwnerReplaysRealShieldAndUndoWithoutCatalogReset']:
+          for case in ['MalformedRequestsRefuseBeforeServices', 'RegistryAndBackendOrServiceAbsenceRefuse', 'ActualRpcAllocatesNonconsecutiveOwnersAtOriginAndReopens', 'RequiredWritesCommitAndBorrowedOwnerPreserveCatalogAndRows', 'DeletedDeclaredForeignAndCorruptRetainedOwnersNeverRecreate', 'UnknownRecoveryMissingCatalogAndUntrackedRowsNeverInitialize', 'CreatedOwnerReplaysRealShieldAndUndoWithoutCatalogReset', 'ViewingKeyIsExportedOnlyWhenAskedPlainlyAndWritesNothing']:
               assert log.count('[       OK ] OrchardAccountCreation.'+case+' (')==1,case
           assert '100% tests passed, 0 tests failed out of 1' in log
           PYCODE
@@ -2733,7 +2744,7 @@ jobs:
           python3 - <<'PYTEST'
           from pathlib import Path
           log=Path('orchard-mining-rpc-execution.log').read_text()
-          for case in ['ActualGetJobAndSolvedSubmitRetainTypedBody','MissingProviderAndWrongOwnerRefuseThenRetry','InvalidTimeAndHighHashPreserveStoredJob','CanonicalParentChangeRejectsOldJob']:
+          for case in ['AKeptBlockIsAnsweredAsRetainedNotRejected','ActualGetJobAndSolvedSubmitRetainTypedBody','MissingProviderAndWrongOwnerRefuseThenRetry','InvalidTimeAndHighHashPreserveStoredJob','CanonicalParentChangeRejectsOldJob']:
               assert log.count('[       OK ] OrchardMiningRpc.'+case+' (')==1
           assert '100% tests passed, 0 tests failed out of 1' in log
           PYTEST

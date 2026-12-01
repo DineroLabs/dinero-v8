@@ -46,6 +46,32 @@ static std::vector<uint8_t> HexToBytes(const std::string& hex) {
     return out;
 }
 
+// The chain trust anchor of a payment proof: the selected tip's header. Only
+// the header is read. Reading the whole tip block as a historical block
+// failed on a tip that holds an Orchard transaction, and the proof then went
+// out with no anchor.
+bool DpiChainAnchor(const dinero::ChainstateService& chainstate, din::Json& anchor) {
+    const std::string tip_hash_hex = chainstate.getBestBlockHash();
+    const auto tip_hash = dinero::uint256::FromHexUnsafe(tip_hash_hex);
+    dinero::BlockHeader header;
+    uint64_t height = 0;
+    if (const auto tip = chainstate.getBlockHeaderRpcSnapshot(tip_hash); tip.ok()) {
+        header = tip->header;
+        height = tip->height;
+    } else {
+        // A build without the Orchard reader has only the historical read.
+        const auto block = chainstate.getBlockByHash(tip_hash);
+        if (!block.ok()) return false;
+        header = block->header;
+        height = chainstate.getBlockHeight();
+    }
+    const auto header_bytes = header.SerializeForHash();
+    anchor["height"] = static_cast<din::Json::UInt64>(height);
+    anchor["block_hash"] = tip_hash_hex;
+    anchor["raw_header"] = BytesToHex(header_bytes.data(), header_bytes.size());
+    return true;
+}
+
 // ============================================================================
 // Helper: Attach Utreexo inclusion proofs to a DPI RPC response.
 // Requires a bridge node (--utreexo-bridge=1). Gracefully no-ops if unavailable.
@@ -142,22 +168,8 @@ static void AttachUtreexoProofs(din::Json& result,
     utreexo_proofs["inputs"] = inputs_json;
 
     // Phase 3: Chain trust anchor — raw header for client-side PoW verification
-    auto* chain_db = chainstate->GetChainDB();
-    if (chain_db) {
-        std::string tip_hash_hex = chainstate->getBestBlockHash();
-        auto tip_hash = dinero::uint256::FromHexUnsafe(tip_hash_hex);
-        auto block_result = chainstate->getBlockByHash(tip_hash);
-        if (block_result.status() == dinero::Status::Ok) {
-            const auto& block = block_result.value();
-            auto header_bytes = block.header.SerializeForHash();
-
-            din::Json anchor;
-            anchor["height"] = static_cast<din::Json::UInt64>(chainstate->getBlockHeight());
-            anchor["block_hash"] = tip_hash_hex;
-            anchor["raw_header"] = BytesToHex(header_bytes.data(), header_bytes.size());
-            utreexo_proofs["anchor"] = anchor;
-        }
-    }
+    din::Json anchor;
+    if (DpiChainAnchor(*chainstate, anchor)) utreexo_proofs["anchor"] = anchor;
 
     result["utreexo_proofs"] = utreexo_proofs;
 }
