@@ -1240,6 +1240,35 @@ din::Json rpc_mining_getjob(const ExecutionContext& ctx, const din::Json& params
 //                                      another block at this height is preferred
 //                                      or still being prepared
 //
+// What mining.submit answers when the submitted block did not become the
+// tip, or null when it did. Separate from the handler so that it can be
+// tested without a node.
+//
+// A kept block is not a refusal of the work: the node stored it and it did
+// not become the tip (another block at that height is preferred or is still
+// being prepared). It is answered "block-retained", so that a miner or pool
+// does not record valid work as invalid. The job is left as it is: the same
+// solution sent again gets the same answer, and the job goes stale by itself
+// when the tip moves. Nothing is announced to peers for a kept block, and
+// the text promises nothing about what happens to it later.
+din::Json MiningSubmitRefusal(const ::dinero::BlockAcceptResult& accepted, bool orchard_job,
+        const ::dinero::uint256& hash, uint64_t height) {
+    din::Json result;
+    if (accepted.retained()) {
+        result["code"] = "block-retained";
+        result["error"] = "The block was kept but is not the tip: another block at this height is preferred or is "
+                          "still being prepared. The node keeps it as a candidate. Ask for a new job.";
+        return result;
+    }
+    if (accepted.rejected() || (orchard_job && (!accepted.connected ||
+        accepted.block_hash != hash || accepted.height != height))) {
+        result["code"] = "block-rejected";
+        result["error"] = accepted.reason;
+        return result;
+    }
+    return result; // null: accepted and, for an Orchard job, connected as this very block
+}
+
 din::Json rpc_mining_submit(const ExecutionContext& ctx, const din::Json& params) {
     din::Json result;
 
@@ -1419,24 +1448,12 @@ din::Json rpc_mining_submit(const ExecutionContext& ctx, const din::Json& params
 
     auto accept_result = ::dinero::BlockAcceptor::AcceptBlockFromRPC(block_hex, "mining_submit");
 
-    if (accept_result.retained()) {
-        // Not a refusal of the work. The node kept the block; it did not
-        // become the tip. Say so, so that a miner or pool does not record
-        // valid work as invalid. The job is left as it is: the same solution
-        // sent again gets this same answer, and the job goes stale by itself
-        // when the tip moves. Nothing is announced to peers from here, and
-        // the text promises nothing about what happens to the block later.
-        result["code"] = "block-retained";
-        result["error"] = "The block was kept but is not the tip: another block at this height is preferred or is "
-                          "still being prepared. The node keeps it as a candidate. Ask for a new job.";
-        ::dinero::g_logger.warning("[mining.submit] KEPT, NOT TIP: " + accept_result.reason);
-        return result;
-    }
-    if (accept_result.rejected() || (job->orchard && (!accept_result.connected ||
-        accept_result.block_hash != hash || accept_result.height != job->height))) {
-        result["code"] = "block-rejected";
-        result["error"] = accept_result.reason;
-        ::dinero::g_logger.error("[mining.submit] REJECTED: " + accept_result.reason);
+    if (const auto refusal = MiningSubmitRefusal(accept_result, bool(job->orchard), hash, job->height); !refusal.isNull()) {
+        result = refusal;
+        if (accept_result.retained())
+            ::dinero::g_logger.warning("[mining.submit] KEPT, NOT TIP: " + accept_result.reason);
+        else
+            ::dinero::g_logger.error("[mining.submit] REJECTED: " + accept_result.reason);
         return result;
     }
 

@@ -2744,7 +2744,7 @@ jobs:
           python3 - <<'PYTEST'
           from pathlib import Path
           log=Path('orchard-mining-rpc-execution.log').read_text()
-          for case in ['ActualGetJobAndSolvedSubmitRetainTypedBody','MissingProviderAndWrongOwnerRefuseThenRetry','InvalidTimeAndHighHashPreserveStoredJob','CanonicalParentChangeRejectsOldJob']:
+          for case in ['AKeptBlockIsAnsweredAsRetainedNotRejected','ActualGetJobAndSolvedSubmitRetainTypedBody','MissingProviderAndWrongOwnerRefuseThenRetry','InvalidTimeAndHighHashPreserveStoredJob','CanonicalParentChangeRejectsOldJob']:
               assert log.count('[       OK ] OrchardMiningRpc.'+case+' (')==1
           assert '100% tests passed, 0 tests failed out of 1' in log
           PYTEST

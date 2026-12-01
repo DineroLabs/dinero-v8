@@ -691,8 +691,15 @@ TEST(WalletV3NativeOrchardSpend, AMinedBlockThatLosesToAKeptSiblingIsReportedAsK
             // itself (seen on the Linux CI runner; not on macOS). The job is
             // then for the next height and the situation under test, a known
             // sibling that is not connected, cannot be produced this way here.
+            // Where it was seen to arise every time (macOS), that not arising
+            // is a failure to look at, not something to pass over.
+#ifdef __APPLE__
+            FAIL()<<"the node reconnected the removed sibling before a job was issued; job height "
+                <<job["height"].asUInt()<<", sibling height "<<height;
+#else
             GTEST_SKIP()<<"the node reconnected the removed sibling before a job was issued; job height "
                 <<job["height"].asUInt()<<", sibling height "<<height;
+#endif
         }
         auto header=OrchardRpcMiningFixture::Header(job);
         // Equal work: the lower hash is preferred. Choose which side the new block falls on.
@@ -726,6 +733,12 @@ TEST(WalletV3NativeOrchardSpend, AMinedBlockThatLosesToAKeptSiblingIsReportedAsK
         EXPECT_TRUE(stored.ok());
         EXPECT_NE(f.f.service->GetActiveTip()->hash,hash);
         EXPECT_TRUE(f.f.service->GetActiveTip()->hash==parent||f.f.service->GetActiveTip()->hash==sibling);
+        // The node carries on by itself: the sibling it preferred is the one
+        // it is waiting to connect, and its next retry connects it.
+        EXPECT_EQ(ShieldedStateStartupTestAccess::ParentRetryCandidate(*f.f.service),std::optional<uint256>(sibling));
+        ShieldedStateStartupTestAccess::PumpParentRetryAt(*f.f.service,
+            ShieldedStateStartupTestAccess::ParentRetryAfter(*f.f.service)+std::chrono::seconds(31));
+        EXPECT_EQ(f.f.service->GetActiveTip()->hash,sibling);
     }
 }
 
