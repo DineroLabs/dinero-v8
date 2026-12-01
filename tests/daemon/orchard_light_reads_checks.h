@@ -322,4 +322,63 @@ TEST(LightV2OrchardReads, RepeatedReadsWalkOnlyBlocksThatArrivedSinceTheLastRead
         EXPECT_NO_THROW(CheckStatePoint(point, HeaderOf(f.f.service, point["block_hash"].asString()))) << h;
     }
 }
+// Reorg: the cache drops the replaced branch, walks only the new blocks, and
+// every state point on the new chain still verifies; the old branch is refused.
+TEST(LightV2OrchardReads, AReorgReplacesTheCachedBranchAndOnlyTheNewBlocksAreRead) {
+    using namespace light_v2_test;
+    OrchardCreationFixture f;
+    const uint32_t activation = Params().orchard_activation_height;
+    const auto [body, bundle] = f.Shield(f.AccountKeys()); (void)bundle;
+    // The shield stays below the fork: this fixture has no mempool hand-off
+    // for disconnected Orchard transactions, and the cache is what is tested.
+    const auto shield_block = f.Mine(body);
+    ASSERT_TRUE(shield_block);
+    auto tip = [&] { return uint32_t(f.f.service->GetActiveTip()->height); };
+    const uint32_t fork = tip();                           // last block both branches share
+    f.MineEmpty(); f.MineEmpty(); f.MineEmpty();
+    std::vector<uint256> old_hashes;
+    for (uint32_t h = fork + 1; h <= tip(); ++h) old_hashes.push_back(*f.f.db.getBlockHashByHeight(int(h)));
+    const auto old_tip = f.f.service->GetActiveTip()->hash;
+    ASSERT_TRUE(f.f.service->getOrchardStatePoint(tip()).ok());   // cache holds the old branch
+
+    // This fixture's default consumer has no reorg preparation; use one that does.
+    f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+    std::string error;
+    ASSERT_TRUE(f.f.service->InvalidateBlock(old_hashes.front(), error)) << error;
+    ASSERT_EQ(tip(), fork);
+    // No request while the chain is short: the cache next sees a different
+    // branch of the same height and must replace every entry above the fork.
+    f.MineEmpty(); f.MineEmpty(); f.MineEmpty();
+    ASSERT_EQ(tip(), fork + 3);
+    for (uint32_t h = fork + 1; h <= tip(); ++h)
+        ASSERT_NE(*f.f.db.getBlockHashByHeight(int(h)), old_hashes[h - fork - 1]) << h;
+    auto reads = OrchardLightUndoReads();
+    ASSERT_TRUE(f.f.service->getOrchardStatePoint(tip()).ok());
+    EXPECT_EQ(OrchardLightUndoReads() - reads, 3u);                // only the three new blocks
+
+    for (uint32_t h = activation; h <= tip(); ++h) {
+        din::Json params; params["height"] = Json::UInt64(h);
+        const auto point = CallLight(f.context, "blockchain.orchard.statepoint", params);
+        ASSERT_FALSE(point.isMember("error")) << h << point.toStyledString();
+        EXPECT_EQ(point["block_hash"].asString(), f.f.db.getBlockHashByHeight(int(h))->GetHex()) << h;
+        EXPECT_NO_THROW(CheckStatePoint(point, HeaderOf(f.f.service, point["block_hash"].asString()))) << h;
+    }
+    const auto first = f.f.db.getBlockHashByHeight(int(activation));
+    ASSERT_TRUE(first.ok());
+    din::Json stale; stale["to_hash"] = old_tip.GetHex(); stale["cursor"] = Cursor(activation, first->GetHex(), 0);
+    EXPECT_EQ(CallLight(f.context, "blockchain.orchard.range", stale)["error"]["data"]["light_error"].asString(),
+        "chain_mismatch");
+    Scan scan;
+    ASSERT_NO_THROW(scan = PhoneScan(f, f.f.service->GetActiveTip()->hash.GetHex(), Cursor(activation, first->GetHex(), 0)));
+    EXPECT_TRUE(Complete(scan));
+
+    // The tip moving back without a replacement: the cache drops the top and
+    // reads nothing.
+    const auto top = f.f.service->GetActiveTip()->hash;
+    ASSERT_TRUE(f.f.service->InvalidateBlock(top, error)) << error;
+    reads = OrchardLightUndoReads();
+    ASSERT_TRUE(f.f.service->getOrchardStatePoint(tip()).ok());
+    EXPECT_EQ(OrchardLightUndoReads() - reads, 0u);
+    EXPECT_EQ(f.f.service->getOrchardStatePoint(tip() + 1).status(), Status::NotFound);
+}
 } // namespace dinero
