@@ -247,6 +247,38 @@ Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeOrchardViewingKey(
 #endif
 }
 
+// Derive a public Orchard receive address from the selected account's FVK.
+// Diversifier indices are bounded to the app's 32-bit address counter.
+extern "C" JNIEXPORT jstring JNICALL
+Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeOrchardReceiveAddress(
+    JNIEnv* env, jobject, jbyteArray viewing_key, jint scope, jlong index) {
+#if DINERO_NODECORE_ORCHARD_RUNTIME
+    if (viewing_key == nullptr || env->GetArrayLength(viewing_key) != 96 ||
+        scope < 0 || scope > 1 || index < 0 || index > UINT32_MAX) return nullptr;
+    std::array<uint8_t, 96> fvk{};
+    env->GetByteArrayRegion(viewing_key, 0, 96, reinterpret_cast<jbyte*>(fvk.data()));
+    if (env->ExceptionCheck()) {
+        OPENSSL_cleanse(fvk.data(), fvk.size());
+        return nullptr;
+    }
+    std::array<uint8_t, 11> diversifier{};
+    Write32LE(diversifier.data(), static_cast<uint32_t>(index));
+    std::array<uint8_t, 43> receiver{};
+    const auto receiver_status = dinero_orchard_wallet_receiver_v1(
+        fvk.data(), static_cast<uint8_t>(scope), diversifier.data(), receiver.data());
+    OPENSSL_cleanse(fvk.data(), fvk.size());
+    if (receiver_status != DINERO_ORCHARD_OK) return nullptr;
+    DineroOrchardAddressText address{};
+    if (dinero_orchard_address_encode_v1(receiver.data(), 0, &address) != DINERO_ORCHARD_OK ||
+        address.length == 0 || address.length > sizeof(address.text)) return nullptr;
+    std::string text(reinterpret_cast<const char*>(address.text), address.length);
+    return env->NewStringUTF(text.c_str());
+#else
+    (void)env; (void)viewing_key; (void)scope; (void)index;
+    return nullptr;
+#endif
+}
+
 // Result: 0 for an unowned action; 1 + amount(LE8) + cmx(32) + nullifier(32)
 // + recipient(43) + memo(512) for an owned action. Null means native failure.
 extern "C" JNIEXPORT jbyteArray JNICALL
