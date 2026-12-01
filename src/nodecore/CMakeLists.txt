@@ -80,6 +80,10 @@ if(BUILD_NODECORE OR (CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT BUILD_FFI_ONLY))
     ${CMAKE_SOURCE_DIR}/include
     ${CMAKE_SOURCE_DIR}/src
   )
+  if(CMAKE_SYSTEM_NAME STREQUAL "Android")
+    target_include_directories(nodecore_ffi PRIVATE
+      "${CMAKE_SOURCE_DIR}/rust/orchard_backend/include")
+  endif()
 
   # Resolve at generation time, after the optional real runtime is declared.
   # BUILD_NODECORE alone must never enable Orchard activation or Rust linkage.

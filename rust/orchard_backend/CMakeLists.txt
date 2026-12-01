@@ -148,6 +148,12 @@ if(NOT TARGET OpenSSL::Crypto)
   find_package(OpenSSL REQUIRED COMPONENTS Crypto)
 endif()
 target_link_libraries(dinero_orchard_backend PUBLIC dinero_orchard_rust OpenSSL::Crypto Threads::Threads ${CMAKE_DL_LIBS})
+if(CMAKE_SYSTEM_NAME STREQUAL "Android" AND TARGET nodecore_ffi)
+  # The Android Light v2 JNI reads Orchard facts and updates the same native
+  # frontier the validating node uses. This edge resolves those symbols even
+  # when no other NodeCore source happens to reference the backend directly.
+  target_link_libraries(nodecore_ffi PRIVATE dinero_orchard_backend)
+endif()
 if(APPLE)
   target_link_libraries(dinero_orchard_backend PUBLIC "-framework Security" "-framework CoreFoundation")
 elseif(UNIX)

@@ -5,9 +5,15 @@
 #include "wallet/bip39.h"
 #include "wallet/bip32_deriver.h"
 #include "wallet/shielded_derivation.h"
+#if DINERO_NODECORE_ORCHARD_RUNTIME
+#include "orchard_backend.h"
+#endif
 
+#include <algorithm>
+#include <array>
 #include <json/json.h>
 #include <openssl/crypto.h>
+#include <optional>
 #include <sstream>
 #include <vector>
 
@@ -36,6 +42,112 @@ struct ScopedShieldedAccountKeys {
 };
 
 } // namespace
+
+namespace {
+
+#if DINERO_NODECORE_ORCHARD_RUNTIME
+std::optional<std::vector<uint8_t>> PublicBytes(JNIEnv* env, jbyteArray input,
+                                                 size_t maximum, bool allow_empty = false) {
+    if (input == nullptr) return std::nullopt;
+    const auto length = env->GetArrayLength(input);
+    if (length < 0 || (!allow_empty && length == 0) ||
+        static_cast<size_t>(length) > maximum) return std::nullopt;
+    std::vector<uint8_t> result(static_cast<size_t>(length));
+    if (length != 0)
+        env->GetByteArrayRegion(input, 0, length, reinterpret_cast<jbyte*>(result.data()));
+    if (env->ExceptionCheck()) return std::nullopt;
+    return result;
+}
+
+jbyteArray PublicResult(JNIEnv* env, const std::vector<uint8_t>& bytes) {
+    auto* output = env->NewByteArray(static_cast<jsize>(bytes.size()));
+    if (output == nullptr) return nullptr;
+    env->SetByteArrayRegion(output, 0, static_cast<jsize>(bytes.size()),
+                            reinterpret_cast<const jbyte*>(bytes.data()));
+    return env->ExceptionCheck() ? nullptr : output;
+}
+
+void AppendLE32(std::vector<uint8_t>& out, uint32_t value) {
+    for (unsigned i = 0; i < 4; ++i) out.push_back(static_cast<uint8_t>(value >> (8 * i)));
+}
+void AppendLE64(std::vector<uint8_t>& out, uint64_t value) {
+    for (unsigned i = 0; i < 8; ++i) out.push_back(static_cast<uint8_t>(value >> (8 * i)));
+}
+
+std::vector<uint8_t> EncodeFrontier(const dinero::orchard::OrchardFrontier& frontier) {
+    std::vector<uint8_t> out;
+    out.reserve(44 + frontier.Bytes().size());
+    AppendLE64(out, frontier.Size());
+    out.insert(out.end(), frontier.Root().begin(), frontier.Root().end());
+    AppendLE32(out, static_cast<uint32_t>(frontier.Bytes().size()));
+    out.insert(out.end(), frontier.Bytes().begin(), frontier.Bytes().end());
+    return out;
+}
+#endif
+
+} // namespace
+
+// Public Orchard scan material only. The returned facts are *unverified* until
+// the phone authenticates the transaction's Merkle branch and full range root.
+// Layout: count u32le, then count nullifiers, then count commitments (32 bytes each).
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeOrchardFacts(
+    JNIEnv* env, jobject, jbyteArray bundle) {
+#if DINERO_NODECORE_ORCHARD_RUNTIME
+    const auto bytes = PublicBytes(env, bundle, 65'536);
+    if (!bytes) return nullptr;
+    try {
+        const auto parsed = dinero::orchard::ParsedBundle::Decode(*bytes);
+        const auto& facts = parsed.UnverifiedFacts();
+        if (facts.action_count == 0 || facts.action_count > DINERO_ORCHARD_V1_MAX_ACTIONS)
+            return nullptr;
+        std::vector<uint8_t> result;
+        result.reserve(4 + 64 * facts.action_count);
+        AppendLE32(result, facts.action_count);
+        for (uint32_t i = 0; i < facts.action_count; ++i)
+            result.insert(result.end(), facts.nullifiers[i], facts.nullifiers[i] + 32);
+        for (uint32_t i = 0; i < facts.action_count; ++i)
+            result.insert(result.end(), facts.commitments[i], facts.commitments[i] + 32);
+        return PublicResult(env, result);
+    } catch (...) { return nullptr; }
+#else
+    (void)env; (void)bundle;
+    return nullptr;
+#endif
+}
+
+// Layout: leaf_count u64le, root32, encoded_length u32le, encoded frontier.
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeOrchardFrontierEmpty(
+    JNIEnv* env, jobject) {
+#if DINERO_NODECORE_ORCHARD_RUNTIME
+    try { return PublicResult(env, EncodeFrontier(dinero::orchard::OrchardFrontier::Empty())); }
+    catch (...) { return nullptr; }
+#else
+    (void)env;
+    return nullptr;
+#endif
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeOrchardFrontierAppend(
+    JNIEnv* env, jobject, jbyteArray frontier, jbyteArray commitments) {
+#if DINERO_NODECORE_ORCHARD_RUNTIME
+    const auto encoded = PublicBytes(env, frontier, DINERO_ORCHARD_V1_MAX_FRONTIER_BYTES);
+    const auto flat = PublicBytes(env, commitments, 32 * DINERO_ORCHARD_V1_MAX_ACTIONS, true);
+    if (!encoded || !flat || flat->size() % 32 != 0) return nullptr;
+    try {
+        std::vector<dinero::orchard::Hash> values(flat->size() / 32);
+        for (size_t i = 0; i < values.size(); ++i)
+            std::copy_n(flat->data() + 32 * i, 32, values[i].begin());
+        const auto next = dinero::orchard::OrchardFrontier::Decode(*encoded).Append(values);
+        return PublicResult(env, EncodeFrontier(next));
+    } catch (...) { return nullptr; }
+#else
+    (void)env; (void)frontier; (void)commitments;
+    return nullptr;
+#endif
+}
 
 namespace {
 
