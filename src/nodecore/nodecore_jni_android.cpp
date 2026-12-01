@@ -13,6 +13,8 @@
 #include <json/json.h>
 #include <openssl/crypto.h>
 #include <algorithm>
+#include <array>
+#include <memory>
 #include <sstream>
 #include <vector>
 
@@ -85,13 +87,17 @@ void Write64LE(uint8_t* output, uint64_t value) {
     for (unsigned shift = 0; shift < 64; shift += 8) output[shift / 8] = uint8_t(value >> shift);
 }
 
-jbyteArray ReturnBytes(JNIEnv* env, const std::vector<uint8_t>& bytes) {
-    auto* result = env->NewByteArray(static_cast<jsize>(bytes.size()));
-    if (result != nullptr && !bytes.empty()) {
-        env->SetByteArrayRegion(result, 0, static_cast<jsize>(bytes.size()),
-                                reinterpret_cast<const jbyte*>(bytes.data()));
+jbyteArray ReturnBytes(JNIEnv* env, const uint8_t* bytes, size_t size) {
+    auto* result = env->NewByteArray(static_cast<jsize>(size));
+    if (result != nullptr && size != 0) {
+        env->SetByteArrayRegion(result, 0, static_cast<jsize>(size),
+                                reinterpret_cast<const jbyte*>(bytes));
     }
     return result;
+}
+
+jbyteArray ReturnBytes(JNIEnv* env, const std::vector<uint8_t>& bytes) {
+    return ReturnBytes(env, bytes.data(), bytes.size());
 }
 
 jbyteArray ReturnFrontier(JNIEnv* env, const DineroOrchardFrontier& frontier) {
@@ -189,6 +195,117 @@ Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeOrchardFrontierAppend(
     (void)env;
     (void)encoded;
     (void)commitments;
+    return nullptr;
+#endif
+}
+
+// Wallet-private Light v2 helpers. The app supplies the unlocked wallet's
+// mnemonic and keeps the returned full viewing key only during its scan.
+// The viewing key reveals payment history but cannot authorize a spend.
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeOrchardViewingKey(
+    JNIEnv* env, jobject, jstring mnemonic, jstring passphrase, jint account_index) {
+#if DINERO_NODECORE_ORCHARD_RUNTIME
+    if (mnemonic == nullptr || passphrase == nullptr || account_index < 0) return nullptr;
+    const char* mnemonic_chars = GetUtf(env, mnemonic);
+    const char* passphrase_chars = GetUtf(env, passphrase);
+    if (mnemonic_chars == nullptr || passphrase_chars == nullptr) {
+        ReleaseUtf(env, passphrase, passphrase_chars);
+        ReleaseUtf(env, mnemonic, mnemonic_chars);
+        return nullptr;
+    }
+    std::vector<uint8_t> seed;
+    std::array<uint8_t, 96> viewing_key{};
+    bool valid = false;
+    try {
+        if (dinero::bip39::MnemonicToSeed(mnemonic_chars, passphrase_chars, seed) &&
+            seed.size() == 64) {
+            DineroOrchardWalletKeys* keys = nullptr;
+            const auto key_status = dinero_orchard_wallet_keys_v1(
+                seed.data(), seed.size(), static_cast<uint32_t>(account_index), &keys);
+            if (key_status == DINERO_ORCHARD_OK && keys != nullptr) {
+                const auto view_status = dinero_orchard_wallet_fvk_v1(keys, viewing_key.data());
+                const auto free_status = dinero_orchard_wallet_free_v1(keys);
+                valid = view_status == DINERO_ORCHARD_OK && free_status == DINERO_ORCHARD_OK;
+            } else if (keys != nullptr) {
+                (void)dinero_orchard_wallet_free_v1(keys);
+            }
+        }
+    } catch (...) {
+        valid = false;
+    }
+    if (!seed.empty()) OPENSSL_cleanse(seed.data(), seed.size());
+    ReleaseUtf(env, passphrase, passphrase_chars);
+    ReleaseUtf(env, mnemonic, mnemonic_chars);
+    jbyteArray result = nullptr;
+    if (valid) result = ReturnBytes(env, viewing_key.data(), viewing_key.size());
+    OPENSSL_cleanse(viewing_key.data(), viewing_key.size());
+    return result;
+#else
+    (void)env; (void)mnemonic; (void)passphrase; (void)account_index;
+    return nullptr;
+#endif
+}
+
+// Result: 0 for an unowned action; 1 + amount(LE8) + cmx(32) + nullifier(32)
+// + recipient(43) + memo(512) for an owned action. Null means native failure.
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeOrchardReceiveNote(
+    JNIEnv* env, jobject, jbyteArray bundle, jbyteArray viewing_key,
+    jint scope, jint action_index) {
+#if DINERO_NODECORE_ORCHARD_RUNTIME
+    if (bundle == nullptr || viewing_key == nullptr || scope < 0 || scope > 1 ||
+        action_index < 0 || static_cast<uint32_t>(action_index) >= DINERO_ORCHARD_V1_MAX_ACTIONS)
+        return nullptr;
+    const jsize bundle_size = env->GetArrayLength(bundle);
+    if (bundle_size <= 0 || bundle_size > 65'536 || env->GetArrayLength(viewing_key) != 96)
+        return nullptr;
+    std::vector<uint8_t> encoded(static_cast<size_t>(bundle_size));
+    std::array<uint8_t, 96> fvk{};
+    env->GetByteArrayRegion(bundle, 0, bundle_size, reinterpret_cast<jbyte*>(encoded.data()));
+    env->GetByteArrayRegion(viewing_key, 0, 96, reinterpret_cast<jbyte*>(fvk.data()));
+    if (env->ExceptionCheck()) {
+        OPENSSL_cleanse(fvk.data(), fvk.size());
+        return nullptr;
+    }
+    DineroOrchardHandle* raw = nullptr;
+    if (dinero_orchard_decode_v1(encoded.data(), encoded.size(), &raw) != DINERO_ORCHARD_OK ||
+        raw == nullptr) {
+        OPENSSL_cleanse(fvk.data(), fvk.size());
+        return nullptr;
+    }
+    std::unique_ptr<DineroOrchardHandle, decltype(&dinero_orchard_free_v1)> handle(
+        raw, dinero_orchard_free_v1);
+    DineroOrchardNote* received = nullptr;
+    const auto receive_status = dinero_orchard_receive_note_v1(
+        handle.get(), fvk.data(), static_cast<uint8_t>(scope),
+        static_cast<uint32_t>(action_index), &received);
+    OPENSSL_cleanse(fvk.data(), fvk.size());
+    if (receive_status != DINERO_ORCHARD_OK) {
+        if (received != nullptr) (void)dinero_orchard_note_free_v1(received);
+        return nullptr;
+    }
+    if (received == nullptr) return ReturnBytes(env, {0});
+    std::unique_ptr<DineroOrchardNote, decltype(&dinero_orchard_note_free_v1)> note(
+        received, dinero_orchard_note_free_v1);
+    DineroOrchardNoteFacts facts{};
+    if (dinero_orchard_note_facts_v1(note.get(), &facts) != DINERO_ORCHARD_OK) {
+        OPENSSL_cleanse(&facts, sizeof(facts));
+        return nullptr;
+    }
+    std::array<uint8_t, 1 + 8 + 32 + 32 + 43 + 512> output{};
+    output[0] = 1;
+    Write64LE(output.data() + 1, facts.amount);
+    std::copy(facts.commitment, facts.commitment + 32, output.begin() + 9);
+    std::copy(facts.nullifier, facts.nullifier + 32, output.begin() + 41);
+    std::copy(facts.recipient, facts.recipient + 43, output.begin() + 73);
+    std::copy(facts.memo, facts.memo + 512, output.begin() + 116);
+    jbyteArray result = ReturnBytes(env, output.data(), output.size());
+    OPENSSL_cleanse(&facts, sizeof(facts));
+    OPENSSL_cleanse(output.data(), output.size());
+    return result;
+#else
+    (void)env; (void)bundle; (void)viewing_key; (void)scope; (void)action_index;
     return nullptr;
 #endif
 }
