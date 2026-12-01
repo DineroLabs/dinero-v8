@@ -6,6 +6,10 @@ public-path process with the daemon RPC credential and forwards only the
 methods in `ALLOWED_METHODS`. A new daemon method is unavailable until reviewed
 and explicitly added here.
 
+The guard closes each client connection after one request, limits active
+workers to 32, and returns HTTP 503 with `Retry-After: 1` when saturated.
+The nginx rate limit remains the first defense against abusive request rates.
+
 `wallet.snapshot` has a second condition: every request must name at least one
 address. Without that condition the daemon would read its own loaded wallet,
 including its address and transaction history. `sendrawtransaction` is allowed

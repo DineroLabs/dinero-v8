@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import socket
 import threading
 import unittest
 import urllib.error
@@ -149,6 +150,45 @@ class PublicGuardTests(unittest.TestCase):
         self.assertIsNone(guard.authorized_request(
             b'{"method":"getblockchaininfo","params":[NaN]}'
         ))
+
+    def test_busy_bridge_bounds_workers_and_returns_retryable_error(self):
+        entered = threading.Event()
+        release = threading.Event()
+
+        class PausingHandler(guard.Handler):
+            def do_POST(self):
+                entered.set()
+                release.wait(timeout=3)
+                self.reply(200, None)
+
+        class OneSlotServer(guard.Server):
+            max_workers = 1
+
+        bridge = OneSlotServer(("127.0.0.1", 0), PausingHandler)
+        worker = threading.Thread(target=bridge.serve_forever, daemon=True)
+        worker.start()
+        first = None
+        second = None
+        try:
+            first = socket.create_connection(("127.0.0.1", bridge.server_port))
+            first.sendall(b"POST / HTTP/1.0\r\nContent-Length: 2\r\n\r\n{}")
+            self.assertTrue(entered.wait(timeout=2))
+
+            second = socket.create_connection(("127.0.0.1", bridge.server_port))
+            second.settimeout(2)
+            second.sendall(b"POST / HTTP/1.0\r\nContent-Length: 2\r\n\r\n{}")
+            answer = second.recv(256)
+            self.assertIn(b"503 Service Unavailable", answer)
+            self.assertIn(b"Retry-After: 1", answer)
+        finally:
+            release.set()
+            if first is not None:
+                first.close()
+            if second is not None:
+                second.close()
+            bridge.shutdown()
+            bridge.server_close()
+            worker.join(timeout=2)
 
 
 if __name__ == "__main__":
