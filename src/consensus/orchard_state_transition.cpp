@@ -30,7 +30,7 @@ void CheckAnchor(const VerifiedOrchardAuthorizations& verified, const uint256& e
 } // namespace
 uint32_t OrchardAnchorRuleHeight(uint8_t network_code) {
     switch (network_code) {
-        case 0: return 180000;     // mainnet: owner-chosen; no earlier bundle has a non-empty, spends-disabled anchor
+        case 0: return 220000;     // mainnet: proposed release contingency; relay policy already enforces this rule
         case 1: return UINT32_MAX; // testnet: Orchard is not active there
         case 2: return 0;          // regtest: from Orchard activation
         default: Fail(Error::Context);

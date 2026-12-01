@@ -55,7 +55,7 @@ int main(int argc,char**argv) {
         Require(funded.Next().pool_balance==5000 && funded.Next().tree_size==2);
 
         // Every bundle's anchor, whatever its flags, from the anchor rule height.
-        Require(OrchardAnchorRuleHeight(0)==180000 && OrchardAnchorRuleHeight(1)==UINT32_MAX);
+        Require(OrchardAnchorRuleHeight(0)==220000 && OrchardAnchorRuleHeight(1)==UINT32_MAX);
         Require(OrchardAnchorRuleHeight(2)==0 && Fixture(base).domain.network_code==2);
         StateReject(StateError::Context,[&]{(void)OrchardAnchorRuleHeight(3);});
         const std::vector<VerifiedOrchardAuthorizations> anchored_at_activation{
@@ -83,7 +83,7 @@ int main(int argc,char**argv) {
         unknown.active_anchor={};
         CheckOrchardAnchorPolicy(shields,unknown);
         (void)PrepareOrchardStateTransition(c,{},shields,unknown);
-        // Below the anchor rule height (mainnet before 180000) consensus
+        // Below the anchor rule height (mainnet before 220000) consensus
         // is exactly as before: a spends-disabled bundle's anchor is not
         // checked, a spending bundle's is. Relay policy refuses the former.
         auto mainnet=c;mainnet.domain.network_code=0;
