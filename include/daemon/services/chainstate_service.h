@@ -53,6 +53,7 @@
 #include <mutex>   // Phase 44: For background validation state protection
 #include <condition_variable>  // #298: wake-on-store for background validation
 #include <algorithm>
+#include "daemon/orchard_light_reads.h"
 
 // Phase C.1.5: Forward declaration for P2P message handlers
 struct P2PMessage;
@@ -1130,6 +1131,13 @@ public:
     // Orchard builds expose a mixed body without fabricating legacy transactions.
     // Default builds return Internal (reader unavailable). Not admission.
     StatusOr<std::shared_ptr<const RuntimeBlockBody>> getRuntimeBlockByHash(const uint256& hash) const;
+    // Light v2 (read-only): Orchard state point at an active-chain height and
+    // range pages for phone light clients. Under the service activation lock.
+    // Default builds return Internal. NotFound: height outside stored Orchard
+    // history, or a block not on the active chain (chain_mismatch).
+    StatusOr<OrchardStatePoint> getOrchardStatePoint(uint32_t height) const;
+    StatusOr<OrchardRangePage> getOrchardRangePage(const uint256& to_hash,
+        const OrchardRangeCursor& cursor, const OrchardRangeLimits& limits = {}) const;
     // Copies a bounded, checked canonical delivery page under the selected
     // writer lock. Acquire this before wallet ownership. A page is replay
     // material, not proof that a consumer has applied it or is still caught up.
@@ -2416,6 +2424,8 @@ private:
     // that from a comment into an enforced invariant. Satisfies Lockable, so
     // every existing lock_guard/unique_lock site is unchanged.
     mutable AnnotatedRecursiveMutex activation_mutex_;  // Protects selected transitions and activation binding
+    // Light v2 read cache (per-block Orchard states); only under activation_mutex_.
+    mutable OrchardLightHistory orchard_light_history_;
     // One root owns detached activation through capture, proof completion and
     // selected binding. Competing roots defer; recursive selected-lock calls
     // retain their existing consume-only path without acquiring this mutex.

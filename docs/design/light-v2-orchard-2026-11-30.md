@@ -223,6 +223,46 @@ regtest chain with Orchard spends and on a mainnet block; range output
 reproduces the anchor and size at `to`; neuter checks: dropping one
 transaction, one action or reordering two makes the phone-side check fail.
 
+### 5.3 Wire format (as implemented on `claude/light-v2-server`)
+
+Byte order: block hashes are in the display order of `getblockhash`. Branch
+siblings, `root` and all `*_hex` byte strings are raw (internal) order.
+Branches are leaf-to-root siblings of the tree `ComputeTransactionMerkleRoot`
+builds (an odd layer pairs its last node with itself); fold with
+`index & 1 ? H(sibling, node) : H(node, sibling)`, `H` = double SHA-256.
+
+`blockchain.orchard.statepoint {"height": h}` returns
+
+    {height, block_hash, coinbase_hex, coinbase_branch[], preimage_hex, root}
+
+`blockchain.orchard.range {"to_hash": B, "cursor": {height, block_hash, position}}`
+returns
+
+    {to_hash, transactions: [{height, block_hash, position, tx_hex, branch[]}],
+     next: {height, block_hash, position} | null,
+     statepoint: {...}            // only when next is null: state at to_hash}
+
+The first cursor of a scan from the start of history is
+`{H, hash(H), 0}` (H = activation height); a resume is `{a+1, hash(a+1), 0}`.
+
+Errors carry `error.data.light_error`: `chain_mismatch` (a named block is not
+on this node's active chain, or the height is outside stored Orchard
+history), `invalid_request`, `statepoint_unavailable` (the rebuilt preimage
+did not match the coinbase; the server refuses rather than guess),
+`unavailable`.
+
+Preimage offsets (little-endian integers), shared by `DNORST01` (356 bytes)
+and `DNORST02` (388 bytes, mainnet from 150000; the last 32 bytes are the
+parent catalog digest): magic 0..8, height 184 (4), parent hash 188 (32),
+anchor 220 (32), tree size 252 (8), pool balance 260 (8), nullifier count
+300 (8). The phone requires the format its pinned chain parameters select
+for the height, and reads fields only after `SHA-256(preimage) == root`
+and the coinbase DNRS equals `root`.
+
+Server cost today: each call walks the stored Orchard undo chain from the
+tip to activation and hashes the nullifier set once per state point. Fine at
+today's volume; the per-block preimage index (5.1) replaces it when needed.
+
 ## 6. Phase 2 (only when needed)
 
 - Per-height frontier index so a wallet born later starts from S(birth)

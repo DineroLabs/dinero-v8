@@ -21,6 +21,9 @@
 #include "daemon/utreexo_tx_payload.h"
 #include "daemon/utreexo_tx_reader.h"
 #include "rpc/rpc_registry.h"
+#include "util/hex.h"
+void registerBlockchainMethodsContext();
+namespace dinero { inline void registerBlockchainMethodsContextForTest() { ::registerBlockchainMethodsContext(); } }
 #ifdef DINERO_TEST_EMBEDDED_MINING
 #include "solo_miner/miner.h"
 #include "mining/miner.h"
@@ -1329,6 +1332,7 @@ int main(int argc, char** argv) {
 #ifdef DINERO_TEST_ORCHARD_ORIGIN
 // Uses ServiceProofTerminal and the v3 route helpers (Orchard-origin only).
 #include "wallet_v3_native_orchard_spend_checks.h"
+#include "orchard_light_reads_checks.h"
 #include "wallet_v3_native_restore_checks.h"
 #include "wallet_v3_native_p2mr_pool_checks.h"
 #include "wallet_v3_native_swap_checks.h"
