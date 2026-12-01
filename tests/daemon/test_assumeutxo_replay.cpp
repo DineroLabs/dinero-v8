@@ -32,6 +32,7 @@ din::Json rpc_context_getblockhash(const ExecutionContext&, const din::Json&);
 din::Json rpc_getblocktemplate_v14(const ExecutionContext&, const din::Json&);
 din::Json rpc_mining_getjob(const ExecutionContext&, const din::Json&);
 din::Json rpc_mining_submit(const ExecutionContext&, const din::Json&);
+din::Json MiningSubmitRefusal(const ::dinero::BlockAcceptResult&, bool orchard_job, const ::dinero::uint256& hash, uint64_t height);
 din::Json rpc_context_getblock(const ExecutionContext&, const din::Json&);
 din::Json rpc_context_getblockheader(const ExecutionContext&, const din::Json&);
 din::Json rpc_context_wallet_getrawtransaction(const ExecutionContext&, const din::Json&);
