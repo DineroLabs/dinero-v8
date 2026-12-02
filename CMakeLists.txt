@@ -1263,6 +1263,9 @@ if(NOT MSVC)
   target_compile_options(dinero_core PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-mismatched-tags)
 else()
   target_compile_options(dinero_core PRIVATE /W3)
+  # chainstate_service.cpp instantiates the header-only Orchard replay types
+  # and exceeds the default COFF section limit (fatal error C1128).
+  target_compile_options(dinero_core PRIVATE /bigobj)
 endif()
 
 # RuntimeBlockBody and the unavailable capture entry share protocol value types.
