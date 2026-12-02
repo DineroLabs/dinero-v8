@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "consensus/chainparams.h"
+#include "mining/mining_tip_freshness.h"
 #include "daemon/services/chainstate_service.h"
 #include "daemon/services/config_service.h"
 #include "daemon/services/p2p_service.h"
@@ -310,7 +311,12 @@ inline MiningReadiness EvaluateMiningReadiness(const ChainstateService* chainsta
 
     if (policy.require_fresh_tip && best_known_network_height > 0 &&
         !readiness.serving_active_tip_continuity) {
-        if (best_known_network_height > readiness.local_height + readiness.max_tip_lag) {
+        TipFreshnessInputs freshness;
+        freshness.local_height = readiness.local_height;
+        freshness.best_known_network_height = best_known_network_height;
+        freshness.serving_active_tip_continuity = readiness.serving_active_tip_continuity;
+        freshness.max_tip_lag = readiness.max_tip_lag;
+        if (EvaluateTipFreshness(freshness) == TipFreshness::BehindPeerTip) {
             readiness.ready = false;
             readiness.reason = ReadinessReason::BehindPeerTip;
             readiness.reason_code = "behind_peer_tip";
