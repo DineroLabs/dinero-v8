@@ -296,6 +296,7 @@ jobs:
             -DDINERO_SWAP_LIGHT_BTC=ON \
             -DDIN_ENABLE_ORCHARD_UI=ON \
             -DDINERO_BUILD_MINER=ON \
+            -DDINERO_QT_RELEASE_MINER_RECEIPTS=ON \
             -DDINERO_BUILD_SEEDER=ON \
             -DENABLE_GPU_MINING=ON \
             -DMINER_ENABLE_OPENCL=ON \

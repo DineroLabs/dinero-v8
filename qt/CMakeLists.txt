@@ -1255,6 +1255,22 @@ if(APPLE)
     message(STATUS "Will bundle SV2 GPU miner from: ${SV2_GPU_MINER_BINARY}")
   endif()
 
+  # Compare both bundled copies with the build outputs before macdeployqt and
+  # codesign legitimately rewrite Mach-O load commands and signatures.
+  option(DINERO_QT_RELEASE_MINER_RECEIPTS "Record exact pre-sign miner build outputs" OFF)
+  if(DINERO_QT_RELEASE_MINER_RECEIPTS)
+    add_custom_command(TARGET dinero-qt POST_BUILD
+      COMMAND ${Python3_EXECUTABLE}
+        "${DINERO_SOURCE_ROOT}/scripts/ci/check_macos_desktop_payload.py"
+        "$<TARGET_BUNDLE_DIR:dinero-qt>"
+        --record-pre-sign
+        --build-dir "${CMAKE_BINARY_DIR}"
+        --sv2-dir "${DINERO_SV2_SOURCE_ROOT}/target/release"
+      VERBATIM
+      COMMENT "Recording exact pre-sign miner build receipts..."
+    )
+  endif()
+
   if(MACDEPLOYQT_EXECUTABLE)
     add_custom_command(TARGET dinero-qt POST_BUILD
       COMMAND ${CMAKE_COMMAND} -E rm -rf
