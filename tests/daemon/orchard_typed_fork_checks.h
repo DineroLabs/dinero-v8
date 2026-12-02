@@ -27,6 +27,9 @@ struct OrchardActivationParentTestAccess {
     static void ResetParentCache(ChainstateService& service) {service.ResetActivationParentCache();}
     uint256 BestHash() const { return std::get<0>(request->snapshot.best); }
     bool UsesForkBase() const {return request && ChainstateService::PlanUsesForkBase(*request);}
+    static bool ForkPathRefused(const ChainstateService& service,const uint256& fork,const uint256& best,const uint256& active) {
+        return service.ForkPathRefused(fork,best,active);
+    }
     static bool UsesForkBase(const ChainstateService::ActivationParentPlan& plan) {return ChainstateService::PlanUsesForkBase(plan);}
     bool BestRecordUnchanged(const CBlockIndex& index) const {
         return ChainstateService::ActivationParentPlan::Capture(index)==request->snapshot.best;
@@ -956,6 +959,23 @@ struct OrchardForkBranchCorruptionTestAccess {
     static void CorruptHeader(ChainDB& db,const uint256& block) {
         ASSERT_TRUE(db.db_->Put(rocksdb::WriteOptions(),db.cf_[db.idx_headers_].get(),db.makeHeaderKey(block),"damaged").ok());
     }
+    static void PutCatalogState(ChainDB& db,const uint256& block,const std::string& bytes) {
+        std::string key(1,ChainDB::PREFIX_UTREEXO_META);key+="orchard_catalog_v1/state/";
+        key.append(reinterpret_cast<const char*>(block.data),32);
+        ASSERT_TRUE(db.db_->Put(rocksdb::WriteOptions(),db.cf_[db.idx_utreexo_].get(),key,bytes).ok());
+    }
+    // Rewrites the stored catalog record of one block with a different (but
+    // well-formed, correctly checksummed) transaction membership root. F's own
+    // commitments do not bind it; the incoming replay refuses it. Returns the
+    // original bytes so the caller can restore them.
+    static void CorruptCatalogMembership(ChainDB& db,const uint256& block,std::string& original) {
+        const auto bytes=db.getOrchardCatalogState(block);ASSERT_TRUE(bytes.ok());original=*bytes;
+        auto state=storage::catalog::State::Decode(*bytes);
+        ASSERT_FALSE(state.transactions.IsNull())<<"fixture: F has catalog transactions";
+        state.transactions.data[0]^=1;
+        ASSERT_NO_FATAL_FAILURE(PutCatalogState(db,block,state.Encode()));
+        ASSERT_TRUE(db.getOrchardCatalogState(block).ok())<<"damaged record must still decode";
+    }
 };
 namespace {
 struct ForkDepthOverride {
@@ -1043,6 +1063,36 @@ TEST(OrchardBranchReplay, ForkBranchLocalRefusalFallsBackToActivationParentPath)
     EXPECT_FALSE(first.Complete(*f.f.service));
     OrchardActivationParentTestAccess second;ASSERT_TRUE(second.Capture(*f.f.service))<<"no plan captured at all";
     EXPECT_FALSE(second.UsesForkBase())<<"refused fork plan was rebuilt for the same switch";
+}
+// A refusal because the chain moved is not damage of the node's own data: it
+// must not pin the switch to the activation-parent path if the chain returns.
+TEST(OrchardBranchReplay, ForkBranchTipMoveIsNotRecordedAsLocalRefusal) {
+    CatalogCommitmentFromActivation catalog;CanonicalPoolFixture f;f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+    OneBlockOrphanSwitch s;ASSERT_NO_FATAL_FAILURE(s.Build(f));
+    OrchardActivationParentTestAccess first;ASSERT_TRUE(first.Capture(*f.f.service));ASSERT_TRUE(first.UsesForkBase());
+    const auto fork=s.b107->pprev->hash,best=first.BestHash(),active=s.b107->hash;
+    std::string error;ASSERT_TRUE(f.f.service->InvalidateBlock(s.b107->hash,error))<<error;
+    EXPECT_FALSE(first.Complete(*f.f.service));
+    EXPECT_FALSE(OrchardActivationParentTestAccess::ForkPathRefused(*f.f.service,fork,best,active))
+        <<"a moved chain was recorded as a local-data refusal";
+}
+// A refusal inside the incoming replay cannot tell a damaged stored seed (a
+// catalog record at F that is well-formed but wrong) from an invalid incoming
+// block: both surface as a refusal while appending. Neither path marks the
+// block invalid, so falling back would make every retry of an invalid branch
+// pay the activation-parent replay. The cheap fork path is retried instead.
+TEST(OrchardBranchReplay, ForkBranchReplayRefusalKeepsForkPath) {
+    CatalogCommitmentFromActivation catalog;CanonicalPoolFixture f;f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+    OneBlockOrphanSwitch s;ASSERT_NO_FATAL_FAILURE(s.Build(f));
+    OrchardActivationParentTestAccess first;ASSERT_TRUE(first.Capture(*f.f.service));ASSERT_TRUE(first.UsesForkBase());
+    const auto fork=s.b107->pprev->hash;std::string original;
+    ASSERT_NO_FATAL_FAILURE(OrchardForkBranchCorruptionTestAccess::CorruptCatalogMembership(f.f.db,fork,original));
+    EXPECT_FALSE(first.Complete(*f.f.service));
+    // The record is also the live tip's parent catalog; restore it so the next
+    // pass's tip audit passes and only a recorded refusal could decide the path.
+    ASSERT_NO_FATAL_FAILURE(OrchardForkBranchCorruptionTestAccess::PutCatalogState(f.f.db,fork,original));
+    OrchardActivationParentTestAccess second;ASSERT_TRUE(second.Capture(*f.f.service))<<"no plan captured at all";
+    EXPECT_TRUE(second.UsesForkBase())<<"a replay refusal sent this switch to the activation-parent path";
 }
 // Guard: a disconnect deeper than the fork-path limit keeps today's
 // activation-parent path (still subject to its own height cap).
