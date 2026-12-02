@@ -21,7 +21,7 @@ cmake_minimum_required(VERSION 3.21)
 # In a monorepo release the root owns the shared version. Keep a standalone
 # fallback for legacy direct builds of qt/.
 if(NOT DEFINED DINERO_MONOREPO_VERSION)
-  set(DINERO_MONOREPO_VERSION 8.2.7)
+  set(DINERO_MONOREPO_VERSION 8.2.8)
 endif()
 project(dinero-qt VERSION ${DINERO_MONOREPO_VERSION} LANGUAGES CXX)
 
@@ -1253,6 +1253,22 @@ if(APPLE)
       COMMENT "Bundling SV2 GPU miner..."
     )
     message(STATUS "Will bundle SV2 GPU miner from: ${SV2_GPU_MINER_BINARY}")
+  endif()
+
+  # Compare both bundled copies with the build outputs before macdeployqt and
+  # codesign legitimately rewrite Mach-O load commands and signatures.
+  option(DINERO_QT_RELEASE_MINER_RECEIPTS "Record exact pre-sign miner build outputs" OFF)
+  if(DINERO_QT_RELEASE_MINER_RECEIPTS)
+    add_custom_command(TARGET dinero-qt POST_BUILD
+      COMMAND ${Python3_EXECUTABLE}
+        "${DINERO_SOURCE_ROOT}/scripts/ci/check_macos_desktop_payload.py"
+        "$<TARGET_BUNDLE_DIR:dinero-qt>"
+        --record-pre-sign
+        --build-dir "${CMAKE_BINARY_DIR}"
+        --sv2-dir "${DINERO_SV2_SOURCE_ROOT}/target/release"
+      VERBATIM
+      COMMENT "Recording exact pre-sign miner build receipts..."
+    )
   endif()
 
   if(MACDEPLOYQT_EXECUTABLE)
