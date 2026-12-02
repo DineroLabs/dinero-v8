@@ -111,8 +111,13 @@ public:
     // selected database": the seed is the node's own stored state at F. It is
     // used only after AuthenticateOrchardForkBaseline has bound it to F's
     // committed state root and utreexo root, and every incoming block is then
-    // fully validated, including its own state root over that seed. A corrupt
-    // store therefore refuses; it cannot make an invalid block acceptable.
+    // fully validated, including its own state root over that seed. F's own
+    // commitments bind the state, both sets, the retirement record, the parent
+    // catalog and the stump, but NOT the catalog-at-F membership roots
+    // (transactions/legacy/nontransparent): those are bound one block later,
+    // by F+1's committed state root over this catalog, plus the record's
+    // checksum and node hashes on read. A corrupt store therefore refuses; it
+    // cannot make an invalid block acceptable.
     // Catalog nodes are read through from `catalog_source` (immutable,
     // content-addressed, never deleted), never copied. Returns null when F
     // does not authenticate; `refused_stage` then names the failed check.

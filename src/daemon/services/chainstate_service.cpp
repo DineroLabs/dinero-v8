@@ -21964,7 +21964,17 @@ bool ChainstateService::CompleteOrchardForkBranch(PreparedOrchardParent& prepare
         if(!baseline) {
             auto captured=CaptureOrchardForkBaseline(*p.db_,base.outgoing,base.height,base.hash,base.work,
                 compact_startup_?header_chain_selector_.get():nullptr);
-            if(!captured.ok()){p.fork_base_->local_refusal=true;report("refused:capture:"+std::to_string(int(captured.status())));return false;}
+            if(!captured.ok()) {
+                // A capture fails both on damaged rows and when the selected
+                // chain moved since the plan was taken. Only the first is the
+                // node's own data; a moved chain must not pin this switch to
+                // the slow path.
+                const auto live=p.db_->getOrchardState();
+                const auto& expected=base.outgoing.empty()?base.hash:base.outgoing.front();
+                const bool moved=live.ok() && live->block_hash!=expected;
+                if(!moved)p.fork_base_->local_refusal=true;
+                report(moved?"refused:capture:chain-moved":"refused:capture:"+std::to_string(int(captured.status())));return false;
+            }
             baseline=std::make_shared<const OrchardForkBaseline>(std::move(*captured));
         }
         const auto fork_body=ReadRuntimeBlockUnderLock(*p.db_,p.blocks_.get(),base.hash,base.height);
@@ -21999,8 +22009,13 @@ bool ChainstateService::CompleteOrchardForkBranch(PreparedOrchardParent& prepare
         replay->Finish();
         p.fork_base_->live=baseline->live;p.branch_base_height_=base.height;p.branch_replay_=std::move(replay);
         report("ok");return true;
-    } catch(const std::exception& e) {report(std::string("refused:replay:")+e.what());return false;}
-    catch(...) {report("refused:replay");return false;}
+    } catch(const std::exception& e) {
+        // Not a local refusal: a replay refusal cannot tell a damaged seed from
+        // an invalid incoming block, and no path marks that block invalid, so
+        // falling back would make each retry of an invalid branch pay the
+        // activation-parent replay.
+        report(std::string("refused:replay:")+e.what());return false;
+    } catch(...) {report("refused:replay");return false;}
 #else
     (void)prepared;return false;
 #endif
