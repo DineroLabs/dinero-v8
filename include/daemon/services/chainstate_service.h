@@ -1148,6 +1148,17 @@ public:
     std::pair<uint64_t,uint64_t> PhoneReplayCaptureCounts() const{
         return {phone_replay_full_builds_.load(),phone_replay_extensions_.load()};
     }
+    // Observation only. A verified history download is followed by a separate
+    // wallet replay; neither progress value grants wallet readiness.
+    enum class PhoneReplayPhase : uint8_t { Waiting, Verifying, Verified };
+    struct PhoneReplayProgress {
+        PhoneReplayPhase phase=PhoneReplayPhase::Waiting;
+        uint32_t verified=0,total=0;
+    };
+    PhoneReplayProgress ObservePhoneReplayProgress() const {
+        std::lock_guard lock(phone_replay_progress_mutex_);
+        return phone_replay_progress_;
+    }
     // Full outbox material reads by getRuntimeAccountReplay (diagnostics/tests).
     uint64_t PhoneReplaySourceReads() const{return phone_replay_source_reads_.load();}
     // Full-archive replay uses the same immutable prefix/tail contract as the
@@ -2328,6 +2339,8 @@ private:
     mutable std::shared_ptr<const RuntimeAccountReplay> phone_replay_;
     mutable std::optional<std::pair<uint32_t,uint256>> phone_replay_base_;
     mutable std::atomic<uint64_t> phone_replay_full_builds_{0},phone_replay_extensions_{0},phone_replay_source_reads_{0};
+    mutable std::mutex phone_replay_progress_mutex_;
+    mutable PhoneReplayProgress phone_replay_progress_;
     // Full activation-origin sources previously rebuilt and reverified the
     // entire retained outbox for each wallet delivery and Orchard RPC. The
     // immutable view may be shared while current; tail extension requires its

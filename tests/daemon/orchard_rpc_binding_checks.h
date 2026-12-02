@@ -1,9 +1,9 @@
 #pragma once
 namespace dinero {
 namespace {
-const std::array<const char*,11> OrchardBoundMethods{
+const std::array<const char*,12> OrchardBoundMethods{
     "wallet.orchard.createaccount","wallet.orchard.getnewaddress",
-    "wallet.orchard.getbalance","wallet.orchard.listoperations",
+    "wallet.orchard.getbalance","wallet.orchard.getreadiness","wallet.orchard.listoperations",
     "wallet.orchard.queuespend","wallet.orchard.finishspend",
     "wallet.orchard.queueshield","wallet.orchard.finishshield",
     "wallet.orchard.cancelreserved","wallet.orchard.cancelsigned","wallet.orchard.exportviewingkey"};
@@ -11,6 +11,7 @@ din::Json OrchardBindingRequest(const char* name="canonical-recovery") {
     din::Json p;p["wallet_name"]=name;return p;
 }
 din::Json OrchardBoundShape(const std::string& method) {
+    if(method.ends_with("getreadiness"))return din::obj();
     if(method.ends_with("shield"))return ShieldRpcShape();
     if(method.ends_with("spend"))return SpendRpcShape();
     if(method.ends_with("cancelreserved")){
@@ -56,6 +57,13 @@ TEST(OrchardRpcBinding, ExplicitNameAndStableReadOnlyBinding) {
     auto params=OrchardOperationListRequest();params["wallet_binding"]=binding["wallet_binding"];
     const auto* balance=g_rpcRegistry.lookup("wallet.orchard.getbalance");ASSERT_NE(balance,nullptr);
     EXPECT_EQ((*balance)(context,params),f.Balance());EXPECT_EQ(f.Snapshot(),before);
+    auto observation=din::obj();observation["wallet_binding"]=binding["wallet_binding"];
+    const auto* readiness=g_rpcRegistry.lookup("wallet.orchard.getreadiness");ASSERT_NE(readiness,nullptr);
+    const auto status=(*readiness)(context,observation);
+    ASSERT_FALSE(status.isMember("error"))<<status.toStyledString();
+    EXPECT_EQ(status["wallet_name"].asString(),"canonical-recovery");
+    EXPECT_EQ(status["origin"].asString(),"restored_or_unproven");
+    EXPECT_EQ(f.Snapshot(),before);
     sqlite3* db=nullptr;{auto use=WalletService::AcquireWalletUse(f.wallet);db=use->Wallet().AcquireDatabaseLease()->Database();}
     ASSERT_EQ(sqlite3_set_authorizer(db,[](void*,int action,const char* table,const char*,const char*,const char*){
         return action==SQLITE_READ && table && std::string_view(table)=="wallet_meta"?SQLITE_DENY:SQLITE_OK;

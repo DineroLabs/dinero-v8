@@ -8559,9 +8559,10 @@ StatusOr<std::shared_ptr<const RuntimeAccountReplay>> ChainstateService::getRunt
             if(!context||context->chainstate.get()!=this)return {};
             const auto peers=std::dynamic_pointer_cast<P2PService>(context->p2p);
             auto download=peers?peers->PhoneHistoryDownload():nullptr;
-            // The newest fully verified history that the selected chain still
-            // contains; its own target is the checkpoint the replay is built on.
-            auto history=download?download->ReadyCheckpoint():nullptr;
+            // The activation-to-snapshot-base prefix remains valid across a
+            // fork above that base. Wallet recovery validates those bodies
+            // again, then extends from the node's own runtime record.
+            auto history=download?download->ReadyWalletPrefix():nullptr;
             if(!history)return {};
             const auto target=history->target;
             return std::tuple{source,target,std::move(download),std::move(history)};
@@ -8642,21 +8643,35 @@ StatusOr<std::shared_ptr<const RuntimeAccountReplay>> ChainstateService::getRunt
             std::cerr<<"[OrchardHistory] "<<stamp()<<" wallet replay: building from the verified checkpoint "<<target.height
                      <<" (bodies "<<target.activation<<" to "<<base->first<<")"<<std::endl;
             const auto prefix_started=std::chrono::steady_clock::now();
-            auto replay=RuntimeAccountReplay::BuildWithActivationPrefix(std::move(material),[&](uint32_t height){
-                RuntimeReplayCancellationScope::ThrowIfCancelled();
-                auto body=std::make_shared<const OrchardBlockCandidate>(OrchardBlockCandidate::DecodeExact(history->Body(height)));
-                const auto now=std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-                auto checked=verifier->Append(*body,uint64_t(now));
-                const auto verified=height-target.activation+1;
-                if(verified==1 || verified%2048==0 || height==base->first){
-                    const auto elapsed=std::chrono::duration_cast<std::chrono::seconds>(
-                        std::chrono::steady_clock::now()-prefix_started).count();
-                    std::cerr<<"[OrchardHistory] "<<stamp()<<" wallet replay: verified prefix "<<verified
-                             <<"/"<<(base->first-target.activation+1)<<" through "<<height
-                             <<" in "<<elapsed<<" s"<<std::endl;
-                }
-                return RuntimeAccountReplay::VerifiedPrefixStep{std::move(body),std::move(checked)};
-            });
+            const auto total=base->first-target.activation+1;
+            const auto publish_progress=[&](PhoneReplayPhase phase,uint32_t verified){
+                std::lock_guard lock(phone_replay_progress_mutex_);
+                phone_replay_progress_={phase,verified,total};
+            };
+            publish_progress(PhoneReplayPhase::Verifying,0);
+            std::shared_ptr<const RuntimeAccountReplay> replay;
+            try {
+                replay=RuntimeAccountReplay::BuildWithActivationPrefix(std::move(material),[&](uint32_t height){
+                    RuntimeReplayCancellationScope::ThrowIfCancelled();
+                    auto body=std::make_shared<const OrchardBlockCandidate>(OrchardBlockCandidate::DecodeExact(history->Body(height)));
+                    const auto now=std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+                    auto checked=verifier->Append(*body,uint64_t(now));
+                    const auto verified=height-target.activation+1;
+                    if(verified==1 || verified%2048==0 || height==base->first){
+                        publish_progress(PhoneReplayPhase::Verifying,verified);
+                        const auto elapsed=std::chrono::duration_cast<std::chrono::seconds>(
+                            std::chrono::steady_clock::now()-prefix_started).count();
+                        std::cerr<<"[OrchardHistory] "<<stamp()<<" wallet replay: verified prefix "<<verified
+                                 <<"/"<<total<<" through "<<height
+                                 <<" in "<<elapsed<<" s"<<std::endl;
+                    }
+                    return RuntimeAccountReplay::VerifiedPrefixStep{std::move(body),std::move(checked)};
+                });
+            } catch (...) {
+                publish_progress(PhoneReplayPhase::Waiting,0);
+                throw;
+            }
+            publish_progress(PhoneReplayPhase::Verified,total);
             // Retained even when this attempt loses the race to a new block:
             // the next capture then verifies only what arrived meanwhile.
             if(retained.owns_lock()){phone_replay_=replay;phone_replay_base_=*base;}
@@ -21673,13 +21688,10 @@ std::unique_ptr<OrchardBoundaryReplay> ChainstateService::PreparePhoneHistoryVer
         std::shared_ptr<const consensus::HeaderChainSelector> headers;
         {std::lock_guard<AnnotatedRecursiveMutex> lock(activation_mutex_);headers=header_chain_selector_;}
         if(!headers)return {};
-        // The target must still stand on the selected chain: the current
-        // target, or an ancestor of it with the same snapshot base and
-        // activation. During catch-up the tip moves faster than the
-        // download's cached target, so requiring the exact current tip here
-        // refused every start until catch-up ended (a first run waited ~20 min
-        // with its target available). The download retargets as the tip moves;
-        // a reorganisation that replaces the target still refuses.
+        // The verified snapshot-base target must still stand on the selected
+        // chain. A later tip extension or a fork above that base cannot undo
+        // its validated activation prefix. A replacement at or below the base
+        // refuses this verifier and requires a new history prefix.
         const auto stands=[&]{
             const auto current=PhoneHistoryTarget();
             if(!current)return false;

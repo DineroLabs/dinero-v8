@@ -131,6 +131,7 @@ TEST(RpcReadOnlyPolicy, TheAllowListNamesNoActionThatWritesSpendsOrExports) {
 TEST(RpcReadOnlyPolicy, OrchardObservationsKeepTheirExactHandlerOrigins) {
     RpcRegistry r;
     for(const auto* name:{"wallet.orchard.getwalletbinding", "wallet.orchard.getbalance",
+                          "wallet.orchard.getreadiness",
                          "wallet.orchard.listaccounts", "wallet.orchard.listoperations",
                          "orchard.getactivationstatus"}) {
         const std::string canonical(name), flat=canonical.substr(canonical.find('.')+1);
