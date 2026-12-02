@@ -402,6 +402,80 @@ TEST(OrchardCompactTransition, ForkPathTipMovesBeforeCompletionRefuses) {
         disk.second->Header().GetHash(),s.fourth->Header().GetHash(),s.sibling))
         <<"a moved chain was recorded as a local-data refusal";
 }
+namespace {
+// Two-block compact disconnect: F=A103, active B104,B105, best A106. Both
+// branches are mined on the full owner before conversion (B104 is A104 with
+// another nonce; B105 is a real child of B104), then the A branch and the B
+// branch are invalidated so conversion starts at A103.
+struct CompactTwoDeepFork {
+    std::shared_ptr<const CatalogSolvedTemplate> a104,a105,a106,b105;
+    uint256 b104;std::vector<uint8_t> b104_wire;
+    std::optional<storage::OrchardStoredState> expected_state;
+    std::vector<BlockHeader> retained;
+    std::unique_ptr<CompactTransitionFixture> f;
+    void Build() {
+        f=std::make_unique<CompactTransitionFixture>([&](CompactStartupFixture& disk) {
+            const auto require=[](bool ok){OrchardAdmissionFixture::Require(ok);};
+            const auto keep=[&](const uint256& hash,const BlockHeader& header) {
+                const auto catalog=disk.f.db.getOrchardCatalogState(hash);require(catalog.ok());
+                disk.expected_catalog.emplace(hash,*catalog);retained.push_back(header);
+            };
+            BlockAssembler assembler(&disk.f.db);WireOrchardAssembler(assembler,disk.f);
+            for(auto* built:{&a104,&a105,&a106}) {
+                *built=SolveCatalogTemplate(assembler.CreateOrchardBlock(OrchardMiningPayout));
+                require(bool(*built));require(disk.Submit((*built)->WireBytes()).connected);
+                keep((*built)->Header().GetHash(),(*built)->Header());
+            }
+            require(a106->Height()==106);
+            const auto state=disk.f.db.getOrchardState();require(state.ok());expected_state=*state;
+            std::string error;require(disk.f.service->InvalidateBlock(a104->Header().GetHash(),error));
+            require(disk.f.service->GetActiveTip()->hash==disk.second->Header().GetHash());
+            const auto [header,bytes]=CompactSolvedSibling(*a104);b104=header.GetHash();b104_wire=bytes;
+            require(b104!=a104->Header().GetHash());require(disk.Submit(bytes).connected);
+            require(disk.f.service->GetActiveTip()->hash==b104);keep(b104,header);
+            b105=SolveCatalogTemplate(assembler.CreateOrchardBlock(OrchardMiningPayout));
+            require(b105 && b105->Height()==105 && b105->Header().prev_block_hash==b104);
+            require(disk.Submit(b105->WireBytes()).connected);keep(b105->Header().GetHash(),b105->Header());
+            require(disk.f.service->InvalidateBlock(b104,error));
+            require(disk.f.service->GetActiveTip()->hash==disk.second->Header().GetHash());
+        },retained);
+        std::string error;
+        ASSERT_TRUE(f->service->ReconsiderBlock(b104,error))<<error;f->service->ActivateBestChain();
+        ASSERT_NO_FATAL_FAILURE(f->CheckSelected(b105->Header().GetHash(),105));
+        ASSERT_TRUE(f->service->ReconsiderBlock(a104->Header().GetHash(),error))<<error;
+    }
+};
+}
+// A compact switch that disconnects two blocks: the outgoing replay proves
+// B105 and B104 (plus F, one detached proof per block), the incoming replay
+// proves A103..A106 from the same shared baseline, and the result matches
+// the full-node reference.
+TEST(OrchardCompactTransition, ForkPathTwoBlockDisconnectMatchesFullNodeReference) {
+    CatalogCommitmentFromActivation catalog;CompactTwoDeepFork s;ASSERT_NO_FATAL_FAILURE(s.Build());
+    auto& f=*s.f;auto& disk=*f.storage;auto& observed=f.notices->recorded;
+    const auto before=observed.event_count;
+    OrchardBranchReplay::appended_bodies_for_test=0;
+    f.service->ActivateBestChain();
+    ASSERT_NO_FATAL_FAILURE(f.CheckSelected(s.a106->Header().GetHash(),106));
+    const auto state=disk.reopened.getOrchardState();ASSERT_TRUE(state.ok());EXPECT_EQ(*state,*s.expected_state);
+    ASSERT_GE(observed.plan_count,1u);
+    const auto last=observed.plan_count-1;const auto& plan=*observed.plans[last];const auto& progress=observed.progress[last];
+    EXPECT_TRUE(progress.complete);EXPECT_EQ(progress.disconnected,2u);EXPECT_EQ(progress.connected,3u);
+    ASSERT_EQ(plan.disconnect.size(),2u);ASSERT_EQ(plan.connect.size(),3u);
+    EXPECT_EQ(plan.disconnect[0].hash,s.b105->Header().GetHash());
+    EXPECT_EQ(plan.disconnect[0].body.Orchard().WireBytes(),s.b105->WireBytes());
+    EXPECT_EQ(plan.disconnect[1].hash,s.b104);EXPECT_EQ(plan.disconnect[1].body.Orchard().WireBytes(),s.b104_wire);
+    EXPECT_EQ(plan.connect[0].hash,s.a104->Header().GetHash());
+    EXPECT_EQ(plan.connect[2].hash,s.a106->Header().GetHash());
+    ASSERT_EQ(observed.event_count,before+5);
+    EXPECT_EQ(observed.events[before].direction,RuntimeBlockDirection::Disconnect);
+    EXPECT_EQ(observed.events[before+1].direction,RuntimeBlockDirection::Disconnect);
+    EXPECT_EQ(observed.events[before+4].hash,s.a106->Header().GetHash());
+    // Outgoing: A103,B104,B105 from seed A102; incoming: A103..A106.
+    EXPECT_EQ(OrchardBranchReplay::appended_bodies_for_test.load(),7u);
+    ASSERT_NO_THROW(f.Reopen());ASSERT_NO_FATAL_FAILURE(f.CheckSelected(s.a106->Header().GetHash(),106));
+    const auto reopened=disk.reopened.getOrchardState();ASSERT_TRUE(reopened.ok());EXPECT_EQ(*reopened,*s.expected_state);
+}
 // A fork plan that refused once is not rebuilt for the same fork, best and
 // active tip: the next pass takes the existing path instead of looping.
 TEST(OrchardCompactTransition, ForkPathRefusalFallsBackToExistingPath) {
