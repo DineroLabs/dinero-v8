@@ -38,6 +38,7 @@ struct MiningReadinessPolicy {
     bool pause_if_ahead_of_network_view = false;
     int min_peers = 0;
     int max_tip_lag = 0;
+    int max_continuity_lag = 1;
     int max_tip_ahead = 0;
     int max_peer_staleness_seconds = 0;
 };
@@ -62,6 +63,7 @@ struct MiningReadiness {
     int64_t peer_best_height = 0;
     int64_t peer_median_height = 0;
     int64_t max_tip_lag = 0;
+    int64_t max_continuity_lag = 0;
     int64_t max_tip_ahead = 0;
     int64_t peer_freshest_age_seconds = -1;
     int64_t max_peer_staleness_seconds = 0;
@@ -128,12 +130,15 @@ inline MiningReadinessPolicy LoadMiningReadinessPolicy(const ConfigService* conf
         policy.max_tip_lag = GetIntWithFallback(
             config, "mining.readiness.max_tip_lag", "mining.gbt.max_tip_lag", policy.max_tip_lag);
         policy.max_tip_ahead = config->GetInt("mining.readiness.max_tip_ahead", policy.max_tip_ahead);
+        policy.max_continuity_lag = config->GetInt(
+            "mining.readiness.max_continuity_lag", policy.max_continuity_lag);
         policy.max_peer_staleness_seconds = config->GetInt(
             "mining.readiness.max_peer_staleness_seconds", policy.max_peer_staleness_seconds);
     }
 
     policy.min_peers = std::max(policy.min_peers, 0);
     policy.max_tip_lag = std::max(policy.max_tip_lag, 0);
+    policy.max_continuity_lag = std::max(policy.max_continuity_lag, 0);
     policy.max_tip_ahead = std::max(policy.max_tip_ahead, 0);
     policy.max_peer_staleness_seconds = std::max(policy.max_peer_staleness_seconds, 0);
     return policy;
@@ -147,6 +152,7 @@ inline MiningReadiness EvaluateMiningReadiness(const ChainstateService* chainsta
 
     readiness.min_peers = policy.min_peers;
     readiness.max_tip_lag = policy.max_tip_lag;
+    readiness.max_continuity_lag = policy.max_continuity_lag;
     readiness.max_tip_ahead = policy.max_tip_ahead;
     readiness.max_peer_staleness_seconds = policy.max_peer_staleness_seconds;
     readiness.pause_if_ahead_of_network_view = policy.pause_if_ahead_of_network_view;
@@ -309,12 +315,35 @@ inline MiningReadiness EvaluateMiningReadiness(const ChainstateService* chainsta
     const int64_t best_known_network_height =
         std::max(readiness.network_height_estimate, readiness.peer_best_height);
 
+    if (policy.require_fresh_tip && readiness.serving_active_tip_continuity) {
+        // Continuity work on the validated tip only wins a one-block header
+        // race. Further behind it produces orphans at the same height over and
+        // over while the node catches up, so pause until it does.
+        TipFreshnessInputs freshness;
+        freshness.local_height = readiness.local_height;
+        freshness.best_known_network_height = best_known_network_height;
+        freshness.best_header_height = readiness.best_header_height;
+        freshness.serving_active_tip_continuity = true;
+        freshness.max_continuity_lag = readiness.max_continuity_lag;
+        if (EvaluateTipFreshness(freshness) == TipFreshness::BehindDuringContinuity) {
+            readiness.ready = false;
+            readiness.reason = ReadinessReason::BehindPeerTip;
+            readiness.reason_code = "behind_during_continuity";
+            readiness.message = "Mining paused: local height " +
+                                std::to_string(readiness.local_height) +
+                                " is behind the best known chain (height " +
+                                std::to_string(std::max(best_known_network_height, readiness.best_header_height)) +
+                                ") by more than " + std::to_string(readiness.max_continuity_lag) +
+                                " block(s) while the node catches up";
+            return readiness;
+        }
+    }
+
     if (policy.require_fresh_tip && best_known_network_height > 0 &&
         !readiness.serving_active_tip_continuity) {
         TipFreshnessInputs freshness;
         freshness.local_height = readiness.local_height;
         freshness.best_known_network_height = best_known_network_height;
-        freshness.serving_active_tip_continuity = readiness.serving_active_tip_continuity;
         freshness.max_tip_lag = readiness.max_tip_lag;
         if (EvaluateTipFreshness(freshness) == TipFreshness::BehindPeerTip) {
             readiness.ready = false;
