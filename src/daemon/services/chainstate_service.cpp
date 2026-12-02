@@ -22542,6 +22542,7 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
     // fork block's own authenticated state, not from the activation parent.
     // Compact, snapshot-started and deeper-than-limit switches keep the
     // activation-parent path unchanged.
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     const bool fork_shape=whole_branch && best && fork && active_tip_ && activation!=UINT32_MAX &&
         best->height>=activation && fork->height>=activation && active_tip_->height>=fork->height &&
         !compact_startup_ && consensus_utxo_set_ && !GetConfig().utreexo_stateless && !orchard_snapshot_startup_ &&
@@ -22551,6 +22552,7 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
         (Params().orchard_catalog_commitment_activation_height==activation ||
          consensus::OrchardCatalogCommitmentActive(Params(),fork->height-1));
     const bool from_fork=fork_shape && uint64_t(active_tip_->height)-fork->height<=MaxForkReorgDepth();
+#endif
     if(incoming==connects.end() && !whole_branch && !single_extension && !historical_plan) return true;
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     try {
