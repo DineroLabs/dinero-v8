@@ -4008,6 +4008,7 @@ TEST(OrchardSnapshotRuntime, ImportedPrebirthKeyCannotUseFreshSnapshotOrigin) {
 
     // Supply the independently verified activation prefix through the same
     // phone-history reader that a snapshot wallet uses in production.
+    EXPECT_EQ(service->ObservePhoneReplayProgress().phase,ChainstateService::PhoneReplayPhase::Waiting);
     service->RequestRetainedPhoneHistoryData();
     const auto target=service->PhoneHistoryTarget();ASSERT_TRUE(target);
     EXPECT_EQ(target->base,base->Header().GetHash());
@@ -4029,6 +4030,10 @@ TEST(OrchardSnapshotRuntime, ImportedPrebirthKeyCannotUseFreshSnapshotOrigin) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     ASSERT_TRUE(history->ReadyCheckpoint());
     ASSERT_TRUE(service->getRuntimeAccountReplay().ok());
+    // The separate wallet replay reports its own completed progress.
+    const auto progress=service->ObservePhoneReplayProgress();
+    EXPECT_EQ(progress.phase,ChainstateService::PhoneReplayPhase::Verified);
+    EXPECT_GT(progress.total,0u);EXPECT_EQ(progress.verified,progress.total);
 
     auto wallet=std::make_shared<WalletService>();context.wallet=wallet;
     ASSERT_TRUE(wallet->Init(context));
