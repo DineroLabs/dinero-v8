@@ -19,6 +19,10 @@ on:
       - 'packaging/mac/assert-v8-release-lane.sh'
       - 'packaging/mac/build-installer.sh'
       - 'packaging/mac/sign-notarize-release.sh'
+      - 'scripts/ci/check_macos_desktop_payload.py'
+      - 'scripts/ci/test_macos_desktop_payload.py'
+      - 'scripts/ci/check_windows_miner_payload.py'
+      - 'scripts/ci/test_windows_miner_payload.py'
   workflow_dispatch:
     inputs:
       release_tag:
@@ -109,6 +113,11 @@ jobs:
 
       - name: Check Orchard package-report refusal policy
         run: python3 scripts/tests/test_verify_orchard_package.py -v
+
+      - name: Check desktop miner payload receipts
+        run: |
+          python3 -B scripts/ci/test_macos_desktop_payload.py -v
+          python3 -B scripts/ci/test_windows_miner_payload.py -v
 
       - name: Check full-v6 desktop snapshot wiring and profile admission
         run: |
@@ -746,6 +755,10 @@ jobs:
           test -x "$APP/Contents/Resources/tor/tor/tor"
           test -f "$APP/Contents/Resources/tor/DINERO_TOR_VERSION"
           "$APP/Contents/Resources/tor/tor/tor" --version | grep -F 'Tor version '
+          python3 "$GITHUB_WORKSPACE/tooling/scripts/ci/check_macos_desktop_payload.py" \
+            packaging/mac/dist/stage --arch x86_64 \
+            --build-dir build-desktop \
+            --sv2-dir "$GITHUB_WORKSPACE/dinero-sv2/target/release"
           MACHO_COUNT=0
           while IFS= read -r -d '' path; do
             if file "$path" | grep -q 'Mach-O'; then
