@@ -186,6 +186,19 @@ jobs:
         # targets. Building only the tower makes cmake --install fail later.
         run: cmake --build build-release --target dinerod dinero-cli dinero-swap-tower dinero-swap-tower-intake -j"$(nproc)"
 
+      # Temporary EU1 diagnostic canary: make the compiled daemon available
+      # before the independent Debian packaging build finishes. The checked-out
+      # source remains pinned by candidate_source and the release gates below
+      # still run unchanged.
+      - name: Upload EU1 diagnostic daemon early
+        if: inputs.candidate_source == 'c7199fb7e1c1a2e46addf4ec6fc8f8b05f9f624f'
+        uses: actions/upload-artifact@v4
+        with:
+          name: eu1-diagnostic-dinerod-${{ steps.ver.outputs.source_sha }}
+          path: build-release/dinerod
+          if-no-files-found: error
+          retention-days: 2
+
       - name: Assert OpenSSL policy pin (3.5.7)
         run: bash scripts/ci/check_openssl_version.sh build-release 3.5.7
 
