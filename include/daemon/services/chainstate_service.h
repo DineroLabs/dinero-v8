@@ -1149,7 +1149,9 @@ public:
         return {phone_replay_full_builds_.load(),phone_replay_extensions_.load()};
     }
     // Observation only. A verified history download is followed by a separate
-    // wallet replay; neither progress value grants wallet readiness.
+    // wallet replay; neither progress value grants wallet readiness. Verified
+    // describes the last completed build and stays until the next build starts
+    // (a later reorg does not reset it); a failed build reports Waiting.
     enum class PhoneReplayPhase : uint8_t { Waiting, Verifying, Verified };
     struct PhoneReplayProgress {
         PhoneReplayPhase phase=PhoneReplayPhase::Waiting;
