@@ -1,7 +1,10 @@
 #include "consensus/active_chain_ancestry.h"
+#include "daemon/services/orchard_branch_replay.h"
 #include "rocksdb/perf_context.h"
 #include "rocksdb/perf_level.h"
+#include <condition_variable>
 #include <optional>
+#include <thread>
 #pragma once
 namespace dinero {
 #ifdef DINERO_TEST_ORCHARD_ORIGIN
@@ -23,9 +26,19 @@ struct OrchardActivationParentTestAccess {
     static bool HasParentCache(ChainstateService& service) {return service.HasActivationParentCache();}
     static void ResetParentCache(ChainstateService& service) {service.ResetActivationParentCache();}
     uint256 BestHash() const { return std::get<0>(request->snapshot.best); }
+    bool UsesForkBase() const {return request && ChainstateService::PlanUsesForkBase(*request);}
+    static bool UsesForkBase(const ChainstateService::ActivationParentPlan& plan) {return ChainstateService::PlanUsesForkBase(plan);}
+    bool BestRecordUnchanged(const CBlockIndex& index) const {
+        return ChainstateService::ActivationParentPlan::Capture(index)==request->snapshot.best;
+    }
     void Apply(ChainstateService& service) {
         std::unique_ptr<ChainstateService::ActivationParentPlan> unused;
         service.ActivateBestChainPass(request.get(),unused,false,nullptr);
+    }
+    // Stands for a detached preparation still running on another thread:
+    // root activation passes started by block ingress must not run their own.
+    static std::unique_lock<std::mutex> HoldPreparation(ChainstateService& service) {
+        return std::unique_lock<std::mutex>(service.activation_prepare_mutex_);
     }
 };
 namespace {
@@ -544,6 +557,134 @@ TEST(OrchardTypedFork, DescendantArrivalsBeforeRebindDoNotStarveForkActivation) 
         f.f.service->ActivateBestChain();
     const auto tip=f.f.db.getTip();ASSERT_TRUE(tip.ok());EXPECT_EQ(tip->hash,arrivals.back()->hash);
 }
+// The active tip is the node's own one-block orphan; the network branch keeps
+// growing while the detached preparation runs. Unlike the test above, descendants arrive through the real download
+// and ingress path (as on a live node), not by writing index metadata.
+TEST(OrchardTypedFork, OrphanTipSwitchesWhenDescendantsArriveThroughIngressDuringPreparation) {
+    NetworkRoutingFixture f;
+    f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+    {
+        auto selected=f.f.service->AcquireBlockIngressActivationLock();
+        std::lock_guard<std::recursive_mutex> graph(g_block_index_mutex);
+        const auto& parent=f.f.blocks.back();
+        auto* index=dinero::FindBlockIndex(parent.GetHash());ASSERT_NE(index,nullptr);
+        const auto position=f.files->writeBlock(parent.GetHash(),parent);ASSERT_TRUE(position.ok());
+        CBlockIndex recorded=*index;recorded.file_number=position->file_number;
+        recorded.data_pos=position->offset;recorded.data_size=position->size;
+        rocksdb::WriteBatch batch;
+        ASSERT_EQ(f.f.db.updateBlockIndex(f.f.token,&recorded,&batch),Status::Ok);
+        ASSERT_EQ(f.f.db.writeBatch(f.f.token,std::move(batch),true),Status::Ok);
+        index->file_number=recorded.file_number;index->data_pos=recorded.data_pos;
+        index->data_size=recorded.data_size;
+    }
+    // Network branch A102..A106, built active to obtain honest proofs.
+    const auto first=f.Build();ASSERT_TRUE(first);
+    ASSERT_TRUE(f.Submit(first->WireBytes()).connected);
+    auto* a102=f.f.service->GetActiveTip();ASSERT_EQ(a102->height,102u);
+    BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+    std::vector<std::shared_ptr<const OrchardMiningTemplate>> built;
+    std::vector<CBlockIndex*> branch{a102};
+    for(uint32_t height=103;height<=106;++height) {
+        const auto next=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(next);
+        ASSERT_EQ(next->Height(),height);
+        ASSERT_TRUE(f.Submit(next->WireBytes()).connected);
+        built.push_back(next);branch.push_back(f.f.service->GetActiveTip());
+    }
+    auto* a103=branch[1];
+
+    // The node's own block B102 becomes its active tip (one-block orphan).
+    std::string error;
+    ASSERT_TRUE(f.f.service->InvalidateBlock(a102->hash,error))<<error;
+    ASSERT_EQ(f.f.service->GetActiveTip(),f.parent);
+    const auto [bheader,bbytes]=ForkSibling(*first);
+    ASSERT_TRUE(f.Submit(bbytes).connected);
+    auto* b102=f.f.service->GetActiveTip();ASSERT_EQ(b102->hash,bheader.GetHash());
+    ASSERT_TRUE(f.f.service->ReconsiderBlock(a102->hash,error))<<error;
+    ASSERT_EQ(f.f.service->GetActiveTip(),b102);
+
+    // Live state: A102/A103 bodies stored (VALID_HEADER|HAVE_DATA), A104..A106
+    // known only by header until they arrive from the network.
+    {
+        auto selected=f.f.service->AcquireBlockIngressActivationLock();
+        std::lock_guard<std::recursive_mutex> graph(g_block_index_mutex);
+        for(auto* index:branch) {
+            auto metadata=f.f.db.getHeaderMetadata(index->hash);ASSERT_TRUE(metadata.ok());
+            auto staged=*metadata;
+            const bool arrival=index!=a102 && index!=a103;
+            staged.status_flags=uint32_t(BLOCK_VALID_HEADER)|(arrival?0u:uint32_t(BLOCK_HAVE_DATA));
+            if(arrival)staged.file_number=staged.data_pos=staged.data_size=0;
+            staged.undo_file=staged.undo_pos=staged.undo_size=0;
+            f.f.service->RemoveCandidate(index);
+            ASSERT_EQ(f.f.db.putHeaderMetadata(f.f.token,index->hash,staged),Status::Ok);
+            index->status=staged.status_flags;
+            index->file_number=staged.file_number;index->data_pos=staged.data_pos;
+            index->data_size=staged.data_size;
+            index->undo_file=index->undo_pos=index->undo_size=0;
+        }
+        f.f.service->AddCandidate(a103);
+    }
+
+    consensus::HeaderChainSelector headers;
+    for(const auto& block:f.f.blocks)ASSERT_TRUE(headers.AddHeader(block.header));
+    ASSERT_TRUE(headers.AddHeader(first->Header()));
+    for(const auto& block:built)ASSERT_TRUE(headers.AddHeader(block->Header()));
+    consensus::BlockDownloadScheduler scheduler(&headers,f.files.get());
+    scheduler.SetLocalTipHeight(102);
+    scheduler.SetGetTipHeightCallback([&] {
+        auto selected=f.f.service->AcquireBlockIngressActivationLock();
+        return f.f.service->GetActiveTip()->height;
+    });
+    scheduler.SetGetBlockHashAtHeightCallback([&](uint32_t height,uint256& hash) {
+        auto selected=f.f.service->AcquireBlockIngressActivationLock();
+        return consensus::GetActiveChainHashAtHeight(f.f.service->GetActiveTip(),height,hash);
+    });
+    scheduler.SetSendGetDataCallback([](const uint256&,uint32_t){});
+    scheduler.SetConnectBlockBytesCallback([&](const auto& bytes,const auto& hash,uint32_t height,const auto&) {
+        const auto result=SubmitDownloadedOrchardBlock(f.f.service,f.owner,f.parallel,bytes,hash,height);
+        if(result==OrchardNetworkDisposition::Connected)return consensus::ConnectBlockResult::CONNECTED;
+        if(result==OrchardNetworkDisposition::Stored)return consensus::ConnectBlockResult::ACCEPTED_NOT_ACTIVE;
+        return consensus::ConnectBlockResult::TEMPORARY_FAIL;
+    });
+    scheduler.OnHeadersProcessed();scheduler.Tick();
+
+    // Capture the switch to A103 and complete its detached proof.
+    OrchardActivationParentTestAccess prepared;
+    ASSERT_TRUE(prepared.Capture(*f.f.service));
+    ASSERT_EQ(prepared.BestHash(),a103->hash);
+    ASSERT_TRUE(prepared.Complete(*f.f.service));
+
+    // While that preparation still owns the preparation slot (another thread
+    // here, as in the daemon), A104 and A105 arrive through download/ingress.
+    bool arrived_a104=false,arrived_a105=false;
+    {
+        std::mutex m;std::condition_variable cv;bool held=false,release=false;
+        std::thread preparer([&] {
+            auto slot=OrchardActivationParentTestAccess::HoldPreparation(*f.f.service);
+            {std::lock_guard<std::mutex> l(m);held=true;}cv.notify_all();
+            std::unique_lock<std::mutex> l(m);cv.wait(l,[&]{return release;});
+        });
+        {std::unique_lock<std::mutex> l(m);cv.wait(l,[&]{return held;});}
+        // Unsolicited new-tip announcements reach block ingress directly.
+        arrived_a104=f.Submit(built[1]->WireBytes()).retained();
+        arrived_a105=f.Submit(built[2]->WireBytes()).retained();
+        // A second peer relays the proved block itself again.
+        (void)f.Submit(built[0]->WireBytes());
+        {std::lock_guard<std::mutex> l(m);release=true;}cv.notify_all();
+        preparer.join();
+    }
+    ASSERT_TRUE(arrived_a104 && arrived_a105);
+    ASSERT_TRUE((branch[2]->status&BLOCK_HAVE_DATA) && (branch[3]->status&BLOCK_HAVE_DATA))
+        <<"arrivals were not stored: "<<branch[2]->status<<" "<<branch[3]->status;
+    ASSERT_EQ(f.f.service->GetActiveTip(),b102);
+    {
+        // The proved block's own record must be what the plan captured.
+        std::lock_guard<std::recursive_mutex> graph(g_block_index_mutex);
+        EXPECT_TRUE(prepared.BestRecordUnchanged(*a103))
+            <<"A103 index record changed while descendants arrived";
+    }
+    prepared.Apply(*f.f.service);
+    ASSERT_EQ(f.f.service->GetActiveTip(),a103)<<"completed proof was not bound after ingress arrivals";
+}
 TEST(OrchardTypedFork, InvalidatedProvedPrefixCannotBindArrivingDescendant) {
     NetworkRoutingFixture f;
     f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
@@ -741,7 +882,203 @@ TEST(OrchardBranchReplay, PostActivationForkReplaysTheCompletePrefix) {
     EXPECT_EQ(*f.f.db.getOrchardCommitmentSets(*state),*sets);
     EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
 }
+namespace {
+// Mainnet commits the catalog from Orchard activation; the fork path relies
+// on it. Set before the fixture builds and proves its parent.
+struct CatalogCommitmentFromActivation {
+    ChainParams saved=Params();
+    CatalogCommitmentFromActivation(){MutableParams().orchard_catalog_commitment_activation_height=102;}
+    ~CatalogCommitmentFromActivation(){MutableParams()=saved;}
+};
+// Active tip B107 is a one-block orphan (sibling of A107); the network branch
+// A107,A108 has more work. Fork F=A106. Activation parent is height 101.
+struct OneBlockOrphanSwitch {
+    CBlockIndex* b107=nullptr;CBlockIndex* a108=nullptr;
+    void Build(CanonicalPoolFixture& f) {
+        ASSERT_NO_FATAL_FAILURE(BranchReplayHistory(f));
+        const auto first=f.Build();ASSERT_TRUE(first);ASSERT_TRUE(f.Submit(first->WireBytes()).connected);
+        BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+        std::vector<std::shared_ptr<const OrchardMiningTemplate>> built;
+        for(uint32_t height=103;height<=108;++height) {
+            const auto next=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(next);
+            ASSERT_EQ(next->Height(),height);ASSERT_TRUE(f.Submit(next->WireBytes()).connected);
+            built.push_back(next);
+        }
+        a108=f.f.service->GetActiveTip();ASSERT_EQ(a108->height,108u);
+        auto* a107=a108->pprev;auto* a106=a107->pprev;
+        std::string error;ASSERT_TRUE(f.f.service->InvalidateBlock(a107->hash,error))<<error;
+        ASSERT_EQ(f.f.service->GetActiveTip(),a106);
+        const auto [header,bytes]=ForkSibling(*built[4]);ASSERT_TRUE(f.Submit(bytes).connected);
+        b107=f.f.service->GetActiveTip();ASSERT_EQ(b107->hash,header.GetHash());
+        ASSERT_TRUE(f.f.service->ReconsiderBlock(a107->hash,error))<<error;
+        ASSERT_TRUE(f.Submit(built[5]->WireBytes()).retained());
+        ASSERT_EQ(f.f.service->GetActiveTip(),b107);
+    }
+};
+struct BranchCapOverride {
+    explicit BranchCapOverride(uint32_t cap){OrchardBranchReplay::test_maximum_branch_blocks=cap;}
+    ~BranchCapOverride(){OrchardBranchReplay::test_maximum_branch_blocks=0;}
+};
+}
+// A shallow switch must not depend on how far the chain has grown above the
+// activation parent: with a small test cap on the replayed branch length, a
+// one-block orphan must still switch.
+TEST(OrchardBranchReplay, OneBlockOrphanSwitchBeyondReplayCapSucceeds) {
+    CatalogCommitmentFromActivation catalog;CanonicalPoolFixture f;f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+    OneBlockOrphanSwitch s;ASSERT_NO_FATAL_FAILURE(s.Build(f));
+    BranchCapOverride cap(4);
+    auto plan=ShieldedStateStartupTestAccess::CaptureActivationPlan(*f.f.service);
+    (void)ShieldedStateStartupTestAccess::CompleteActivationPlan(*f.f.service,plan);
+    ShieldedStateStartupTestAccess::ApplyActivationPlan(*f.f.service,plan);
+    EXPECT_EQ(f.f.service->GetActiveTip(),s.a108)<<"one-block orphan switch refused by the height cap";
+}
+// Work for a switch must depend on the fork depth, not on the chain's age:
+// a one-deep orphan replaced by two network blocks validates two bodies.
+TEST(OrchardBranchReplay, OneBlockOrphanSwitchAppendsOnlyForkDepthBodies) {
+    CatalogCommitmentFromActivation catalog;CanonicalPoolFixture f;f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+    OneBlockOrphanSwitch s;ASSERT_NO_FATAL_FAILURE(s.Build(f));
+    OrchardBranchReplay::appended_bodies_for_test=0;
+    auto plan=ShieldedStateStartupTestAccess::CaptureActivationPlan(*f.f.service);
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::CompleteActivationPlan(*f.f.service,plan));
+    ShieldedStateStartupTestAccess::ApplyActivationPlan(*f.f.service,plan);
+    ASSERT_EQ(f.f.service->GetActiveTip(),s.a108);
+    EXPECT_EQ(OrchardBranchReplay::appended_bodies_for_test.load(),2u);
+}
+struct OrchardForkBranchCorruptionTestAccess {
+    // Overwrites the retained Orchard undo row of one block with bytes that
+    // do not decode. Test-only damage of the node's own store.
+    static void CorruptUndo(ChainDB& db,const uint256& block) {
+        std::string key="O1U";key.append(reinterpret_cast<const char*>(block.data),32);
+        ASSERT_TRUE(db.db_->Put(rocksdb::WriteOptions(),db.shieldedStateHandle(),key,"damaged").ok());
+    }
+};
+namespace {
+struct ForkDepthOverride {
+    explicit ForkDepthOverride(int64_t depth){g_test_max_fork_reorg_depth=depth;}
+    ~ForkDepthOverride(){g_test_max_fork_reorg_depth=-1;}
+};
+}
+// The fork-seeded preparation starts from the live state through the captured
+// outgoing path. If the active branch moved after capture, completion must
+// refuse rather than prove against a state that is no longer live.
+TEST(OrchardBranchReplay, ForkBranchRefusesWhenActiveTipMovesBeforeCompletion) {
+    CatalogCommitmentFromActivation catalog;CanonicalPoolFixture f;auto observer=std::make_shared<TypedForkNotices>();
+    f.f.service->setRuntimeBlockNotifications(observer);
+    OneBlockOrphanSwitch s;ASSERT_NO_FATAL_FAILURE(s.Build(f));
+    auto plan=ShieldedStateStartupTestAccess::CaptureActivationPlan(*f.f.service);
+    // The selected chain moves after the plan was captured (operator
+    // invalidates the node's own tip; the active tip falls back to the fork).
+    std::string error;ASSERT_TRUE(f.f.service->InvalidateBlock(s.b107->hash,error))<<error;
+    auto* tip=f.f.service->GetActiveTip();ASSERT_NE(tip,s.b107);
+    const auto state=*f.f.db.getOrchardState();const auto events=observer->event_count;
+    EXPECT_FALSE(ShieldedStateStartupTestAccess::CompleteActivationPlan(*f.f.service,plan));
+    ShieldedStateStartupTestAccess::ApplyActivationPlan(*f.f.service,plan);
+    EXPECT_EQ(f.f.service->GetActiveTip(),tip);EXPECT_EQ(observer->event_count,events);
+    EXPECT_EQ(*f.f.db.getOrchardState(),state);
+    EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
+}
+// Guard: the selected chain moves after completion but before bind. The exact
+// plan snapshot refuses first; the fork-base live-state bind check backs it.
+TEST(OrchardBranchReplay, ForkBranchCompletedPlanNotAppliedAfterTipMoves) {
+    CatalogCommitmentFromActivation catalog;CanonicalPoolFixture f;auto observer=std::make_shared<TypedForkNotices>();
+    f.f.service->setRuntimeBlockNotifications(observer);
+    OneBlockOrphanSwitch s;ASSERT_NO_FATAL_FAILURE(s.Build(f));
+    auto plan=ShieldedStateStartupTestAccess::CaptureActivationPlan(*f.f.service);
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::CompleteActivationPlan(*f.f.service,plan));
+    std::string error;ASSERT_TRUE(f.f.service->InvalidateBlock(s.b107->hash,error))<<error;
+    auto* tip=f.f.service->GetActiveTip();ASSERT_NE(tip,s.b107);
+    const auto state=*f.f.db.getOrchardState();const auto events=observer->event_count;
+    ShieldedStateStartupTestAccess::ApplyActivationPlan(*f.f.service,plan);
+    EXPECT_EQ(f.f.service->GetActiveTip(),tip);EXPECT_EQ(observer->event_count,events);
+    EXPECT_EQ(*f.f.db.getOrchardState(),state);
+    EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
+}
+// Damaged stored undo above the fork: preparation refuses before any effect.
+TEST(OrchardBranchReplay, ForkBranchCorruptUndoRefusesBeforeAnyEffect) {
+    CatalogCommitmentFromActivation catalog;CanonicalPoolFixture f;auto observer=std::make_shared<TypedForkNotices>();
+    f.f.service->setRuntimeBlockNotifications(observer);
+    OneBlockOrphanSwitch s;ASSERT_NO_FATAL_FAILURE(s.Build(f));
+    const auto state=*f.f.db.getOrchardState();
+    const auto events=observer->event_count,plans=observer->plan_count;
+    auto plan=ShieldedStateStartupTestAccess::CaptureActivationPlan(*f.f.service);
+    ASSERT_NO_FATAL_FAILURE(OrchardForkBranchCorruptionTestAccess::CorruptUndo(f.f.db,s.b107->hash));
+    EXPECT_FALSE(ShieldedStateStartupTestAccess::CompleteActivationPlan(*f.f.service,plan));
+    ShieldedStateStartupTestAccess::ApplyActivationPlan(*f.f.service,plan);
+    EXPECT_EQ(f.f.service->GetActiveTip(),s.b107);
+    EXPECT_EQ(observer->event_count,events);EXPECT_EQ(observer->plan_count,plans);
+    EXPECT_EQ(*f.f.db.getOrchardState(),state);
+}
+// Full nodes store per-block catalog states only once the catalog commitment
+// is active. A profile whose catalog commitment activates after Orchard (or
+// never) has no catalog at F: the fork path must not be chosen there, or every
+// such switch would refuse forever with no fallback.
+TEST(OrchardBranchReplay, ForkBranchNotChosenWithoutCatalogCommitmentAtFork) {
+    CatalogCommitmentFromActivation catalog;CanonicalPoolFixture f;f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+    OneBlockOrphanSwitch s;ASSERT_NO_FATAL_FAILURE(s.Build(f));
+    OrchardActivationParentTestAccess control;ASSERT_TRUE(control.Capture(*f.f.service));
+    ASSERT_TRUE(control.UsesForkBase())<<"fixture: catalog active at F must use the fork path";
+    const auto params=Params();
+    struct Restore {ChainParams params;~Restore(){MutableParams()=params;}} restore{params};
+    // F=106: no catalog at F (107, never), or none at F-1 (106).
+    for(const uint32_t catalog:{UINT32_MAX,s.b107->height,s.b107->height-1}) {
+        MutableParams().orchard_catalog_commitment_activation_height=catalog;
+        OrchardActivationParentTestAccess plan;(void)plan.Capture(*f.f.service);
+        EXPECT_FALSE(plan.UsesForkBase())<<"catalog activation "<<catalog;
+    }
+}
+// Guard: a disconnect deeper than the fork-path limit keeps today's
+// activation-parent path (still subject to its own height cap).
+TEST(OrchardBranchReplay, ForkBranchDeeperThanLimitUsesActivationParentPath) {
+    CatalogCommitmentFromActivation catalog;CanonicalPoolFixture f;f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+    OneBlockOrphanSwitch s;ASSERT_NO_FATAL_FAILURE(s.Build(f));
+    ForkDepthOverride depth(0);
+    OrchardBranchReplay::appended_bodies_for_test=0;
+    auto plan=ShieldedStateStartupTestAccess::CaptureActivationPlan(*f.f.service);
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::CompleteActivationPlan(*f.f.service,plan));
+    ShieldedStateStartupTestAccess::ApplyActivationPlan(*f.f.service,plan);
+    EXPECT_EQ(f.f.service->GetActiveTip(),s.a108);
+    EXPECT_GT(OrchardBranchReplay::appended_bodies_for_test.load(),2u);
+}
+// Same end-to-end switch on the mainnet configuration (catalog committed from
+// activation): proved from fork block A102, the activation block itself.
+TEST(OrchardBranchReplay, PostActivationForkFromActivationBlockAppliesEndToEnd) {
+    CatalogCommitmentFromActivation catalog;CanonicalPoolFixture f;auto observer=std::make_shared<TypedForkNotices>();
+    f.f.service->setRuntimeBlockNotifications(observer);ASSERT_NO_FATAL_FAILURE(BranchReplayHistory(f));
+    const auto first=f.Build();ASSERT_TRUE(first);ASSERT_TRUE(f.Submit(first->WireBytes()).connected);
+    auto* common=f.f.service->GetActiveTip();const auto parent_tx=first->Transactions()[1];
+    const MempoolTransaction spend(SelectionSpend(f.f,OutPoint(parent_tx.GetTxid(),0),parent_tx.OutputCoin(0,102),100000));
+    ASSERT_TRUE(f.f.ingress->SubmitBody(spend,TxOrigin::INTERNAL).accepted());
+    BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+    const auto second=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(second);
+    ASSERT_TRUE(f.Submit(second->WireBytes()).connected);auto* a103=f.f.service->GetActiveTip();
+    const auto third=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(third);
+    ASSERT_TRUE(f.Submit(third->WireBytes()).connected);auto* a104=f.f.service->GetActiveTip();
+    ASSERT_EQ(a104->height,104u);const auto state=f.f.db.getOrchardState();ASSERT_TRUE(state.ok());
+    const auto sets=f.f.db.getOrchardCommitmentSets(*state);ASSERT_TRUE(sets.ok());
+    EXPECT_EQ(sets->anchor_references,3u);
+    std::string error;ASSERT_TRUE(f.f.service->InvalidateBlock(a103->hash,error))<<error;
+    ASSERT_EQ(f.f.service->GetActiveTip(),common);
+    const auto [header,bytes]=ForkSibling(*second);ASSERT_TRUE(f.Submit(bytes).connected);
+    auto* b103=f.f.service->GetActiveTip();ASSERT_EQ(b103->hash,header.GetHash());
+    ASSERT_TRUE(f.f.service->ReconsiderBlock(a103->hash,error))<<error;
+    ASSERT_TRUE(f.Submit(third->WireBytes()).retained());ASSERT_EQ(f.f.service->GetActiveTip(),b103);
+    const auto events=observer->event_count,plans=observer->plan_count;
+    auto plan=ShieldedStateStartupTestAccess::CaptureActivationPlan(*f.f.service);
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::CompleteActivationPlan(*f.f.service,plan));
+    EXPECT_EQ(f.f.service->GetActiveTip(),b103);EXPECT_EQ(observer->plan_count,plans);
+    ASSERT_TRUE(OrchardActivationParentTestAccess::UsesForkBase(*plan))<<"must take the fork path";
+    ShieldedStateStartupTestAccess::ApplyActivationPlan(*f.f.service,plan);
+    ASSERT_EQ(f.f.service->GetActiveTip(),a104);EXPECT_EQ(observer->event_count,events+3);
+    ASSERT_EQ(observer->plan_count,plans+1);EXPECT_TRUE(observer->progress[plans].complete);
+    EXPECT_EQ(observer->progress[plans].disconnected,1u);EXPECT_EQ(observer->progress[plans].connected,2u);
+    EXPECT_EQ(*f.f.db.getOrchardState(),*state);
+    EXPECT_EQ(*f.f.db.getOrchardCommitmentSets(*state),*sets);
+    EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
+}
 TEST(OrchardBranchReplay, RepeatedPostActivationForkReusesCompletedParentProof) {
+    // Exercises the activation-parent proof cache, which full-profile switches
+    // within the fork-depth limit no longer use (compact and deep switches do).
+    ForkDepthOverride activation_parent_path(0);
     CanonicalPoolFixture f;auto observer=std::make_shared<TypedForkNotices>();
     f.f.service->setRuntimeBlockNotifications(observer);ASSERT_NO_FATAL_FAILURE(BranchReplayHistory(f));
     const auto first=f.Build();ASSERT_TRUE(first);ASSERT_TRUE(f.Submit(first->WireBytes()).connected);

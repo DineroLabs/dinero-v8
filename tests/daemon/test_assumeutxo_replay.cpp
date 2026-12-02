@@ -1224,6 +1224,7 @@ int main(int argc, char** argv) {
 
 #include "orchard_reorg_readmission_checks.h"
 #include "orchard_typed_fork_checks.h"
+#include "orchard_fork_baseline_checks.h"
 #include "orchard_proof_handoff_checks.h"
 #include "orchard_extension_checks.h"
 #include "orchard_detached_mining_checks.h"
