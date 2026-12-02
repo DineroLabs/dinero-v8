@@ -396,6 +396,11 @@ TEST(OrchardCompactTransition, ForkPathTipMovesBeforeCompletionRefuses) {
     ASSERT_NE(moved,nullptr);ASSERT_NE(moved->hash,s.sibling);
     EXPECT_EQ(f.service->GetActiveTip(),moved);EXPECT_EQ(observed.event_count,events);
     EXPECT_EQ(*disk.reopened.getOrchardState(),*state);
+    // A moved chain is not damage of the node's own data: the switch must not
+    // be pinned to the existing path if the chain returns to the same tip.
+    EXPECT_FALSE(OrchardActivationParentTestAccess::ForkPathRefused(*f.service,
+        disk.second->Header().GetHash(),s.fourth->Header().GetHash(),s.sibling))
+        <<"a moved chain was recorded as a local-data refusal";
 }
 // A fork plan that refused once is not rebuilt for the same fork, best and
 // active tip: the next pass takes the existing path instead of looping.

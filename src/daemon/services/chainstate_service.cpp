@@ -13094,9 +13094,15 @@ bool ChainstateService::CompleteActivationParentPlanBody(ActivationParentPlan& r
         auto baseline=CaptureOrchardForkBaseline(*out.db_,base.outgoing,base.height,base.hash,base.work,
             compact_startup_?header_chain_selector_.get():nullptr);
         if(!baseline.ok()) {
-            request.parent->state_->fork_base_->local_refusal=true;
-            if(logger_)try{logger_->warning("[OrchardForkBranch] fork="+std::to_string(base.height)+
-                " outcome=refused:capture status="+std::to_string(int(baseline.status())));}catch(...){}
+            // As in CompleteOrchardForkBranch: a moved chain is not the node's
+            // own data and must not pin this switch to the existing path.
+            const auto live=out.db_->getOrchardState();
+            const auto& expected=base.outgoing.empty()?base.hash:base.outgoing.front();
+            const bool moved=live.ok() && live->block_hash!=expected;
+            if(!moved)request.parent->state_->fork_base_->local_refusal=true;
+            if(logger_)try{logger_->warning("[OrchardForkBranch] fork="+std::to_string(base.fork_height)+
+                " seed="+std::to_string(base.height)+(moved?" outcome=refused:capture:chain-moved":
+                " outcome=refused:capture status="+std::to_string(int(baseline.status()))));}catch(...){}
             return false;
         }
         const auto shared=std::make_shared<const OrchardForkBaseline>(std::move(*baseline));
@@ -21946,7 +21952,8 @@ bool ChainstateService::CompleteOrchardForkBranch(PreparedOrchardParent& prepare
             if(!logger_ || !p.fork_base_)return;
             const auto elapsed=std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::steady_clock::now()-started).count();
-            const auto line="[OrchardForkBranch] fork="+std::to_string(p.fork_base_->height)+
+            const auto line="[OrchardForkBranch] fork="+std::to_string(p.fork_base_->fork_height)+
+                (p.fork_base_->fork_height!=p.fork_base_->height?" seed="+std::to_string(p.fork_base_->height):std::string())+
                 " out="+std::to_string(p.fork_base_->outgoing.size())+
                 " in="+std::to_string(p.branch_target_?p.branch_target_->height-p.fork_base_->height:0)+
                 " prepare_ms="+std::to_string(elapsed)+" outcome="+outcome;
