@@ -1049,6 +1049,9 @@ struct PreparedOrchardParent::State {
         uint32_t height=0;uint256 hash;arith_uint256 work;
         std::vector<uint256> outgoing;
         std::optional<storage::OrchardStoredState> live;
+        // Completion refused because of the node's own inputs (capture, fork
+        // body, authentication, stored incoming headers), not an invalid block.
+        bool local_refusal=false;
     };
     std::optional<ForkBase> fork_base_;
     uint32_t branch_base_height_;
@@ -13021,6 +13024,22 @@ void ChainstateService::DispatchQueuedCsnBodyRefetches() {
 
 bool ChainstateService::CompleteActivationParentPlan(ActivationParentPlan& request) {
     if(activation_mutex_.HeldByCurrentThread() || ParentPreparationScope::current)return false;
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    if(request.parent && request.parent->state_->fork_base_) {
+        auto& base=*request.parent->state_->fork_base_;
+        const auto fork_hash=base.hash;const auto best=std::get<0>(request.snapshot.best);
+        const auto active=request.snapshot.active?std::get<0>(*request.snapshot.active):uint256{};
+        const bool completed=CompleteActivationParentPlanBody(request);
+        // A refusal caused by the node's own data would repeat on every
+        // retry; the next plan for this switch takes the existing path.
+        if(!completed && base.local_refusal)RecordForkPathRefusal(fork_hash,best,active);
+        return completed;
+    }
+#endif
+    return CompleteActivationParentPlanBody(request);
+}
+
+bool ChainstateService::CompleteActivationParentPlanBody(ActivationParentPlan& request) {
     if(request.outgoing && !CompleteOrchardOutgoing(*request.outgoing))return false;
     if(request.historical && !CompleteHistoricalBranch(*request.historical))return false;
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
@@ -21825,6 +21844,15 @@ std::unique_ptr<PreparedOrchardParent> ChainstateService::PrepareSelectedOrchard
 // Fails, and the next pass re-prepares, if the selected chain moved since the
 // plan was captured: the baseline is rolled back from the live state only
 // through the exact captured outgoing path.
+bool ChainstateService::ForkPathRefused(const uint256& fork,const uint256& best,const uint256& active) const {
+    std::lock_guard<std::mutex> lock(fork_path_refusals_mutex_);
+    return fork_path_refusals_.count({fork,best,active})!=0;
+}
+void ChainstateService::RecordForkPathRefusal(const uint256& fork,const uint256& best,const uint256& active) {
+    std::lock_guard<std::mutex> lock(fork_path_refusals_mutex_);
+    if(fork_path_refusals_.size()>=256)fork_path_refusals_.clear();
+    fork_path_refusals_.insert({fork,best,active});
+}
 bool ChainstateService::PlanUsesForkBase(const ActivationParentPlan& plan) {
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     return plan.parent && plan.parent->state_->fork_base_.has_value();
@@ -21856,12 +21884,12 @@ bool ChainstateService::CompleteOrchardForkBranch(PreparedOrchardParent& prepare
         if(endpoint.height<=base.height || !OrchardBranchReplay::TargetWithinWorkPolicy(base.height,endpoint.height))
             {report("refused:work-policy");return false;}
         const auto baseline=CaptureOrchardForkBaseline(*p.db_,base.outgoing,base.height,base.hash,base.work);
-        if(!baseline.ok()){report("refused:capture");return false;}
+        if(!baseline.ok()){p.fork_base_->local_refusal=true;report("refused:capture");return false;}
         const auto fork_body=ReadRuntimeBlockUnderLock(*p.db_,p.blocks_.get(),base.hash,base.height);
-        if(!fork_body.ok() || !fork_body->IsOrchardProfile()){report("refused:fork-body");return false;}
+        if(!fork_body.ok() || !fork_body->IsOrchardProfile()){p.fork_base_->local_refusal=true;report("refused:fork-body");return false;}
         const char* stage=nullptr;
         auto replay=OrchardBranchReplay::FromAuthenticatedForkBaseline(*baseline,fork_body->Orchard(),*p.db_,endpoint,&stage);
-        if(!replay){report(std::string("refused:fork-auth:")+(stage?stage:"unknown"));return false;}
+        if(!replay){p.fork_base_->local_refusal=true;report(std::string("refused:fork-auth:")+(stage?stage:"unknown"));return false;}
         p.branch_headers_.assign(endpoint.height-base.height,{});
         auto hash=endpoint.hash;
         for(size_t remaining=p.branch_headers_.size();remaining;--remaining) {
@@ -21869,10 +21897,10 @@ bool ChainstateService::CompleteOrchardForkBranch(PreparedOrchardParent& prepare
             const auto header=p.db_->getHeader(hash);const auto work=p.db_->getBlockWork(hash);
             const auto stored_height=p.db_->getBlockHeight(hash);
             if(!header.ok()||header->GetHash()!=hash||!work.ok()||!stored_height.ok()||*stored_height!=int(height))
-                {report("refused:incoming-headers");return false;}
+                {p.fork_base_->local_refusal=true;report("refused:incoming-headers");return false;}
             p.branch_headers_[remaining-1]={hash,*header,*work};hash=header->prev_block_hash;
         }
-        if(hash!=base.hash){report("refused:incoming-ancestry");return false;}
+        if(hash!=base.hash){p.fork_base_->local_refusal=true;report("refused:incoming-ancestry");return false;}
         size_t material=0;
         const auto now=std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
         p.branch_bodies_.clear();
@@ -22551,7 +22579,8 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
         consensus::OrchardCatalogCommitmentActive(Params(),fork->height) &&
         (Params().orchard_catalog_commitment_activation_height==activation ||
          consensus::OrchardCatalogCommitmentActive(Params(),fork->height-1));
-    const bool from_fork=fork_shape && uint64_t(active_tip_->height)-fork->height<=MaxForkReorgDepth();
+    const bool from_fork=fork_shape && uint64_t(active_tip_->height)-fork->height<=MaxForkReorgDepth() &&
+        !ForkPathRefused(fork->hash,best->hash,active_tip_->hash);
 #endif
     if(incoming==connects.end() && !whole_branch && !single_extension && !historical_plan) return true;
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
@@ -22794,9 +22823,12 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
             return false;
         }
         if(fork_shape && logger_) {
-            try {logger_->warning("[OrchardForkBranch] deep reorg: disconnect depth "+
-                std::to_string(active_tip_->height-fork->height)+" exceeds "+std::to_string(MaxForkReorgDepth())+
-                "; using the activation-parent path");} catch(...) {}
+            const auto depth=active_tip_->height-fork->height;
+            try {logger_->warning(depth>MaxForkReorgDepth()
+                ? "[OrchardForkBranch] deep reorg: disconnect depth "+std::to_string(depth)+" exceeds "+
+                    std::to_string(MaxForkReorgDepth())+"; using the activation-parent path"
+                : std::string("[OrchardForkBranch] fork path refused earlier for this switch; using the activation-parent path"));}
+            catch(...) {}
         }
         if(orchard_snapshot_startup_) {
             if(!whole_branch||!fork||fork->height<orchard_snapshot_startup_->base.height)return false;

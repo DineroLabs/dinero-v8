@@ -951,6 +951,11 @@ struct OrchardForkBranchCorruptionTestAccess {
         std::string key="O1U";key.append(reinterpret_cast<const char*>(block.data),32);
         ASSERT_TRUE(db.db_->Put(rocksdb::WriteOptions(),db.shieldedStateHandle(),key,"damaged").ok());
     }
+    // Overwrites the stored header row of one deep block. The full-node fork
+    // path reads stored headers back to genesis; the tip audit does not.
+    static void CorruptHeader(ChainDB& db,const uint256& block) {
+        ASSERT_TRUE(db.db_->Put(rocksdb::WriteOptions(),db.cf_[db.idx_headers_].get(),db.makeHeaderKey(block),"damaged").ok());
+    }
 };
 namespace {
 struct ForkDepthOverride {
@@ -1025,6 +1030,19 @@ TEST(OrchardBranchReplay, ForkBranchNotChosenWithoutCatalogCommitmentAtFork) {
         OrchardActivationParentTestAccess plan;(void)plan.Capture(*f.f.service);
         EXPECT_FALSE(plan.UsesForkBase())<<"catalog activation "<<catalog;
     }
+}
+// A fork plan refused because of the node's own data is not rebuilt for the
+// same switch: the next pass takes the activation-parent path instead of
+// retrying the same refusal forever.
+TEST(OrchardBranchReplay, ForkBranchLocalRefusalFallsBackToActivationParentPath) {
+    CatalogCommitmentFromActivation catalog;CanonicalPoolFixture f;f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+    OneBlockOrphanSwitch s;ASSERT_NO_FATAL_FAILURE(s.Build(f));
+    OrchardActivationParentTestAccess first;ASSERT_TRUE(first.Capture(*f.f.service));ASSERT_TRUE(first.UsesForkBase());
+    const auto deep=f.f.db.getBlockHashByHeight(50);ASSERT_TRUE(deep.ok());
+    ASSERT_NO_FATAL_FAILURE(OrchardForkBranchCorruptionTestAccess::CorruptHeader(f.f.db,*deep));
+    EXPECT_FALSE(first.Complete(*f.f.service));
+    OrchardActivationParentTestAccess second;ASSERT_TRUE(second.Capture(*f.f.service))<<"no plan captured at all";
+    EXPECT_FALSE(second.UsesForkBase())<<"refused fork plan was rebuilt for the same switch";
 }
 // Guard: a disconnect deeper than the fork-path limit keeps today's
 // activation-parent path (still subject to its own height cap).
