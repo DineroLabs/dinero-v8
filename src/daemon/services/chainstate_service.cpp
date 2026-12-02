@@ -1045,13 +1045,20 @@ struct PreparedOrchardParent::State {
     // Post-activation switch on a full node proved from fork block F: the
     // selected path above F (tip first) at capture and, after completion, the
     // exact live Orchard state the fork baseline was rolled back from.
+    // height/hash/work name the replay SEED. It is F itself on full nodes;
+    // compact nodes seed at F-1 so F's own proof exists for the compact tip
+    // audit after disconnect (except at an authenticated snapshot base, which
+    // has its own audit). fork_height/fork_hash always name F.
     struct ForkBase {
         uint32_t height=0;uint256 hash;arith_uint256 work;
-        std::vector<uint256> outgoing;
+        uint32_t fork_height=0;uint256 fork_hash;
+        std::vector<uint256> outgoing;  // selected blocks above the seed, tip first
         std::optional<storage::OrchardStoredState> live;
         // Completion refused because of the node's own inputs (capture, fork
         // body, authentication, stored incoming headers), not an invalid block.
         bool local_refusal=false;
+        // Set when both sides of a compact plan share one capture.
+        std::shared_ptr<const OrchardForkBaseline> baseline;
     };
     std::optional<ForkBase> fork_base_;
     uint32_t branch_base_height_;
@@ -12886,7 +12893,10 @@ const consensus::ValidatedOrchardBlock* ChainstateService::DetachedOrchardBlockU
     if(scope->outgoing && scope->outgoing->parent && active_tip_ &&
         active_tip_->height==height && active_tip_->hash==hash) {
         const auto& old=*scope->outgoing;
-        const bool captured=(height==old.fork_height && hash==old.fork_hash) ||
+        // A replay seeded AT F holds no proof of F; one seeded below F does.
+        const bool fork_based=old.parent->state_->fork_base_ &&
+            old.parent->state_->fork_base_->height==old.fork_height;
+        const bool captured=(!fork_based && height==old.fork_height && hash==old.fork_hash) ||
             std::any_of(old.path.begin(),old.path.end(),[&](const auto& entry) {
                 return std::get<0>(entry)==hash && std::get<3>(entry)==height &&
                     entry==ActivationParentPlan::Capture(*active_tip_);
@@ -12995,6 +13005,32 @@ void ChainstateService::ActivateBestChain() {
     DispatchQueuedCsnBodyRefetches();
 }
 
+bool ChainstateService::ActivateBestChainSplitForTest(
+    const std::function<void(const ActivationParentPlan&)>& after_capture,bool& completed,
+    const std::function<void(const ActivationParentPlan&)>& after_complete) {
+    completed=false;
+    if(activation_mutex_.HeldByCurrentThread())return false;
+    std::unique_ptr<PreparedOrchardInverse> inverse;
+    bool needs_inverse=false;
+    {
+        std::lock_guard<AnnotatedRecursiveMutex> lock(activation_mutex_);
+        needs_inverse=compact_startup_ && active_tip_ && consensus::OrchardActiveForHeight(Params(),active_tip_->height);
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+        if(orchard_snapshot_startup_&&active_tip_->height==orchard_snapshot_startup_->base.height)needs_inverse=false;
+#endif
+    }
+    if(needs_inverse && !(inverse=PrepareSelectedOrchardInverse()))return false;
+    std::unique_ptr<ActivationParentPlan> request;
+    ActivateBestChainPass(nullptr,request,true,inverse.get());
+    if(!request)return false;
+    if(after_capture)after_capture(*request);
+    completed=CompleteActivationParentPlan(*request);
+    if(after_complete)after_complete(*request);
+    std::unique_ptr<ActivationParentPlan> unused;
+    ActivateBestChainPass(request.get(),unused,false,inverse.get());
+    return true;
+}
+
 void ChainstateService::DispatchQueuedCsnBodyRefetches() {
     if (activation_mutex_.HeldByCurrentThread()) return;
     auto* ctx = DaemonContext::instance();
@@ -13025,14 +13061,21 @@ void ChainstateService::DispatchQueuedCsnBodyRefetches() {
 bool ChainstateService::CompleteActivationParentPlan(ActivationParentPlan& request) {
     if(activation_mutex_.HeldByCurrentThread() || ParentPreparationScope::current)return false;
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
-    if(request.parent && request.parent->state_->fork_base_) {
-        auto& base=*request.parent->state_->fork_base_;
-        const auto fork_hash=base.hash;const auto best=std::get<0>(request.snapshot.best);
+    auto* fork_base=request.parent?&request.parent->state_->fork_base_:nullptr;
+    if(fork_base && *fork_base) {
+        const auto fork_hash=(*fork_base)->fork_hash;const auto best=std::get<0>(request.snapshot.best);
         const auto active=request.snapshot.active?std::get<0>(*request.snapshot.active):uint256{};
         const bool completed=CompleteActivationParentPlanBody(request);
+        auto* outgoing_base=request.outgoing && request.outgoing->parent &&
+            request.outgoing->parent->state_->fork_base_ ? &*request.outgoing->parent->state_->fork_base_ : nullptr;
+        const bool local=(*fork_base && (*fork_base)->local_refusal) || (outgoing_base && outgoing_base->local_refusal);
+        // Each replay holds its own copy; do not keep the shared baseline
+        // (history, nullifier and anchor sets) through bind and apply.
+        if(*fork_base)(*fork_base)->baseline.reset();
+        if(outgoing_base)outgoing_base->baseline.reset();
         // A refusal caused by the node's own data would repeat on every
         // retry; the next plan for this switch takes the existing path.
-        if(!completed && base.local_refusal)RecordForkPathRefusal(fork_hash,best,active);
+        if(!completed && local)RecordForkPathRefusal(fork_hash,best,active);
         return completed;
     }
 #endif
@@ -13040,6 +13083,31 @@ bool ChainstateService::CompleteActivationParentPlan(ActivationParentPlan& reque
 }
 
 bool ChainstateService::CompleteActivationParentPlanBody(ActivationParentPlan& request) {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    if(request.outgoing && request.outgoing->parent && request.outgoing->parent->state_->fork_base_) {
+        // Compact fork plan: one baseline seeds both the outgoing and the
+        // incoming replay, so both prove from the same rolled-back state.
+        auto& out=*request.outgoing->parent->state_;
+        if(!request.parent || !request.parent->state_->fork_base_ ||
+            request.parent->state_->fork_base_->hash!=out.fork_base_->hash)return false;
+        const auto& base=*out.fork_base_;
+        auto baseline=CaptureOrchardForkBaseline(*out.db_,base.outgoing,base.height,base.hash,base.work,
+            compact_startup_?header_chain_selector_.get():nullptr);
+        if(!baseline.ok()) {
+            request.parent->state_->fork_base_->local_refusal=true;
+            if(logger_)try{logger_->warning("[OrchardForkBranch] fork="+std::to_string(base.height)+
+                " outcome=refused:capture status="+std::to_string(int(baseline.status())));}catch(...){}
+            return false;
+        }
+        const auto shared=std::make_shared<const OrchardForkBaseline>(std::move(*baseline));
+        out.fork_base_->baseline=shared;request.parent->state_->fork_base_->baseline=shared;
+        if(!CompleteOrchardForkBranch(*request.outgoing->parent))return false;
+        // The outgoing replay ends at the active tip it was rolled back from.
+        if(!out.branch_replay_ || out.branch_replay_->ProvenState()!=shared->live) {
+            out.fork_base_->local_refusal=true;return false;
+        }
+    } else
+#endif
     if(request.outgoing && !CompleteOrchardOutgoing(*request.outgoing))return false;
     if(request.historical && !CompleteHistoricalBranch(*request.historical))return false;
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
@@ -21844,6 +21912,15 @@ std::unique_ptr<PreparedOrchardParent> ChainstateService::PrepareSelectedOrchard
 // Fails, and the next pass re-prepares, if the selected chain moved since the
 // plan was captured: the baseline is rolled back from the live state only
 // through the exact captured outgoing path.
+bool ChainstateService::PlanHoldsForkBaseline(const ActivationParentPlan& plan) {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    return (plan.parent && plan.parent->state_->fork_base_ && plan.parent->state_->fork_base_->baseline) ||
+        (plan.outgoing && plan.outgoing->parent && plan.outgoing->parent->state_->fork_base_ &&
+         plan.outgoing->parent->state_->fork_base_->baseline);
+#else
+    (void)plan;return false;
+#endif
+}
 bool ChainstateService::ForkPathRefused(const uint256& fork,const uint256& best,const uint256& active) const {
     std::lock_guard<std::mutex> lock(fork_path_refusals_mutex_);
     return fork_path_refusals_.count({fork,best,active})!=0;
@@ -21883,8 +21960,13 @@ bool ChainstateService::CompleteOrchardForkBranch(PreparedOrchardParent& prepare
         const auto& base=*p.fork_base_;const auto endpoint=*p.branch_target_;
         if(endpoint.height<=base.height || !OrchardBranchReplay::TargetWithinWorkPolicy(base.height,endpoint.height))
             {report("refused:work-policy");return false;}
-        const auto baseline=CaptureOrchardForkBaseline(*p.db_,base.outgoing,base.height,base.hash,base.work);
-        if(!baseline.ok()){p.fork_base_->local_refusal=true;report("refused:capture");return false;}
+        std::shared_ptr<const OrchardForkBaseline> baseline=base.baseline;
+        if(!baseline) {
+            auto captured=CaptureOrchardForkBaseline(*p.db_,base.outgoing,base.height,base.hash,base.work,
+                compact_startup_?header_chain_selector_.get():nullptr);
+            if(!captured.ok()){p.fork_base_->local_refusal=true;report("refused:capture:"+std::to_string(int(captured.status())));return false;}
+            baseline=std::make_shared<const OrchardForkBaseline>(std::move(*captured));
+        }
         const auto fork_body=ReadRuntimeBlockUnderLock(*p.db_,p.blocks_.get(),base.hash,base.height);
         if(!fork_body.ok() || !fork_body->IsOrchardProfile()){p.fork_base_->local_refusal=true;report("refused:fork-body");return false;}
         const char* stage=nullptr;
@@ -22516,7 +22598,10 @@ bool ChainstateService::BindOrchardOutgoingUnderLock(const PreparedOrchardOutgoi
             expected=node->pprev;
         }
         if(expected!=fork)return false;
-        if(p.snapshot_base_&&fork->height==p.snapshot_base_->height) {
+        if(p.fork_base_) {
+            if(fork->hash!=p.fork_base_->fork_hash || fork->height!=p.fork_base_->fork_height ||
+                p.branch_base_height_!=p.fork_base_->height)return false;
+        } else if(p.snapshot_base_&&fork->height==p.snapshot_base_->height) {
             if(fork->hash!=p.snapshot_base_->block)return false;
         } else if(consensus::OrchardActiveForHeight(Params(),fork->height))
             (void)p.branch_replay_->ProvenBlock(fork->height,fork->hash);
@@ -22573,7 +22658,19 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     const bool fork_shape=whole_branch && best && fork && active_tip_ && activation!=UINT32_MAX &&
         best->height>=activation && fork->height>=activation && active_tip_->height>=fork->height &&
-        !compact_startup_ && consensus_utxo_set_ && !GetConfig().utreexo_stateless && !orchard_snapshot_startup_ &&
+        ((!compact_startup_ && consensus_utxo_set_ && !GetConfig().utreexo_stateless && !orchard_snapshot_startup_) ||
+         // Compact owners (phones), including v6 snapshot starts when F is at
+         // or above the authenticated base: the base body, its catalog and
+         // its parent's catalog are stored, and undo exists above it.
+         (compact_startup_ && compact_startup_->owner && GetConfig().utreexo_stateless && !consensus_utxo_set_ &&
+          header_chain_selector_ &&
+          ((orchard_snapshot_startup_ && fork->height==orchard_snapshot_startup_->base.height &&
+            fork->hash==orchard_snapshot_startup_->base.block) ||
+           (fork->pprev && fork->height>activation &&
+            (!orchard_snapshot_startup_ || fork->height>orchard_snapshot_startup_->base.height) &&
+            consensus::OrchardCatalogCommitmentActive(Params(),fork->height-1) &&
+            (Params().orchard_catalog_commitment_activation_height==activation ||
+             consensus::OrchardCatalogCommitmentActive(Params(),fork->height-2)))))) &&
         // Full nodes store catalog states only while the catalog commitment
         // is active; the seed needs them at F and at F-1.
         consensus::OrchardCatalogCommitmentActive(Params(),fork->height) &&
@@ -22664,13 +22761,15 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
             const auto& p=*parent.state_;
             if(p.fork_base_) {
                 const auto& base=*p.fork_base_;
-                if(!from_fork||!fork||fork->hash!=base.hash||fork->height!=base.height||
-                    ChainworkFromHex(fork->chainwork)!=base.work||!base.live||!p.branch_replay_||!p.branch_target_||
+                const bool seed_below=base.height<base.fork_height;
+                if(!from_fork||!fork||fork->hash!=base.fork_hash||fork->height!=base.fork_height||
+                    (seed_below && (base.outgoing.empty() || base.outgoing.back()!=fork->hash))||
+                    !base.live||!p.branch_replay_||!p.branch_target_||
                     p.branch_base_height_!=base.height||p.branch_target_->hash!=best->hash||
                     p.branch_target_->height!=best->height||p.branch_target_->chainwork!=ChainworkFromHex(best->chainwork)||
                     p.branch_replay_->ProvenState().block_hash!=best->hash||
                     p.branch_bodies_.size()!=p.branch_headers_.size()||
-                    disconnects.size()!=base.outgoing.size())return false;
+                    disconnects.size()+(seed_below?1:0)!=base.outgoing.size())return false;
                 // The baseline was rolled back from exactly this live state
                 // through exactly this selected path; neither may have moved.
                 for(size_t i=0;i<disconnects.size();++i)
@@ -22680,7 +22779,7 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
                     !tip.ok()||tip->hash!=active_tip_->hash)return false;
                 const auto* ancestor=best;
                 while(ancestor&&ancestor->height>base.height)ancestor=ancestor->pprev;
-                if(!ancestor||ancestor->hash!=base.hash)return false;
+                if(!ancestor||ancestor->hash!=base.hash||ChainworkFromHex(ancestor->chainwork)!=base.work)return false;
                 for(size_t i=0;i<p.branch_bodies_.size();++i) {
                     const auto& captured=p.branch_bodies_[i];const auto& expected=p.branch_headers_[i];
                     const auto header=chain_db_->getHeader(captured.hash);const auto work=chain_db_->getBlockWork(captured.hash);
@@ -22790,7 +22889,8 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
             // A fork-seeded full-node switch has no outgoing proof: full
             // disconnect takes none, and the live state was bound above.
             const bool outgoing_required=!disconnects.empty() && fork && active_tip_ &&
-                (compact_startup_ || active_tip_->height>=activation) && !prepared->parent->state_->fork_base_;
+                (compact_startup_ || active_tip_->height>=activation) &&
+                (compact_startup_ || !prepared->parent->state_->fork_base_);
             if(outgoing_required!=bool(prepared->outgoing))return false;
             scope=std::make_unique<ParentPreparationScope>(*this,*prepared->parent,
                 prepared->extension.get(),prepared->outgoing.get());
@@ -22816,8 +22916,21 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
             best->height,best->hash,ChainworkFromHex(best->chainwork)};
         if(from_fork) {
             PreparedOrchardParent::State::ForkBase base;
-            base.height=fork->height;base.hash=fork->hash;base.work=ChainworkFromHex(fork->chainwork);
+            const bool snapshot_seed=orchard_snapshot_startup_ && fork->height==orchard_snapshot_startup_->base.height;
+            const CBlockIndex* seed=compact_startup_ && !snapshot_seed ? fork->pprev : fork;
+            if(!seed)return false;
+            base.height=seed->height;base.hash=seed->hash;base.work=ChainworkFromHex(seed->chainwork);
+            base.fork_height=fork->height;base.fork_hash=fork->hash;
             for(const auto* n:disconnects){if(!n)return false;base.outgoing.push_back(n->hash);}
+            if(seed!=fork)base.outgoing.push_back(fork->hash);
+            if(compact_startup_ && !disconnects.empty()) {
+                // Compact disconnect consumes a detached proof per outgoing
+                // block: replay the outgoing branch from the same fork base.
+                next->outgoing=CaptureOrchardOutgoingUnderLock(disconnects,fork);
+                if(!next->outgoing || !next->outgoing->parent)return false;
+                auto& out=*next->outgoing->parent->state_;
+                out.snapshot_base_.reset();out.historical_target_.reset();out.fork_base_=base;
+            }
             next->parent->state_->fork_base_=std::move(base);
             request=std::move(next);
             return false;

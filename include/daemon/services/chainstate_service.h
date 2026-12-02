@@ -1937,6 +1937,12 @@ private:
     bool CompletePreparedOrchardBranch(PreparedOrchardParent&,size_t historical_bytes);
     bool CompleteOrchardForkBranch(PreparedOrchardParent&);
     static bool PlanUsesForkBase(const ActivationParentPlan&);
+    // Test seam: ActivateBestChain's root capture/complete/apply split, with
+    // the selected inverse prepared as on a compact node, and one hook after
+    // capture. Returns false when no plan was captured.
+    bool ActivateBestChainSplitForTest(const std::function<void(const ActivationParentPlan&)>& after_capture,
+        bool& completed,const std::function<void(const ActivationParentPlan&)>& after_complete={});
+    static bool PlanHoldsForkBaseline(const ActivationParentPlan&);
     // Fork plans refused because of the node's own data, keyed by (fork,
     // best, active tip): the next plan for the same switch takes the
     // activation-parent path instead of retrying the same refusal.
