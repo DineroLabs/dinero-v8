@@ -476,6 +476,29 @@ TEST(OrchardCompactTransition, ForkPathTwoBlockDisconnectMatchesFullNodeReferenc
     ASSERT_NO_THROW(f.Reopen());ASSERT_NO_FATAL_FAILURE(f.CheckSelected(s.a106->Header().GetHash(),106));
     const auto reopened=disk.reopened.getOrchardState();ASSERT_TRUE(reopened.ok());EXPECT_EQ(*reopened,*s.expected_state);
 }
+// The outgoing replay re-proves blocks this node already validated and
+// selected, so a refusal there can only be the node's own stored data (here a
+// well-formed, correctly checksummed catalog record at the seed with a wrong
+// membership root). Unlike an incoming refusal it cannot be an invalid peer
+// block, so the switch must leave the fork path instead of retrying it forever.
+TEST(OrchardCompactTransition, ForkPathOutgoingReplayRefusalFallsBackToExistingPath) {
+    CatalogCommitmentFromActivation catalog;CompactTwoDeepFork s;ASSERT_NO_FATAL_FAILURE(s.Build());
+    auto& f=*s.f;auto& disk=*f.storage;
+    // Seed A102 is neither the live tip (B105) nor its parent, so the selected
+    // tip proof does not read the damaged record.
+    const auto seed=disk.second->Header().prev_block_hash;std::string original;
+    bool fork_path=false,completed=true;
+    ASSERT_TRUE(OrchardCompactTransitionTestAccess::Split(*f.service,[&](bool uses) {
+        fork_path=uses;
+        OrchardForkBranchCorruptionTestAccess::CorruptCatalogMembership(disk.reopened,seed,original);},completed));
+    ASSERT_TRUE(fork_path);ASSERT_FALSE(completed);ASSERT_FALSE(original.empty());
+    ASSERT_EQ(f.service->GetActiveTip()->hash,s.b105->Header().GetHash());
+    // Restore the record: only a recorded refusal may decide the next path.
+    ASSERT_NO_FATAL_FAILURE(OrchardForkBranchCorruptionTestAccess::PutCatalogState(disk.reopened,seed,original));
+    bool again=true;
+    ASSERT_TRUE(OrchardCompactTransitionTestAccess::Split(*f.service,[&](bool uses){again=uses;},completed));
+    EXPECT_FALSE(again)<<"an outgoing replay refusal left this switch on the fork path";
+}
 // A fork plan that refused once is not rebuilt for the same fork, best and
 // active tip: the next pass takes the existing path instead of looping.
 TEST(OrchardCompactTransition, ForkPathRefusalFallsBackToExistingPath) {

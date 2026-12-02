@@ -13107,7 +13107,13 @@ bool ChainstateService::CompleteActivationParentPlanBody(ActivationParentPlan& r
         }
         const auto shared=std::make_shared<const OrchardForkBaseline>(std::move(*baseline));
         out.fork_base_->baseline=shared;request.parent->state_->fork_base_->baseline=shared;
-        if(!CompleteOrchardForkBranch(*request.outgoing->parent))return false;
+        // The outgoing replay re-proves this node's own selected blocks from
+        // a baseline that was just captured, so any refusal here is the node's
+        // own data, never an invalid peer block: leave the fork path for this
+        // switch instead of retrying it on every tick.
+        if(!CompleteOrchardForkBranch(*request.outgoing->parent)) {
+            out.fork_base_->local_refusal=true;return false;
+        }
         // The outgoing replay ends at the active tip it was rolled back from.
         if(!out.branch_replay_ || out.branch_replay_->ProvenState()!=shared->live) {
             out.fork_base_->local_refusal=true;return false;
@@ -21952,10 +21958,19 @@ bool ChainstateService::CompleteOrchardForkBranch(PreparedOrchardParent& prepare
             if(!logger_ || !p.fork_base_)return;
             const auto elapsed=std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::steady_clock::now()-started).count();
-            const auto line="[OrchardForkBranch] fork="+std::to_string(p.fork_base_->fork_height)+
-                (p.fork_base_->fork_height!=p.fork_base_->height?" seed="+std::to_string(p.fork_base_->height):std::string())+
-                " out="+std::to_string(p.fork_base_->outgoing.size())+
-                " in="+std::to_string(p.branch_target_?p.branch_target_->height-p.fork_base_->height:0)+
+            // out= and in= count from the fork block, like the plan: blocks
+            // to disconnect and to connect. A compact plan also replays its
+            // outgoing branch; that line says so and proves no incoming block.
+            const auto& base=*p.fork_base_;
+            const bool seed_below=base.fork_height!=base.height;
+            const auto disconnects=base.outgoing.size()-(seed_below&&!base.outgoing.empty()?1:0);
+            const bool outgoing_side=disconnects && p.branch_target_ && p.branch_target_->hash==base.outgoing.front();
+            const auto connects=outgoing_side||!p.branch_target_||p.branch_target_->height<base.fork_height
+                ?0:p.branch_target_->height-base.fork_height;
+            const auto line="[OrchardForkBranch] fork="+std::to_string(base.fork_height)+
+                (seed_below?" seed="+std::to_string(base.height):std::string())+
+                " out="+std::to_string(disconnects)+" in="+std::to_string(connects)+
+                (outgoing_side?" side=outgoing":"")+
                 " prepare_ms="+std::to_string(elapsed)+" outcome="+outcome;
             if(outcome=="ok")logger_->info(line);else logger_->warning(line);
         } catch(...) {}
