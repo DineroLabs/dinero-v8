@@ -18,6 +18,7 @@ else()
 endif()
 option(DINERO_ENABLE_QUIC "Build vendored ngtcp2 QUIC transport dependency (Phase B2; transport activation remains gated)" OFF)
 option(DINERO_ENABLE_QUIC_CRYPTO "Build the ngtcp2 OpenSSL QUIC TLS bridge when the active OpenSSL exposes compatible APIs" ON)
+option(DINERO_REQUIRE_REACHABILITY_STACK "Fail configure unless UPnP, NAT-PMP, QUIC and the QUIC TLS bridge are all compiled in (release lanes)" OFF)
 option(DINERO_WINDOWS_SERVER_BUILD "Build the Windows headless server artifact without daemon GPU/hardware-wallet load-time dependencies" OFF)
 
 if(DINERO_WINDOWS_SERVER_BUILD)
@@ -113,3 +114,17 @@ endif()
 # Sanitizer wiring (single source of truth).
 set(DIN_ENABLE_ASAN ${ENABLE_SANITIZERS})
 include(Sanitizers)
+
+# A program that carries a static OpenSSL (the vendored libcrypto.a) and also
+# loads a shared library built against the system's OpenSSL must keep its own
+# copy to itself. On ELF it otherwise exports those symbols, the system's
+# libssl.so (reached through libcurl) binds to them instead of to the system's
+# libcrypto.so, and the first certificate check crashes on mismatched structures.
+# Seen on the public swap watchtower (Ubuntu 24.04): SIGSEGV in
+# ossl_x509v3_cache_extensions, called from libssl.so.3, on its first HTTPS
+# request. Call this for every executable that links libcurl.
+function(dinero_keep_static_openssl_private target)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_options(${target} PRIVATE "LINKER:--exclude-libs,ALL")
+  endif()
+endfunction()

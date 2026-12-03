@@ -217,12 +217,27 @@ TEST(CovenantActivation, ConsensusChecksumCommitsToEveryActivationHeight) {
     SelectParams(Chain::MAINNET);
     // Pin Auth/private covenants at 110000; DNRS and contextual locks at 111000.
     EXPECT_EQ(Params().contextual_locks_activation_height, 111000U);
-    EXPECT_EQ(Params().sixty_second_activation_height, UINT32_MAX);
-    // This is operator drift telemetry, not a block or peer protocol change.
-    // Includes the dormant sixty-second activation height (UINT32_MAX).
+    EXPECT_EQ(Params().sixty_second_activation_height, 150000U);
+    // The dormant predecessor retains its exact historical fingerprint.
+    auto dormant = Params();
+    dormant.shielded_compact_activation_height = UINT32_MAX;
+    dormant.sixty_second_activation_height = UINT32_MAX;
+    dormant.release_v8113_activation_height = UINT32_MAX;
+    dormant.orchard_activation_height = UINT32_MAX;
+    dormant.orchard_branch_id = 0;
+    dormant.orchard_catalog_commitment_activation_height = UINT32_MAX;
+    dormant.coinbase_structure_activation_height = UINT32_MAX;
     EXPECT_EQ(
-        ConsensusChecksum(Params()),
+        ConsensusChecksum(dormant),
         "3f288229f948021a52652574e9c1a0f173de0ff2782ab1b6139ebafe2c3e3de4");
+
+    const auto selected = ConsensusChecksum(Params());
+    auto changed_branch = Params(); ++changed_branch.orchard_branch_id;
+    EXPECT_NE(ConsensusChecksum(changed_branch), selected);
+    auto changed_height = Params(); ++changed_height.orchard_activation_height;
+    EXPECT_NE(ConsensusChecksum(changed_height), selected);
+    auto changed_catalog = Params(); ++changed_catalog.orchard_catalog_commitment_activation_height;
+    EXPECT_NE(ConsensusChecksum(changed_catalog), selected);
 
     ChainParams baseline{};
     const std::string checksum = ConsensusChecksum(baseline);
@@ -247,6 +262,7 @@ TEST(CovenantActivation, ConsensusChecksumCommitsToEveryActivationHeight) {
     expect_committed(&ChainParams::shielded_private_covenant_activation_height);
     expect_committed(&ChainParams::shielded_outgoing_recovery_activation_height);
     expect_committed(&ChainParams::shielded_coinbase_reject_activation_height);
+    expect_committed(&ChainParams::coinbase_structure_activation_height);
 
     // state_commitment_v1 joined the checksum with its dormant wiring.
     expect_committed(&ChainParams::state_commitment_activation_height);
@@ -313,7 +329,7 @@ TEST(CovenantActivation, HighLevelValidationUsesSpendHeightNotCoinHeight) {
     // Script path and CTV activate at validation height 20 even though the
     // spent coin was created before activation.
     const auto result =
-        TransactionValidator::ValidateTransaction(tx, &provider, 20);
+        TransactionValidator::ValidateTransaction(tx, &provider, 20, dinero::Params());
     EXPECT_TRUE(result.valid) << result.error;
     EXPECT_EQ(result.total_fee, dinero::AmountUna::Una(1'000));
 }
@@ -370,13 +386,13 @@ TEST(CovenantActivation, MainnetBoundaryEnforcesCtvAtBlock100000) {
     // The deliberately wrong template remains historical NOP4 through block
     // 99,999 and is rejected from the activation block onward.
     const auto before =
-        TransactionValidator::ValidateTransaction(tx, &provider, 99999);
+        TransactionValidator::ValidateTransaction(tx, &provider, 99999, dinero::Params());
     EXPECT_TRUE(before.valid) << before.error;
     const auto former_boundary =
-        TransactionValidator::ValidateTransaction(tx, &provider, 100000);
+        TransactionValidator::ValidateTransaction(tx, &provider, 100000, dinero::Params());
     EXPECT_FALSE(former_boundary.valid);
     const auto sentinel =
-        TransactionValidator::ValidateTransaction(tx, &provider, UINT32_MAX);
+        TransactionValidator::ValidateTransaction(tx, &provider, UINT32_MAX, dinero::Params());
     EXPECT_FALSE(sentinel.valid);
 
     // Mixed-version compatibility: a legacy node with the former dormant
@@ -390,7 +406,7 @@ TEST(CovenantActivation, MainnetBoundaryEnforcesCtvAtBlock100000) {
     legacy.ctv_activation_height = UINT32_MAX;
     legacy.ccv_activation_height = UINT32_MAX;
     const auto legacy_result =
-        TransactionValidator::ValidateTransaction(tx, &provider, 100000);
+        TransactionValidator::ValidateTransaction(tx, &provider, 100000, dinero::Params());
     legacy.ctv_activation_height = saved_ctv;
     legacy.ccv_activation_height = saved_ccv;
     EXPECT_TRUE(legacy_result.valid) << legacy_result.error;
@@ -459,7 +475,7 @@ TEST(CovenantActivation, LegacyCtvReceivesSharedPrecomputation) {
     const PrecomputedTransactionData matching(tx);
     EXPECT_TRUE(dinero::consensus::verifyScript(
         {}, covenant_script, {}, tx, 0, 1'000,
-        {}, {}, {}, {}, 20, &matching));
+        {}, {}, {}, {}, 20, dinero::Params(), &matching));
 
     // A precomputation object is transaction-bound. This intentionally
     // mismatched object proves that the canonical legacy/P2SH entry point
@@ -470,7 +486,7 @@ TEST(CovenantActivation, LegacyCtvReceivesSharedPrecomputation) {
     const PrecomputedTransactionData mismatched(other);
     EXPECT_FALSE(dinero::consensus::verifyScript(
         {}, covenant_script, {}, tx, 0, 1'000,
-        {}, {}, {}, {}, 20, &mismatched));
+        {}, {}, {}, {}, 20, dinero::Params(), &mismatched));
 }
 
 } // namespace

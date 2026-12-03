@@ -26,6 +26,18 @@ inline din::Json BuildPeerInfoJson(const ::PeerInfo& peer_info) {
     const uint32_t observed_sync_height = std::max(peer_info.synced_headers, peer_info.synced_blocks);
 
     peer["addr"] = peer_info.address + ":" + std::to_string(peer_info.port);
+    peer["transport"] = peer_info.transport_name();
+    peer["path"] = peer_info.path_name();
+    peer["identity_proven"] = peer_info.identity_proven;
+    if (peer_info.identity_proven) {
+        static const char* kHex = "0123456789abcdef";
+        std::string id;
+        for (uint8_t b : peer_info.their_node_id) {
+            id.push_back(kHex[b >> 4]);
+            id.push_back(kHex[b & 0xF]);
+        }
+        peer["node_id"] = id;
+    }
     peer["inbound"] = !peer_info.is_outbound;
     peer["version"] = static_cast<int>(peer_info.protocol_version);
     peer["subver"] = peer_info.user_agent;
@@ -41,6 +53,12 @@ inline din::Json BuildPeerInfoJson(const ::PeerInfo& peer_info) {
     peer["synced_headers"] = static_cast<int>(peer_info.synced_headers);
     peer["synced_blocks"] = static_cast<int>(peer_info.synced_blocks);
     peer["observed_sync_height"] = static_cast<int>(observed_sync_height);
+    // Peer-reported validated chain height from the extended ping field.
+    // -1 = peer has not reported it (older protocol build); distinct from the
+    // announce/relay tip in best_known_height, which can run ahead of what
+    // the peer has actually validated during catch-up.
+    peer["validated_height"] = peer_info.validated_height_reported
+        ? static_cast<int>(peer_info.validated_height) : -1;
 
     peer["bytessent"] = static_cast<Json::UInt64>(peer_info.bytes_sent);
     peer["bytesrecv"] = static_cast<Json::UInt64>(peer_info.bytes_recv);

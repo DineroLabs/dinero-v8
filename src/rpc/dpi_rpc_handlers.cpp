@@ -1,5 +1,6 @@
 #include "rpc/rpc_registry.h"
 #include "rpc/amount_parser.h"
+#include "rpc/legacy_transparent_freshness.h"
 #include "dpi/dpi_protocol.h"
 #include "wallet/schnorr_signer.h"
 #include "wallet/psbt.h"
@@ -43,6 +44,32 @@ static std::vector<uint8_t> HexToBytes(const std::string& hex) {
         out.push_back(static_cast<uint8_t>(std::stoi(hex.substr(i, 2), nullptr, 16)));
     }
     return out;
+}
+
+// The chain trust anchor of a payment proof: the selected tip's header. Only
+// the header is read. Reading the whole tip block as a historical block
+// failed on a tip that holds an Orchard transaction, and the proof then went
+// out with no anchor.
+bool DpiChainAnchor(const dinero::ChainstateService& chainstate, din::Json& anchor) {
+    const std::string tip_hash_hex = chainstate.getBestBlockHash();
+    const auto tip_hash = dinero::uint256::FromHexUnsafe(tip_hash_hex);
+    dinero::BlockHeader header;
+    uint64_t height = 0;
+    if (const auto tip = chainstate.getBlockHeaderRpcSnapshot(tip_hash); tip.ok()) {
+        header = tip->header;
+        height = tip->height;
+    } else {
+        // A build without the Orchard reader has only the historical read.
+        const auto block = chainstate.getBlockByHash(tip_hash);
+        if (!block.ok()) return false;
+        header = block->header;
+        height = chainstate.getBlockHeight();
+    }
+    const auto header_bytes = header.SerializeForHash();
+    anchor["height"] = static_cast<din::Json::UInt64>(height);
+    anchor["block_hash"] = tip_hash_hex;
+    anchor["raw_header"] = BytesToHex(header_bytes.data(), header_bytes.size());
+    return true;
 }
 
 // ============================================================================
@@ -141,22 +168,8 @@ static void AttachUtreexoProofs(din::Json& result,
     utreexo_proofs["inputs"] = inputs_json;
 
     // Phase 3: Chain trust anchor — raw header for client-side PoW verification
-    auto* chain_db = chainstate->GetChainDB();
-    if (chain_db) {
-        std::string tip_hash_hex = chainstate->getBestBlockHash();
-        auto tip_hash = dinero::uint256::FromHexUnsafe(tip_hash_hex);
-        auto block_result = chainstate->getBlockByHash(tip_hash);
-        if (block_result.status() == dinero::Status::Ok) {
-            const auto& block = block_result.value();
-            auto header_bytes = block.header.SerializeForHash();
-
-            din::Json anchor;
-            anchor["height"] = static_cast<din::Json::UInt64>(chainstate->getBlockHeight());
-            anchor["block_hash"] = tip_hash_hex;
-            anchor["raw_header"] = BytesToHex(header_bytes.data(), header_bytes.size());
-            utreexo_proofs["anchor"] = anchor;
-        }
-    }
+    din::Json anchor;
+    if (DpiChainAnchor(*chainstate, anchor)) utreexo_proofs["anchor"] = anchor;
 
     result["utreexo_proofs"] = utreexo_proofs;
 }
@@ -204,6 +217,12 @@ din::Json rpc_dpi_createinvoice(const ExecutionContext& ctx, const din::Json& pa
 
     if (wallet_service->get().isWalletLocked()) {
         result["error"] = "Wallet is locked. Use wallet.unlock first.";
+        return result;
+    }
+
+    // The transparent-only migration has no Orchard account catalog. Issuing
+    // a new receive script would invalidate its certified ordinary receipt.
+    if (RefuseIfLegacyTransparentAddressMutation(ctx, wallet_service, result)) {
         return result;
     }
 
@@ -693,7 +712,7 @@ din::Json rpc_dpi_checkconflicts(const ExecutionContext& ctx, const din::Json& p
 
     // Scan all mempool transactions for conflicting spends
     mempool_service->mempool().forEachEntry([&](const dinero::MempoolEntry& entry) {
-        const auto& other_tx = entry.tx;
+        const auto& other_tx = entry.tx.Historical();
         auto other_txid = other_tx.GetTxid().AsUint256();
         if (other_txid == txid) return;  // skip self
 

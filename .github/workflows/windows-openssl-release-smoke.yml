@@ -11,12 +11,52 @@ on:
       - 'scripts/build-curl-vendored.ps1'
       - 'scripts/ci/check_openssl_version.ps1'
       - 'packaging/windows/**'
+      - 'rust/orchard_backend/NativeRustPlatform.cmake'
+      - 'rust/orchard_backend/CMakeLists.txt'
+      - 'scripts/ci/test_orchard_msvc_bridge.py'
+      - 'scripts/ci/test_windows_ci_qualification.ps1'
+
+permissions:
+  contents: read
 
 jobs:
+  snapshot-inputs:
+    name: Fetch qualified snapshot inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch signed, pinned H169068 full-v6 snapshot
+        run: |
+          # Use the immutable staged candidate while the public full-v6
+          # primary alias still serves H153578. The publisher signature and
+          # exact catalog identity are checked before the Windows build.
+          python packaging/snapshot/fetch_desktop_primary.py \
+            --payload-url 'https://seed3.dinerolabs.org/v823-candidate/v827/h169068-4b8e2e3e/snapshot.dat' \
+            --manifest-url 'https://seed3.dinerolabs.org/v823-candidate/v827/h169068-4b8e2e3e/manifest.json' \
+            --signature-url 'https://seed3.dinerolabs.org/v823-candidate/v827/h169068-4b8e2e3e/manifest.sig' \
+            --destination snapshot-inputs
+          python packaging/snapshot/check_desktop_primary.py \
+            --payload snapshot-inputs/dinero-assumeutxo-169068-v6-full.dat \
+            --manifest snapshot-inputs/dinero-assumeutxo-169068-v6-full.dat.manifest.json \
+            --publisher-manifest snapshot-inputs/dinero-assumeutxo-169068-v6-full.dat.publisher.manifest.json \
+            --publisher-signature snapshot-inputs/dinero-assumeutxo-169068-v6-full.dat.publisher.manifest.sig \
+            --expected-name dinero-assumeutxo-169068-v6-full.dat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-smoke-snapshot-inputs
+          path: snapshot-inputs/*
+          if-no-files-found: error
+
   windows-openssl-release-smoke:
     name: Windows MSVC — OpenSSL 3.5.7 build, daemon, installer
     runs-on: windows-2022
     timeout-minutes: 90
+    needs: snapshot-inputs
 
     steps:
       - name: Checkout
@@ -26,6 +66,19 @@ jobs:
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Check Orchard production and qualification mode boundaries
+        shell: powershell
+        run: |
+          python -B scripts/ci/test_orchard_msvc_bridge.py
+          if ($LASTEXITCODE -ne 0) { throw 'Orchard MSVC bridge contracts failed' }
+          .\scripts\ci\test_windows_ci_qualification.ps1
+
+      - name: Windows monitor header compile regression
+        shell: powershell
+        run: |
+          cl.exe /nologo /std:c++20 /EHsc /DNOMINMAX /DWIN32_LEAN_AND_MEAN /Zs /Iinclude /Isrc tests\consensus\test_monitor_macro_hygiene.cpp
+          if ($LASTEXITCODE -ne 0) { throw 'Windows monitor header regression failed' }
 
       - name: Cache vendored OpenSSL
         uses: actions/cache@v4
@@ -74,22 +127,41 @@ jobs:
         run: |
           & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install curl:x64-windows --no-print-usage
 
+      # The installer requires these static reachability libraries, just as the
+      # release workflow does. A clean PR runner has no preinstalled copies.
+      - name: Build depends (miniupnpc + libnatpmp, static, /MD)
+        shell: powershell
+        run: |
+          cmake -S depends -B depends\build-msvc -G Ninja `
+            -DCMAKE_TOOLCHAIN_FILE="$PWD\depends\toolchains\windows-msvc-x64.cmake" `
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL `
+            -DDINERO_DEPENDS_HOST=windows-AMD64
+          if ($LASTEXITCODE -ne 0) { throw 'depends configure failed' }
+          cmake --build depends\build-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'depends build failed' }
+          $prefix = (Select-String -Path 'depends\current-prefix.env' `
+              -Pattern '^DINERO_DEPENDS_PREFIX=(.*)$').Matches[0].Groups[1].Value
+          "DINERO_DEPENDS_PREFIX=$prefix" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+
+      - name: Read the verified snapshot input artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-smoke-snapshot-inputs
+          path: packaging/windows/dist
+
       - name: Build Windows server release and installer
         shell: powershell
         run: |
-          # A pull-request runner cannot fetch the new default from v8.1.3:
-          # that release is created only after this PR merges. Exercise the
-          # identical native manifest/NSIS path with the already-published
-          # 73035 anchor here. The tag-triggered windows-release.yml lane uses
-          # the production 84131 default after its assets exist.
+          # Exercise the same signed full-v6 primary as Windows Release.
           .\packaging\windows\build-server-installer.ps1 `
-            -Version '8.0.18-openssl357-ci' `
+            -Version '8.2.8-openssl357-ci' `
             -BuildDir 'build-msvc-server' `
             -VcpkgRoot "$env:VCPKG_INSTALLATION_ROOT" `
             -VcpkgBin "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin" `
-            -SnapshotAssetName 'dinero-assumeutxo-73035-v4.dat' `
-            -SnapshotFileName 'mainnet-snapshot.dat' `
-            -SnapshotReleaseTag 'v8.1.1'
+            -SnapshotFileName 'dinero-assumeutxo-169068-v6-full.dat' `
+            -SnapshotReleaseTag 'v8.2.7' `
+            -SnapshotPath 'packaging\windows\dist\dinero-assumeutxo-169068-v6-full.dat' `
+            -SnapshotManifestPath 'packaging\windows\dist\dinero-assumeutxo-169068-v6-full.dat.manifest.json'
 
       - name: Assert the linked OpenSSL version
         shell: powershell
@@ -97,6 +169,12 @@ jobs:
           .\scripts\ci\check_openssl_version.ps1 `
             -BuildDir 'build-msvc-server' `
             -ExpectedVersion '3.5.7'
+
+      - name: Verify compiled reachability stack
+        shell: powershell
+        run: |
+          python scripts/ci/check_reachability_stack.py --dinerod build-msvc-server/Release/dinerod.exe --cli build-msvc-server/Release/dinero-cli.exe
+          if ($LASTEXITCODE -ne 0) { throw 'reachability stack smoke failed' }
 
       - name: Daemon startup, mining, and restart smoke
         shell: powershell
@@ -108,13 +186,15 @@ jobs:
       - name: Silent installer and uninstall smoke
         shell: powershell
         run: |
-          $installer = Resolve-Path 'packaging\windows\dist\Dinero-Server-8.0.18-openssl357-ci-windows-x86_64-Setup.exe'
+          python -B scripts/ci/check_windows_server_uninstall.py packaging/windows/dinero-server-installer.nsi
+          if ($LASTEXITCODE -ne 0) { throw 'Windows server uninstall contract failed' }
+          $installer = Resolve-Path 'packaging\windows\dist\Dinero-Server-8.2.8-openssl357-ci-windows-x86_64-Setup.exe'
           $installDir = Join-Path $env:ProgramFiles 'Dinero-Server'
 
           $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($installer)
           $numericVersion = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart).$($info.FilePrivatePart)"
-          if ($numericVersion -ne '8.0.18.0') {
-            throw "installer numeric file version is $numericVersion, expected 8.0.18.0"
+          if ($numericVersion -ne '8.2.8.0') {
+            throw "installer numeric file version is $numericVersion, expected 8.2.8.0"
           }
 
           $install = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
@@ -145,11 +225,17 @@ jobs:
           if (Test-Path (Join-Path $installDir 'dinerod.exe')) {
             throw "silent uninstall left dinerod.exe installed"
           }
+          if (Test-Path $installDir) {
+            throw "silent uninstall left the server installation directory behind"
+          }
+          if (Get-Service -Name Dinerod -ErrorAction SilentlyContinue) {
+            throw "silent uninstall left the Dinerod service registered"
+          }
 
       - name: Upload installer
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: windows-server-openssl-3.5.7-smoke
-          path: packaging/windows/dist/Dinero-Server-8.0.18-openssl357-ci-windows-x86_64-Setup.exe
+          path: packaging/windows/dist/Dinero-Server-8.2.8-openssl357-ci-windows-x86_64-Setup.exe
           if-no-files-found: warn

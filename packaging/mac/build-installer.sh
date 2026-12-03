@@ -119,7 +119,7 @@ echo "Verified embedded Tor: $(cat "$TOR_VERSION_FILE") ($TOR_ARCHS)"
 # Verify the daemon stack the Qt app embeds. dinero-seeder is required because
 # the Cmd+K dashboard exposes a Start Seeder control; shipping the GUI without
 # the helper makes that button fail at runtime.
-for bin in dinerod dinero-cli seeder/dinero-seeder; do
+for bin in dinerod dinero-cli dinero-swap-tower seeder/dinero-seeder; do
     if [[ ! -x "$BUILD_DIR/$bin" ]]; then
         echo "ERROR: $bin not found at $BUILD_DIR/$bin" >&2
         echo "Run cmake --build $BUILD_DIR --target dinerod dinero-cli dinero-seeder first." >&2
@@ -135,7 +135,7 @@ done
 # with a signal (exit >= 128) or prints a C++ terminate/abort message. Refuse to
 # package a broken release.
 echo "Smoke-testing the daemon stack launches (--version)..."
-for bin in dinerod dinero-cli seeder/dinero-seeder; do
+for bin in dinerod dinero-cli dinero-swap-tower seeder/dinero-seeder; do
     if smoke_out=$("$BUILD_DIR/$bin" --version 2>&1); then smoke_rc=0; else smoke_rc=$?; fi
     if [[ "$smoke_rc" -ge 128 ]] || printf '%s' "$smoke_out" | grep -qiE "libc\+\+abi|terminating due to|mutex lock failed|Abort trap|Segmentation fault"; then
         echo "ERROR: $bin crashed at startup (exit $smoke_rc) -- refusing to package a broken release." >&2
@@ -144,6 +144,8 @@ for bin in dinerod dinero-cli seeder/dinero-seeder; do
     fi
 done
 echo "  OK: daemon stack launches cleanly"
+python3 "$PROJECT_ROOT/scripts/verify-swap-tower-binary.py" "$BUILD_DIR/dinero-swap-tower"
+[[ "$(lipo -archs "$BUILD_DIR/dinero-swap-tower")" == "$ARCH" ]]
 
 echo "----------------------------------------------------------"
 echo "Building Dinero macOS installer -- v$VERSION"
@@ -156,6 +158,8 @@ mkdir -p "$OPERATOR_STAGE_DIR/bin"
 
 echo "Copying dinero-qt.app (with embedded dinerod + Qt frameworks)..."
 ditto "$APP_BUNDLE" "$STAGE_DIR/dinero-qt.app"
+cp "$BUILD_DIR/dinero-swap-tower" "$STAGE_DIR/dinero-qt.app/Contents/MacOS/dinero-swap-tower"
+python3 "$PROJECT_ROOT/scripts/verify-swap-tower-binary.py" "$STAGE_DIR/dinero-qt.app/Contents/MacOS/dinero-swap-tower"
 
 # Keep the drag-to-Applications install self-contained for advanced
 # network operators. The companion binary remains available at the DMG
@@ -167,13 +171,25 @@ mkdir -p "$STAGE_DIR/dinero-qt.app/Contents/Resources"
 cp "$BUILD_DIR/seeder/dinero-seeder" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-seeder"
 chmod +x "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-seeder"
 
-# Bundle the new primary plus the previous desktop release's exact-base fallback.
-# The fallback prevents an app upgrade during first-run validation from stranding
-# the persisted 65300 lifecycle after the old app bundle has been replaced.
-SNAPSHOT_DAT="${DINERO_SNAPSHOT_DAT:-$PROJECT_ROOT/packaging/mac/snapshot/dinero-assumeutxo-99677-v4.dat}"
-SNAPSHOT_FALLBACK_DAT="${DINERO_SNAPSHOT_FALLBACK_DAT:-$PROJECT_ROOT/packaging/mac/snapshot/utxo-snapshot-65300.dat}"
-SNAPSHOT_MANIFEST="${DINERO_SNAPSHOT_MANIFEST:-${SNAPSHOT_DAT%.dat}.manifest.json}"
+# Keep the older exact bases available after upgrading the app bundle.
+SNAPSHOT_DAT="${DINERO_SNAPSHOT_DAT:-$PROJECT_ROOT/packaging/mac/snapshot/dinero-assumeutxo-169068-v6-full.dat}"
+SNAPSHOT_PREVIOUS_RELEASE_DAT="$(dirname "$SNAPSHOT_DAT")/dinero-assumeutxo-167856-v6-full.dat"
+SNAPSHOT_IMMEDIATE_PREVIOUS_DAT="$(dirname "$SNAPSHOT_DAT")/dinero-assumeutxo-163965-v6-full.dat"
+SNAPSHOT_PREVIOUS_PRIMARY_DAT="$(dirname "$SNAPSHOT_DAT")/dinero-assumeutxo-155650-v6-full.dat"
+SNAPSHOT_PRIOR_FULL_V6_DAT="$(dirname "$SNAPSHOT_DAT")/dinero-assumeutxo-153578-v6-full.dat"
+SNAPSHOT_RECENT_FALLBACK_DAT="${DINERO_SNAPSHOT_RECENT_FALLBACK_DAT:-$PROJECT_ROOT/packaging/mac/snapshot/dinero-assumeutxo-153051-v6-full.dat}"
+SNAPSHOT_FALLBACK_DAT="${DINERO_SNAPSHOT_FALLBACK_DAT:-$PROJECT_ROOT/packaging/mac/snapshot/dinero-assumeutxo-148375-v5.dat}"
+SNAPSHOT_LEGACY_FALLBACK_DAT="${DINERO_SNAPSHOT_LEGACY_FALLBACK_DAT:-$PROJECT_ROOT/packaging/mac/snapshot/dinero-assumeutxo-99677-v4.dat}"
+SNAPSHOT_OLDEST_FALLBACK_DAT="${DINERO_SNAPSHOT_OLDEST_FALLBACK_DAT:-$PROJECT_ROOT/packaging/mac/snapshot/utxo-snapshot-65300.dat}"
+SNAPSHOT_MANIFEST="${DINERO_SNAPSHOT_MANIFEST:-${SNAPSHOT_DAT}.manifest.json}"
+SNAPSHOT_PREVIOUS_RELEASE_MANIFEST="${SNAPSHOT_PREVIOUS_RELEASE_DAT}.manifest.json"
+SNAPSHOT_IMMEDIATE_PREVIOUS_MANIFEST="${SNAPSHOT_IMMEDIATE_PREVIOUS_DAT}.manifest.json"
+SNAPSHOT_PREVIOUS_PRIMARY_MANIFEST="${SNAPSHOT_PREVIOUS_PRIMARY_DAT}.manifest.json"
+SNAPSHOT_PRIOR_FULL_V6_MANIFEST="${SNAPSHOT_PRIOR_FULL_V6_DAT}.manifest.json"
+SNAPSHOT_RECENT_FALLBACK_MANIFEST="${DINERO_SNAPSHOT_RECENT_FALLBACK_MANIFEST:-${SNAPSHOT_RECENT_FALLBACK_DAT}.manifest.json}"
 SNAPSHOT_FALLBACK_MANIFEST="${DINERO_SNAPSHOT_FALLBACK_MANIFEST:-${SNAPSHOT_FALLBACK_DAT}.manifest.json}"
+SNAPSHOT_LEGACY_FALLBACK_MANIFEST="${DINERO_SNAPSHOT_LEGACY_FALLBACK_MANIFEST:-${SNAPSHOT_LEGACY_FALLBACK_DAT}.manifest.json}"
+SNAPSHOT_OLDEST_FALLBACK_MANIFEST="${DINERO_SNAPSHOT_OLDEST_FALLBACK_MANIFEST:-${SNAPSHOT_OLDEST_FALLBACK_DAT}.manifest.json}"
 
 verify_snapshot_pair() {
     local data_path="$1"
@@ -213,27 +229,108 @@ elif [[ ! -f "$SNAPSHOT_DAT" ]]; then
     echo "ERROR: required primary AssumeUTXO snapshot missing at $SNAPSHOT_DAT" >&2
     echo "       Set DINERO_SNAPSHOT_DAT or use DINERO_SKIP_SNAPSHOTS=1 only for a developer package." >&2
     exit 1
+elif [[ ! -f "$SNAPSHOT_PREVIOUS_RELEASE_DAT" ]]; then
+    echo "ERROR: required H167856 lifecycle fallback missing at $SNAPSHOT_PREVIOUS_RELEASE_DAT" >&2
+    exit 1
+elif [[ ! -f "$SNAPSHOT_IMMEDIATE_PREVIOUS_DAT" ]]; then
+    echo "ERROR: required H163965 lifecycle fallback missing at $SNAPSHOT_IMMEDIATE_PREVIOUS_DAT" >&2
+    exit 1
+elif [[ ! -f "$SNAPSHOT_PREVIOUS_PRIMARY_DAT" ]]; then
+    echo "ERROR: required H155650 lifecycle fallback missing at $SNAPSHOT_PREVIOUS_PRIMARY_DAT" >&2
+    exit 1
+elif [[ ! -f "$SNAPSHOT_PRIOR_FULL_V6_DAT" ]]; then
+    echo "ERROR: required H153578 lifecycle fallback missing at $SNAPSHOT_PRIOR_FULL_V6_DAT" >&2
+    exit 1
+elif [[ ! -f "$SNAPSHOT_RECENT_FALLBACK_DAT" ]]; then
+    echo "ERROR: required H153051 lifecycle fallback missing at $SNAPSHOT_RECENT_FALLBACK_DAT" >&2
+    exit 1
 elif [[ ! -f "$SNAPSHOT_FALLBACK_DAT" ]]; then
     echo "ERROR: required AssumeUTXO lifecycle fallback missing at $SNAPSHOT_FALLBACK_DAT" >&2
+    exit 1
+elif [[ ! -f "$SNAPSHOT_LEGACY_FALLBACK_DAT" ]]; then
+    echo "ERROR: required older AssumeUTXO lifecycle fallback missing at $SNAPSHOT_LEGACY_FALLBACK_DAT" >&2
+    exit 1
+elif [[ ! -f "$SNAPSHOT_OLDEST_FALLBACK_DAT" ]]; then
+    echo "ERROR: required oldest AssumeUTXO lifecycle fallback missing at $SNAPSHOT_OLDEST_FALLBACK_DAT" >&2
     exit 1
 else
     echo "Bundling AssumeUTXO snapshot: $(basename "$SNAPSHOT_DAT") ($(stat -f%z "$SNAPSHOT_DAT") bytes)"
     [[ -f "$SNAPSHOT_MANIFEST" ]] || { echo "ERROR: primary snapshot manifest missing at $SNAPSHOT_MANIFEST" >&2; exit 1; }
-    verify_snapshot_pair "$SNAPSHOT_DAT" "$SNAPSHOT_MANIFEST" "dinero-assumeutxo-99677-v4.dat"
-    cp "$SNAPSHOT_DAT" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-99677-v4.dat"
-    cp "$SNAPSHOT_MANIFEST" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-99677-v4.dat.manifest.json"
+    verify_snapshot_pair "$SNAPSHOT_DAT" "$SNAPSHOT_MANIFEST" "dinero-assumeutxo-169068-v6-full.dat"
+    FRESHNESS_ARGS=(--age-only)
+    if [[ -n "${DINERO_SNAPSHOT_TIP_HEIGHT:-}" ]]; then
+        FRESHNESS_ARGS=(--tip-height "$DINERO_SNAPSHOT_TIP_HEIGHT")
+    fi
+    python3 "$PROJECT_ROOT/scripts/ci/check_snapshot_freshness.py" \
+        --manifest "$SNAPSHOT_MANIFEST" "${FRESHNESS_ARGS[@]}"
+    python3 "$PROJECT_ROOT/packaging/snapshot/check_desktop_primary.py" \
+        --payload "$SNAPSHOT_DAT" --manifest "$SNAPSHOT_MANIFEST" \
+        --expected-name dinero-assumeutxo-169068-v6-full.dat \
+        --publisher-manifest "${SNAPSHOT_DAT}.publisher.manifest.json" \
+        --publisher-signature "${SNAPSHOT_DAT}.publisher.manifest.sig"
+    cp "$SNAPSHOT_DAT" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-169068-v6-full.dat"
+    cp "$SNAPSHOT_MANIFEST" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-169068-v6-full.dat.manifest.json"
+    python3 "$PROJECT_ROOT/packaging/snapshot/check_desktop_primary.py" \
+        --recent-fallback --payload "$SNAPSHOT_PREVIOUS_RELEASE_DAT" \
+        --manifest "$SNAPSHOT_PREVIOUS_RELEASE_MANIFEST" \
+        --expected-name dinero-assumeutxo-167856-v6-full.dat \
+        --publisher-manifest "${SNAPSHOT_PREVIOUS_RELEASE_DAT}.publisher.manifest.json" \
+        --publisher-signature "${SNAPSHOT_PREVIOUS_RELEASE_DAT}.publisher.manifest.sig"
+    cp "$SNAPSHOT_PREVIOUS_RELEASE_DAT" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-167856-v6-full.dat"
+    cp "$SNAPSHOT_PREVIOUS_RELEASE_MANIFEST" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-167856-v6-full.dat.manifest.json"
+    python3 "$PROJECT_ROOT/packaging/snapshot/check_desktop_primary.py" \
+        --recent-fallback --payload "$SNAPSHOT_IMMEDIATE_PREVIOUS_DAT" \
+        --manifest "$SNAPSHOT_IMMEDIATE_PREVIOUS_MANIFEST" \
+        --expected-name dinero-assumeutxo-163965-v6-full.dat \
+        --publisher-manifest "${SNAPSHOT_IMMEDIATE_PREVIOUS_DAT}.publisher.manifest.json" \
+        --publisher-signature "${SNAPSHOT_IMMEDIATE_PREVIOUS_DAT}.publisher.manifest.sig"
+    cp "$SNAPSHOT_IMMEDIATE_PREVIOUS_DAT" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-163965-v6-full.dat"
+    cp "$SNAPSHOT_IMMEDIATE_PREVIOUS_MANIFEST" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-163965-v6-full.dat.manifest.json"
+    python3 "$PROJECT_ROOT/packaging/snapshot/check_desktop_primary.py" \
+        --recent-fallback --payload "$SNAPSHOT_PREVIOUS_PRIMARY_DAT" \
+        --manifest "$SNAPSHOT_PREVIOUS_PRIMARY_MANIFEST" \
+        --expected-name dinero-assumeutxo-155650-v6-full.dat \
+        --publisher-manifest "${SNAPSHOT_PREVIOUS_PRIMARY_DAT}.publisher.manifest.json" \
+        --publisher-signature "${SNAPSHOT_PREVIOUS_PRIMARY_DAT}.publisher.manifest.sig"
+    cp "$SNAPSHOT_PREVIOUS_PRIMARY_DAT" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-155650-v6-full.dat"
+    cp "$SNAPSHOT_PREVIOUS_PRIMARY_MANIFEST" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-155650-v6-full.dat.manifest.json"
+    python3 "$PROJECT_ROOT/packaging/snapshot/check_desktop_primary.py" \
+        --recent-fallback --payload "$SNAPSHOT_PRIOR_FULL_V6_DAT" \
+        --manifest "$SNAPSHOT_PRIOR_FULL_V6_MANIFEST" \
+        --expected-name dinero-assumeutxo-153578-v6-full.dat \
+        --publisher-manifest "${SNAPSHOT_PRIOR_FULL_V6_DAT}.publisher.manifest.json" \
+        --publisher-signature "${SNAPSHOT_PRIOR_FULL_V6_DAT}.publisher.manifest.sig"
+    cp "$SNAPSHOT_PRIOR_FULL_V6_DAT" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-153578-v6-full.dat"
+    cp "$SNAPSHOT_PRIOR_FULL_V6_MANIFEST" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-153578-v6-full.dat.manifest.json"
+    [[ -f "$SNAPSHOT_RECENT_FALLBACK_MANIFEST" ]] || { echo "ERROR: H153051 fallback manifest missing" >&2; exit 1; }
+    python3 "$PROJECT_ROOT/packaging/snapshot/check_desktop_primary.py" \
+        --recent-fallback --payload "$SNAPSHOT_RECENT_FALLBACK_DAT" \
+        --manifest "$SNAPSHOT_RECENT_FALLBACK_MANIFEST" \
+        --expected-name dinero-assumeutxo-153051-v6-full.dat \
+        --publisher-manifest "${SNAPSHOT_RECENT_FALLBACK_DAT}.publisher.manifest.json" \
+        --publisher-signature "${SNAPSHOT_RECENT_FALLBACK_DAT}.publisher.manifest.sig"
+    cp "$SNAPSHOT_RECENT_FALLBACK_DAT" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-153051-v6-full.dat"
+    cp "$SNAPSHOT_RECENT_FALLBACK_MANIFEST" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-153051-v6-full.dat.manifest.json"
     echo "Bundling AssumeUTXO lifecycle fallback: $(basename "$SNAPSHOT_FALLBACK_DAT")"
     [[ -f "$SNAPSHOT_FALLBACK_MANIFEST" ]] || { echo "ERROR: fallback snapshot manifest missing at $SNAPSHOT_FALLBACK_MANIFEST" >&2; exit 1; }
-    verify_snapshot_pair "$SNAPSHOT_FALLBACK_DAT" "$SNAPSHOT_FALLBACK_MANIFEST" "utxo-snapshot-65300.dat"
-    cp "$SNAPSHOT_FALLBACK_DAT" "$STAGE_DIR/dinero-qt.app/Contents/Resources/utxo-snapshot-65300.dat"
-    cp "$SNAPSHOT_FALLBACK_MANIFEST" "$STAGE_DIR/dinero-qt.app/Contents/Resources/utxo-snapshot-65300.dat.manifest.json"
+    verify_snapshot_pair "$SNAPSHOT_FALLBACK_DAT" "$SNAPSHOT_FALLBACK_MANIFEST" "dinero-assumeutxo-148375-v5.dat"
+    cp "$SNAPSHOT_FALLBACK_DAT" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-148375-v5.dat"
+    cp "$SNAPSHOT_FALLBACK_MANIFEST" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-148375-v5.dat.manifest.json"
+    [[ -f "$SNAPSHOT_LEGACY_FALLBACK_MANIFEST" ]] || { echo "ERROR: older fallback manifest missing" >&2; exit 1; }
+    verify_snapshot_pair "$SNAPSHOT_LEGACY_FALLBACK_DAT" "$SNAPSHOT_LEGACY_FALLBACK_MANIFEST" "dinero-assumeutxo-99677-v4.dat"
+    cp "$SNAPSHOT_LEGACY_FALLBACK_DAT" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-99677-v4.dat"
+    cp "$SNAPSHOT_LEGACY_FALLBACK_MANIFEST" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-assumeutxo-99677-v4.dat.manifest.json"
+    [[ -f "$SNAPSHOT_OLDEST_FALLBACK_MANIFEST" ]] || { echo "ERROR: oldest fallback manifest missing" >&2; exit 1; }
+    verify_snapshot_pair "$SNAPSHOT_OLDEST_FALLBACK_DAT" "$SNAPSHOT_OLDEST_FALLBACK_MANIFEST" "utxo-snapshot-65300.dat"
+    cp "$SNAPSHOT_OLDEST_FALLBACK_DAT" "$STAGE_DIR/dinero-qt.app/Contents/Resources/utxo-snapshot-65300.dat"
+    cp "$SNAPSHOT_OLDEST_FALLBACK_MANIFEST" "$STAGE_DIR/dinero-qt.app/Contents/Resources/utxo-snapshot-65300.dat.manifest.json"
 fi
 
 # Embed the standalone daemon stack alongside the .app for users who
 # want the CLI tools without launching the Qt UI. Mirrors what the
 # Linux tarball + Windows installer ship.
 echo "Copying standalone daemon binaries..."
-for bin in dinerod dinero-cli; do
+for bin in dinerod dinero-cli dinero-swap-tower; do
     if [[ -x "$BUILD_DIR/$bin" ]]; then
         cp "$BUILD_DIR/$bin" "$STAGE_DIR/$bin"
     fi
@@ -288,18 +385,21 @@ OPERATOR_ROOT="$OPERATOR_STAGE_DIR/dinero-operator-v${VERSION}-macOS-${ARCH}"
 mkdir -p "$OPERATOR_ROOT/bin"
 cp "$BUILD_DIR/dinerod" "$OPERATOR_ROOT/bin/dinerod"
 cp "$BUILD_DIR/dinero-cli" "$OPERATOR_ROOT/bin/dinero-cli"
+cp "$BUILD_DIR/dinero-swap-tower" "$OPERATOR_ROOT/bin/dinero-swap-tower"
+python3 "$PROJECT_ROOT/scripts/verify-swap-tower-binary.py" "$OPERATOR_ROOT/bin/dinero-swap-tower"
 cp "$BUILD_DIR/seeder/dinero-seeder" "$OPERATOR_ROOT/bin/dinero-seeder"
 cp "$PROJECT_ROOT/LICENSE" "$OPERATOR_ROOT/LICENSE" 2>/dev/null || true
 cat > "$OPERATOR_ROOT/README.txt" <<EOF
 Dinero macOS operator archive ${VERSION}
 
 This archive is for headless macOS node operators. It includes the daemon,
-RPC CLI, and dinero-seeder.
+RPC CLI, dinero-seeder, and the swap watchtower.
 
 Common entry points:
   ./bin/dinerod
   ./bin/dinero-cli
   ./bin/dinero-seeder
+  ./bin/dinero-swap-tower (requires explicit swap configuration)
 EOF
 (cd "$OPERATOR_ROOT" && shasum -a 256 bin/* > SHA256SUMS)
 OPERATOR_TARBALL="$DIST_DIR/dinero-operator-v${VERSION}-macOS-${ARCH}.tar.gz"

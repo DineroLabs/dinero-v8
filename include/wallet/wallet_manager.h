@@ -7,6 +7,9 @@
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
+#include <memory>
+#include <thread>
+#include <span>
 #ifdef FFI_WALLET_ONLY
 // iOS doesn't support std::filesystem::path - use std::string instead
 #else
@@ -18,9 +21,12 @@
 #include "interfaces/wallet_notifier.h"  // Phase 3D: Event-driven wallet updates
 #include "wallet/keystore.h"  // Week 1 Day 5: WalletKeyStore interface
 #include "wallet/key_identity.h"  // Week 1 Day 5: KeyID type
+#include "wallet/signing_key.h"
+#include "wallet/pending_payment.h"
 #include "wallet/key_origin.h"  // Week 1 Day 5: KeyOriginInfo
 
 struct sqlite3; // forward decl
+struct sqlite3_mutex;
 
 // Forward declarations
 class HDWallet;
@@ -38,12 +44,14 @@ namespace dinero {
 // must agree with the actual declaration.
 struct Block;
 struct Transaction;
+struct UnsignedTransaction;
 class WalletManager;
-class Mempool;
 class ILogger;  // Dependency injection for logging
 class UTXOIndex;  // UTXO indexing for address registration
-class ChainDB;  // Chain database for UTXO discovery during rescan
-class BlockStorage;
+class uint256;
+class SelectedWalletHistory;
+class WalletTransactionOwner;
+namespace wallet { class OrchardAccountDelivery; class IWalletChainView; class IWalletMempoolView; }
 
 namespace lightning {
     class LightningService;  // Forward declaration for Lightning integration
@@ -99,10 +107,36 @@ public:
     std::string getMostRecentlyOpenedWallet() const;
     bool exists(const std::string& name) const;
 
+    // A move-only identity generated here, never reconstructed from recovery input.
+    class GeneratedBip39Identity {
+    public:
+        GeneratedBip39Identity(GeneratedBip39Identity&&) noexcept = default;
+        GeneratedBip39Identity(const GeneratedBip39Identity&) = delete;
+        GeneratedBip39Identity& operator=(const GeneratedBip39Identity&) = delete;
+        ~GeneratedBip39Identity();
+        const std::string& Mnemonic() const { return mnemonic_; }
+        const std::vector<uint8_t>& Seed() const { return seed_; }
+    private:
+        friend class WalletManager;
+        GeneratedBip39Identity() = default;
+        std::string mnemonic_;
+        std::vector<uint8_t> seed_;
+    };
+    static GeneratedBip39Identity GenerateBip39Identity(int word_count,
+                                                       const std::string& passphrase);
+    // fresh_birth_height, when given, is sealed under a seed-derived key as
+    // proof that this freshly generated identity has no history below it.
+    void createFromGeneratedBip39(const std::string& name, GeneratedBip39Identity&& identity,
+                                 const std::string& passphrase,
+                                 std::optional<uint32_t> fresh_birth_height = std::nullopt);
     void create(const std::string& name);
+    // Creates a new database with the supplied recovery seed as its first
+    // identity. Explicit checksum bypass never stores authoritative mnemonic
+    // material; existing wallets are always rejected by the creation owner.
     void createFromBip39(const std::string& name,
                          const std::string& mnemonic,
-                         const std::string& bip39_passphrase);
+                         const std::string& bip39_passphrase,
+                         bool skip_checksum = false);
     void open(const std::string& name);
     void unload();
     void rename(const std::string& oldName, const std::string& newName);
@@ -110,7 +144,7 @@ public:
 
     std::string current() const { return current_; }
     bool hasActiveWallet() const { return !current_.empty(); }
-    bool isLocked() const { return wallet_locked_; }
+    bool isLocked() const { std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_); return wallet_locked_; }
     std::string getCurrentWalletName() const { return current_; }
 
     // Labels and Address Book
@@ -130,14 +164,106 @@ public:
     // Address generation (Taproot-only; non-taproot requests are ignored/rejected by callers).
     std::string getNewAddress(const std::string& label = "", const std::string& address_type = "taproot");
     std::string getNewChangeAddress(const std::string& label = "", const std::string& address_type = "taproot");
+    // #939 phase 2: hand out the next unissued Taproot receive script of a
+    // native v3 wallet's sealed pool. Writes only the unguarded pool table
+    // (issued flag and label), never the guarded script domain, so both v3
+    // receipts stay valid. Needs no seed. On refusal `address` is empty and
+    // error/error_code/retryable describe it.
+    struct NativePoolIssue {
+        std::string address, error, error_code;
+        bool retryable = false;
+    };
+    NativePoolIssue issueNativePoolAddress(const std::string& label);
+    // v8.2.4 (#939): the next pooled P2MR receive address of a native v3
+    // wallet (m/88'/1448'/0'/0/idx, leaf 0). Same issuability rule as the
+    // Taproot pool; writes only the unguarded pool table (and the label in
+    // the separate P2MR key store), so the sealed receipts stay valid.
+    NativePoolIssue issueNativeP2MRPoolAddress(const std::string& label);
+    // Pool scripts listaddresses must not present as "yours to receive on":
+    // unissued receive and change scripts that have no coin history.
+    std::set<std::string> nativePoolHiddenAddresses() const;
 
     // HD Wallet integration (inject HDWallet pointer for proper address derivation)
     void setHDWallet(HDWallet* hd_wallet) { hd_wallet_ = hd_wallet; }
     HDWallet* getHDWallet() const { return hd_wallet_; }
 
     // UTXO Index integration (inject UTXOIndex pointer for address registration)
-    void setUTXOIndex(dinero::UTXOIndex* utxo_index) { utxo_index_ = utxo_index; }
+    void setUTXOIndex(dinero::UTXOIndex* utxo_index);
     dinero::UTXOIndex* getUTXOIndex() const { return utxo_index_; }
+    // Chainstate owns the metadata-only v3 index. Once selected for this
+    // process, legacy block/UTXO scanners must not write wallet rows even if
+    // a caller bypasses the RPC readiness check.
+    void DisableLegacyRescansForFullArchiveV3();
+    bool LegacyRescansDisabledForFullArchiveV3() const;
+    // A full-archive v2 source (no stateless, compact, assumeutxo, snapshot
+    // or imported base) with Orchard configured. Its never-enrolled or
+    // pending legacy transparent wallet is never migrated automatically; the
+    // supported path is the offline `dinerod --upgrade-wallet-index-v3`.
+    // Set once when chainstate binds the v2 index; one-way per manager.
+    void MarkFullArchiveV2LegacySource();
+    // Recorded by chainstate when it refuses this database session's legacy
+    // (or never-enrolled) transparent recovery because the node is not a
+    // full-archive source (snapshot, AssumeUTXO, compact, stateless or
+    // imported pre-base). Recovery itself is unchanged. Returns true only the
+    // first time for a session, so callers can log once. Cleared implicitly
+    // when another database session (wallet switch or reopen) is active.
+    bool NoteLegacyRecoveryRequiresFullArchive(uint64_t session);
+    [[nodiscard]] bool LegacyRecoveryRequiresFullArchive(uint64_t session) const;
+// A full-archive v3 node has not yet enrolled this wallet, and enrollment
+    // needs the wallet's seed: the wallet is locked. Only the user can clear it.
+    // #939: a wallet with an Orchard owner that the native v3 route cannot
+    // serve (DatabaseLease::NativeV3Enrollable). Say so instead of "catching up".
+    // v8.2.4 (#939): set by wallet.restore on a v3 node; the runtime worker
+    // continues Orchard account-0 recovery for that wallet until it completes.
+    static constexpr const char* kOrchardAccount0RestorePendingSetting = "orchard_account0_restore_pending_v1";
+    // v8.2.5: swaps bind to a wallet with an Orchard owner (a delivery
+    // identity with binding authority); a legacy-class wallet has none.
+    static constexpr const char* kSwapLegacyWalletUnsupported =
+        "Swaps need a wallet created by Dinero 8.2 or later. Create a new wallet in this app, "
+        "move your funds to it, and swap from the new wallet.";
+    // Last reason an automatic account-0 recovery pass did not complete
+    // (empty while progressing normally); reported by wallet.getwalletinfo.
+    static constexpr const char* kOrchardAccount0RestoreStatusSetting = "orchard_account0_restore_status_v1";
+    static constexpr const char* kNativeWalletUnsupportedOnV3 =
+        "This wallet was created or restored by Dinero 8.2 and this node's wallet index (v3) "
+        "cannot track it yet. Your funds are safe on-chain: use its seed phrase in the phone app "
+        "or on another node until the next update.";
+    // #939 phase 1: a native wallet on v3 receives on its pre-derived pool;
+    // issuing a new script after enrollment would invalidate its receipts.
+    static constexpr const char* kNativeWalletAddressUnavailableOnV3 =
+        "New addresses for this wallet are not available on this node yet (wallet index v3). "
+        "Use one of the wallet's existing receive addresses.";
+    static constexpr const char* kNativeWalletSendUnavailableOnV3 =
+        "Sending from this wallet is not available on this node yet (wallet index v3). "
+        "Your funds are safe; use the seed phrase in the phone app or on another node to send.";
+    static constexpr const char* kNativeWalletShieldedUnavailableOnV3 =
+        "Shielded (Orchard) wallet state is not available on this node yet (wallet index v3).";
+    // #939 phase 2: every sealed receive script has been handed out. The
+    // runtime worker is extending the pool (derive, replay, reseal).
+    static constexpr const char* kNativeWalletAddressPoolExtending =
+        "All of this wallet's prepared receive addresses are in use; the node is preparing more. "
+        "Try again shortly, or reuse one of the wallet's existing receive addresses.";
+    // ...and the extension needs the seed, so it waits for an unlock.
+    static constexpr const char* kNativeWalletAddressPoolUnlockRequired =
+        "All of this wallet's prepared receive addresses are in use. Unlock the wallet so this "
+        "node can prepare more, or reuse one of the wallet's existing receive addresses.";
+    // P2MR keys live in a separate store that a v3 enrollment cannot seal
+    // atomically with the wallet's receipts; Taproot comes from the pool.
+    static constexpr const char* kNativeWalletP2MRUnavailableOnV3 =
+        "New post-quantum (P2MR) addresses for this wallet are not available on this node yet "
+        "(wallet index v3). Request a Taproot address instead.";
+    static constexpr const char* kWalletUnlockRequiredForV3Enrollment =
+        "Wallet is locked: unlock it once so this node can finish setting it up. "
+        "Addresses and balance appear when setup completes.";
+        static constexpr const char* kLegacyWalletRequiresFullArchive =
+        "This wallet's history predates this node's snapshot base, so it cannot be "
+        "recovered on this node. Recover it on a full-archive node (full sync from "
+        "genesis without a snapshot) by copying this wallet's file there, not by "
+        "restoring its seed phrase; balances shown here may be stale.";
+    static constexpr const char* kLegacyWalletV3UpgradeRequired =
+        "Wallet index upgrade required: stop dinerod and run "
+        "`dinerod --upgrade-wallet-index-v3 --datadir=<dir>`, then restart. "
+        "Balances stay unavailable until the upgrade completes.";
 
     // Descriptor Store integration (inject DescriptorStore pointer for descriptor-based address generation)
     void setDescriptorStore(din::DescriptorStore* descriptor_store) { descriptor_store_ = descriptor_store; }
@@ -209,6 +335,10 @@ public:
                              const std::string& derivation_path);
 
     /**
+     * Atomically persist an imported Taproot key, address, mapping and watched script.
+     * Refuses incompatible ownership and caller-owned transactions. Publishes to
+     * the live index after durable commit. This does not certify chain recovery.
+     *
      * Store Taproot internal private key for signing
      *
      * Stores the internal private key (NOT tweaked) which is used for signing.
@@ -221,13 +351,273 @@ public:
      * @param output_pubkey 32-byte x-only output pubkey (tweaked)
      * @param label Human-readable label
      */
-    void storeTaprootKey(const std::string& address,
+    [[nodiscard]] bool storeTaprootKey(const std::string& address,
                          const std::array<uint8_t, 32>& internal_privkey,
                          const std::array<uint8_t, 32>& internal_pubkey,
                          const std::array<uint8_t, 32>& output_pubkey,
-                         const std::string& label);
+                         const std::string& label, uint64_t expected_session = 0,
+                         bool require_empty_legacy_imports = false);
 
-    // Database access for RPC handlers
+    // Pins the selected database against open/close/create and holds SQLite's
+    // recursive connection mutex across a complete wallet job. Existing raw
+    // SQLite callers cannot interleave statements with this lease. It does not
+    // make separate wallet databases atomic or acknowledge chain delivery.
+    class DatabaseLease;
+    // A recovery key copy is wiped on destruction. It must not be published or
+    // retained beyond the owning database lease by a recovery consumer.
+    class RecoverySeed {
+    public:
+        ~RecoverySeed() noexcept;
+        RecoverySeed(const RecoverySeed&) = delete;
+        RecoverySeed& operator=(const RecoverySeed&) = delete;
+        [[nodiscard]] std::span<const uint8_t> Bytes() const noexcept { return bytes_; }
+    private:
+        friend class DatabaseLease;
+        explicit RecoverySeed(WalletManager&, std::span<const uint8_t>);
+        WalletManager& owner_;
+        const std::thread::id thread_;
+        std::array<uint8_t, 64> bytes_{};
+    };
+    enum class LegacyTransparentState { Absent, Pending, Complete };
+    // #939: the durable class of a NATIVE wallet (Orchard owner) enrolled on a
+    // full-archive v3 index. A separate column from the legacy class marker,
+    // which a native wallet never writes (RequireOrchardWalletReady).
+    enum class NativeV3State { Absent, Pending, Complete };
+    // Pools pre-derived at native enrollment: Taproot external (receive) and
+    // internal (change) 0..N-1, both sealed by the enrollment coverage.
+    static constexpr int kNativeV3ReceivePool = 20;
+    // #939 phase 2: with fewer unissued receive (or unused change) scripts
+    // than this, the runtime worker extends that chain by kNativeV3ReceivePool.
+    static constexpr int kNativeV3PoolLowWater = 5;
+    class DatabaseLease {
+    public:
+        ~DatabaseLease() noexcept;
+        DatabaseLease(const DatabaseLease&) = delete;
+        DatabaseLease& operator=(const DatabaseLease&) = delete;
+        [[nodiscard]] sqlite3* Database() const noexcept { return db_; }
+        [[nodiscard]] const std::string& WalletName() const noexcept { return name_; }
+        // Process-local identity only, never a durable delivery checkpoint.
+        [[nodiscard]] uint64_t Session() const noexcept { return session_; }
+        // Process-wide count of shield history rows checked by
+        // ValidateShieldHistoryInTransaction (tests).
+        static uint64_t ShieldHistoryValidations() noexcept;
+        // Per-manager identity, even when another instance reopens the same
+        // wallet backup with the same session counter. Holds only an opaque
+        // token, not WalletManager or SQLite lifetime. Service ownership is
+        // still required, together with authenticated persistent identity.
+        [[nodiscard]] std::shared_ptr<const void> InstanceToken() const noexcept {
+            return owner_.instance_token_;
+        }
+        // Creates/reads a persistent database identity under this lease. Its
+        // checked transaction commits before any separate-store delivery.
+        // Does not certify key ownership, source history or recovery readiness.
+        [[nodiscard]] std::string EnsureDeliveryIdentity();
+        // A legacy transparent wallet has no Orchard account catalog. The
+        // migration marker is strict: an absent column is the old schema,
+        // while NULL or an unknown value in a present column is corruption.
+        [[nodiscard]] auto LegacyTransparentState() const -> WalletManager::LegacyTransparentState;
+        // Return the durable scan height only for a wallet with no delivery
+        // identity and no Orchard catalog/owner. Read-only; a malformed old
+        // schema is an error rather than proof of a safe empty balance.
+        [[nodiscard]] std::optional<uint32_t> UnenrolledLegacyTransparentScanHeight() const;
+        // True when the wallet carries an Orchard owner, catalog or Orchard
+        // tables: the exact condition that excludes it from v3 legacy
+        // enrollment (BeginLegacyTransparentMigrationV3).
+        [[nodiscard]] bool HasOrchardOwnerState() const;
+        // Birth height sealed at creation of a freshly GENERATED identity
+        // (never a restore/import), authenticated with a key derived from the
+        // unlocked seed and bound to this wallet's delivery identity. nullopt
+        // when no record exists; throws when locked, mismatched or malformed.
+        [[nodiscard]] std::optional<uint32_t> SealedFreshBirthHeight(uint64_t expected_session) const;
+        // The ordinary-history shortcut also requires every watched or
+        // spendable transparent script to derive from that same seed. A later
+        // key, descriptor, watch-only or P2MR import preserves the birth
+        // record but must replay history preceding wallet creation.
+        [[nodiscard]] std::optional<uint32_t> SealedFreshOrdinaryBirthHeight(uint64_t expected_session) const;
+        // Enroll a never-enrolled legacy wallet atomically. The identity and
+        // pending marker become visible together, or neither does.
+        [[nodiscard]] std::string BeginLegacyTransparentMigration();
+        // Explicit full-archive v3 enrollment. Authenticates this named
+        // wallet's unlocked seed and complete address/import inventory under
+        // one durable transaction. An existing nonzero delivery ID is kept.
+        [[nodiscard]] std::string BeginLegacyTransparentMigrationV3(
+            const dinero::UTXOIndex& metadata_index, uint64_t expected_session);
+        // #939 native class column. An absent column is Absent; NULL or an
+        // unknown value in a present column is corruption.
+        [[nodiscard]] WalletManager::NativeV3State NativeV3TransparentState() const;
+        // Enrollment state of whichever typed transparent v3 delivery class
+        // this wallet belongs to (legacy marker, else native column). Throws
+        // if both classes are marked. Use it wherever the question is "does
+        // typed v3 delivery own this wallet", not "is this a legacy wallet".
+        [[nodiscard]] WalletManager::LegacyTransparentState TypedTransparentState() const;
+        // Static eligibility for the native v3 route: no legacy class marker,
+        // an Orchard owner, an Orchard account catalog (the route rechecks its
+        // ownership inventory) and an existing nonzero delivery identity (the
+        // sealed birth and catalog are bound to it). Read-only.
+        [[nodiscard]] bool NativeV3Enrollable() const;
+        // Explicit full-archive v3 enrollment of a NATIVE wallet (Orchard
+        // owner). One durable transaction authenticates the unlocked seed and
+        // inventory, pre-derives the Taproot receive pool as ordinary issued
+        // rows, keeps the existing delivery ID and marks native Pending. It
+        // never writes the legacy class column.
+        [[nodiscard]] std::string BeginNativeTransparentMigrationV3(
+            const dinero::UTXOIndex& metadata_index, uint64_t expected_session);
+        // #939 phase 2. Read-only: a native-complete wallet whose pool has
+        // fewer than kNativeV3PoolLowWater unissued receive or unused change
+        // scripts (or no pool table yet) needs an extension.
+        [[nodiscard]] bool NativeV3PoolNeedsExtension() const;
+        // v8.2.4 (#939): pool indices (m/88'/1448'/0'/0/idx) that an open
+        // native P2MR target still owes, ascending. A Pending wallet's
+        // coverage must not run until this is empty. Read-only.
+        [[nodiscard]] std::vector<int64_t> NativeP2MRTargetMissing() const;
+        // The first pooled change-chain address of a native v3 wallet with no
+        // coin history whose key this seed pin resolves. Enrollment receipts
+        // sealed it, so paying change there derives nothing and keeps both
+        // receipts valid. Empty if the pool has none. Read-only.
+        [[nodiscard]] std::string NativeV3PooledChangeAddress(const RecoverySeed& owner);
+        // #939 phase 2 extension, driven by the runtime worker. One durable
+        // transaction (unlocked seed): requires native Complete with a sealed
+        // ordinary receipt, derives the next kNativeV3ReceivePool scripts of
+        // each low chain as ordinary issued rows, records them as the newest
+        // pool generation and returns the wallet to native Pending, so reads
+        // fail closed until a coverage replay over the grown domain reseals
+        // both receipts. Pending payments are not touched. Returns false
+        // (writing nothing) if no chain is low.
+        [[nodiscard]] bool BeginNativePoolExtensionV3(
+            const dinero::UTXOIndex& metadata_index, uint64_t expected_session);
+        // Financial reads/sends refuse pending migration, and refuse the
+        // brief complete-before-height-publication window.
+        void RequireLegacyTransparentFinancialReady() const;
+        // Non-mutating: this wallet is a never-enrolled (absent) or pending
+        // legacy transparent wallet on a full-archive v2 source.
+        [[nodiscard]] bool LegacyV3UpgradeRequired() const;
+        // An identity alone never makes this transparent-only wallet an
+        // Orchard account or a source of Orchard binding authority.
+        void RequireOrchardWalletReady() const;
+        // Read an existing nonzero identity in one checked SQLite snapshot.
+        // Never enroll/create an identity, change schema, or finish a caller's
+        // transaction. This identifies a database; it does not authenticate keys.
+        [[nodiscard]] std::array<uint8_t, 32> ReadDeliveryIdentity() const;
+        // Opaque request-intent binding to this manager instance, existing
+        // database identity, selected name and session. No key/SQL writes.
+        // Not an RPC authorization credential or a recovery certificate.
+        [[nodiscard]] std::array<uint8_t, 32> RpcBinding();
+        // Checks the intended session and unlock timeout under this lease.
+        // Refuses locked/missing keys; never reloads or unlocks the wallet.
+        // Keep this lease until effects encrypted with the returned key commit.
+        [[nodiscard]] std::unique_ptr<RecoverySeed> CopyRecoverySeed(uint64_t expected_session);
+        // Resolve only under this exact lease and its already-authorized seed pin.
+        [[nodiscard]] std::optional<SigningKey> ResolveSigningKey(
+            const std::string& script_pubkey, const RecoverySeed& owner);
+        // Exact key lookup in this lease's already-active transaction and seed
+        // pin. Reads only; never begins/commits/rolls back the caller transaction.
+        [[nodiscard]] std::optional<SigningKey> ResolveSigningKeyInTransaction(
+            const std::string& script_pubkey, const RecoverySeed& owner);
+        // Called only after exact-input signing under this lease and seed pin.
+        // Commits body, real payment intent, history and reservations together;
+        // no admission or chain callback is allowed while this owner is held.
+        void StagePayment(const RecoverySeed&, const UnsignedTransaction&,
+                          const Transaction&, const PendingPaymentIntent&);
+        // Authenticate the full retained owner and exact request payload in a
+        // checked transaction. No signing, coin selection, writes or submission.
+        // Missing returns nullopt; malformed/unavailable/conflicting data throws.
+        // Authenticate present payments using this lease/seed and an already
+        // active caller transaction. Never begins, commits, rolls back or writes.
+        // The caller retains the lease/seed through its own checked completion.
+        [[nodiscard]] std::vector<PendingPayment> ReadPendingPaymentsInTransaction(
+            const RecoverySeed&);
+        // Read-only current-wallet coin and ordinary-reservation check under
+        // the caller's transaction/seed pin. Does not establish selected-chain
+        // unspentness, maturity or admission; that remains the source owner's job.
+        // Bounded checked candidates only, with real supported signing keys.
+        // Excludes manual locks and authenticated ordinary reservations. The
+        // caller must additionally exclude Orchard reservations and validate
+        // selected-chain unspentness/maturity before committing a reservation.
+        [[nodiscard]] std::vector<PendingPaymentInput> ReadShieldCandidatesInTransaction(
+            const RecoverySeed&);
+        // Candidate DATA only. Still requires a separate current selected
+        // input owner before any reservation; never adds ordinary UTXO rows.
+        [[nodiscard]] std::vector<PendingPaymentInput> ReadSnapshotShieldCandidatesInTransaction(
+            const RecoverySeed&,uint32_t,const uint256&,const std::string&);
+        // OWNER checks only, NOT coin or history authority. Called by the
+        // source-private exact-input writer AFTER current path/body checks.
+        // Rejects ANY existing ordinary/frozen row rather than resurrecting or
+        // rebasing it, plus manual locks, pending owners and missing real keys.
+        void ValidatePostBaseShieldOwnersInTransaction(
+            const RecoverySeed&,std::span<const PendingPaymentInput>);
+        // Validate all present issued/imported signing tuples and PQ records
+        // against the pinned live authority in this SQL snapshot. The only
+        // permitted repair is completion of an authenticated, exact P2MR
+        // issuance intent already committed before the separate key-store
+        // write. Other missing recognition owners still refuse.
+        void ValidateRecoveryInventoryInTransaction(
+            const RecoverySeed&,
+            std::map<std::vector<uint8_t>,std::string>* authenticated_pq_scripts=nullptr);
+        // Durable cross-store P2MR issuance. The first commit records a single
+        // exact derivation path; the separate key store is written next; the
+        // second call authenticates that row, adopts its watch script under
+        // the same wallet transaction and clears the intent. No address may
+        // escape between these calls. An interrupted issuance is completed
+        // only from its authenticated intent and key row.
+        void BeginP2MRIssuance(const RecoverySeed&,const std::string& path,uint32_t leaf);
+        void CompleteP2MRIssuance(const RecoverySeed&,const std::string& path,uint32_t leaf,
+                                  const std::vector<uint8_t>& script);
+        void AuthenticateP2MRInventory(const RecoverySeed&);
+        // Authenticate every present predecessor import in the caller's SQL
+        // snapshot and return exact script -> recorded MAIN address. The map
+        // describes non-HD ownership; it contains no derivation path or secret.
+        // A supplied seed pin must belong to this lease. Otherwise a local pin
+        // is acquired only if an import is present. Missing/invalid keys refuse;
+        // no unlock, schema write, companion row, cache or key is created.
+        [[nodiscard]] std::map<std::vector<uint8_t>,std::string>
+        ReadHistoricalImportScriptsInTransaction(const RecoverySeed* = nullptr);
+        void ValidateUnreservedInputsInTransaction(const RecoverySeed&,
+            std::span<const PendingPaymentInput>);
+        [[nodiscard]] std::optional<PendingPayment> FindPaymentRequest(
+            const RecoverySeed&, const PendingPaymentIntent&);
+    private:
+        friend class WalletManager;
+        friend class WalletTransactionOwner;
+        friend class wallet::OrchardAccountDelivery;
+        void ValidateSnapshotShieldInputsInTransaction(const RecoverySeed&,
+            std::span<const PendingPaymentInput>,uint32_t,const uint256&,const std::string&);
+        // Only authenticated Orchard account Ready/current/archive owners may
+        // derive this summary; no RPC accepts arbitrary history fields.
+        struct ShieldHistory {
+            std::string txid, address;
+            uint64_t debit_una;
+            int64_t created_at;
+        };
+        void ValidateShieldHistoryInTransaction(const RecoverySeed&,const ShieldHistory&);
+        void StageShieldHistoryInTransaction(const RecoverySeed&,const ShieldHistory&,bool already_ready);
+        [[nodiscard]] std::optional<PendingPayment> FindPaymentRequestInTransaction(
+            const RecoverySeed&,const PendingPaymentIntent&);
+        // Only the composite signing owner may append in its FULL transaction.
+        // A private savepoint prevents caught errors from leaking partial writes.
+        void StagePaymentInTransaction(const RecoverySeed&,const UnsignedTransaction&,
+                                       const Transaction&,const PendingPaymentIntent&);
+        void StagePaymentOwned(const RecoverySeed&,const UnsignedTransaction&,
+                               const Transaction&,const PendingPaymentIntent&,bool caller_transaction);
+        explicit DatabaseLease(WalletManager&);
+        WalletManager& owner_;
+        std::unique_lock<std::recursive_mutex> lock_;
+        const std::thread::id thread_;
+        sqlite3* db_ = nullptr;
+        sqlite3_mutex* sqlite_mutex_ = nullptr;
+        std::string name_;
+        uint64_t session_ = 0;
+    };
+    // May return a lease with no selected database. Outermost entry refuses an
+    // already active transaction. Nested same-thread leases share the outer
+    // transaction; the last lease rolls back any transaction left open;
+    // commit must be checked by the caller before publishing memory/readiness.
+    [[nodiscard]] std::unique_ptr<DatabaseLease> AcquireDatabaseLease();
+    // Publish already committed recovery height in memory only. SQL writes
+    // would invalidate the exact ordinary-delivery receipt.
+    void PublishRecoveredBlockchainHeight(uint32_t expected_previous,
+                                          uint32_t recovered, uint64_t session);
+
+    // Legacy borrowed access: this pointer alone does not pin wallet lifetime.
     sqlite3* getCurrentDatabase() const;
     
     // Wallet encryption/decryption
@@ -235,6 +625,11 @@ public:
     void decryptWallet(const std::string& passphrase);
     void changePassphrase(const std::string& oldPassphrase, const std::string& newPassphrase);
     void lockWallet();
+    // A component that keeps decrypted wallet views in memory (the Orchard
+    // catalog memo) registers here; called on lock, on timeout auto-lock and
+    // on every database session change (open, close, switch). Must not throw
+    // and must not take wallet locks.
+    static void SetDecryptedViewsClearedHook(void (*hook)() noexcept) noexcept;
     void unlockWallet(const std::string& passphrase, int timeoutSeconds = 0);
     bool isWalletEncrypted() const;
     bool isWalletLocked() const;
@@ -352,6 +747,23 @@ public:
         int utxo_count = 0;
         int immature_utxo_count = 0;
     };
+    // One checked wallet snapshot. Availability concerns recorded reservations,
+    // not complete key discovery, chain readiness or authorization to spend.
+    enum class ReservationStatus { Untracked, Authenticated, UnlockRequired };
+    struct BalanceSummary {
+        struct RecordedBalance {
+            double confirmed = 0, unconfirmed = 0, immature = 0, total = 0;
+            int utxo_count = 0, immature_utxo_count = 0;
+        } balance;
+        std::string wallet_name;
+        ReservationStatus reservations = ReservationStatus::Untracked;
+        std::optional<double> locked;
+        std::optional<double> available_confirmed;
+        std::optional<double> unavailable_confirmed_and_immature;
+        uint64_t pq_confirmed_una = 0;
+        std::map<std::string, double> available_by_script;
+    };
+    BalanceSummary getBalanceSummary(const std::string& expected_wallet = {}) const;
     Balance getBalance(const void* mempool_ptr = nullptr) const;
     Balance getAddressBalance(const std::string& address, const void* mempool_ptr = nullptr) const;
     Balance getScriptPubKeyBalance(const std::string& script_pubkey, const void* mempool_ptr = nullptr) const;
@@ -366,6 +778,7 @@ public:
         int64_t time;
         std::string label;
         bool is_coinbase;
+        uint32_t height{0};
     };
     std::vector<TransactionInfo> getTransactionHistory(int limit = 100, int offset = 0) const;
     std::vector<TransactionInfo> getAddressHistory(const std::string& address, int limit = 100) const;
@@ -389,6 +802,8 @@ public:
         bool is_spent;
         std::string derivation_path;  // BIP32 path e.g. "m/86'/1448'/0'/0/0"
         bool is_confidential = false; // True if this is a CT (confidential) output
+        // Discovery DATA only. Not a current coin, maturity, spend or history receipt.
+        bool snapshot_candidate = false;
 
         // Convenience getters for spend RPC handlers
         int64_t getAmount() const { return static_cast<int64_t>(amount_una); }
@@ -396,7 +811,7 @@ public:
     };
     std::vector<WalletUTXO> listUnspentUTXOs(int min_confirmations = 1,
                                              int max_confirmations = 9999999,
-                                             const Mempool* mempool = nullptr) const;
+                                             const wallet::IWalletMempoolView* mempool = nullptr) const;
     std::vector<WalletUTXO> getUTXOsForAddress(const std::string& address, int min_confirmations = 1) const;
 
     // Phase 35: UTXO Locking (wallet.lockunspent)
@@ -424,6 +839,10 @@ public:
      * @param vout Output index
      * @return true if locked
      */
+    // Requires unlock when a payment owner is installed. Authenticates the
+    // complete retained set; absence means this legacy wallet has no installed
+    // owner, never that historical pending transactions have been recovered.
+    std::vector<PendingPayment> getPendingPayments() const;
     bool isUTXOLocked(const std::string& txid, uint32_t vout) const;
 
     /**
@@ -471,6 +890,28 @@ public:
         double amount_returned;
     };
     AbandonmentInfo getAbandonmentInfo(const std::string& txid) const;
+
+    // A NATIVE wallet (no legacy transparent state) is served only by runtime
+    // delivery, which has just COMMITTED its tip row and its coins'
+    // confirmations at `height`. Balance and coin readers count
+    // confirmations from the in-memory height, and for such a wallet nothing
+    // else sets it after open: a coin recovered or received since then would
+    // read as unconfirmed until the node is restarted. The delivery
+    // therefore publishes the height it wrote. It writes nothing itself and
+    // may lower the height (a disconnect).
+    //
+    // A wallet with legacy transparent state is NOT touched here: its height
+    // is published by PublishRecoveredBlockchainHeight, which checks the
+    // durable scan watermark and the session first, and its balance readers
+    // refuse until that has happened.
+    void publishNativeDeliveredTipHeight(DatabaseLease& lease, uint32_t height) {
+        if (lease.TypedTransparentState() != LegacyTransparentState::Absent) return;
+        {
+            std::lock_guard<std::mutex> lk(height_mu_);
+            current_blockchain_height_ = height;
+        }
+        height_cv_.notify_all();
+    }
 
     // Blockchain height access for maturity calculations
     void setBlockchainHeight(uint32_t height) {
@@ -575,10 +1016,32 @@ public:
     // ========================================================================
     // Wallet rescan functionality
     // ========================================================================
+    // Legacy archival scan: owned UTXO cleanup/effects, scan progress and tip
+    // commit in one checked FULL transaction; caller transactions are refused.
+    // Address discovery precedes that transaction and preserves issued keys.
+    // Mutable ChainDB reads do NOT certify selected history or a recovery baseline.
+    // Idempotency only: local records of blocks already applied by a checked
+    // snapshot recovery. This does not authorize a chain, coin or send.
+    bool snapshotRecoveryAlreadyApplied(uint32_t height,const std::string& hash);
     bool rescanBlockchain(int start_height = 0,
                           int gap_limit = 20,
-                          dinero::ChainDB* chain_db = nullptr,
-                          dinero::BlockStorage* block_storage = nullptr);
+                          const wallet::IWalletChainView* view = nullptr);
+
+    // Rescan against an owned, independently replayed selected history (built
+    // via SelectedWalletHistory::Builder, which enforces its structure). The
+    // wallet revalidates session and ownership itself; a caller gets nothing
+    // beyond what rescanBlockchain grants.
+    bool RescanFromSelectedHistory(int start_height, int gap_limit,
+                                   const SelectedWalletHistory&, uint64_t expected_session);
+
+    // True while exactly one database lease exists. Meaningful only while the
+    // caller itself holds a lease; otherwise the answer can change under it.
+    bool SoleDatabaseLeaseHeld() const;
+
+    // True when the sealed initial PQ master is present for this seed. Needs
+    // the caller's open wallet SQL transaction (throws outside one). Never
+    // returns key material.
+    bool InitialPqMasterPresentInTransaction(const std::vector<uint8_t>& seed);
 
     // A single UTXO-set coin to match against this wallet's watch_scripts.
     struct UtxoSetEntry {
@@ -590,18 +1053,25 @@ public:
         bool is_coinbase = false;
     };
 
+    // Sole producer is the selected service's checked frozen-base capture.
+    // Separate DATA table; no utxos, progress, tip or account-owner updates.
+    // Validates expected_session against the live lease itself.
+    int DiscoverSnapshotCandidates(std::span<const UtxoSetEntry>,uint32_t base_height,
+        const uint256& base,const std::string& root,uint64_t expected_session);
+
     // Rescan a UTXO set (e.g. an AssumeUTXO snapshot's chainstate) for coins
     // owned by this wallet, complementing the block-replay rescan which cannot
     // see pre-snapshot coins (their block bodies are absent).
     //
-    // `produce` is invoked with a sink callback; call sink(entry) once per coin
-    // in the set. Coins whose scriptPubKey is in watch_scripts are recorded into
-    // the local utxos table (idempotent: INSERT OR IGNORE on the PRIMARY KEY, so
-    // re-running is safe). If snapshot_height exceeds the wallet's current scan
-    // height, the watermark is advanced so a later block-replay rescan starts
-    // above the snapshot instead of clearing/refetching pre-snapshot heights.
-    //
-    // Returns the number of owned UTXOs newly recorded.
+    // The caller supplies a complete, validated immutable source. This function
+    // does not certify snapshot provenance or pre-origin history completeness.
+    // `produce` calls sink once per coin and throws on any incomplete source.
+    // It runs under the wallet database lease and must not acquire chain locks
+    // or wait for another thread that needs the lease. Owned coins, schema and
+    // scan progress commit together with synchronous=FULL. No delivery receipt
+    // is created; existing mutation guards still invalidate tracked progress.
+    // Returns the number of inserted/refreshed owned coins, or -1 on failure.
+    // An existing caller transaction is refused without changing it.
     int rescanUtxoSet(
         const std::function<void(const std::function<void(const UtxoSetEntry&)>&)>& produce,
         uint32_t snapshot_height = 0);
@@ -611,7 +1081,9 @@ public:
     bool addTransaction(const std::string& txid, const std::string& address, double amount,
                        const std::string& category, bool is_coinbase = false,
                        const std::string& label = "", int64_t time = 0, uint32_t height = 0);
-    bool confirmTransaction(const std::string& txid, uint32_t height);
+    // False with an empty error means no matching history. Optional error
+    // distinguishes SQL failure for checked block delivery callers.
+    bool confirmTransaction(const std::string& txid, uint32_t height, std::string* error = nullptr);
 
     // Phase 36: Remove transactions from orphaned blocks during reorg
     bool removeTransactionsAtHeight(uint32_t height);
@@ -751,9 +1223,16 @@ public:
      * ⚠️ OWNERSHIP LOGIC - Uses scriptPubKey (consensus data), NOT address string.
      *
      * @param script_pubkey The hex-encoded scriptPubKey to get the private key for
+     * Imported results are internal scalars. Predecessor imports used the
+     * historical SHA256(x-only public key || 0x00) tweak; callers must not
+     * reinterpret them as modern TapTweak signing authority.
      * @return Private key bytes (32 bytes) or std::nullopt if not found
      */
     std::optional<std::vector<uint8_t>> deriveKeyForScriptPubKey(const std::string& script_pubkey);
+
+    // As-of lookup with explicit tweak policy and exact script binding.
+    // The caller owns the returned secret; this does not pin a later job.
+    std::optional<SigningKey> resolveSigningKeyForScriptPubKey(const std::string& script_pubkey);
 
     /**
      * Check whether the wallet has signing material for a scriptPubKey.
@@ -823,7 +1302,11 @@ public:
      * @param label Optional label for the address
      * @return The generated address, or empty string on failure
      */
-    std::string importPrivateKey(const std::vector<uint8_t>& privkey, const std::string& label = "");
+    // Forward imports use the current Taproot derivation. Existing legacy
+    // import inventories require separate reconciliation and refuse this route.
+    std::string importPrivateKey(const std::vector<uint8_t>& privkey, const std::string& label = "",
+                                uint64_t expected_session = 0,
+                                const std::string& expected_address = "");
 
     /**
      * Check if a WIF string is valid and decode info without importing.
@@ -838,6 +1321,9 @@ public:
     /**
      * Store master seed in database with encryption.
      * Required for wallet.restore to persist the seed.
+     * Owns a FULL transaction for the seed, required metadata and existing
+     * replacement writes; refuses caller transactions. Publishes the live
+     * seed only after commit. This does not certify initialization/recovery.
      * Uses PBKDF2 + AES-256-GCM encryption with user passphrase.
      *
      * @param seed The 512-bit master seed to store
@@ -880,10 +1366,26 @@ public:
                                 std::string* error_out = nullptr);
 
 private:
+    // Same recorded-reservation calculation as getBalanceSummary, but only
+    // under the caller's actual lease/SQL owner and explicit captured height.
+    BalanceSummary ReadBalanceSummaryInTransaction(DatabaseLease&,int64_t,
+        const std::set<std::string>& additional_reservations,const RecoverySeed* existing_seed = nullptr) const;
+    std::vector<PendingPayment> ReadPendingPaymentsOwned(std::span<const uint8_t> seed) const;
+    std::optional<std::vector<uint8_t>> deriveKeyForScriptPubKeyOwned(
+        const std::string& script_pubkey, SigningKeyPolicy* policy, bool pinned_signing = false, bool owned_transaction = false);
+    void rewriteEncryptionPolicy(const std::string& old_passphrase,
+        const std::string& new_passphrase, bool encrypted);
+
+    enum class InitialSeedKind { Generated, Recovered };
+    bool storeMasterSeedOwned(const std::vector<uint8_t>& seed, const std::string& passphrase,
+                              bool reset_address_state, const std::string* initial_owner,
+                              std::optional<InitialSeedKind> catalog_kind = std::nullopt);
+    std::optional<std::array<uint8_t, 32>> loadInitialPqMaster(const std::vector<uint8_t>& seed) const;
     void createWithInitialSeed(const std::string& name,
                                const std::vector<uint8_t>& initial_master_seed,
                                const std::string* authoritative_mnemonic,
-                               const std::string& bip39_passphrase);
+                               const std::string& bip39_passphrase, InitialSeedKind kind,
+                               std::optional<uint32_t> fresh_birth_height = std::nullopt);
 
 #ifdef FFI_WALLET_ONLY
     std::string dataDir_;
@@ -891,6 +1393,20 @@ private:
     std::filesystem::path dataDir_;
 #endif
     std::string current_;
+    friend struct WalletObservationTestAccess;
+    friend struct WalletDetachedReadTestAccess;
+    friend struct WalletSeedReadTestAccess;
+    friend struct WalletSeedWriteTestAccess;
+    friend struct WalletInitialOwnerTestAccess;
+    friend struct WalletOrchardCatalogTestAccess;
+    friend struct WalletUnlockOwnerTestAccess;
+    bool RescanBlockchainImpl(int start_height, int gap_limit,
+                              const wallet::IWalletChainView*,
+                              const SelectedWalletHistory*, uint64_t expected_session);
+    std::vector<WalletUTXO> ReadSnapshotCandidatesOwned() const;
+    friend class RuntimeOrdinaryDelivery;
+    friend class RuntimeWalletRecovery;
+    friend class wallet::OrchardAccountDelivery;
     int current_wallet_id_ = -1;
 
     // ═══════════════════════════════════════════════════════════════
@@ -898,6 +1414,16 @@ private:
     // ═══════════════════════════════════════════════════════════════
     sqlite3* db_ = nullptr;               // Current wallet's database (wallet_<name>.db)
     sqlite3* registry_db_ = nullptr;      // Wallet registry database (wallet_registry.db)
+    mutable std::recursive_mutex database_lifecycle_mutex_;
+    bool full_archive_v3_legacy_rescans_disabled_ = false; // same lock; one-way per manager
+    bool full_archive_v2_legacy_source_ = false; // same lock; one-way per manager
+    std::optional<uint64_t> legacy_full_archive_refused_session_; // same lock
+    size_t database_leases_ = 0; // protected by database_lifecycle_mutex_
+    size_t recovery_seeds_ = 0; // same lock; recovery seed must die before last lease
+    const std::shared_ptr<const uint8_t> instance_token_ = std::make_shared<const uint8_t>(0);
+    std::optional<std::array<uint8_t,32>> rpc_instance_id_; // lifecycle mutex; process-local random identity
+    uint64_t database_session_ = 1; // same lock; invalidates queued jobs on replacement
+    void AdvanceDatabaseSession() noexcept;
     
     // Encryption state
     bool wallet_encrypted_ = false;

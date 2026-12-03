@@ -13,7 +13,7 @@
 #   Builds the HEADLESS macOS operator stack (dinerod + dinero-cli) NATIVELY
 #   on both architectures:
 #     • macos-26-intel → Intel x86_64 (fills the Intel-Mac lineup gap)
-#     • macos-14       → Apple Silicon arm64
+#     • macos-15       → Apple Silicon arm64
 #   Because each slice is built on its own native runner, every vendored dep
 #   (OpenSSL, the Rust bulletproofs FFI, RocksDB, depends/ miniupnpc+libnatpmp)
 #   compiles for the right arch automatically — no cross-compile juggling, and
@@ -68,7 +68,7 @@ jobs:
           - arch: x86_64
             runner: macos-26-intel # standard Intel image; macos-13 retired 2025-12-04
           - arch: arm64
-            runner: macos-14   # Apple Silicon
+            runner: macos-15   # Apple Silicon; macos-14 retired 2026-11-02
 
     steps:
       - name: Checkout
@@ -85,9 +85,21 @@ jobs:
         run: ./scripts/check_release_lineage.sh HEAD
 
       # Native Rust toolchain for the runner's arch (bulletproofs-ffi is Rust).
-      # No --target needed: macos-13 builds x86_64, macos-14 builds arm64.
+      # No --target needed: the Intel runner builds x86_64, macos-15 builds arm64.
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+
+      - name: Install the source-pinned Orchard compiler
+        shell: bash
+        run: |
+          python3 - <<'PY_ORCHARD_TOOLCHAIN'
+          import pathlib, re, subprocess
+          text = pathlib.Path('rust/orchard_backend/rust-toolchain.toml').read_text()
+          pins = re.findall(r'^channel = "([0-9]+\.[0-9]+\.[0-9]+)"$', text, re.MULTILINE)
+          if len(pins) != 1:
+              raise SystemExit('Missing exact Orchard compiler pin')
+          subprocess.run(['rustup', 'toolchain', 'install', pins[0], '--profile', 'minimal'], check=True)
+          PY_ORCHARD_TOOLCHAIN
 
       - name: Install build tools
         run: brew install ninja ccache   # cmake is preinstalled on the image
@@ -123,12 +135,22 @@ jobs:
           else
             V="8.0.0-dev"
           fi
-          echo "version=$V" >> "$GITHUB_OUTPUT"
           if [ "${{ github.ref_type }}" = "tag" ]; then
             TAG="${GITHUB_REF_NAME}"
           else
             TAG="${{ inputs.release_tag }}"
           fi
+          if [ -n "$TAG" ]; then
+            [[ "$TAG" =~ ^v(8\.[0-9]+\.[0-9]+)(-r[1-9][0-9]*)?$ ]] || {
+              echo "::error::Release tag must be v8.x.y or v8.x.y-rN (N > 0)"; exit 1;
+            }
+            V="${BASH_REMATCH[1]}"
+            SOURCE_VERSION=$(sed -nE 's/^project\(dinero VERSION ([0-9]+\.[0-9]+\.[0-9]+) LANGUAGES.*$/\1/p' CMakeLists.txt)
+            test "$V" = "$SOURCE_VERSION" || {
+              echo "::error::Release tag product version differs from CMake source version"; exit 1;
+            }
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "Building macOS ${{ matrix.arch }} for version: $V"
 
@@ -148,11 +170,14 @@ jobs:
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DDINERO_USE_VENDORED_DEPS=ON \
+            -DDINERO_BUILD_ORCHARD_BACKEND=ON \
+            -DDINERO_SWAP_LIGHT_BTC=ON \
             -DDINERO_BUILD_QT=OFF \
             -DENABLE_GPU_MINING=OFF \
             -DENABLE_GRPC=OFF \
             -DDINERO_ENABLE_PORTMAPPING=ON \
             -DDINERO_ENABLE_QUIC=ON \
+            -DDINERO_REQUIRE_REACHABILITY_STACK=ON \
             -DDINERO_RELEASE_TAG=${{ steps.ver.outputs.version }} \
             -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
@@ -161,8 +186,8 @@ jobs:
       - name: Verify generated C++20 compile commands
         run: cmake --build build --target check_first_party_compile_commands_cxx20
 
-      - name: Build daemon + CLI
-        run: cmake --build build --target dinerod dinero-cli -j$(sysctl -n hw.ncpu)
+      - name: Build daemon, CLI and swap tower
+        run: cmake --build build --target dinerod dinero-cli dinero-swap-tower -j$(sysctl -n hw.ncpu)
 
       # Fail loudly if the binary is the wrong arch, too-new min-OS, or doesn't run.
       - name: Verify + smoke-test
@@ -176,6 +201,14 @@ jobs:
           "$BIN" --version
           "$BIN" --help | grep -qi portmap && echo "✓ port-mapping present"
 
+      # "--help mentions portmap" says nothing about what was compiled in; ask
+      # the binary itself for UPnP, NAT-PMP, QUIC and the QUIC TLS bridge.
+      - name: Assert reachability stack
+        run: |
+          BIN=$(find build -maxdepth 3 -type f -name dinerod -perm +111 | head -1)
+          CLI=$(find build -maxdepth 3 -type f -name dinero-cli -perm +111 | head -1)
+          python3 scripts/ci/check_reachability_stack.py --dinerod "$BIN" --cli "$CLI"
+
       - name: Package operator tarball
         id: pkg
         run: |
@@ -186,17 +219,29 @@ jobs:
           mkdir -p "$ROOT/bin"
           cp "$(find build -maxdepth 3 -type f -name dinerod -perm +111 | head -1)"    "$ROOT/bin/dinerod"
           cp "$(find build -maxdepth 3 -type f -name dinero-cli -perm +111 | head -1)" "$ROOT/bin/dinero-cli"
+          # Copy only the tower: the swap-tower install component also lists
+          # dinero-swap-tower-intake, which this job does not build (v8.2.5 tag run 45132255664).
+          cp "$(find build -maxdepth 3 -type f -name dinero-swap-tower -perm +111 | head -1)" "$ROOT/bin/dinero-swap-tower"
+          python3 scripts/verify-swap-tower-binary.py "$ROOT/bin/dinero-swap-tower"
+          python3 scripts/verify-orchard-package.py --daemon "$ROOT/bin/dinerod"
+          TOWER_ARCH=$(lipo -archs "$ROOT/bin/dinero-swap-tower")
+          test "$TOWER_ARCH" = "$A"
           cp LICENSE "$ROOT/LICENSE" 2>/dev/null || true
           cat > "$ROOT/README.txt" <<EOF
           Dinero macOS operator archive ${V} (${A})
-          Headless daemon + RPC CLI for macOS ${A} node operators (min-OS 13.0).
+          Headless daemon, RPC CLI and swap watchtower for macOS ${A} node operators (min-OS 13.0).
             ./bin/dinerod
             ./bin/dinero-cli
+            ./bin/dinero-swap-tower (requires explicit swap configuration)
           EOF
           ( cd "$ROOT" && shasum -a 256 bin/* > SHA256SUMS )
           TARBALL="dinero-operator-v${V}-macOS-${A}${SUFFIX}.tar.gz"
           CHECKSUM="SHA256SUMS-macos-${A}${SUFFIX}-${V}"
           tar -czf "$TARBALL" "$ROOT"
+          mkdir -p tower-tar-check
+          tar -xzf "$TARBALL" -C tower-tar-check
+          python3 scripts/verify-swap-tower-binary.py "tower-tar-check/$ROOT/bin/dinero-swap-tower"
+          python3 scripts/verify-orchard-package.py --daemon "tower-tar-check/$ROOT/bin/dinerod"
           shasum -a 256 "$TARBALL" | tee "$CHECKSUM"
           echo "tarball=$TARBALL" >> "$GITHUB_OUTPUT"
           echo "checksum=$CHECKSUM" >> "$GITHUB_OUTPUT"

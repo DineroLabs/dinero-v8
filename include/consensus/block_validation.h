@@ -7,8 +7,10 @@
 #include <vector>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include "consensus/block_undo.h"
 #include "consensus/block_reward.h"
+#include "consensus/contextual_locks.h"
 #include "consensus/utreexo_accumulator.h"  // v0.14.0.4: Utreexo enforcement
 #include "consensus/ibd_mode.h"              // Phase 5: Stateless IBD support
 #include "consensus/validation_mode.h"       // Phase 8: Stateless validation mode
@@ -18,6 +20,17 @@
 
 namespace dinero {
 namespace consensus {
+
+// Read-only contextual preflight for a proof-authenticated stateless block.
+// The caller must first authenticate spent_outputs against the parent forest;
+// this routine does not verify accumulator membership or mutate chain state.
+// It shares ValidateSpend, CheckContextualLocks, block resource and sigops
+// predicates with ordinary connection, so a CSN replay cannot treat a valid
+// accumulator transition as authorization to spend someone else's output.
+bool CheckStatelessBlockContextReadOnly(
+    const Block& block, uint32_t height,
+    const std::vector<SpentOutputData>* spent_outputs,
+    const LockMtpLookup& branch_mtp, std::string& error);
 
 // Forward declaration for CPU budget monitoring (Phase E.3)
 class CPUBudgetMonitor;
@@ -48,7 +61,10 @@ public:
     // - Snapshot-first validation (failed block = restore snapshot)
     // ═══════════════════════════════════════════════════════════════════════════
 
-    explicit BlockValidator(IConsensusUTXOSet* utxo_set);
+    // An isolated replay supplies ancestry owned for this validator's lifetime.
+    // Returning no value is a refusal, never a fallback to the global index.
+    using BranchMtpLookup = std::function<std::optional<uint64_t>(const uint256&, uint32_t)>;
+    explicit BlockValidator(IConsensusUTXOSet* utxo_set, BranchMtpLookup branch_mtp = {});
     ~BlockValidator() = default;
 
     // Forest access via UTXO set (Phase 2: forest owned by ConsensusUTXOSet)
@@ -355,6 +371,7 @@ private:
 
     IConsensusUTXOSet* consensus_utxo_set_;  // Phase 2: Pure consensus UTXO set (owns forest)
     IBDConfig ibd_config_;  // Phase 5: IBD mode (stateful vs stateless)
+    const BranchMtpLookup branch_mtp_;
     ValidationMode validation_mode_ = ValidationMode::STATEFUL;  // Phase 8: Validation mode (default: stateful)
 
     // Set true the first time the STATELESS path processes a spend-block whose

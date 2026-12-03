@@ -147,6 +147,32 @@ void HeaderSyncManager::RemovePeer(uint64_t peer_id) {
     }
 }
 
+void HeaderSyncManager::NotePeerHasHeader(uint64_t peer_id, uint32_t height, const uint256& hash) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    auto it = peers_.find(peer_id);
+    if (it == peers_.end() || height <= it->second.best_height) {
+        return;
+    }
+    it->second.best_height = height;
+    it->second.best_hash = hash;
+}
+
+void HeaderSyncManager::NotePeerAnnouncedUnknownBlock(uint64_t peer_id) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    HeaderIndexEntry best_copy{};
+    const uint32_t our_height =
+        chain_selector_->GetBestHeaderCopy(best_copy) ? best_copy.height : 0;
+    uint256 unknown;
+    unknown.SetNull();
+    NotePeerHasHeader(peer_id, our_height + 1, unknown);
+}
+
+uint32_t HeaderSyncManager::PeerBestHeight(uint64_t peer_id) const {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    const auto it = peers_.find(peer_id);
+    return it == peers_.end() ? 0 : it->second.best_height;
+}
+
 void HeaderSyncManager::UpdatePeerBest(uint64_t peer_id, uint32_t height, const uint256& hash) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto it = peers_.find(peer_id);
@@ -271,6 +297,16 @@ HeaderSyncManager::ProcessResult HeaderSyncManager::ProcessHeadersWithResult(
         auto peer_it = peers_.find(peer_id);
         if (peer_it != peers_.end()) {
             peer_it->second.last_response_time = GetCurrentTimeMs();
+            HeaderIndexEntry eligible{};
+            const uint32_t eligible_height = chain_selector_->GetBestHeaderCopy(eligible) ?
+                eligible.height : 0;
+            if (may_drive_state && peer_it->second.best_height > eligible_height) {
+                // A peer claiming to be ahead but returning no headers cannot
+                // advance this node. Rotate to another peer; the short cooldown
+                // also lets a stale but honest peer retry after it catches up.
+                peer_it->second.is_stalled = true;
+                peer_it->second.penalty_expires_at_ms = GetCurrentTimeMs() + 30'000;
+            }
         }
 
         // Check if we're caught up with all peers
@@ -302,6 +338,8 @@ HeaderSyncManager::ProcessResult HeaderSyncManager::ProcessHeadersWithResult(
 
     // Validate and add headers one by one
     size_t accepted = 0;
+    std::optional<uint32_t> accepted_height;
+    bool have_all_heights = true;
     for (const BlockHeader& header : headers) {
         // Validate via HeaderChainSelector
         const auto add_result = chain_selector_->AddHeaderWithResult(header);
@@ -333,6 +371,13 @@ HeaderSyncManager::ProcessResult HeaderSyncManager::ProcessHeadersWithResult(
             return result;
         }
 
+        HeaderIndexEntry exact{};
+        if (chain_selector_->GetHeaderCopy(header.GetHash(), exact)) {
+            accepted_height = std::max(accepted_height.value_or(0), exact.height);
+        } else {
+            // A concurrently evicted side header cannot authorize an estimate.
+            have_all_heights = false;
+        }
         accepted++;
         if (add_result == HeaderChainSelector::AddResult::INSERTED) {
             result.inserted++;
@@ -344,9 +389,40 @@ HeaderSyncManager::ProcessResult HeaderSyncManager::ProcessHeadersWithResult(
     // All headers accepted
     // Note: HeaderChainSelector auto-persists via HeaderStore if configured
 
+    // The peer holds every header it sent, including ones we already had.
+    if (!headers.empty()) {
+        HeaderIndexEntry last{};
+        if (chain_selector_->GetHeaderCopy(headers.back().GetHash(), last)) {
+            NotePeerHasHeader(peer_id, last.height, last.hash);
+        }
+    }
+
     // Validation is complete. Release only the request this response owns.
     if (owns_request) {
         active_sync_peer_ = 0;
+    }
+
+    HeaderIndexEntry eligible_after{};
+    const uint32_t eligible_height = chain_selector_->GetBestHeaderCopy(eligible_after) ?
+        eligible_after.height : 0;
+    auto progress_peer = peers_.find(peer_id);
+    const bool failed_lineage_only = std::all_of(headers.begin(), headers.end(),
+        [&](const BlockHeader& header) {
+            return chain_selector_->IsHeaderFailedForSelection(header.GetHash());
+        });
+    if (may_drive_state && progress_peer != peers_.end() &&
+        progress_peer->second.best_height > eligible_height &&
+        (failed_lineage_only ||
+         (result.inserted == 0 && headers.size() < MAX_HEADERS_PER_MSG))) {
+        // A failed-branch stream, or a short duplicate-only response, cannot
+        // advance the eligible branch. A full duplicate batch may be the
+        // prelude to more honest headers, so preserve its continuation.
+        progress_peer->second.is_stalled = true;
+        progress_peer->second.penalty_expires_at_ms = GetCurrentTimeMs() + 30'000;
+        TransitionTo(HeaderSyncState::IDLE);
+        result.accepted_height = accepted_height;
+        result.accepted = true;
+        return result;
     }
 
     // Check if we got a full batch (2000 headers)
@@ -393,6 +469,7 @@ HeaderSyncManager::ProcessResult HeaderSyncManager::ProcessHeadersWithResult(
         // received frontier; best-work selection remains the selector's job.
         peer_it->second.continuation_hash = headers.back().GetHash();
     }
+    if (have_all_heights) result.accepted_height = accepted_height;
     result.accepted = true;
     return result;
 }
@@ -458,6 +535,34 @@ std::optional<std::vector<uint256>> HeaderSyncManager::BeginHeadersRequest(
     // Exactly one network request may own the continuation at a time. This is
     // global, not merely per peer: a response from a second peer can otherwise
     // reset a valid continuation from the first one.
+    //
+    // Exception: a flight held by a peer that is not ahead of our best header
+    // cannot teach us anything, so a peer that is ahead takes it over. A silent
+    // relay advertising height 0 otherwise held the flight for the full
+    // 15-minute budget while peers 123k headers ahead were refused (TX resync,
+    // 2026-10-03). The holder is not penalised and its late reply is simply
+    // not the owning one.
+    //
+    // A holder that has not answered within the takeover window loses the
+    // flight too, even when it counts as ahead: on 2026-10-25 a silent peer
+    // that kept relaying block announcements was credited ahead, held SJ's
+    // flight for 15 minutes and refused NA every time (fork at 139026).
+    if (active_sync_peer_ != 0 && active_sync_peer_ != peer_id) {
+        HeaderIndexEntry best_copy{};
+        const uint32_t our_height =
+            chain_selector_->GetBestHeaderCopy(best_copy) ? best_copy.height : 0;
+        const auto owner_it = peers_.find(active_sync_peer_);
+        const bool owner_ahead =
+            owner_it != peers_.end() && owner_it->second.best_height > our_height;
+        const bool owner_silent =
+            owner_it != peers_.end() &&
+            GetCurrentTimeMs() >= owner_it->second.last_request_time +
+                                      HEADERS_SILENT_FLIGHT_TAKEOVER_MS;
+        if ((owner_ahead && !owner_silent) || peer_it->second.best_height <= our_height) {
+            return std::nullopt;
+        }
+        active_sync_peer_ = 0;
+    }
     if (active_sync_peer_ != 0) {
         return std::nullopt;
     }

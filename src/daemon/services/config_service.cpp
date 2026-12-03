@@ -36,6 +36,8 @@ static std::string NormalizeKey(const std::string& key) {
         {"bind",           "p2p.bind"},
         {"whitelist",      "p2p.whitelist"},
         {"connect",        "p2p.connect"},
+        {"quic",           "p2p.quic"},
+        {"quicconnect",    "p2p.quic_connect"},
         {"listen",         "p2p.listen"},
         {"maxconnections", "p2p.maxconnections"},
         {"portmap",        "p2p.portmap"},
@@ -122,6 +124,10 @@ bool ConfigService::Init(DaemonContext& ctx) {
     if (config_map_.find("storage.archival") == config_map_.end()) {
         config_map_["storage.archival"] = "true";
     }
+    // This optional legacy IPC integration has no Orchard adapter. An older
+    // config that never opted in must not enable it and fail Orchard startup.
+    // As with all defaults above, explicit file/CLI choices remain authoritative.
+    config_map_.try_emplace("lightning.oracles.enable", "false");
 
     return true;
 }

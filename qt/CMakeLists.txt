@@ -21,12 +21,16 @@ cmake_minimum_required(VERSION 3.21)
 # In a monorepo release the root owns the shared version. Keep a standalone
 # fallback for legacy direct builds of qt/.
 if(NOT DEFINED DINERO_MONOREPO_VERSION)
-  set(DINERO_MONOREPO_VERSION 8.1.11)
+  set(DINERO_MONOREPO_VERSION 8.2.8)
 endif()
 project(dinero-qt VERSION ${DINERO_MONOREPO_VERSION} LANGUAGES CXX)
 
 option(DIN_ENABLE_LIQUIDITY_VAULT_UI
   "Expose the custodial Liquidity Vault panel in dinero-qt" OFF)
+option(DIN_ENABLE_ORCHARD_UI
+  "Orchard private-payment screens (preview; RPC contract not final)" OFF)
+option(DIN_ENABLE_SWAP_UI
+  "Expose the DIN <-> BTC atomic swap tab (swaps stay off unless dinerod enables them)" ON)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Qt firewall — directory-scope include reset (Phase 2 Step 7 finding, 2026-05-12)
@@ -65,7 +69,19 @@ include(CTest)
 find_package(Git QUIET)
 
 function(resolve_git_identity REPO_PATH PREFIX)
-  if(GIT_FOUND AND EXISTS "${REPO_PATH}/.git")
+  # A monorepo subdirectory has no .git entry of its own, and a linked
+  # worktree uses a .git file. Ask Git whether the path belongs to a checkout.
+  set(_inside_worktree "")
+  if(GIT_FOUND AND IS_DIRECTORY "${REPO_PATH}")
+    execute_process(
+      COMMAND ${GIT_EXECUTABLE} rev-parse --is-inside-work-tree
+      WORKING_DIRECTORY ${REPO_PATH}
+      OUTPUT_VARIABLE _inside_worktree
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      ERROR_QUIET
+    )
+  endif()
+  if(_inside_worktree STREQUAL "true")
     execute_process(
       COMMAND ${GIT_EXECUTABLE} rev-parse --short HEAD
       WORKING_DIRECTORY ${REPO_PATH}
@@ -110,14 +126,30 @@ if(NOT PROJECT_IS_TOP_LEVEL)
   set(_DEFAULT_DINERO_SOLO_MINER_SOURCE_ROOT "${CMAKE_SOURCE_DIR}/miner")
   set(DINERO_QT_RELEASE_REPO "dinero-v8")
 else()
-  # Standalone qt-only build (the original mode).
+  # Standalone qt-only invocation (cmake -S qt). When qt/ still sits inside
+  # the monorepo — the common case: building the GUI directly from a
+  # dinero-v8 checkout or worktree — the vendored miner/ beside qt/ is the
+  # current source. The external-sibling dinero-solo-miner checkout is the
+  # ARCHIVED pre-monorepo repo (frozen 2026-06; stale API) and remains only
+  # as the fallback for a true standalone qt checkout.
   set(_DEFAULT_DINERO_SOURCE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../dinero")
-  set(_DEFAULT_DINERO_SOLO_MINER_SOURCE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../dinero-solo-miner")
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../miner/CMakeLists.txt")
+    set(_DEFAULT_DINERO_SOLO_MINER_SOURCE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../miner")
+  else()
+    set(_DEFAULT_DINERO_SOLO_MINER_SOURCE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../dinero-solo-miner")
+  endif()
   set(DINERO_QT_RELEASE_REPO "dinero-qt")
 endif()
 
 set(DINERO_SOURCE_ROOT "${_DEFAULT_DINERO_SOURCE_ROOT}" CACHE PATH "Source checkout for bundled dinerod/gpu miner")
 set(DINERO_SOLO_MINER_SOURCE_ROOT "${_DEFAULT_DINERO_SOLO_MINER_SOURCE_ROOT}" CACHE PATH "Source checkout for embedded solo miner")
+if(PROJECT_IS_TOP_LEVEL)
+  file(REAL_PATH "${CMAKE_CURRENT_SOURCE_DIR}/.." _DINERO_QT_PARENT)
+  file(REAL_PATH "${DINERO_SOURCE_ROOT}" _DINERO_CORE_ROOT)
+  if(_DINERO_QT_PARENT STREQUAL _DINERO_CORE_ROOT)
+    set(DINERO_QT_RELEASE_REPO "dinero-v8")
+  endif()
+endif()
 
 # ─────────────────────────────────────────────────────────────────────────────
 # PRE-v8.0.0 RELEASE BLOCKER (logged 2026-05-12, consolidation Phase 2)
@@ -450,6 +482,7 @@ endif()
 # Find Qt6 (required)
 find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
 message(STATUS "Found Qt6: ${Qt6_VERSION}")
+find_package(Qt6 REQUIRED COMPONENTS LinguistTools)
 
 if(BUILD_TESTING)
   find_package(Qt6 REQUIRED COMPONENTS Test)
@@ -527,9 +560,25 @@ endif()
 # ═══════════════════════════════════════════════════════════════════════════════
 
 set(GUI_SOURCES
+  src/walleticons.qrc
+  src/languageflags.qrc
+  src/i18n.cpp
+  src/i18n.h
+  src/apprestart.cpp
+  src/apprestart.h
+  src/chaintiming.cpp
+  src/upgradepolicy.cpp
+  src/miningrewards.cpp
+  src/inforow.cpp
+  src/portcheck.cpp
+  src/paycollectpolicy.cpp
+  src/upgradebanner.cpp
+  src/updatechecker.cpp
   src/privatecovenantwidget.cpp
   src/privatecovenantwidget.h
   src/main.cpp
+  src/daemonoutput.cpp
+  src/daemonoutput.h
   src/rpcclient.cpp
   src/rpcclient.h
   src/changeaddressmanager.cpp
@@ -574,12 +623,17 @@ set(GUI_SOURCES
   # Phase 5 — Shielded pool surface (re-introduced post-v7-cleanup,
   # tied to the new daemon shielded RPCs).
   src/shieldedwidget.cpp
+  src/bordercomet.cpp
+  src/bordercomet.h
   src/shieldedwidget.h
   # Track C — Liquidity Vault (production, daemon-side custodial vault).
   src/vaultpanel.cpp
   src/vaultpanel.h
   # Pool operator dashboard (SV2 pool ops endpoint + chain-verified fee).
   src/poolpanel.cpp
+  src/poolcockpit.cpp
+  src/pooltokenstore.cpp
+  src/segwitaddress.cpp
   src/poolpanel.h
   # MyNodeDashboard — Phase 1 MVP (Tasks 1-9).
   src/dashboardtypes.h
@@ -592,6 +646,7 @@ set(GUI_SOURCES
   src/overviewconnectivitycard.cpp
   src/overviewconnectivitycard.h
   src/responsiveuipolicy.h
+  src/transactiontypedisplay.h
   src/peerssection.cpp
   src/peerssection.h
   src/mynodedashboard.cpp
@@ -627,6 +682,29 @@ if(DIN_EXPERIMENTAL_FEATURES)
     src/marketplacewidget.h
     src/websocketclient.cpp
     src/websocketclient.h
+  )
+endif()
+
+# Orchard private-payment preview screens (wallet.orchard.* RPCs)
+if(DIN_ENABLE_ORCHARD_UI)
+  list(APPEND GUI_SOURCES
+    src/orchardwidget.cpp
+    src/orchardwidget.h
+    src/orchardflow.h
+    src/orchardcontract.h
+  )
+endif()
+
+# DIN <-> BTC swap tab (talks to the local node's swap.* RPCs)
+if(DIN_ENABLE_SWAP_UI)
+  list(APPEND GUI_SOURCES
+    src/swapwidget.cpp
+    src/swapwidget.h
+    src/swapformpolicy.h
+    src/swaplaunchpolicy.h
+    src/portfoliowidget.cpp
+    src/portfoliowidget.h
+    src/portfoliopolicy.h
   )
 endif()
 
@@ -695,6 +773,33 @@ else()
   add_executable(dinero-qt ${GUI_SOURCES})
 endif()
 
+# Build and embed each available catalog. English is the source language, so
+# untranslated strings fall back to their English tr() text.
+file(GLOB DINERO_QT_TS_FILES "${CMAKE_CURRENT_SOURCE_DIR}/translations/dinero_*.ts")
+if(TARGET Qt6::lrelease AND DINERO_QT_TS_FILES)
+  set(DINERO_QT_QM_FILES "")
+  foreach(_ts_file ${DINERO_QT_TS_FILES})
+    get_filename_component(_ts_name "${_ts_file}" NAME_WE)
+    set(_qm_file "${CMAKE_CURRENT_BINARY_DIR}/i18n/${_ts_name}.qm")
+    add_custom_command(
+      OUTPUT "${_qm_file}"
+      COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/i18n"
+      COMMAND Qt6::lrelease "${_ts_file}" -qm "${_qm_file}"
+      DEPENDS "${_ts_file}"
+      COMMENT "lrelease ${_ts_name}.qm"
+      VERBATIM)
+    list(APPEND DINERO_QT_QM_FILES "${_qm_file}")
+  endforeach()
+  add_custom_target(dinero_qt_translations DEPENDS ${DINERO_QT_QM_FILES})
+  add_dependencies(dinero-qt dinero_qt_translations)
+  qt_add_resources(dinero-qt "dinero_i18n"
+    PREFIX "/i18n"
+    BASE "${CMAKE_CURRENT_BINARY_DIR}/i18n"
+    FILES ${DINERO_QT_QM_FILES})
+else()
+  message(STATUS "dinero-qt translations: none embedded (English-only build)")
+endif()
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # Linking
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -705,11 +810,22 @@ target_link_libraries(dinero-qt PRIVATE
   dinero-solo-miner
 )
 
+# The portable Linux GUI links vendored OpenSSL statically, while Qt's TLS
+# plugin opens the distro's libssl/libcrypto at runtime. Keep the static
+# OpenSSL symbols out of the executable's dynamic symbol table so that the
+# plugin resolves both halves of its TLS stack from the same shared libraries.
+if(UNIX AND NOT APPLE AND NOT USE_SYSTEM_OPENSSL)
+  target_link_options(dinero-qt PRIVATE
+    "LINKER:--exclude-libs,libcrypto.a:libssl.a"
+  )
+endif()
+
 if(APPLE)
   target_link_libraries(dinero-qt PRIVATE
     "-framework AppKit"
     "-framework CoreImage"
     "-framework Foundation"
+    "-framework Security"
   )
 elseif(WIN32)
   if(MSVC)
@@ -752,6 +868,13 @@ endif()
 
 if(DIN_ENABLE_LIQUIDITY_VAULT_UI)
   target_compile_definitions(dinero-qt PRIVATE DIN_ENABLE_LIQUIDITY_VAULT_UI=1)
+endif()
+
+if(DIN_ENABLE_SWAP_UI)
+  target_compile_definitions(dinero-qt PRIVATE DIN_ENABLE_SWAP_UI=1)
+endif()
+if(DIN_ENABLE_ORCHARD_UI)
+  target_compile_definitions(dinero-qt PRIVATE DIN_ENABLE_ORCHARD_UI=1)
 endif()
 
 target_compile_definitions(dinero-qt PRIVATE QT_NO_KEYWORDS)
@@ -814,11 +937,11 @@ if(APPLE)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
   # Copy resources to build directory
-  configure_file(${CMAKE_SOURCE_DIR}/Dinero-Coin.png
+  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/Dinero-Coin.png
                  ${CMAKE_BINARY_DIR}/Dinero-Coin.png COPYONLY)
-  configure_file(${CMAKE_SOURCE_DIR}/Dinero.png
+  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/Dinero.png
                  ${CMAKE_BINARY_DIR}/Dinero.png COPYONLY)
-  configure_file(${CMAKE_SOURCE_DIR}/icons/Dinero.icns
+  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/icons/Dinero.icns
                  ${CMAKE_BINARY_DIR}/Dinero.icns COPYONLY)
 
   # Resolve macdeployqt now, but run it after bundling the daemon/resources so
@@ -881,7 +1004,7 @@ if(APPLE)
 
   add_custom_command(TARGET dinero-qt POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy
-      "${CMAKE_SOURCE_DIR}/icons/Dinero.icns"
+      "${CMAKE_CURRENT_SOURCE_DIR}/icons/Dinero.icns"
       "$<TARGET_BUNDLE_DIR:dinero-qt>/Contents/Resources/Dinero.icns"
     COMMENT "Installing app icon..."
   )
@@ -889,7 +1012,7 @@ if(APPLE)
   # Copy logo for QR codes
   add_custom_command(TARGET dinero-qt POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy
-      "${CMAKE_SOURCE_DIR}/Dinero-Coin.png"
+      "${CMAKE_CURRENT_SOURCE_DIR}/Dinero-Coin.png"
       "$<TARGET_BUNDLE_DIR:dinero-qt>/Contents/Resources/Dinero-Coin.png"
     COMMENT "Installing logo for QR codes..."
   )
@@ -1132,6 +1255,22 @@ if(APPLE)
     message(STATUS "Will bundle SV2 GPU miner from: ${SV2_GPU_MINER_BINARY}")
   endif()
 
+  # Compare both bundled copies with the build outputs before macdeployqt and
+  # codesign legitimately rewrite Mach-O load commands and signatures.
+  option(DINERO_QT_RELEASE_MINER_RECEIPTS "Record exact pre-sign miner build outputs" OFF)
+  if(DINERO_QT_RELEASE_MINER_RECEIPTS)
+    add_custom_command(TARGET dinero-qt POST_BUILD
+      COMMAND ${Python3_EXECUTABLE}
+        "${DINERO_SOURCE_ROOT}/scripts/ci/check_macos_desktop_payload.py"
+        "$<TARGET_BUNDLE_DIR:dinero-qt>"
+        --record-pre-sign
+        --build-dir "${CMAKE_BINARY_DIR}"
+        --sv2-dir "${DINERO_SV2_SOURCE_ROOT}/target/release"
+      VERBATIM
+      COMMENT "Recording exact pre-sign miner build receipts..."
+    )
+  endif()
+
   if(MACDEPLOYQT_EXECUTABLE)
     add_custom_command(TARGET dinero-qt POST_BUILD
       COMMAND ${CMAKE_COMMAND} -E rm -rf
@@ -1349,14 +1488,38 @@ endif()
 
 if(APPLE)
   install(TARGETS dinero-qt BUNDLE DESTINATION .)
-  install(FILES ${CMAKE_SOURCE_DIR}/Dinero-Coin.png
+  install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/Dinero-Coin.png
     DESTINATION dinero-qt.app/Contents/Resources)
 else()
   install(TARGETS dinero-qt RUNTIME DESTINATION bin)
-  install(FILES ${CMAKE_SOURCE_DIR}/Dinero-Coin.png DESTINATION bin)
+  install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/Dinero-Coin.png DESTINATION bin)
 endif()
 
 if(BUILD_TESTING)
+  if(TARGET Qt6::lrelease AND DINERO_QT_QM_FILES)
+    add_executable(test_i18n tests/test_i18n.cpp src/i18n.cpp src/apprestart.cpp
+                   src/languageflags.qrc)
+    target_link_libraries(test_i18n PRIVATE Qt6::Core)
+    add_dependencies(test_i18n dinero_qt_translations)
+    qt_add_resources(test_i18n "dinero_i18n_test"
+      PREFIX "/i18n"
+      BASE "${CMAKE_CURRENT_BINARY_DIR}/i18n"
+      FILES ${DINERO_QT_QM_FILES})
+    add_test(NAME QtI18nChain
+             COMMAND test_i18n "${CMAKE_CURRENT_BINARY_DIR}/i18n/dinero_de.qm"
+                               "${CMAKE_CURRENT_BINARY_DIR}/i18n/dinero_sl.qm")
+  endif()
+
+  add_test(NAME QtSeedPhraseNeverTranslated
+           COMMAND ${CMAKE_COMMAND}
+                   -DQT_SRC_DIR=${CMAKE_CURRENT_SOURCE_DIR}/src
+                   -DWALLET_SRC_DIR=${CMAKE_CURRENT_SOURCE_DIR}/../src/wallet
+                   -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_seed_phrase_never_translated.cmake)
+  add_test(NAME QtUniversalTermsUntranslated
+           COMMAND ${CMAKE_COMMAND}
+                   -DTRANSLATIONS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/translations
+                   -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_universal_terms_untranslated.cmake)
+
   # Exercise the real window/composer ownership, with an isolated RPC endpoint.
   get_target_property(_wallet_test_sources dinero-qt SOURCES)
   list(FILTER _wallet_test_sources EXCLUDE REGEX "(^|/)main\\.cpp$")
@@ -1370,11 +1533,222 @@ if(BUILD_TESTING)
   add_test(NAME WalletNavigation COMMAND test_wallet_navigation)
   set_tests_properties(WalletNavigation PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
 
+  # Overview columns: the right-hand cards share one left edge and width.
+  add_executable(test_overview_columns ${_wallet_test_sources} tests/test_overview_columns.cpp)
+  target_link_libraries(test_overview_columns PRIVATE
+    $<TARGET_PROPERTY:dinero-qt,LINK_LIBRARIES> Qt6::Test)
+  target_include_directories(test_overview_columns PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src $<TARGET_PROPERTY:dinero-qt,INCLUDE_DIRECTORIES>)
+  target_compile_definitions(test_overview_columns PRIVATE
+    QT_NO_KEYWORDS $<TARGET_PROPERTY:dinero-qt,COMPILE_DEFINITIONS>)
+  add_test(NAME OverviewColumns COMMAND test_overview_columns)
+  set_tests_properties(OverviewColumns PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)
+  if(UNIX AND TARGET dinerod)
+    add_test(NAME OverviewMiningRewardsRealRpc
+      COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_overview_mining_rewards_regtest.sh
+        $<TARGET_FILE:dinerod> $<TARGET_FILE:test_overview_columns>)
+    set_tests_properties(OverviewMiningRewardsRealRpc PROPERTIES
+      TIMEOUT 180 LABELS "qt;rpc;regtest;wallet")
+  endif()
+
+  add_executable(test_covenants_tab ${_wallet_test_sources} tests/test_covenants_tab.cpp)
+  target_link_libraries(test_covenants_tab PRIVATE
+    $<TARGET_PROPERTY:dinero-qt,LINK_LIBRARIES> Qt6::Test)
+  target_include_directories(test_covenants_tab PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src $<TARGET_PROPERTY:dinero-qt,INCLUDE_DIRECTORIES>)
+  target_compile_definitions(test_covenants_tab PRIVATE
+    QT_NO_KEYWORDS $<TARGET_PROPERTY:dinero-qt,COMPILE_DEFINITIONS>)
+  add_test(NAME CovenantsTab COMMAND test_covenants_tab)
+  set_tests_properties(CovenantsTab PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 90)
+
+  add_executable(test_mining_output_zoom ${_wallet_test_sources} tests/test_mining_output_zoom.cpp)
+  target_link_libraries(test_mining_output_zoom PRIVATE
+    $<TARGET_PROPERTY:dinero-qt,LINK_LIBRARIES> Qt6::Test)
+  target_include_directories(test_mining_output_zoom PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src $<TARGET_PROPERTY:dinero-qt,INCLUDE_DIRECTORIES>)
+  target_compile_definitions(test_mining_output_zoom PRIVATE
+    QT_NO_KEYWORDS $<TARGET_PROPERTY:dinero-qt,COMPILE_DEFINITIONS>)
+  add_test(NAME MiningOutputZoom COMMAND test_mining_output_zoom)
+  set_tests_properties(MiningOutputZoom PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 90)
+
+  add_executable(test_wallet_layout ${_wallet_test_sources} tests/test_wallet_layout.cpp)
+  target_link_libraries(test_wallet_layout PRIVATE
+    $<TARGET_PROPERTY:dinero-qt,LINK_LIBRARIES> Qt6::Test)
+  target_include_directories(test_wallet_layout PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src $<TARGET_PROPERTY:dinero-qt,INCLUDE_DIRECTORIES>)
+  target_compile_definitions(test_wallet_layout PRIVATE
+    QT_NO_KEYWORDS $<TARGET_PROPERTY:dinero-qt,COMPILE_DEFINITIONS>)
+  add_test(NAME WalletLayout COMMAND test_wallet_layout)
+  set_tests_properties(WalletLayout PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 90)
+
+  add_executable(test_pay_collect ${_wallet_test_sources} tests/test_pay_collect.cpp)
+  target_link_libraries(test_pay_collect PRIVATE
+    $<TARGET_PROPERTY:dinero-qt,LINK_LIBRARIES> Qt6::Test)
+  target_include_directories(test_pay_collect PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src $<TARGET_PROPERTY:dinero-qt,INCLUDE_DIRECTORIES>)
+  target_compile_definitions(test_pay_collect PRIVATE
+    QT_NO_KEYWORDS $<TARGET_PROPERTY:dinero-qt,COMPILE_DEFINITIONS>)
+  add_test(NAME PayCollect COMMAND test_pay_collect)
+  set_tests_properties(PayCollect PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)
+
+  add_executable(test_hardware_wallet_layout ${_wallet_test_sources} tests/test_hardware_wallet_layout.cpp)
+  target_link_libraries(test_hardware_wallet_layout PRIVATE
+    $<TARGET_PROPERTY:dinero-qt,LINK_LIBRARIES> Qt6::Test)
+  target_include_directories(test_hardware_wallet_layout PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src $<TARGET_PROPERTY:dinero-qt,INCLUDE_DIRECTORIES>)
+  target_compile_definitions(test_hardware_wallet_layout PRIVATE
+    QT_NO_KEYWORDS $<TARGET_PROPERTY:dinero-qt,COMPILE_DEFINITIONS>)
+  add_test(NAME HardwareWalletLayout COMMAND test_hardware_wallet_layout)
+  set_tests_properties(HardwareWalletLayout PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)
+
   add_executable(test_covenant_form_policy tests/test_covenant_form_policy.cpp)
   target_include_directories(test_covenant_form_policy PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_link_libraries(test_covenant_form_policy PRIVATE Qt6::Core Qt6::Test)
   target_compile_definitions(test_covenant_form_policy PRIVATE QT_NO_KEYWORDS)
   add_test(NAME CovenantFormPolicy COMMAND test_covenant_form_policy)
+
+  add_executable(test_orchard_flow tests/test_orchard_flow.cpp)
+  target_include_directories(test_orchard_flow PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_orchard_flow PRIVATE Qt6::Core Qt6::Test)
+  target_compile_definitions(test_orchard_flow PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME OrchardFlow COMMAND test_orchard_flow)
+
+  add_executable(test_swap_form_policy tests/test_swap_form_policy.cpp)
+  target_include_directories(test_swap_form_policy PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_swap_form_policy PRIVATE Qt6::Core Qt6::Test)
+  target_compile_definitions(test_swap_form_policy PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME SwapFormPolicy COMMAND test_swap_form_policy)
+
+  # The "recovery words are not confirmed" reminder: when it shows, what is sent on confirmation.
+  add_executable(test_recovery_words_policy tests/test_recovery_words_policy.cpp)
+  target_include_directories(test_recovery_words_policy PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_recovery_words_policy PRIVATE Qt6::Core Qt6::Test)
+  target_compile_definitions(test_recovery_words_policy PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME RecoveryWordsPolicy COMMAND test_recovery_words_policy)
+
+  add_executable(test_port_map_policy tests/test_port_map_policy.cpp)
+  target_include_directories(test_port_map_policy PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_port_map_policy PRIVATE Qt6::Core Qt6::Test)
+  target_compile_definitions(test_port_map_policy PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME PortMapPolicy COMMAND test_port_map_policy)
+
+  # Pure request classification; no RPC client, server, socket or node.
+  add_executable(test_rpc_retry_policy tests/test_rpc_retry_policy.cpp)
+  target_include_directories(test_rpc_retry_policy PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_rpc_retry_policy PRIVATE Qt6::Core Qt6::Test)
+  target_compile_definitions(test_rpc_retry_policy PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME RpcRetryPolicy COMMAND test_rpc_retry_policy)
+  set_tests_properties(RpcRetryPolicy PROPERTIES TIMEOUT 60)
+
+  add_executable(test_rpc_connection_policy tests/test_rpc_connection_policy.cpp)
+  target_include_directories(test_rpc_connection_policy PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_rpc_connection_policy PRIVATE Qt6::Core Qt6::Test)
+  target_compile_definitions(test_rpc_connection_policy PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME RpcConnectionPolicy COMMAND test_rpc_connection_policy)
+  set_tests_properties(RpcConnectionPolicy PROPERTIES TIMEOUT 60)
+
+  add_executable(test_connection_manager tests/test_connection_manager.cpp
+    src/connection_manager.cpp src/connection_manager.h)
+  target_include_directories(test_connection_manager PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_connection_manager PRIVATE Qt6::Core Qt6::Network Qt6::Test)
+  target_compile_definitions(test_connection_manager PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME ConnectionManagerLateStartup COMMAND test_connection_manager)
+  set_tests_properties(ConnectionManagerLateStartup PROPERTIES TIMEOUT 30)
+
+
+  if(DIN_ENABLE_ORCHARD_UI)
+    # The Orchard preview screens, offline (no node).
+    add_executable(test_orchard_tab tests/test_orchard_tab.cpp
+      src/orchardwidget.cpp src/orchardwidget.h src/rpcclient.cpp src/rpcclient.h src/paycollectpolicy.cpp)
+    target_include_directories(test_orchard_tab PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_orchard_tab PRIVATE Qt6::Widgets Qt6::Network Qt6::Test)
+    target_compile_definitions(test_orchard_tab PRIVATE QT_NO_KEYWORDS)
+    add_test(NAME OrchardTab COMMAND test_orchard_tab)
+    set_tests_properties(OrchardTab PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)
+  endif()
+
+  if(DIN_ENABLE_SWAP_UI)
+    # The Swap tab's look and hints, offline (no node).
+    add_executable(test_swap_tab tests/test_swap_tab.cpp
+      src/walleticons.qrc
+      src/swapwidget.cpp src/swapwidget.h src/rpcclient.cpp src/rpcclient.h src/paycollectpolicy.cpp
+      src/QrUtil.cpp src/qrcodegen.cpp)
+    target_include_directories(test_swap_tab PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_swap_tab PRIVATE Qt6::Widgets Qt6::Network Qt6::Test)
+    target_compile_definitions(test_swap_tab PRIVATE QT_NO_KEYWORDS)
+    add_test(NAME SwapTab COMMAND test_swap_tab)
+    set_tests_properties(SwapTab PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)
+
+    # The Portfolio tab (coins, the built-in Bitcoin wallet), offline.
+    add_executable(test_portfolio_tab tests/test_portfolio_tab.cpp
+      src/walleticons.qrc
+      src/portfoliowidget.cpp src/portfoliowidget.h src/rpcclient.cpp src/rpcclient.h src/paycollectpolicy.cpp)
+    target_include_directories(test_portfolio_tab PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_portfolio_tab PRIVATE Qt6::Widgets Qt6::Network Qt6::Test)
+    target_compile_definitions(test_portfolio_tab PRIVATE QT_NO_KEYWORDS)
+    add_test(NAME PortfolioTab COMMAND test_portfolio_tab)
+    set_tests_properties(PortfolioTab PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)
+
+    # The real Swap tab against two regtest dinerods (tests/swap_widget_regtest.sh).
+    add_executable(test_swap_widget_regtest tests/test_swap_widget_regtest.cpp
+      src/walleticons.qrc
+      src/swapwidget.cpp src/swapwidget.h src/rpcclient.cpp src/rpcclient.h src/paycollectpolicy.cpp
+      src/QrUtil.cpp src/qrcodegen.cpp)
+    # The Zcash deposit's QR code (QrUtil): CoreImage on macOS.
+    foreach(swap_qt_test test_swap_tab test_swap_widget_regtest)
+      if(APPLE)
+        target_sources(${swap_qt_test} PRIVATE src/QrUtil_mac.mm)
+        target_link_libraries(${swap_qt_test} PRIVATE "-framework AppKit" "-framework CoreImage" "-framework Foundation")
+      endif()
+    endforeach()
+    target_include_directories(test_swap_widget_regtest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_swap_widget_regtest PRIVATE Qt6::Widgets Qt6::Network Qt6::Test)
+    target_compile_definitions(test_swap_widget_regtest PRIVATE QT_NO_KEYWORDS)
+    if(DINEROD_BINARY)
+      add_test(NAME SwapWidgetRegtest COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/swap_widget_regtest.sh
+               ${DINEROD_BINARY} $<TARGET_FILE:test_swap_widget_regtest>)
+      set_tests_properties(SwapWidgetRegtest PROPERTIES TIMEOUT 600)
+      # DIN <-> ZEC through the tab: a dinerod built with DINERO_SWAP_ZEC (its build
+      # dir then holds swap_zec_regtest_tool) and Zebra.
+      get_filename_component(_swap_dinerod_dir ${DINEROD_BINARY} DIRECTORY)
+      find_program(DINERO_QT_ZEBRAD zebrad PATHS $ENV{HOME}/.local/zebra-7.0.0/bin)
+      if(EXISTS ${_swap_dinerod_dir}/swap_zec_regtest_tool AND DINERO_QT_ZEBRAD)
+        add_test(NAME SwapWidgetZecRegtest COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/swap_widget_zec_regtest.sh
+                 ${DINEROD_BINARY} $<TARGET_FILE:test_swap_widget_regtest>
+                 ${_swap_dinerod_dir}/swap_zec_regtest_tool ${DINERO_QT_ZEBRAD})
+        set_tests_properties(SwapWidgetZecRegtest PROPERTIES TIMEOUT 900 SKIP_RETURN_CODE 77)
+      endif()
+    endif()
+  endif()
+
+  add_executable(test_chain_timing tests/test_chain_timing.cpp src/chaintiming.cpp)
+  target_include_directories(test_chain_timing PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_chain_timing PRIVATE Qt6::Core Qt6::Test)
+  target_compile_definitions(test_chain_timing PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME ChainTiming COMMAND test_chain_timing)
+  set_tests_properties(ChainTiming PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
+
+  add_executable(test_upgrade_policy tests/test_upgrade_policy.cpp src/upgradepolicy.cpp)
+  target_include_directories(test_upgrade_policy PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_upgrade_policy PRIVATE Qt6::Core Qt6::Test)
+  target_compile_definitions(test_upgrade_policy PRIVATE QT_NO_KEYWORDS
+    UPGRADE_VECTORS="${CMAKE_CURRENT_SOURCE_DIR}/tests/vectors/network_upgrade_policy_v1.json")
+  add_test(NAME UpgradePolicy COMMAND test_upgrade_policy)
+  set_tests_properties(UpgradePolicy PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
+
+  add_executable(test_upgrade_banner tests/test_upgrade_banner.cpp src/upgradebanner.cpp src/upgradepolicy.cpp)
+  target_include_directories(test_upgrade_banner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_upgrade_banner PRIVATE Qt6::Widgets Qt6::Test)
+  target_compile_definitions(test_upgrade_banner PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME UpgradeBanner COMMAND test_upgrade_banner)
+  set_tests_properties(UpgradeBanner PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
+
+  add_executable(test_update_checker tests/test_update_checker.cpp src/updatechecker.cpp)
+  target_include_directories(test_update_checker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_update_checker PRIVATE Qt6::Network Qt6::Test)
+  target_compile_definitions(test_update_checker PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME UpdateChecker COMMAND test_update_checker)
+  set_tests_properties(UpdateChecker PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
 
   add_executable(test_peer_height_semantics
     tests/test_peer_height_semantics.cpp
@@ -1396,6 +1770,7 @@ if(BUILD_TESTING)
   add_executable(test_responsive_ui_policy
     tests/test_responsive_ui_policy.cpp
     src/responsiveuipolicy.h
+    src/transactiontypedisplay.h
   )
 
   target_link_libraries(test_responsive_ui_policy PRIVATE
@@ -1444,6 +1819,89 @@ if(BUILD_TESTING)
 
   target_compile_definitions(test_wallet_scoped_state PRIVATE QT_NO_KEYWORDS)
   add_test(NAME WalletScopedState COMMAND test_wallet_scoped_state)
+
+  add_executable(test_rpc_error_envelope tests/test_rpc_error_envelope.cpp src/rpcclient.cpp src/rpcclient.h)
+  target_include_directories(test_rpc_error_envelope PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_rpc_error_envelope PRIVATE Qt6::Core Qt6::Network Qt6::Test)
+  target_compile_definitions(test_rpc_error_envelope PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME RpcErrorEnvelope COMMAND test_rpc_error_envelope)
+  set_tests_properties(RpcErrorEnvelope PROPERTIES TIMEOUT 60 LABELS "rpc;orchard;offline")
+
+  add_executable(test_rpc_reply_alias tests/test_rpc_reply_alias.cpp src/rpcclient.cpp src/rpcclient.h)
+  target_include_directories(test_rpc_reply_alias PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_rpc_reply_alias PRIVATE Qt6::Core Qt6::Network Qt6::Test)
+  target_compile_definitions(test_rpc_reply_alias PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME RpcReplyAlias COMMAND test_rpc_reply_alias)
+
+  add_executable(test_wallet_backup_lock tests/test_wallet_backup_lock.cpp)
+  target_link_libraries(test_wallet_backup_lock PRIVATE Qt6::Core Qt6::Test)
+  add_test(NAME WalletBackupLock COMMAND test_wallet_backup_lock)
+
+  add_executable(test_mining_rewards tests/test_mining_rewards.cpp src/miningrewards.cpp src/chaintiming.cpp)
+  target_include_directories(test_mining_rewards PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_mining_rewards PRIVATE Qt6::Core Qt6::Test)
+  target_compile_definitions(test_mining_rewards PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME MiningRewards COMMAND test_mining_rewards)
+
+  add_executable(test_info_row tests/test_info_row.cpp src/inforow.cpp)
+  target_include_directories(test_info_row PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_info_row PRIVATE Qt6::Widgets Qt6::Test)
+  target_compile_definitions(test_info_row PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME InfoRow COMMAND test_info_row)
+  set_tests_properties(InfoRow PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
+
+  add_executable(test_port_check tests/test_port_check.cpp src/portcheck.cpp)
+  target_include_directories(test_port_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_port_check PRIVATE Qt6::Core Qt6::Network Qt6::Test)
+  target_compile_definitions(test_port_check PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME PortCheck COMMAND test_port_check)
+  set_tests_properties(PortCheck PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
+
+  add_executable(test_pay_collect_policy tests/test_pay_collect_policy.cpp src/paycollectpolicy.cpp)
+  target_include_directories(test_pay_collect_policy PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_pay_collect_policy PRIVATE Qt6::Core Qt6::Test)
+  target_compile_definitions(test_pay_collect_policy PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME PayCollectPolicy COMMAND test_pay_collect_policy)
+
+  add_executable(test_pool_cockpit_format tests/test_pool_cockpit_format.cpp src/poolcockpit.cpp)
+  target_include_directories(test_pool_cockpit_format PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_pool_cockpit_format PRIVATE Qt6::Core Qt6::Test)
+  target_compile_definitions(test_pool_cockpit_format PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME PoolCockpitFormat COMMAND test_pool_cockpit_format)
+
+  add_executable(test_segwit_address tests/test_segwit_address.cpp src/segwitaddress.cpp)
+  target_include_directories(test_segwit_address PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_segwit_address PRIVATE Qt6::Core Qt6::Test)
+  target_compile_definitions(test_segwit_address PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME SegwitAddress COMMAND test_segwit_address)
+
+  add_executable(test_pool_token_store tests/test_pool_token_store.cpp src/pooltokenstore.cpp)
+  target_include_directories(test_pool_token_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_pool_token_store PRIVATE Qt6::Core Qt6::Test)
+  if(APPLE)
+    target_link_libraries(test_pool_token_store PRIVATE "-framework Security" "-framework CoreFoundation")
+  endif()
+  target_compile_definitions(test_pool_token_store PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME PoolTokenStore COMMAND test_pool_token_store)
+
+  add_executable(test_daemon_output tests/test_daemon_output.cpp src/daemonoutput.cpp)
+  target_include_directories(test_daemon_output PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_daemon_output PRIVATE Qt6::Core)
+  target_compile_definitions(test_daemon_output PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME DaemonOutputBeforeEventLoop COMMAND test_daemon_output)
+  set_tests_properties(DaemonOutputBeforeEventLoop PROPERTIES TIMEOUT 30)
+
+  add_executable(test_pool_cockpit ${_wallet_test_sources} tests/test_pool_cockpit.cpp)
+  target_link_libraries(test_pool_cockpit PRIVATE
+    $<TARGET_PROPERTY:dinero-qt,LINK_LIBRARIES> Qt6::Test)
+  target_include_directories(test_pool_cockpit PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src $<TARGET_PROPERTY:dinero-qt,INCLUDE_DIRECTORIES>)
+  target_compile_definitions(test_pool_cockpit PRIVATE
+    QT_NO_KEYWORDS $<TARGET_PROPERTY:dinero-qt,COMPILE_DEFINITIONS>)
+  add_test(NAME PoolCockpit COMMAND test_pool_cockpit)
+  set_tests_properties(PoolCockpit PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
+  set_tests_properties(MiningRewards PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
+  set_tests_properties(RpcReplyAlias PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
 
   add_executable(test_shielded_transfer_policy
     tests/test_shielded_transfer_policy.cpp

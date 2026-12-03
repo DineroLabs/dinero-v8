@@ -16,6 +16,7 @@
 #include "consensus/utreexo_maturity_leaf_activation.h"
 #include "consensus/chainparams.h"
 #include "consensus/pow.hpp"
+#include "mining/selected_header_work.h"
 #include "consensus/merkle_root.h"  // For ComputeMerkleRoot (Phase 11a.2)
 #include "primitives/block.h"
 // Note: Transaction is already included via primitives/block.h -> wallet/transaction.h
@@ -328,8 +329,11 @@ din::Json handle_generatetoaddress(
             block.header.timestamp = static_cast<uint64_t>(block_time);
             block.header.timestamp = block_time;
 
-            const Consensus consensus = GetConsensusForCurrentNetwork();
-            const uint32_t bits = GetNextWorkRequiredWithChainDB(
+            const Consensus consensus = GetConsensusForNetwork(dinero::Params());
+            auto* daemon = DaemonContext::instance();
+            const uint32_t bits = dinero::mining::NextWorkRequiredForParent(
+                daemon && daemon->header_chain ? daemon->header_chain.get() : nullptr,
+                block.header.prev_block_hash,
                 static_cast<int32_t>(height),
                 static_cast<int64_t>(block.header.timestamp),
                 consensus,
@@ -1204,13 +1208,25 @@ din::Json handle_getblocktemplate(
     // ========== CANONICAL DIFFICULTY SELECTOR ==========
     // ALWAYS route through GetNextWorkRequired - never compute in RPC.
     // This ensures GBT uses the same difficulty as validation/mining.
-    const Consensus consensus = GetConsensusForCurrentNetwork();
+    const Consensus consensus = GetConsensusForNetwork(dinero::Params());
 
     uint32_t bits;
 
-    const int64_t prevMTP = (height == 0)
+    int64_t prevMTP = (height == 0)
         ? static_cast<int64_t>(dinero::Params().genesis.nTime)
         : dinero::GetMedianTimePastAtHeight(chain_db, block_storage, height);
+    if (daemon_ctx && daemon_ctx->header_chain && height > 0) {
+        dinero::consensus::HeaderAsertContext parent;
+        const auto parent_hash = dinero::uint256::FromHexUnsafe(best_hash);
+        if (!daemon_ctx->header_chain->GetAsertContextByHash(
+                parent_hash, parent, dinero::TimingUpgradeAnchorHeight(
+                    static_cast<int32_t>(next_height), consensus)) ||
+            parent.parent_height != height) {
+            result["error"] = "Selected mining parent context unavailable";
+            return result;
+        }
+        prevMTP = parent.parent_mtp;
+    }
     if (height > 0 && prevMTP == 0) {
         result["error"] = "Cannot calculate median time past";
         return result;
@@ -1219,7 +1235,9 @@ din::Json handle_getblocktemplate(
         static_cast<int32_t>(next_height),
         prevMTP,
         static_cast<int64_t>(std::time(nullptr)));
-    bits = GetNextWorkRequiredWithChainDB(
+    bits = dinero::mining::NextWorkRequiredForParent(
+        daemon_ctx && daemon_ctx->header_chain ? daemon_ctx->header_chain.get() : nullptr,
+        dinero::uint256::FromHexUnsafe(best_hash),
         static_cast<int32_t>(next_height),
         currentMTP,
         consensus,
@@ -1391,25 +1409,9 @@ void registerMiningExtrasMethods(
     dinero::g_logger.info("Registered 3 mining extras RPC methods in vNext (incl. mining.getblocktemplate alias)");
 }
 
-// ═══════════════════════════════════════════════════════════════
-// AUTO-REGISTRATION: Call registerMiningExtrasMethods() at startup
-// ═══════════════════════════════════════════════════════════════
-
-namespace {
-    // Dummy variable to force execution at program startup
-    // This ensures mining extras methods are registered automatically
-    struct MiningExtrasAutoRegistration {
-        MiningExtrasAutoRegistration() {
-            // Note: Cannot call registerMiningExtrasMethods() here directly since it
-            // requires server, tx_pool, etc. Instead, rely on main.cpp to call it
-            // OR use the vNext self-registering pattern like other method files
-            dinero::g_logger.info("[AutoReg] Mining extras registration deferred (requires context from main.cpp)");
-        }
-    };
-
-    // This static variable will be constructed before main() runs
-    static MiningExtrasAutoRegistration _auto_register_mining_extras;
-}
+// Mining RPC registration is performed by the explicit context wiring.
+// Do not log from a placeholder static initializer: it runs before main()
+// can select machine-readable commands such as --orchard-build-info.
 
 } // namespace rpc
 } // namespace dinero

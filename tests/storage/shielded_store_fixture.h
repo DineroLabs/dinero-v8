@@ -2,6 +2,7 @@
 // Generated storage fixtures only; never a migration tool.
 #include "storage/chain_db.h"
 #include "storage/chain_write_token.h"
+#include "storage/shielded_cf_comparator.h"
 #include <rocksdb/db.h>
 #include <algorithm>
 #include <filesystem>
@@ -13,7 +14,11 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#ifdef _WIN32
+#include <random>
+#else
 #include <unistd.h>
+#endif
 
 namespace shielded_store_fixture {
 using dinero::ChainDB;
@@ -37,22 +42,41 @@ inline void Setup(bool ok, const char* message) { if (!ok) throw std::runtime_er
 struct TempDir {
     std::filesystem::path path;
     TempDir() {
+#ifdef _WIN32
+        // mkdtemp is POSIX-only; create_directory fails on an existing name,
+        // so retrying random names gives the same no-reuse guarantee.
+        std::random_device rd;
+        for (int attempt = 0; attempt < 100 && path.empty(); ++attempt) {
+            auto candidate = std::filesystem::temp_directory_path() /
+                ("dinero_shielded_store_" + std::to_string(rd()));
+            std::error_code ec;
+            if (std::filesystem::create_directory(candidate, ec)) path = candidate;
+        }
+        Setup(!path.empty(), "create temp dir");
+#else
         auto pattern = (std::filesystem::temp_directory_path() / "dinero_shielded_store_XXXXXX").string();
         const char* created = mkdtemp(pattern.data());
         Setup(created, "mkdtemp"); path = created;
+#endif
     }
     ~TempDir() { std::error_code ec; std::filesystem::remove_all(path, ec); }
 };
 struct Raw {
     std::unique_ptr<rocksdb::DB> db;
     std::vector<rocksdb::ColumnFamilyHandle*> handles;
-    Raw(const std::filesystem::path& path, std::vector<std::string> names = {}) {
+    Raw(const std::filesystem::path& path, std::vector<std::string> names = {},
+        bool named_shielded = true) {
         rocksdb::Options opts;
         const bool create = !names.empty();
         opts.create_if_missing = opts.create_missing_column_families = create;
         if (!create) Setup(rocksdb::DB::ListColumnFamilies(opts, path.string(), &names).ok(), "list CFs");
         std::vector<rocksdb::ColumnFamilyDescriptor> desc;
-        for (const auto& name : names) desc.emplace_back(name, opts);
+        for (const auto& name : names) {
+            rocksdb::ColumnFamilyOptions cf_options(opts);
+            if (name == shielded && named_shielded)
+                cf_options = dinero::storage::ShieldedStateColumnFamilyOptions(std::move(cf_options));
+            desc.emplace_back(name, std::move(cf_options));
+        }
         rocksdb::DB* p = nullptr;
         auto status = create ? rocksdb::DB::Open(opts, path.string(), desc, &handles, &p)
                             : rocksdb::DB::OpenForReadOnly(opts, path.string(), desc, &handles, &p);
@@ -87,13 +111,13 @@ inline std::string NullifierKey(unsigned height) {
 inline void Seed(const std::filesystem::path& path, bool separated = true,
           std::optional<std::string> marker = ready, bool permuted = false,
           const std::string& missing = {}, bool leftover = false,
-          bool add_checkpoint_cf = false) {
+          bool add_checkpoint_cf = false, bool named_shielded = true) {
     auto names = legacy;
     if (separated) names.push_back(shielded);
     if (add_checkpoint_cf) names.push_back("utreexo_checkpoints_v1");
     if (permuted) std::swap(names[7], names[9]);
     if (missing == "prebase_coins") names.erase(std::find(names.begin(), names.end(), missing));
-    Raw raw(path, names);
+    Raw raw(path, names, named_shielded);
     const uint32_t version = 4;
     raw.put("meta", "schema_version", std::string(reinterpret_cast<const char*>(&version), 4));
     if (marker) raw.put("meta", "storage_layout_v1", *marker);

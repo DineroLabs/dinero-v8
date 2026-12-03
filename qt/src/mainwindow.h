@@ -1,8 +1,15 @@
 #pragma once
 
+#include "orcharddisplaypolicy.h"
+#include "walletcatchup.h"
+#include <optional>
+#include <QFrame>
 #include <QMainWindow>
 
 #include "daemonstartuppolicy.h"
+#include "chaintiming.h"
+#include "upgradepolicy.h"
+#include <optional>
 #include <QMap>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -61,6 +68,9 @@ class QQuickWidget;
 
 class MainWindow : public QMainWindow {
   Q_OBJECT
+  friend class OverviewColumnsTest;
+  friend class WalletLayoutTest;
+  friend class MiningOutputZoomTest;
 public:
   explicit MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
                       QWidget* parent = nullptr);
@@ -71,6 +81,7 @@ public:
   dinero::DebugConsole* getDebugConsole() const { return debugConsole_; }
 
 private Q_SLOTS:
+  void onOrchardBalanceChanged(bool known, quint64 confirmedUna, bool current, quint64 height);
   void onRpcResult(const QString& method, const QJsonValue& result);
   void onRpcError(const QString& method, int code, const QString& message);
   void refresh();
@@ -171,14 +182,18 @@ private Q_SLOTS:
   void onConnectionStatusMessage(QString message, QString level);
   void onBlockchainSyncUpdate(int blocks, int headers);
   void maybeAutoStartDaemon();
-  void onStartupWatchdogTimeout();  // #295: fail loud after 60s without RPC
+  void onStartupWatchdogTimeout();  // #295: explain startup delays after five minutes without RPC
 
 private:
   void setupUI();
   bool startDaemonWithOptions(bool showFeedback, bool openLogWindow);
-  bool maybeShowP2PNetworkNotice();
+  bool isP2PPortMappingEnabled();
   void updateStatus(const QJsonObject& info);
   void updateEconomics(const QJsonObject& economics);
+  void refreshTimingText();
+  void startUpdateChecks();
+  void updateCompactTabs();
+  void evaluateUpgradeBanner();
   void updateWallet(const QString& address);
   void updateExplorer(const QJsonValue& block);
   void displayAddressResult(const QJsonObject& result);
@@ -223,6 +238,7 @@ private:
   class PrivateCovenantWidget* privateCovenantWidget_ = nullptr;
   void bindWalletScopedState(const QString& walletName);
   void clearWalletScopedUiState();
+  void finishConfirmedWalletSwitchWithoutBalance(const QString& reason);
   void refreshWalletMiningAddress();
   void startWalletRescan(const QString& statusText);
   bool isInputUtxoMissingError(const QString& errorText) const;
@@ -235,6 +251,10 @@ private:
   void applyPrimaryAddressesToReceiveTab();
   void updateSendModeUi();
   void updateWalletBalanceDisplay();
+  void showWalletBalanceUnavailable(bool transientCatchUp = false);
+  void showWalletUnavailableBanner();
+  void askWalletCatchUp();
+  void forgetWalletCatchUp(bool walletChanged);
   void refreshShieldedBalanceSummary();
   void refreshConfidentialWalletState();
   bool collectSendForm(QString& recipient,
@@ -274,14 +294,14 @@ private:
 #endif
   
   // Overview tab
-  QLabel* lblHeight_;
-  QLabel* lblHeaders_;
+  class InfoRow* lblHeight_;
+  class InfoRow* lblHeaders_;
   QLabel* lblSyncProgress_;
-  QLabel* lblConnections_;
-  QLabel* lblMempool_;  // Overview mempool stats
-  QLabel* lblPhase_;
-  QLabel* lblSupply_;
-  QLabel* lblReward_;
+  class InfoRow* lblConnections_;
+  class InfoRow* lblMempool_;  // Overview mempool stats (kept for metrics export; card shows Mempool)
+  class InfoRow* lblPhase_;
+  class InfoRow* lblSupply_;
+  class InfoRow* lblReward_;
 
   // Monitoring Dashboard widgets (Overview bottom half)
   dinero::qt::OverviewConnectivityCard* overviewConnectivityCard_ = nullptr;
@@ -308,6 +328,11 @@ private:
   QLabel* lblGpuThermalsOverview_;
   QLabel* lblMempoolSize_;
   QLabel* lblMempoolBytes_;
+  QString errorMessageMethod_;  // call whose failure the error bar shows
+  QLabel* lblMempoolFeeRate_ = nullptr;
+  QLabel* lblMempoolFeeRange_ = nullptr;
+  QLabel* lblMempoolOldest_ = nullptr;
+  QLabel* lblMempoolEmpty_ = nullptr;
   QTableWidget* tblMempoolOverview_ = nullptr;
   QSet<QString> overviewMempoolTxids_;
   bool overviewMempoolInitialized_ = false;
@@ -316,6 +341,7 @@ private:
   QLabel* lblPeersStatus_;
   QTableWidget* tblPeersOverview_;
   QTextEdit* txtAlerts_;
+  bool orchardStorageUpgradeAlertShown_ = false;
 
   // v7 Consensus Health (Overview tab)
   QLabel* lblUtreexoHealth_ = nullptr;
@@ -341,6 +367,7 @@ private:
   class QComboBox* cmbWalletAddressMode_ = nullptr;
   QLabel* lblReceivePathHint_ = nullptr;
   QLabel* lblBalance_;
+  QLabel* lblBalanceScope_ = nullptr;
   // v7 PQ health indicator
   QLabel* lblPqRatio_ = nullptr;
   class QProgressBar* barPqRatio_ = nullptr;
@@ -389,6 +416,28 @@ private:
   QLineEdit* edtRecoveryPubkey_ = nullptr;      // Recovery key for conditional vault
   class QSpinBox* spnTimelockDuration_ = nullptr;
   class QComboBox* cmbTimelockUnit_ = nullptr;
+  ChainTiming chainTiming_;
+  void requestMiningRewards(bool force = false);
+  void updateMiningRewards(const QJsonArray& rewards);
+  void showMiningRewardsWaiting();
+  void showMiningRewardsUnavailable();
+  QString miningRewardsReplyAlias() const;
+  class QLabel* lblRewardsHeadline_ = nullptr;
+  class QLabel* lblRewardsPeriod_ = nullptr;
+  class QLabel* lblRewardsMaturing_ = nullptr;
+  class QLabel* lblRewardsLastFound_ = nullptr;
+  int miningRewardsRequestedHeight_ = -1;
+  qint64 miningRewardsRequestedAtMs_ = 0;
+  qint64 miningRewardsVerifiedAtMs_ = 0;
+  bool miningRewardsVerifiedAny_ = false;
+  QString miningRewardsVerifiedMaturing_;
+  QString miningRewardsVerifiedLastFound_;
+  quint64 miningRewardsScopeGeneration_ = 0;
+  class UpgradeBanner* upgradeBanner_ = nullptr;
+  class UpdateChecker* updateChecker_ = nullptr;
+  QString latestReleaseTag_;
+  UpgradePolicy::Notice upgradeNotice_;
+  std::optional<quint32> nodeReleaseHeight_;
   QTableWidget* tblPayrollRecipients_ = nullptr;
   QLabel* lblPayrollTotal_ = nullptr;
   QLineEdit* edtCustomScript_ = nullptr;
@@ -397,9 +446,26 @@ private:
   // Contracts management tab (Phase 4)
   QTableWidget* tblContracts_ = nullptr;
   QLabel* lblContractsSummary_ = nullptr;
+  QLabel* lblContractsEmpty_ = nullptr;
   bool pendingContractsRefresh_ = false;
   void refreshContractsList();
   void updateContractsTable(const QJsonValue& txList);
+  void updateContractsEmptyState();
+
+  // Covenants tab: public/private toggle and the live review beside the form.
+  QPushButton* covenantKindPublic_ = nullptr;
+  QPushButton* covenantKindPrivate_ = nullptr;
+  QGroupBox* covenantReviewBox_ = nullptr;
+  QLabel* lblReviewTemplate_ = nullptr;
+  QLabel* lblReviewRecipient_ = nullptr;
+  QLabel* lblReviewLocked_ = nullptr;
+  QLabel* lblReviewDeliveredName_ = nullptr;
+  QLabel* lblReviewDelivered_ = nullptr;
+  QLabel* lblReviewFee_ = nullptr;
+  QLabel* lblReviewTotal_ = nullptr;
+  QLabel* lblReviewRule_ = nullptr;
+  QLabel* lblReviewStatus_ = nullptr;
+  void updateCovenantReview();
 
   struct PendingHardwareWalletSend {
     bool active = false;
@@ -490,6 +556,9 @@ private:
   QPushButton* btnStartMining_;  // v0.14.0.4: Single toggle button (Start ↔ Stop)
   QPushButton* btnStopMining_;   // Legacy - kept for compatibility, hidden in UI
   QPushButton* btnUseWalletAddr_;  // "Use Wallet" button for mining address
+  bool miningWalletAddressPending_ = false;
+  QString miningWalletAddressRequestWallet_;
+  QString miningWalletAddressPriorText_;
   QLabel* lblMiningStatus_ = nullptr;
   QLabel* lblMiningReadiness_ = nullptr;
   QLabel* lblHashrate_;
@@ -513,6 +582,12 @@ private:
   // Mining tab. Adding the first tab emits that signal synchronously, so this
   // must be null until the mining output widget exists.
   QTextEdit* txtMiningOutput_ = nullptr;
+  // Mining output text size: - / + in its top-right corner and Cmd -/+/=.
+  int miningOutputFontPx_ = 10;
+  quint32 miningHashColorRgb_ = 0x00ff00;
+  QPushButton* btnMiningZoomOut_ = nullptr;
+  QPushButton* btnMiningZoomIn_ = nullptr;
+  void applyMiningOutputFontSize(int px);
   QTabWidget* mainTabs_ = nullptr;
   QWidget* sendComposer_ = nullptr;
   QGroupBox* sendFormGroup_ = nullptr;
@@ -541,6 +616,7 @@ private:
   // Daemon process (if started by GUI)
   class QProcess* daemonProcess_;
   bool suppressErrorDialogs_;  // Suppress error dialogs during daemon startup
+  bool daemonEverConnected_ = false;
   bool autoStartDaemonAttempted_ = false;
   bool daemonStopRequested_ = false;  // #295: user pressed Stop Daemon — suppress exit dialog
   int daemonLaunchRetries_ = 0;  // auto-retry transient launch races (datadir lock / port held by a slow-exiting prior daemon) before showing the failure dialog
@@ -567,6 +643,16 @@ private:
   // path can poke it for an immediate refresh; otherwise it would only
   // re-fetch on its 6s tip-poll timer and display stale balance/notes.
   class ShieldedWidget* shieldedWidget_ = nullptr;
+  class OrchardWidget* orchardWidget_ = nullptr;  // only with DIN_ENABLE_ORCHARD_UI
+  // Wallet page, "Shielded / private": the Orchard balance (fed by the
+  // Orchard page) and, only when it holds something, the retired pool.
+  QLabel* lblOrchardBalance_ = nullptr;
+  QLabel* lblRetiredPoolCaption_ = nullptr;
+  std::optional<OrchardDisplay::KnownBalance> cachedOrchard_;
+  // Transaction History: how many of the newest rows are asked for.
+  int historyCount_ = 200;
+  QPushButton* btnShowOlderTxs_ = nullptr;
+  QLabel* lblTransactionFooter_ = nullptr;
 
   // NOTE: Lightning Network moved to separate lightning-main branch (L2)
   // dinero::LightningWidget* lightningWidget_;  // REMOVED for L1 purity
@@ -584,6 +670,7 @@ private:
     // SV2-specific: session-cumulative accepted share count (pool's
     // per-submit accepted_count field is only 1 per ack).
     qint64 sv2_shares_accepted = 0;
+    qint64 sv2_candidates_submitted = 0;
     qint64 sv2_hashrate_updates = 0;
     qint64 sv2_window_bps = -1;
     qint64 sv2_window_shares = 0;
@@ -592,6 +679,7 @@ private:
   
   // Mining statistics UI
   QLabel* lblBlocksFound_ = nullptr;
+  QLabel* lblBlocksCaption_ = nullptr;
   QLabel* lblMiningUptimeCaption_ = nullptr;
   QLabel* lblMiningUptime_ = nullptr;
   QLabel* lblCurrentHash_ = nullptr;
@@ -612,6 +700,7 @@ private:
     qint64 highlightUntilMs = 0;
   };
   QVector<MiningHashSample> miningHashSamples_;
+  bool miningFoundPendingTemplate_ = false;
   QString miningSessionHeader_;
   QLabel* miningHashOverlay_ = nullptr;
   QHash<QString, quint64> transientMiningErrorGenerations_;
@@ -625,6 +714,8 @@ private:
   };
   QVector<MiningSessionFind> miningSessionFinds_;
   QPushButton* btnMiningSessionFinds_ = nullptr;
+  QWidget* miningSessionCountGroup_ = nullptr;
+  QLabel* lblMiningSessionCount_ = nullptr;
   QLabel* mottoTickerLabel_ = nullptr;
   void updateMiningStats();
   void updateMiningRuntimeLabel();
@@ -645,6 +736,7 @@ private:
 
   // Wallet lock/unlock (single toggle button with status in text)
   QPushButton* btnWalletLock_;      // Shows status + toggles Lock/Unlock
+  QFrame* recoveryReminder_ = nullptr;  // "your recovery words are not confirmed" (recoverywordspolicy.h)
   QPushButton* btnEncryptWallet_;
   class QComboBox* cmbWalletSelector_;
   QPushButton* btnLoadWallet_;
@@ -657,6 +749,8 @@ private:
   bool walletReorgInfoSupported_ = true;
   bool walletSwitchInFlight_;
   QString pendingWalletOpenName_;
+  QString confirmedWalletOpenName_;
+  bool confirmedWalletOpenUnlocked_ = false;
   bool shuttingDown_;
   QTimer* safeModeRescanRetryTimer_;
   int safeModeRescanRetryAttempts_;
@@ -670,6 +764,7 @@ private:
 
   // Receive tab (address list)
   QTableWidget* tblAddresses_;
+  QLabel* lblAddressListStatus_ = nullptr;
   QPushButton* btnDeriveAddress_;
   class QComboBox* cmbReceiveMode_ = nullptr;
   QPushButton* btnLoadAllAddresses_ = nullptr;
@@ -680,6 +775,7 @@ private:
 
   // Transactions tab (history)
   QTableWidget* tblTransactions_;
+  QLabel* lblTransactionListStatus_ = nullptr;
   class QComboBox* cmbTxTypeFilter_ = nullptr;
   void loadTransactionHistory();
   void updateTransactionTable(const QJsonArray& transactions);
@@ -782,8 +878,23 @@ private:
   QJsonObject cachedNetworkInfo_;
   double cachedBalance_ = 0.0;
   double cachedTransparentBalance_ = 0.0;
+  bool walletBalanceAccepted_ = false;
+  bool walletBalanceUnavailable_ = false;
+  // How far a wallet that is catching up has got (wallet.getsyncstate), while
+  // its balance is refused. Never kept across a wallet switch.
+  std::optional<WalletCatchUp::Progress> walletCatchUp_;
+  QTimer* walletCatchUpTimer_ = nullptr;
+  bool walletCatchUpInFlight_ = false;
+  bool walletCatchUpDiscardNext_ = false;
+  bool walletRecoveryUnlockNeeded_ = false;
+  qint64 walletBalanceVerifiedAtMs_ = 0;
+  bool walletSendReady_ = false;
+  bool walletTransparentV3SendReady_ = false;
+  bool legacyShieldedBalanceUnsupported_ = false;
+  QString walletSendUnavailableReason_ = "Waiting for a current wallet balance";
   double cachedP2mrBalance_ = 0.0;
   double cachedShieldedBalance_ = 0.0;
+  bool cachedShieldedRetired_ = false;
   double cachedPendingBalance_ = 0.0;
   double cachedMiningBalance_ = 0.0;
   bool cachedMiningActive_ = false;

@@ -1,4 +1,5 @@
 #include "consensus/chainparams.h"
+#include "consensus/coinbase_structure.h"
 #include "consensus/contextual_locks.h"
 #include "consensus/block_index.h"
 #include "consensus/shielded/resource_limits.h"
@@ -19,6 +20,7 @@ extern "C" {
 #include <secp256k1_generator.h>
 }
 #include "consensus/limits.h"              // MAX_BLOCK_SIZE, MAX_BLOCK_WEIGHT, MAX_BLOCK_SIGOPS_COST
+#include "consensus/sigops.h"
 #include "consensus/outpoint.h"            // Phase M.2: Binary OutPoint comparison
 #include "consensus/utreexo_activation.h"   // Phase 3: Utreexo activation rule
 #include "consensus/utreexo_canonical_roots_activation.h"  // Apr 13 2026 Stage 3 fork
@@ -38,6 +40,7 @@ extern "C" {
 #include "consensus/subsidy.h"  // Canonical monetary policy
 #include "consensus/utreexo_stump.h"       // Transition proof cross-check
 #include "consensus/state_commitment.h"    // state_commitment_v1: DNRS lookup + IsStateCommitmentActive
+#include "consensus/filter_commitment.h"
 #include "consensus/shielded/shielded_root.h"  // post-block SHR1 root for the commitment value check
 #include <algorithm>
 #include <sstream>
@@ -223,6 +226,197 @@ bool SpentOutputMatchesBlockOutput(
 
 }  // namespace
 
+bool CheckStatelessBlockContextReadOnly(
+    const Block& block, uint32_t height,
+    const std::vector<SpentOutputData>* spent_outputs,
+    const LockMtpLookup& branch_mtp, std::string& error) {
+    if (block.vtx.empty()) {
+        error = "stateless-context-missing-coinbase";
+        return false;
+    }
+    const auto& coinbase = block.vtx.front();
+    if (coinbase.vin.size() != 1 || coinbase.vout.empty() ||
+        !coinbase.vin.front().prevout.txid.IsNull()) {
+        error = "stateless-context-invalid-coinbase-framing";
+        return false;
+    }
+    if (IsCoinbaseStructureActive(height, Params().coinbase_structure_activation_height) &&
+        !coinbase.IsCoinbase()) {
+        error = "invalid-coinbase-prevout-structure";
+        return false;
+    }
+    // Match BlockAcceptor's existing raw BIP34 parser exactly, including its
+    // historical ability to read the height prefix through the serialized
+    // sequence when the script is shorter than the claimed prefix length.
+    // Tightening that parser is a separate activation/history-scan decision.
+    const auto& script = coinbase.vin.front().scriptSig;
+    if (script.size() < 2 || script.size() > 100) {
+        error = "stateless-context-invalid-coinbase-height-script";
+        return false;
+    }
+    uint64_t encoded_height = 0;
+    const uint8_t height_len = script.front();
+    if (height_len > 0 && height_len <= 5) {
+        const uint32_t sequence = coinbase.vin.front().sequence;
+        for (size_t i = 0; i < height_len; ++i) {
+            const size_t byte_index = i + 1;
+            const uint8_t byte = byte_index < script.size()
+                ? script[byte_index]
+                : static_cast<uint8_t>(sequence >> (8 * (byte_index - script.size())));
+            encoded_height |= static_cast<uint64_t>(byte) << (i * 8);
+        }
+    }
+    if (encoded_height != height) {
+        error = "stateless-context-bip34-height-mismatch";
+        return false;
+    }
+    if (RequiresFilterCommitment(height) &&
+        !FindFilterCommitmentIndexForBlock(coinbase, height,
+            Params().coinbase_structure_activation_height)) {
+        error = "stateless-context-missing-dnrf";
+        return false;
+    }
+    if (height >= Params().shielded_coinbase_reject_activation_height &&
+        UsesShieldedValueSemantics(coinbase)) {
+        error = "coinbase-carries-shielded-bundle";
+        return false;
+    }
+    if (IsStateCommitmentActive(height, Params().state_commitment_activation_height) &&
+        FindStateCommitment(coinbase).status != StateCommitmentStatus::Ok) {
+        error = "stateless-context-invalid-state-commitment";
+        return false;
+    }
+    if (!shielded::CheckAuthBlockResources(block.vtx, height,
+            Params().shielded_spend_auth_activation_height, error,
+            shielded::CompactRulesFor(Params()))) return false;
+    unsigned int sigop_cost = 0;
+    if (!CheckBlockSigops(block, sigop_cost, error)) {
+        error = "block-sigops-exceeded: " + error;
+        return false;
+    }
+
+    size_t input_count = 0;
+    for (size_t tx_idx = 1; tx_idx < block.vtx.size(); ++tx_idx) {
+        input_count += block.vtx[tx_idx].vin.size();
+    }
+    if (input_count != (spent_outputs ? spent_outputs->size() : 0)) {
+        error = "stateless-context-spent-output-count-mismatch";
+        return false;
+    }
+    std::unordered_set<OutPoint> seen_spends;
+    std::unordered_map<OutPoint, BlockOutputRef> block_outputs;
+    for (size_t tx_idx = 0; tx_idx < block.vtx.size(); ++tx_idx) {
+        const auto& tx = block.vtx[tx_idx];
+        const TxId txid = tx.GetTxid();
+        for (uint32_t vout = 0; vout < tx.vout.size(); ++vout) {
+            block_outputs.emplace(OutPoint(txid, vout),
+                                  BlockOutputRef{&tx.vout[vout], tx.IsCoinbase(), tx_idx});
+        }
+    }
+    size_t spent_index = 0;
+    for (size_t tx_idx = 1; tx_idx < block.vtx.size(); ++tx_idx) {
+        const auto& tx = block.vtx[tx_idx];
+        const bool has_shielded_bundle = UsesShieldedValueSemantics(tx);
+        if (tx.IsCoinbase() ||
+            (!Transaction::IsShieldedVersion(tx.version) &&
+             !tx.shielded_bundle_bytes.empty()) ||
+            (Transaction::IsShieldedVersion(tx.version) &&
+             tx.shielded_bundle_bytes.empty()) ||
+            (!has_shielded_bundle && (tx.vin.empty() || tx.vout.empty()))) {
+            error = "stateless-context-invalid-transaction-inputs";
+            return false;
+        }
+        std::vector<UTXOEntry> input_utxos;
+        std::vector<std::optional<uint32_t>> input_heights;
+        std::vector<size_t> legacy_relative_inputs;
+        input_utxos.reserve(tx.vin.size());
+        input_heights.reserve(tx.vin.size());
+        for (const auto& input : tx.vin) {
+            const OutPoint prevout(input.prevout.txid, input.prevout.vout);
+            if (!seen_spends.insert(prevout).second) {
+                error = "stateless-context-double-spend";
+                return false;
+            }
+            const auto& spent = (*spent_outputs)[spent_index++];
+            const auto intra = block_outputs.find(prevout);
+            if (intra != block_outputs.end() && intra->second.tx_index < tx_idx &&
+                !SpentOutputMatchesBlockOutput(spent, *intra->second.output,
+                                               height, intra->second.is_coinbase)) {
+                error = "stateless-context-intrablock-spent-output-mismatch";
+                return false;
+            }
+            const bool v2_leaf = IsUtreexoMaturityLeafActive(spent.created_height);
+            if (EvaluateUtreexoStatelessMaturity(height, spent.created_height,
+                                                 spent.is_coinbase) ==
+                UtreexoStatelessMaturityStatus::IMMATURE_COINBASE) {
+                error = "stateless-coinbase-maturity-violation";
+                return false;
+            }
+            // A v1 Utreexo leaf authenticates the outpoint/value/script, but
+            // not the sidecar's exact creation height. Its leaf format does
+            // prove creation before the v2 activation. Check relative locks
+            // against the latest possible creation height: a pass is then
+            // valid for every height the old output could have had. Accepted
+            // headers make branch MTP nondecreasing, so the same bound is
+            // conservative for time locks. A failed bound is only
+            // uncertainty, not proof that the block is invalid.
+            const uint32_t leaf_activation = GetUtreexoMaturityLeafActivationHeight();
+            const auto legacy_upper_bound = leaf_activation > 0 &&
+                    leaf_activation != UINT32_MAX
+                ? std::optional<uint32_t>(leaf_activation - 1)
+                : std::nullopt;
+            input_heights.push_back(v2_leaf
+                ? std::optional<uint32_t>(spent.created_height)
+                : legacy_upper_bound);
+            if (!v2_leaf && tx.version >= 2 &&
+                (input.sequence & 0x80000000U) == 0) {
+                legacy_relative_inputs.push_back(input_utxos.size());
+            }
+            input_utxos.emplace_back(AmountUna::Una(spent.value), spent.scriptPubKey,
+                v2_leaf ? spent.created_height : 0, v2_leaf && spent.is_coinbase,
+                spent.is_confidential, spent.commitment);
+        }
+        if (!CheckContextualLocks(tx, height, Params().contextual_locks_activation_height,
+                input_heights, branch_mtp, error, /*defer_unknown_relative=*/false)) {
+            if (!legacy_relative_inputs.empty() &&
+                error.rfind("non-final-relative-", 0) == 0) {
+                // A bound failure may still be a valid old spend. Retry only
+                // the exact-height inputs so their independent violations
+                // retain consensus-invalid classification; never mark a
+                // legacy-bound failure as BLOCK_FAILED_VALID.
+                Transaction exact_only = tx;
+                exact_only.lockTime = 0;
+                for (size_t index : legacy_relative_inputs) {
+                    exact_only.vin[index].sequence |= 0x80000000U;
+                }
+                std::string exact_error;
+                if (CheckContextualLocks(exact_only, height,
+                        Params().contextual_locks_activation_height,
+                        input_heights, branch_mtp, exact_error,
+                        /*defer_unknown_relative=*/false)) {
+                    error = "contextual-lock-legacy-height-unverified";
+                } else {
+                    error = std::move(exact_error);
+                }
+            }
+            return false;
+        }
+        if (tx.HasConfidentialOutputs() || HasConfidentialInputs(input_utxos)) {
+            error = "Legacy private lane removed";
+            return false;
+        }
+        const PrecomputedTransactionData precomputed(tx, input_utxos);
+        for (size_t input_idx = 0; input_idx < tx.vin.size(); ++input_idx) {
+            if (ValidateSpend(tx, input_idx, input_utxos[input_idx], height,
+                              Params(), input_utxos, &precomputed) != ScriptValidationResult::OK) {
+                error = "stateless-context-script-verification-failed";
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Phase 2: Pure Consensus Architecture
 // ═══════════════════════════════════════════════════════════════════════════
@@ -235,8 +429,8 @@ bool SpentOutputMatchesBlockOutput(
 // - Snapshot-first validation (failed block = restore snapshot)
 // ═══════════════════════════════════════════════════════════════════════════
 
-BlockValidator::BlockValidator(IConsensusUTXOSet* utxo_set)
-    : consensus_utxo_set_(utxo_set) {
+BlockValidator::BlockValidator(IConsensusUTXOSet* utxo_set, BranchMtpLookup branch_mtp)
+    : consensus_utxo_set_(utxo_set), branch_mtp_(std::move(branch_mtp)) {
     if (!consensus_utxo_set_) {
         throw std::runtime_error("BlockValidator: Consensus UTXO set cannot be null");
     }
@@ -282,14 +476,8 @@ bool BlockValidator::ComputeUtreexoRootPure(const Block& block, uint32_t height,
     if (!shielded::CheckAuthBlockResources(block.vtx, height,
             Params().shielded_spend_auth_activation_height, error,
             shielded::CompactRulesFor(Params()))) return false;
-
-    std::cout << "\n🔍 [ComputeUtreexoRootPure] ENTRY" << std::endl;
-    std::cout << "   height=" << height << std::endl;
-    std::cout << "   block.vtx.size()=" << block.vtx.size() << std::endl;
-
     // Check if Utreexo is active at this height
     if (!IsUtreexoActive(height)) {
-        std::cout << "   Utreexo NOT active at height " << height << std::endl;
         computed_utreexo_root.SetNull();
         return true;  // Empty root when Utreexo not active
     }
@@ -301,7 +489,6 @@ bool BlockValidator::ComputeUtreexoRootPure(const Block& block, uint32_t height,
         return true;  // No forest = empty root
     }
 
-    std::cout << "   Forest leaves before: " << consensus_utxo_set_->SnapshotForestLeafCount() << std::endl;
 
     // Clone current forest promoted to the semantics at `height`. This is
     // the single-source-of-truth factory (Apr 13 2026 Stage 3 — the old
@@ -317,7 +504,6 @@ bool BlockValidator::ComputeUtreexoRootPure(const Block& block, uint32_t height,
         auto forest_lock = consensus_utxo_set_->LockForestShared();
         snapshot = consensus_utxo_set_->GetForest().cloneForHeight(height);
     }
-    std::cout << "   Cloned forest, snapshot leaves: " << snapshot.getNumLeaves() << std::endl;
 
     // ═══════════════════════════════════════════════════════════════════════════
     // UTREEXO CANONICAL ORDER: REMOVE ALL → ADD ALL
@@ -358,10 +544,6 @@ bool BlockValidator::ComputeUtreexoRootPure(const Block& block, uint32_t height,
         }
     }
 
-    if (!intra_block_spends.empty()) {
-        std::cout << "   [Pure] " << intra_block_spends.size()
-                  << " intra-block ephemeral UTXOs (skipped in forest)" << std::endl;
-    }
 
     // PASS 1: REMOVE ALL spent UTXOs (entire block)
     std::vector<std::pair<uint64_t, UtreexoHash>> removals;
@@ -437,7 +619,6 @@ bool BlockValidator::ComputeUtreexoRootPure(const Block& block, uint32_t height,
 
             // Skip outputs consumed within this block (ephemeral)
             if (intra_block_spends.count(out)) {
-                std::cout << "   [Pure] Skipping ephemeral output " << n << std::endl;
                 continue;
             }
 
@@ -454,18 +635,6 @@ bool BlockValidator::ComputeUtreexoRootPure(const Block& block, uint32_t height,
                 tx.IsCoinbase()
             );
 
-            {
-                std::ostringstream lh;
-                for (size_t b = 0; b < std::min(leafHash.size(), size_t(8)); b++)
-                    lh << std::hex << std::setfill('0') << std::setw(2) << (int)leafHash[b];
-                std::cout << "   [Pure] Adding output " << n << ": "
-                          << "value=" << leaf_value
-                          << ", spk_size=" << output.scriptPubKey.size()
-                          << ", is_ct=" << output.is_confidential
-                          << ", txid=" << txid.AsUint256().GetHex().substr(0, 16)
-                          << ", leaf=" << lh.str()
-                          << std::endl;
-            }
 
             // Add to snapshot
             uint64_t pos = snapshot.add(leafHash);
@@ -474,19 +643,12 @@ bool BlockValidator::ComputeUtreexoRootPure(const Block& block, uint32_t height,
                         snapshot.describeAddFailure(leafHash);
                 return false;
             }
-            std::cout << "   [Pure] Added at position: " << pos << std::endl;
         }
     }
 
     // Extract AFTER-state root from snapshot
-    std::cout << "   [Pure] Snapshot leaves after: " << snapshot.getNumLeaves() << std::endl;
     UtreexoHash temp_root = snapshot.getCommitment();
 
-    std::ostringstream root_hex;
-    for (size_t i = 0; i < std::min(temp_root.size(), size_t(32)); ++i) {
-        root_hex << std::hex << std::setfill('0') << std::setw(2) << static_cast<int>(temp_root[i]);
-    }
-    std::cout << "   [Pure] Computed root: " << root_hex.str() << std::endl;
 
     if (temp_root.size() == 32) {
         std::memcpy(computed_utreexo_root.data, temp_root.data(), 32);
@@ -494,7 +656,6 @@ bool BlockValidator::ComputeUtreexoRootPure(const Block& block, uint32_t height,
         computed_utreexo_root.SetNull();
     }
 
-    std::cout << "🔍 [ComputeUtreexoRootPure] EXIT (success)" << std::endl;
     // temp_forest goes out of scope and is discarded (no mutation of real forest)
     return true;
 }
@@ -949,10 +1110,27 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
     // Initialize undo data before any validation exits so callers always get
     // a height/hash-consistent container and rollback can capture genesis-state snapshots.
     undo = BlockUndo(height, block_hash);
+    if (consensus::IsCoinbaseStructureActive(
+            height, Params().coinbase_structure_activation_height) &&
+        (block.vtx.empty() || !block.vtx.front().IsCoinbase())) {
+        error = "invalid-coinbase-prevout-structure";
+        return false;
+    }
     if (!shielded::CheckAuthBlockResources(block.vtx, height,
             Params().shielded_spend_auth_activation_height, error,
             shielded::CompactRulesFor(Params()))) return false;
+    unsigned int sigop_cost = 0;
+    std::string sigops_error;
+    if (!consensus::CheckBlockSigops(block, sigop_cost, sigops_error)) {
+        error = "block-sigops-exceeded: " + sigops_error;
+        return false;
+    }
 
+
+    // Private replay checkpoints precede even the historical forest-mode flip.
+    // The ordinary backend returns null and retains its existing snapshot path.
+    auto replay_rollback = consensus_utxo_set_
+        ? consensus_utxo_set_->BeginBlockConnectRollback() : nullptr;
 
     // ═════════════════════════════════════════════════════════════════════════
     // Apr 13 2026 Stage 3 — Utreexo canonical-roots fork activation.
@@ -1015,7 +1193,7 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
     // structural rejects that happen before any deeper consensus work.
     UTXOSnapshot pre_block_snapshot;
     const bool snapshot_supported =
-        consensus_utxo_set_ && consensus_utxo_set_->SupportsSnapshotRestore();
+        !replay_rollback && consensus_utxo_set_ && consensus_utxo_set_->SupportsSnapshotRestore();
     if (snapshot_supported) {
         pre_block_snapshot = consensus_utxo_set_->Snapshot();
     }
@@ -1294,13 +1472,9 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
     UtreexoDelta delta;
     bool utreexo_validation_active = false;
 
-    std::cout << "🔍 [UTREEXO] Height=" << height
-              << " | Forest=" << (consensus_utxo_set_ ? "EXISTS" : "NULL")
-              << " | Active=" << IsUtreexoActive(height) << std::endl;
 
     if (consensus_utxo_set_) {
         if (IsUtreexoActive(height)) {
-            std::cout << "✅ [UTREEXO] Active - dual validation enabled" << std::endl;
 
             // ═══════════════════════════════════════════════════════════════════════
             // PRE-VALIDATION INVARIANT: Forest state must match expected root_before
@@ -1330,7 +1504,6 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
 
             // Enforce Phase 3 height limit (prevents accidental production deployment)
             bool snapshot_allowed = IsUtreexoSnapshotAllowed(height);
-            std::cout << "🔍 [UTREEXO] Snapshot allowed: " << snapshot_allowed << std::endl;
 
             if (!snapshot_allowed) {
                 std::cout << "❌ [UTREEXO] BLOCKED by height limit!" << std::endl;
@@ -1341,10 +1514,7 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
             // Initialize delta with current state
             delta.numLeavesBefore = consensus_utxo_set_->SnapshotForestLeafCount();
             utreexo_validation_active = true;
-            std::cout << "📊 [UTREEXO] Delta initialized | Leaves: "
-                      << delta.numLeavesBefore << std::endl;
         } else {
-            std::cout << "⏳ [UTREEXO] Not active yet - accumulator tracking only" << std::endl;
             // Still track leaves even if not enforcing yet
             delta.numLeavesBefore = consensus_utxo_set_->SnapshotForestLeafCount();
             utreexo_validation_active = true;  // Track but don't enforce
@@ -1523,6 +1693,7 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
             };
 
             const auto lookup_lock_mtp = [&](uint32_t wanted) -> std::optional<uint64_t> {
+                if (branch_mtp_) return branch_mtp_(block.header.prev_block_hash, wanted);
                 const auto* cursor = FindBlockIndex(block.header.prev_block_hash);
                 while (cursor && cursor->height > wanted) cursor = cursor->pprev;
                 if (!cursor || cursor->height != wanted) return std::nullopt;
@@ -1627,7 +1798,7 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
                 // This validates signatures and script execution
                 // Pass all_utxos for BIP341 Taproot sighash computation
                 ScriptValidationResult script_result = ValidateSpend(
-                    tx, input_idx, utxo, height, fee_input_utxos,
+                    tx, input_idx, utxo, height, Params(), fee_input_utxos,
                     &covenant_precomputed);
 
                 if (script_result != ScriptValidationResult::OK) {
@@ -1798,7 +1969,9 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
 
     // The normal connect and CSN replay paths share one exact reward
     // comparator. Every coinbase output counts; all totals are checked.
-    if (!CheckCoinbaseReward(coinbase_tx, height, total_fees, error)) {
+    if (!CheckCoinbaseReward(coinbase_tx, height,
+                             Params().sixty_second_activation_height,
+                             total_fees, error)) {
         return false;
     }
     
@@ -2186,6 +2359,7 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
             return false;
         }
 
+        if (replay_rollback) replay_rollback->Commit();
         block_connect_success = true;
         std::cout << "✅ [STATELESS] Block " << height
                   << " validated via proofs — skipping forest-clone path" << std::endl;
@@ -2245,11 +2419,16 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
     // ═════════════════════════════════════════════════════════════════════════
 
     if (consensus_utxo_set_) {
-        std::cout << "🔍 [DEBUG] Utreexo forest exists, IsUtreexoActive(" << height << ") = " << IsUtreexoActive(height) << std::endl;
-        std::cout << "🔍 [DEBUG] Forest leaves before: " << consensus_utxo_set_->SnapshotForestLeafCount() << std::endl;
 
-        // 1. Clone current accumulator state (non-destructive simulation)
-        UtreexoForest snapshot = consensus_utxo_set_->GetForest().clone();
+        // 1. Clone current accumulator state (non-destructive simulation).
+        // A retiring private replay owner hands over its live forest instead:
+        // a clone would share every copy-on-write partition and copy each one
+        // this block writes. Any failure before the commit below retires it.
+        std::optional<UtreexoForest> transferred_forest;
+        if (replay_rollback) transferred_forest = replay_rollback->TakeForestForInPlaceConnect();
+        UtreexoForest snapshot = transferred_forest ? std::move(*transferred_forest)
+                                                    : consensus_utxo_set_->GetForest().clone();
+        transferred_forest.reset();
 
         // Phase 8: Reset spent_outputs index for accumulator update
         size_t accumulator_spent_index = 0;
@@ -2287,10 +2466,6 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
                     val_intra_block_spends.insert(outpoint);
                 }
             }
-        }
-        if (!val_intra_block_spends.empty()) {
-            std::cout << "   [Internal] " << val_intra_block_spends.size()
-                      << " intra-block ephemeral UTXOs (skipped in forest)" << std::endl;
         }
 
         // PASS 1: REMOVE ALL spent UTXOs (entire block)
@@ -2434,7 +2609,6 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
 
                 // Skip outputs consumed within this block (ephemeral)
                 if (val_intra_block_spends.count(out)) {
-                    std::cout << "   [Internal] Skipping ephemeral output " << n << std::endl;
                     continue;
                 }
 
@@ -2453,18 +2627,6 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
                     tx.IsCoinbase()
                 );
 
-                {
-                    std::ostringstream lh;
-                    for (size_t b = 0; b < std::min(leafHash.size(), size_t(8)); b++)
-                        lh << std::hex << std::setfill('0') << std::setw(2) << (int)leafHash[b];
-                    std::cout << "   [Internal] Adding output " << n << ": "
-                              << "value=" << leaf_value
-                              << ", spk_size=" << output.scriptPubKey.size()
-                              << ", is_ct=" << output.is_confidential
-                              << ", txid=" << txid.AsUint256().GetHex().substr(0, 16)
-                              << ", leaf=" << lh.str()
-                              << std::endl;
-                }
 
                 // Phase 11a: Add to accumulator and capture assigned position
                 uint64_t position = snapshot.add(leafHash);
@@ -2483,7 +2645,6 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
                             snapshot.describeAddFailure(leafHash);
                     return false;
                 }
-                std::cout << "   [Internal] Added at position: " << position << std::endl;
 
                 // Phase 4/11a: Record addition in delta with position (for undo + indexing)
                 if (IsUtreexoActive(height)) {
@@ -2493,14 +2654,8 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
         }
 
         // 3. Compute AFTER-state root (PURE CONSENSUS)
-        std::cout << "   [Internal] Snapshot leaves after: " << snapshot.getNumLeaves() << std::endl;
         UtreexoHash computed_root = snapshot.getCommitment();
 
-        std::ostringstream computed_hex_internal;
-        for (size_t i = 0; i < std::min(computed_root.size(), size_t(32)); ++i) {
-            computed_hex_internal << std::hex << std::setfill('0') << std::setw(2) << static_cast<int>(computed_root[i]);
-        }
-        std::cout << "   [Internal] Computed root: " << computed_hex_internal.str() << std::endl;
 
         // 4. Store computed root in output parameter (for mining to use)
         if (computed_root.size() == 32) {
@@ -2553,19 +2708,12 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
                 error = "bad-utreexo-root (ROOT_MISMATCH): computed=" + computed_hex.str() +
                         " expected=" + expected_hex.str();
                 return false;
-            } else {
-                std::cout << "✅ [UTREEXO] Root matches header commitment" << std::endl;
             }
         }
 
         // 6. Store delta in undo data (Phase 4: for efficient rollback)
         if (IsUtreexoActive(height)) {
             undo.utreexo_delta = delta;
-            size_t delta_size = delta.getSize();
-            std::cout << "✅ [Phase 4 Delta] Stored delta: "
-                      << delta.deletedLeaves.size() << " deletes, "
-                      << delta.addedLeaves.size() << " adds, "
-                      << delta_size << " bytes" << std::endl;
         }
 
         // ═════════════════════════════════════════════════════════════════════════
@@ -2589,7 +2737,6 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
         auto* active_batch = static_cast<consensus::ConsensusWriteBatch*>(
             active_consensus_write_batch_);
         if (validation_mode_ == ValidationMode::STATEFUL && ibd_config_.isStateful()) {
-            std::cout << "✅ [COMMIT] Applying " << pending_utxo_additions.size() << " pending UTXO additions..." << std::endl;
             for (const auto& [outpoint, entry] : pending_utxo_additions) {
                 if (active_batch != nullptr) {
                     active_batch->StageUTXOAddition(outpoint, entry);
@@ -2605,12 +2752,10 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
                     }
                 }
             }
-            std::cout << "✅ [COMMIT] All " << pending_utxo_additions.size() << " UTXOs committed successfully" << std::endl;
         }
 
         // INV-2: Commit all deferred UTXO spends (proof verification has passed)
         if (validation_mode_ == ValidationMode::STATEFUL && ibd_config_.isStateful()) {
-            std::cout << "✅ [COMMIT] Applying " << pending_utxo_spends.size() << " pending UTXO spends..." << std::endl;
             for (const auto& [outpoint, undo_entry] : pending_utxo_spends) {
                 if (active_batch != nullptr) {
                     active_batch->StageUTXOSpend(outpoint);
@@ -2622,7 +2767,6 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
                     return false;
                 }
             }
-            std::cout << "✅ [COMMIT] All " << pending_utxo_spends.size() << " spends committed successfully" << std::endl;
         }
 
         // INV-5: INVARIANT — All pending AddCoin calls completed above.
@@ -2633,7 +2777,6 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
         // Guarded: takes the forest's exclusive lock so a concurrent RPC/mining/FFI
         // reader cannot be walking the old buffers this move-assign frees.
         consensus_utxo_set_->ReplaceForestGuarded(std::move(snapshot));
-        std::cout << "🔍 [DEBUG] Forest leaves after commit: " << consensus_utxo_set_->SnapshotForestLeafCount() << std::endl;
 
         // ═════════════════════════════════════════════════════════════════════════
         // INV-1: Post-commit forest verification
@@ -2731,11 +2874,8 @@ bool BlockValidator::ConnectBlockInternal(const Block& block, uint32_t height, c
     } else {
         undo.pre_block_shielded_frontier.reset();
     }
+    if (replay_rollback) replay_rollback->Commit();
     block_connect_success = true;
-    std::cout << "✅ [Phase 2] Block " << height
-              << " connected successfully, snapshot "
-              << (has_pre_block_snapshot ? "stored" : "not available (backend unsupported)")
-              << std::endl;
 
     return true;
 }
@@ -3102,6 +3242,7 @@ bool BlockValidator::ValidateTransaction(const Transaction& tx, uint32_t height,
     std::vector<std::optional<uint32_t>> lock_heights;
     for (const auto& coin : input_utxos) lock_heights.push_back(coin.height);
     const auto lookup_mtp = [&](uint32_t wanted) -> std::optional<uint64_t> {
+        if (branch_mtp_) return branch_mtp_(parent_hash, wanted);
         const auto* cursor = FindBlockIndex(parent_hash);
         while (cursor && cursor->height > wanted) cursor = cursor->pprev;
         if (!cursor || cursor->height != wanted) return std::nullopt;
@@ -3130,7 +3271,7 @@ bool BlockValidator::ValidateTransaction(const Transaction& tx, uint32_t height,
         // Use minimal script engine (explicit validation per script type)
         // Pass all input UTXOs for BIP341 Taproot sighash computation
         ScriptValidationResult result = ValidateSpend(
-            tx, i, utxo, height, input_utxos, &covenant_precomputed);
+            tx, i, utxo, height, Params(), input_utxos, &covenant_precomputed);
 
         if (result != ScriptValidationResult::OK) {
             // Map validation result to error message

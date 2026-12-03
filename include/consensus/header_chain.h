@@ -29,9 +29,28 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include <span>
 
 namespace dinero {
+class OrchardSnapshotStore;
 namespace consensus {
+
+// A link that never survives a copy or move. HeaderIndexEntry values are
+// copied out of the selector with parent cleared; a copied skip pointer could
+// dangle after the selector lock is released, so copies start unlinked and
+// fall back to the parent walk.
+class HeaderSkipLink {
+public:
+    HeaderSkipLink() = default;
+    HeaderSkipLink(const HeaderSkipLink&) noexcept {}
+    HeaderSkipLink(HeaderSkipLink&&) noexcept {}
+    HeaderSkipLink& operator=(const HeaderSkipLink&) noexcept { target_ = nullptr; return *this; }
+    HeaderSkipLink& operator=(HeaderSkipLink&&) noexcept { target_ = nullptr; return *this; }
+    const struct HeaderIndexEntry* get() const { return target_; }
+    void set(const struct HeaderIndexEntry* target) { target_ = target; }
+private:
+    const struct HeaderIndexEntry* target_ = nullptr;
+};
 
 /**
  * @brief Header-only index entry (no transactions, no UTXO)
@@ -46,6 +65,7 @@ namespace consensus {
  *
  * This structure contains only what can be validated from headers alone.
  */
+
 struct HeaderIndexEntry {
     // Header identity (Phase M.0 compliant - uint256 is identity)
     uint256 hash;           // Block hash (header hash)
@@ -68,6 +88,12 @@ struct HeaderIndexEntry {
     // (child_count == 0) for the bounded-storage eviction policy. An entry with
     // child_count == 0 that is not best_header_ is a losing side-branch tip.
     uint32_t child_count = 0;
+
+    // Skip pointer to the ancestor at SkipHeight(height) (Bitcoin Core's
+    // pskip). RUNTIME-ONLY, never serialized; makes GetAncestor logarithmic.
+    // Only ever points at an ancestor, and headers are only evicted while
+    // childless, so the target outlives every entry that links to it.
+    HeaderSkipLink skip;
 
     /**
      * @brief Default constructor
@@ -106,6 +132,13 @@ struct HeaderIndexEntry {
      */
     const HeaderIndexEntry* GetAncestor(uint32_t ancestor_height) const;
 
+    // Height the skip pointer of an entry at `height` targets.
+    static uint32_t SkipHeight(uint32_t height);
+    const HeaderIndexEntry* Skip() const { return skip.get(); }
+    // Set the skip pointer from the parent link. The parent's own skip
+    // pointer must already be built (build in ascending height order).
+    void BuildSkip();
+
     /**
      * @brief Get Median Time Past (MTP) for this header's chain
      *
@@ -130,6 +163,27 @@ struct HeaderAsertContext {
     int64_t block1_time{0};
     std::optional<dinero::AsertAnchor> timing_anchor;
 };
+
+// A bounded memo of immutable ancestry facts, not of header acceptance. The
+// caller owns immutable, fully linked entries and serializes access. No entry
+// pointer survives a call, so pruning cannot leave a dangling cache reference.
+class HeaderAsertAncestryCache {
+public:
+    HeaderAsertContext ForParent(const HeaderIndexEntry& parent,
+                                std::optional<uint32_t> timing_anchor_height);
+private:
+    bool populated_{false};
+    uint256 parent_hash_;
+    HeaderAsertContext context_;
+    std::optional<uint32_t> timing_anchor_height_;
+};
+
+// Existing legacy header rules using an owning caller's value-only ancestry.
+// A missing parent context means genesis; callers must bind its selected identity
+// and enforce contiguous parent linkage. This is neither branch selection nor
+// body/state validation. Historical zero-ASERT and regtest policy are preserved.
+bool ValidateHistoricalHeader(const BlockHeader& header,
+                              const std::optional<HeaderAsertContext>& parent);
 
 /**
  * @brief Order side-branch tips by ascending cumulative work (4d-2 / #181).
@@ -187,6 +241,28 @@ public:
      */
     explicit HeaderChainSelector(class HeaderStore* store);
 
+    // Startup form: load the durable failed roots before enforcing the
+    // side-branch budget, so a valid sibling is not pruned first.
+    HeaderChainSelector(class HeaderStore* store, std::span<const uint256> failed_roots);
+
+    // Build an unpublished selector from an independently authenticated complete
+    // selected ancestry and the store's checked snapshot. Revalidates all
+    // present branches and stored height/work. Never evicts, rewrites, clears or
+    // migrates the store. Missing selected headers are seeded in memory from
+    // the caller's durable owner, not fabricated or written back. Throws on any
+    // incompatible row or over-budget branch inventory. The caller retains the
+    // store and serializes startup; this does not authenticate block bodies.
+    static std::shared_ptr<HeaderChainSelector> RestorePreservingBranches(
+        class HeaderStore& store, std::span<const HeaderIndexEntry> selected,
+        std::span<const uint256> failed_roots = {});
+    // Owned form for daemon composition: callers retaining the returned
+    // selector also retain its backing store after service shutdown.
+    static std::shared_ptr<HeaderChainSelector> RestorePreservingBranches(
+        std::shared_ptr<class HeaderStore> store, std::span<const HeaderIndexEntry> selected,
+        std::span<const uint256> failed_roots = {});
+
+
+
     ~HeaderChainSelector();
 
     /**
@@ -211,6 +287,41 @@ public:
      *         false if it was rejected
      */
     bool AddHeader(const BlockHeader& header);
+
+    // Compare one complete caller-supplied genesis-to-tip value sequence under
+    // the selector mutex, including actual parent pointers and stored work.
+    // Does not validate consensus, mutate/persist headers, select a best branch,
+    // pin entries against later eviction, or authorize a caller's values.
+    bool MatchesAncestry(std::span<const HeaderIndexEntry> expected) const;
+
+    // Retains an already authenticated ancestry without changing fork choice.
+    // The guard owns the selector; no borrowed node pointer escapes. Clearing
+    // or reloading the selector refuses while any guard is alive.
+    class AncestryRetention {
+    public:
+        ~AncestryRetention() noexcept;
+        AncestryRetention(const AncestryRetention&)=delete;
+        AncestryRetention& operator=(const AncestryRetention&)=delete;
+    private:
+        friend class HeaderChainSelector;
+        explicit AncestryRetention(std::shared_ptr<HeaderChainSelector> owner)
+            :owner_(std::move(owner)) {}
+        std::shared_ptr<HeaderChainSelector> owner_;
+        uint256 tip_;
+        bool retained_=false;
+    };
+    static std::unique_ptr<AncestryRetention> RetainAncestry(
+        std::shared_ptr<HeaderChainSelector> owner,
+        std::span<const HeaderIndexEntry> expected);
+    // Prepare one exact parent/child transition from an already retained tip.
+    // Keeps the prior guard intact; caller publishes the new guard only after
+    // its canonical commit. No borrowed selector pointer escapes.
+    static std::unique_ptr<AncestryRetention> RetainAdjacent(
+        const AncestryRetention& current,
+        const HeaderIndexEntry& expected_current,
+        const HeaderIndexEntry& expected_next);
+
+
 
     /**
      * Add a header while preserving whether it actually advanced stored state.
@@ -241,7 +352,25 @@ public:
      * @param out Filled with a by-value copy of the best header (parent == nullptr)
      * @return true iff a best header exists
      */
+    // Public chain-view accessors use the highest-work branch that has no
+    // durable failed-status ancestor. Raw headers remain indexed by hash.
     bool GetBestHeaderCopy(HeaderIndexEntry& out) const;
+
+    // The best-work header whose ancestry has no ChainDB failed-status root.
+    // Raw best/header storage are retained for reconsiderblock and reindex.
+    bool GetBestEligibleHeaderCopy(HeaderIndexEntry& out) const;
+
+    // Explicit raw view for retention diagnostics and tests only.
+    bool GetRawBestHeaderCopy(HeaderIndexEntry& out) const;
+    std::optional<HeaderIndexEntry> GetRawBestHeaderValue() const;
+
+    // Diagnostic snapshot of currently retained header hashes.
+    std::vector<uint256> GetAllHeaderHashesCopy() const;
+    void ReplaceFailedHeaderHashes(const std::vector<uint256>& hashes);
+    void MarkFailedHeader(const uint256& hash);
+    void ClearFailedHeaderHashes(std::span<const uint256> hashes);
+    bool IsHeaderFailedForSelection(const uint256& hash) const;
+    uint64_t GetEligibilityGeneration() const;
 
     /** Value-returning best-header accessor; parent is always null. */
     std::optional<HeaderIndexEntry> GetBestHeaderValue() const;
@@ -268,6 +397,12 @@ public:
 
     /** Return whether a header identity is known without exporting its pointer. */
     bool ContainsHeader(const uint256& hash) const;
+
+    /** Validate an observed block header and return its exact parent-derived
+     * height under the selector lock, without inserting it, changing best work,
+     * or certifying a body. Unknown parents/genesis identities refuse. */
+    std::optional<uint32_t> ValidateObservedHeaderHeight(const BlockHeader& header);
+
 
     /**
      * @brief Build a block locator from the best header, entirely under the lock.
@@ -312,6 +447,11 @@ public:
      * @return true iff a best-chain header exists at that height
      */
     bool GetHeaderAtHeightCopy(uint32_t height, HeaderIndexEntry& out) const;
+
+    // Resolve a locator hash only if it is on the eligible ancestry.
+    bool GetEligibleAncestorCopy(const uint256& hash, HeaderIndexEntry& out) const;
+
+    bool GetEligibleHeaderAtHeightCopy(uint32_t height, HeaderIndexEntry& out) const;
 
     /**
      * @brief Compute a header's Median Time Past entirely under the lock (#441).
@@ -444,8 +584,20 @@ public:
     bool SaveBestHeader();
 
 private:
+    // Sealed snapshot publication checks best-chain ancestry and retains this
+    // mutex through its one synced state commit. No selector callback runs
+    // from that critical section; lock order is selected writer -> headers.
+    friend class ::dinero::OrchardSnapshotStore;
+    bool MatchesAncestryUnderLock(std::span<const HeaderIndexEntry> expected) const;
+    // Only retained tips need a count: retaining a tip prevents pruning through
+    // its parent chain. Guards are destroyed before their final shared owner.
+    std::map<uint256,size_t> retained_ancestry_tips_;
+
     // Guards header_index_, best_header_, and header store interactions.
     mutable std::mutex mutex_;
+
+    // Protected by mutex_, just like the immutable parent ancestry it reads.
+    HeaderAsertAncestryCache asert_ancestry_cache_;
 
     // Header storage (hash -> HeaderIndexEntry)
     std::map<uint256, std::unique_ptr<HeaderIndexEntry>> header_index_;
@@ -453,8 +605,17 @@ private:
     // Best header tip (highest chainwork)
     const HeaderIndexEntry* best_header_;
 
+    // A separate eligibility projection keeps the raw best and its storage
+    // retention semantics unchanged. Rebuilt in height order on hydration and
+    // explicit invalidity changes; new headers inherit their parent's flag.
+    const HeaderIndexEntry* eligible_best_header_{nullptr};
+    std::unordered_set<uint256> failed_header_roots_;
+    std::unordered_set<uint256> failed_header_branch_;
+    uint64_t eligibility_generation_{0};
+
     // Persistent storage (Phase N.1: restart safety)
     class HeaderStore* header_store_;  // Not owned, optional
+    std::shared_ptr<class HeaderStore> header_store_owner_; // Owned startup form only.
 
     // 4d-2 (issue #181): bounded side-branch header storage with work-aware
     // eviction. `evictable_tips_` holds every losing side-branch TIP
@@ -502,6 +663,9 @@ private:
      * @param new_entry Newly added header
      */
     void UpdateBestHeader(const HeaderIndexEntry* new_entry);
+    void UpdateEligibleBestHeader(const HeaderIndexEntry* new_entry);
+    std::vector<HeaderIndexEntry*> HeadersByHeightUnderLock() const;
+    void RebuildEligibleHeadersUnderLock(const std::vector<HeaderIndexEntry*>& by_height);
 
     /**
      * @brief Compute chainwork for a header

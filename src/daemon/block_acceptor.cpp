@@ -1,3 +1,4 @@
+#include "daemon/orchard_network_block.h"
 #include "daemon/block_acceptor.h"
 #include "mining/header_layout.h"  // 128-byte BlockHeader v1 constants
 #include "db_meta_utils.hpp"
@@ -9,6 +10,7 @@
 #include "consensus/pow_context.h"
 #include "consensus/pow.hpp"
 #include "consensus/chainparams.h"  // For dinero::Params()
+#include "consensus/coinbase_structure.h"
 #include "consensus/utreexo_activation.h"  // Phase 11a: IsUtreexoActive check
 #include "consensus/block_status_generation.h"
 #include "common/crash_injection.h"
@@ -19,10 +21,12 @@
 #include "consensus/parallel_block_validator.h"  // Phase 6B: Parallel script validation
 #include "consensus/sigops.h"       // Mainnet Blocker: MAX_BLOCK_SIGOPS enforcement
 #include "consensus/merkle_root.h"  // Phase 11a: Canonical merkle computation
+#include "consensus/witness_commitment.h"
 #include "consensus/block_index.h"  // For FindBlockIndex, CBlockIndex::GetMedianTimePast (Reorg MTP fix)
 #include "consensus/block_lifecycle.h"  // BLOCK_HAVE_DATA status flag
 #include "consensus/fork_acceptance_policy.h"  // #803: fork-prior-to-checkpoint, overlay depth cap
 #include "consensus/header_chain.h"  // Fork-aware MTP: HeaderIndexEntry::GetMedianTimePast
+#include "daemon/block_announce_policy.h"
 #include "metrics/metrics_registry.h"
 #include "primitives/block.h"
 #include "wallet/wallet_manager.h"
@@ -127,13 +131,27 @@ BlockAcceptResult BlockAcceptor::AcceptBlockFromRPC(const std::string& blockHex,
         auto* activation_ctx = DaemonContext::instance();
         auto activation_chainstate = std::dynamic_pointer_cast<dinero::ChainstateService>(
             activation_ctx ? activation_ctx->chainstate : nullptr);
-        std::unique_lock<dinero::AnnotatedRecursiveMutex> activation_guard;
+        std::unique_ptr<dinero::ChainstateService::BlockIngressUse> activation_guard;
         if (activation_chainstate) {
-            activation_guard = activation_chainstate->AcquireBlockIngressActivationLock();
+            // This real ingress owner prepares history before taking the same
+            // canonical lock held through the historical or typed write path.
+            activation_guard = dinero::ChainstateService::AcquireBlockIngressUse(activation_chainstate,&blockHex);
+            if(!activation_guard) return BlockAcceptResult::Rejected(BlockRejectCode::CONNECT_FAILED,
+                "Selected ingress owner unavailable");
         }
 
         LOG_INFO("🔍 BlockAcceptor: Processing " + std::to_string(blockHex.length()) + " hex chars from " + source);
         std::cout << "[ACCEPTOR-DEBUG] >>> AcceptBlockFromRPC ENTRY hex_size=" << blockHex.length() << " source=" << source << std::endl;
+
+        if (activation_chainstate) {
+            const auto typed = activation_chainstate->TryAcceptOrchardBlockFromRPC(blockHex);
+            if (typed) {
+                auto result=*typed;
+                activation_guard.reset();
+                result.relayed=AnnounceAcceptedOrchardBlock(activation_chainstate,result);
+                return result;
+            }
+        }
 
         // 1. Parse block from hex
         std::cout << "[ACCEPTOR-DEBUG] Step 1: Parsing block from hex..." << std::endl;
@@ -244,9 +262,15 @@ BlockAcceptResult BlockAcceptor::AcceptBlockFromRPC(const std::string& blockHex,
         }
 
         // 4. Validate merkle root
-        if (!ValidateMerkleRoot(block, error)) {
-            dinero::metrics::MetricsRegistry::IncrementBlocksRejected("invalid-merkle");
-            return BlockAcceptResult::Rejected(BlockRejectCode::INVALID_MERKLE_ROOT, error, block_hash, newHeight);
+        if (!ValidateBodyCommitments(block, static_cast<uint32_t>(newHeight), error)) {
+            const bool witness_failure = error.rfind("bad-witness-commitment", 0) == 0 ||
+                                         error.rfind("missing-witness-commitment", 0) == 0;
+            dinero::metrics::MetricsRegistry::IncrementBlocksRejected(
+                witness_failure ? "invalid-witness-commitment" : "invalid-merkle");
+            return BlockAcceptResult::Rejected(
+                witness_failure ? BlockRejectCode::INVALID_TRANSACTION :
+                                  BlockRejectCode::INVALID_MERKLE_ROOT,
+                error, block_hash, newHeight);
         }
 
         // 4.5. Validate signature operations (MAINNET BLOCKER FIX)
@@ -600,19 +624,36 @@ BlockAcceptResult BlockAcceptor::AcceptBlockFromRPC(const std::string& blockHex,
         std::cout << "[ACCEPTOR-DEBUG] Block connected successfully!" << std::endl;
 
         // Phase 40: Trigger chain activation after successful block acceptance
-        // BEFORE NotifyBlockConnected so relay gating sees the real active tip.
+        // BEFORE preparing notifications so relay gating sees the real active tip.
         // This notifies services and (in Phase 41) will trigger reorg logic
         if (ctx_ && ctx_->chainstate) {
             auto chainstate = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx_->chainstate);
             if (chainstate) {
-                chainstate->ActivateBestChain();
+                // A historical body below the snapshot base, stored while
+                // the snapshot's history is backfilled, cannot change the
+                // selected chain: it is not promoted until the replay proves
+                // the snapshot, and the below-base fork guard blocks its
+                // activation (see the precheck above). An activation pass for
+                // it only re-audits the unchanged tip under the selected lock.
+                // Measured on a snapshot node: ~236 ms per body, about four
+                // bodies a second for hours, the selected lock held 84% to
+                // 95% of the time, and the wallet's recovery and the Orchard
+                // history download, which need that lock, starved. The audit
+                // itself is untouched: every block that can become the tip
+                // still runs the pass, and the periodic safety net still does.
+                const bool pre_base_history_body =
+                    chainstate->IsAssumeUTXOActive() &&
+                    newHeight < chainstate->GetAssumeUTXOBaseHeight();
+                if (!pre_base_history_body) {
+                    chainstate->ActivateBestChain();
+                }
             }
         }
 
         // 7. Notify subsystems after activation.
         // This ensures canonical blocks are announced once they are active tip.
         std::cout << "[ACCEPTOR-DEBUG] Step 7: Notifying subsystems..." << std::endl;
-        NotifyBlockConnected(block, newHeight);
+        const auto announce_hash = PrepareBlockConnectedNotifications(block, newHeight);
 
         // Accepted result should always report the incoming block hash.
         // Canonical height-index may legitimately lag until ActivateBestChain runs.
@@ -703,6 +744,22 @@ BlockAcceptResult BlockAcceptor::AcceptBlockFromRPC(const std::string& blockHex,
         // ========== End IBD Detection ==========
 
         LOG_INFO("✅ Block accepted at height " + std::to_string(newHeight) + ", hash: " + block.blockHash.substr(0, 16) + "...");
+
+        // Validation, activation, relay eligibility and the shared sync history
+        // above require the ingress owner. Socket writes do not: a slow peer's
+        // send mutex must not hold the chainstate lock against wallet/proof RPCs.
+        // Keep synchronous relay (and its backpressure) after releasing the owner,
+        // as the Orchard path does, rather than using a dropping async outbox.
+        activation_guard.reset();
+        if (!announce_hash.empty() && activation_chainstate) {
+            try {
+                activation_chainstate->BroadcastNewBlock(announce_hash);
+                LOG_INFO("✅ Block announced via ChainstateService (active tip) hash=" +
+                         announce_hash.substr(0, 16) + "...");
+            } catch (const std::exception& e) {
+                LOG_ERROR("❌ Failed to broadcast block via ChainstateService: " + std::string(e.what()));
+            }
+        }
 
         return result;
 
@@ -1081,7 +1138,7 @@ bool BlockAcceptor::ValidateProofOfWork(const ParsedBlock& block, uint32_t block
         std::cout << "[POW-DEBUG] Validating PoW for block at height " << nextHeight << std::endl;
 
         // Share the template/header path's network and activation parameters.
-        const Consensus consensus = dinero::GetConsensusForCurrentNetwork();
+        const Consensus consensus = dinero::GetConsensusForNetwork(dinero::Params());
 
         uint32_t requiredBits = 0;
 
@@ -1454,7 +1511,8 @@ bool BlockAcceptor::ValidateParentLink(const ParsedBlock& block, uint64_t parent
     return true;
 }
 
-bool BlockAcceptor::ValidateMerkleRoot(const ParsedBlock& block, std::string& error) {
+bool BlockAcceptor::ValidateBodyCommitments(const ParsedBlock& block,
+                                             uint32_t height, std::string& error) {
     if (block.transactions.empty()) {
         error = "No transactions in block";
         return false;
@@ -1485,7 +1543,21 @@ bool BlockAcceptor::ValidateMerkleRoot(const ParsedBlock& block, std::string& er
         return false;
     }
 
-    LOG_INFO("✅ Merkle root validation passed");
+    // The transaction Merkle root binds txids, not witness bytes. Check the
+    // witness commitment using the same converted block before ConnectBlock
+    // stores this body under an honest header hash.
+    if (consensus::FullRulesActive(height)) {
+        if (!consensus::EnforceWitnessCommitment(
+                consensus_block.vtx, height, dinero::Params().enforce_witness_commitment,
+                dinero::Params().witness_commitment_enforcement_height, error)) {
+            return false;
+        }
+    } else if (consensus::FindWitnessCommitmentIndex(
+                   consensus_block.vtx[0]).has_value()) {
+        error = "bad-witness-commitment-preactivation";
+        return false;
+    }
+    LOG_INFO("✅ Body commitments validated");
     return true;
 }
 
@@ -1569,7 +1641,7 @@ bool BlockAcceptor::ValidateCoinbase(const std::string& coinbaseTx, uint64_t exp
     // Parse coinbase transaction to extract height
     std::vector<uint8_t> txBytes = HexToBytes(coinbaseTx);
     size_t offset = 0;
-    
+
     // Skip version (4 bytes)
     if (txBytes.size() < 4) {
         error = "Coinbase transaction too short";
@@ -1597,6 +1669,24 @@ bool BlockAcceptor::ValidateCoinbase(const std::string& coinbaseTx, uint64_t exp
         return false;
     }
     
+    // This parser already requires exactly one input. Under the separately
+    // scheduled structural rule, its 36-byte prevout must be the canonical
+    // null outpoint (zero txid, index 0xffffffff). Checking the existing
+    // bytes avoids imposing a second transaction decoder or a new wire format.
+    if (dinero::consensus::IsCoinbaseStructureActive(
+            expectedHeight, Params().coinbase_structure_activation_height)) {
+        const bool null_txid = std::all_of(
+            txBytes.begin() + offset, txBytes.begin() + offset + 32,
+            [](uint8_t byte) { return byte == 0; });
+        const bool null_index = std::all_of(
+            txBytes.begin() + offset + 32, txBytes.begin() + offset + 36,
+            [](uint8_t byte) { return byte == 0xff; });
+        if (!null_txid || !null_index) {
+            error = "Invalid coinbase prevout structure";
+            return false;
+        }
+    }
+
     // Skip previous output (32 bytes + 4 bytes)
     offset += 36;
     
@@ -2408,6 +2498,17 @@ bool BlockAcceptor::ConnectBlock(const ParsedBlock& block, uint64_t height, cons
                 auto* block_index = chainstate->AddBlockIndex(header, height);
 
                 if (block_index) {
+                    // The metadata writer above preserves an existing undo
+                    // locator when this block is delivered again as a side
+                    // branch. Mirror that committed result in the live index:
+                    // ConnectTip owns undo, so a duplicate body cannot clear
+                    // BLOCK_HAVE_UNDO only in memory.
+                    const auto committed_metadata = chain_db->getHeaderMetadata(blockHash);
+                    if (!committed_metadata.ok()) {
+                        error = "Failed to read committed block header metadata";
+                        LOG_ERROR("❌ " + error);
+                        return false;
+                    }
                     // Apr 14 2026 (Bug #6 / #38) — preserve any pre-existing
                     // BLOCK_FAILED_VALID / BLOCK_FAILED_CHILD flag. Without
                     // this, a peer re-relaying a previously-invalidated block
@@ -2493,18 +2594,16 @@ bool BlockAcceptor::ConnectBlock(const ParsedBlock& block, uint64_t height, cons
                                          dinero::BLOCK_VALID_TRANSACTIONS |
                                          dinero::BLOCK_VALID_CHAIN |
                                          dinero::BLOCK_HAVE_DATA |
-                                         (apply_canonical_writes ? dinero::BLOCK_HAVE_UNDO : 0u) |
+                                         (committed_metadata.value().status_flags & dinero::BLOCK_HAVE_UNDO) |
                                          preserved_failure_flags;
                     if (flatfile_pos.has_value()) {
                         block_index->file_number = flatfile_pos->file_number;
                         block_index->data_pos = static_cast<uint32_t>(flatfile_pos->offset);
                         block_index->data_size = flatfile_pos->size;
                     }
-                    if (undo_flatfile_pos.has_value()) {
-                        block_index->undo_file = undo_flatfile_pos->file_number;
-                        block_index->undo_pos = static_cast<uint32_t>(undo_flatfile_pos->offset);
-                        block_index->undo_size = undo_flatfile_pos->size;
-                    }
+                    block_index->undo_file = committed_metadata.value().undo_file;
+                    block_index->undo_pos = committed_metadata.value().undo_pos;
+                    block_index->undo_size = committed_metadata.value().undo_size;
 
                     // Add to candidate tips for fork selection — but skip if
                     // the block has been persistently invalidated. AddCandidate
@@ -2803,8 +2902,9 @@ std::string BlockAcceptor::ComputeBlockHash(const ParsedBlock& block) {
     return block.blockHash;
 }
 
-void BlockAcceptor::NotifyBlockConnected(const ParsedBlock& block, uint64_t height) {
-    LOG_INFO("📡 Block connected notifications sent for height " + std::to_string(height));
+std::string BlockAcceptor::PrepareBlockConnectedNotifications(const ParsedBlock& block, uint64_t height) {
+    std::string announce_hash;
+    LOG_INFO("📡 Preparing block connected notifications for height " + std::to_string(height));
     
     // Notify wallet of new block
     try {
@@ -2936,10 +3036,27 @@ void BlockAcceptor::NotifyBlockConnected(const ParsedBlock& block, uint64_t heig
                 // Activation gate: announce only when this callback height matches
                 // the active tip hash. This prevents stale/side-chain accepts from
                 // being advertised as canonical new blocks.
-                if (!active_tip_hash.empty() && active_tip_hash == active_hash_at_height) {
-                    chainstate_service->BroadcastNewBlock(active_tip_hash);
-                    LOG_INFO("✅ Block announced via ChainstateService (active tip) hash=" +
-                             active_tip_hash.substr(0, 16) + "...");
+                std::optional<uint32_t> best_header_height;
+                bool best_descends = false;
+                if (ctx_->header_chain) {
+                    if (auto best = ctx_->header_chain->GetBestHeaderValue()) {
+                        best_header_height = best->height;
+                        uint256 ancestor;
+                        uint32_t best_height = 0;
+                        best_descends = !active_hash_at_height.empty() &&
+                            ctx_->header_chain->GetAncestorHashByHash(best->hash, static_cast<uint32_t>(height),
+                                                                      ancestor, best_height) &&
+                            ancestor.GetHex() == active_hash_at_height;
+                    }
+                }
+                const bool historical = !dinero::daemon::ShouldAnnounceConnectedBlock(
+                    static_cast<uint32_t>(height), best_header_height, best_descends);
+                if (historical) {
+                    LOG_INFO("Block connected while catching up; not announced: height=" + std::to_string(height));
+                } else if (!active_tip_hash.empty() && active_tip_hash == active_hash_at_height) {
+                    // Copy while the ingress owner protects ChainDB identity
+                    // and canonical tip reads. The caller sends after unlock.
+                    announce_hash = active_tip_hash;
                 } else {
                     LOG_INFO("ℹ️ Block connected but not announced (not active tip): height=" +
                              std::to_string(height) + ", active_at_height=" +
@@ -2957,7 +3074,8 @@ void BlockAcceptor::NotifyBlockConnected(const ParsedBlock& block, uint64_t heig
         LOG_INFO("⚠️ Chainstate service not available, block not broadcast to P2P network");
     }
 
-    LOG_INFO("📡 Block connected notifications completed for height " + std::to_string(height));
+    LOG_INFO("📡 Block connected notifications prepared for height " + std::to_string(height));
+    return announce_hash;
 }
 
 // Wallet notification function moved back to main.cpp

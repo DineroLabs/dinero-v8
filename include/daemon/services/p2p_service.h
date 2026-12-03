@@ -1,10 +1,14 @@
 #pragma once
+#include "p2p/start_once_due.h"
 #include "daemon/iservice.h"
+#include "p2p/self_reachability.h"
 #include "daemon/p2p_manager.h"
 #include "daemon/services/prune_service.h"
 #include "daemon/services/header_refresh_coalescer.h"
 #include "daemon/services/stale_tip_recovery.h"  // issue #214: StaleTipState + decision
 #include "daemon/services/anchor_reconnect_policy.h"  // 2026-09-16: connect-only gap fix
+#include "primitives/uint256.h"
+#include "network/bounded_worker.h"
 #include "network/port_mapper.h"
 #include "network/stun_client.h"      // NAT traversal Phase C1 (unique_ptr<StunClient> member)
 #include "network/tor_control.h"
@@ -25,11 +29,14 @@
 #include <mutex>
 
 namespace dinero {
+namespace daemon {class DatadirGuard;}
+namespace p2p {class OrchardCatalogServer;class OrchardCatalogDownload;class OrchardPhoneHistoryDownload;class OrchardHistoryCache;class WalletFundingDownload;class WalletInputProofDownload;class WalletInputProofServer;}
 
 // Forward declarations
 class ILogger;
 namespace consensus {
 enum class HeaderRequestMode : uint8_t;
+struct OrchardSnapshotSection;
 }
 namespace daemon {
 class AddressManagerService;
@@ -54,14 +61,18 @@ class AddressManagerService;
  * - Thread-safe async message sending
  */
 class P2PService : public IService {
+#ifdef DINERO_TEST_ORCHARD_ORIGIN
+    friend struct SnapshotImportedKeyHistoryTestAccess;
+#endif
 public:
     struct NetworkTotals {
         uint64_t bytes_recv{0};
         uint64_t bytes_sent{0};
     };
+    // Same defaults as ::P2PManager::RelayServiceLimits (the owner's caps).
     struct RelayServiceLimits {
-        size_t max_circuits{12};
-        uint64_t bandwidth_bytes_per_second{2ULL * 1024 * 1024};
+        size_t max_circuits{8};
+        uint64_t bandwidth_bytes_per_second{200ULL * 1024};
         size_t max_circuits_per_peer{2};
         uint32_t circuit_lifetime_seconds{1800};
         uint32_t requests_per_peer_per_minute{6};
@@ -149,7 +160,31 @@ public:
         std::string stun_discovered_address;
         std::string stun_server_used;
         std::string stun_message;
+        // NAT mapping measured by STUN on the P2P UDP port (RFC 4787):
+        // "endpoint_independent", "endpoint_dependent" or "unknown" (fewer
+        // than two servers answered, or QUIC is off so STUN used its own
+        // ephemeral socket and says nothing about the P2P port).
+        std::string nat_mapping{"unknown"};
+        bool nat_port_preserving{false};
+        std::vector<std::string> nat_reflexive;  // distinct addresses servers saw
+        uint32_t nat_servers{0};                 // servers that answered
+        int64_t nat_measured_at{0};              // unix seconds; 0 = never
+        // Relay-coordinated hole punching outcomes (getnetworkinfo "hole_punch").
+        ::P2PManager::PunchStats hole_punch;
+        // Direct QUIC peers on UDP at the P2P port.
+        // Inbound peers on a real socket or direct QUIC (relay circuits are
+        // not evidence that our own address is dialable).
+        size_t direct_inbound{0};
+        // Dial-back verification state of our own candidate addresses.
+        std::vector<dinero::p2p::CandidateStatus> self_reachability;
+        bool quic_listening{false};
+        uint16_t quic_listen_port{0};
+        size_t quic_sessions{0};
         bool local_relay{false};
+        uint64_t relay_quota_month_bytes{0};
+        uint64_t relay_quota_month_limit{0};
+        std::string relay_paused_reason;
+        std::vector<std::string> relay_registered;  // relays that confirmed us
         bool relay_active{false};
         std::string relay_mode{"auto"};
         size_t relay_hints_received_self{0};
@@ -197,6 +232,21 @@ public:
      */
     ::P2PManager& get() { return *p2p_mgr_; }
     const ::P2PManager& get() const { return *p2p_mgr_; }
+    // Unpublished downloaded proof data only. The closed-store handoff must
+    // reauthenticate independently under its retained root/selected ownership.
+    std::shared_ptr<const consensus::OrchardSnapshotSection> ReadyActivationCatalog() const;
+    uint64_t OrchardCatalogExpectedBytes() const;
+    std::shared_ptr<p2p::OrchardPhoneHistoryDownload> PhoneHistoryDownload() const;
+    std::shared_ptr<p2p::WalletFundingDownload> WalletFundingBodies() const;
+    // Explicit wallet history acquisition, PUBLIC DATA only. Existing cache
+    // records are immutable and strictly rechecked, never repaired on failure.
+    // A null result means a bounded network request is pending; unsupported
+    // root retention and corrupt records throw rather than falling back.
+    std::shared_ptr<const std::vector<uint8_t>> WalletHistoricalBody(const uint256&,bool acquire = true) const;
+    std::shared_ptr<p2p::WalletInputProofDownload> WalletInputProofs() const;
+    // Borrow only the App's actual root guard; Stop joins all users before
+    // App releases it. Never acquire a second operator-root lock for a cache.
+    void SetPhoneHistoryRoot(const daemon::DatadirGuard* guard){phone_history_root_=guard;}
 
     /**
      * Event hooks for block/tx relay
@@ -308,6 +358,12 @@ public:
     // fast regtest/mining burst.  Coalesce those hints so our own getheaders
     // requests cannot make an honest peer exceed the inbound headers limiter.
     void RequestHeadersRefreshForBlockAnnouncement(const std::string& peer_addr);
+
+    // Credit a peer for a block it announced: its height when we hold the
+    // header, otherwise "ahead of us". Peer heights otherwise only moved when a
+    // peer sent headers that were new to us, so every peer but the first
+    // announcer looked behind (stale eligibility and header-flight takeover).
+    void NoteBlockAnnouncement(const std::string& peer_addr, const uint256& block_hash);
     
     // Protocol constants (Dinero-specific)
     static constexpr uint32_t GetProtocolVersion() { return 70016; }
@@ -317,6 +373,7 @@ private:
     // Allows the lifecycle regression to install a real manager and a
     // deliberately blocked logger without initializing unrelated services.
     friend struct P2PServiceStopTestAccess;
+    friend struct P2PServiceRateTestAccess;
     // Only after scheduler/network workers have joined. Break callback and
     // dependency cycles so a stopped service graph can actually be destroyed.
     void ReleaseStoppedDependencies();
@@ -370,21 +427,25 @@ private:
     // Port-mapping discovery (UPnP SSDP + IGD SOAP, NAT-PMP) is synchronous
     // and can stall for tens of seconds on routers that respond to SSDP but
     // hang on SOAP. Running it on P2PService::Start() froze dinero-qt at
-    // launch. Move the discovery off the init thread; StopPortMapping joins.
-    std::thread port_mapping_worker_;
-    std::atomic<bool> port_mapping_cancel_{false};
-    std::mutex port_mapping_wait_mutex_;
-    std::condition_variable port_mapping_wait_cv_;
+    // launch. Move the discovery off the init thread. StopPortMapping waits a
+    // bounded time; a worker still blocked in a router call is abandoned.
+    network::BoundedWorker port_mapping_worker_;
 
-    // NAT traversal Phase C1: STUN client + mirror of last result. The
-    // unique_ptr is heap-allocated to avoid pulling stun_client.h
-    // (which pulls udp_socket.h, which pulls winsock2.h) into this
-    // public header transitively.
-    std::unique_ptr<network::StunClient> stun_client_;
+    // NAT traversal Phase C1: STUN client + mirror of last result. Shared
+    // so the QuicEndpoint's STUN handler can hold it weakly: a datagram
+    // arriving during teardown then finds no client instead of a dead one.
+    std::shared_ptr<network::StunClient> stun_client_;
+    bool stun_on_p2p_port_{false};  // sends through the QuicEndpoint socket
     mutable std::mutex stun_status_mutex_;
     std::string stun_discovered_address_;
     std::string stun_server_used_;
     std::string stun_message_{"not run"};
+    std::string nat_mapping_{"unknown"};
+    bool nat_port_preserving_{false};
+    std::vector<std::string> nat_reflexive_;
+    uint32_t nat_servers_{0};
+    int64_t nat_measured_at_{0};
+    std::chrono::steady_clock::time_point stun_next_round_{};
 
     // Public relay role policy (Tier 3 of the three-tier model — see
     // docs/network-participation.md). Tier 1 (be a full P2P node) and
@@ -409,9 +470,11 @@ private:
     //                          etc. — can flip the same lever via
     //                          SetRelayActive() without protocol change.
     std::atomic<bool> relay_active_{false};
+    std::atomic<bool> relay_verified_{false};  // dial-back verified reachable
     mutable std::mutex relay_service_mutex_;
     RelayServiceStatus relay_service_status_{};
     std::string relay_service_policy_path_;
+    std::string relay_quota_path_;
 
     // Periodic sync loop for headers-first + block scheduler in P2PService mode.
     std::atomic<bool> scheduler_tick_running_{false};
@@ -483,6 +546,23 @@ private:
 
     // Internal message handler
     void HandleP2PMessage(const std::string& peer_addr, const ::P2PMessage& msg);
+    std::shared_ptr<p2p::OrchardCatalogServer> orchard_catalog_server_;
+    mutable std::mutex orchard_catalog_download_mutex_;
+    std::shared_ptr<p2p::OrchardCatalogDownload> orchard_catalog_download_;
+    std::shared_ptr<p2p::OrchardPhoneHistoryDownload> orchard_phone_history_;
+    std::shared_ptr<p2p::WalletFundingDownload> wallet_funding_bodies_;
+    std::shared_ptr<p2p::OrchardHistoryCache> wallet_history_cache_;
+    std::shared_ptr<p2p::WalletInputProofDownload> wallet_input_proofs_;
+    std::shared_ptr<p2p::WalletInputProofServer> wallet_input_server_;
+    const daemon::DatadirGuard* phone_history_root_=nullptr;
+    std::shared_ptr<p2p::OrchardCatalogDownload> CatalogDownload() const;
+    void StopCatalogWorkers();
+    void StartOrchardHistoryWorkers();
+    // Starts the snapshot-history workers the first time they are needed;
+    // safe to call again and again (see the definition).
+    void EnsureSnapshotHistoryWorkers();
+    std::mutex snapshot_history_start_mutex_;
+    p2p::StartOnceDue snapshot_history_start_;
     void StartSchedulerTickLoop();
     void StopSchedulerTickLoop();
     bool IsDynamicP2PActive() const;
@@ -495,7 +575,14 @@ private:
     // stun_discovered_address_ / stun_message_ under stun_status_mutex_,
     // and on success calls p2p_mgr_->add_advertised_address().
     void StartStunDiscoveryIfEnabled();
+    void RunStunRound();
+    // Scheduler tick: re-measure once stun_next_round_ passes.
+    void MaybeRemeasureStun();
     void StopPortMapping();
+
+    // Peer handlers run concurrently, including insertions for different peers.
+    // Guard both maps and each complete window/count update.
+    std::mutex rate_tracker_mutex_;
 
     // Per-peer headers rate limiting (eclipse/DoS protection)
     // Tracks timestamps of recent headers messages per peer

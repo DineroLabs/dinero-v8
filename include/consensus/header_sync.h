@@ -118,6 +118,9 @@ public:
         size_t inserted{0};
         size_t duplicates{0};
         bool request_more{false};
+        // Highest exact header accepted from this complete batch, including duplicates.
+        // Empty/rejected batches do not authorize a peer-height update.
+        std::optional<uint32_t> accepted_height;
     };
 
     explicit HeaderSyncManager(
@@ -168,6 +171,18 @@ public:
      * Update peer's claimed best header (from INV or HEADERS).
      */
     void UpdatePeerBest(uint64_t peer_id, uint32_t height, const uint256& hash);
+
+    // Raise (never lower) what we know a peer has. A peer that sends or
+    // announces a header we already hold still holds it; crediting only new
+    // headers left every peer but the first announcer looking behind.
+    void NotePeerHasHeader(uint64_t peer_id, uint32_t height, const uint256& hash);
+
+    // A peer announced a block whose header we do not have, so it is ahead of
+    // our best header even though its height is not known yet.
+    void NotePeerAnnouncedUnknownBlock(uint64_t peer_id);
+
+    // Best height we know the peer has, or 0 for an unknown peer.
+    uint32_t PeerBestHeight(uint64_t peer_id) const;
 
     /**
      * Mark peer as stalled (timeout waiting for headers).
@@ -256,6 +271,9 @@ public:
     // retain the normal timeout because a healthy peer can be busy syncing.
     // Override is for tests/regtest only.
     static constexpr uint64_t HEADERS_STALE_TIP_PROBE_TIMEOUT_MS = 60 * 1000;
+    // A flight owner silent this long yields to a peer that is ahead, even if
+    // the owner is credited as ahead (SJ fork, 2026-10-25).
+    static constexpr uint64_t HEADERS_SILENT_FLIGHT_TAKEOVER_MS = 60 * 1000;
     void SetStaleTipProbeTimeoutMs(uint64_t timeout_ms);
 
     // #738 follow-up (audit 2026-09-14, MEDIUM-1): how long a MarkPeerStalled /

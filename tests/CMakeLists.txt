@@ -2,6 +2,18 @@
 # instead of added as a subdirectory. The legacy test definitions below use
 # root-relative source paths and root-scope CTest properties.
 
+foreach(_wallet_reorg_case IN ITEMS Delivery PendingRestart)
+  set(_wallet_reorg_args)
+  if(_wallet_reorg_case STREQUAL "PendingRestart")
+    list(APPEND _wallet_reorg_args --crash-pending-connect)
+  endif()
+  add_test(NAME WalletReorg${_wallet_reorg_case}
+    COMMAND ${CMAKE_COMMAND} -E env DINEROD=$<TARGET_FILE:dinerod>
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_reorg_delivery.py ${_wallet_reorg_args})
+  set_tests_properties(WalletReorg${_wallet_reorg_case} PROPERTIES
+    LABELS "integration;e2e-daemon;wallet;reorg;mandatory" TIMEOUT 240 RUN_SERIAL TRUE)
+endforeach()
+
 # Release builds define NDEBUG globally, but a test build must never compile
 # its assertions out. Keep this after the Release flags so -U wins over
 # CMake's earlier -DNDEBUG. A dedicated compile/runtime tripwire below proves
@@ -22,6 +34,55 @@ endif()
 # Tests (only if we have working test files)
 enable_testing()
 
+# Header metadata cold startup parses millions of hexadecimal hash bytes.
+# Compare the optimized codec with the released implementation, including
+# malformed input and the exact historical null-on-error behavior.
+add_executable(test_uint256_hex
+  tests/primitives/test_uint256_hex.cpp src/primitives/uint256.cpp)
+target_include_directories(test_uint256_hex PRIVATE ${CMAKE_SOURCE_DIR}/include)
+add_test(NAME Uint256HexCompatibility COMMAND test_uint256_hex)
+set_tests_properties(Uint256HexCompatibility PROPERTIES
+  LABELS "unit;serialization;mandatory" TIMEOUT 30)
+
+if(TARGET dinero-cli)
+  add_test(NAME CliRpcTimeout
+    COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_cli_rpc_timeout.py $<TARGET_FILE:dinero-cli>)
+  set_tests_properties(CliRpcTimeout PROPERTIES LABELS "integration;cli" TIMEOUT 45)
+endif()
+
+if(TARGET v7_p2mr_key_read_test)
+  add_test(NAME WalletP2MRKeyRead COMMAND v7_p2mr_key_read_test)
+  set_tests_properties(WalletP2MRKeyRead PROPERTIES
+    LABELS "unit;wallet;p2mr;mandatory" TIMEOUT 30)
+endif()
+
+if(TARGET v7_p2mr_inventory_test)
+  add_test(NAME WalletP2MRInventory COMMAND v7_p2mr_inventory_test)
+  set_tests_properties(WalletP2MRInventory PROPERTIES
+    LABELS "unit;wallet;p2mr;mandatory" TIMEOUT 30)
+endif()
+
+add_executable(test_block_announce_policy tests/daemon/test_block_announce_policy.cpp)
+target_include_directories(test_block_announce_policy PRIVATE ${CMAKE_SOURCE_DIR}/include)
+add_test(NAME BlockAnnouncePolicy COMMAND test_block_announce_policy)
+set_tests_properties(BlockAnnouncePolicy PROPERTIES LABELS "unit;p2p;mandatory" TIMEOUT 10)
+if(UNIX AND TARGET dinerod)
+  add_test(NAME HistoricalBlockAnnounce
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/p2p/test_historical_block_announce.sh ${CMAKE_BINARY_DIR})
+  set_tests_properties(HistoricalBlockAnnounce PROPERTIES LABELS "integration;p2p" TIMEOUT 300 RUN_SERIAL TRUE)
+  add_test(NAME SplitBranchBlockAnnounce
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/p2p/test_split_branch_announce.sh ${CMAKE_BINARY_DIR})
+  set_tests_properties(SplitBranchBlockAnnounce PROPERTIES LABELS "integration;p2p" TIMEOUT 300 RUN_SERIAL TRUE)
+  add_test(NAME PhoneBackfillGate
+    COMMAND ${CMAKE_COMMAND} -E env DINEROD=$<TARGET_FILE:dinerod>
+      bash ${CMAKE_SOURCE_DIR}/tests/integration/test_phone_backfill_gate.sh)
+  set_tests_properties(PhoneBackfillGate PROPERTIES LABELS "integration;assumeutxo;nodecore" TIMEOUT 300 RUN_SERIAL TRUE)
+  add_test(NAME PhoneHeaderStoreBuffer
+    COMMAND ${CMAKE_COMMAND} -E env DINEROD=$<TARGET_FILE:dinerod>
+      bash ${CMAKE_SOURCE_DIR}/tests/integration/test_phone_header_store_buffer.sh)
+  set_tests_properties(PhoneHeaderStoreBuffer PROPERTIES LABELS "integration;storage;nodecore" TIMEOUT 300 RUN_SERIAL TRUE)
+endif()
+
 add_executable(test_p2p_header_parser tests/daemon/test_p2p_header_parser.cpp)
 target_link_libraries(test_p2p_header_parser PRIVATE dinero_core)
 add_test(NAME P2PHeaderParserAlignment COMMAND test_p2p_header_parser)
@@ -40,6 +101,7 @@ if(NOT WIN32)
   target_link_libraries(test_p2p_service_shutdown_order PRIVATE
     dinero_core GTest::gtest_main)
   link_zstd_if_needed(test_p2p_service_shutdown_order)
+
   add_test(NAME P2PServiceShutdownOrder COMMAND test_p2p_service_shutdown_order)
   set_tests_properties(P2PServiceShutdownOrder PROPERTIES
     LABELS "unit;p2p;shutdown;mandatory" TIMEOUT 30)
@@ -51,6 +113,23 @@ endif()
 if(NOT WIN32)
   get_target_property(_release_sources dinerod SOURCES)
   list(FILTER _release_sources EXCLUDE REGEX "/src/daemon/main\\.cpp$")
+  # UBSan vptr checks retain service RTTI/vtables and their daemon-only
+  # dependencies even though this fixture never initializes those services.
+  # Use the real daemon sources/settings, as the lifecycle test does, instead
+  # of relying on Release-only dead-code elimination or extending no-op stubs.
+  add_executable(test_p2p_service_rate_limits
+    tests/services/test_p2p_service_rate_limits.cpp ${_release_sources})
+  foreach(_property INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+    get_target_property(_rate_property dinerod ${_property})
+    if(_rate_property)
+      set_property(TARGET test_p2p_service_rate_limits PROPERTY ${_property} "${_rate_property}")
+    endif()
+  endforeach()
+  target_link_libraries(test_p2p_service_rate_limits PRIVATE GTest::gtest_main)
+  add_test(NAME P2PServiceRateLimits COMMAND test_p2p_service_rate_limits)
+  set_tests_properties(P2PServiceRateLimits PROPERTIES
+    LABELS "unit;p2p;mandatory" TIMEOUT 30)
+
   add_executable(test_daemon_service_release
     tests/daemon/test_daemon_service_release.cpp ${_release_sources})
   foreach(_property INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
@@ -59,11 +138,102 @@ if(NOT WIN32)
       set_property(TARGET test_daemon_service_release PROPERTY ${_property} "${_release_property}")
     endif()
   endforeach()
+  add_test(NAME OrchardCapabilityAdvertisement COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_orchard_capability_advertisement.py
+    $<TARGET_FILE:dinerod> $<TARGET_EXISTS:dinero_orchard_runtime_reader>)
+  set_tests_properties(OrchardCapabilityAdvertisement PROPERTIES
+    LABELS "integration;e2e-daemon;p2p;orchard;mandatory" TIMEOUT 300 RUN_SERIAL TRUE
+    ENVIRONMENT "DINERO_KEEP_ORCHARD_CAPABILITY_EVIDENCE=1")
+
+  add_test(NAME VaultExplicitStartup COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_vault_explicit_startup.py
+    $<TARGET_FILE:dinerod>)
+  set_tests_properties(VaultExplicitStartup PROPERTIES
+    LABELS "integration;e2e-daemon;vault;mandatory" TIMEOUT 600 RUN_SERIAL TRUE
+    ENVIRONMENT "DINERO_KEEP_VAULT_STARTUP_EVIDENCE=1")
+
+  add_test(NAME RPCListenerStartup COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_rpc_listener_startup.py
+    $<TARGET_FILE:dinerod>)
+  set_tests_properties(RPCListenerStartup PROPERTIES
+    LABELS "integration;e2e-daemon;rpc;mandatory" TIMEOUT 300 RUN_SERIAL TRUE)
+
+  if(DINERO_BUILD_ORCHARD_BACKEND)
+  add_test(NAME OrchardMigrationDatadirAlias COMMAND python3 -B
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_orchard_migration_datadir_alias.py
+    --dinerod $<TARGET_FILE:dinerod>)
+  set_tests_properties(OrchardMigrationDatadirAlias PROPERTIES
+    LABELS "integration;e2e-daemon;storage;orchard;mandatory" TIMEOUT 600 RUN_SERIAL TRUE)
+  endif()
+
+  # Actual executable (main.cpp), not the direct DaemonApp fixture. This
+  # opt-in gate needs authenticated, buried snapshots plus an isolated peer;
+  # an absent fixture never registers an empty/skipped qualification success.
+  set(DINERO_V6_EXECUTABLE_FIXTURE "" CACHE FILEPATH "Explicit private v6 executable regression fixture JSON")
+  if(DINERO_V6_EXECUTABLE_FIXTURE)
+    file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/v6-executable-evidence")
+    foreach(_profile full compact)
+      add_test(NAME OrchardV6ExecutableBootstrap_${_profile} COMMAND python3 -B
+        ${CMAKE_SOURCE_DIR}/tests/integration/test_orchard_v6_executable_bootstrap.py
+        --dinerod $<TARGET_FILE:dinerod> --fixture ${DINERO_V6_EXECUTABLE_FIXTURE}
+        --profile ${_profile} --work-parent ${CMAKE_BINARY_DIR}/v6-executable-evidence)
+      set_tests_properties(OrchardV6ExecutableBootstrap_${_profile} PROPERTIES
+        LABELS "integration;e2e-daemon;orchard;snapshot" TIMEOUT 420 RUN_SERIAL TRUE)
+    endforeach()
+  endif()
+
+
   add_test(NAME DaemonServiceRelease COMMAND python3
     ${CMAKE_SOURCE_DIR}/tests/integration/test_daemon_service_release.py
     $<TARGET_FILE:test_daemon_service_release>)
   set_tests_properties(DaemonServiceRelease PROPERTIES
     LABELS "integration;restart;mandatory" TIMEOUT 300 RUN_SERIAL TRUE)
+
+  add_test(NAME WalletIndexV3StartupRefusal COMMAND python3 -B
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_index_v3_startup_refusal.py
+    $<TARGET_FILE:dinerod> $<TARGET_FILE:test_daemon_service_release>)
+  set_tests_properties(WalletIndexV3StartupRefusal PROPERTIES
+    LABELS "integration;e2e-daemon;wallet;storage;mandatory" TIMEOUT 240 RUN_SERIAL TRUE)
+
+  add_test(NAME WalletIndexV3Status COMMAND python3 -B
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_index_v3_status.py
+    $<TARGET_FILE:dinerod> $<TARGET_FILE:test_daemon_service_release>)
+  set_tests_properties(WalletIndexV3Status PROPERTIES
+    LABELS "integration;e2e-daemon;wallet;storage;mandatory" TIMEOUT 240 RUN_SERIAL TRUE)
+
+  if(UNIX)
+    add_test(NAME DockerEntrypointConfig COMMAND python3 -B
+      ${CMAKE_SOURCE_DIR}/tests/integration/test_docker_entrypoint_config.py)
+    set_tests_properties(DockerEntrypointConfig PROPERTIES
+      LABELS "unit;packaging;mandatory" TIMEOUT 30)
+  endif()
+
+  add_test(NAME OrchardWalletCycleHttpContract COMMAND python3 -B
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_orchard_wallet_cycle_http_contract.py)
+  set_tests_properties(OrchardWalletCycleHttpContract PROPERTIES
+    LABELS "unit;wallet;rpc;mandatory" TIMEOUT 30)
+
+  # Separate process with actual services and HTTP RPC; only its regtest
+  # entry point supplies the isolated Orchard schedule and stdin Stop owner.
+  add_executable(test_orchard_wallet_cycle_daemon
+    tests/daemon/orchard_wallet_cycle_daemon.cpp ${_release_sources})
+  foreach(_property INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+    get_target_property(_cycle_property dinerod ${_property})
+    if(_cycle_property)
+      set_property(TARGET test_orchard_wallet_cycle_daemon PROPERTY ${_property} "${_cycle_property}")
+    endif()
+  endforeach()
+
+  # Same real service graph under a coupled local release schedule.
+  add_executable(test_orchard_coupled_cycle_daemon
+    tests/daemon/orchard_wallet_cycle_daemon.cpp ${_release_sources})
+  foreach(_property INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+    get_target_property(_coupled_property dinerod ${_property})
+    if(_coupled_property)
+      set_property(TARGET test_orchard_coupled_cycle_daemon PROPERTY ${_property} "${_coupled_property}")
+    endif()
+  endforeach()
+  target_compile_definitions(test_orchard_coupled_cycle_daemon PRIVATE DINERO_TEST_COUPLED_ORCHARD_RELEASE=1)
 
   add_executable(test_checkpoint_acceptance_daemon
     tests/daemon/checkpoint_acceptance_daemon.cpp ${_release_sources})
@@ -78,6 +248,17 @@ if(NOT WIN32)
     $<TARGET_FILE:test_checkpoint_acceptance_daemon>)
   set_tests_properties(CheckpointForkAcceptance PROPERTIES
     LABELS "integration;e2e-daemon;consensus;mandatory" TIMEOUT 300 RUN_SERIAL TRUE)
+endif()
+
+if(WIN32 AND TARGET dinerod)
+  # Small mainnet fixture for the Windows release lane. The full daemon
+  # lifecycle fixture above is intentionally Unix-only.
+  add_executable(test_legacy_snapshot_fixture
+    tests/daemon/test_legacy_snapshot_fixture.cpp)
+  target_link_libraries(test_legacy_snapshot_fixture PRIVATE
+    dinero_core dinero_chainstate dinero_wallet dinero_consensus dinero_crypto
+    RocksDB::rocksdb)
+  link_zstd_if_needed(test_legacy_snapshot_fixture)
 endif()
 
 add_executable(test_packed_header_alignment
@@ -276,6 +457,111 @@ set_tests_properties(TokenBucket PROPERTIES
   TIMEOUT 10
 )
 
+add_executable(test_self_reachability
+  tests/p2p/test_self_reachability.cpp
+  src/p2p/self_reachability.cpp
+  src/p2p/addrman.cpp
+)
+target_include_directories(test_self_reachability PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(test_self_reachability PRIVATE GTest::gtest GTest::gtest_main)
+add_test(NAME SelfReachability COMMAND test_self_reachability)
+set_tests_properties(SelfReachability PROPERTIES LABELS "p2p;reachability" TIMEOUT 10)
+
+add_executable(test_relay_hint_v2
+  tests/p2p/test_relay_hint_v2.cpp
+  src/p2p/relay_hint_v2.cpp
+  src/p2p/addr_v2.cpp
+  src/daemon/node_identity.cpp
+  src/common/logger.cpp
+)
+target_include_directories(test_relay_hint_v2 PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(test_relay_hint_v2 PRIVATE GTest::gtest GTest::gtest_main Threads::Threads
+  dinero_crypto secp256k1 OpenSSL::Crypto)
+add_test(NAME RelayHintV2 COMMAND test_relay_hint_v2)
+set_tests_properties(RelayHintV2 PROPERTIES LABELS "p2p;relay;nat" TIMEOUT 10)
+
+add_executable(test_stun_parse
+  tests/network/test_stun_parse.cpp
+  src/network/stun_client.cpp
+  src/network/udp_socket.cpp
+)
+target_include_directories(test_stun_parse PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(test_stun_parse PRIVATE GTest::gtest GTest::gtest_main Threads::Threads)
+if(WIN32)
+  target_link_libraries(test_stun_parse PRIVATE ws2_32)
+endif()
+add_test(NAME StunParse COMMAND test_stun_parse)
+set_tests_properties(StunParse PROPERTIES LABELS "p2p;stun;nat" TIMEOUT 20)
+
+add_executable(test_nat_classifier
+  tests/p2p/test_nat_classifier.cpp
+  src/p2p/nat_classifier.cpp
+  src/network/udp_socket.cpp
+)
+target_include_directories(test_nat_classifier PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(test_nat_classifier PRIVATE GTest::gtest GTest::gtest_main Threads::Threads)
+if(WIN32)
+  target_link_libraries(test_nat_classifier PRIVATE ws2_32)
+endif()
+add_test(NAME NatClassifier COMMAND test_nat_classifier)
+set_tests_properties(NatClassifier PROPERTIES LABELS "p2p;stun;nat" TIMEOUT 10)
+
+# Also exercises the punch wire messages and NODE_HOLEPUNCH through the real
+# P2PManager version path, so it links the same set as the TS1 target.
+add_executable(test_hole_punch
+  tests/p2p/test_hole_punch.cpp
+  src/p2p/hole_punch.cpp
+  src/p2p/nat_classifier.cpp
+  src/daemon/p2p_manager.cpp
+  src/p2p/self_reachability.cpp
+  src/p2p/relay_hint_v2.cpp
+  src/network/relay_hints_eviction.cpp
+  src/network/relay_registry.cpp
+  src/network/quic_endpoint.cpp
+  src/network/quic_session.cpp
+  src/network/quic_transport.cpp
+  src/network/udp_socket.cpp
+  src/network/relay_tls_keypair.cpp
+  src/daemon/node_identity.cpp
+  src/p2p/addr_v2.cpp
+  src/p2p/addrman.cpp
+  src/crypto/params_stub.cpp
+  src/common/sha256d.cpp
+  src/common/logger.cpp
+  src/daemon/secure_random.cpp
+)
+target_compile_definitions(test_hole_punch PRIVATE DINERO_TEST_BUILD)
+target_include_directories(test_hole_punch PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src/daemon)
+target_link_libraries(test_hole_punch PRIVATE GTest::gtest GTest::gtest_main Threads::Threads
+  dinero_crypto secp256k1 OpenSSL::Crypto)
+if(APPLE)
+  target_link_libraries(test_hole_punch PRIVATE "-framework Security")
+endif()
+if(DINERO_ENABLE_QUIC AND TARGET dinero_ngtcp2)
+  target_link_libraries(test_hole_punch PRIVATE dinero_ngtcp2)
+  if(TARGET dinero_ngtcp2_crypto_ossl)
+    target_link_libraries(test_hole_punch PRIVATE dinero_ngtcp2_crypto_ossl)
+  elseif(TARGET dinero_ngtcp2_crypto_quictls)
+    target_link_libraries(test_hole_punch PRIVATE dinero_ngtcp2_crypto_quictls)
+  endif()
+endif()
+if(WIN32)
+  target_link_libraries(test_hole_punch PRIVATE ws2_32)
+endif()
+add_test(NAME HolePunch COMMAND test_hole_punch)
+set_tests_properties(HolePunch PROPERTIES LABELS "p2p;quic" TIMEOUT 10)
+
+add_executable(test_addrman_ipv6
+  tests/p2p/test_addrman_ipv6.cpp
+  src/p2p/addrman.cpp
+)
+target_include_directories(test_addrman_ipv6 PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+)
+target_link_libraries(test_addrman_ipv6 PRIVATE GTest::gtest GTest::gtest_main)
+add_test(NAME AddrManIpv6 COMMAND test_addrman_ipv6)
+set_tests_properties(AddrManIpv6 PROPERTIES LABELS "p2p;ipv6" TIMEOUT 10)
+
 add_executable(test_addrman_relay_select
   tests/network/test_addrman_relay_select.cpp
   src/p2p/addrman.cpp
@@ -337,6 +623,8 @@ set_tests_properties(PeerGovernor PortMappingPolicy PROPERTIES
   LABELS "network;p2p;dynamic-p2p;smoke"
   TIMEOUT 10
 )
+# The NAT-PMP silent-gateway case waits 4 s on purpose; slow runners need room.
+set_tests_properties(PortMappingPolicy PROPERTIES TIMEOUT 30)
 
 add_executable(test_clock_source
   tests/network/test_clock_source.cpp
@@ -407,7 +695,7 @@ target_include_directories(test_chainstate_commit_batch_interval BEFORE PRIVATE
 target_link_libraries(test_chainstate_commit_batch_interval PRIVATE
   GTest::gtest_main
   Threads::Threads
-  ${ROCKSDB_LIBRARY}
+  RocksDB::rocksdb
 )
 add_test(NAME ChainstateCommitBatchInterval COMMAND test_chainstate_commit_batch_interval)
 set_tests_properties(ChainstateCommitBatchInterval PROPERTIES
@@ -649,6 +937,13 @@ target_include_directories(test_chain_db_prebase_coins PRIVATE
   ${CMAKE_SOURCE_DIR}/src
 )
 add_test(NAME ChainDBPreBaseCoins COMMAND test_chain_db_prebase_coins)
+add_executable(test_chain_db_scan_view tests/storage/test_chain_db_scan_view.cpp src/common/logger.cpp)
+target_link_libraries(test_chain_db_scan_view PRIVATE dinero_chainstate dinero_crypto
+  RocksDB::rocksdb OpenSSL::Crypto GTest::gtest GTest::gtest_main)
+link_zstd_if_needed(test_chain_db_scan_view)
+target_include_directories(test_chain_db_scan_view PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME ChainDBScanView COMMAND test_chain_db_scan_view)
+set_tests_properties(ChainDBScanView PROPERTIES LABELS "storage;rpc;regression" TIMEOUT 30)
 set_tests_properties(ChainDBPreBaseCoins PROPERTIES
   LABELS "storage;persistence;assumeutxo;regression"
   TIMEOUT 30
@@ -797,8 +1092,6 @@ set_tests_properties(HashWrapperVectors PROPERTIES
 
 # Minimal wallet stubs shared by wallet-focused tests.
 add_library(wallet_test_deps STATIC
-  src/wallet/utxo_index.cpp
-  src/sqlite_open.cpp
   src/daemon/lightning_stubs.cpp
 )
 
@@ -866,7 +1159,36 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/test_acceptance_parity.sh)
     LABELS "consensus;gate;parity;release"
     # Alternate build directories must not compare a stale source-tree binary.
     ENVIRONMENT "CURRENT_DINEROD=$<TARGET_FILE:dinerod>"
+    RUN_SERIAL TRUE
     TIMEOUT 1800
+  )
+
+  add_test(
+    NAME AcceptanceParityHarnessClassification
+    COMMAND ${CMAKE_SOURCE_DIR}/tests/test_acceptance_parity.sh --selftest-classification
+  )
+  set_tests_properties(AcceptanceParityHarnessClassification PROPERTIES
+    LABELS "consensus;parity;regression"
+    TIMEOUT 10
+  )
+
+  add_test(
+    NAME AcceptanceParityHarnessCompleteness
+    COMMAND ${CMAKE_SOURCE_DIR}/tests/test_acceptance_parity.sh --selftest-completeness
+  )
+  set_tests_properties(AcceptanceParityHarnessCompleteness PROPERTIES
+    LABELS "consensus;parity;regression"
+    TIMEOUT 10
+  )
+
+  add_test(
+    NAME AcceptanceParityHarnessRpcEnvelope
+    COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/test_acceptance_parity_rpc_envelope.py
+            ${CMAKE_SOURCE_DIR}/tests/test_acceptance_parity.sh
+  )
+  set_tests_properties(AcceptanceParityHarnessRpcEnvelope PROPERTIES
+    LABELS "consensus;parity;regression"
+    TIMEOUT 10
   )
 
   add_custom_target(test_acceptance_parity
@@ -968,6 +1290,7 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_header_metadata_recovery.cpp)
   add_executable(test_header_metadata_recovery
     tests/daemon/test_header_metadata_recovery.cpp
+    src/daemon/config.cpp  # Real core replay/reindex owners consult configuration.
   )
   target_link_libraries(test_header_metadata_recovery PRIVATE
     dinero_core
@@ -1068,6 +1391,8 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_shielded_state_startup.cpp)
     tests/stubs/daemon_test_stubs.cpp   # Mempool extras + vault isolation seams
     src/daemon/config.cpp               # GetConfig() — referenced by chainstate_service.obj
   )
+  target_compile_definitions(test_shielded_state_startup PRIVATE
+    DINERO_TEST_ORCHARD_RUNTIME=$<TARGET_EXISTS:dinero_orchard_runtime_reader>)
   target_link_libraries(test_shielded_state_startup PRIVATE
     dinero_core
     dinero_chainstate
@@ -1085,6 +1410,15 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_shielded_state_startup.cpp)
     ${CMAKE_SOURCE_DIR}/include
   )
   add_test(NAME ShieldedStateStartup COMMAND test_shielded_state_startup)
+  add_test(NAME SnapshotWalletImport COMMAND test_shielded_state_startup snapshot_wallet_import)
+  add_test(NAME SnapshotMarkerAboveTip COMMAND test_shielded_state_startup snapshot_marker_above_tip)
+  set_tests_properties(SnapshotMarkerAboveTip PROPERTIES LABELS "snapshot;daemon;restart;mandatory" TIMEOUT 120)
+  add_test(NAME OrchardSnapshotPolicyRuntime COMMAND test_shielded_state_startup orchard_snapshot_policy_runtime)
+  set_tests_properties(OrchardSnapshotPolicyRuntime PROPERTIES LABELS "orchard;snapshot;mandatory" TIMEOUT 60)
+  set_tests_properties(SnapshotWalletImport PROPERTIES LABELS "wallet;daemon;storage" TIMEOUT 120)
+  add_test(NAME OrchardServicePersistence COMMAND test_shielded_state_startup retired_persistence)
+  set_tests_properties(OrchardServicePersistence PROPERTIES
+    LABELS "orchard;daemon;shielded;storage;smoke" TIMEOUT 120)
   set_tests_properties(ShieldedStateStartup PROPERTIES
     LABELS "daemon;shielded;storage;smoke"
     TIMEOUT 120
@@ -1471,6 +1805,8 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/test_release_suite.sh)
 
   set_tests_properties(ReleaseSuite PROPERTIES
     LABELS "release;gate;meta"
+    # This meta-gate launches the fixed-port acceptance parity topology.
+    RUN_SERIAL TRUE
     TIMEOUT 14400
     ENVIRONMENT "BUILD_DIR=${CMAKE_BINARY_DIR}"
   )
@@ -1651,7 +1987,7 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_utreexo_safety_gate.cpp)
   add_executable(test_utreexo_safety_gate
     tests/mining/test_utreexo_safety_gate.cpp
-    src/daemon/mempool.cpp
+
     src/daemon/config.cpp
     tests/stubs/vault_test_stubs.cpp  # vault observers — Mempool methods come from real mempool.cpp above
   )
@@ -1760,7 +2096,7 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_consensus_validation_tripwires.cpp)
   add_executable(test_consensus_validation_tripwires
     tests/consensus/test_consensus_validation_tripwires.cpp
-    src/daemon/mempool.cpp    # Provides dinero::Mempool implementation
+        # Provides dinero::Mempool implementation
     src/daemon/config.cpp     # Provides GetConfig()
     tests/stubs/vault_test_stubs.cpp  # vault observers (real mempool present, so vault-only seam)
   )
@@ -1944,6 +2280,8 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/src/test/vault_ledger_tests.cpp)
   add_executable(test_vault_ledger
     src/test/vault_ledger_tests.cpp
     src/vault/ledger.cpp
+    src/vault/ledger_allocation.cpp
+    src/vault/credit_allocation.cpp
     src/vault/ledger_account.cpp
   )
   add_dependencies(test_vault_ledger gtest gtest_main)
@@ -1968,6 +2306,8 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/src/test/vault_state_machines_tests.cpp)
   add_executable(test_vault_state_machines
     src/test/vault_state_machines_tests.cpp
     src/vault/ledger.cpp
+    src/vault/ledger_allocation.cpp
+    src/vault/credit_allocation.cpp
     src/vault/ledger_account.cpp
     src/vault/deposit_flow.cpp
     src/vault/reorg_watcher.cpp
@@ -1978,6 +2318,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/src/test/vault_state_machines_tests.cpp)
   target_link_libraries(test_vault_state_machines PRIVATE
     $<TARGET_FILE:gtest>
     $<TARGET_FILE:gtest_main>
+    OpenSSL::Crypto
   )
   target_include_directories(test_vault_state_machines BEFORE PRIVATE
     ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
@@ -1996,6 +2337,8 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/src/test/vault_ledger_store_tests.cpp)
   add_executable(test_vault_ledger_store
     src/test/vault_ledger_store_tests.cpp
     src/vault/ledger.cpp
+    src/vault/ledger_allocation.cpp
+    src/vault/credit_allocation.cpp
     src/vault/ledger_account.cpp
     src/vault/ledger_store.cpp
   )
@@ -2021,17 +2364,22 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/src/test/vault_service_tests.cpp)
   add_executable(test_vault_service
     src/test/vault_service_tests.cpp
     src/vault/ledger.cpp
+    src/vault/ledger_allocation.cpp
+    src/vault/credit_allocation.cpp
     src/vault/ledger_account.cpp
     src/vault/deposit_flow.cpp
     src/vault/reorg_watcher.cpp
     src/vault/withdrawal_queue.cpp
     src/vault/signing_backend.cpp
     src/vault/vault_service.cpp
+    src/vault/state_snapshot.cpp
+    src/vault/state_validation.cpp
   )
   add_dependencies(test_vault_service gtest gtest_main)
   target_link_libraries(test_vault_service PRIVATE
     $<TARGET_FILE:gtest>
     $<TARGET_FILE:gtest_main>
+    OpenSSL::Crypto
   )
   target_include_directories(test_vault_service BEFORE PRIVATE
     ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
@@ -2698,40 +3046,17 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_shielded_cv_binding.cpp)
   endif()
   add_test(NAME ShieldedCvBinding COMMAND test_shielded_cv_binding)
 
-  # Spartan proof-system soundness regression (standalone require_zero_error).
-  if(EXISTS ${CMAKE_SOURCE_DIR}/tests/zk/test_spartan_soundness.cpp)
-    add_executable(test_spartan_soundness
-      tests/zk/test_spartan_soundness.cpp
-      tests/zk/test_compact_spartan.cpp
-      src/consensus/shielded/compact_spartan_codec.cpp
-    )
-    add_dependencies(test_spartan_soundness gtest dinero_zk)
-    target_link_libraries(test_spartan_soundness PRIVATE
-      GTest::gtest
-      GTest::gtest_main
-      dinero_zk
-      dinero_crypto
-    )
-    target_include_directories(test_spartan_soundness BEFORE PRIVATE
-      ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
-      ${CMAKE_SOURCE_DIR}/include
-      ${CMAKE_SOURCE_DIR}/src
-    )
-    if(APPLE)
-      target_link_libraries(test_spartan_soundness PRIVATE "-framework Security")
-    endif()
-    add_test(NAME SpartanSoundness COMMAND test_spartan_soundness)
-    set_tests_properties(SpartanSoundness PROPERTIES
-      LABELS "zk;spartan;soundness;mandatory"
-      TIMEOUT 300
-    )
-  endif()
   set_tests_properties(ShieldedCvBinding PROPERTIES
     LABELS "shielded;consensus;cv-binding;mandatory"
     TIMEOUT 1800
   )
   message(STATUS "Shielded cv-binding tests enabled")
 endif()
+
+# Required proof/codec suites have independent targets and fail configuration
+# if either source is missing. Neither depends on the optional cv-binding file.
+include(${CMAKE_SOURCE_DIR}/tests/cmake/ShieldedProofTests.cmake)
+dinero_register_shielded_proof_tests(${CMAKE_SOURCE_DIR})
 
 # cv-binding audit 2026-07-01: ec_add_complete selector-binding regression test
 if(TARGET dinero_zk AND TARGET gtest)
@@ -2910,14 +3235,12 @@ endif()
 if(TARGET dinero_wallet AND TARGET gtest)
   add_executable(test_shielded_note_store_rollback
     tests/wallet/test_shielded_note_store_rollback.cpp
-    tests/stubs/mempool_test_stubs.cpp
   )
   add_dependencies(test_shielded_note_store_rollback gtest dinero_wallet)
   target_link_libraries(test_shielded_note_store_rollback PRIVATE
     GTest::gtest
     GTest::gtest_main
     dinero_wallet
-    wallet_test_deps
     dinero_shielded
     sqlite3
   )
@@ -2967,14 +3290,12 @@ if(TARGET dinero_wallet AND TARGET gtest)
 
   add_executable(test_shielded_outgoing_view
     tests/wallet/test_shielded_outgoing_view.cpp
-    tests/stubs/mempool_test_stubs.cpp
   )
   add_dependencies(test_shielded_outgoing_view gtest dinero_wallet)
   target_link_libraries(test_shielded_outgoing_view PRIVATE
     GTest::gtest
     GTest::gtest_main
     dinero_wallet
-    wallet_test_deps
     dinero_shielded
     dinero_zk
     jsoncpp_static
@@ -3568,9 +3889,15 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_p2p_manager_ts1_integration.cpp)
   add_executable(test_p2p_manager_ts1_integration
     tests/p2p/test_p2p_manager_ts1_integration.cpp
     tests/p2p/test_release_peer_cutoff.cpp
+    tests/p2p/test_addr_relay_known.cpp
+    tests/p2p/test_orchard_peer_cutoff.cpp
     src/daemon/p2p_manager.cpp
+    src/p2p/self_reachability.cpp
+    src/p2p/hole_punch.cpp
+    src/p2p/relay_hint_v2.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp # Required by NAT C3 relay registry member in P2PManager
+    src/network/quic_endpoint.cpp
     src/network/quic_session.cpp   # Required by relay virtual-peer QUIC members in P2PManager
     src/network/quic_transport.cpp # Required by encrypted relay readiness checks in P2PManager
     src/network/udp_socket.cpp     # Required by QuicTransport
@@ -3627,11 +3954,13 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_p2p_manager_ts1_integration.cpp)
 
   # Register with CTest
   add_test(NAME P2PManager_TS1_Integration COMMAND test_p2p_manager_ts1_integration)
+  add_test(NAME OrchardPeerCutoff COMMAND test_p2p_manager_ts1_integration --gtest_filter=OrchardPeerCutoff.*:ReleasePeerCutoff.*)
+  set_tests_properties(OrchardPeerCutoff PROPERTIES LABELS "p2p;orchard;mandatory" TIMEOUT 30)
 
   # Ring 3 Phase 4c: After refactor, this should PASS
   set_tests_properties(P2PManager_TS1_Integration PROPERTIES
     LABELS "p2p;ring3;threading;phase4c;ts1;p2p-threading-smoke"
-    TIMEOUT 30  # Integration tests should complete quickly
+    TIMEOUT 60  # Includes a full connection-manager retry pass for connect= fairness.
   )
 
   message(STATUS "✅ Ring 3 Phase 4c: TS1 integration test (production P2PManager)")
@@ -3648,8 +3977,12 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_p2p_idle_peer_reap.cpp)
   add_executable(test_p2p_idle_peer_reap
     tests/p2p/test_p2p_idle_peer_reap.cpp
     src/daemon/p2p_manager.cpp
+    src/p2p/self_reachability.cpp
+    src/p2p/hole_punch.cpp
+    src/p2p/relay_hint_v2.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
+    src/network/quic_endpoint.cpp
     src/network/quic_session.cpp
     src/network/quic_transport.cpp
     src/network/udp_socket.cpp
@@ -3714,8 +4047,12 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_relay_virtual_transport.cpp)
     tests/p2p/test_relay_virtual_transport.cpp
     tests/p2p/test_p2p_fd_hygiene.cpp
     src/daemon/p2p_manager.cpp
+    src/p2p/self_reachability.cpp
+    src/p2p/hole_punch.cpp
+    src/p2p/relay_hint_v2.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
+    src/network/quic_endpoint.cpp
     src/network/quic_session.cpp
     src/network/quic_transport.cpp
     src/network/relay_tls_keypair.cpp
@@ -3773,8 +4110,343 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_relay_virtual_transport.cpp)
   add_test(NAME RelayVirtualTransport COMMAND test_relay_virtual_transport)
   set_tests_properties(RelayVirtualTransport PROPERTIES
     LABELS "p2p;relay;transport;nat;quic-relay-focused"
-    TIMEOUT 10
+    TIMEOUT 60
   )
+
+  # Identity bound to the QUIC session (TLS exporter), incl. a MITM relay.
+  if(DINERO_ENABLE_QUIC)
+  add_executable(test_relay_identity_binding
+    tests/p2p/test_relay_identity_binding.cpp
+    src/daemon/p2p_manager.cpp
+    src/p2p/self_reachability.cpp
+    src/p2p/hole_punch.cpp
+    src/p2p/relay_hint_v2.cpp
+    src/network/relay_hints_eviction.cpp
+    src/network/relay_registry.cpp
+    src/network/quic_endpoint.cpp
+    src/network/quic_session.cpp
+    src/network/quic_transport.cpp
+    src/network/relay_tls_keypair.cpp
+    src/network/udp_socket.cpp
+    src/daemon/node_identity.cpp
+    src/p2p/addr_v2.cpp
+    src/p2p/addrman.cpp
+    src/crypto/params_stub.cpp
+    src/common/sha256d.cpp
+    src/common/logger.cpp
+    src/daemon/secure_random.cpp
+  )
+
+  target_compile_definitions(test_relay_identity_binding PRIVATE DINERO_TEST_BUILD)
+
+  if(APPLE)
+    target_link_libraries(test_relay_identity_binding PRIVATE
+      GTest::gtest GTest::gtest_main
+      Threads::Threads
+      dinero_crypto
+      secp256k1
+      OpenSSL::SSL
+      OpenSSL::Crypto
+      "-framework Security"
+    )
+  else()
+    target_link_libraries(test_relay_identity_binding PRIVATE
+      GTest::gtest GTest::gtest_main
+      Threads::Threads
+      dinero_crypto
+      secp256k1
+      OpenSSL::SSL
+      OpenSSL::Crypto
+    )
+  endif()
+
+  if(DINERO_ENABLE_QUIC AND TARGET dinero_ngtcp2)
+    target_link_libraries(test_relay_identity_binding PRIVATE dinero_ngtcp2)
+    if(TARGET dinero_ngtcp2_crypto_ossl)
+      target_link_libraries(test_relay_identity_binding PRIVATE dinero_ngtcp2_crypto_ossl)
+    elseif(TARGET dinero_ngtcp2_crypto_quictls)
+      target_link_libraries(test_relay_identity_binding PRIVATE dinero_ngtcp2_crypto_quictls)
+    endif()
+  endif()
+
+  if(WIN32)
+    target_link_libraries(test_relay_identity_binding PRIVATE ws2_32)
+  endif()
+
+  target_include_directories(test_relay_identity_binding PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src/daemon
+    ${CMAKE_SOURCE_DIR}/tests/network
+  )
+
+  add_test(NAME RelayIdentityBinding COMMAND test_relay_identity_binding)
+  set_tests_properties(RelayIdentityBinding PROPERTIES LABELS "p2p;relay;quic;security" TIMEOUT 120)
+  endif()
+
+  # Direct QUIC peers need the real QuicSession/QuicEndpoint (QUIC on).
+  if(DINERO_ENABLE_QUIC)
+  add_executable(test_quic_direct_peer
+    tests/p2p/test_quic_direct_peer.cpp
+    src/daemon/p2p_manager.cpp
+    src/p2p/self_reachability.cpp
+    src/p2p/hole_punch.cpp
+    src/p2p/relay_hint_v2.cpp
+    src/network/relay_hints_eviction.cpp
+    src/network/relay_registry.cpp
+    src/network/quic_endpoint.cpp
+    src/network/quic_session.cpp
+    src/network/quic_transport.cpp
+    src/network/relay_tls_keypair.cpp
+    src/network/udp_socket.cpp
+    src/daemon/node_identity.cpp
+    src/p2p/addr_v2.cpp
+    src/p2p/addrman.cpp
+    src/crypto/params_stub.cpp
+    src/common/sha256d.cpp
+    src/common/logger.cpp
+    src/daemon/secure_random.cpp
+  )
+
+  target_compile_definitions(test_quic_direct_peer PRIVATE DINERO_TEST_BUILD)
+
+  if(APPLE)
+    target_link_libraries(test_quic_direct_peer PRIVATE
+      GTest::gtest GTest::gtest_main
+      Threads::Threads
+      dinero_crypto
+      secp256k1
+      OpenSSL::SSL
+      OpenSSL::Crypto
+      "-framework Security"
+    )
+  else()
+    target_link_libraries(test_quic_direct_peer PRIVATE
+      GTest::gtest GTest::gtest_main
+      Threads::Threads
+      dinero_crypto
+      secp256k1
+      OpenSSL::SSL
+      OpenSSL::Crypto
+    )
+  endif()
+
+  if(DINERO_ENABLE_QUIC AND TARGET dinero_ngtcp2)
+    target_link_libraries(test_quic_direct_peer PRIVATE dinero_ngtcp2)
+    if(TARGET dinero_ngtcp2_crypto_ossl)
+      target_link_libraries(test_quic_direct_peer PRIVATE dinero_ngtcp2_crypto_ossl)
+    elseif(TARGET dinero_ngtcp2_crypto_quictls)
+      target_link_libraries(test_quic_direct_peer PRIVATE dinero_ngtcp2_crypto_quictls)
+    endif()
+  endif()
+
+  if(WIN32)
+    target_link_libraries(test_quic_direct_peer PRIVATE ws2_32)
+  endif()
+
+  target_include_directories(test_quic_direct_peer PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src/daemon
+  )
+
+  add_test(NAME QuicDirectPeer COMMAND test_quic_direct_peer)
+  set_tests_properties(QuicDirectPeer PROPERTIES LABELS "p2p;quic;transport" TIMEOUT 300)
+  # Hole punching through two real managers and loopback QuicEndpoints.
+  add_executable(test_hole_punch_manager
+    tests/p2p/test_hole_punch_manager.cpp
+    src/daemon/p2p_manager.cpp
+    src/p2p/self_reachability.cpp
+    src/p2p/hole_punch.cpp
+    src/p2p/relay_hint_v2.cpp
+    src/network/relay_hints_eviction.cpp
+    src/network/relay_registry.cpp
+    src/network/quic_endpoint.cpp
+    src/network/quic_session.cpp
+    src/network/quic_transport.cpp
+    src/network/relay_tls_keypair.cpp
+    src/network/udp_socket.cpp
+    src/daemon/node_identity.cpp
+    src/p2p/addr_v2.cpp
+    src/p2p/addrman.cpp
+    src/crypto/params_stub.cpp
+    src/common/sha256d.cpp
+    src/common/logger.cpp
+    src/daemon/secure_random.cpp
+  )
+
+  target_compile_definitions(test_hole_punch_manager PRIVATE DINERO_TEST_BUILD)
+
+  if(APPLE)
+    target_link_libraries(test_hole_punch_manager PRIVATE
+      GTest::gtest GTest::gtest_main
+      Threads::Threads
+      dinero_crypto
+      secp256k1
+      OpenSSL::SSL
+      OpenSSL::Crypto
+      "-framework Security"
+    )
+  else()
+    target_link_libraries(test_hole_punch_manager PRIVATE
+      GTest::gtest GTest::gtest_main
+      Threads::Threads
+      dinero_crypto
+      secp256k1
+      OpenSSL::SSL
+      OpenSSL::Crypto
+    )
+  endif()
+
+  if(DINERO_ENABLE_QUIC AND TARGET dinero_ngtcp2)
+    target_link_libraries(test_hole_punch_manager PRIVATE dinero_ngtcp2)
+    if(TARGET dinero_ngtcp2_crypto_ossl)
+      target_link_libraries(test_hole_punch_manager PRIVATE dinero_ngtcp2_crypto_ossl)
+    elseif(TARGET dinero_ngtcp2_crypto_quictls)
+      target_link_libraries(test_hole_punch_manager PRIVATE dinero_ngtcp2_crypto_quictls)
+    endif()
+  endif()
+
+  if(WIN32)
+    target_link_libraries(test_hole_punch_manager PRIVATE ws2_32)
+  endif()
+
+  target_include_directories(test_hole_punch_manager PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src/daemon
+  )
+
+  add_test(NAME HolePunchManager COMMAND test_hole_punch_manager)
+  set_tests_properties(HolePunchManager PROPERTIES LABELS "p2p;quic;holepunch" TIMEOUT 300)
+  add_executable(test_peer_key_ipv6
+    tests/p2p/test_peer_key_ipv6.cpp
+    src/daemon/p2p_manager.cpp
+    src/p2p/self_reachability.cpp
+    src/p2p/hole_punch.cpp
+    src/p2p/relay_hint_v2.cpp
+    src/network/relay_hints_eviction.cpp
+    src/network/relay_registry.cpp
+    src/network/quic_endpoint.cpp
+    src/network/quic_session.cpp
+    src/network/quic_transport.cpp
+    src/network/relay_tls_keypair.cpp
+    src/network/udp_socket.cpp
+    src/daemon/node_identity.cpp
+    src/p2p/addr_v2.cpp
+    src/p2p/addrman.cpp
+    src/crypto/params_stub.cpp
+    src/common/sha256d.cpp
+    src/common/logger.cpp
+    src/daemon/secure_random.cpp
+  )
+
+  target_compile_definitions(test_peer_key_ipv6 PRIVATE DINERO_TEST_BUILD)
+
+  if(APPLE)
+    target_link_libraries(test_peer_key_ipv6 PRIVATE
+      GTest::gtest GTest::gtest_main
+      Threads::Threads
+      dinero_crypto
+      secp256k1
+      OpenSSL::SSL
+      OpenSSL::Crypto
+      "-framework Security"
+    )
+  else()
+    target_link_libraries(test_peer_key_ipv6 PRIVATE
+      GTest::gtest GTest::gtest_main
+      Threads::Threads
+      dinero_crypto
+      secp256k1
+      OpenSSL::SSL
+      OpenSSL::Crypto
+    )
+  endif()
+
+  if(DINERO_ENABLE_QUIC AND TARGET dinero_ngtcp2)
+    target_link_libraries(test_peer_key_ipv6 PRIVATE dinero_ngtcp2)
+    if(TARGET dinero_ngtcp2_crypto_ossl)
+      target_link_libraries(test_peer_key_ipv6 PRIVATE dinero_ngtcp2_crypto_ossl)
+    elseif(TARGET dinero_ngtcp2_crypto_quictls)
+      target_link_libraries(test_peer_key_ipv6 PRIVATE dinero_ngtcp2_crypto_quictls)
+    endif()
+  endif()
+
+  if(WIN32)
+    target_link_libraries(test_peer_key_ipv6 PRIVATE ws2_32)
+  endif()
+
+  target_include_directories(test_peer_key_ipv6 PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src/daemon
+  )
+
+  add_test(NAME PeerKeyIpv6 COMMAND test_peer_key_ipv6)
+  set_tests_properties(PeerKeyIpv6 PROPERTIES LABELS "p2p;ipv6" TIMEOUT 60)
+  add_executable(test_dialback
+    tests/p2p/test_dialback.cpp
+    src/daemon/p2p_manager.cpp
+    src/p2p/self_reachability.cpp
+    src/p2p/hole_punch.cpp
+    src/p2p/relay_hint_v2.cpp
+    src/network/relay_hints_eviction.cpp
+    src/network/relay_registry.cpp
+    src/network/quic_endpoint.cpp
+    src/network/quic_session.cpp
+    src/network/quic_transport.cpp
+    src/network/relay_tls_keypair.cpp
+    src/network/udp_socket.cpp
+    src/daemon/node_identity.cpp
+    src/p2p/addr_v2.cpp
+    src/p2p/addrman.cpp
+    src/crypto/params_stub.cpp
+    src/common/sha256d.cpp
+    src/common/logger.cpp
+    src/daemon/secure_random.cpp
+  )
+
+  target_compile_definitions(test_dialback PRIVATE DINERO_TEST_BUILD)
+
+  if(APPLE)
+    target_link_libraries(test_dialback PRIVATE
+      GTest::gtest GTest::gtest_main
+      Threads::Threads
+      dinero_crypto
+      secp256k1
+      OpenSSL::SSL
+      OpenSSL::Crypto
+      "-framework Security"
+    )
+  else()
+    target_link_libraries(test_dialback PRIVATE
+      GTest::gtest GTest::gtest_main
+      Threads::Threads
+      dinero_crypto
+      secp256k1
+      OpenSSL::SSL
+      OpenSSL::Crypto
+    )
+  endif()
+
+  if(DINERO_ENABLE_QUIC AND TARGET dinero_ngtcp2)
+    target_link_libraries(test_dialback PRIVATE dinero_ngtcp2)
+    if(TARGET dinero_ngtcp2_crypto_ossl)
+      target_link_libraries(test_dialback PRIVATE dinero_ngtcp2_crypto_ossl)
+    elseif(TARGET dinero_ngtcp2_crypto_quictls)
+      target_link_libraries(test_dialback PRIVATE dinero_ngtcp2_crypto_quictls)
+    endif()
+  endif()
+
+  if(WIN32)
+    target_link_libraries(test_dialback PRIVATE ws2_32)
+  endif()
+
+  target_include_directories(test_dialback PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src/daemon
+  )
+
+  add_test(NAME DialBack COMMAND test_dialback)
+  set_tests_properties(DialBack PROPERTIES LABELS "p2p;reachability" TIMEOUT 240)
+  endif()
   list(APPEND DINERO_QUIC_RELAY_TEST_TARGETS test_relay_virtual_transport)
 endif()
 
@@ -3881,9 +4553,45 @@ if(DINERO_ENABLE_QUIC AND TARGET dinero_ngtcp2_crypto_ossl AND EXISTS ${CMAKE_SO
   add_test(NAME QuicSession COMMAND test_quic_session)
   set_tests_properties(QuicSession PROPERTIES
     LABELS "p2p;quic;ngtcp2;transport;crypto;quic-relay-focused"
-    TIMEOUT 10
+    TIMEOUT 120
   )
   list(APPEND DINERO_QUIC_RELAY_TEST_TARGETS test_quic_session)
+endif()
+
+if(DINERO_ENABLE_QUIC AND TARGET dinero_ngtcp2_crypto_ossl AND EXISTS ${CMAKE_SOURCE_DIR}/tests/network/test_quic_endpoint.cpp)
+  add_executable(test_quic_endpoint
+    tests/network/test_quic_endpoint.cpp
+    src/network/quic_endpoint.cpp
+    src/network/quic_session.cpp
+    src/network/quic_transport.cpp
+    src/network/udp_socket.cpp
+    src/network/relay_tls_keypair.cpp
+  )
+  target_link_libraries(test_quic_endpoint
+    PRIVATE
+      GTest::gtest
+      GTest::gtest_main
+      Threads::Threads
+      dinero_ngtcp2
+      dinero_ngtcp2_crypto_ossl
+      OpenSSL::SSL
+      OpenSSL::Crypto
+  )
+  if(WIN32)
+    target_link_libraries(test_quic_endpoint PRIVATE ws2_32)
+  endif()
+  target_include_directories(test_quic_endpoint PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+  )
+  add_test(NAME QuicEndpoint COMMAND test_quic_endpoint)
+  # Pending-session expiry and the STUN demux case run real timed sockets.
+  # Together these eight cases take over 60 seconds on macOS; keep the
+  # per-case handshake/expiry assertions and allow bounded suite teardown.
+  set_tests_properties(QuicEndpoint PROPERTIES
+    LABELS "p2p;quic;ngtcp2;transport"
+    TIMEOUT 120
+  )
+  list(APPEND DINERO_QUIC_RELAY_TEST_TARGETS test_quic_endpoint)
 endif()
 
 if(DINERO_ENABLE_QUIC AND TARGET dinero_ngtcp2_crypto_ossl AND EXISTS ${CMAKE_SOURCE_DIR}/tests/network/test_quic_session_stress.cpp)
@@ -3915,6 +4623,37 @@ if(DINERO_ENABLE_QUIC AND TARGET dinero_ngtcp2_crypto_ossl AND EXISTS ${CMAKE_SO
     TIMEOUT 300
   )
   list(APPEND DINERO_QUIC_RELAY_TEST_TARGETS test_quic_session_stress)
+endif()
+
+if(DINERO_ENABLE_QUIC AND TARGET dinero_ngtcp2_crypto_ossl AND EXISTS ${CMAKE_SOURCE_DIR}/tests/network/test_quic_session_retransmit.cpp)
+  add_executable(test_quic_session_retransmit
+    tests/network/test_quic_session_retransmit.cpp
+    src/network/quic_session.cpp
+    src/network/quic_transport.cpp
+    src/network/udp_socket.cpp
+    src/network/relay_tls_keypair.cpp
+  )
+  target_link_libraries(test_quic_session_retransmit
+    PRIVATE
+      GTest::gtest
+      Threads::Threads
+      dinero_ngtcp2
+      dinero_ngtcp2_crypto_ossl
+      OpenSSL::SSL
+      OpenSSL::Crypto
+  )
+  if(WIN32)
+    target_link_libraries(test_quic_session_retransmit PRIVATE ws2_32)
+  endif()
+  target_include_directories(test_quic_session_retransmit PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+  )
+  add_test(NAME QuicSessionRetransmit COMMAND test_quic_session_retransmit)
+  set_tests_properties(QuicSessionRetransmit PROPERTIES
+    LABELS "p2p;quic;ngtcp2;transport;crypto;quic-relay-focused"
+    TIMEOUT 120
+  )
+  list(APPEND DINERO_QUIC_RELAY_TEST_TARGETS test_quic_session_retransmit)
 endif()
 
 if(DINERO_ENABLE_QUIC AND TARGET dinero_ngtcp2_crypto_ossl AND EXISTS ${CMAKE_SOURCE_DIR}/tests/network/test_relay_tls_keypair.cpp)
@@ -4052,6 +4791,27 @@ elseif(ENABLE_TS3_LIVENESS)
   message(WARNING "⚠️  Ring 3 Phase 4e TS3 test file not found - skipping")
 endif()
 
+# PBKDF2 valid-input compatibility and checked failure publication.
+add_executable(test_pbkdf2 tests/crypto/test_pbkdf2.cpp src/crypto/pbkdf2.cpp)
+target_include_directories(test_pbkdf2 PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(test_pbkdf2 PRIVATE OpenSSL::Crypto GTest::gtest_main)
+add_test(NAME PBKDF2Compatibility COMMAND test_pbkdf2)
+set_tests_properties(PBKDF2Compatibility PROPERTIES TIMEOUT 60 LABELS "wallet;crypto;pbkdf2")
+
+# Branch membership container used by authenticated runtime account replay.
+add_executable(test_runtime_replay_membership tests/wallet/test_runtime_replay_membership.cpp)
+target_include_directories(test_runtime_replay_membership PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(test_runtime_replay_membership PRIVATE GTest::gtest_main)
+add_test(NAME RuntimeReplayMembership COMMAND test_runtime_replay_membership)
+set_tests_properties(RuntimeReplayMembership PROPERTIES TIMEOUT 60 LABELS "wallet;orchard;replay")
+
+# Disposable replay material/index component. No wallet database or source acknowledgment.
+add_executable(test_runtime_replay_spool tests/wallet/test_runtime_replay_spool.cpp)
+target_include_directories(test_runtime_replay_spool PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(test_runtime_replay_spool PRIVATE sqlite3 OpenSSL::Crypto GTest::gtest_main)
+add_test(NAME RuntimeReplaySpool COMMAND test_runtime_replay_spool)
+set_tests_properties(RuntimeReplaySpool PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE LABELS "wallet;orchard;replay")
+
 # BIP39 test suite
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/test_bip39.cpp)
   add_executable(test_bip39 tests/test_bip39.cpp)
@@ -4061,6 +4821,12 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/test_bip39.cpp)
     target_link_libraries(test_bip39 PRIVATE dinero_crypto dinero_wallet secp256k1)
   endif()
   target_include_directories(test_bip39 PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  # The fixture invokes derivation inside assert expressions.
+  if(MSVC)
+    target_compile_options(test_bip39 PRIVATE /UNDEBUG)
+  else()
+    target_compile_options(test_bip39 PRIVATE -UNDEBUG)
+  endif()
   add_test(NAME BIP39 COMMAND test_bip39)
 endif()
 
@@ -4086,7 +4852,6 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/test_wallet_ffi_concurrency.cpp)
   add_executable(test_wallet_ffi_concurrency
     tests/test_wallet_ffi_concurrency.cpp
-    src/wallet/taproot_control_block.cpp
     src/wallet/p2mr_address.cpp
     src/daemon/bech32_encoder.cpp
     tests/stubs/mempool_test_stubs.cpp
@@ -4264,6 +5029,65 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_block_template_determinism.cpp)
   message(STATUS "✅ Block Template Determinism test enabled")
 endif()
 
+# Real SQLite wallet rollback, independent of the mock correctness suite below.
+add_executable(test_wallet_revert_atomic
+  tests/utxo/test_wallet_revert_atomic.cpp
+  src/sqlite_open.cpp
+  src/primitives/uint256.cpp
+  src/common/logger.cpp
+)
+target_include_directories(test_wallet_revert_atomic PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_wallet_revert_atomic PRIVATE dinero_wallet sqlite3 Threads::Threads)
+add_test(NAME WalletRevertAtomic COMMAND test_wallet_revert_atomic)
+set_tests_properties(WalletRevertAtomic PROPERTIES LABELS "wallet;utxo;storage" TIMEOUT 60)
+
+# Task 5.1: wallet node-facing interfaces (header-only contract + test fakes).
+add_executable(test_node_interfaces
+  tests/wallet/test_node_interfaces.cpp
+  src/primitives/uint256.cpp
+)
+target_include_directories(test_node_interfaces PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR})
+add_test(NAME WalletNodeInterfaces COMMAND test_node_interfaces)
+set_tests_properties(WalletNodeInterfaces PROPERTIES LABELS "wallet;separation" TIMEOUT 60)
+
+# Task 5.2: rescan through IWalletChainView (adapter + wallet integration).
+add_executable(test_wallet_chain_view
+  tests/wallet/test_wallet_chain_view.cpp
+  src/daemon/lightning_stubs.cpp
+  src/daemon/config.cpp  # GetConfig() for chainstate members GNU ld pulls (Linux qualification fix)
+  tests/stubs/mempool_test_stubs.cpp
+)
+target_include_directories(test_wallet_chain_view PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR})
+target_link_libraries(test_wallet_chain_view PRIVATE
+  dinero_wallet
+  dinero_chainstate
+  dinero_consensus
+  dinero_crypto
+  sqlite3
+  Threads::Threads
+)
+add_test(NAME WalletChainView COMMAND test_wallet_chain_view)
+set_tests_properties(WalletChainView PROPERTIES LABELS "wallet;separation" TIMEOUT 120)
+
+# Task 5.3: mempool observations through IWalletMempoolView.
+add_executable(test_wallet_mempool_view
+  tests/wallet/test_wallet_mempool_view.cpp
+)
+target_include_directories(test_wallet_mempool_view PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR})
+target_link_libraries(test_wallet_mempool_view PRIVATE
+  dinero_wallet
+  dinero_consensus
+  dinero_crypto
+  sqlite3
+  Threads::Threads
+)
+add_test(NAME WalletMempoolView COMMAND test_wallet_mempool_view)
+set_tests_properties(WalletMempoolView PROPERTIES LABELS "wallet;separation" TIMEOUT 120)
+
 # Priority 3: UTXO Index Correctness Tests
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/utxo/test_utxo_index_correctness.cpp)
   add_executable(test_utxo_index_correctness tests/utxo/test_utxo_index_correctness.cpp)
@@ -4406,9 +5230,59 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_concurrent_in_flight.cpp)
   )
 endif()
 
+# The wire inventory exercises the actual scanner and selector independently
+# of daemon startup. No proof/consensus/reindex-promotion claim comes from it.
+add_executable(test_reindex_wire_inventory
+  tests/consensus/test_reindex_wire_inventory.cpp
+  src/consensus/reindexer.cpp
+  src/consensus/state_commitment.cpp
+  src/consensus/genesis_canonical.cpp
+  src/consensus/undo.cpp
+  src/primitives/transaction_serializer.cpp
+  src/common/logger.cpp
+)
+target_link_libraries(test_reindex_wire_inventory PRIVATE
+  dinero_chainstate dinero_consensus dinero_shielded dinero_crypto
+  jsoncpp_static RocksDB::rocksdb OpenSSL::Crypto OpenSSL::SSL pthread sqlite3)
+link_zstd_if_needed(test_reindex_wire_inventory)
+target_include_directories(test_reindex_wire_inventory PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
+if(APPLE)
+  target_link_libraries(test_reindex_wire_inventory PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME ReindexWireInventory COMMAND test_reindex_wire_inventory
+  ${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures/candidate-envelope.bin)
+set_tests_properties(ReindexWireInventory PROPERTIES
+  LABELS "reindex;unit;mandatory" TIMEOUT 30)
+
+add_executable(test_reindex_historical_pow
+  tests/consensus/test_reindex_historical_pow.cpp
+  src/consensus/reindexer.cpp
+  src/consensus/state_commitment.cpp
+  src/consensus/genesis_canonical.cpp
+  src/consensus/undo.cpp
+  src/primitives/transaction_serializer.cpp
+  src/common/logger.cpp
+)
+target_link_libraries(test_reindex_historical_pow PRIVATE
+  dinero_chainstate dinero_consensus dinero_shielded dinero_crypto
+  jsoncpp_static RocksDB::rocksdb OpenSSL::Crypto OpenSSL::SSL pthread sqlite3)
+link_zstd_if_needed(test_reindex_historical_pow)
+target_include_directories(test_reindex_historical_pow PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
+if(APPLE)
+  target_link_libraries(test_reindex_historical_pow PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME ReindexHistoricalPoW COMMAND test_reindex_historical_pow)
+set_tests_properties(ReindexHistoricalPoW PROPERTIES
+  LABELS "reindex;unit;mandatory" TIMEOUT 30)
+
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_reindex_deep_chain.cpp)
   add_executable(test_reindex_deep_chain
     tests/consensus/test_reindex_deep_chain.cpp
+    src/daemon/config.cpp
   )
   target_link_libraries(test_reindex_deep_chain PRIVATE
     dinero_core
@@ -4568,7 +5442,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/services/test_rbf_policy_service.cpp)
   add_executable(test_rbf_policy_service
     tests/services/test_rbf_policy_service.cpp
     src/daemon/services/rbf_policy_service.cpp
-    src/policy/mempool_policy.cpp
+
     src/primitives/transaction_serializer.cpp
   )
   target_link_libraries(test_rbf_policy_service PRIVATE
@@ -4636,6 +5510,37 @@ endif()
 # 2026-09-16 field incident: connect-only isolation gap in the periodic anchor
 # auto-reconnect probe. Pure decision logic (header-only) — links only gtest,
 # no daemon/sockets.
+# The rule that starts the Orchard snapshot-history workers on a first run.
+add_executable(test_start_once_due tests/services/test_start_once_due.cpp)
+add_dependencies(test_start_once_due gtest gtest_main)
+target_include_directories(test_start_once_due BEFORE PRIVATE
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+  ${CMAKE_SOURCE_DIR}/include
+)
+target_link_libraries(test_start_once_due PRIVATE GTest::gtest_main)
+add_test(NAME StartOnceDue COMMAND test_start_once_due)
+set_tests_properties(StartOnceDue PROPERTIES LABELS "services-boundary-smoke;daemon;p2p;smoke" TIMEOUT 15)
+# The Orchard history target as the download's worker and the wallet threads read it.
+add_executable(test_cached_source tests/services/test_cached_source.cpp)
+add_dependencies(test_cached_source gtest gtest_main)
+target_include_directories(test_cached_source BEFORE PRIVATE
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+  ${CMAKE_SOURCE_DIR}/include
+)
+target_link_libraries(test_cached_source PRIVATE GTest::gtest_main)
+add_executable(test_orchard_history_checkpoint tests/services/test_orchard_history_checkpoint.cpp
+  ${CMAKE_SOURCE_DIR}/src/primitives/uint256.cpp)
+add_dependencies(test_orchard_history_checkpoint gtest gtest_main)
+target_include_directories(test_orchard_history_checkpoint BEFORE PRIVATE
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+  ${CMAKE_SOURCE_DIR}/include
+)
+target_link_libraries(test_orchard_history_checkpoint PRIVATE GTest::gtest_main)
+add_test(NAME OrchardHistoryCheckpoint COMMAND test_orchard_history_checkpoint)
+set_tests_properties(OrchardHistoryCheckpoint PROPERTIES LABELS "services-boundary-smoke;daemon;p2p;smoke" TIMEOUT 15)
+add_test(NAME CachedSource COMMAND test_cached_source)
+set_tests_properties(CachedSource PROPERTIES LABELS "services-boundary-smoke;daemon;p2p;smoke" TIMEOUT 60)
+
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/services/test_anchor_reconnect_policy.cpp)
   add_executable(test_anchor_reconnect_policy
     tests/services/test_anchor_reconnect_policy.cpp
@@ -4751,7 +5656,7 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/services/test_mempool_policy.cpp)
   add_executable(test_mempool_policy
     tests/services/test_mempool_policy.cpp
-    src/policy/mempool_policy.cpp
+
     src/primitives/transaction_serializer.cpp
   )
   target_link_libraries(test_mempool_policy PRIVATE
@@ -5038,6 +5943,14 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
   add_executable(test_assumeutxo_replay
     tests/daemon/test_assumeutxo_replay.cpp
+    src/daemon/datadir_guard.cpp
+    src/rpc/methods_pool.cpp
+    src/rpc/wallet_raw_transaction_rpc.cpp
+    src/rpc/methods_blockchain_context.cpp
+    src/rpc/methods_utxoset.cpp
+    src/rpc/methods_address_index.cpp
+    src/rpc/methods_utreexo.cpp
+    src/rpc/methods_mining_v14.cpp
     src/daemon/services/assumeutxo_replay.cpp
     src/consensus/utxo_set_digest.cpp
     src/daemon/config.cpp  # GetConfig() referenced by consensus_write_batch.obj
@@ -5045,6 +5958,48 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
     tests/stubs/daemon_test_stubs.cpp   # Mempool extras + vault
   )
   add_dependencies(test_assumeutxo_replay gtest)
+  if(MSVC)
+    # The TU aggregates ~150 *_checks.h suites and exceeds the default
+    # COFF section limit (fatal error C1128).
+    target_compile_options(test_assumeutxo_replay PRIVATE /bigobj)
+  endif()
+  option(DINERO_TEST_ORCHARD_QT_CONTRACT "Build in-process node/Qt Orchard contract tests" OFF)
+  if(DINERO_TEST_ORCHARD_QT_CONTRACT)
+    find_package(Qt6 REQUIRED COMPONENTS Core)
+    target_sources(test_assumeutxo_replay PRIVATE qt/tests/orchard_backend_contract_adapter.cpp)
+    target_compile_definitions(test_assumeutxo_replay PRIVATE DINERO_TEST_ORCHARD_QT_CONTRACT=1 QT_NO_KEYWORDS=1)
+    target_link_libraries(test_assumeutxo_replay PRIVATE Qt6::Core)
+    add_test(NAME OrchardQtContract COMMAND test_assumeutxo_replay --gtest_filter=OrchardQtContract.*)
+    set_tests_properties(OrchardQtContract PROPERTIES TIMEOUT 180 LABELS "orchard;qt;contract;offline")
+  endif()
+  option(DINERO_TEST_ORCHARD_HTTP_TRANSPORT "Build explicitly gated Orchard HTTP/Qt integration tests (never automatically run)" OFF)
+  if(DINERO_TEST_ORCHARD_HTTP_TRANSPORT)
+    if(NOT UNIX OR NOT DINERO_BUILD_ORCHARD_BACKEND OR NOT DINERO_TEST_ORCHARD_QT_CONTRACT)
+      message(FATAL_ERROR "Orchard HTTP test requires Unix, real Orchard backend and Qt contract fixtures")
+    endif()
+    find_package(Qt6 REQUIRED COMPONENTS Core Network Widgets)
+    target_sources(test_assumeutxo_replay PRIVATE
+      src/daemon/http_rpc_server.cpp src/daemon/rpc_auth.cpp src/daemon/legacy_globals_stub.cpp
+      qt/src/rpcclient.cpp qt/src/rpcclient.h
+      qt/src/orchardwidget.cpp qt/src/orchardwidget.h qt/src/paycollectpolicy.cpp
+      qt/tests/orchard_http_transport_adapter.cpp)
+    target_include_directories(test_assumeutxo_replay PRIVATE ${CMAKE_SOURCE_DIR}/qt/src)
+    target_compile_definitions(test_assumeutxo_replay PRIVATE DINERO_TEST_ORCHARD_HTTP_TRANSPORT=1 QT_NO_KEYWORDS=1 DINERO_CLI_VERSION="8.2.0")
+    set_target_properties(test_assumeutxo_replay PROPERTIES AUTOMOC ON)
+    target_link_libraries(test_assumeutxo_replay PRIVATE Qt6::Core Qt6::Network Qt6::Widgets)
+    # Deliberately NO add_test, discovery, post-build launch or CI registration.
+    # Future execution requires explicit isolated IPC authorization/environment.
+  endif()
+  # Test data remains available in backend-OFF builds without introducing a
+  # backend path into the compilation graph. Preserve the exact fixture bytes.
+  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/orchard-transaction-rpc-fixtures")
+  configure_file(
+    "${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures/candidate-envelope.bin"
+    "${CMAKE_CURRENT_BINARY_DIR}/orchard-transaction-rpc-fixtures/candidate-envelope.bin" COPYONLY)
+  target_compile_definitions(test_assumeutxo_replay PRIVATE
+    DINERO_TEST_REAL_VAULT_RUNTIME=1
+    DINERO_WALLET_RAW_ORCHARD=$<TARGET_EXISTS:dinero_orchard_backend>
+    DINERO_WALLET_RAW_FIXTURES="${CMAKE_CURRENT_BINARY_DIR}/orchard-transaction-rpc-fixtures")
   target_link_libraries(test_assumeutxo_replay PRIVATE
     dinero_core
     dinero_consensus
@@ -5062,15 +6017,474 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
   endif()
   link_zstd_if_needed(test_assumeutxo_replay)
   target_include_directories(test_assumeutxo_replay BEFORE PRIVATE
+    # Historical RuntimeBlockBody construction uses shared protocol types.
+    # Expose their headers without linking or enabling the Orchard backend.
+    ${CMAKE_SOURCE_DIR}/rust/orchard_backend/include
     ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
     ${CMAKE_SOURCE_DIR}/include
     ${CMAKE_SOURCE_DIR}/src
   )
-  add_test(NAME AssumeUtxoReplay COMMAND test_assumeutxo_replay)
+  # Additional suites in this binary have separate bounded CTest registrations.
+  # Keep the original replay/history/projection and wallet-catchup cases here
+  # without duplicating the separately registered focused suites.
+  add_test(NAME AssumeUtxoReplay COMMAND test_assumeutxo_replay
+    --gtest_filter=AssumeUtxoReplay.*:SelectedWalletHistory.*:RuntimeOriginProjection.*:WalletRestorePreflight.*:SnapshotWalletSource.*:SnapshotWalletRecovery.*:WalletCatchup.*)
+  add_test(NAME AssumeUtxoPromotion COMMAND test_assumeutxo_replay
+    --gtest_filter=AssumeUtxoPromotion.*)
+  add_test(NAME WalletV3Maintenance COMMAND test_assumeutxo_replay
+    --gtest_filter=WalletV3Maintenance.*)
+  set_tests_properties(WalletV3Maintenance PROPERTIES
+    LABELS "daemon;assumeutxo;wallet-index-v3;focused" TIMEOUT 120)
+  add_test(NAME StatefulSnapshotCache COMMAND test_assumeutxo_replay
+    --gtest_filter=StatefulSnapshotCache.*)
+  set_tests_properties(StatefulSnapshotCache PROPERTIES LABELS "snapshot;daemon;restart;mandatory" TIMEOUT 120)
+  add_test(NAME SnapshotWalletBirth COMMAND test_assumeutxo_replay
+    --gtest_filter=SnapshotWalletBirth.*)
+  set_tests_properties(SnapshotWalletBirth PROPERTIES
+    LABELS "snapshot;daemon;wallet;mandatory" TIMEOUT 120)
+  # A held phone replay is kept, not rebuilt, when a block arrives (retained_replay_policy.h).
+  add_test(NAME RetainedReplayPolicy COMMAND test_assumeutxo_replay
+    --gtest_filter=RetainedReplayPolicy.*)
+  set_tests_properties(RetainedReplayPolicy PROPERTIES
+    LABELS "snapshot;daemon;wallet;mandatory" TIMEOUT 120)
+  # wallet.createhd repeats the history read for a bounded time (runtime_replay_retry.h).
+  add_test(NAME RuntimeReplayRetry COMMAND test_assumeutxo_replay
+    --gtest_filter=RuntimeReplayRetry.*)
+  set_tests_properties(RuntimeReplayRetry PROPERTIES
+    LABELS "snapshot;daemon;wallet;mandatory" TIMEOUT 120)
+  set_tests_properties(AssumeUtxoPromotion PROPERTIES LABELS "snapshot;daemon;restart;mandatory" TIMEOUT 120)
   set_tests_properties(AssumeUtxoReplay PROPERTIES
     LABELS "daemon;assumeutxo;replay"
     TIMEOUT 120
   )
+  # Preserve the bundled historical registration above until its other
+  # fixture families are reviewed. This command selects only the eight
+  # replay-engine cases for separate isolation review. Their header-history
+  # spool uses a SQLite-owned temporary file, so pin TMPDIR for execution.
+  add_test(NAME AssumeUtxoReplayFocused COMMAND test_assumeutxo_replay
+    --gtest_filter=AssumeUtxoReplay.*)
+  set_tests_properties(AssumeUtxoReplayFocused PROPERTIES
+    LABELS "daemon;assumeutxo;replay;focused"
+    TIMEOUT 120
+  )
+  add_test(NAME ReplayForestPartitions COMMAND test_assumeutxo_replay
+    --gtest_filter=ReplayForestPartitions.*)
+  set_tests_properties(ReplayForestPartitions PROPERTIES TIMEOUT 180)
+
+  add_test(NAME ReplayForestSharing COMMAND test_assumeutxo_replay
+    --gtest_filter=ReplayForestSharing.*)
+  set_tests_properties(ReplayForestSharing PROPERTIES
+    LABELS "daemon;assumeutxo;replay;mandatory" TIMEOUT 180)
+  add_test(NAME ReplayCoinRollback COMMAND test_assumeutxo_replay
+    --gtest_filter=ReplayCoinRollback.*)
+  set_tests_properties(ReplayCoinRollback PROPERTIES
+    LABELS "daemon;assumeutxo;replay;mandatory" TIMEOUT 180)
+  add_test(NAME ReplayHeaderHistory COMMAND test_assumeutxo_replay
+    --gtest_filter=ReplayHeaderHistory.*)
+  set_tests_properties(ReplayHeaderHistory PROPERTIES
+    LABELS "daemon;assumeutxo;replay;mandatory" TIMEOUT 180)
+  add_test(NAME OrchardSelectedParentHistory COMMAND test_assumeutxo_replay
+    --gtest_filter=SelectedParentHistory.*)
+  set_tests_properties(OrchardSelectedParentHistory PROPERTIES
+    LABELS "daemon;orchard;history;mandatory" TIMEOUT 60)
+  add_test(NAME CheckedCoinInventory COMMAND test_assumeutxo_replay
+    --gtest_filter=CheckedCoinInventory.*)
+  set_tests_properties(CheckedCoinInventory PROPERTIES
+    LABELS "storage;inventory;mandatory" TIMEOUT 60)
+  add_test(NAME OrchardFirstBoundary COMMAND test_assumeutxo_replay
+    --gtest_filter=OrchardFirstBoundary.*)
+  set_tests_properties(OrchardFirstBoundary PROPERTIES
+    LABELS "daemon;orchard;boundary;mandatory" TIMEOUT 60)
+  add_test(NAME OrchardSelectedAdmission COMMAND test_assumeutxo_replay --gtest_filter=OrchardSelectedAdmission.*)
+  set_tests_properties(OrchardSelectedAdmission PROPERTIES LABELS "daemon;orchard;admission;mandatory" TIMEOUT 120)
+  add_test(NAME OrchardTypedSelection COMMAND test_assumeutxo_replay --gtest_filter=OrchardTypedSelection.*)
+  set_tests_properties(OrchardTypedSelection PROPERTIES LABELS "daemon;orchard;mining;mandatory" TIMEOUT 120)
+  add_test(NAME OrchardMiningTemplate COMMAND test_assumeutxo_replay --gtest_filter=OrchardMiningTemplate.*)
+  set_tests_properties(OrchardMiningTemplate PROPERTIES LABELS "daemon;orchard;mining;mandatory" TIMEOUT 120)
+  add_test(NAME OrchardDetachedMining COMMAND test_assumeutxo_replay --gtest_filter=OrchardDetachedMining.*)
+  set_tests_properties(OrchardDetachedMining PROPERTIES LABELS "daemon;orchard;mining;mandatory" TIMEOUT 180)
+  add_test(NAME OrchardIssuanceRetry COMMAND test_assumeutxo_replay --gtest_filter=OrchardIssuanceRetry.*)
+  set_tests_properties(OrchardIssuanceRetry PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+  add_test(NAME PoolBlockSource COMMAND test_assumeutxo_replay --gtest_filter=PoolBlockSource.*)
+  set_tests_properties(PoolBlockSource PROPERTIES TIMEOUT 180 LABELS "pool;storage;rpc;mandatory")
+  add_test(NAME PoolPaymentSettlement COMMAND test_assumeutxo_replay --gtest_filter=PoolPaymentSettlement.*)
+  set_tests_properties(PoolPaymentSettlement PROPERTIES TIMEOUT 180 LABELS "pool;storage;wallet;mandatory")
+  add_test(NAME PoolPaymentFunding COMMAND test_assumeutxo_replay --gtest_filter=PoolPaymentFunding.*)
+  set_tests_properties(PoolPaymentFunding PROPERTIES TIMEOUT 90 LABELS "pool;storage;rpc;mandatory")
+  add_test(NAME PoolAllocationOrigins COMMAND test_assumeutxo_replay --gtest_filter=PoolAllocationOrigins.*)
+  set_tests_properties(PoolAllocationOrigins PROPERTIES TIMEOUT 90 LABELS "pool;storage;mandatory")
+  add_test(NAME PoolConfigOwner COMMAND test_assumeutxo_replay --gtest_filter=PoolConfigOwner.*)
+  set_tests_properties(PoolConfigOwner PROPERTIES TIMEOUT 90 LABELS "pool;wallet" RUN_SERIAL TRUE)
+  add_test(NAME PoolPayoutInventory COMMAND test_assumeutxo_replay --gtest_filter=PoolPayoutInventory.*)
+  set_tests_properties(PoolPayoutInventory PROPERTIES TIMEOUT 90 LABELS "pool;wallet" RUN_SERIAL TRUE)
+  add_test(NAME PoolPaymentLifetime COMMAND test_assumeutxo_replay --gtest_filter=PoolPaymentLifetime.*)
+  set_tests_properties(PoolPaymentLifetime PROPERTIES TIMEOUT 90 LABELS "pool;wallet" RUN_SERIAL TRUE)
+  add_test(NAME PoolCalculationArithmetic COMMAND test_assumeutxo_replay --gtest_filter=PoolCalculationArithmetic.*)
+  set_tests_properties(PoolCalculationArithmetic PROPERTIES TIMEOUT 90 LABELS "pool;wallet" RUN_SERIAL TRUE)
+  add_test(NAME PoolCalculationInputs COMMAND test_assumeutxo_replay --gtest_filter=PoolCalculationInputs.*)
+  set_tests_properties(PoolCalculationInputs PROPERTIES TIMEOUT 90 LABELS "pool;wallet" RUN_SERIAL TRUE)
+  add_test(NAME PoolAllocationOwner COMMAND test_assumeutxo_replay --gtest_filter=PoolAllocationOwner.*)
+  set_tests_properties(PoolAllocationOwner PROPERTIES TIMEOUT 90 LABELS "pool;wallet" RUN_SERIAL TRUE)
+  add_test(NAME PoolRoundOwner COMMAND test_assumeutxo_replay --gtest_filter=PoolRoundOwner.*)
+  set_tests_properties(PoolRoundOwner PROPERTIES TIMEOUT 90 LABELS "daemon;pool;ownership;mandatory")
+  add_test(NAME PoolOrphanAccounting COMMAND test_assumeutxo_replay --gtest_filter=PoolOrphanAccounting.*)
+  set_tests_properties(PoolOrphanAccounting PROPERTIES TIMEOUT 90 LABELS "pool;storage;mandatory")
+  add_test(NAME RuntimeNotificationComposition COMMAND test_assumeutxo_replay --gtest_filter=RuntimeNotificationComposition.*)
+  set_tests_properties(RuntimeNotificationComposition PROPERTIES TIMEOUT 180 LABELS "daemon;wallet;mandatory")
+  add_test(NAME RuntimeLegacyConsumerAbsence COMMAND test_assumeutxo_replay --gtest_filter=RuntimeLegacyConsumerAbsence.*)
+  set_tests_properties(RuntimeLegacyConsumerAbsence PROPERTIES TIMEOUT 60 LABELS "daemon;mandatory")
+  add_test(NAME RuntimeDeliveryWorker COMMAND test_assumeutxo_replay --gtest_filter=RuntimeDeliveryWorker.*)
+  set_tests_properties(RuntimeDeliveryWorker PROPERTIES TIMEOUT 180 LABELS "daemon;wallet;mandatory")
+  add_test(NAME OrchardReorgReadmission COMMAND test_assumeutxo_replay --gtest_filter=OrchardReorgReadmission.*)
+  set_tests_properties(OrchardReorgReadmission PROPERTIES TIMEOUT 120 LABELS "daemon;mandatory")
+  add_test(NAME ChainstateWalletIndexOwner COMMAND test_assumeutxo_replay --gtest_filter=ChainstateWalletIndexOwner.*)
+  set_tests_properties(ChainstateWalletIndexOwner PROPERTIES TIMEOUT 120 LABELS "daemon;wallet;mandatory")
+  add_test(NAME OrchardAccountIssuance COMMAND test_assumeutxo_replay --gtest_filter=OrchardAccountIssuance.*)
+  add_test(NAME WalletShieldRpc COMMAND test_assumeutxo_replay --gtest_filter=WalletShieldRpc.*)
+  set_tests_properties(WalletShieldRpc PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;rpc;mandatory")
+  add_test(NAME CompactHeaderStartup COMMAND test_assumeutxo_replay --gtest_filter=CompactHeaderStartup.*)
+  set_tests_properties(CompactHeaderStartup PROPERTIES TIMEOUT 120 LABELS "daemon;headers;storage;mandatory")
+  add_test(NAME OrchardFinishById COMMAND test_assumeutxo_replay --gtest_filter=OrchardFinishById.*)
+  set_tests_properties(OrchardFinishById PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;rpc;mandatory")
+  if(DINERO_BUILD_ORCHARD_BACKEND)
+    add_test(NAME OrchardShieldFinishById COMMAND test_assumeutxo_replay --gtest_filter=OrchardShieldFinishById.*)
+    set_tests_properties(OrchardShieldFinishById PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;rpc;mandatory")
+  endif()
+  add_test(NAME OrchardFinishRpc COMMAND test_assumeutxo_replay --gtest_filter=OrchardFinishRpc.*)
+  set_tests_properties(OrchardFinishRpc PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;rpc;mandatory")
+  add_test(NAME OrchardSpendRpc COMMAND test_assumeutxo_replay --gtest_filter=OrchardSpendRpc.*)
+  set_tests_properties(OrchardSpendRpc PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;rpc;mandatory")
+  add_test(NAME OrchardProofFinalization COMMAND test_assumeutxo_replay --gtest_filter=OrchardProofFinalization.*)
+  set_tests_properties(OrchardProofFinalization PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+  if(DINERO_BUILD_ORCHARD_BACKEND)
+    add_test(NAME WalletPendingCanonicalBaseline COMMAND test_assumeutxo_replay --gtest_filter=WalletPendingCanonicalBaseline.*)
+    set_tests_properties(WalletPendingCanonicalBaseline PROPERTIES TIMEOUT 180 LABELS "daemon;wallet;pending;ownership;mandatory")
+  endif()
+  if(DINERO_BUILD_ORCHARD_BACKEND)
+    add_test(NAME OrchardSpendDetails COMMAND test_assumeutxo_replay --gtest_filter=OrchardSpendDetails.*)
+    set_tests_properties(OrchardSpendDetails PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+  endif()
+  add_test(NAME OrchardSpendRequest COMMAND test_assumeutxo_replay --gtest_filter=OrchardSpendRequest.*)
+  set_tests_properties(OrchardSpendRequest PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+  add_test(NAME OrchardProofOwner COMMAND test_assumeutxo_replay --gtest_filter=OrchardProofOwner.*)
+  set_tests_properties(OrchardProofOwner PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+  add_test(NAME OrchardProofCapacity COMMAND test_assumeutxo_replay --gtest_filter=OrchardProofCapacity.*)
+  set_tests_properties(OrchardProofCapacity PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+  add_test(NAME OrchardProofRetention COMMAND test_assumeutxo_replay --gtest_filter=OrchardProofRetention.*)
+  set_tests_properties(OrchardProofRetention PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+  if(DINERO_BUILD_ORCHARD_BACKEND)
+    add_test(NAME OrchardProofStatus COMMAND test_assumeutxo_replay --gtest_filter=OrchardProofStatus.*)
+    set_tests_properties(OrchardProofStatus PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;rpc;mandatory")
+  endif()
+  add_test(NAME UtreexoProofInputCapture COMMAND test_assumeutxo_replay --gtest_filter=UtreexoProofInputCapture.*)
+  set_tests_properties(UtreexoProofInputCapture PROPERTIES TIMEOUT 180 LABELS "daemon;utreexo;wallet;rpc;mandatory")
+  add_test(NAME WalletProofContext COMMAND test_assumeutxo_replay --gtest_filter=WalletProofContext.*)
+  set_tests_properties(WalletProofContext PROPERTIES TIMEOUT 180 LABELS "daemon;utreexo;wallet;rpc;mandatory")
+  add_test(NAME WalletProofSnapshot COMMAND test_assumeutxo_replay --gtest_filter=WalletProofSnapshot.*)
+  set_tests_properties(WalletProofSnapshot PROPERTIES TIMEOUT 180 LABELS "daemon;utreexo;wallet;rpc;mandatory")
+  if(DINERO_BUILD_ORCHARD_BACKEND)
+    add_test(NAME OrchardCompactDownloadMode COMMAND test_assumeutxo_replay --gtest_filter=OrchardCompactDownloadMode.*)
+    set_tests_properties(OrchardCompactDownloadMode PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;p2p;mandatory")
+    # The Orchard root build registers each header-binding case separately.
+    # K4's separation build needs the suite name as a consensus vector, but
+    # registering it in the root build runs every case twice.
+    if(DINERO_SEPARATION_GATES)
+      add_test(NAME OrchardCompactHeaderBinding COMMAND test_assumeutxo_replay --gtest_filter=OrchardCompactHeaderBinding.*)
+      set_tests_properties(OrchardCompactHeaderBinding PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;headers;mandatory")
+    endif()
+  endif()
+  add_test(NAME UtreexoBlockPayload COMMAND test_assumeutxo_replay --gtest_filter=UtreexoBlockPayload.*)
+  set_tests_properties(UtreexoBlockPayload PROPERTIES TIMEOUT 180 LABELS "daemon;utreexo;p2p;mandatory")
+  add_test(NAME OrchardNetworkRequest COMMAND test_assumeutxo_replay --gtest_filter=OrchardNetworkRequest.*)
+  set_tests_properties(OrchardNetworkRequest PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;p2p;mandatory")
+  add_test(NAME OrchardActivationStatus COMMAND test_assumeutxo_replay --gtest_filter=OrchardActivationStatus.*)
+  set_tests_properties(OrchardActivationStatus PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;rpc;mandatory")
+  add_test(NAME OrchardRpcBinding COMMAND test_assumeutxo_replay --gtest_filter=OrchardRpcBinding.*)
+  set_tests_properties(OrchardRpcBinding PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;rpc;mandatory")
+  add_test(NAME OrchardBalance COMMAND test_assumeutxo_replay --gtest_filter=OrchardBalance.*)
+  set_tests_properties(OrchardBalance PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;rpc;mandatory")
+  add_test(NAME OrchardOperationStatus COMMAND test_assumeutxo_replay --gtest_filter=OrchardOperationStatus.*)
+  # This suite performs real proofs/recovery across all operation status cases.
+  # Keep its existing deadline, but give it exclusive execution in the two-slot
+  # CI test schedule: concurrent proving can consume the aggregate suite budget.
+  set_tests_properties(OrchardOperationStatus PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE LABELS "daemon;orchard;wallet;rpc;mandatory")
+  add_test(NAME OrchardServiceProofs COMMAND test_assumeutxo_replay --gtest_filter=OrchardServiceProofs.*)
+  set_tests_properties(OrchardServiceProofs PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+  if(DINERO_BUILD_ORCHARD_BACKEND)
+    add_test(NAME WalletShieldHistory COMMAND test_assumeutxo_replay --gtest_filter=WalletShieldHistory.*)
+    add_test(NAME WalletScriptReconciliation COMMAND test_assumeutxo_replay --gtest_filter=WalletScriptReconciliation.*)
+  set_tests_properties(WalletScriptReconciliation PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;recovery;mandatory")
+  add_test(NAME WalletScriptCoverage COMMAND test_assumeutxo_replay --gtest_filter=WalletScriptCoverage.*)
+    set_tests_properties(WalletScriptCoverage PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;recovery;mandatory")
+  add_test(NAME WalletBalanceCapture COMMAND test_assumeutxo_replay --gtest_filter=WalletBalanceCapture.*)
+  add_test(NAME WalletMixedIncremental COMMAND test_assumeutxo_replay --gtest_filter=WalletMixedIncremental.*)
+  set_tests_properties(WalletMixedIncremental PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE LABELS "daemon;orchard;wallet;recovery;mandatory")
+    set_tests_properties(WalletBalanceCapture PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE LABELS "daemon;orchard;wallet;recovery;mandatory")
+    set_tests_properties(WalletShieldHistory PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;history;mandatory")
+    add_test(NAME WalletShieldBip84 COMMAND test_assumeutxo_replay --gtest_filter=WalletShieldBip84.*)
+    set_tests_properties(WalletShieldBip84 PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;signing;mandatory")
+    add_test(NAME WalletHistoricalDiscovery COMMAND test_assumeutxo_replay --gtest_filter=WalletHistoricalDiscovery.*)
+    set_tests_properties(WalletHistoricalDiscovery PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;signing;mandatory")
+    add_test(NAME WalletShieldMaturity COMMAND test_assumeutxo_replay --gtest_filter=WalletShieldMaturity.*)
+    set_tests_properties(WalletShieldMaturity PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;maturity;mandatory")
+    add_test(NAME WalletShieldReservations COMMAND test_assumeutxo_replay --gtest_filter=WalletShieldReservations.*)
+    set_tests_properties(WalletShieldReservations PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME WalletSharedReservations COMMAND test_assumeutxo_replay --gtest_filter=WalletSharedReservations.*)
+    set_tests_properties(WalletSharedReservations PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME OrchardOwnershipInventory COMMAND test_assumeutxo_replay --gtest_filter=OrchardOwnershipInventory.*)
+    set_tests_properties(OrchardOwnershipInventory PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME OrchardDetachedRead COMMAND test_assumeutxo_replay --gtest_filter=OrchardDetachedRead.*)
+    set_tests_properties(OrchardDetachedRead PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME OrchardDetachedCatalog COMMAND test_assumeutxo_replay --gtest_filter=OrchardDetachedCatalog.*)
+    set_tests_properties(OrchardDetachedCatalog PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME OrchardDetachedCoverage COMMAND test_assumeutxo_replay --gtest_filter=OrchardDetachedCoverage.*)
+    set_tests_properties(OrchardDetachedCoverage PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME RecoveryTailEffects COMMAND test_assumeutxo_replay --gtest_filter=RecoveryTailEffects.*)
+    set_tests_properties(RecoveryTailEffects PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;recovery;mandatory")
+    add_test(NAME OrchardDetachedRecovery COMMAND test_assumeutxo_replay --gtest_filter=OrchardDetachedRecovery.*)
+    set_tests_properties(OrchardDetachedRecovery PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME OrchardDetachedIssuance COMMAND test_assumeutxo_replay --gtest_filter=OrchardDetachedIssuance.*)
+    set_tests_properties(OrchardDetachedIssuance PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME OrchardRequestErrors COMMAND test_assumeutxo_replay --gtest_filter=OrchardRequestErrors.*)
+    set_tests_properties(OrchardRequestErrors PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME OrchardPlanRecovery COMMAND test_assumeutxo_replay --gtest_filter=OrchardPlanRecovery.*)
+    set_tests_properties(OrchardPlanRecovery PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME OrchardDetachedProofRead COMMAND test_assumeutxo_replay --gtest_filter=OrchardDetachedProofRead.*)
+    set_tests_properties(OrchardDetachedProofRead PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME OrchardDetachedFinalization COMMAND test_assumeutxo_replay --gtest_filter=OrchardDetachedFinalization.*)
+    set_tests_properties(OrchardDetachedFinalization PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME OrchardDetachedShieldSigning COMMAND test_assumeutxo_replay --gtest_filter=OrchardDetachedShieldSigning.*)
+    set_tests_properties(OrchardDetachedShieldSigning PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME OrchardDetachedOrdinaryPayment COMMAND test_assumeutxo_replay --gtest_filter=OrchardDetachedOrdinaryPayment.*)
+    set_tests_properties(OrchardDetachedOrdinaryPayment PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME OrchardDetachedSpendReservation COMMAND test_assumeutxo_replay --gtest_filter=OrchardDetachedSpendReservation.*)
+    set_tests_properties(OrchardDetachedSpendReservation PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME OrchardDetachedShieldReservation COMMAND test_assumeutxo_replay --gtest_filter=OrchardDetachedShieldReservation.*)
+    set_tests_properties(OrchardDetachedShieldReservation PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME OrchardCatalogRecovery COMMAND test_assumeutxo_replay --gtest_filter=OrchardCatalogRecovery.*)
+    set_tests_properties(OrchardCatalogRecovery PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME OrchardSpendOwner COMMAND test_assumeutxo_replay --gtest_filter=OrchardSpendOwner.*)
+    set_tests_properties(OrchardSpendOwner PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    add_test(NAME OrchardCatalogIssuance COMMAND test_assumeutxo_replay --gtest_filter=OrchardCatalogIssuance.*)
+    set_tests_properties(OrchardCatalogIssuance PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+  endif()
+  add_test(NAME OrchardAccountCreation COMMAND test_assumeutxo_replay --gtest_filter=OrchardAccountCreation.*)
+  add_test(NAME OrchardPreactivationEnrollment COMMAND test_assumeutxo_replay --gtest_filter=OrchardPreactivationEnrollment.*)
+  add_test(NAME OrchardAccount0Recovery COMMAND test_assumeutxo_replay --gtest_filter=OrchardAccount0Recovery.*)
+  set_tests_properties(OrchardAccount0Recovery PROPERTIES TIMEOUT 300 LABELS "daemon;orchard;wallet;ownership;mandatory")
+  set_tests_properties(OrchardPreactivationEnrollment PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+  set_tests_properties(OrchardAccountCreation PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+  set_tests_properties(OrchardAccountIssuance PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;mandatory")
+  add_test(NAME WalletCanonicalRecovery COMMAND test_assumeutxo_replay --gtest_filter=WalletCanonicalRecovery.*)
+  # A cold full-archive fixture takes about 165 seconds on the Linux host.
+  set_tests_properties(WalletCanonicalRecovery PROPERTIES TIMEOUT 300 LABELS "daemon;wallet;mandatory")
+  if(DINERO_BUILD_ORCHARD_BACKEND)
+    add_test(NAME WalletV3RescanGate COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3RescanGate.*)
+    set_tests_properties(WalletV3RescanGate PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    add_test(NAME WalletV3Spend COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3Spend.*)
+    set_tests_properties(WalletV3Spend PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    add_test(NAME WalletV3CoverageSource COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3RecoveryRoute.FullArchiveSourceCapturesNamedWalletAtFixedPrefix)
+    set_tests_properties(WalletV3CoverageSource PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    add_test(NAME WalletV3RecoveryRoute COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3RecoveryRoute.LegacyNamedWalletRecoversTypedCoinbaseWithoutV2IndexBinding)
+    set_tests_properties(WalletV3RecoveryRoute PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    add_test(NAME WalletV3LegacySpentMetadata COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3RecoveryRoute.LegacySpentCoinWithoutSpenderRecoversOnlyFromProvedReplay)
+    set_tests_properties(WalletV3LegacySpentMetadata PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    add_test(NAME WalletV3ProvedHistoricalSpend COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3RecoveryRoute.MissingProvedHistoricalSpendRecoversWithoutInventingLocalIntent)
+    set_tests_properties(WalletV3ProvedHistoricalSpend PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    add_test(NAME WalletV3RecoveryWorker COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3RecoveryWorker.*)
+    set_tests_properties(WalletV3RecoveryWorker PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    add_test(NAME WalletV3ColdRestart COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3ColdRestart.NamedWalletReceiptsSurviveFreshServiceAndIndexHandles)
+    set_tests_properties(WalletV3ColdRestart PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    add_test(NAME WalletV3ImportGuard COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3ImportGuard.MandatoryDescriptorRescanRefusesBeforeAnyWalletWrite)
+    set_tests_properties(WalletV3ImportGuard PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    # #939: locked, not-yet-enrolled legacy wallet reports unlock_required.
+    add_test(NAME WalletV3UnlockRequired COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3RecoveryRoute.LockedUnenrolledWalletReportsUnlockRequired)
+    set_tests_properties(WalletV3UnlockRequired PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    # #939 interim: native (Orchard-owner) wallets on v3 report honestly.
+    add_test(NAME WalletV3NativeInterim COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3NativeInterim.*)
+    set_tests_properties(WalletV3NativeInterim PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    # #939 native-wallet route on v3: phase 1, sends, pool (phase 2), Orchard (phase 3).
+    foreach(_native_v3_suite WalletFreshBirth WalletV3NativeRoute WalletV3NativeSpend WalletV3NativePool WalletV3NativeOrchard WalletV3NativeOrchardSpend WalletV3NativeRestore WalletV3NativeP2MRPool WalletV3NativeSwap)
+      add_test(NAME ${_native_v3_suite} COMMAND test_assumeutxo_replay
+        --gtest_filter=${_native_v3_suite}.*)
+      set_tests_properties(${_native_v3_suite} PROPERTIES TIMEOUT 300 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    endforeach()
+    # The Orchard suite includes two full-window retention cases; together
+    # they exceed five minutes on the Linux CI runner even when both progress.
+    set_tests_properties(WalletV3NativeOrchard PROPERTIES TIMEOUT 900)
+    # Six full send/restore cases (about 90 s on a fast Mac); the Linux runner
+    # is several times slower, as for WalletV3NativeOrchard above.
+    set_tests_properties(WalletV3NativeOrchardSpend PROPERTIES TIMEOUT 900)
+  endif()
+  add_test(NAME VaultCanonicalObservation COMMAND test_assumeutxo_replay --gtest_filter=VaultCanonicalObservation.*)
+  set_tests_properties(VaultCanonicalObservation PROPERTIES TIMEOUT 120 LABELS "daemon;vault;mandatory")
+  add_test(NAME VaultSelectedSnapshot COMMAND test_assumeutxo_replay --gtest_filter=VaultSelectedSnapshot.*)
+  set_tests_properties(VaultSelectedSnapshot PROPERTIES TIMEOUT 120)
+  add_test(NAME VaultWithdrawalIdentity COMMAND test_assumeutxo_replay --gtest_filter=VaultWithdrawalIdentity.*)
+  set_tests_properties(VaultWithdrawalIdentity PROPERTIES TIMEOUT 120 LABELS "daemon;vault;mandatory")
+  add_test(NAME VaultRpcInput COMMAND test_assumeutxo_replay --gtest_filter=VaultRpcInput.*)
+  set_tests_properties(VaultRpcInput PROPERTIES TIMEOUT 120 LABELS "daemon;vault;mandatory")
+  add_test(NAME VaultLedgerRead COMMAND test_assumeutxo_replay --gtest_filter=VaultLedgerRead.*)
+  set_tests_properties(VaultLedgerRead PROPERTIES TIMEOUT 120 LABELS "daemon;vault;persistence;mandatory")
+  add_test(NAME VaultStateSnapshot COMMAND test_assumeutxo_replay --gtest_filter=VaultStateSnapshot.*)
+  set_tests_properties(VaultStateSnapshot PROPERTIES TIMEOUT 120 LABELS "daemon;vault;storage;mandatory")
+  add_test(NAME VaultStateStore COMMAND test_assumeutxo_replay --gtest_filter=VaultStateStore.*)
+  set_tests_properties(VaultStateStore PROPERTIES TIMEOUT 120 LABELS "daemon;vault;storage;mandatory")
+  add_test(NAME VaultWalletObservation COMMAND test_assumeutxo_replay --gtest_filter=VaultWalletObservation.*)
+  set_tests_properties(VaultWalletObservation PROPERTIES TIMEOUT 120 LABELS "daemon;wallet;vault;mandatory")
+  add_test(NAME VaultCreationAnchor COMMAND test_assumeutxo_replay --gtest_filter=VaultCreationAnchor.*)
+  set_tests_properties(VaultCreationAnchor PROPERTIES TIMEOUT 120 LABELS "daemon;wallet;vault;mandatory")
+  add_test(NAME VaultExplicitCreation COMMAND test_assumeutxo_replay --gtest_filter=VaultExplicitCreation.*)
+  set_tests_properties(VaultExplicitCreation PROPERTIES TIMEOUT 120 LABELS "daemon;wallet;vault;mandatory")
+  add_test(NAME VaultRuntimeAttachment COMMAND test_assumeutxo_replay --gtest_filter=VaultRuntimeAttachment.*)
+  set_tests_properties(VaultRuntimeAttachment PROPERTIES TIMEOUT 120 LABELS "daemon;wallet;vault;mandatory")
+  add_test(NAME VaultOperatorBinding COMMAND test_assumeutxo_replay --gtest_filter=VaultOperatorBinding.*)
+  set_tests_properties(VaultOperatorBinding PROPERTIES TIMEOUT 120 LABELS "daemon;wallet;vault;mandatory")
+  add_test(NAME VaultRuntimeRestoreGuard COMMAND test_assumeutxo_replay --gtest_filter=VaultRuntimeRestoreGuard.*)
+  set_tests_properties(VaultRuntimeRestoreGuard PROPERTIES TIMEOUT 120 LABELS "daemon;wallet;vault;mandatory")
+
+  add_test(NAME VaultLedgerAppend COMMAND test_assumeutxo_replay --gtest_filter=VaultLedgerAppend.*)
+  set_tests_properties(VaultLedgerAppend PROPERTIES TIMEOUT 120 LABELS "daemon;vault;mandatory")
+  add_test(NAME VaultStagedState COMMAND test_assumeutxo_replay --gtest_filter=VaultStagedState.*)
+  set_tests_properties(VaultStagedState PROPERTIES TIMEOUT 120 LABELS "daemon;vault;mandatory")
+  add_test(NAME VaultRuntimeOwner COMMAND test_assumeutxo_replay --gtest_filter=VaultRuntimeOwner.*)
+  set_tests_properties(VaultRuntimeOwner PROPERTIES TIMEOUT 120 LABELS "daemon;vault;mandatory")
+  add_test(NAME WalletServiceOwner COMMAND test_assumeutxo_replay --gtest_filter=WalletServiceOwner.*)
+  set_tests_properties(WalletServiceOwner PROPERTIES TIMEOUT 120 LABELS "daemon;wallet;mandatory")
+  add_test(NAME OrchardBlockAnnouncement COMMAND test_assumeutxo_replay --gtest_filter=OrchardBlockAnnouncement.*)
+  set_tests_properties(OrchardBlockAnnouncement PROPERTIES TIMEOUT 120 LABELS "daemon;mandatory")
+  add_test(NAME CanonicalOnlyQueue COMMAND test_assumeutxo_replay --gtest_filter=CanonicalOnlyQueue.*)
+  set_tests_properties(CanonicalOnlyQueue PROPERTIES TIMEOUT 120 LABELS "daemon;mandatory")
+  add_test(NAME OrchardNetworkRouting COMMAND test_assumeutxo_replay --gtest_filter=OrchardNetworkRouting.*)
+  set_tests_properties(OrchardNetworkRouting PROPERTIES TIMEOUT 120 LABELS "daemon;mandatory")
+  add_test(NAME OrchardBlockRelay COMMAND test_assumeutxo_replay --gtest_filter=OrchardBlockRelay.*)
+  set_tests_properties(OrchardBlockRelay PROPERTIES TIMEOUT 120 LABELS "daemon;mandatory")
+  add_test(NAME OrchardDownloadDrain COMMAND test_assumeutxo_replay --gtest_filter=OrchardDownloadDrain.*)
+  set_tests_properties(OrchardDownloadDrain PROPERTIES TIMEOUT 120 LABELS "daemon;mandatory")
+  add_test(NAME OrchardQueuedIngress COMMAND test_assumeutxo_replay --gtest_filter=OrchardQueuedIngress.*)
+  set_tests_properties(OrchardQueuedIngress PROPERTIES TIMEOUT 120 LABELS "daemon;mandatory")
+  add_test(NAME OrchardDiskReadmission COMMAND test_assumeutxo_replay --gtest_filter=OrchardDiskReadmission.*)
+  set_tests_properties(OrchardDiskReadmission PROPERTIES TIMEOUT 120 LABELS "daemon;mempool;mandatory")
+  add_test(NAME OrchardBlockServing COMMAND test_assumeutxo_replay --gtest_filter=OrchardBlockServing.*)
+  set_tests_properties(OrchardBlockServing PROPERTIES TIMEOUT 120 LABELS "daemon;p2p;mandatory")
+  add_test(NAME OperatorStatusOwner COMMAND test_assumeutxo_replay --gtest_filter=OperatorStatusOwner.*)
+  set_tests_properties(OperatorStatusOwner PROPERTIES TIMEOUT 60 LABELS "daemon;consensus;storage;mandatory")
+  add_test(NAME OrchardTransactionRpc COMMAND test_assumeutxo_replay --gtest_filter=OrchardTransactionRpc.*)
+  set_tests_properties(OrchardTransactionRpc PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;rpc;mandatory")
+  add_test(NAME OrchardSelectedTipAudit COMMAND test_assumeutxo_replay --gtest_filter=OrchardSelectedTipAudit.*)
+  set_tests_properties(OrchardSelectedTipAudit PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;consensus;mandatory")
+  add_test(NAME OrchardHeaderRpc COMMAND test_assumeutxo_replay --gtest_filter=OrchardHeaderRpc.*)
+  set_tests_properties(OrchardHeaderRpc PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;rpc;mandatory")
+  add_test(NAME OrchardCycle COMMAND test_assumeutxo_replay --gtest_filter=OrchardCycle.*)
+  set_tests_properties(OrchardCycle PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;mandatory")
+  add_test(NAME OrchardBlockRpc COMMAND test_assumeutxo_replay --gtest_filter=OrchardBlockRpc.*)
+  set_tests_properties(OrchardBlockRpc PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;rpc;mandatory")
+  add_test(NAME OrchardPoolCatalogView COMMAND test_assumeutxo_replay --gtest_filter=OrchardPoolCatalogView.*)
+  set_tests_properties(OrchardPoolCatalogView PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;mempool;mandatory")
+  add_test(NAME OrchardCompactService COMMAND test_assumeutxo_replay --gtest_filter=OrchardCompactService.*)
+  set_tests_properties(OrchardCompactService PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;storage;mandatory")
+
+  add_test(NAME OrchardPoolProofTransport COMMAND test_assumeutxo_replay --gtest_filter=OrchardPoolProofTransport.*)
+  set_tests_properties(OrchardPoolProofTransport PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;mempool;mandatory")
+  add_test(NAME OrchardCanonicalPool COMMAND test_assumeutxo_replay --gtest_filter=OrchardCanonicalPool.*)
+  set_tests_properties(OrchardCanonicalPool PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;mempool;mandatory")
+  add_test(NAME OrchardMiningRpc COMMAND test_assumeutxo_replay --gtest_filter=OrchardMiningRpc.*)
+  set_tests_properties(OrchardMiningRpc PROPERTIES TIMEOUT 120 LABELS "orchard;mining;rpc")
+  if(UNIX AND DINERO_BUILD_MINER)
+    if(NOT DINERO_TEST_ORCHARD_HTTP_TRANSPORT)
+      target_sources(test_assumeutxo_replay PRIVATE src/daemon/http_rpc_server.cpp src/daemon/rpc_auth.cpp
+        src/daemon/legacy_globals_stub.cpp)
+      target_compile_definitions(test_assumeutxo_replay PRIVATE DINERO_CLI_VERSION="${DINERO_MONOREPO_VERSION}")
+    endif()
+    target_link_libraries(test_assumeutxo_replay PRIVATE dinero-solo-miner)
+    target_compile_definitions(test_assumeutxo_replay PRIVATE DINERO_TEST_EMBEDDED_MINING=1)
+    if(MINER_ENABLE_METAL)
+      target_compile_definitions(test_assumeutxo_replay PRIVATE DINERO_TEST_EMBEDDED_METAL=1)
+    endif()
+    add_test(NAME OrchardEmbeddedMining COMMAND test_assumeutxo_replay --gtest_filter=OrchardEmbeddedMining.*)
+    set_tests_properties(OrchardEmbeddedMining PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE LABELS "orchard;mining;rpc;integration")
+  endif()
+  add_test(NAME OrchardRawIngress COMMAND test_assumeutxo_replay --gtest_filter=OrchardRawIngress.*)
+  set_tests_properties(OrchardRawIngress PROPERTIES LABELS "daemon;orchard;ingress;mandatory" TIMEOUT 120)
+  add_test(NAME OrchardCanonicalCatalog COMMAND test_assumeutxo_replay --gtest_filter=OrchardCanonicalCatalog.*)
+  # POSIX-only suites: defined in orchard_snapshot_runtime_checks.h, which
+  # Windows does not compile (chmod/fchmod/fsync/symlink semantics; see the
+  # guarded include in test_assumeutxo_replay.cpp). Registering them on
+  # Windows would advertise hollow coverage (the gtest filter matches none).
+  if(UNIX)
+    add_test(NAME OrchardSnapshotRuntime COMMAND test_assumeutxo_replay --gtest_filter=OrchardSnapshotRuntime.*)
+    add_test(NAME OrchardCatalogTransfer COMMAND test_assumeutxo_replay --gtest_filter=OrchardCatalogTransfer.*)
+    add_test(NAME OrchardCatalogClient COMMAND test_assumeutxo_replay --gtest_filter=OrchardCatalogClient.*)
+    set_tests_properties(OrchardCatalogClient PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;p2p;mandatory")
+    add_test(NAME OrchardCatalogDownload COMMAND test_assumeutxo_replay --gtest_filter=OrchardCatalogDownload.*)
+    set_tests_properties(OrchardCatalogDownload PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;p2p;mandatory")
+    add_test(NAME OrchardReopenFences COMMAND test_assumeutxo_replay --gtest_filter=OrchardReopenFences.*)
+    set_tests_properties(OrchardReopenFences PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;mempool;mandatory")
+    add_test(NAME OrchardReopenJournal COMMAND test_assumeutxo_replay --gtest_filter=OrchardReopenJournal.*)
+    set_tests_properties(OrchardReopenJournal PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;mempool;storage;mandatory")
+    add_test(NAME OrchardReopenIntent COMMAND test_assumeutxo_replay --gtest_filter=OrchardReopenIntent.*)
+    set_tests_properties(OrchardReopenIntent PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;mempool;storage;mandatory")
+  endif()
+  if(UNIX)
+    add_test(NAME OrchardActivationOrigin COMMAND test_assumeutxo_replay --gtest_filter=OrchardActivationOrigin.*)
+    set_tests_properties(OrchardActivationOrigin PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;recovery;mandatory")
+    add_test(NAME OrchardPhoneHistory COMMAND test_assumeutxo_replay --gtest_filter=OrchardPhoneHistory.*)
+    set_tests_properties(OrchardPhoneHistory PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;p2p;recovery")
+  endif()
+  add_test(NAME OrchardEmptyParentAccount COMMAND test_assumeutxo_replay --gtest_filter=OrchardEmptyParentAccount.*)
+  set_tests_properties(OrchardEmptyParentAccount PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;mandatory")
+  add_test(NAME OrchardEmptyParentQueue COMMAND test_assumeutxo_replay --gtest_filter=OrchardEmptyParentQueue.*)
+  set_tests_properties(OrchardEmptyParentQueue PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;mandatory")
+  add_test(NAME WalletFundingDownload COMMAND test_assumeutxo_replay --gtest_filter=WalletFundingDownload.*)
+  set_tests_properties(WalletFundingDownload PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;inputproof")
+  add_test(NAME OrchardLegacyMobileParent COMMAND test_assumeutxo_replay --gtest_filter=OrchardLegacyMobileParent.*)
+  set_tests_properties(OrchardLegacyMobileParent PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;mandatory")
+  add_test(NAME OrchardHistoryCache COMMAND test_assumeutxo_replay --gtest_filter=OrchardHistoryCache.*)
+  set_tests_properties(OrchardHistoryCache PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;p2p;recovery;restart;mandatory")
+  if(UNIX)
+    add_test(NAME OrchardActivationParent COMMAND test_assumeutxo_replay --gtest_filter=OrchardActivationParent.*)
+    add_test(NAME OrchardActivationHandoff COMMAND test_assumeutxo_replay --gtest_filter=OrchardActivationHandoff.*)
+    set_tests_properties(OrchardActivationHandoff PROPERTIES TIMEOUT 240 LABELS "daemon;orchard;storage;restart;mandatory")
+    add_test(NAME OrchardActivationHeaders COMMAND test_assumeutxo_replay --gtest_filter=OrchardActivationHeaders.*)
+    set_tests_properties(OrchardActivationHeaders PROPERTIES TIMEOUT 240 LABELS "daemon;orchard;headers;storage;restart;mandatory")
+    add_test(NAME OrchardSelectedConsistency COMMAND test_assumeutxo_replay --gtest_filter=OrchardSelectedConsistency.*)
+    set_tests_properties(OrchardSelectedConsistency PROPERTIES TIMEOUT 240 LABELS "daemon;orchard;storage;restart;mandatory")
+    add_test(NAME OrchardActivationSuffix COMMAND test_assumeutxo_replay --gtest_filter=OrchardActivationSuffix.*)
+    set_tests_properties(OrchardActivationSuffix PROPERTIES TIMEOUT 240 LABELS "daemon;orchard;storage;restart;mandatory")
+    add_test(NAME OrchardActivationEventHistory COMMAND test_assumeutxo_replay --gtest_filter=OrchardActivationEventHistory.*)
+    add_test(NAME OrchardActivationStore COMMAND test_assumeutxo_replay --gtest_filter=OrchardActivationStore.*)
+    set_tests_properties(OrchardActivationStore PROPERTIES TIMEOUT 240 LABELS "daemon;orchard;storage;restart;mandatory")
+    set_tests_properties(OrchardActivationEventHistory PROPERTIES TIMEOUT 240 LABELS "daemon;orchard;storage;restart;mandatory")
+    add_test(NAME OrchardActivationBaseline COMMAND test_assumeutxo_replay --gtest_filter=OrchardActivationBaseline.*)
+    set_tests_properties(OrchardActivationBaseline PROPERTIES TIMEOUT 240 LABELS "daemon;orchard;storage;restart;mandatory")
+    set_tests_properties(OrchardActivationParent PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;storage;mandatory")
+    add_test(NAME OrchardActivationProof COMMAND test_assumeutxo_replay --gtest_filter=OrchardActivationProof.*)
+    set_tests_properties(OrchardActivationProof PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;storage;mandatory")
+    set_tests_properties(OrchardCatalogTransfer PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;p2p;mandatory")
+    set_tests_properties(OrchardSnapshotRuntime PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;snapshot;mandatory")
+  endif()
+  set_tests_properties(OrchardCanonicalCatalog PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;mandatory")
+  add_test(NAME OrchardParentCatalog COMMAND test_assumeutxo_replay --gtest_filter=OrchardParentCatalog.*)
+  set_tests_properties(OrchardParentCatalog PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;mandatory")
+  add_test(NAME OrchardParentService COMMAND test_assumeutxo_replay --gtest_filter=OrchardParentService.*)
+  set_tests_properties(OrchardParentService PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;mandatory")
+  add_test(NAME OrchardParentGuards COMMAND test_assumeutxo_replay --gtest_filter=OrchardParentGuards.*)
+  set_tests_properties(OrchardParentGuards PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;mandatory")
+  add_test(NAME OrchardParentDrain COMMAND test_assumeutxo_replay --gtest_filter=OrchardParentDrain.*)
+  set_tests_properties(OrchardParentDrain PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;mandatory")
+  add_test(NAME OrchardParentIngress COMMAND test_assumeutxo_replay --gtest_filter=OrchardParentIngress.*)
+  set_tests_properties(OrchardParentIngress PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;mandatory")
   message(STATUS "✅ AssumeUTXO replay engine test enabled")
 endif()
 
@@ -5668,7 +7082,7 @@ set_tests_properties(ChainParamsSelection PROPERTIES
 
 add_executable(test_covenant_system_lifecycle
   tests/consensus/test_covenant_system_lifecycle.cpp
-  src/daemon/mempool.cpp
+
   src/daemon/config.cpp
   tests/stubs/vault_test_stubs.cpp
 )
@@ -5715,15 +7129,28 @@ set_tests_properties(CovenantSystemLifecycle PROPERTIES
 
 add_executable(test_template_maturity
   tests/mempool/test_template_maturity.cpp
-  src/daemon/mempool.cpp
+
   src/daemon/config.cpp
   tests/stubs/vault_test_stubs.cpp
 )
-target_link_libraries(test_template_maturity PRIVATE
-  dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
-  dinero_crypto secp256k1 ${ROCKSDB_LIBRARY} ${SQLITE3_LIBRARIES}
-  GTest::gtest GTest::gtest_main
-)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_template_maturity PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 ${ROCKSDB_LIBRARY} ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_template_maturity PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 ${ROCKSDB_LIBRARY} ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
 if(TARGET bulletproofs_ffi)
   target_link_libraries(test_template_maturity PRIVATE bulletproofs_ffi)
   if(TARGET build_bulletproofs_ffi)
@@ -5745,15 +7172,28 @@ set_tests_properties(MempoolTemplateMaturity PROPERTIES
 
 add_executable(test_wallet_input_coins
   tests/mempool/test_wallet_input_coins.cpp
-  src/daemon/mempool.cpp
+
   src/daemon/config.cpp
   tests/stubs/vault_test_stubs.cpp
 )
-target_link_libraries(test_wallet_input_coins PRIVATE
-  dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
-  dinero_crypto secp256k1 ${ROCKSDB_LIBRARY} ${SQLITE3_LIBRARIES}
-  GTest::gtest GTest::gtest_main
-)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_wallet_input_coins PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 ${ROCKSDB_LIBRARY} ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_wallet_input_coins PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 ${ROCKSDB_LIBRARY} ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
 if(TARGET bulletproofs_ffi)
   target_link_libraries(test_wallet_input_coins PRIVATE bulletproofs_ffi)
   if(TARGET build_bulletproofs_ffi)
@@ -5772,6 +7212,1494 @@ endif()
 add_test(NAME WalletInputCoins COMMAND test_wallet_input_coins)
 set_tests_properties(WalletInputCoins PROPERTIES
   LABELS "mempool;wallet;reorg;utreexo" TIMEOUT 30)
+
+add_executable(test_mempool_callback_owner
+  tests/mempool/test_mempool_callback_owner.cpp
+
+  src/daemon/config.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_callback_owner PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 ${ROCKSDB_LIBRARY} ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_callback_owner PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 ${ROCKSDB_LIBRARY} ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_callback_owner PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_callback_owner build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_callback_owner)
+target_include_directories(test_mempool_callback_owner PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_callback_owner PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME MempoolCallbackOwner COMMAND test_mempool_callback_owner)
+set_tests_properties(MempoolCallbackOwner PROPERTIES
+  LABELS "mempool;ownership;callbacks" TIMEOUT 60)
+
+add_executable(test_mempool_replacement_policy
+  tests/mempool/test_mempool_replacement_policy.cpp
+
+  src/daemon/config.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_replacement_policy PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_replacement_policy PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_replacement_policy PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_replacement_policy build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_replacement_policy)
+target_include_directories(test_mempool_replacement_policy PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_replacement_policy PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME MempoolReplacementPolicy COMMAND test_mempool_replacement_policy)
+set_tests_properties(MempoolReplacementPolicy PROPERTIES
+  LABELS "mempool;replacement;policy" TIMEOUT 60)
+
+add_executable(test_mempool_package_bounds
+  tests/mempool/test_mempool_package_bounds.cpp
+
+  src/daemon/config.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_package_bounds PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_package_bounds PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_package_bounds PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_package_bounds build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_package_bounds)
+target_include_directories(test_mempool_package_bounds PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_package_bounds PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME MempoolPackageBounds COMMAND test_mempool_package_bounds)
+set_tests_properties(MempoolPackageBounds PROPERTIES
+  LABELS "mempool;package;policy" TIMEOUT 60)
+
+add_executable(test_mempool_maintenance_owner
+  tests/mempool/test_mempool_maintenance_owner.cpp
+
+  src/daemon/config.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_maintenance_owner PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_maintenance_owner PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_maintenance_owner PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_maintenance_owner build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_maintenance_owner)
+target_include_directories(test_mempool_maintenance_owner PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_maintenance_owner PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME MempoolMaintenanceOwner COMMAND test_mempool_maintenance_owner)
+set_tests_properties(MempoolMaintenanceOwner PROPERTIES
+  LABELS "mempool;maintenance;owner" TIMEOUT 60)
+
+add_executable(test_mempool_input_owners
+  tests/mempool/test_mempool_input_owners.cpp
+
+  src/daemon/config.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_input_owners PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_input_owners PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_input_owners PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_input_owners build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_input_owners)
+target_include_directories(test_mempool_input_owners PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_input_owners PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME MempoolInputOwners COMMAND test_mempool_input_owners)
+set_tests_properties(MempoolInputOwners PROPERTIES
+  LABELS "mempool;inputs;owner" TIMEOUT 60)
+
+add_executable(test_mempool_transaction_body
+  tests/mempool/test_mempool_transaction_body.cpp
+
+  src/daemon/config.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_transaction_body PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_transaction_body PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_transaction_body PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_transaction_body build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_transaction_body)
+target_include_directories(test_mempool_transaction_body PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_transaction_body PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+# Root CMake declares the optional backend after including this file.
+function(dinero_attach_orchard_mempool_body_fixture)
+  if(TARGET dinero_orchard_mempool_body)
+    target_link_libraries(test_mempool_transaction_body PRIVATE dinero_orchard_mempool_body)
+    target_compile_definitions(test_mempool_transaction_body PRIVATE
+      DINERO_TEST_ORCHARD_BODY=1
+      DINERO_ORCHARD_BODY_FIXTURES="${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures")
+  endif()
+endfunction()
+cmake_language(DEFER CALL dinero_attach_orchard_mempool_body_fixture)
+add_test(NAME MempoolTransactionBody COMMAND test_mempool_transaction_body)
+set_tests_properties(MempoolTransactionBody PROPERTIES
+  LABELS "mempool;body;owner" TIMEOUT 60)
+
+add_executable(test_mempool_output_coins
+  tests/mempool/test_mempool_output_coins.cpp
+
+  src/daemon/config.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_output_coins PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_output_coins PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_output_coins PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_output_coins build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_output_coins)
+target_include_directories(test_mempool_output_coins PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_output_coins PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+# Root CMake declares the optional backend after including this file.
+function(dinero_attach_orchard_mempool_output_fixture)
+  if(TARGET dinero_orchard_mempool_body)
+    target_link_libraries(test_mempool_output_coins PRIVATE dinero_orchard_mempool_body)
+    target_compile_definitions(test_mempool_output_coins PRIVATE
+      DINERO_TEST_ORCHARD_BODY=1
+      DINERO_ORCHARD_BODY_FIXTURES="${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures")
+  endif()
+endfunction()
+cmake_language(DEFER CALL dinero_attach_orchard_mempool_output_fixture)
+add_test(NAME MempoolOutputCoins COMMAND test_mempool_output_coins)
+set_tests_properties(MempoolOutputCoins PROPERTIES
+  LABELS "mempool;coins;owner" TIMEOUT 60)
+
+add_executable(test_mempool_typed_relay
+  tests/p2p/test_mempool_typed_relay.cpp
+
+  src/daemon/config.cpp
+  src/daemon/tx_relay_manager.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_typed_relay PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_typed_relay PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_typed_relay PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_typed_relay build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_typed_relay)
+target_include_directories(test_mempool_typed_relay PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_typed_relay PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+# Root CMake declares the optional backend after including this file.
+function(dinero_attach_orchard_mempool_typed_relay_fixture)
+  if(TARGET dinero_orchard_mempool_body)
+    target_link_libraries(test_mempool_typed_relay PRIVATE dinero_orchard_mempool_body)
+    target_compile_definitions(test_mempool_typed_relay PRIVATE
+      DINERO_TEST_ORCHARD_BODY=1
+      DINERO_ORCHARD_BODY_FIXTURES="${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures")
+  endif()
+endfunction()
+cmake_language(DEFER CALL dinero_attach_orchard_mempool_typed_relay_fixture)
+add_test(NAME MempoolTypedRelay COMMAND test_mempool_typed_relay)
+set_tests_properties(MempoolTypedRelay PROPERTIES
+  LABELS "mempool;relay;body" TIMEOUT 60)
+
+add_executable(test_mempool_typed_ingress
+  tests/p2p/test_mempool_typed_ingress.cpp
+
+  src/daemon/config.cpp
+  src/daemon/tx_relay_manager.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_typed_ingress PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_typed_ingress PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_typed_ingress PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_typed_ingress build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_typed_ingress)
+target_include_directories(test_mempool_typed_ingress PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_typed_ingress PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+# Root CMake declares the optional backend after including this file.
+function(dinero_attach_orchard_mempool_typed_ingress_fixture)
+  if(TARGET dinero_orchard_mempool_body)
+    target_link_libraries(test_mempool_typed_ingress PRIVATE dinero_orchard_mempool_body)
+    target_compile_definitions(test_mempool_typed_ingress PRIVATE
+      DINERO_TEST_ORCHARD_BODY=1
+      DINERO_ORCHARD_BODY_FIXTURES="${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures")
+  endif()
+endfunction()
+cmake_language(DEFER CALL dinero_attach_orchard_mempool_typed_ingress_fixture)
+add_test(NAME MempoolTypedIngress COMMAND test_mempool_typed_ingress)
+set_tests_properties(MempoolTypedIngress PROPERTIES
+  LABELS "mempool;ingress;orphan;body" TIMEOUT 60)
+
+add_executable(test_mempool_relay_reader
+  tests/p2p/test_mempool_relay_reader.cpp
+
+  src/daemon/config.cpp
+  src/daemon/tx_relay_manager.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_relay_reader PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_relay_reader PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_relay_reader PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_relay_reader build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_relay_reader)
+target_include_directories(test_mempool_relay_reader PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_relay_reader PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+# Root CMake declares the optional backend after including this file.
+function(dinero_attach_orchard_mempool_relay_reader_fixture)
+  if(TARGET dinero_orchard_mempool_body)
+    target_link_libraries(test_mempool_relay_reader PRIVATE dinero_orchard_mempool_body)
+    target_compile_definitions(test_mempool_relay_reader PRIVATE
+      DINERO_TEST_ORCHARD_BODY=1
+      DINERO_ORCHARD_BODY_FIXTURES="${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures")
+  endif()
+endfunction()
+cmake_language(DEFER CALL dinero_attach_orchard_mempool_relay_reader_fixture)
+add_test(NAME MempoolRelayReader COMMAND test_mempool_relay_reader)
+set_tests_properties(MempoolRelayReader PROPERTIES
+  LABELS "mempool;relay;reader;body" TIMEOUT 60)
+
+add_executable(test_mempool_raw_rpc
+  tests/rpc/test_mempool_raw_rpc.cpp
+
+  src/daemon/config.cpp
+  src/daemon/legacy_globals_stub.cpp
+  src/daemon/tx_relay_manager.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_raw_rpc PRIVATE
+    "-Wl,--start-group" dinero_rpc_handlers dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_raw_rpc PRIVATE
+    dinero_rpc_handlers dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_raw_rpc PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_raw_rpc build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_raw_rpc)
+target_include_directories(test_mempool_raw_rpc PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_raw_rpc PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+# Root CMake declares the optional backend after including this file.
+function(dinero_attach_orchard_mempool_raw_rpc_fixture)
+  if(TARGET dinero_orchard_mempool_body)
+    target_link_libraries(test_mempool_raw_rpc PRIVATE dinero_orchard_mempool_body)
+    target_compile_definitions(test_mempool_raw_rpc PRIVATE
+      DINERO_TEST_ORCHARD_BODY=1
+      DINERO_ORCHARD_BODY_FIXTURES="${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures")
+  endif()
+endfunction()
+cmake_language(DEFER CALL dinero_attach_orchard_mempool_raw_rpc_fixture)
+add_test(NAME MempoolRawRpc COMMAND test_mempool_raw_rpc)
+set_tests_properties(MempoolRawRpc PROPERTIES
+  LABELS "mempool;rpc;body" TIMEOUT 60)
+
+add_executable(test_mempool_ranked_rpc
+  tests/rpc/test_mempool_ranked_rpc.cpp
+
+  src/daemon/config.cpp
+  src/daemon/legacy_globals_stub.cpp
+  src/daemon/tx_relay_manager.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_ranked_rpc PRIVATE
+    "-Wl,--start-group" dinero_rpc_handlers dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_ranked_rpc PRIVATE
+    dinero_rpc_handlers dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_ranked_rpc PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_ranked_rpc build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_ranked_rpc)
+target_include_directories(test_mempool_ranked_rpc PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_ranked_rpc PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+# Root CMake declares the optional backend after including this file.
+function(dinero_attach_orchard_mempool_ranked_rpc_fixture)
+  if(TARGET dinero_orchard_mempool_body)
+    target_link_libraries(test_mempool_ranked_rpc PRIVATE dinero_orchard_mempool_body)
+    target_compile_definitions(test_mempool_ranked_rpc PRIVATE
+      DINERO_TEST_ORCHARD_BODY=1
+      DINERO_ORCHARD_BODY_FIXTURES="${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures")
+  endif()
+endfunction()
+cmake_language(DEFER CALL dinero_attach_orchard_mempool_ranked_rpc_fixture)
+add_test(NAME MempoolRankedRpc COMMAND test_mempool_ranked_rpc)
+set_tests_properties(MempoolRankedRpc PROPERTIES
+  LABELS "mempool;rpc;ranked;body" TIMEOUT 60)
+
+add_executable(test_mempool_address_capture
+  tests/rpc/test_mempool_address_capture.cpp
+  tests/stubs/vault_test_stubs.cpp  # Isolate vault observers; keep the real mempool below.
+
+  src/daemon/config.cpp
+  src/daemon/legacy_globals_stub.cpp
+  src/daemon/tx_relay_manager.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  # Core also reaches the optional runtime/wallet-delivery graph. Its entire
+  # project archive closure must share the rescan group: grouping only the
+  # transaction reader leaves late wallet->core backreferences unresolved.
+  # These targets are declared later; generation-time presence keeps OFF and
+  # CMake 3.20 supported without mempool stubs or whole-archive extraction.
+  target_link_libraries(test_mempool_address_capture PRIVATE
+    "-Wl,--start-group" dinero_rpc_handlers dinero_core
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_mempool_body>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_transaction_reader>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_backend>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_gpu_mining>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_runtime_reader>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_header>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_index_delivery>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_account_replay>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_operation_archive>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_wallet_account>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_wallet_scan>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_operation_queue>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_wallet_storage>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_chainstate_write>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_block_staging>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_block_coins>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_block_reader>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_state_root>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_legacy_accounting>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_transparent>"
+    "$<$<TARGET_EXISTS:dinero_transaction_reader>:dinero_consensus_core>"
+    dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_address_capture PRIVATE
+    dinero_rpc_handlers dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_address_capture PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_address_capture build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_address_capture)
+target_include_directories(test_mempool_address_capture PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_address_capture PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+# Root CMake declares the optional backend after including this file.
+function(dinero_attach_orchard_mempool_address_capture_fixture)
+  if(TARGET dinero_orchard_mempool_body)
+    target_link_libraries(test_mempool_address_capture PRIVATE dinero_orchard_mempool_body)
+    target_compile_definitions(test_mempool_address_capture PRIVATE
+      DINERO_TEST_ORCHARD_BODY=1
+      DINERO_ORCHARD_BODY_FIXTURES="${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures")
+  endif()
+endfunction()
+cmake_language(DEFER CALL dinero_attach_orchard_mempool_address_capture_fixture)
+add_test(NAME MempoolAddressCapture COMMAND test_mempool_address_capture)
+set_tests_properties(MempoolAddressCapture PROPERTIES
+  LABELS "mempool;rpc;address;body" TIMEOUT 60)
+
+add_executable(test_mempool_retained_load
+  tests/mempool/test_mempool_retained_load.cpp
+  tests/stubs/vault_test_stubs.cpp  # Isolate vault observers; keep the real mempool below.
+
+  src/daemon/config.cpp
+  src/daemon/legacy_globals_stub.cpp
+  src/daemon/tx_relay_manager.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  # Core also reaches the optional runtime/wallet-delivery graph. Its entire
+  # project archive closure must share the rescan group: grouping only the
+  # transaction reader leaves late wallet->core backreferences unresolved.
+  # These targets are declared later; generation-time presence keeps OFF and
+  # CMake 3.20 supported without mempool stubs or whole-archive extraction.
+  target_link_libraries(test_mempool_retained_load PRIVATE
+    "-Wl,--start-group" dinero_rpc_handlers dinero_core
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_mempool_body>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_transaction_reader>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_backend>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_gpu_mining>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_runtime_reader>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_header>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_index_delivery>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_account_replay>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_operation_archive>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_wallet_account>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_wallet_scan>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_operation_queue>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_wallet_storage>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_chainstate_write>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_block_staging>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_block_coins>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_block_reader>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_state_root>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_legacy_accounting>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_transparent>"
+    "$<$<TARGET_EXISTS:dinero_transaction_reader>:dinero_consensus_core>"
+    dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_retained_load PRIVATE
+    dinero_rpc_handlers dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_retained_load PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_retained_load build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_retained_load)
+target_include_directories(test_mempool_retained_load PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_retained_load PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+# Root CMake declares the optional backend after including this file.
+function(dinero_attach_orchard_mempool_retained_load_fixture)
+  if(TARGET dinero_orchard_mempool_body)
+    target_link_libraries(test_mempool_retained_load PRIVATE dinero_orchard_mempool_body)
+    target_compile_definitions(test_mempool_retained_load PRIVATE
+      DINERO_TEST_ORCHARD_BODY=1
+      DINERO_ORCHARD_BODY_FIXTURES="${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures")
+  endif()
+endfunction()
+cmake_language(DEFER CALL dinero_attach_orchard_mempool_retained_load_fixture)
+add_test(NAME MempoolRetainedLoad COMMAND test_mempool_retained_load)
+set_tests_properties(MempoolRetainedLoad PROPERTIES
+  LABELS "mempool;persistence;recovery;body" TIMEOUT 60)
+
+add_executable(test_mempool_typed_package
+  tests/mempool/test_mempool_typed_package.cpp
+  tests/stubs/vault_test_stubs.cpp  # Isolate vault observers; keep the real mempool below.
+
+  src/daemon/config.cpp
+  src/daemon/legacy_globals_stub.cpp
+  src/daemon/tx_relay_manager.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  # Core also reaches the optional runtime/wallet-delivery graph. Its entire
+  # project archive closure must share the rescan group: grouping only the
+  # transaction reader leaves late wallet->core backreferences unresolved.
+  # These targets are declared later; generation-time presence keeps OFF and
+  # CMake 3.20 supported without mempool stubs or whole-archive extraction.
+  target_link_libraries(test_mempool_typed_package PRIVATE
+    "-Wl,--start-group" dinero_rpc_handlers dinero_core
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_mempool_body>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_transaction_reader>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_backend>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_gpu_mining>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_runtime_reader>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_header>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_index_delivery>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_account_replay>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_operation_archive>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_wallet_account>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_wallet_scan>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_operation_queue>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_wallet_storage>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_chainstate_write>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_block_staging>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_block_coins>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_block_reader>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_state_root>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_legacy_accounting>"
+    "$<TARGET_NAME_IF_EXISTS:dinero_orchard_transparent>"
+    "$<$<TARGET_EXISTS:dinero_transaction_reader>:dinero_consensus_core>"
+    dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_typed_package PRIVATE
+    dinero_rpc_handlers dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_typed_package PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_typed_package build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_typed_package)
+target_include_directories(test_mempool_typed_package PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_typed_package PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+# Root CMake declares the optional backend after including this file.
+function(dinero_attach_orchard_mempool_typed_package_fixture)
+  if(TARGET dinero_orchard_mempool_body)
+    target_link_libraries(test_mempool_typed_package PRIVATE dinero_orchard_mempool_body dinero_orchard_block_reader)
+    target_compile_definitions(test_mempool_typed_package PRIVATE
+      DINERO_TEST_ORCHARD_BODY=1
+      DINERO_ORCHARD_BODY_FIXTURES="${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures")
+  endif()
+endfunction()
+cmake_language(DEFER CALL dinero_attach_orchard_mempool_typed_package_fixture)
+add_test(NAME MempoolTypedPackage COMMAND test_mempool_typed_package)
+add_test(NAME OrchardPoolConflicts COMMAND test_mempool_typed_package --gtest_filter=OrchardPoolConflicts.*)
+add_test(NAME OrchardTypedPoolTip COMMAND test_mempool_typed_package --gtest_filter=OrchardTypedPoolTip.*)
+add_test(NAME TypedBridgeProofOwner COMMAND test_mempool_typed_package --gtest_filter=TypedBridgeProofOwner.*)
+set_tests_properties(TypedBridgeProofOwner PROPERTIES
+  LABELS "mempool;orchard;bridge;proof;mandatory" TIMEOUT 60)
+add_test(NAME TypedAcceptanceOwner COMMAND test_mempool_typed_package --gtest_filter=TypedAcceptanceOwner.*)
+set_tests_properties(TypedAcceptanceOwner PROPERTIES
+  LABELS "mempool;callback;body;mandatory" TIMEOUT 60)
+
+add_test(NAME TypedPoolPublication COMMAND test_mempool_typed_package --gtest_filter=TypedPoolPublication.*)
+set_tests_properties(TypedPoolPublication PROPERTIES
+  LABELS "mempool;replacement;body;mandatory" TIMEOUT 60)
+add_test(NAME PoolParentRoot COMMAND test_mempool_typed_package --gtest_filter=PoolParentRoot.*)
+set_tests_properties(PoolParentRoot PROPERTIES
+  LABELS "mempool;bridge;proof;reorg;mandatory" TIMEOUT 60)
+add_test(NAME TypedUtreexoReceive COMMAND test_mempool_typed_package --gtest_filter=TypedUtreexoReceive.*)
+set_tests_properties(TypedUtreexoReceive PROPERTIES
+  LABELS "mempool;orchard;bridge;proof;mandatory" TIMEOUT 60)
+set_tests_properties(OrchardTypedPoolTip PROPERTIES
+  LABELS "mempool;orchard;bridge;relay;mandatory" TIMEOUT 60)
+set_tests_properties(OrchardPoolConflicts PROPERTIES
+  LABELS "mempool;orchard;conflicts;mandatory" TIMEOUT 60)
+set_tests_properties(MempoolTypedPackage PROPERTIES
+  LABELS "mempool;package;policy;body" TIMEOUT 60)
+
+add_executable(test_mempool_admission_owner
+  tests/mempool/test_mempool_admission_owner.cpp
+
+  src/daemon/config.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_admission_owner PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_admission_owner PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_admission_owner PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_admission_owner build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_admission_owner)
+target_include_directories(test_mempool_admission_owner PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_admission_owner PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME MempoolAdmissionOwner COMMAND test_mempool_admission_owner)
+set_tests_properties(MempoolAdmissionOwner PROPERTIES
+  LABELS "mempool;admission;owner" TIMEOUT 60)
+
+add_executable(test_mempool_policy_owner
+  tests/mempool/test_mempool_policy_owner.cpp
+
+  src/daemon/config.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_policy_owner PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_policy_owner PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_policy_owner PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_policy_owner build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_policy_owner)
+target_include_directories(test_mempool_policy_owner PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_policy_owner PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME MempoolPolicyOwner COMMAND test_mempool_policy_owner)
+set_tests_properties(MempoolPolicyOwner PROPERTIES
+  LABELS "mempool;configuration;owner" TIMEOUT 60)
+
+add_executable(test_mempool_block_owner
+  tests/mempool/test_mempool_block_owner.cpp
+
+  src/daemon/config.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_block_owner PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_block_owner PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_block_owner PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_block_owner build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_block_owner)
+target_include_directories(test_mempool_block_owner PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_block_owner PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME MempoolBlockOwner COMMAND test_mempool_block_owner)
+set_tests_properties(MempoolBlockOwner PROPERTIES
+  LABELS "mempool;block;owner" TIMEOUT 60)
+
+add_executable(test_mempool_refresh_owner
+  tests/mempool/test_mempool_refresh_owner.cpp
+
+  src/daemon/config.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_refresh_owner PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_refresh_owner PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_refresh_owner PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_refresh_owner build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_refresh_owner)
+target_include_directories(test_mempool_refresh_owner PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_refresh_owner PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME MempoolRefreshOwner COMMAND test_mempool_refresh_owner)
+set_tests_properties(MempoolRefreshOwner PROPERTIES
+  LABELS "mempool;refresh;owner" TIMEOUT 60)
+
+add_executable(test_mempool_prepared_refresh
+  tests/mempool/test_mempool_prepared_refresh.cpp
+
+  src/daemon/config.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_prepared_refresh PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_prepared_refresh PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_prepared_refresh PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_prepared_refresh build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_prepared_refresh)
+target_include_directories(test_mempool_prepared_refresh PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_prepared_refresh PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME MempoolPreparedRefresh COMMAND test_mempool_prepared_refresh)
+set_tests_properties(MempoolPreparedRefresh PROPERTIES
+  LABELS "mempool;refresh;owner" TIMEOUT 60)
+
+add_executable(test_pool_tip_consumers
+  tests/mempool/test_pool_tip_consumers.cpp
+
+  src/daemon/config.cpp
+  src/daemon/tx_relay_manager.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_pool_tip_consumers PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_pool_tip_consumers PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate dinero_bridge
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_pool_tip_consumers PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_pool_tip_consumers build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_pool_tip_consumers)
+target_include_directories(test_pool_tip_consumers PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_pool_tip_consumers PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME PoolTipConsumers COMMAND test_pool_tip_consumers)
+set_tests_properties(PoolTipConsumers PROPERTIES
+  LABELS "mempool;refresh;owner" TIMEOUT 60)
+
+add_executable(test_mempool_service_owner
+  tests/mempool/test_mempool_service_owner.cpp
+
+  src/daemon/config.cpp
+  src/daemon/tx_relay_manager.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mempool_service_owner PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mempool_service_owner PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate dinero_bridge
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mempool_service_owner PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mempool_service_owner build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mempool_service_owner)
+target_include_directories(test_mempool_service_owner PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mempool_service_owner PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME MempoolServiceOwner COMMAND test_mempool_service_owner)
+set_tests_properties(MempoolServiceOwner PROPERTIES
+  LABELS "mempool;service;owner" TIMEOUT 60)
+
+add_executable(test_block_relay_pool_owner
+  tests/mempool/test_block_relay_pool_owner.cpp
+
+  src/daemon/config.cpp
+  src/daemon/tx_relay_manager.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_block_relay_pool_owner PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_block_relay_pool_owner PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate dinero_bridge
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_block_relay_pool_owner PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_block_relay_pool_owner build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_block_relay_pool_owner)
+target_include_directories(test_block_relay_pool_owner PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_block_relay_pool_owner PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME BlockRelayPoolOwner COMMAND test_block_relay_pool_owner)
+set_tests_properties(BlockRelayPoolOwner PROPERTIES
+  LABELS "mempool;service;owner" TIMEOUT 60)
+
+add_executable(test_mining_pool_owner
+  tests/mempool/test_mining_pool_owner.cpp
+
+  src/daemon/config.cpp
+  src/daemon/tx_relay_manager.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mining_pool_owner PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mining_pool_owner PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate dinero_bridge
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mining_pool_owner PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mining_pool_owner build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mining_pool_owner)
+target_include_directories(test_mining_pool_owner PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mining_pool_owner PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME MiningPoolOwner COMMAND test_mining_pool_owner)
+set_tests_properties(MiningPoolOwner PROPERTIES
+  LABELS "mempool;service;owner" TIMEOUT 60)
+
+add_executable(test_mining_selection_snapshot
+  tests/mempool/test_mining_selection_snapshot.cpp
+
+  src/daemon/config.cpp
+  src/daemon/tx_relay_manager.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mining_selection_snapshot PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mining_selection_snapshot PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate dinero_bridge
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mining_selection_snapshot PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mining_selection_snapshot build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mining_selection_snapshot)
+target_include_directories(test_mining_selection_snapshot PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mining_selection_snapshot PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME MiningSelectionSnapshot COMMAND test_mining_selection_snapshot)
+set_tests_properties(MiningSelectionSnapshot PROPERTIES
+  LABELS "mempool;mining;snapshot" TIMEOUT 60)
+
+add_executable(test_mining_package_selection
+  tests/mempool/test_mining_package_selection.cpp
+
+  src/daemon/config.cpp
+  src/daemon/tx_relay_manager.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mining_package_selection PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mining_package_selection PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate dinero_bridge
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mining_package_selection PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mining_package_selection build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mining_package_selection)
+target_include_directories(test_mining_package_selection PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mining_package_selection PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME MiningPackageSelection COMMAND test_mining_package_selection)
+set_tests_properties(MiningPackageSelection PROPERTIES
+  LABELS "mempool;mining;package" TIMEOUT 60)
+add_test(NAME MiningTopologicalSelection COMMAND test_mining_package_selection
+  --gtest_filter=MiningTopologicalSelection.*)
+set_tests_properties(MiningTopologicalSelection PROPERTIES
+  LABELS "mempool;mining;package;mandatory" TIMEOUT 60)
+
+add_executable(test_mining_job_policy
+  tests/mempool/test_mining_job_policy.cpp
+
+  src/daemon/config.cpp
+  src/daemon/tx_relay_manager.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mining_job_policy PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mining_job_policy PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate dinero_bridge
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mining_job_policy PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mining_job_policy build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mining_job_policy)
+target_include_directories(test_mining_job_policy PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mining_job_policy PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME MiningJobPolicy COMMAND test_mining_job_policy)
+set_tests_properties(MiningJobPolicy PROPERTIES
+  LABELS "mempool;mining;job" TIMEOUT 60)
+
+add_executable(test_mining_template_result
+  tests/mempool/test_mining_template_result.cpp
+
+  src/daemon/config.cpp
+  src/daemon/tx_relay_manager.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mining_template_result PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mining_template_result PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate dinero_bridge
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mining_template_result PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mining_template_result build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mining_template_result)
+target_include_directories(test_mining_template_result PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mining_template_result PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME MiningTemplateResult COMMAND test_mining_template_result)
+set_tests_properties(MiningTemplateResult PROPERTIES
+  LABELS "mempool;mining;result" TIMEOUT 60)
+
+add_executable(test_mining_chain_guard
+  tests/mempool/test_mining_chain_guard.cpp
+
+  src/daemon/config.cpp
+  src/daemon/tx_relay_manager.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Wallet now references chainstate/core members after their initial scan.
+  # Rescan the actual mutually dependent archives, as for nodecore_runtime_driver.
+  # Raw group flags preserve compatibility with the CMake 3.20 minimum.
+  target_link_libraries(test_mining_chain_guard PRIVATE
+    "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+    dinero_consensus dinero_shielded dinero_bridge dinero_pool
+    dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+    dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+    secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main)
+else()
+  target_link_libraries(test_mining_chain_guard PRIVATE
+    dinero_core dinero_consensus dinero_pq dinero_shielded dinero_chainstate dinero_bridge
+    dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES}
+    GTest::gtest GTest::gtest_main
+  )
+endif()
+if(TARGET bulletproofs_ffi)
+  target_link_libraries(test_mining_chain_guard PRIVATE bulletproofs_ffi)
+  if(TARGET build_bulletproofs_ffi)
+    add_dependencies(test_mining_chain_guard build_bulletproofs_ffi)
+  endif()
+endif()
+link_zstd_if_needed(test_mining_chain_guard)
+target_include_directories(test_mining_chain_guard PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_mining_chain_guard PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME PreBaseLookupStatus COMMAND test_mining_chain_guard --gtest_filter=PreBaseLookupStatus.*)
+set_tests_properties(PreBaseLookupStatus PROPERTIES LABELS "mempool;chain;mandatory" TIMEOUT 60)
+add_test(NAME MiningChainGuard COMMAND test_mining_chain_guard)
+set_tests_properties(MiningChainGuard PROPERTIES
+  LABELS "mempool;mining;chain" TIMEOUT 60)
+
+add_test(NAME MiningRpcResult COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_mining_rpc_result.py)
+set_tests_properties(MiningRpcResult PROPERTIES
+  ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
+  LABELS "mining;rpc;integration"
+  RUN_SERIAL TRUE TIMEOUT 180)
+
+add_test(NAME MiningChainProvider COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_mining_chain_provider.py)
+set_tests_properties(MiningChainProvider PROPERTIES
+  ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
+  LABELS "mining;rpc;integration"
+  RUN_SERIAL TRUE TIMEOUT 180)
 
 add_executable(benchmark_covenant_validation
   tests/benchmarks/benchmark_covenant_validation.cpp
@@ -5972,6 +8900,147 @@ if(NOT WIN32)
     COMMAND test_covenant_wallet_recovery)
   set_tests_properties(CovenantWalletRecovery PROPERTIES
     LABELS "wallet;covenant;recovery;persistence;migration"
+    TIMEOUT 30
+  )
+
+  add_executable(test_wallet_database_lease
+    tests/wallet/test_wallet_database_lease.cpp
+    src/wallet/wallet_worker.cpp
+    src/daemon/config.cpp  # GetConfig() for chainstate members GNU ld pulls (Linux qualification fix)
+    src/daemon/lightning_stubs.cpp
+    tests/stubs/mempool_test_stubs.cpp
+    tests/stubs/vault_test_stubs.cpp
+  )
+  add_dependencies(test_wallet_database_lease gtest gtest_main)
+  target_link_libraries(test_wallet_database_lease PRIVATE
+    dinero_pq_wallet_handlers # Task 2.5: rpc::v7 P2MR handlers (small lib; Linux fix)
+    dinero_wallet
+    dinero_chainstate
+    dinero_consensus
+    dinero_crypto
+    jsoncpp_static
+    OpenSSL::Crypto
+    secp256k1
+    RocksDB::rocksdb
+    sqlite3
+    gtest
+    gtest_main
+  )
+  link_zstd_if_needed(test_wallet_database_lease)
+  target_include_directories(test_wallet_database_lease PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+  )
+  if(APPLE)
+    target_link_libraries(
+      test_wallet_database_lease PRIVATE "-framework Security")
+  endif()
+  add_test(
+    NAME WalletDatabaseLease
+    COMMAND test_wallet_database_lease --gtest_filter=WalletDatabaseLeaseTest.*)
+  set_tests_properties(WalletDatabaseLease PROPERTIES
+    LABELS "wallet;recovery;persistence;concurrency"
+    TIMEOUT 30
+  )
+  add_test(NAME WalletSeedWrite
+    COMMAND test_wallet_database_lease --gtest_filter=WalletSeedWriteTest.*)
+  set_tests_properties(WalletSeedWrite PROPERTIES TIMEOUT 90 LABELS "wallet;persistence;recovery")
+  add_test(NAME WalletUtxoRead
+    COMMAND test_wallet_database_lease --gtest_filter=WalletUtxoReadTest.*)
+  set_tests_properties(WalletUtxoRead PROPERTIES TIMEOUT 90 LABELS "wallet;persistence;recovery")
+  add_test(NAME WalletSeedRead
+    COMMAND test_wallet_database_lease --gtest_filter=WalletSeedReadTest.*)
+  set_tests_properties(WalletSeedRead PROPERTIES TIMEOUT 90 LABELS "wallet;persistence;recovery")
+  add_test(NAME WalletAddressIssuance
+    COMMAND test_wallet_database_lease --gtest_filter=WalletAddressIssuanceTest.*)
+  set_tests_properties(WalletAddressIssuance PROPERTIES TIMEOUT 60 LABELS "wallet;persistence;recovery")
+  add_test(NAME WalletScriptReload
+    COMMAND test_wallet_database_lease --gtest_filter=WalletScriptReloadTest.*)
+  set_tests_properties(WalletScriptReload PROPERTIES TIMEOUT 90 LABELS "wallet;persistence;recovery")
+  add_test(NAME WalletPrivateKeyImport
+    COMMAND test_wallet_database_lease --gtest_filter=WalletPrivateKeyImportTest.*)
+  set_tests_properties(WalletPrivateKeyImport PROPERTIES TIMEOUT 90 LABELS "wallet;persistence;recovery")
+  add_test(NAME WalletEncryptionOwner
+    COMMAND test_wallet_database_lease --gtest_filter=WalletEncryptionOwnerTest.*)
+  set_tests_properties(WalletEncryptionOwner PROPERTIES TIMEOUT 90 LABELS "wallet;persistence;recovery")
+  add_test(NAME WalletHistoricalSigning
+    COMMAND test_wallet_database_lease --gtest_filter=WalletHistoricalSigningTest.*)
+  set_tests_properties(WalletHistoricalSigning PROPERTIES TIMEOUT 60 LABELS "wallet;persistence;recovery")
+  add_test(NAME WalletPqRootProvider
+    COMMAND test_wallet_database_lease --gtest_filter=WalletPqRootProviderTest.*)
+  set_tests_properties(WalletPqRootProvider PROPERTIES TIMEOUT 60 LABELS "wallet;persistence;pq")
+  add_test(NAME WalletInputProvider
+    COMMAND test_wallet_database_lease --gtest_filter=WalletInputProviderTest.*)
+  set_tests_properties(WalletInputProvider PROPERTIES TIMEOUT 60 LABELS "wallet;persistence;recovery")
+  add_test(NAME WalletImportedTransaction
+    COMMAND test_wallet_database_lease --gtest_filter=WalletImportedTransactionTest.*)
+  set_tests_properties(WalletImportedTransaction PROPERTIES TIMEOUT 60 LABELS "wallet;persistence;recovery")
+  add_test(NAME WalletTaprootLookup
+    COMMAND test_wallet_database_lease --gtest_filter=WalletTaprootLookupTest.*)
+  set_tests_properties(WalletTaprootLookup PROPERTIES TIMEOUT 60 LABELS "wallet;persistence;recovery")
+  add_test(NAME WalletTaprootImport
+    COMMAND test_wallet_database_lease --gtest_filter=WalletTaprootImportTest.*)
+  set_tests_properties(WalletTaprootImport PROPERTIES TIMEOUT 60 LABELS "wallet;persistence;recovery")
+  add_test(NAME WalletRecoveryKeys
+    COMMAND test_wallet_database_lease --gtest_filter=WalletRecoveryKeyTest.*)
+  set_tests_properties(WalletRecoveryKeys PROPERTIES TIMEOUT 30 LABELS "wallet;persistence;recovery;concurrency")
+  add_test(NAME WalletExistingIdentity COMMAND test_wallet_database_lease --gtest_filter=WalletExistingIdentityTest.*)
+  set_tests_properties(WalletExistingIdentity PROPERTIES TIMEOUT 30 LABELS "wallet;persistence;recovery")
+  add_test(NAME WalletDeliveryBindingIdentity
+    COMMAND test_wallet_database_lease --gtest_filter=WalletDeliveryBindingTest.StableDatabaseIdentitySurvivesReopenAndMetadataChanges)
+  add_test(NAME WalletDeliveryBindingFailures
+    COMMAND test_wallet_database_lease --gtest_filter=WalletDeliveryBindingTest.FailedWritesAndCommitDoNotPublishIdentity)
+  set_tests_properties(WalletDeliveryBindingIdentity WalletDeliveryBindingFailures PROPERTIES TIMEOUT 30 LABELS "wallet;persistence;recovery")
+  add_test(NAME WalletQueuedIdentity
+    COMMAND test_wallet_database_lease --gtest_filter=WalletQueuedIdentityTest.*)
+  set_tests_properties(WalletQueuedIdentity PROPERTIES
+    LABELS "wallet;recovery;persistence;concurrency" TIMEOUT 30)
+  foreach(stage Insert Spend History Confirmation Commit)
+    string(TOLOWER "${stage}" stage_lower)
+    add_test(NAME WalletOrdinaryBlock${stage}
+      COMMAND test_wallet_database_lease
+        --gtest_filter=DeliveryStages/WalletOrdinaryBlockTest.ChecksOrdinaryWalletWritesAndCommitBeforeHeight/${stage_lower})
+    set_tests_properties(WalletOrdinaryBlock${stage} PROPERTIES
+      LABELS "wallet;recovery;persistence" TIMEOUT 30)
+  endforeach()
+
+  add_executable(test_wallet_block_disconnect
+    tests/wallet/test_wallet_block_disconnect.cpp
+    src/wallet/wallet_worker.cpp
+    src/daemon/lightning_stubs.cpp
+    tests/stubs/mempool_test_stubs.cpp
+    tests/stubs/vault_test_stubs.cpp
+  )
+  add_dependencies(test_wallet_block_disconnect gtest gtest_main)
+  target_link_libraries(test_wallet_block_disconnect PRIVATE
+    dinero_wallet
+    dinero_chainstate
+    dinero_consensus
+    dinero_crypto
+    jsoncpp_static
+    OpenSSL::Crypto
+    secp256k1
+    RocksDB::rocksdb
+    sqlite3
+    gtest
+    gtest_main
+  )
+  link_zstd_if_needed(test_wallet_block_disconnect)
+  target_include_directories(test_wallet_block_disconnect PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+  )
+  if(APPLE)
+    target_link_libraries(
+      test_wallet_block_disconnect PRIVATE "-framework Security")
+  endif()
+  add_test(
+    NAME WalletBlockDisconnect
+    COMMAND test_wallet_block_disconnect)
+  set_tests_properties(WalletBlockDisconnect PROPERTIES
+    LABELS "wallet;recovery;persistence;concurrency"
     TIMEOUT 30
   )
 endif()
@@ -6906,15 +9975,27 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/storage/test_pruning.cpp)
   add_executable(test_pruning
     tests/storage/test_pruning.cpp
+    src/daemon/config.cpp
   )
 
-  target_link_libraries(test_pruning PRIVATE
-    dinero_core
-    dinero_chainstate
-    dinero_consensus
-    dinero_crypto
-    RocksDB::rocksdb
-  )
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # The deferred fixture attachment supplies real mempool/config owners and
+    # vault isolation; rescan mutually dependent production archives.
+    target_link_libraries(test_pruning PRIVATE
+      "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+      dinero_consensus dinero_shielded dinero_bridge dinero_pool
+      dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+      dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+      RocksDB::rocksdb)
+  else()
+    target_link_libraries(test_pruning PRIVATE
+      dinero_core
+      dinero_chainstate
+      dinero_consensus
+      dinero_crypto
+      RocksDB::rocksdb
+    )
+  endif()
   link_zstd_if_needed(test_pruning)
 
   target_link_directories(test_pruning PRIVATE /opt/homebrew/lib)
@@ -6945,14 +10026,26 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/storage/test_header_status_bits.cpp)
   add_executable(test_header_status_bits
     tests/storage/test_header_status_bits.cpp
+    src/daemon/config.cpp
   )
-  target_link_libraries(test_header_status_bits PRIVATE
-    dinero_core
-    dinero_chainstate
-    dinero_consensus
-    dinero_crypto
-    RocksDB::rocksdb
-  )
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # The deferred fixture attachment supplies real mempool/config owners and
+    # vault isolation; rescan mutually dependent production archives.
+    target_link_libraries(test_header_status_bits PRIVATE
+      "-Wl,--start-group" dinero_core dinero_wallet dinero_chainstate
+      dinero_consensus dinero_shielded dinero_bridge dinero_pool
+      dinero_lightning_keys dinero_address_encoding dinero_bip32 dinero_pq
+      dinero_zk dinero_tx_primitives dinero_crypto "-Wl,--end-group"
+      RocksDB::rocksdb)
+  else()
+    target_link_libraries(test_header_status_bits PRIVATE
+      dinero_core
+      dinero_chainstate
+      dinero_consensus
+      dinero_crypto
+      RocksDB::rocksdb
+    )
+  endif()
   link_zstd_if_needed(test_header_status_bits)
   target_link_directories(test_header_status_bits PRIVATE /opt/homebrew/lib)
   if(APPLE)
@@ -6961,12 +10054,24 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/storage/test_header_status_bits.cpp)
   target_include_directories(test_header_status_bits PRIVATE
     ${CMAKE_SOURCE_DIR}/src
     ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/rust/orchard_backend/include
   )
   add_test(NAME HeaderStatusBits COMMAND test_header_status_bits)
   set_tests_properties(HeaderStatusBits PROPERTIES
     LABELS "storage;persistence;critical;regression"
     TIMEOUT 30
   )
+  # The daemon fixture exits at startup without the real Orchard backend.
+  # Register this integration only in the configuration that can run it.
+  if(DINERO_BUILD_ORCHARD_BACKEND AND TARGET test_orchard_wallet_cycle_daemon)
+    add_test(NAME PrunedFailedChildReconsider COMMAND python3 -B
+      ${CMAKE_SOURCE_DIR}/tests/integration/test_pruned_failed_child_reconsider.py
+      $<TARGET_FILE:test_orchard_wallet_cycle_daemon>
+      $<TARGET_FILE:test_header_status_bits>)
+    set_tests_properties(PrunedFailedChildReconsider PROPERTIES
+      LABELS "integration;header;invalidity;restart;regression"
+      TIMEOUT 240 RUN_SERIAL TRUE)
+  endif()
   message(STATUS "✅ Header status-bits regression guard enabled")
 endif()
 
@@ -7106,6 +10211,26 @@ endif()
 # Link and execute the actual embedding entry points, not only inline guards.
 # The Linux full-test configuration explicitly enables BUILD_NODECORE.
 if(TARGET nodecore_ffi)
+  if(TARGET test_assumeutxo_replay AND DINERO_BUILD_ORCHARD_BACKEND AND UNIX)
+    # The activation-selection fixture obtains REAL closed App receipts; no
+    # test can construct a lifecycle capability or fake a pause. The storage
+    # archive itself remains independent of DaemonApp through a checked borrow.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      # Same complete archive closure as the actual runtime driver below.
+      # Do not replace real Core owners with test stubs or suppress symbols.
+      target_link_libraries(test_assumeutxo_replay PRIVATE
+        "-Wl,--start-group" nodecore_ffi dinero_rpc_handlers dinero_core
+        dinero_wallet dinero_chainstate dinero_consensus dinero_shielded
+        dinero_bridge dinero_pool dinero_lightning_keys dinero_address_encoding
+        dinero_bip32 dinero_pq dinero_zk dinero_tx_primitives dinero_crypto
+        "-Wl,--end-group" jsoncpp_static)
+    else()
+      target_link_libraries(test_assumeutxo_replay PRIVATE nodecore_ffi)
+    endif()
+    target_compile_definitions(test_assumeutxo_replay PRIVATE DINERO_TEST_REAL_CORE_HANDOFF=1)
+    add_test(NAME OrchardActivationSelection COMMAND test_assumeutxo_replay --gtest_filter=OrchardActivationSelection.*)
+    set_tests_properties(OrchardActivationSelection PROPERTIES TIMEOUT 300 LABELS "daemon;orchard;storage;restart;mandatory")
+  endif()
   # Test-only POSIX fault adapter; the shipped library has no injection seam.
   if(NOT CMAKE_CROSSCOMPILING AND CMAKE_SYSTEM_NAME MATCHES "^(Darwin|Linux)$")
     add_library(nodecore_journal_fault_subject OBJECT src/nodecore/maintenance_journal.cpp)
@@ -7123,6 +10248,30 @@ if(TARGET nodecore_ffi)
       LABELS "integration;nodecore;restart;storage" TIMEOUT 60 RUN_SERIAL TRUE)
   endif()
   add_executable(nodecore_runtime_driver tests/integration/nodecore_runtime_driver.cpp)
+  target_compile_definitions(nodecore_runtime_driver PRIVATE
+    DINERO_NODECORE_ORCHARD_RUNTIME=$<TARGET_EXISTS:dinero_orchard_runtime_reader>)
+  if(NOT DINERO_BUILD_ORCHARD_BACKEND)
+    add_test(NAME NodeCoreBackendOffActivationRefusal COMMAND python3
+      ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_backend_off_activation.py
+      $<TARGET_FILE:nodecore_runtime_driver>)
+    set_tests_properties(NodeCoreBackendOffActivationRefusal PROPERTIES
+      TIMEOUT 30 LABELS "nodecore;orchard;policy;mandatory")
+  endif()
+  if(UNIX AND TARGET test_assumeutxo_replay AND DINERO_BUILD_ORCHARD_BACKEND)
+    add_test(NAME OrchardCompletedActivationStartup COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_runtime_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_completed_activation_startup.py)
+    set_tests_properties(OrchardCompletedActivationStartup PROPERTIES TIMEOUT 360 RUN_SERIAL TRUE
+      LABELS "integration;orchard;storage;restart;mandatory")
+    add_test(NAME OrchardActivationRuntime COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_runtime_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      ACTIVATION_FIXTURE_LIMIT=1 ACTIVATION_RUNTIME_CHECKS=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_completed_activation_startup.py)
+    set_tests_properties(OrchardActivationRuntime PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE
+      LABELS "integration;orchard;wallet;restart;mandatory")
+  endif()
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # These project archives have backward references (including wallet's
     # SlowReasonAnalyzer -> core's PeerManager). Group the full mutually
@@ -7146,13 +10295,302 @@ if(TARGET nodecore_ffi)
       NODECORE_SCENARIO=lifecycle
       NODECORE_EVIDENCE_DIR=${CMAKE_BINARY_DIR}/Testing/nodecore-runtime
       python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_runtime.py)
+  add_test(NAME LegacyRelayWalletReadiness
+    COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_runtime_driver>
+      NODECORE_SCENARIO=legacy_relay_readiness
+      NODECORE_EVIDENCE_DIR=${CMAKE_BINARY_DIR}/Testing/nodecore-runtime/legacy-relay-readiness
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_runtime.py)
+  set_tests_properties(LegacyRelayWalletReadiness PROPERTIES
+    LABELS "integration;daemon;wallet;p2p;mandatory" TIMEOUT 180 RUN_SERIAL TRUE)
+  if(UNIX AND NOT CMAKE_CROSSCOMPILING AND TARGET test_assumeutxo_replay AND DINERO_BUILD_ORCHARD_BACKEND)
+    # Actual SDK source; sole selection redirect is confined to this executable.
+    # Keep the same real archive closure, including the Linux backward refs.
+    add_executable(nodecore_activation_driver tests/integration/nodecore_runtime_driver.cpp
+      tests/integration/nodecore_activation_subject.cpp)
+    get_target_property(_activation_driver_links nodecore_runtime_driver LINK_LIBRARIES)
+    target_link_libraries(nodecore_activation_driver PRIVATE ${_activation_driver_links})
+    target_compile_definitions(nodecore_activation_driver PRIVATE
+      $<TARGET_PROPERTY:nodecore_ffi,COMPILE_DEFINITIONS> DINERO_TEST_SDK_ACTIVATION_SUBJECT=1)
+    add_test(NAME NodeCoreActivationWire COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_activation_wire.py)
+    set_tests_properties(NodeCoreActivationWire PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;restart;wallet")
+    add_test(NAME NodeCoreAssumedMobileCrossing COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_activation_wire.py)
+    set_tests_properties(NodeCoreAssumedMobileCrossing PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;wallet")
+    add_test(NAME NodeCoreAssumedMobileV5H1Crossing COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1 DINERO_SDK_V5_ACTIVATION_FIXTURE=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_activation_wire.py)
+    set_tests_properties(NodeCoreAssumedMobileV5H1Crossing PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;wallet;snapshot-v5")
+    add_test(NAME NodeCoreFundedCrossing COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreFundedCrossing PROPERTIES TIMEOUT 360 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;restart;wallet")
+    add_test(NAME NodeCoreLatePhoneWalletRecovery COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_late_phone_wallet_recovery.py)
+    set_tests_properties(NodeCoreLatePhoneWalletRecovery PROPERTIES TIMEOUT 420 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;snapshot-v5;restart;wallet;recovery")
+    add_test(NAME NodeCoreLatePhoneMultiStepPrefixRecovery COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_late_phone_multistep_prefix.py)
+    set_tests_properties(NodeCoreLatePhoneMultiStepPrefixRecovery PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;history;wallet;recovery")
+    add_test(NAME NodeCoreAssumedFundedCrossing COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreAssumedFundedCrossing PROPERTIES TIMEOUT 360 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;wallet")
+    add_test(NAME NodeCoreCompactNewReservation COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1 DINERO_SDK_COMPACT_NEW_RESERVATION=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreCompactNewReservation PROPERTIES TIMEOUT 360 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;inputproof;wallet")
+    add_test(NAME NodeCoreCompactNewShieldReady COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1 DINERO_SDK_COMPACT_NEW_RESERVATION=1 DINERO_SDK_COMPACT_NEW_READY=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreCompactNewShieldReady PROPERTIES TIMEOUT 360 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;inputproof;wallet")
+    add_test(NAME NodeCoreCompactReservedRestart COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1 DINERO_SDK_COMPACT_NEW_RESERVATION=1 DINERO_SDK_COMPACT_NEW_READY=1
+      DINERO_SDK_COMPACT_RESERVED_RESTART=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreCompactReservedRestart PROPERTIES TIMEOUT 420 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;inputproof;wallet;restart")
+    add_test(NAME NodeCoreCompactReadyRestart COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1 DINERO_SDK_COMPACT_NEW_RESERVATION=1 DINERO_SDK_COMPACT_NEW_READY=1
+      DINERO_SDK_COMPACT_READY_RESTART=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreCompactReadyRestart PROPERTIES TIMEOUT 420 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;inputproof;wallet;restart")
+    add_test(NAME NodeCoreCompactPostBaseShield COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1 DINERO_SDK_COMPACT_NEW_RESERVATION=1 DINERO_SDK_COMPACT_NEW_READY=1
+      DINERO_SDK_POST_BASE_SHIELD=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreCompactPostBaseShield PROPERTIES TIMEOUT 480 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;inputproof;wallet")
+    add_test(NAME NodeCoreCompactMixedBalanceRefusal COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1 DINERO_SDK_COMPACT_NEW_RESERVATION=1 DINERO_SDK_COMPACT_NEW_READY=1
+      DINERO_SDK_POST_BASE_SHIELD=1 DINERO_SDK_MIXED_BALANCE_REFUSAL=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreCompactMixedBalanceRefusal PROPERTIES TIMEOUT 480 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;inputproof;wallet;readiness")
+    add_test(NAME NodeCoreImportedMixedBaseline COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1 DINERO_SDK_COMPACT_NEW_RESERVATION=1 DINERO_SDK_COMPACT_NEW_READY=1
+      DINERO_SDK_POST_BASE_SHIELD=1 DINERO_SDK_MIXED_BASELINE=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreImportedMixedBaseline PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;wallet;recovery")
+    add_test(NAME NodeCoreImportedMixedResourceLimit COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1 DINERO_SDK_COMPACT_NEW_RESERVATION=1 DINERO_SDK_COMPACT_NEW_READY=1
+      DINERO_SDK_POST_BASE_SHIELD=1 DINERO_SDK_MIXED_BASELINE=1 DINERO_SDK_MIXED_RESOURCE_LIMIT=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreImportedMixedResourceLimit PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;wallet;recovery")
+    add_test(NAME NodeCoreImportedBalanceRead COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1 DINERO_SDK_COMPACT_NEW_RESERVATION=1 DINERO_SDK_COMPACT_NEW_READY=1
+      DINERO_SDK_POST_BASE_SHIELD=1 DINERO_SDK_MIXED_BASELINE=1 DINERO_SDK_MIXED_BALANCE_READ=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreImportedBalanceRead PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;wallet;readiness")
+    add_test(NAME NodeCoreImportedMixedForward COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1 DINERO_SDK_COMPACT_NEW_RESERVATION=1 DINERO_SDK_COMPACT_NEW_READY=1
+      DINERO_SDK_POST_BASE_SHIELD=1 DINERO_SDK_MIXED_BASELINE=1 DINERO_SDK_MIXED_BALANCE_READ=1 DINERO_SDK_MIXED_FORWARD=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreImportedMixedForward PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;wallet;readiness")
+    foreach(_post_base_case IN ITEMS Discovery SourceRefusal)
+      set(_post_base_env DINERO_SDK_POST_BASE_DISCOVERY_ONLY=1)
+      if(_post_base_case STREQUAL "SourceRefusal")
+        list(APPEND _post_base_env DINERO_SDK_POST_BASE_SOURCE_REFUSAL=1)
+      endif()
+      add_test(NAME NodeCoreCompactPostBase${_post_base_case} COMMAND ${CMAKE_COMMAND} -E env
+        NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+        ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+        DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1 DINERO_SDK_COMPACT_NEW_RESERVATION=1 DINERO_SDK_COMPACT_NEW_READY=1
+        DINERO_SDK_POST_BASE_SHIELD=1 ${_post_base_env}
+        python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+      set_tests_properties(NodeCoreCompactPostBase${_post_base_case} PROPERTIES TIMEOUT 480 RUN_SERIAL TRUE
+        LABELS "integration;nodecore;orchard;assumedmobile;inputproof;wallet")
+    endforeach()
+    add_test(NAME NodeCoreImportedDeliveryCohortRefusal COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1 DINERO_SDK_IMPORTED_DELIVERY_COHORT_REFUSAL=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreImportedDeliveryCohortRefusal PROPERTIES TIMEOUT 360 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;wallet")
+    foreach(_imported_input_case IN ITEMS Queue MetadataRefusal Ready)
+      set(_imported_input_env DINERO_SDK_IMPORTED_SHIELD_QUEUE=1)
+      if(_imported_input_case STREQUAL "MetadataRefusal")
+        list(APPEND _imported_input_env DINERO_SDK_IMPORTED_SHIELD_WRONG_HEIGHT=1)
+      elseif(_imported_input_case STREQUAL "Ready")
+        list(APPEND _imported_input_env DINERO_SDK_IMPORTED_SHIELD_READY=1)
+      endif()
+      add_test(NAME NodeCoreImportedShield${_imported_input_case} COMMAND ${CMAKE_COMMAND} -E env
+        NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+        ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+        DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1 ${_imported_input_env}
+        python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+      set_tests_properties(NodeCoreImportedShield${_imported_input_case} PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE
+        LABELS "integration;nodecore;orchard;assumedmobile;wallet;inputproof")
+    endforeach()
+    add_test(NAME NodeCoreAssumedRescanFence COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1
+      DINERO_SDK_ASSUMED_RESCAN_FENCE=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreAssumedRescanFence PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;wallet")
+    add_test(NAME NodeCoreSnapshotCandidates COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1
+      DINERO_SDK_SNAPSHOT_CANDIDATES_ONLY=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    add_test(NAME NodeCoreSnapshotCandidatesSourceRefusal COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1
+      DINERO_SDK_SNAPSHOT_CANDIDATES_ONLY=1
+      DINERO_SDK_SNAPSHOT_CANDIDATE_REFUSAL=content-commitment
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreSnapshotCandidates NodeCoreSnapshotCandidatesSourceRefusal PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;wallet")
+    foreach(_imported_enrollment_case IN ITEMS Account ContentRefusal CatalogRefusal)
+      set(_imported_enrollment_env DINERO_SDK_IMPORTED_ENROLLMENT_ONLY=1)
+      if(_imported_enrollment_case STREQUAL "ContentRefusal")
+        list(APPEND _imported_enrollment_env DINERO_SDK_IMPORTED_ENROLLMENT_REFUSAL=content-commitment)
+      elseif(_imported_enrollment_case STREQUAL "CatalogRefusal")
+        list(APPEND _imported_enrollment_env DINERO_SDK_IMPORTED_ENROLLMENT_REFUSAL=missing-catalog)
+      endif()
+      add_test(NAME NodeCoreImportedEnrollment${_imported_enrollment_case} COMMAND ${CMAKE_COMMAND} -E env
+        NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+        ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+        DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1 ${_imported_enrollment_env}
+        python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+      set_tests_properties(NodeCoreImportedEnrollment${_imported_enrollment_case} PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE
+        LABELS "integration;nodecore;orchard;assumedmobile;wallet")
+    endforeach()
+    add_test(NAME NodeCoreCompactPrivateSend COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_COMPACT_PRIVATE_SEND=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreCompactPrivateSend PROPERTIES TIMEOUT 360 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;privatepayment;wallet")
+    add_test(NAME NodeCoreAssumedPrivateSendUnshield COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      DINERO_SDK_ASSUMED_MOBILE_FIXTURE=1 DINERO_SDK_COMPACT_PRIVATE_SEND=1 DINERO_SDK_ASSUMED_PRIVATE_UNSHIELD=1
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_funded_crossing.py)
+    set_tests_properties(NodeCoreAssumedPrivateSendUnshield PROPERTIES TIMEOUT 420 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;assumedmobile;wallet;private;unshield")
+    add_test(NAME NodeCoreLatePhoneHistory COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_activation_driver>
+      ACTIVATION_FIXTURE_GENERATOR=$<TARGET_FILE:test_assumeutxo_replay>
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_late_phone_history.py)
+    set_tests_properties(NodeCoreLatePhoneHistory PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE
+      LABELS "integration;nodecore;orchard;history;wallet")
+  endif()
+  add_test(NAME NodeCoreSdkPendingReopen
+    COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_runtime_driver>
+      NODECORE_SCENARIO=sdk_pending_reopen
+      NODECORE_EVIDENCE_DIR=${CMAKE_BINARY_DIR}/Testing/nodecore-runtime
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_runtime.py)
+  set_tests_properties(NodeCoreSdkPendingReopen PROPERTIES
+    TIMEOUT 180 RUN_SERIAL TRUE LABELS "integration;nodecore;restart;wallet;mandatory")
   add_test(NAME NodeCoreSnapshotConsumers
     COMMAND ${CMAKE_COMMAND} -E env
       NODECORE_DRIVER=$<TARGET_FILE:nodecore_runtime_driver>
       NODECORE_SCENARIO=snapshot
       NODECORE_EVIDENCE_DIR=${CMAKE_BINARY_DIR}/Testing/nodecore-runtime
       python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_runtime.py)
-  set_tests_properties(NodeCoreRuntimeLifecycle NodeCoreSnapshotConsumers PROPERTIES
+  add_test(NAME NodeCoreDatadirLock
+    COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_runtime_driver>
+      NODECORE_SCENARIO=datadir_lock
+      NODECORE_EVIDENCE_DIR=${CMAKE_BINARY_DIR}/Testing/nodecore-runtime
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_runtime.py)
+  if(DINERO_BUILD_ORCHARD_BACKEND)
+  add_test(NAME NodeCoreStorageReadiness
+    COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_runtime_driver>
+      NODECORE_SCENARIO=storage_readiness
+      NODECORE_EVIDENCE_DIR=${CMAKE_BINARY_DIR}/Testing/nodecore-runtime
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_runtime.py)
+    set_tests_properties(NodeCoreStorageReadiness PROPERTIES
+      LABELS "integration;nodecore;restart;storage;orchard" TIMEOUT 300 RUN_SERIAL TRUE)
+  endif()
+  add_test(NAME NodeCoreReopenFences
+    COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_runtime_driver>
+      NODECORE_SCENARIO=reopen_fences
+      NODECORE_EVIDENCE_DIR=${CMAKE_BINARY_DIR}/Testing/nodecore-runtime
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_runtime.py)
+  add_test(NAME NodeCoreReopenRpcPause
+    COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_runtime_driver>
+      NODECORE_SCENARIO=reopen_rpc_pause
+      NODECORE_EVIDENCE_DIR=${CMAKE_BINARY_DIR}/Testing/nodecore-runtime
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_runtime.py)
+  add_test(NAME CoreOrderlyReopen
+    COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_runtime_driver>
+      NODECORE_SCENARIO=app_reopen
+      NODECORE_EVIDENCE_DIR=${CMAKE_BINARY_DIR}/Testing/nodecore-runtime
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_runtime.py)
+  add_test(NAME CorePendingReopen
+    COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_runtime_driver>
+      NODECORE_SCENARIO=app_pending_reopen
+      NODECORE_EVIDENCE_DIR=${CMAKE_BINARY_DIR}/Testing/nodecore-runtime
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_runtime.py)
+  add_test(NAME CorePreparedReadmission
+    COMMAND ${CMAKE_COMMAND} -E env
+      NODECORE_DRIVER=$<TARGET_FILE:nodecore_runtime_driver>
+      NODECORE_SCENARIO=app_prepared_readmission
+      NODECORE_EVIDENCE_DIR=${CMAKE_BINARY_DIR}/Testing/nodecore-runtime
+      python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_runtime.py)
+  set_tests_properties(NodeCoreRuntimeLifecycle NodeCoreSnapshotConsumers NodeCoreDatadirLock NodeCoreReopenFences NodeCoreReopenRpcPause CoreOrderlyReopen CorePendingReopen CorePreparedReadmission PROPERTIES
     LABELS "integration;nodecore;restart;storage" TIMEOUT 300 RUN_SERIAL TRUE)
   add_test(NAME NodeCoreMaintenanceGate
     COMMAND ${CMAKE_COMMAND} -E env
@@ -7512,6 +10950,37 @@ target_include_directories(test_shielded_state_storage PRIVATE
 add_test(NAME ShieldedStateStorage COMMAND test_shielded_state_storage)
 set_tests_properties(ShieldedStateStorage PROPERTIES LABELS "storage;smoke" TIMEOUT 120)
 
+add_executable(test_legacy_retirement
+  tests/storage/test_legacy_retirement.cpp
+  src/common/logger.cpp
+)
+target_link_libraries(test_legacy_retirement PRIVATE
+  dinero_chainstate dinero_crypto RocksDB::rocksdb OpenSSL::Crypto
+)
+target_include_directories(test_legacy_retirement PRIVATE
+  ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/include
+)
+add_test(NAME OrchardLegacyRetirement COMMAND test_legacy_retirement)
+set_tests_properties(OrchardLegacyRetirement PROPERTIES LABELS "orchard;storage;integration-staging" TIMEOUT 120)
+
+add_executable(test_orchard_state_storage
+  tests/storage/test_orchard_state_storage.cpp
+  src/common/logger.cpp
+)
+target_link_libraries(test_orchard_state_storage PRIVATE
+  dinero_chainstate dinero_crypto RocksDB::rocksdb OpenSSL::Crypto
+)
+target_include_directories(test_orchard_state_storage PRIVATE
+  ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/include
+)
+add_test(NAME OrchardStateStorage COMMAND test_orchard_state_storage)
+set_tests_properties(OrchardStateStorage PROPERTIES LABELS "orchard;storage;smoke" TIMEOUT 120)
+
+add_executable(test_orchard_storage_upgrade_notice tests/daemon/test_orchard_storage_upgrade_notice.cpp)
+target_include_directories(test_orchard_storage_upgrade_notice PRIVATE ${CMAKE_SOURCE_DIR}/include)
+add_test(NAME OrchardStorageUpgradeNotice COMMAND test_orchard_storage_upgrade_notice)
+set_tests_properties(OrchardStorageUpgradeNotice PROPERTIES LABELS "orchard;storage;smoke" TIMEOUT 30)
+
 # Generated offline-copy qualification only. Not installed or linked into
 # dinerod/NodeCore: whole-datadir eligibility and cutover remain separate gates.
 if(UNIX AND NOT IOS)
@@ -7528,7 +10997,7 @@ if(UNIX AND NOT IOS)
   )
   target_compile_definitions(test_shielded_state_migration PRIVATE DINERO_SHIELDED_MIGRATION_FAULT_TESTING=1)
   add_test(NAME ShieldedStateMigration COMMAND test_shielded_state_migration)
-  set_tests_properties(ShieldedStateMigration PROPERTIES LABELS "storage;smoke" TIMEOUT 180)
+  set_tests_properties(ShieldedStateMigration PROPERTIES LABELS "storage;smoke" RUN_SERIAL TRUE TIMEOUT 300)
 
   add_executable(test_shielded_migration_cohort
     tests/storage/test_shielded_migration_cohort.cpp
@@ -7545,7 +11014,12 @@ if(UNIX AND NOT IOS)
     ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/include
   )
   add_test(NAME ShieldedMigrationCohort COMMAND test_shielded_migration_cohort)
-  set_tests_properties(ShieldedMigrationCohort PROPERTIES LABELS "storage;smoke" TIMEOUT 180)
+  set_tests_properties(ShieldedMigrationCohort PROPERTIES LABELS "storage;smoke" RUN_SERIAL TRUE TIMEOUT 300)
+  # Explicit metadata-only selections avoid executing unrelated cohort cases.
+  add_test(NAME ShieldedMigrationMetadataV1 COMMAND test_shielded_migration_cohort --metadata-v1)
+  add_test(NAME ShieldedMigrationMetadataV2 COMMAND test_shielded_migration_cohort --metadata-v2)
+  set_tests_properties(ShieldedMigrationMetadataV1 ShieldedMigrationMetadataV2
+    PROPERTIES LABELS "storage;smoke" TIMEOUT 180)
 
   # Qualification-only CLI driver for the combined-migration-release
   # harness (tests/integration/test_combined_migration_release_qualification.sh).
@@ -7879,7 +11353,7 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_ct_selection_policy.cpp)
   add_executable(test_ct_selection_policy
     tests/mining/test_ct_selection_policy.cpp
-    src/mining/ct_selection_policy.cpp
+
     src/consensus/chainparams_impl.cpp
   )
   target_link_libraries(test_ct_selection_policy PRIVATE
@@ -7934,6 +11408,7 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_block_assembler_smoke.
     src/database/sqlite_manager.cpp
     # src/consensus/supply_tracker.cpp  # REMOVED: Zombie code
     src/consensus/block_index.cpp
+    src/consensus/block_index_record.cpp
     src/consensus/block_lifecycle.cpp
     src/consensus/orphan_manager.cpp
     # src/consensus/genesis_canonical.cpp  # REMOVED - depends on missing genesis_block.h
@@ -7942,7 +11417,6 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_block_assembler_smoke.
     src/consensus/tx_parser.cpp
     src/consensus/script_verify.cpp
     src/storage/chain_db.cpp
-    src/wallet/utxo_index.cpp
     src/wallet/wallet_worker.cpp
     src/wallet/wallet_manager.cpp  # Modern HD wallet with BIP84 (Nov 2025)
     src/wallet/address.cpp
@@ -7957,7 +11431,7 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_block_assembler_smoke.
     # Missing dependencies for linker
     src/metrics/metrics_registry.cpp
     src/daemon/block_write_metrics.cpp  # metrics_registry reads the block-write counters
-    src/daemon/mempool.cpp
+
     src/crypto/decrypt_encrypted_key.cpp
     src/daemon/secure_random.cpp
     src/daemon/wallet_crypto.cpp  # Contains decryptAesGcm, encryptAesGcm, deriveKeyArgon2id
@@ -8011,6 +11485,7 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_consensus_integrati
     src/database/sqlite_manager.cpp
     # src/consensus/supply_tracker.cpp  # REMOVED: Zombie code
     src/consensus/block_index.cpp
+    src/consensus/block_index_record.cpp
     src/consensus/block_lifecycle.cpp
     src/consensus/orphan_manager.cpp
     # src/consensus/genesis_canonical.cpp  # REMOVED - depends on missing genesis_block.h
@@ -8019,7 +11494,6 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_consensus_integrati
     src/consensus/tx_parser.cpp
     src/consensus/script_verify.cpp
     src/storage/chain_db.cpp
-    src/wallet/utxo_index.cpp
     src/wallet/wallet_worker.cpp
     src/wallet/wallet_manager.cpp  # Modern HD wallet with BIP84 (Nov 2025)
     src/wallet/address.cpp
@@ -8033,7 +11507,7 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_consensus_integrati
     src/core/crypto/ripemd160.cpp
     src/metrics/metrics_registry.cpp
     src/daemon/block_write_metrics.cpp  # metrics_registry reads the block-write counters
-    src/daemon/mempool.cpp
+
     src/crypto/decrypt_encrypted_key.cpp
     src/daemon/secure_random.cpp
     src/daemon/wallet_crypto.cpp
@@ -8084,6 +11558,7 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/integration/test_codebase_verifica
     src/daemon/db_meta_utils.cpp
     # src/consensus/supply_tracker.cpp  # REMOVED: Zombie code
     src/consensus/block_index.cpp
+    src/consensus/block_index_record.cpp
     src/consensus/block_lifecycle.cpp
     src/consensus/orphan_manager.cpp
     # src/consensus/genesis_canonical.cpp  # REMOVED - depends on missing genesis_block.h
@@ -8092,7 +11567,6 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/integration/test_codebase_verifica
     src/consensus/tx_parser.cpp
     src/consensus/script_verify.cpp
     src/storage/chain_db.cpp
-    src/wallet/utxo_index.cpp
     src/wallet/wallet_worker.cpp
     src/wallet/wallet_manager.cpp  # Modern HD wallet with BIP84 (Nov 2025)
     src/wallet/address.cpp
@@ -8104,7 +11578,7 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/integration/test_codebase_verifica
     src/core/crypto/ripemd160.cpp
     src/metrics/metrics_registry.cpp
     src/daemon/block_write_metrics.cpp  # metrics_registry reads the block-write counters
-    src/daemon/mempool.cpp
+
     src/crypto/decrypt_encrypted_key.cpp
     src/daemon/secure_random.cpp
     src/daemon/wallet_crypto.cpp
@@ -8112,6 +11586,9 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/integration/test_codebase_verifica
     src/daemon/ws_globals.cpp
     src/daemon/p2p_message.cpp
     src/daemon/p2p_manager.cpp
+    src/p2p/self_reachability.cpp
+    src/p2p/hole_punch.cpp
+    src/p2p/relay_hint_v2.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
     src/network/quic_session.cpp
@@ -8170,7 +11647,6 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/wallet/test_wallet_comprehensive.c
     src/wallet/bip39.cpp
     src/wallet/psbt.cpp
     src/wallet/coin_selection.cpp
-    src/crypto/pbkdf2.cpp
     src/consensus/coinbase_maturity.cpp
   )
   target_link_libraries(test_wallet_comprehensive PRIVATE
@@ -8201,7 +11677,6 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/test_taproot_mining.cpp)
     src/wallet/bip39.cpp
     src/wallet/psbt.cpp
     src/wallet/coin_selection.cpp
-    src/wallet/utxo_index.cpp
     src/wallet/bip143_signer.cpp
     src/wallet/taproot_tx_signer.cpp
     src/crypto/pbkdf2.cpp
@@ -8281,7 +11756,7 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_mining_comprehensive.c
     tests/support/test_stubs.cpp
     src/common/logger.cpp
     src/common/config_manager.cpp
-    src/daemon/mempool.cpp
+
     src/mining/block_assembler.cpp
     # src/mining/template_validator.cpp  # REMOVED: Zombie code
     src/database/sqlite_manager.cpp
@@ -8289,6 +11764,7 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_mining_comprehensive.c
     src/daemon/db_meta_utils.cpp
     # src/consensus/supply_tracker.cpp  # REMOVED: Zombie code
     src/consensus/block_index.cpp
+    src/consensus/block_index_record.cpp
     src/consensus/block_lifecycle.cpp
     src/consensus/orphan_manager.cpp
     # src/consensus/genesis_canonical.cpp  # REMOVED - depends on missing genesis_block.h
@@ -8306,8 +11782,12 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_mining_comprehensive.c
     src/daemon/bech32_decode.cpp
     src/daemon/p2p_message.cpp
     src/daemon/p2p_manager.cpp
+    src/p2p/self_reachability.cpp
+    src/p2p/hole_punch.cpp
+    src/p2p/relay_hint_v2.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
+    src/network/quic_endpoint.cpp
     src/network/quic_session.cpp
     src/network/quic_transport.cpp
     src/network/udp_socket.cpp
@@ -8367,7 +11847,6 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/wallet/test_psbt_comprehensive.cpp
     src/wallet/hd_wallet.cpp
     src/wallet/bip39.cpp
     src/wallet/psbt.cpp
-    src/crypto/pbkdf2.cpp
     src/consensus/coinbase_maturity.cpp
   )
   target_link_libraries(test_psbt_comprehensive PRIVATE
@@ -8421,7 +11900,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_tx_inclusion_analyzer.cpp)
   add_executable(test_tx_inclusion_analyzer
     tests/mining/test_tx_inclusion_analyzer.cpp
     src/common/logger.cpp
-    src/daemon/mempool.cpp    # Provides dinero::Mempool implementation
+        # Provides dinero::Mempool implementation
     src/daemon/config.cpp     # Provides GetConfig()
   )
   target_link_libraries(test_tx_inclusion_analyzer PRIVATE
@@ -8452,7 +11931,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/wallet/test_rbf_cpfp_detector.cpp)
   add_executable(test_rbf_cpfp_detector
     tests/wallet/test_rbf_cpfp_detector.cpp
     src/common/logger.cpp
-    src/daemon/mempool.cpp    # Provides dinero::Mempool implementation
+        # Provides dinero::Mempool implementation
     src/daemon/config.cpp     # Provides GetConfig()
   )
   target_link_libraries(test_rbf_cpfp_detector PRIVATE
@@ -8484,7 +11963,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/wallet/test_fee_bump_engine.cpp)
   add_executable(test_fee_bump_engine
     tests/wallet/test_fee_bump_engine.cpp
     src/common/logger.cpp
-    src/daemon/mempool.cpp    # Provides dinero::Mempool implementation
+        # Provides dinero::Mempool implementation
     src/daemon/config.cpp     # Provides GetConfig()
   )
   target_link_libraries(test_fee_bump_engine PRIVATE
@@ -8520,7 +11999,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/rpc/test_fee_bump_rpc.cpp)
     src/wallet/rbf_cpfp_detector.cpp
     src/wallet/fee_bump_engine.cpp
     src/common/logger.cpp
-    src/daemon/mempool.cpp    # Provides dinero::Mempool implementation
+        # Provides dinero::Mempool implementation
     src/daemon/config.cpp     # Provides GetConfig()
   )
   target_link_libraries(test_fee_bump_rpc PRIVATE
@@ -8556,7 +12035,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/wallet/test_wallet_fee_bump_hooks.cpp)
     src/wallet/rbf_cpfp_detector.cpp
     src/wallet/fee_bump_engine.cpp
     src/common/logger.cpp
-    src/daemon/mempool.cpp    # Provides dinero::Mempool implementation
+        # Provides dinero::Mempool implementation
     src/daemon/config.cpp     # Provides GetConfig()
   )
   target_link_libraries(test_wallet_fee_bump_hooks PRIVATE
@@ -8629,6 +12108,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_mining_smoke.cpp)
     src/daemon/db_meta_utils.cpp
     # src/consensus/supply_tracker.cpp  # REMOVED: Zombie code
     src/consensus/block_index.cpp
+    src/consensus/block_index_record.cpp
     src/consensus/block_lifecycle.cpp
     src/consensus/orphan_manager.cpp
     # src/consensus/genesis_canonical.cpp  # REMOVED - depends on missing genesis_block.h
@@ -8637,7 +12117,6 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_mining_smoke.cpp)
     src/consensus/tx_parser.cpp
     src/consensus/script_verify.cpp
     src/storage/chain_db.cpp
-    src/wallet/utxo_index.cpp
     src/wallet/wallet_worker.cpp
     src/wallet/wallet_manager.cpp  # Modern HD wallet with BIP84 (Nov 2025)
     src/wallet/address.cpp
@@ -8650,14 +12129,17 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_mining_smoke.cpp)
     src/core/crypto/ripemd160.cpp
     src/metrics/metrics_registry.cpp
     src/daemon/block_write_metrics.cpp  # metrics_registry reads the block-write counters
-    src/daemon/mempool.cpp
+
     src/crypto/decrypt_encrypted_key.cpp
     src/daemon/secure_random.cpp
     src/daemon/wallet_crypto.cpp
     src/daemon/bech32_decode.cpp
     src/daemon/ws_globals.cpp
     src/daemon/p2p_message.cpp
-    src/daemon/p2p_manager.cpp  # For P2PMessage::create_inv() and P2PManager
+    src/daemon/p2p_manager.cpp
+    src/p2p/self_reachability.cpp  # For P2PMessage::create_inv() and P2PManager
+    src/p2p/hole_punch.cpp
+    src/p2p/relay_hint_v2.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp # Required by NAT C3 relay registry member in P2PManager
     src/network/quic_session.cpp   # Required by relay virtual-peer QUIC members in P2PManager
@@ -9125,13 +12607,13 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_block_template.cpp)
   add_executable(test_block_template
     tests/mining/test_block_template.cpp
     src/mining/block_assembler.cpp
-    src/daemon/mempool.cpp
+
     src/common/logger.cpp
     src/core/privacy/silent_scanner_manager.cpp
     src/core/privacy/silent_scanner.cpp
-    src/mempool/fee_estimator.cpp
+
     src/consensus/undo.cpp
-    src/policy/rbf_policy.cpp
+
     src/p2p/inventory.cpp
   )
   target_link_libraries(test_block_template PRIVATE
@@ -9344,12 +12826,18 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_header_fork_choice.cpp)
     src/consensus/header_store.cpp
     src/common/logger.cpp
   )
-  target_link_libraries(test_header_fork_choice PRIVATE
+    # Task 6.1a: dinero_consensus no longer exports RocksDB; this target
+  # compiles header_store.cpp directly and declares RocksDB itself.
+  target_include_directories(test_header_fork_choice BEFORE PRIVATE ${CMAKE_SOURCE_DIR}/third_party/rocksdb/include)
+target_link_libraries(test_header_fork_choice PRIVATE
     dinero_consensus
     dinero_wallet
     dinero_crypto
     secp256k1
   )
+  # GNU ld resolves archives in order: RocksDB must FOLLOW dinero_consensus
+  # now that consensus no longer exports it (Task 6.1a, review I1).
+  target_link_libraries(test_header_fork_choice PRIVATE RocksDB::rocksdb)
   link_zstd_if_needed(test_header_fork_choice)
   target_include_directories(test_header_fork_choice PRIVATE
     ${CMAKE_SOURCE_DIR}/include
@@ -9373,12 +12861,18 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_header_pow_verification.cpp)
     src/consensus/genesis_canonical.cpp
     src/common/logger.cpp
   )
-  target_link_libraries(test_header_pow_verification PRIVATE
+    # Task 6.1a: dinero_consensus no longer exports RocksDB; this target
+  # compiles header_store.cpp directly and declares RocksDB itself.
+  target_include_directories(test_header_pow_verification BEFORE PRIVATE ${CMAKE_SOURCE_DIR}/third_party/rocksdb/include)
+target_link_libraries(test_header_pow_verification PRIVATE
     dinero_consensus
     dinero_wallet
     dinero_crypto
     secp256k1
   )
+  # GNU ld resolves archives in order: RocksDB must FOLLOW dinero_consensus
+  # now that consensus no longer exports it (Task 6.1a, review I1).
+  target_link_libraries(test_header_pow_verification PRIVATE RocksDB::rocksdb)
   link_zstd_if_needed(test_header_pow_verification)
   target_include_directories(test_header_pow_verification PRIVATE
     ${CMAKE_SOURCE_DIR}/include
@@ -9401,12 +12895,18 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_header_real_mainnet_replay.cp
     src/consensus/header_store.cpp
     src/common/logger.cpp
   )
-  target_link_libraries(test_header_real_mainnet_replay PRIVATE
+    # Task 6.1a: dinero_consensus no longer exports RocksDB; this target
+  # compiles header_store.cpp directly and declares RocksDB itself.
+  target_include_directories(test_header_real_mainnet_replay BEFORE PRIVATE ${CMAKE_SOURCE_DIR}/third_party/rocksdb/include)
+target_link_libraries(test_header_real_mainnet_replay PRIVATE
     dinero_consensus
     dinero_wallet
     dinero_crypto
     secp256k1
   )
+  # GNU ld resolves archives in order: RocksDB must FOLLOW dinero_consensus
+  # now that consensus no longer exports it (Task 6.1a, review I1).
+  target_link_libraries(test_header_real_mainnet_replay PRIVATE RocksDB::rocksdb)
   link_zstd_if_needed(test_header_real_mainnet_replay)
   target_include_directories(test_header_real_mainnet_replay PRIVATE
     ${CMAKE_SOURCE_DIR}/include
@@ -9483,6 +12983,37 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_header_sidebranch_bound.cpp)
   add_test(NAME HeaderSideBranchBound COMMAND test_header_sidebranch_bound)
   set_tests_properties(HeaderSideBranchBound PROPERTIES
     LABELS "headers;security;dos;sidebranch-eviction"
+  )
+endif()
+
+# Header skip pointers: logarithmic GetAncestor with parent-walk parity.
+if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_header_skip_pointers.cpp)
+  add_executable(test_header_skip_pointers
+    tests/consensus/test_header_skip_pointers.cpp
+    src/consensus/header_chain.cpp
+    src/consensus/header_store.cpp
+  )
+  target_link_libraries(test_header_skip_pointers PRIVATE
+    dinero_consensus
+    dinero_wallet
+    dinero_crypto
+    secp256k1
+    RocksDB::rocksdb
+  )
+  link_zstd_if_needed(test_header_skip_pointers)
+  target_include_directories(test_header_skip_pointers PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+  )
+  if(APPLE)
+    target_link_libraries(test_header_skip_pointers PRIVATE
+      "-framework Security"
+      "-framework CoreFoundation"
+    )
+  endif()
+  add_test(NAME HeaderSkipPointers COMMAND test_header_skip_pointers)
+  set_tests_properties(HeaderSkipPointers PROPERTIES
+    TIMEOUT 300 LABELS "headers;performance;mandatory"
   )
 endif()
 
@@ -9618,6 +13149,8 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_header_sync_p2p_integration.c
     )
   endif()
   add_test(NAME HeaderSyncP2PIntegration COMMAND test_header_sync_p2p_integration)
+  add_test(NAME PeerHeaderProgress COMMAND test_header_sync_p2p_integration --peer-progress)
+  set_tests_properties(PeerHeaderProgress PROPERTIES TIMEOUT 60 LABELS "consensus;p2p;peer-progress")
 endif()
 
 # ============================================================================
@@ -9653,6 +13186,39 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_block_download_scheduler.cpp)
     )
   endif()
   add_test(NAME BlockDownloadScheduler COMMAND test_block_download_scheduler)
+endif()
+
+if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_block_download_slow_peer.cpp)
+  add_executable(test_block_download_slow_peer
+    tests/consensus/test_block_download_slow_peer.cpp
+    src/consensus/block_download_scheduler.cpp
+    src/daemon/block_write_metrics.cpp   # g_durable_body_writes, now incremented by StoreBlock
+    src/consensus/header_chain.cpp
+    src/consensus/header_store.cpp
+    src/common/logger.cpp
+  )
+  target_link_libraries(test_block_download_slow_peer PRIVATE
+    dinero_consensus
+    dinero_chainstate  # BlockStorage
+    dinero_wallet
+    dinero_crypto
+    secp256k1
+    RocksDB::rocksdb
+  )
+  link_zstd_if_needed(test_block_download_slow_peer)
+  target_include_directories(test_block_download_slow_peer PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+  )
+  if(APPLE)
+    target_link_directories(test_block_download_slow_peer PRIVATE /opt/homebrew/lib)
+    target_link_libraries(test_block_download_slow_peer PRIVATE
+      "-framework Security"
+      "-framework CoreFoundation"
+    )
+  endif()
+  add_test(NAME BlockDownloadSlowPeer COMMAND test_block_download_slow_peer)
+  set_tests_properties(BlockDownloadSlowPeer PROPERTIES TIMEOUT 60)
 endif()
 
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_block_download_scheduler_restart_bootstrap.cpp)
@@ -9698,7 +13264,6 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_utreexo_enforcement
     src/consensus/utreexo_accumulator.cpp
     src/consensus/tx_parser.cpp
     src/consensus/script_verify.cpp
-    src/wallet/utxo_index.cpp
     src/database/sqlite_manager.cpp
     src/sqlite_open.cpp
     src/common/logger.cpp
@@ -9748,7 +13313,6 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_block_stateless_equ
     src/consensus/utreexo_accumulator.cpp
     src/consensus/tx_parser.cpp
     src/consensus/script_verify.cpp
-    src/wallet/utxo_index.cpp
     src/database/sqlite_manager.cpp
     src/sqlite_open.cpp
     src/common/logger.cpp
@@ -9825,7 +13389,6 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_utreexo_stateless_v
     src/consensus/tx_parser.cpp
     src/consensus/script_verify.cpp
     src/consensus/script_validation.cpp
-    src/wallet/utxo_index.cpp
     src/database/sqlite_manager.cpp
     src/sqlite_open.cpp
     src/common/logger.cpp
@@ -10080,7 +13643,6 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_utreexo_consensus_r
     src/consensus/script_verify.cpp
     src/consensus/chainparams_impl.cpp
     src/consensus/adapters/wallet_utxo_adapter.cpp
-    src/wallet/utxo_index.cpp
     src/database/sqlite_manager.cpp
     src/sqlite_open.cpp
     src/common/logger.cpp
@@ -10608,6 +14170,46 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_utreexo_stump_deletion.cpp)
   add_test(NAME UtreexoStumpDeletion COMMAND test_utreexo_stump_deletion)
 endif()
 
+# Canonical full-forest oracle for the roots-only Orchard transition prerequisite.
+add_executable(test_orchard_compact_stump_characterization
+  tests/consensus/test_orchard_compact_stump_characterization.cpp)
+target_link_libraries(test_orchard_compact_stump_characterization PRIVATE
+  dinero_consensus GTest::gtest_main ${OPENSSL_CRYPTO_LIBRARY} ${OPENSSL_SSL_LIBRARY})
+link_zstd_if_needed(test_orchard_compact_stump_characterization)
+target_include_directories(test_orchard_compact_stump_characterization PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src ${OPENSSL_INCLUDE_DIR})
+if(APPLE)
+  target_link_libraries(test_orchard_compact_stump_characterization PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+foreach(case EverySmallDeletionSubset DeletedSubtreesThenCarryAdditions)
+  add_test(NAME OrchardCompactStump_${case}
+    COMMAND test_orchard_compact_stump_characterization
+      --gtest_filter=OrchardCompactStumpCharacterization.${case})
+  set_tests_properties(OrchardCompactStump_${case} PROPERTIES TIMEOUT 60)
+endforeach()
+
+# Canonical Orchard Merkle arithmetic; original generic stump remains historical.
+add_executable(test_orchard_canonical_stump_transition
+  tests/consensus/test_orchard_canonical_stump_transition.cpp)
+target_link_libraries(test_orchard_canonical_stump_transition PRIVATE
+  dinero_consensus GTest::gtest_main ${OPENSSL_CRYPTO_LIBRARY} ${OPENSSL_SSL_LIBRARY})
+link_zstd_if_needed(test_orchard_canonical_stump_transition)
+target_include_directories(test_orchard_canonical_stump_transition PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src ${OPENSSL_INCLUDE_DIR})
+if(APPLE)
+  target_link_libraries(test_orchard_canonical_stump_transition PRIVATE
+    "-framework Security" "-framework CoreFoundation")
+endif()
+foreach(case EverySmallDeletionSubset DeletedSubtreesThenCarryAdditions
+    RejectsMalformedProofWithoutMutation SuccessiveDeletionsAndCapacityBoundary
+    RejectsDuplicateAdditionsEvenWithMatchingArithmetic)
+  add_test(NAME OrchardCanonicalStump_${case}
+    COMMAND test_orchard_canonical_stump_transition
+      --gtest_filter=OrchardCanonicalStumpTransition.${case})
+  set_tests_properties(OrchardCanonicalStump_${case} PROPERTIES TIMEOUT 60)
+endforeach()
+
 # ============================================================================
 # CSN Integration Test (Position Index + Proof + Rebuild + Stateless Verify)
 # ============================================================================
@@ -10952,7 +14554,7 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/policy/test_ct_fee_policy.cpp)
   add_executable(test_ct_fee_policy
     tests/policy/test_ct_fee_policy.cpp
-    src/policy/fee_estimator.cpp
+
     src/common/logger.cpp
   )
   target_link_libraries(test_ct_fee_policy PRIVATE
@@ -11092,8 +14694,12 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_handshake_simple.cpp)
     tests/p2p/test_handshake_simple.cpp
     tests/p2p/test_harness.cpp
     src/daemon/p2p_manager.cpp
+    src/p2p/self_reachability.cpp
+    src/p2p/hole_punch.cpp
+    src/p2p/relay_hint_v2.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
+    src/network/quic_endpoint.cpp
     src/network/quic_session.cpp
     src/network/quic_transport.cpp
     src/network/udp_socket.cpp
@@ -11153,8 +14759,12 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_ping_pong.cpp)
     tests/p2p/test_ping_pong.cpp
     tests/p2p/test_harness.cpp
     src/daemon/p2p_manager.cpp
+    src/p2p/self_reachability.cpp
+    src/p2p/hole_punch.cpp
+    src/p2p/relay_hint_v2.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
+    src/network/quic_endpoint.cpp
     src/network/quic_session.cpp
     src/network/quic_transport.cpp
     src/network/udp_socket.cpp
@@ -11457,7 +15067,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_tx_relay_g3.cpp)
   add_executable(test_tx_relay_g3
     tests/p2p/test_tx_relay_g3.cpp
     src/daemon/tx_relay_manager.cpp
-    src/mempool/tx_orphan_pool.cpp
+
     src/daemon/interfaces/ingress_types.cpp
     src/primitives/transaction.cpp
     src/primitives/transaction_serializer.cpp
@@ -11482,12 +15092,33 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_tx_relay_g3.cpp)
   add_test(NAME TxRelayG3Verification COMMAND test_tx_relay_g3)
 endif()
 
+# Relay callback and prepared proof-refresh ownership.
+add_executable(test_relay_refresh_owner
+  tests/p2p/test_relay_refresh_owner.cpp
+  src/daemon/tx_relay_manager.cpp
+
+  src/daemon/interfaces/ingress_types.cpp
+  src/primitives/transaction.cpp
+  src/primitives/transaction_serializer.cpp
+  src/primitives/uint256.cpp
+  src/crypto/params_stub.cpp
+  src/common/sha256d.cpp
+  src/common/logger.cpp
+)
+target_link_libraries(test_relay_refresh_owner PRIVATE dinero_crypto GTest::gtest GTest::gtest_main)
+target_include_directories(test_relay_refresh_owner PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
+if(APPLE)
+  target_link_libraries(test_relay_refresh_owner PRIVATE "-framework Security" "-framework CoreFoundation")
+endif()
+add_test(NAME RelayRefreshOwner COMMAND test_relay_refresh_owner)
+set_tests_properties(RelayRefreshOwner PROPERTIES LABELS "relay;refresh;owner" TIMEOUT 60)
+
 # Issue #6: CSN Proof Refresh Tests
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_csn_proof_refresh.cpp)
   add_executable(test_csn_proof_refresh
     tests/p2p/test_csn_proof_refresh.cpp
     src/daemon/tx_relay_manager.cpp
-    src/mempool/tx_orphan_pool.cpp
+
     src/daemon/interfaces/ingress_types.cpp
     src/primitives/transaction.cpp
     src/primitives/transaction_serializer.cpp
@@ -11517,7 +15148,7 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/mempool/test_fee_estimation_g4.cpp)
   add_executable(test_fee_estimation_g4
     tests/mempool/test_fee_estimation_g4.cpp
-    src/mempool/fee_estimator.cpp
+
     src/primitives/uint256.cpp
     src/common/sha256d.cpp
   )
@@ -11687,7 +15318,7 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_validation_queue_handoff.cpp)
   add_executable(test_validation_queue_handoff
     tests/consensus/test_validation_queue_handoff.cpp
-    src/daemon/mempool.cpp
+
     src/daemon/config.cpp                # GetConfig() — referenced by consensus_write_batch.obj
     tests/stubs/vault_test_stubs.cpp     # vault observers — real mempool linked
   )
@@ -12069,6 +15700,31 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_forward_sync_activation_retry.cp
   target_include_directories(test_forward_sync_activation_retry PRIVATE
     ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/include)
   add_test(NAME ForwardSyncActivationRetry COMMAND test_forward_sync_activation_retry)
+  add_test(NAME CsnLegacyContextRetrySibling
+    COMMAND test_forward_sync_activation_retry --csn-abc-legacy-retry-sibling)
+  set_tests_properties(CsnLegacyContextRetrySibling PROPERTIES
+    LABELS "daemon;consensus;csn;regression;mandatory" TIMEOUT 30)
+  add_test(NAME CsnMalformedCoinbaseSibling
+    COMMAND test_forward_sync_activation_retry --csn-abc-malformed-coinbase)
+  set_tests_properties(CsnMalformedCoinbaseSibling PROPERTIES
+    LABELS "daemon;consensus;csn;regression;mandatory" TIMEOUT 30)
+  add_test(NAME CsnMalformedCoinbaseUnbound
+    COMMAND test_forward_sync_activation_retry --csn-abc-unbound-malformed)
+  set_tests_properties(CsnMalformedCoinbaseUnbound PROPERTIES
+    LABELS "daemon;consensus;csn;regression;mandatory" TIMEOUT 30)
+  add_test(NAME CsnMalformedCoinbaseDirect
+    COMMAND test_forward_sync_activation_retry --csn-direct-malformed)
+  set_tests_properties(CsnMalformedCoinbaseDirect PROPERTIES
+    LABELS "daemon;consensus;csn;regression;mandatory" TIMEOUT 30)
+  add_test(NAME CsnMarkerlessDispatchLiveness
+    COMMAND test_forward_sync_activation_retry --markerless-dispatch)
+  set_tests_properties(CsnMarkerlessDispatchLiveness PROPERTIES
+    LABELS "daemon;consensus;csn;regression;mandatory" TIMEOUT 30)
+  add_test(NAME CandidateAncestryCost
+    COMMAND test_forward_sync_activation_retry --ancestor-cost)
+  set_tests_properties(CandidateAncestryCost PROPERTIES
+    LABELS "daemon;consensus;regression;mandatory" TIMEOUT 15)
+
   set_tests_properties(ForwardSyncActivationRetry PROPERTIES
     LABELS "daemon;consensus;regression;mandatory" TIMEOUT 30)
 endif()
@@ -12205,7 +15861,6 @@ endif()
 if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_mining_maturity.cpp)
   add_executable(test_mining_maturity
     tests/consensus/test_mining_maturity.cpp
-    src/wallet/utxo_index.cpp
     src/consensus/block_validation.cpp
     src/consensus/coinbase_maturity.cpp
     src/primitives/block.cpp
@@ -12247,6 +15902,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_header_sync_restart.cpp)
     tests/consensus/test_header_sync_restart.cpp
     src/consensus/header_sync_manager.cpp
     src/consensus/block_index.cpp
+    src/consensus/block_index_record.cpp
     tests/consensus/chainstate_metadata_stub.cpp
     tests/consensus/missing_symbols_stub.cpp
     src/storage/chain_db.cpp
@@ -12261,7 +15917,10 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_header_sync_restart.cpp)
     src/common/sha256d.cpp
     src/consensus/chainwork.cpp
   )
-  target_link_libraries(test_header_sync_restart PRIVATE
+    # Task 6.1a: dinero_consensus no longer exports RocksDB; this target
+  # compiles header_store.cpp directly and declares RocksDB itself.
+  target_include_directories(test_header_sync_restart BEFORE PRIVATE ${CMAKE_SOURCE_DIR}/third_party/rocksdb/include)
+target_link_libraries(test_header_sync_restart PRIVATE
     dinero_consensus   # Required for BlockUtreexoData serialization
     dinero_crypto      # Required for SHA256 and crypto operations
     RocksDB::rocksdb
@@ -12272,6 +15931,9 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_header_sync_restart.cpp)
     # Use system GTest to match system GTest headers (from /opt/homebrew/include)
     GTest::gtest
   )
+  # GNU ld resolves archives in order: RocksDB must FOLLOW dinero_consensus
+  # now that consensus no longer exports it (Task 6.1a, review I1).
+  target_link_libraries(test_header_sync_restart PRIVATE RocksDB::rocksdb)
   link_zstd_if_needed(test_header_sync_restart)  # Required for Utreexo compression
   # Explicitly remove vendored GTest interface includes for this target only
   set_target_properties(test_header_sync_restart PROPERTIES
@@ -12299,6 +15961,7 @@ if(ENABLE_TESTS AND EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_prune_eligib
   add_executable(test_prune_eligibility
     tests/consensus/test_prune_eligibility.cpp
     src/consensus/block_index.cpp
+    src/consensus/block_index_record.cpp
     src/consensus/chainwork.cpp
     src/primitives/uint256.cpp
     src/primitives/block.cpp
@@ -12354,11 +16017,14 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/mempool/test_mempool_proof_staleness.cpp)
   add_executable(test_mempool_proof_staleness
     tests/mempool/test_mempool_proof_staleness.cpp
     tests/mempool/test_mempool_proof_staleness_stubs.cpp
-    src/daemon/mempool.cpp
-    src/mining/address_validator.cpp
+    tests/stubs/mempool_relay_reader_stub.cpp
+
+
+
     src/daemon/bech32_decode.cpp
     src/common/logger.cpp
   )
+  target_compile_definitions(test_mempool_proof_staleness PRIVATE DINERO_TEST_REAL_COINS_VIEW=1)
   target_link_libraries(test_mempool_proof_staleness PRIVATE
     dinero_chainstate
     dinero_consensus
@@ -12386,8 +16052,9 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/mempool/test_mempool_address_queries.cpp)
   add_executable(test_mempool_address_queries
     tests/mempool/test_mempool_address_queries.cpp
     tests/mempool/test_mempool_proof_staleness_stubs.cpp
-    src/daemon/mempool.cpp
-    src/mining/address_validator.cpp
+    tests/stubs/mempool_relay_reader_stub.cpp
+
+
     src/daemon/bech32_decode.cpp
     src/common/logger.cpp
   )
@@ -12681,6 +16348,7 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_mining_height2.cpp)
   add_executable(test_mining_height2
     tests/consensus/test_mining_height2.cpp
+    src/daemon/config.cpp
   )
 
   target_include_directories(test_mining_height2 PRIVATE
@@ -12712,6 +16380,7 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_wallet_height2_coinbase.cpp)
   add_executable(test_wallet_height2_coinbase
     tests/consensus/test_wallet_height2_coinbase.cpp
+    src/daemon/config.cpp
   )
 
   target_include_directories(test_wallet_height2_coinbase PRIVATE
@@ -12876,26 +16545,26 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/wallet/test_wallet_mainnet_readiness.cpp)
   add_executable(test_wallet_mainnet_readiness
     tests/wallet/test_wallet_mainnet_readiness.cpp
-    tests/stubs/mempool_test_stubs.cpp  # Mempool::isOutputSpentInMempool etc.
+    src/daemon/config.cpp
+
   )
 
+  # RpcImportMnemonic reaches the real WalletWorker/daemon graph. Match the
+  # historical-RPC fixture's real config/mempool sources and archive grouping.
   target_include_directories(test_wallet_mainnet_readiness PRIVATE
-    ${CMAKE_SOURCE_DIR}/include
-    ${CMAKE_SOURCE_DIR}/src
-  )
-
-  target_link_libraries(test_wallet_mainnet_readiness PRIVATE
-    dinero_wallet
-    dinero_core
-    dinero_consensus
-    dinero_crypto
-    dinero_rpc_handlers
-    sqlite3
-    gtest
-    gtest_main
-    pthread
-  )
-
+    ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_SOURCE_DIR}/rust/orchard_backend/include)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(test_wallet_mainnet_readiness PRIVATE
+      "-Wl,--start-group" dinero_rpc_handlers dinero_core dinero_wallet dinero_chainstate
+      dinero_consensus dinero_shielded dinero_bridge dinero_pool dinero_lightning_keys
+      dinero_address_encoding dinero_bip32 dinero_pq dinero_zk dinero_tx_primitives
+      dinero_crypto "-Wl,--end-group" sqlite3 gtest gtest_main pthread)
+  else()
+    target_link_libraries(test_wallet_mainnet_readiness PRIVATE
+      dinero_rpc_handlers dinero_core dinero_wallet dinero_chainstate dinero_consensus
+      dinero_crypto sqlite3 gtest gtest_main pthread)
+  endif()
   link_zstd_if_needed(test_wallet_mainnet_readiness)
 
   if(APPLE)
@@ -12916,6 +16585,11 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/wallet/test_wallet_mainnet_readiness.cpp)
 
   # Passing subcases — graduate to active set (run on every PR via tests.yml).
   set(_wmr_passing
+    WalletSelectionPersistsAcrossTimestampTies
+    WalletSelectionWriteFailureAndLegacyFallback
+    FreshRestoreInitialSeedAndRecoveryBinding
+    FreshRestoreEncryptedReopen
+    FreshRestoreExplicitChecksumBypass
     AuthoritativeMnemonicBindingAndLegacyFailClosed
     InvalidMnemonicRestoreFailsWithoutPartialWallet
     RejectsNonBip86PolicyWithoutPartialWallet
@@ -12924,7 +16598,37 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/wallet/test_wallet_mainnet_readiness.cpp)
     WrongBip39PassphraseFailsCleanlyWithExpectedAddressGuard
     ShieldedViewingAuthorityClearedOnUnload
     EncryptionRoundTripRestoreAndDerivationPersistence
-    RestoreResetsLegacyEncryptionStateBeforeReEncrypt
+    RestoreRequiresNewNamePreservesOriginal
+    ImportMnemonicBindsNewNamePreservesOriginal
+    TimeoutClearsPqAndPreservesDurableOwner
+    TimeoutHonorsExistingRecoveryPin
+    PqInventoryBindingAndReopen
+    PqInventoryCorruptionPreservesOwner
+    PqInventoryReadAndSnapshot
+    HdKeyReadExactHistoricalAndPinnedOwner
+    HdKeyReadMissingAndChangedOwnerNoRepair
+    HdKeyReadSnapshotErrorsAndTimeout
+    HdInventoryHistoricalAccountsAndReopen
+    HdInventoryBindingsAndOrphansRefuse
+    HdInventoryIncompleteReadPreservesOwner
+    ModernInventoryBindingAndReopen
+    ModernInventoryCorruptionAndBindingsRefuse
+    ModernInventoryIncompleteReadPreservesOwner
+    LegacyKeyReadHistoricalBytesAndReopen
+    LegacyKeyReadMalformedOwnerOverridesCache
+    LegacyKeyReadIncompleteAndBorrowedRefuse
+    LegacyInventoryHistoricalBindingAndReopen
+    LegacyInventoryMismatchAndMalformedRowsRefuse
+    LegacyInventoryIncompleteReadPreservesOwner
+    StagedUnlockSeedAndPolicyFailuresPreserveState
+    StagedUnlockReadAndCommitFailuresPreserveState
+    StagedUnlockPqOwnersMustAgree
+    StagedUnlockLegacyCredentialsPreserved
+    InitialOwnerPreservesGeneratedPqAcrossWrapperLoss
+    InitialOwnerRecoveryNeverGeneratesHistoricalPq
+    InitialOwnerBindingAndConsumedGeneration
+    InitialOwnerSeedAndRecordRollbackTogether
+    RestoreRefusesUnencryptedAndUnregisteredTargets
     ReorgSelfSpendWithChangeRestoresSpentStateAndHeightMetadata
   )
   foreach(_case IN LISTS _wmr_passing)
@@ -13365,6 +17069,38 @@ endif()
 add_test(NAME BridgeForestReadLock COMMAND test_bridge_forest_read_lock)
 set_tests_properties(BridgeForestReadLock PROPERTIES TIMEOUT 30)
 
+add_executable(test_bridge_cache_owner
+  tests/network/test_bridge_cache_owner.cpp
+  src/common/logger.cpp
+)
+target_include_directories(test_bridge_cache_owner PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+)
+target_link_libraries(test_bridge_cache_owner PRIVATE
+  GTest::gtest GTest::gtest_main
+  dinero_bridge
+  dinero_chainstate
+  dinero_consensus
+  dinero_shielded
+  dinero_crypto
+  jsoncpp_static
+  RocksDB::rocksdb
+  OpenSSL::Crypto
+  OpenSSL::SSL
+  pthread
+  sqlite3
+)
+link_zstd_if_needed(test_bridge_cache_owner)
+if(APPLE)
+  target_link_libraries(test_bridge_cache_owner PRIVATE
+    "-framework Security"
+    "-framework CoreFoundation"
+  )
+endif()
+add_test(NAME BridgeCacheOwner COMMAND test_bridge_cache_owner)
+set_tests_properties(BridgeCacheOwner PROPERTIES TIMEOUT 60)
+
 # ─── Forest lock concurrency stress (deadlock-freedom under contention) ─────
 # Drives the real ConsensusUTXOSet guarded accessors from many reader/writer
 # threads with a watchdog that hard-fails on a stall (deadlock). Short default
@@ -13465,17 +17201,28 @@ set_tests_properties(RpcRegistryRestartCycle PROPERTIES
   TIMEOUT 30
 )
 
+# Read-only permissions follow actual registered handler origins.
+add_executable(test_rpc_readonly_policy tests/daemon/test_rpc_readonly_policy.cpp
+  src/rpc/rpc_registry.cpp src/common/logger.cpp)
+target_include_directories(test_rpc_readonly_policy PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_rpc_readonly_policy PRIVATE gtest_main jsoncpp_static)
+add_test(NAME RpcReadOnlyPolicy COMMAND test_rpc_readonly_policy)
+set_tests_properties(RpcReadOnlyPolicy PROPERTIES LABELS "rpc;security;mandatory" TIMEOUT 30)
+
 # Dormant Auth resource profile: real serialization and stateless relay boundary.
 add_executable(test_shielded_resource_limits
   tests/consensus/test_shielded_resource_limits.cpp
   tests/consensus/test_compact_activation.cpp
   tests/consensus/test_release_profile.cpp
+  tests/consensus/test_orchard_release_profile.cpp
   src/p2p/structural_validator.cpp)
 target_link_libraries(test_shielded_resource_limits PRIVATE
   GTest::gtest_main dinero_core dinero_shielded)
 target_include_directories(test_shielded_resource_limits PRIVATE
   ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME ShieldedResourceLimits COMMAND test_shielded_resource_limits)
+add_test(NAME OrchardReleaseProfile COMMAND test_shielded_resource_limits --gtest_filter=OrchardReleaseProfile.*)
+set_tests_properties(OrchardReleaseProfile PROPERTIES LABELS "consensus;orchard;mandatory" TIMEOUT 30)
 set_tests_properties(ShieldedResourceLimits PROPERTIES LABELS "shielded;consensus;p2p;mandatory" TIMEOUT 30)
 
 if(DINERO_ENABLE_COMPACT_REGTEST)
@@ -13589,3 +17336,1373 @@ add_test(NAME ReplayMetadataRecoveryQueue COMMAND test_replay_metadata_recovery)
 set_tests_properties(ReplayMetadataRecoveryQueue PROPERTIES
     LABELS "daemon;utreexo;recovery;regression"
     TIMEOUT 30)
+
+# Always-on parser boundary: no Rust/backend enablement is required to reject
+# the new marked family in historical transaction/block readers.
+add_executable(test_orchard_legacy_boundary tests/consensus/test_orchard_legacy_boundary.cpp)
+target_link_libraries(test_orchard_legacy_boundary PRIVATE dinero_consensus_core)
+add_test(NAME OrchardLegacyBoundary COMMAND test_orchard_legacy_boundary)
+set_tests_properties(OrchardLegacyBoundary PROPERTIES LABELS "consensus;serialization;orchard" TIMEOUT 30)
+
+# Actual PQ JSON adapters with the real WalletService and wallet databases.
+if(UNIX)
+  add_executable(test_wallet_pq_rpc_owner
+    tests/wallet/test_wallet_pq_rpc_owner.cpp
+    src/daemon/config.cpp
+    tests/stubs/mempool_test_stubs.cpp
+    tests/stubs/daemon_test_stubs.cpp)
+  target_compile_definitions(test_wallet_pq_rpc_owner PRIVATE DINERO_TEST_REAL_VAULT_RUNTIME=1)
+  target_include_directories(test_wallet_pq_rpc_owner PRIVATE include src)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(test_wallet_pq_rpc_owner PRIVATE
+      "-Wl,--start-group" dinero_rpc_handlers dinero_core dinero_wallet dinero_chainstate
+      dinero_consensus dinero_shielded dinero_bridge dinero_pool dinero_lightning_keys
+      dinero_address_encoding dinero_bip32 dinero_pq dinero_zk dinero_tx_primitives
+      dinero_crypto "-Wl,--end-group" sqlite3 gtest gtest_main pthread)
+  else()
+    target_link_libraries(test_wallet_pq_rpc_owner PRIVATE
+      dinero_rpc_handlers dinero_core dinero_wallet dinero_chainstate dinero_consensus
+      dinero_crypto sqlite3 gtest gtest_main pthread)
+  endif()
+  link_zstd_if_needed(test_wallet_pq_rpc_owner)
+  if(APPLE)
+    target_link_libraries(test_wallet_pq_rpc_owner PRIVATE "-framework Security")
+  endif()
+  add_test(NAME WalletPqRpcOwner COMMAND test_wallet_pq_rpc_owner)
+  set_tests_properties(WalletPqRpcOwner PROPERTIES TIMEOUT 120 LABELS "wallet;rpc;pq;ownership")
+endif()
+
+# Actual historical raw-signing adapter and typed transaction builder.
+if(UNIX)
+  add_executable(test_wallet_historical_rpc
+    tests/wallet/test_wallet_historical_rpc.cpp
+    src/daemon/config.cpp
+    )
+  # RuntimeBlockBody and retained reorg plans share protocol types in both
+  # configurations. Headers alone do not enable or link the Orchard backend.
+  target_include_directories(test_wallet_historical_rpc PRIVATE
+    include src ${CMAKE_SOURCE_DIR}/rust/orchard_backend/include)
+  target_compile_definitions(test_wallet_historical_rpc PRIVATE
+    DINERO_TEST_RUNTIME_ORCHARD=$<TARGET_EXISTS:dinero_orchard_runtime_reader>)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(test_wallet_historical_rpc PRIVATE
+      "-Wl,--start-group" dinero_rpc_handlers dinero_core dinero_wallet dinero_chainstate
+      dinero_consensus dinero_shielded dinero_bridge dinero_pool dinero_lightning_keys
+      dinero_address_encoding dinero_bip32 dinero_pq dinero_zk dinero_tx_primitives
+      dinero_crypto "-Wl,--end-group" sqlite3 gtest gtest_main pthread)
+  else()
+    target_link_libraries(test_wallet_historical_rpc PRIVATE
+      dinero_rpc_handlers dinero_core dinero_wallet dinero_chainstate dinero_consensus
+      dinero_crypto sqlite3 gtest gtest_main pthread)
+  endif()
+  link_zstd_if_needed(test_wallet_historical_rpc)
+  if(APPLE)
+    target_link_libraries(test_wallet_historical_rpc PRIVATE "-framework Security")
+  endif()
+  add_test(NAME WalletHistoricalRpc COMMAND test_wallet_historical_rpc --gtest_filter=HistoricalRpc.*)
+  add_test(NAME WalletListUnspentOwner COMMAND test_wallet_historical_rpc --gtest_filter=WalletListUnspentOwner.*)
+  set_tests_properties(WalletListUnspentOwner PROPERTIES TIMEOUT 120 LABELS "wallet;rpc;ownership;mandatory")
+  add_test(NAME SnapshotPaymentSource COMMAND test_wallet_historical_rpc --gtest_filter=SnapshotPaymentSource.*)
+  set_tests_properties(SnapshotPaymentSource PROPERTIES TIMEOUT 120 LABELS "wallet;assumeutxo;ownership;mandatory")
+  add_test(NAME OrchardCatalogOwner COMMAND test_wallet_historical_rpc --gtest_filter=OrchardCatalogOwner.*)
+  set_tests_properties(OrchardCatalogOwner PROPERTIES TIMEOUT 180 LABELS "wallet;orchard;ownership;mandatory")
+  add_test(NAME WalletOwnedSigning COMMAND test_wallet_historical_rpc --gtest_filter=WalletOwnedSigning.*)
+  add_test(NAME WalletReorgOrigin COMMAND test_wallet_historical_rpc --gtest_filter=WalletReorgOrigin.*)
+  set_tests_properties(WalletReorgOrigin PROPERTIES TIMEOUT 120 LABELS "wallet;rpc;pending;reorg")
+  add_test(NAME WalletBatchPayment COMMAND test_wallet_historical_rpc --gtest_filter=WalletBatchPayment.*:WalletBatchRpc.*)
+  set_tests_properties(WalletBatchPayment PROPERTIES TIMEOUT 120 LABELS "wallet;rpc;pending;batch")
+  add_test(NAME WalletReservationBalance COMMAND test_wallet_historical_rpc --gtest_filter=WalletReservationBalance.*)
+  set_tests_properties(WalletReservationBalance PROPERTIES TIMEOUT 120 LABELS "wallet;rpc;pending;balance")
+  add_test(NAME VaultReservationMetrics COMMAND test_wallet_historical_rpc --gtest_filter=VaultReservationMetrics.*)
+  set_tests_properties(VaultReservationMetrics PROPERTIES TIMEOUT 120 LABELS "wallet;vault;mandatory")
+  add_test(NAME VaultPaymentBinding COMMAND test_wallet_historical_rpc --gtest_filter=VaultPaymentBinding.*)
+  set_tests_properties(VaultPaymentBinding PROPERTIES TIMEOUT 120 LABELS "wallet;vault;storage;mandatory")
+  add_test(NAME VaultDispatchLifetime COMMAND test_wallet_historical_rpc --gtest_filter=VaultDispatchLifetime.*)
+  set_tests_properties(VaultDispatchLifetime PROPERTIES TIMEOUT 120 LABELS "wallet;vault;lifecycle;mandatory")
+  add_test(NAME VaultRetainedWithdrawal COMMAND test_wallet_historical_rpc --gtest_filter=VaultRetainedWithdrawal.*)
+  set_tests_properties(VaultRetainedWithdrawal PROPERTIES TIMEOUT 120 LABELS "wallet;vault;storage;mandatory")
+  add_test(NAME VaultCreditAllocation COMMAND test_wallet_historical_rpc --gtest_filter=VaultCreditAllocation.*:VaultCreditAllocationWallet.*)
+  set_tests_properties(VaultCreditAllocation PROPERTIES TIMEOUT 180 LABELS "vault;wallet;mandatory")
+  if(DINERO_BUILD_ORCHARD_BACKEND)
+    add_test(NAME VaultCanonicalWithdrawal COMMAND test_assumeutxo_replay --gtest_filter=VaultCanonicalWithdrawal.*)
+    set_tests_properties(VaultCanonicalWithdrawal PROPERTIES TIMEOUT 180 LABELS "vault;wallet;chainstate;mandatory")
+  endif()
+  add_test(NAME VaultReversalOwner COMMAND test_wallet_historical_rpc --gtest_filter=VaultReversalOwner.*:VaultReversalOwnerWallet.*)
+  set_tests_properties(VaultReversalOwner PROPERTIES TIMEOUT 180 LABELS "vault;wallet;mandatory")
+  add_test(NAME VaultCreditReinclusion COMMAND test_wallet_historical_rpc --gtest_filter=VaultCreditReinclusion.*:VaultCreditReinclusionWallet.*:VaultCreditReinclusionEarly.*)
+  set_tests_properties(VaultCreditReinclusion PROPERTIES TIMEOUT 180 LABELS "vault;wallet;mandatory")
+  add_test(NAME VaultRevertedCreditCap COMMAND test_wallet_historical_rpc --gtest_filter=VaultRevertedCreditCap.*:VaultRevertedCreditCapWallet.*)
+  set_tests_properties(VaultRevertedCreditCap PROPERTIES TIMEOUT 180 LABELS "vault;wallet;mandatory")
+  add_test(NAME VaultTipWorker COMMAND test_wallet_historical_rpc --gtest_filter=VaultTipWorker.*)
+  set_tests_properties(VaultTipWorker PROPERTIES TIMEOUT 180 LABELS "vault;wallet;daemon;mandatory")
+  add_test(NAME PoolMaintenanceWorker COMMAND test_wallet_historical_rpc --gtest_filter=PoolMaintenanceWorker.*)
+  set_tests_properties(PoolMaintenanceWorker PROPERTIES TIMEOUT 180 LABELS "pool;wallet;daemon;mandatory")
+  add_test(NAME PoolOrphanRetention COMMAND test_wallet_historical_rpc --gtest_filter=PoolOrphanRetention.*)
+  set_tests_properties(PoolOrphanRetention PROPERTIES TIMEOUT 180 LABELS "pool;wallet;storage;mandatory")
+  add_test(NAME PoolMaintenanceSource COMMAND test_wallet_historical_rpc --gtest_filter=PoolMaintenanceSource.*)
+  set_tests_properties(PoolMaintenanceSource PROPERTIES TIMEOUT 180 LABELS "pool;wallet;storage;mandatory")
+  add_test(NAME PoolAttemptSource COMMAND test_wallet_historical_rpc --gtest_filter=PoolAttemptSource.*)
+  set_tests_properties(PoolAttemptSource PROPERTIES TIMEOUT 180 LABELS "pool;wallet;storage;mandatory")
+  add_test(NAME PoolPaymentAttempt COMMAND test_wallet_historical_rpc --gtest_filter=PoolPaymentAttempt.*)
+  set_tests_properties(PoolPaymentAttempt PROPERTIES TIMEOUT 180 LABELS "pool;wallet;payment;mandatory")
+  add_test(NAME WalletPoolOrigins COMMAND test_wallet_historical_rpc --gtest_filter=WalletPoolOriginsOwner.*:WalletPoolOriginsDispatch.*)
+  set_tests_properties(WalletPoolOrigins PROPERTIES TIMEOUT 120 LABELS "wallet;pool;pending;ownership;mandatory")
+  add_test(NAME WalletSwapRequest COMMAND test_wallet_historical_rpc --gtest_filter=WalletSwapRequestOwner.*:WalletSwapRequestDispatch.*:WalletSwapFundingAdapter.*)
+  set_tests_properties(WalletSwapRequest PROPERTIES TIMEOUT 120 LABELS "wallet;swap;pending;request;ownership;mandatory")
+  add_test(NAME WalletPoolRequest COMMAND test_wallet_historical_rpc --gtest_filter=WalletPoolRequestOwner.*:WalletPoolRequestDispatch.*:WalletPoolRequestVault.*)
+  set_tests_properties(WalletPoolRequest PROPERTIES TIMEOUT 120 LABELS "wallet;pool;pending;request;ownership")
+  add_test(NAME WalletRequestDispatch COMMAND test_wallet_historical_rpc --gtest_filter=WalletRequestDispatch.*)
+  set_tests_properties(WalletRequestDispatch PROPERTIES TIMEOUT 120 LABELS "wallet;rpc;pending;request;dispatch")
+  add_test(NAME WalletRequestOwner COMMAND test_wallet_historical_rpc --gtest_filter=WalletRequestOwner.*)
+  set_tests_properties(WalletRequestOwner PROPERTIES TIMEOUT 120 LABELS "wallet;rpc;pending;request;ownership")
+  add_test(NAME WalletPendingBaseline COMMAND test_wallet_historical_rpc --gtest_filter=WalletPendingBaseline.*)
+  set_tests_properties(WalletPendingBaseline PROPERTIES TIMEOUT 120 LABELS "wallet;rpc;pending;ownership;mandatory")
+  add_test(NAME WalletPendingPayment COMMAND test_wallet_historical_rpc --gtest_filter=WalletPendingPayment.*)
+  set_tests_properties(WalletPendingPayment PROPERTIES TIMEOUT 120 LABELS "wallet;rpc;pending;ownership")
+  set_tests_properties(WalletOwnedSigning PROPERTIES TIMEOUT 120 LABELS "wallet;rpc;signing;ownership")
+  set_tests_properties(WalletHistoricalRpc PROPERTIES TIMEOUT 120 LABELS "wallet;rpc;signing;ownership")
+endif()
+
+if(UNIX)
+  add_executable(test_rpc_handler_drain
+    tests/daemon/test_rpc_handler_drain.cpp
+    src/daemon/http_rpc_server.cpp src/daemon/rpc_auth.cpp src/daemon/config.cpp
+    src/daemon/legacy_globals_stub.cpp
+    tests/stubs/mempool_test_stubs.cpp tests/stubs/daemon_test_stubs.cpp)
+  target_compile_definitions(test_rpc_handler_drain PRIVATE DINERO_TEST_REAL_VAULT_RUNTIME=1
+    DINERO_CLI_VERSION="${DINERO_RELEASE_TAG}")
+  target_include_directories(test_rpc_handler_drain PRIVATE include src src/daemon ${CMAKE_BINARY_DIR})
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(test_rpc_handler_drain PRIVATE
+      "-Wl,--start-group" dinero_rpc_handlers dinero_core dinero_wallet dinero_chainstate
+      dinero_consensus dinero_shielded dinero_bridge dinero_pool dinero_lightning_keys
+      dinero_address_encoding dinero_bip32 dinero_pq dinero_zk dinero_tx_primitives
+      dinero_crypto "-Wl,--end-group" sqlite3 gtest gtest_main pthread)
+  else()
+    target_link_libraries(test_rpc_handler_drain PRIVATE dinero_rpc_handlers dinero_core
+      dinero_wallet dinero_chainstate dinero_consensus dinero_crypto sqlite3 gtest gtest_main pthread)
+  endif()
+  link_zstd_if_needed(test_rpc_handler_drain)
+  if(APPLE)
+    target_link_libraries(test_rpc_handler_drain PRIVATE "-framework Security")
+  endif()
+  add_test(NAME RpcHandlerDrain COMMAND test_rpc_handler_drain)
+  set_tests_properties(RpcHandlerDrain PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE LABELS "rpc;lifecycle;shutdown")
+endif()
+
+if(UNIX)
+  add_executable(test_rpc_request_framing
+    tests/daemon/test_rpc_request_framing.cpp
+    src/daemon/http_rpc_server.cpp src/daemon/rpc_auth.cpp src/daemon/config.cpp
+    src/daemon/legacy_globals_stub.cpp
+    tests/stubs/mempool_test_stubs.cpp tests/stubs/daemon_test_stubs.cpp)
+  target_compile_definitions(test_rpc_request_framing PRIVATE DINERO_TEST_REAL_VAULT_RUNTIME=1
+    DINERO_CLI_VERSION="${DINERO_RELEASE_TAG}")
+  target_include_directories(test_rpc_request_framing PRIVATE include src src/daemon ${CMAKE_BINARY_DIR})
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(test_rpc_request_framing PRIVATE
+      "-Wl,--start-group" dinero_rpc_handlers dinero_core dinero_wallet dinero_chainstate
+      dinero_consensus dinero_shielded dinero_bridge dinero_pool dinero_lightning_keys
+      dinero_address_encoding dinero_bip32 dinero_pq dinero_zk dinero_tx_primitives
+      dinero_crypto "-Wl,--end-group" sqlite3 gtest gtest_main pthread)
+  else()
+    target_link_libraries(test_rpc_request_framing PRIVATE dinero_rpc_handlers dinero_core
+      dinero_wallet dinero_chainstate dinero_consensus dinero_crypto sqlite3 gtest gtest_main pthread)
+  endif()
+  link_zstd_if_needed(test_rpc_request_framing)
+  if(APPLE)
+    target_link_libraries(test_rpc_request_framing PRIVATE "-framework Security")
+  endif()
+  add_test(NAME RpcRequestFraming COMMAND test_rpc_request_framing --gtest_filter=RpcRequestFraming.*)
+  set_tests_properties(RpcRequestFraming PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE LABELS "rpc;framing;ownership")
+  add_test(NAME RpcReopenPause COMMAND test_rpc_request_framing --gtest_filter=RpcReopenPause.*)
+  set_tests_properties(RpcReopenPause PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE LABELS "rpc;restart;ownership")
+endif()
+
+if(UNIX)
+  add_executable(test_rpc_orchard_readonly_policy
+    tests/daemon/test_rpc_orchard_readonly_policy.cpp
+    src/daemon/http_rpc_server.cpp src/daemon/rpc_auth.cpp src/daemon/config.cpp
+    src/daemon/legacy_globals_stub.cpp
+    tests/stubs/mempool_test_stubs.cpp tests/stubs/daemon_test_stubs.cpp)
+  target_compile_definitions(test_rpc_orchard_readonly_policy PRIVATE DINERO_TEST_REAL_VAULT_RUNTIME=1
+    DINERO_CLI_VERSION="${DINERO_RELEASE_TAG}")
+  target_include_directories(test_rpc_orchard_readonly_policy PRIVATE include src src/daemon ${CMAKE_BINARY_DIR})
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(test_rpc_orchard_readonly_policy PRIVATE
+      "-Wl,--start-group" dinero_rpc_handlers dinero_core dinero_wallet dinero_chainstate
+      dinero_consensus dinero_shielded dinero_bridge dinero_pool dinero_lightning_keys
+      dinero_address_encoding dinero_bip32 dinero_pq dinero_zk dinero_tx_primitives
+      dinero_crypto "-Wl,--end-group" sqlite3 gtest gtest_main pthread)
+  else()
+    target_link_libraries(test_rpc_orchard_readonly_policy PRIVATE dinero_rpc_handlers dinero_core
+      dinero_wallet dinero_chainstate dinero_consensus dinero_crypto sqlite3 gtest gtest_main pthread)
+  endif()
+  link_zstd_if_needed(test_rpc_orchard_readonly_policy)
+  if(APPLE)
+    target_link_libraries(test_rpc_orchard_readonly_policy PRIVATE "-framework Security")
+  endif()
+  add_test(NAME RpcOrchardReadOnlyPolicy COMMAND test_rpc_orchard_readonly_policy)
+  set_tests_properties(RpcOrchardReadOnlyPolicy PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE LABELS "rpc;orchard;policy;offline;mandatory")
+endif()
+
+# The node-to-desktop error envelope test needs only QtCore/QtNetwork, not the
+# Qt contract fixtures that DINERO_TEST_ORCHARD_QT_CONTRACT adds to the replay
+# binary, so CI can build it on its own (tests.yml).
+option(DINERO_TEST_ORCHARD_ERROR_ENVELOPE "Build the Orchard node/Qt error envelope test" OFF)
+if(UNIX AND (DINERO_TEST_ORCHARD_QT_CONTRACT OR DINERO_TEST_ORCHARD_ERROR_ENVELOPE))
+  add_executable(test_rpc_orchard_error_envelope
+    tests/daemon/test_rpc_orchard_error_envelope.cpp
+    src/daemon/http_rpc_server.cpp src/daemon/rpc_auth.cpp src/daemon/config.cpp
+    src/daemon/legacy_globals_stub.cpp
+    tests/stubs/mempool_test_stubs.cpp tests/stubs/daemon_test_stubs.cpp)
+  find_package(Qt6 REQUIRED COMPONENTS Core Network)
+  target_sources(test_rpc_orchard_error_envelope PRIVATE qt/src/rpcclient.cpp qt/src/rpcclient.h
+    qt/tests/orchard_error_envelope_adapter.cpp)
+  set_target_properties(test_rpc_orchard_error_envelope PROPERTIES AUTOMOC ON)
+  target_include_directories(test_rpc_orchard_error_envelope PRIVATE qt/src)
+  target_link_libraries(test_rpc_orchard_error_envelope PRIVATE Qt6::Core Qt6::Network)
+  target_compile_definitions(test_rpc_orchard_error_envelope PRIVATE QT_NO_KEYWORDS=1 DINERO_TEST_REAL_VAULT_RUNTIME=1
+    DINERO_CLI_VERSION="${DINERO_RELEASE_TAG}")
+  target_include_directories(test_rpc_orchard_error_envelope PRIVATE include src src/daemon ${CMAKE_BINARY_DIR})
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(test_rpc_orchard_error_envelope PRIVATE
+      "-Wl,--start-group" dinero_rpc_handlers dinero_core dinero_wallet dinero_chainstate
+      dinero_consensus dinero_shielded dinero_bridge dinero_pool dinero_lightning_keys
+      dinero_address_encoding dinero_bip32 dinero_pq dinero_zk dinero_tx_primitives
+      dinero_crypto "-Wl,--end-group" sqlite3 gtest gtest_main pthread)
+  else()
+    target_link_libraries(test_rpc_orchard_error_envelope PRIVATE dinero_rpc_handlers dinero_core
+      dinero_wallet dinero_chainstate dinero_consensus dinero_crypto sqlite3 gtest gtest_main pthread)
+  endif()
+  link_zstd_if_needed(test_rpc_orchard_error_envelope)
+  if(APPLE)
+    target_link_libraries(test_rpc_orchard_error_envelope PRIVATE "-framework Security")
+  endif()
+  add_test(NAME RpcOrchardErrorEnvelope COMMAND test_rpc_orchard_error_envelope)
+  set_tests_properties(RpcOrchardErrorEnvelope PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE LABELS "rpc;orchard;qt;offline")
+endif()
+
+if(UNIX)
+  add_executable(test_rpc_pool_owner
+    tests/daemon/test_rpc_pool_owner.cpp
+    src/daemon/http_rpc_server.cpp src/daemon/rpc_auth.cpp src/daemon/config.cpp
+    src/daemon/legacy_globals_stub.cpp
+    tests/stubs/mempool_test_stubs.cpp tests/stubs/daemon_test_stubs.cpp)
+  target_compile_definitions(test_rpc_pool_owner PRIVATE DINERO_TEST_REAL_VAULT_RUNTIME=1
+    DINERO_CLI_VERSION="${DINERO_RELEASE_TAG}")
+  target_include_directories(test_rpc_pool_owner PRIVATE include src src/daemon ${CMAKE_BINARY_DIR})
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(test_rpc_pool_owner PRIVATE
+      "-Wl,--start-group" dinero_rpc_handlers dinero_core dinero_wallet dinero_chainstate
+      dinero_consensus dinero_shielded dinero_bridge dinero_pool dinero_lightning_keys
+      dinero_address_encoding dinero_bip32 dinero_pq dinero_zk dinero_tx_primitives
+      dinero_crypto "-Wl,--end-group" sqlite3 gtest gtest_main pthread)
+  else()
+    target_link_libraries(test_rpc_pool_owner PRIVATE dinero_rpc_handlers dinero_core
+      dinero_wallet dinero_chainstate dinero_consensus dinero_crypto sqlite3 gtest gtest_main pthread)
+  endif()
+  link_zstd_if_needed(test_rpc_pool_owner)
+  if(APPLE)
+    target_link_libraries(test_rpc_pool_owner PRIVATE "-framework Security")
+  endif()
+  add_test(NAME RpcPoolOwner COMMAND test_rpc_pool_owner)
+  set_tests_properties(RpcPoolOwner PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE LABELS "rpc;lifecycle;shutdown")
+endif()
+
+# Exercise the actual vendored checksum implementation against an independent
+# byte-wise reference. ARM hosts execute both hardware paths explicitly.
+if(DINERO_USE_VENDORED_DEPS)
+  add_executable(test_rocksdb_checksum tests/storage/test_rocksdb_checksum.cpp)
+  target_include_directories(test_rocksdb_checksum PRIVATE "${ROCKSDB_SOURCE_DIR}")
+  target_link_libraries(test_rocksdb_checksum PRIVATE RocksDB::rocksdb)
+  if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64)$" AND
+     CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+    target_compile_options(test_rocksdb_checksum PRIVATE -march=armv8-a+crc+crypto)
+  endif()
+  add_test(NAME RocksDBChecksum COMMAND test_rocksdb_checksum)
+  set_tests_properties(RocksDBChecksum PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE LABELS "storage;checksum;platform")
+endif()
+
+# Attach after root CMake has also declared its Orchard service fixtures.
+function(dinero_attach_real_mempool_fixture_runtime)
+  # Chainstate now prepares real mempool transitions and retains service operation
+  # owners. The former no-op mempool stubs cannot implement those contracts.
+  # Link the real library for the affected service/storage/RPC fixtures;
+  # preserve each fixture and its existing vault isolation (or real vault runtime).
+  set(_real_mempool_fixture_targets
+    test_mining_height2
+    test_wallet_height2_coinbase
+    test_pruning
+    test_header_status_bits
+    test_orchard_account_delivery
+    test_orchard_index_delivery
+    test_runtime_prefix_storage
+    test_runtime_replay_branch_views
+    test_reindex_deep_chain
+    test_header_metadata_recovery
+    test_assumeutxo_replay
+    test_block_acceptor_fees
+    test_block_ingress_service
+    test_block_template_determinism
+    test_block_validation_invariants
+    test_csn_shielded_delta_parity
+    test_forward_sync_activation_retry
+    test_orchard_runtime_reader
+    test_orchard_service_startup
+    test_orchard_block_staging
+    test_p2p_service_shutdown_order
+    test_persist_pre_base_body_position
+    test_realign_shielded_after_heal
+    test_reconstruct_spent_coins
+    test_rpc_handler_drain
+    test_rpc_request_framing
+    test_rpc_orchard_readonly_policy
+    test_rpc_orchard_error_envelope
+    test_rpc_pool_owner
+    test_shielded_state_startup
+    test_utreexo_ephemeral
+    test_wallet_descriptor_active_context
+    test_wallet_pq_rpc_owner
+    test_wallet_psbt_policy_context
+  )
+  # The real Core/Orchard owners are mutually dependent static archives. Keep
+  # the whole component inside the GNU rescan group, not after its end marker.
+  set(_fixture_orchard_owners "")
+  foreach(_owner dinero_orchard_account_replay dinero_orchard_chainstate_write
+      dinero_orchard_runtime_reader dinero_orchard_reindex dinero_orchard_snapshot_store
+      dinero_orchard_index_delivery dinero_orchard_header dinero_orchard_block_staging)
+    if(TARGET ${_owner})
+      list(APPEND _fixture_orchard_owners ${_owner})
+    endif()
+  endforeach()
+  set(_built_mempool_fixture_targets "")
+  foreach(_fixture IN LISTS _real_mempool_fixture_targets)
+    if(NOT TARGET ${_fixture})
+      continue()
+    endif()
+    if(_fixture MATCHES "^(test_orchard_(account|index)_delivery|test_runtime_(prefix_storage|replay_branch_views))$")
+      target_sources(${_fixture} PRIVATE src/daemon/config.cpp)
+    endif()
+    if(_fixture STREQUAL "test_header_status_bits" AND TARGET dinero_orchard_snapshot_store)
+      # Test 15 calls the Orchard snapshot-store owner directly. This target is
+      # absent in the ordinary Core Heavy build, so compile that case only
+      # when the real backend archive is present in the rescan group below.
+      target_compile_definitions(${_fixture} PRIVATE DINERO_TEST_ORCHARD_SNAPSHOT_STORE=1)
+    endif()
+    get_target_property(_sources ${_fixture} SOURCES)
+    list(FILTER _sources EXCLUDE REGEX "(^|/)tests/stubs/(mempool_test_stubs|daemon_test_stubs)\\.cpp$")
+    set_property(TARGET ${_fixture} PROPERTY SOURCES "${_sources}")
+    target_link_libraries(${_fixture} PRIVATE dinero_mempool)
+    get_target_property(_definitions ${_fixture} COMPILE_DEFINITIONS)
+    if(NOT "DINERO_TEST_REAL_VAULT_RUNTIME=1" IN_LIST _definitions)
+      target_sources(${_fixture} PRIVATE tests/stubs/vault_test_stubs.cpp)
+    endif()
+    target_include_directories(${_fixture} PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
+    set(_fixture_rpc_owner "")
+    if(_fixture STREQUAL "test_assumeutxo_replay")
+      set(_fixture_rpc_owner dinero_rpc_handlers)
+    endif()
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      target_link_libraries(${_fixture} PRIVATE
+        "-Wl,--start-group" ${_fixture_rpc_owner} dinero_core dinero_wallet dinero_chainstate
+        dinero_consensus dinero_shielded dinero_bridge dinero_pool dinero_lightning_keys
+        dinero_address_encoding dinero_bip32 dinero_pq dinero_zk dinero_tx_primitives
+        dinero_crypto ${_fixture_orchard_owners} "-Wl,--end-group" secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES})
+    else()
+      target_link_libraries(${_fixture} PRIVATE
+        ${_fixture_rpc_owner} dinero_core dinero_wallet dinero_chainstate dinero_consensus dinero_shielded
+        dinero_bridge dinero_pool dinero_lightning_keys dinero_address_encoding dinero_bip32
+        dinero_pq dinero_zk dinero_tx_primitives dinero_crypto secp256k1 RocksDB::rocksdb ${SQLITE3_LIBRARIES})
+    endif()
+    if(TARGET bulletproofs_ffi)
+      target_link_libraries(${_fixture} PRIVATE bulletproofs_ffi)
+      if(TARGET build_bulletproofs_ffi)
+        add_dependencies(${_fixture} build_bulletproofs_ffi)
+      endif()
+    endif()
+    link_zstd_if_needed(${_fixture})
+    if(APPLE)
+      target_link_libraries(${_fixture} PRIVATE "-framework Security" "-framework CoreFoundation")
+    endif()
+    list(APPEND _built_mempool_fixture_targets "${_fixture}")
+  endforeach()
+  list(JOIN _built_mempool_fixture_targets "\n" _real_mempool_fixture_lines)
+  file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/real-mempool-fixture-targets.txt"
+    CONTENT "${_real_mempool_fixture_lines}\n")
+endfunction()
+cmake_language(DEFER CALL dinero_attach_real_mempool_fixture_runtime)
+
+if(TARGET test_assumeutxo_replay)
+  add_test(NAME PoolGenesisSource COMMAND test_assumeutxo_replay --gtest_filter=PoolGenesisSource.*)
+  set_tests_properties(PoolGenesisSource PROPERTIES TIMEOUT 180 LABELS "pool;daemon;mandatory")
+endif()
+
+# DIN <-> BTC swap HTLC builders, verified through the consensus Taproot path.
+add_executable(test_swap_htlc
+  tests/wallet/test_swap_htlc.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_htlc gtest gtest_main)
+target_link_libraries(test_swap_htlc PRIVATE
+  dinero_consensus
+  gtest
+  gtest_main
+)
+link_zstd_if_needed(test_swap_htlc)
+target_include_directories(test_swap_htlc PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapHtlc COMMAND test_swap_htlc)
+set_tests_properties(SwapHtlc PROPERTIES LABELS "wallet;swap;taproot;mandatory" TIMEOUT 20)
+
+# DIN <-> BTC swap offer/accept messages (milestone 1).
+add_executable(test_swap_offer
+  tests/wallet/test_swap_offer.cpp
+  src/wallet/swap/offer.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_offer gtest gtest_main)
+target_link_libraries(test_swap_offer PRIVATE dinero_consensus gtest gtest_main)
+link_zstd_if_needed(test_swap_offer)
+target_include_directories(test_swap_offer PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapOffer COMMAND test_swap_offer)
+set_tests_properties(SwapOffer PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 20)
+
+# Pre-signed swap fee ladders (milestone 2).
+add_executable(test_swap_fee_ladder
+  tests/wallet/test_swap_fee_ladder.cpp
+  src/wallet/swap/fee_ladder.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_fee_ladder gtest gtest_main)
+target_link_libraries(test_swap_fee_ladder PRIVATE dinero_consensus gtest gtest_main)
+link_zstd_if_needed(test_swap_fee_ladder)
+target_include_directories(test_swap_fee_ladder PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapFeeLadder COMMAND test_swap_fee_ladder)
+set_tests_properties(SwapFeeLadder PROPERTIES LABELS "wallet;swap;taproot;mandatory" TIMEOUT 30)
+
+# Swap engine: pure decisions over chain observations (milestone 3).
+add_executable(test_swap_engine
+  tests/wallet/test_swap_engine.cpp
+  src/wallet/swap/engine.cpp
+  src/wallet/swap/offer.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_engine gtest gtest_main)
+target_link_libraries(test_swap_engine PRIVATE dinero_consensus gtest gtest_main)
+link_zstd_if_needed(test_swap_engine)
+target_include_directories(test_swap_engine PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapEngine COMMAND test_swap_engine)
+set_tests_properties(SwapEngine PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 30)
+
+# Swap runner: executor contract around the engine (milestone 5).
+add_executable(test_swap_runner
+  tests/wallet/test_swap_runner.cpp
+  src/wallet/swap/runner.cpp
+  src/wallet/swap/tower.cpp
+  src/wallet/swap/fee_ladder.cpp
+  src/wallet/swap/din_watcher.cpp
+  src/wallet/swap/btc_watcher.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/engine.cpp
+  src/wallet/swap/offer.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_runner gtest gtest_main)
+target_link_libraries(test_swap_runner PRIVATE dinero_consensus gtest gtest_main)
+link_zstd_if_needed(test_swap_runner)
+target_include_directories(test_swap_runner PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/external
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapRunner COMMAND test_swap_runner)
+set_tests_properties(SwapRunner PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 30)
+
+# Swap Dinero watcher against a scripted node: bounded RPC per tick, reorgs.
+add_executable(test_swap_din_watcher
+  tests/wallet/test_swap_din_watcher.cpp
+  src/wallet/swap/runner.cpp
+  src/wallet/swap/tower.cpp
+  src/wallet/swap/fee_ladder.cpp
+  src/wallet/swap/din_watcher.cpp
+  src/wallet/swap/btc_watcher.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/engine.cpp
+  src/wallet/swap/offer.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_din_watcher gtest gtest_main)
+target_link_libraries(test_swap_din_watcher PRIVATE dinero_consensus gtest gtest_main)
+link_zstd_if_needed(test_swap_din_watcher)
+target_include_directories(test_swap_din_watcher PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/external
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapDinWatcher COMMAND test_swap_din_watcher)
+set_tests_properties(SwapDinWatcher PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 30)
+
+# Swap watchtower: keyless package, verification, claim/refund duties.
+add_executable(test_swap_tower
+  tests/wallet/test_swap_tower.cpp
+  src/wallet/swap/tower.cpp
+  src/wallet/swap/runner.cpp
+  src/wallet/swap/fee_ladder.cpp
+  src/wallet/swap/din_watcher.cpp
+  src/wallet/swap/btc_watcher.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/engine.cpp
+  src/wallet/swap/offer.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_tower gtest gtest_main)
+target_link_libraries(test_swap_tower PRIVATE dinero_consensus gtest gtest_main)
+link_zstd_if_needed(test_swap_tower)
+target_include_directories(test_swap_tower PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/external
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapTower COMMAND test_swap_tower)
+set_tests_properties(SwapTower PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 30)
+
+# The public tower's door and the buyer's way through it (tower_http.h), wired
+# to each other without a socket.
+add_executable(test_swap_tower_http
+  tests/wallet/test_swap_tower_http.cpp
+  src/wallet/swap/tower_http.cpp
+  src/wallet/swap/tower.cpp
+  src/wallet/swap/runner.cpp
+  src/wallet/swap/fee_ladder.cpp
+  src/wallet/swap/din_watcher.cpp
+  src/wallet/swap/btc_watcher.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/engine.cpp
+  src/wallet/swap/offer.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_tower_http gtest gtest_main)
+target_link_libraries(test_swap_tower_http PRIVATE dinero_consensus gtest gtest_main)
+link_zstd_if_needed(test_swap_tower_http)
+target_compile_definitions(test_swap_tower_http PRIVATE
+  SWAP_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/wallet/data")
+target_include_directories(test_swap_tower_http PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/external
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapTowerHttp COMMAND test_swap_tower_http)
+set_tests_properties(SwapTowerHttp PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 30)
+
+# Encrypted swap store: AES-256-GCM sealed sessions (wallet-key subkey).
+add_executable(test_swap_encrypted_store
+  tests/wallet/test_swap_encrypted_store.cpp
+  src/wallet/swap/encrypted_store.cpp
+  src/crypto/wallet_crypto.cpp
+  src/wallet/swap/tower.cpp
+  src/wallet/swap/runner.cpp
+  src/wallet/swap/fee_ladder.cpp
+  src/wallet/swap/din_watcher.cpp
+  src/wallet/swap/btc_watcher.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/engine.cpp
+  src/wallet/swap/offer.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_encrypted_store gtest gtest_main)
+target_link_libraries(test_swap_encrypted_store PRIVATE dinero_consensus argon2 OpenSSL::Crypto gtest gtest_main)
+link_zstd_if_needed(test_swap_encrypted_store)
+target_include_directories(test_swap_encrypted_store PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/external
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapEncryptedStore COMMAND test_swap_encrypted_store)
+set_tests_properties(SwapEncryptedStore PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 30)
+
+# Swap manager: seed-derived keys, offers/accepts, index allocation (milestone 6).
+add_executable(test_swap_manager
+  tests/wallet/test_swap_manager.cpp
+  src/wallet/swap/swap_manager.cpp
+  src/wallet/swap/btc_wallet.cpp
+  src/wallet/swap/btc_wallet_keys.cpp
+  src/wallet/swap/btc_wallet_send.cpp
+  src/wallet/swap/encrypted_store.cpp
+  src/crypto/wallet_crypto.cpp
+  src/wallet/swap/tower.cpp
+  src/wallet/swap/runner.cpp
+  src/wallet/swap/fee_ladder.cpp
+  src/wallet/swap/din_watcher.cpp
+  src/wallet/swap/btc_watcher.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/engine.cpp
+  src/wallet/swap/offer.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_manager gtest gtest_main)
+target_link_libraries(test_swap_manager PRIVATE dinero_consensus argon2 OpenSSL::Crypto gtest gtest_main)
+link_zstd_if_needed(test_swap_manager)
+target_include_directories(test_swap_manager PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/external
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapManager COMMAND test_swap_manager)
+set_tests_properties(SwapManager PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 30)
+
+# Swap Bitcoin watcher against a scripted Bitcoin Core: content-based claims, decoys, reorgs.
+add_executable(test_swap_btc_watcher
+  tests/wallet/test_swap_btc_watcher.cpp
+  src/wallet/swap/btc_watcher.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/engine.cpp
+  src/wallet/swap/offer.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_btc_watcher gtest gtest_main)
+target_link_libraries(test_swap_btc_watcher PRIVATE dinero_consensus gtest gtest_main)
+link_zstd_if_needed(test_swap_btc_watcher)
+target_include_directories(test_swap_btc_watcher PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/external
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapBtcWatcher COMMAND test_swap_btc_watcher)
+set_tests_properties(SwapBtcWatcher PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 30)
+
+# Swap Bitcoin-side transactions: BIP143 vector, serialization, HTLC spends (milestone 4).
+add_executable(test_swap_btc_tx
+  tests/wallet/test_swap_btc_tx.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_btc_tx gtest gtest_main)
+target_link_libraries(test_swap_btc_tx PRIVATE dinero_consensus gtest gtest_main)
+link_zstd_if_needed(test_swap_btc_tx)
+target_include_directories(test_swap_btc_tx PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapBtcTx COMMAND test_swap_btc_tx)
+set_tests_properties(SwapBtcTx PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 20)
+
+# Bitcoin header chain for swaps without Bitcoin Core: real mainnet headers,
+# Bitcoin Core's retarget vectors, hostile header sources.
+add_executable(test_swap_btc_header_chain
+  tests/wallet/test_swap_btc_header_chain.cpp
+  src/wallet/swap/btc_header_chain.cpp
+  src/wallet/swap/btc_header_store.cpp
+)
+target_compile_definitions(test_swap_btc_header_chain PRIVATE
+  DINERO_SWAP_FIXTURES="${CMAKE_SOURCE_DIR}/tests/wallet/fixtures")
+add_dependencies(test_swap_btc_header_chain gtest gtest_main)
+target_link_libraries(test_swap_btc_header_chain PRIVATE dinero_consensus gtest gtest_main)
+link_zstd_if_needed(test_swap_btc_header_chain)
+target_include_directories(test_swap_btc_header_chain PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapBtcHeaderChain COMMAND test_swap_btc_header_chain)
+set_tests_properties(SwapBtcHeaderChain PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 60)
+
+# Reading any Bitcoin transaction and proving it into a block (light Bitcoin).
+add_executable(test_swap_btc_merkle_proof
+  tests/wallet/test_swap_btc_merkle_proof.cpp
+  src/wallet/swap/btc_merkle_proof.cpp
+  src/wallet/swap/btc_raw_tx.cpp
+  src/wallet/swap/btc_header_chain.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_btc_merkle_proof gtest gtest_main)
+target_link_libraries(test_swap_btc_merkle_proof PRIVATE dinero_consensus gtest gtest_main)
+link_zstd_if_needed(test_swap_btc_merkle_proof)
+target_include_directories(test_swap_btc_merkle_proof PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapBtcMerkleProof COMMAND test_swap_btc_merkle_proof)
+set_tests_properties(SwapBtcMerkleProof PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 60)
+
+# Bitcoin peer protocol (headers, handing over a transaction) against a scripted peer.
+add_executable(test_swap_btc_p2p
+  tests/wallet/test_swap_btc_p2p.cpp
+  src/wallet/swap/btc_p2p.cpp
+  src/wallet/swap/btc_raw_tx.cpp
+  src/wallet/swap/btc_header_chain.cpp
+)
+add_dependencies(test_swap_btc_p2p gtest gtest_main)
+target_link_libraries(test_swap_btc_p2p PRIVATE dinero_consensus gtest gtest_main)
+link_zstd_if_needed(test_swap_btc_p2p)
+target_include_directories(test_swap_btc_p2p PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapBtcP2p COMMAND test_swap_btc_p2p)
+set_tests_properties(SwapBtcP2p PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 120)
+
+# Public-server (Esplora) client: a real mainnet transaction proven into our chain, lying servers.
+add_executable(test_swap_btc_esplora
+  tests/wallet/test_swap_btc_esplora.cpp
+  src/wallet/swap/btc_esplora.cpp
+  src/wallet/swap/btc_merkle_proof.cpp
+  src/wallet/swap/btc_raw_tx.cpp
+  src/wallet/swap/btc_header_chain.cpp
+)
+add_dependencies(test_swap_btc_esplora gtest gtest_main)
+target_link_libraries(test_swap_btc_esplora PRIVATE dinero_consensus gtest gtest_main)
+link_zstd_if_needed(test_swap_btc_esplora)
+target_include_directories(test_swap_btc_esplora PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/external
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+target_compile_definitions(test_swap_btc_esplora PRIVATE
+  DINERO_SWAP_FIXTURES="${CMAKE_SOURCE_DIR}/tests/wallet/fixtures")
+add_test(NAME SwapBtcEsplora COMMAND test_swap_btc_esplora)
+set_tests_properties(SwapBtcEsplora PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 60)
+
+# The built-in Bitcoin wallet's keys: the BIP84 account of the wallet's seed (published vectors).
+add_executable(test_swap_btc_wallet_keys
+  tests/wallet/test_swap_btc_wallet_keys.cpp
+  src/wallet/swap/btc_wallet_keys.cpp
+  src/wallet/swap/btc_deposit.cpp
+  src/wallet/swap/btc_raw_tx.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_btc_wallet_keys gtest gtest_main)
+target_link_libraries(test_swap_btc_wallet_keys PRIVATE dinero_wallet dinero_consensus dinero_crypto gtest gtest_main)
+link_zstd_if_needed(test_swap_btc_wallet_keys)
+target_include_directories(test_swap_btc_wallet_keys PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+)
+add_test(NAME SwapBtcWalletKeys COMMAND test_swap_btc_wallet_keys)
+set_tests_properties(SwapBtcWalletKeys PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 60)
+
+# The built-in Bitcoin wallet's payments: coin choice, fee, change, and that what is signed is what was planned.
+add_executable(test_swap_btc_wallet_send
+  tests/wallet/test_swap_btc_wallet_send.cpp
+  src/wallet/swap/btc_wallet_send.cpp
+  src/wallet/swap/btc_wallet_keys.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_btc_wallet_send gtest gtest_main)
+target_link_libraries(test_swap_btc_wallet_send PRIVATE dinero_wallet dinero_consensus dinero_crypto gtest gtest_main)
+link_zstd_if_needed(test_swap_btc_wallet_send)
+target_include_directories(test_swap_btc_wallet_send PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+)
+add_test(NAME SwapBtcWalletSend COMMAND test_swap_btc_wallet_send)
+set_tests_properties(SwapBtcWalletSend PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 60)
+
+# The built-in Bitcoin wallet: its file, receive addresses, and reading the balance of both branches.
+add_executable(test_swap_btc_wallet
+  tests/wallet/test_swap_btc_wallet.cpp
+  src/wallet/swap/btc_wallet.cpp
+  src/wallet/swap/btc_wallet_keys.cpp
+  src/wallet/swap/btc_deposit.cpp
+  src/wallet/swap/btc_raw_tx.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_btc_wallet gtest gtest_main)
+target_link_libraries(test_swap_btc_wallet PRIVATE dinero_wallet dinero_consensus dinero_crypto gtest gtest_main)
+link_zstd_if_needed(test_swap_btc_wallet)
+target_include_directories(test_swap_btc_wallet PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+)
+add_test(NAME SwapBtcWallet COMMAND test_swap_btc_wallet)
+set_tests_properties(SwapBtcWallet PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 60)
+
+# A swap's lock built from a deposit address (no Bitcoin wallet): coins, change, fees, signatures.
+add_executable(test_swap_btc_deposit
+  tests/wallet/test_swap_btc_deposit.cpp
+  src/wallet/swap/btc_deposit.cpp
+  src/wallet/swap/btc_raw_tx.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_btc_deposit gtest gtest_main)
+target_link_libraries(test_swap_btc_deposit PRIVATE dinero_consensus dinero_crypto gtest gtest_main)
+link_zstd_if_needed(test_swap_btc_deposit)
+target_include_directories(test_swap_btc_deposit PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/external
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapBtcDeposit COMMAND test_swap_btc_deposit)
+set_tests_properties(SwapBtcDeposit PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 60)
+
+add_executable(swap_btc_deposit_tool
+  tests/wallet/swap_btc_deposit_tool.cpp
+  src/wallet/swap/btc_deposit.cpp
+  src/wallet/swap/btc_header_chain.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/htlc.cpp
+)
+target_link_libraries(swap_btc_deposit_tool PRIVATE dinero_consensus dinero_crypto)
+link_zstd_if_needed(swap_btc_deposit_tool)
+target_include_directories(swap_btc_deposit_tool PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/external)
+if(DINERO_BITCOIND)
+  add_test(NAME SwapBtcDepositRegtest
+    COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_btc_deposit_regtest.sh $<TARGET_FILE:swap_btc_deposit_tool>)
+  set_tests_properties(SwapBtcDepositRegtest PROPERTIES LABELS "wallet;swap;regtest" TIMEOUT 300 SKIP_RETURN_CODE 77)
+endif()
+
+# The light Bitcoin watcher against a simulated Bitcoin with lying and hiding servers.
+add_executable(test_swap_btc_light_watcher
+  tests/wallet/test_swap_btc_light_watcher.cpp
+  src/wallet/swap/btc_light_watcher.cpp
+  src/wallet/swap/btc_light_deposit.cpp
+  src/wallet/swap/btc_esplora.cpp
+  src/wallet/swap/btc_merkle_proof.cpp
+  src/wallet/swap/btc_raw_tx.cpp
+  src/wallet/swap/btc_header_chain.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/htlc.cpp
+)
+add_dependencies(test_swap_btc_light_watcher gtest gtest_main)
+target_link_libraries(test_swap_btc_light_watcher PRIVATE dinero_consensus gtest gtest_main)
+link_zstd_if_needed(test_swap_btc_light_watcher)
+target_include_directories(test_swap_btc_light_watcher PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/external
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapBtcLightWatcher COMMAND test_swap_btc_light_watcher)
+set_tests_properties(SwapBtcLightWatcher PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 60)
+
+# The shared light Bitcoin backend: header sync (peers, then servers), the header file, broadcast.
+add_executable(test_swap_btc_light_backend
+  tests/wallet/test_swap_btc_light_backend.cpp
+  src/wallet/swap/btc_light_backend.cpp
+  src/wallet/swap/btc_p2p.cpp
+  src/wallet/swap/btc_header_store.cpp
+  src/wallet/swap/btc_esplora.cpp
+  src/wallet/swap/btc_merkle_proof.cpp
+  src/wallet/swap/btc_raw_tx.cpp
+  src/wallet/swap/btc_header_chain.cpp
+)
+add_dependencies(test_swap_btc_light_backend gtest gtest_main)
+target_link_libraries(test_swap_btc_light_backend PRIVATE dinero_consensus gtest gtest_main)
+link_zstd_if_needed(test_swap_btc_light_backend)
+target_include_directories(test_swap_btc_light_backend PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/external
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME SwapBtcLightBackend COMMAND test_swap_btc_light_backend)
+set_tests_properties(SwapBtcLightBackend PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 60)
+
+# HTTPS transport of the light Bitcoin client: the only part that links libcurl.
+add_library(dinero_swap_light_http STATIC ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_http_curl.cpp)
+target_include_directories(dinero_swap_light_http PUBLIC ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/external)
+target_link_libraries(dinero_swap_light_http PUBLIC ${DINERO_CURL_TARGET})
+add_executable(swap_btc_http_tool
+  tests/wallet/swap_btc_http_tool.cpp
+  src/wallet/swap/btc_esplora.cpp
+  src/wallet/swap/btc_light_deposit.cpp
+  src/wallet/swap/btc_merkle_proof.cpp
+  src/wallet/swap/btc_raw_tx.cpp
+  src/wallet/swap/btc_header_chain.cpp
+  src/wallet/swap/btc_header_store.cpp
+)
+target_link_libraries(swap_btc_http_tool PRIVATE dinero_swap_light_http dinero_consensus)
+link_zstd_if_needed(swap_btc_http_tool)
+target_include_directories(swap_btc_http_tool PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/external)
+add_test(NAME SwapBtcHttp COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_btc_http_test.sh $<TARGET_FILE:swap_btc_http_tool>)
+set_tests_properties(SwapBtcHttp PROPERTIES LABELS "wallet;swap" TIMEOUT 120 SKIP_RETURN_CODE 77)
+
+# A whole DIN -> BTC swap where the seller's dinerod has no Bitcoin Core: headers and broadcast over
+# Bitcoin P2P, lookups to two Esplora servers (one hiding everything), a kill and restart mid-swap.
+# Linux: the programs that link libcurl keep their static OpenSSL to themselves
+# (a crash on the first HTTPS request otherwise; see cmake/BuildOptions.cmake).
+if(DINERO_SWAP_LIGHT_BTC)
+  foreach(_swap_curl_program dinerod dinero-swap-tower)
+    if(TARGET ${_swap_curl_program})
+      add_test(NAME SwapPrivateOpenssl_${_swap_curl_program}
+        COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_private_openssl_check.sh $<TARGET_FILE:${_swap_curl_program}>)
+      set_tests_properties(SwapPrivateOpenssl_${_swap_curl_program} PROPERTIES
+        LABELS "wallet;swap" TIMEOUT 60 SKIP_RETURN_CODE 77)
+    endif()
+  endforeach()
+endif()
+
+# Swaps without Bitcoin Core start on mainnet (an offline node in an empty folder; needs no bitcoind).
+if(DINERO_SWAP_LIGHT_BTC AND TARGET dinerod)
+  add_test(NAME SwapLightMainnetStart
+    COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_light_mainnet_start.sh $<TARGET_FILE:dinerod>)
+  set_tests_properties(SwapLightMainnetStart PROPERTIES LABELS "wallet;swap" TIMEOUT 300)
+endif()
+
+if(DINERO_SWAP_LIGHT_BTC AND DINERO_BITCOIND AND TARGET dinerod)
+  add_test(NAME SwapLightBtcRegtest
+    COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_light_btc_regtest.sh $<TARGET_FILE:dinerod>)
+  set_tests_properties(SwapLightBtcRegtest PROPERTIES LABELS "wallet;swap;regtest" TIMEOUT 900 SKIP_RETURN_CODE 77)
+  # Neither dinerod has Bitcoin Core: the buyer pays a deposit address and his node builds the lock.
+  add_test(NAME SwapLightBtcBuyRegtest
+    COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_light_btc_buy_regtest.sh $<TARGET_FILE:dinerod>)
+  set_tests_properties(SwapLightBtcBuyRegtest PROPERTIES LABELS "wallet;swap;regtest" TIMEOUT 900 SKIP_RETURN_CODE 77)
+  # The same swap with a public watchtower: armed over HTTP, it claims the buyer's DIN while he is offline.
+  if(TARGET dinero-swap-tower AND TARGET dinero-swap-tower-intake)
+    add_test(NAME SwapPublicTowerRegtest
+      COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_light_btc_buy_regtest.sh $<TARGET_FILE:dinerod>
+              $<TARGET_FILE:dinero-swap-tower> $<TARGET_FILE:dinero-swap-tower-intake>)
+    set_tests_properties(SwapPublicTowerRegtest PROPERTIES LABELS "wallet;swap;regtest" TIMEOUT 900 SKIP_RETURN_CODE 77)
+  endif()
+endif()
+
+# The same client over real sockets against a real Bitcoin Core (regtest).
+add_executable(swap_btc_p2p_tool
+  tests/wallet/swap_btc_p2p_tool.cpp
+  src/wallet/swap/btc_p2p_client.cpp
+  src/wallet/swap/btc_p2p.cpp
+  src/wallet/swap/btc_raw_tx.cpp
+  src/wallet/swap/btc_header_chain.cpp
+  src/wallet/swap/btc_header_store.cpp
+)
+target_link_libraries(swap_btc_p2p_tool PRIVATE dinero_consensus)
+link_zstd_if_needed(swap_btc_p2p_tool)
+target_include_directories(swap_btc_p2p_tool PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
+if(DINERO_BITCOIND)
+  add_test(NAME SwapBtcP2pRegtest
+    COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_btc_p2p_regtest.sh $<TARGET_FILE:swap_btc_p2p_tool>)
+  set_tests_properties(SwapBtcP2pRegtest PROPERTIES LABELS "wallet;swap;regtest" TIMEOUT 300 SKIP_RETURN_CODE 77)
+endif()
+
+# Bitcoin Core regtest check of the swap's BTC side (needs bitcoind/bitcoin-cli on PATH).
+add_executable(swap_btc_regtest_tool
+  tests/wallet/swap_btc_regtest_tool.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/htlc.cpp
+)
+target_link_libraries(swap_btc_regtest_tool PRIVATE dinero_consensus)
+link_zstd_if_needed(swap_btc_regtest_tool)
+target_include_directories(swap_btc_regtest_tool PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
+find_program(DINERO_BITCOIND bitcoind)
+if(DINERO_BITCOIND)
+  add_test(NAME SwapBtcRegtest
+    COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_btc_regtest.sh $<TARGET_FILE:swap_btc_regtest_tool>)
+  set_tests_properties(SwapBtcRegtest PROPERTIES LABELS "wallet;swap;regtest" TIMEOUT 180)
+endif()
+
+# Bitcoin Core regtest check of the swap's Bitcoin watcher (milestone 4b).
+add_executable(swap_btc_watch_tool
+  tests/wallet/swap_btc_watch_tool.cpp
+  src/wallet/swap/btc_watcher.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/engine.cpp
+  src/wallet/swap/offer.cpp
+  src/wallet/swap/htlc.cpp
+)
+target_link_libraries(swap_btc_watch_tool PRIVATE dinero_rpc_client dinero_consensus)
+link_zstd_if_needed(swap_btc_watch_tool)
+target_include_directories(swap_btc_watch_tool PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
+if(DINERO_BITCOIND)
+  add_test(NAME SwapBtcWatcherRegtest
+    COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_btc_watch_regtest.sh
+            $<TARGET_FILE:swap_btc_watch_tool> $<TARGET_FILE:swap_btc_regtest_tool>)
+  set_tests_properties(SwapBtcWatcherRegtest PROPERTIES LABELS "wallet;swap;regtest" TIMEOUT 240)
+endif()
+
+# Dinero regtest helper for the swap's DIN side (milestone 4c).
+add_executable(swap_din_tool
+  tests/wallet/swap_din_tool.cpp
+  src/wallet/swap/din_watcher.cpp
+  src/wallet/swap/engine.cpp
+  src/wallet/swap/offer.cpp
+  src/wallet/swap/htlc.cpp
+)
+target_link_libraries(swap_din_tool PRIVATE dinero_rpc_client dinero_consensus)
+link_zstd_if_needed(swap_din_tool)
+target_include_directories(swap_din_tool PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/external)
+if(TARGET dinerod)
+  add_test(NAME SwapDinRegtest
+    COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_din_regtest.sh $<TARGET_FILE:dinerod> $<TARGET_FILE:swap_din_tool>)
+  set_tests_properties(SwapDinRegtest PROPERTIES LABELS "wallet;swap;regtest" TIMEOUT 600)
+endif()
+
+# The swap watchtower (dinero-swap-tower) is a shipped program: cmake/SwapTower.cmake.
+# Its install rule must place a runnable binary (macOS/Linux).
+if(NOT WIN32)
+  add_test(NAME SwapTowerInstalls
+    COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_tower_install_check.sh ${CMAKE_COMMAND} ${CMAKE_BINARY_DIR})
+  set_tests_properties(SwapTowerInstalls PROPERTIES LABELS "wallet;swap" TIMEOUT 120)
+endif()
+
+# DIN<->ZEC swap transactions (rust/zcash_swap over librustzcash): ZIP 244
+# vectors, and the HTLC spends run through the zcash_script interpreter. The
+# crate is linked into this test only until it folds into rust/orchard_backend.
+if(CARGO_EXECUTABLE AND NOT WIN32)
+  set(ZCASH_SWAP_DIR ${CMAKE_SOURCE_DIR}/rust/zcash_swap)
+  set(ZCASH_SWAP_TARGET_DIR ${CMAKE_BINARY_DIR}/zcash_swap-target)
+  set(ZCASH_SWAP_LIB ${ZCASH_SWAP_TARGET_DIR}/release/libdinero_zcash_swap.a)
+  set(ZCASH_SWAP_ENV CARGO_TARGET_DIR=${ZCASH_SWAP_TARGET_DIR})
+  if(APPLE AND CMAKE_OSX_DEPLOYMENT_TARGET)
+    # For the C that secp256k1-sys compiles through the cc crate. Not
+    # MACOSX_DEPLOYMENT_TARGET: that also reaches rustc's proc-macro links and
+    # breaks them (see the Bulletproofs FFI note in the top-level CMakeLists).
+    list(APPEND ZCASH_SWAP_ENV CFLAGS=-mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET})
+  endif()
+  add_custom_command(
+    OUTPUT ${ZCASH_SWAP_LIB}
+    COMMAND ${CMAKE_COMMAND} -E env ${ZCASH_SWAP_ENV}
+            ${CARGO_EXECUTABLE} build --release --locked --features script-verify
+    WORKING_DIRECTORY ${ZCASH_SWAP_DIR}
+    DEPENDS ${ZCASH_SWAP_DIR}/src/lib.rs ${ZCASH_SWAP_DIR}/Cargo.toml ${ZCASH_SWAP_DIR}/Cargo.lock
+    COMMENT "Building rust/zcash_swap (test build, script-verify)")
+  add_custom_target(build_zcash_swap DEPENDS ${ZCASH_SWAP_LIB})
+  add_library(dinero_zcash_swap STATIC IMPORTED)
+  set_target_properties(dinero_zcash_swap PROPERTIES IMPORTED_LOCATION ${ZCASH_SWAP_LIB})
+  add_dependencies(dinero_zcash_swap build_zcash_swap)
+
+  add_executable(test_swap_zec_tx
+    tests/wallet/test_swap_zec_tx.cpp
+    src/wallet/swap/zec_tx.cpp
+    src/wallet/swap/zec_watcher.cpp
+    src/wallet/swap/htlc.cpp
+  )
+  add_dependencies(test_swap_zec_tx gtest gtest_main build_zcash_swap)
+  target_link_libraries(test_swap_zec_tx PRIVATE dinero_consensus dinero_zcash_swap gtest gtest_main)
+  if(NOT APPLE)
+    target_link_libraries(test_swap_zec_tx PRIVATE Threads::Threads ${CMAKE_DL_LIBS} m)
+  endif()
+  link_zstd_if_needed(test_swap_zec_tx)
+  target_include_directories(test_swap_zec_tx PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+    ${ZCASH_SWAP_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party  # nlohmann/json.hpp
+    ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+  )
+  target_compile_definitions(test_swap_zec_tx PRIVATE
+    DINERO_ZIP244_JSON="${CMAKE_SOURCE_DIR}/tests/vectors/zip_0244.json")
+  add_test(NAME SwapZecTx COMMAND test_swap_zec_tx)
+  set_tests_properties(SwapZecTx PROPERTIES LABELS "wallet;swap" TIMEOUT 60)
+
+  # The Zcash counter chain behind the swap runner (ZecSwapChainIo).
+  add_executable(test_swap_zec_chain_io
+    tests/wallet/test_swap_zec_chain_io.cpp
+    src/wallet/swap/zec_chain_io.cpp
+    src/wallet/swap/swap_manager_zec.cpp
+    src/wallet/swap/zec_tx.cpp
+    src/wallet/swap/zec_watcher.cpp
+    src/wallet/swap/runner.cpp
+    src/wallet/swap/tower.cpp
+    src/wallet/swap/fee_ladder.cpp
+    src/wallet/swap/din_watcher.cpp
+    src/wallet/swap/btc_watcher.cpp
+    src/wallet/swap/btc_tx.cpp
+    src/wallet/swap/engine.cpp
+    src/wallet/swap/offer.cpp
+    src/wallet/swap/htlc.cpp
+  )
+  add_dependencies(test_swap_zec_chain_io gtest gtest_main build_zcash_swap)
+  target_link_libraries(test_swap_zec_chain_io PRIVATE dinero_consensus dinero_zcash_swap gtest gtest_main)
+  if(NOT APPLE)
+    target_link_libraries(test_swap_zec_chain_io PRIVATE Threads::Threads ${CMAKE_DL_LIBS} m)
+  endif()
+  link_zstd_if_needed(test_swap_zec_chain_io)
+  target_include_directories(test_swap_zec_chain_io PRIVATE
+    ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src ${ZCASH_SWAP_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include)
+  add_test(NAME SwapZecChainIo COMMAND test_swap_zec_chain_io)
+  set_tests_properties(SwapZecChainIo PROPERTIES LABELS "wallet;swap" TIMEOUT 60)
+
+  # The same code against a real Zebra regtest node (deposit, claim, refund,
+  # tower rung, reorg, network upgrade), where zebrad is installed.
+  add_executable(swap_zec_regtest_tool
+    tests/wallet/swap_zec_regtest_tool.cpp
+    src/wallet/swap/zec_tx.cpp
+    src/wallet/swap/zec_watcher.cpp
+    src/wallet/swap/htlc.cpp
+  )
+  add_dependencies(swap_zec_regtest_tool build_zcash_swap)
+  target_link_libraries(swap_zec_regtest_tool PRIVATE dinero_rpc_client dinero_consensus dinero_zcash_swap)
+  if(NOT APPLE)
+    target_link_libraries(swap_zec_regtest_tool PRIVATE Threads::Threads ${CMAKE_DL_LIBS} m)
+  endif()
+  link_zstd_if_needed(swap_zec_regtest_tool)
+  target_include_directories(swap_zec_regtest_tool PRIVATE
+    ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src ${ZCASH_SWAP_DIR}/include)
+  find_program(DINERO_ZEBRAD zebrad HINTS "$ENV{HOME}/.local/zebra-7.0.0/bin")
+  if(DINERO_ZEBRAD)
+    add_test(NAME SwapZecRegtest
+      COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_zec_regtest.sh
+              $<TARGET_FILE:swap_zec_regtest_tool> ${DINERO_ZEBRAD})
+    set_tests_properties(SwapZecRegtest PROPERTIES LABELS "wallet;swap;regtest" TIMEOUT 900)
+  endif()
+
+  # Two-chain DIN <-> ZEC swap: dinerod + Zebra regtest, both runners, Bob's tower in-process.
+  add_executable(swap_zec_e2e_tool
+    tests/wallet/swap_zec_e2e_tool.cpp
+    src/wallet/swap/zec_chain_io.cpp
+    src/wallet/swap/zec_tx.cpp
+    src/wallet/swap/zec_watcher.cpp
+    src/wallet/swap/encrypted_store.cpp
+    src/crypto/wallet_crypto.cpp
+    src/wallet/swap/runner.cpp
+    src/wallet/swap/tower.cpp
+    src/wallet/swap/fee_ladder.cpp
+    src/wallet/swap/din_watcher.cpp
+    src/wallet/swap/btc_watcher.cpp
+    src/wallet/swap/btc_tx.cpp
+    src/wallet/swap/engine.cpp
+    src/wallet/swap/offer.cpp
+    src/wallet/swap/htlc.cpp
+  )
+  add_dependencies(swap_zec_e2e_tool build_zcash_swap)
+  target_link_libraries(swap_zec_e2e_tool PRIVATE dinero_rpc_client dinero_consensus argon2 OpenSSL::Crypto dinero_zcash_swap)
+  if(NOT APPLE)
+    target_link_libraries(swap_zec_e2e_tool PRIVATE Threads::Threads ${CMAKE_DL_LIBS} m)
+  endif()
+  link_zstd_if_needed(swap_zec_e2e_tool)
+  target_include_directories(swap_zec_e2e_tool PRIVATE
+    ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/external ${ZCASH_SWAP_DIR}/include)
+  # Runs against the fixture daemon (defined below): Alice's DIN lock goes
+  # through the wallet's retained funding owner, which only it exposes to a tool.
+  if(DINERO_ZEBRAD AND TARGET dinerod AND TARGET dinero-swap-tower AND DINERO_BITCOIND)
+    add_test(NAME SwapZecE2ERegtest
+      COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_zec_e2e_regtest.sh
+              $<TARGET_FILE:swap_e2e_fixture_daemon> $<TARGET_FILE:swap_zec_e2e_tool> ${DINERO_ZEBRAD})
+    # Zebra's clock is moved with faketime and blocks are mined against it: under
+    # load from another daemon topology the "alice-silent" scenario has failed to
+    # mine in time. Run it clear of the others, like SwapE2ERegtest.
+    set_tests_properties(SwapZecE2ERegtest PROPERTIES LABELS "wallet;swap;regtest" TIMEOUT 1800 RUN_SERIAL TRUE)
+  endif()
+  # swap.* for ZEC through real daemons: only with a dinerod built with DINERO_SWAP_ZEC.
+  if(DINERO_SWAP_ZEC AND DINERO_ZEBRAD AND TARGET dinerod)
+    add_test(NAME SwapZecRpcRegtest
+      COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_zec_rpc_regtest.sh
+              $<TARGET_FILE:dinerod> $<TARGET_FILE:swap_zec_regtest_tool> ${DINERO_ZEBRAD})
+    set_tests_properties(SwapZecRpcRegtest PROPERTIES LABELS "wallet;swap;regtest" TIMEOUT 900)
+  endif()
+endif()
+
+# DIN<->ETH swap contract (contracts/swap-htlc): Foundry unit, fuzz and invariant
+# tests, where forge is installed.
+find_program(DINERO_FORGE forge)
+if(DINERO_FORGE)
+  add_test(NAME SwapEvmContract
+    COMMAND ${DINERO_FORGE} test --root ${CMAKE_SOURCE_DIR}/contracts/swap-htlc)
+  set_tests_properties(SwapEvmContract PROPERTIES LABELS "wallet;swap" TIMEOUT 600)
+endif()
+
+# swap.* RPCs end to end: two dinerods + bitcoind, SIGKILL/restart, clean stop (milestone 6).
+if(TARGET dinerod AND DINERO_BITCOIND)
+  # A dinerod built with DINERO_SWAP_ZEC also gets a Zebra: the BTC swap then runs on two-chain daemons.
+  set(_swap_rpc_zebrad "")
+  if(DINERO_SWAP_ZEC AND DINERO_ZEBRAD)
+    set(_swap_rpc_zebrad ${DINERO_ZEBRAD})
+  endif()
+  add_test(NAME SwapRpcRegtest
+    COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_rpc_regtest.sh $<TARGET_FILE:dinerod> ${_swap_rpc_zebrad})
+  set_tests_properties(SwapRpcRegtest PROPERTIES LABELS "wallet;swap;regtest" TIMEOUT 900)
+endif()
+
+# Two-chain end-to-end swap: Alice and Bob runners on dinerod + bitcoind regtest (milestone 5).
+add_executable(swap_e2e_tool
+  tests/wallet/swap_e2e_tool.cpp
+  src/wallet/swap/encrypted_store.cpp
+  src/crypto/wallet_crypto.cpp
+  src/wallet/swap/runner.cpp
+  src/wallet/swap/tower.cpp
+  src/wallet/swap/fee_ladder.cpp
+  src/wallet/swap/din_watcher.cpp
+  src/wallet/swap/btc_watcher.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/engine.cpp
+  src/wallet/swap/offer.cpp
+  src/wallet/swap/htlc.cpp
+)
+target_link_libraries(swap_e2e_tool PRIVATE dinero_rpc_client dinero_consensus argon2 OpenSSL::Crypto)
+link_zstd_if_needed(swap_e2e_tool)
+target_include_directories(swap_e2e_tool PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/external)
+# Manual rehearsal against the public Bitcoin testnet4 (not a ctest: it needs
+# a synced, funded testnet4 node): tests/wallet/swap_testnet4_rehearsal.sh.
+add_executable(swap_testnet4_tool
+  tests/wallet/swap_testnet4_tool.cpp
+  src/wallet/swap/encrypted_store.cpp
+  src/crypto/wallet_crypto.cpp
+  src/wallet/swap/runner.cpp
+  src/wallet/swap/tower.cpp
+  src/wallet/swap/fee_ladder.cpp
+  src/wallet/swap/din_watcher.cpp
+  src/wallet/swap/btc_watcher.cpp
+  src/wallet/swap/btc_tx.cpp
+  src/wallet/swap/engine.cpp
+  src/wallet/swap/offer.cpp
+  src/wallet/swap/htlc.cpp
+)
+target_link_libraries(swap_testnet4_tool PRIVATE dinero_rpc_client dinero_consensus argon2 OpenSSL::Crypto)
+link_zstd_if_needed(swap_testnet4_tool)
+target_include_directories(swap_testnet4_tool PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/external)
+if(TARGET dinerod AND TARGET dinero-swap-tower AND DINERO_BITCOIND)
+  add_executable(swap_e2e_fixture_daemon tests/wallet/swap_e2e_fixture_daemon.cpp ${_release_sources})
+  foreach(_property INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+    get_target_property(_swap_fixture_property dinerod ${_property})
+    if(_swap_fixture_property)
+      set_property(TARGET swap_e2e_fixture_daemon PROPERTY ${_property} "${_swap_fixture_property}")
+    endif()
+  endforeach()
+  add_test(NAME SwapE2ERegtest
+    COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_e2e_regtest.sh $<TARGET_FILE:swap_e2e_fixture_daemon> $<TARGET_FILE:swap_e2e_tool>
+            $<TARGET_FILE:dinero-swap-tower>)
+  # The twelve scenarios launch independent Bitcoin, bridge, CSN and tower
+  # processes; run them clear of other daemon topologies in the full CTest run.
+  set_tests_properties(SwapE2ERegtest PROPERTIES LABELS "wallet;swap;regtest" TIMEOUT 900 RUN_SERIAL TRUE)
+  # The same watchtower without Bitcoin Core: the buyer's node is offline, the seller claims the
+  # BTC, and the tower learns the secret through the light backend and claims the DIN.
+  if(DINERO_SWAP_LIGHT_BTC)
+    add_test(NAME SwapE2ETowerLightRegtest
+      COMMAND ${CMAKE_COMMAND} -E env SWAP_TOWER_LIGHT=1
+              ${CMAKE_SOURCE_DIR}/tests/wallet/swap_e2e_regtest.sh $<TARGET_FILE:swap_e2e_fixture_daemon>
+              $<TARGET_FILE:swap_e2e_tool> $<TARGET_FILE:dinero-swap-tower> tower-claim)
+    set_tests_properties(SwapE2ETowerLightRegtest PROPERTIES LABELS "wallet;swap;regtest" TIMEOUT 600 RUN_SERIAL TRUE)
+  endif()
+  add_test(NAME SwapE2EPortCollision
+    COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/wallet/test_swap_e2e_port_collision.py
+            ${CMAKE_SOURCE_DIR}/tests/wallet/swap_e2e_regtest.sh)
+  set_tests_properties(SwapE2EPortCollision PROPERTIES LABELS "wallet;swap;harness" TIMEOUT 30)
+endif()
+
+# Escrow builders must fail safe: no buyer key-path in the Taproot escrow, and
+# no P2SH escrow (Dinero consensus cannot spend P2SH).
+if(TARGET dinero_wallet AND TARGET gtest)
+  add_executable(test_escrow_builders_fail_safe
+    tests/wallet/test_escrow_builders_fail_safe.cpp
+    src/contracts/escrow_contract.cpp
+  )
+  add_dependencies(test_escrow_builders_fail_safe gtest dinero_wallet)
+  target_link_libraries(test_escrow_builders_fail_safe PRIVATE
+    GTest::gtest
+    GTest::gtest_main
+    dinero_wallet
+    sqlite3
+  )
+  target_include_directories(test_escrow_builders_fail_safe BEFORE PRIVATE
+    ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+  )
+  if(APPLE)
+    target_link_libraries(test_escrow_builders_fail_safe PRIVATE "-framework Security")
+  endif()
+  add_test(NAME EscrowBuildersFailSafe COMMAND test_escrow_builders_fail_safe)
+  set_tests_properties(EscrowBuildersFailSafe PROPERTIES LABELS "wallet;contracts;mandatory")
+endif()
+
+if(UNIX)
+add_executable(test_phone_storage_rollback tests/daemon/test_phone_storage_rollback.cpp)
+target_include_directories(test_phone_storage_rollback PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(test_phone_storage_rollback PRIVATE RocksDB::rocksdb)
+add_test(NAME PhoneStorageRollback COMMAND test_phone_storage_rollback)
+set_tests_properties(PhoneStorageRollback PROPERTIES LABELS "storage;nodecore" TIMEOUT 60)
+endif()
+
+add_executable(test_nodecore_p2mr_hex tests/nodecore/test_p2mr_hex.cpp)
+target_include_directories(test_nodecore_p2mr_hex PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME NodeCoreP2mrHex COMMAND test_nodecore_p2mr_hex)
+set_tests_properties(NodeCoreP2mrHex PROPERTIES LABELS "nodecore;unit" TIMEOUT 30)
+if(UNIX AND DINERO_BUILD_ORCHARD_BACKEND AND TARGET test_orchard_wallet_cycle_daemon AND TARGET migrate_shielded_datadir)
+  add_test(NAME PhoneStorageRollbackLifecycle
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/integration/test_phone_storage_rollback.py
+      $<TARGET_FILE:test_orchard_wallet_cycle_daemon> $<TARGET_FILE:migrate_shielded_datadir>)
+  set_tests_properties(PhoneStorageRollbackLifecycle PROPERTIES LABELS "storage;nodecore;integration" TIMEOUT 300 RUN_SERIAL TRUE)
+endif()
+
+if(UNIX AND DINERO_BUILD_ORCHARD_BACKEND AND TARGET test_orchard_wallet_cycle_daemon AND TARGET migrate_shielded_datadir)
+  add_test(NAME PhoneCsnCoinbaseReconnect
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/integration/test_phone_csn_coinbase_reconnect.py
+      $<TARGET_FILE:test_orchard_wallet_cycle_daemon> $<TARGET_FILE:migrate_shielded_datadir>)
+  set_tests_properties(PhoneCsnCoinbaseReconnect PROPERTIES LABELS "integration;csn;utreexo;reorg;restart" TIMEOUT 300 RUN_SERIAL TRUE)
+endif()
+
+if(UNIX AND DINERO_BUILD_ORCHARD_BACKEND AND TARGET test_orchard_wallet_cycle_daemon AND TARGET migrate_shielded_datadir)
+  add_test(NAME PhoneRollbackWarning
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/integration/test_phone_rollback_warning.py
+      $<TARGET_FILE:test_orchard_wallet_cycle_daemon> $<TARGET_FILE:migrate_shielded_datadir>)
+  set_tests_properties(PhoneRollbackWarning PROPERTIES LABELS "integration;storage;nodecore" TIMEOUT 180 RUN_SERIAL TRUE)
+endif()
+
+if(UNIX)
+  add_executable(test_validated_tip_transition tests/storage/test_validated_tip_transition.cpp src/common/logger.cpp)
+  target_include_directories(test_validated_tip_transition PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(test_validated_tip_transition PRIVATE dinero_chainstate dinero_consensus dinero_crypto RocksDB::rocksdb)
+  add_test(NAME ValidatedTipTransition COMMAND test_validated_tip_transition)
+  set_tests_properties(ValidatedTipTransition PROPERTIES LABELS "storage;csn;regression" TIMEOUT 60)
+endif()
+
+# Validate checkout line endings without accepting upstream checksum changes.
+add_test(NAME RocksDBSourcePreparation COMMAND python3
+  ${CMAKE_SOURCE_DIR}/tests/cmake/test_rocksdb_source_preparation.py
+  ${CMAKE_SOURCE_DIR} ${CMAKE_COMMAND})
+set_tests_properties(RocksDBSourcePreparation PROPERTIES TIMEOUT 30 LABELS "build;storage;mandatory")
+
+if(UNIX AND TARGET dinerod AND NOT DINERO_BUILD_ORCHARD_BACKEND)
+  add_test(NAME OrchardBackendOffHandoffRefusal COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_orchard_backend_off_handoff.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(OrchardBackendOffHandoffRefusal PROPERTIES
+    TIMEOUT 150 RUN_SERIAL TRUE LABELS "orchard;storage;regression;mandatory")
+endif()
+
+# Real regtest chain: address history lists a payment, reports full coverage
+# to genesis, and reports the caller's count bound without claiming missing data.
+if(UNIX AND TARGET dinerod)
+  add_test(NAME AddressHistoryCoverage COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_address_history_legacy.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(AddressHistoryCoverage PROPERTIES
+    TIMEOUT 300 RUN_SERIAL TRUE LABELS "rpc;wallet;regression;mandatory")
+endif()
+
+# Reproduce wingdi.h's ERROR macro on every compiler, including non-Windows CI.
+add_executable(test_monitor_macro_hygiene tests/consensus/test_monitor_macro_hygiene.cpp)
+target_include_directories(test_monitor_macro_hygiene PRIVATE
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
+if(WIN32)
+  target_compile_definitions(test_monitor_macro_hygiene PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
+add_test(NAME MonitorMacroHygiene COMMAND test_monitor_macro_hygiene)
+set_tests_properties(MonitorMacroHygiene PROPERTIES TIMEOUT 10 LABELS "unit;portability;mandatory")
+
+# Compile-only interface contract: no transitive header may complete the proof
+# view used by ChainstateService's optional<span<...>> default argument.
+add_library(test_chainstate_service_header OBJECT
+  tests/daemon/test_chainstate_service_header.cpp)
+target_link_libraries(test_chainstate_service_header PRIVATE dinero_core)

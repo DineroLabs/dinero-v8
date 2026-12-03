@@ -55,7 +55,7 @@ if(APPLE)
     ${CMAKE_SOURCE_DIR}/src/daemon/datadir_guard.cpp
     ${CMAKE_SOURCE_DIR}/src/daemon/config.cpp  # Phase 8: Node configuration
     ${CMAKE_SOURCE_DIR}/src/daemon/rpc_context_wiring.cpp
-    ${CMAKE_SOURCE_DIR}/src/daemon/mempool.cpp  # Phase G.3: Structured tx ingress
+      # Phase G.3: Structured tx ingress
     ${CMAKE_SOURCE_DIR}/src/daemon/db_repair.cpp  # Database repair utility (--repair-db)
     ${CMAKE_SOURCE_DIR}/src/daemon/genesis_guard.cpp  # Stale chain data detection
 
@@ -130,7 +130,7 @@ else()
     ${DINEROD_SOCKET_SERVER_SOURCES}  # Always enabled (both dev and release)
     # Pool accounting system (PPLNS, PPS, PROP payout modes) - not in dinero_core
     # Daemon-specific mempool (different from src/mempool/mempool.cpp in dinero_core)
-    ${CMAKE_SOURCE_DIR}/src/daemon/mempool.cpp
+
     # HTTP RPC server & auth (server-only, not in dinero_core)
     ${CMAKE_SOURCE_DIR}/src/daemon/http_rpc_server.cpp
     ${CMAKE_SOURCE_DIR}/src/daemon/rpc_auth.cpp
@@ -150,6 +150,79 @@ set_target_properties(dinerod PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
 )
 
+# DIN <-> ZEC swaps (docs/design/din-zec-atomic-swaps.md): OFF by default. ON
+# links rust/zcash_swap into dinerod (and only dinerod); at v8.2.1 the crate
+# folds into rust/orchard_backend so a release ships one Rust library.
+option(DINERO_SWAP_ZEC "dinerod: DIN<->ZEC swaps (links rust/zcash_swap; testnet/regtest only)" OFF)
+if(DINERO_SWAP_ZEC)
+  find_program(ZEC_SWAP_CARGO cargo HINTS "$ENV{HOME}/.cargo/bin")
+  if(NOT ZEC_SWAP_CARGO OR WIN32)
+    message(FATAL_ERROR "DINERO_SWAP_ZEC needs cargo (and is not supported on Windows yet)")
+  endif()
+  set(ZEC_SWAP_DIR ${CMAKE_SOURCE_DIR}/rust/zcash_swap)
+  set(ZEC_SWAP_TARGET_DIR ${CMAKE_BINARY_DIR}/zcash_swap-daemon-target)
+  set(ZEC_SWAP_LIB ${ZEC_SWAP_TARGET_DIR}/release/libdinero_zcash_swap.a)
+  set(ZEC_SWAP_ENV CARGO_TARGET_DIR=${ZEC_SWAP_TARGET_DIR})
+  if(APPLE AND CMAKE_OSX_DEPLOYMENT_TARGET)
+    list(APPEND ZEC_SWAP_ENV CFLAGS=-mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET})
+  endif()
+  add_custom_command(
+    OUTPUT ${ZEC_SWAP_LIB}
+    COMMAND ${CMAKE_COMMAND} -E env ${ZEC_SWAP_ENV} ${ZEC_SWAP_CARGO} build --release --locked
+    WORKING_DIRECTORY ${ZEC_SWAP_DIR}
+    DEPENDS ${ZEC_SWAP_DIR}/src/lib.rs ${ZEC_SWAP_DIR}/Cargo.toml ${ZEC_SWAP_DIR}/Cargo.lock
+    COMMENT "Building rust/zcash_swap for dinerod (DINERO_SWAP_ZEC)")
+  add_custom_target(build_zcash_swap_daemon DEPENDS ${ZEC_SWAP_LIB})
+  target_sources(dinerod PRIVATE
+    ${CMAKE_SOURCE_DIR}/src/daemon/swap_zec_install.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/swap_manager_zec.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/zec_chain_io.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/zec_tx.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/zec_watcher.cpp)
+  target_include_directories(dinerod PRIVATE ${ZEC_SWAP_DIR}/include)
+  add_dependencies(dinerod build_zcash_swap_daemon)
+  target_link_libraries(dinerod PRIVATE ${ZEC_SWAP_LIB})
+  if(NOT APPLE)
+    target_link_libraries(dinerod PRIVATE Threads::Threads ${CMAKE_DL_LIBS} m)
+  endif()
+  message(STATUS "DIN<->ZEC swaps: ON (dinerod links rust/zcash_swap)")
+endif()
+
+# DIN <-> BTC swaps without Bitcoin Core
+# (docs/design/din-btc-swaps-without-bitcoin-core.md): OFF by default until
+# the testnet and mainnet rehearsals pass. ON compiles the light Bitcoin client
+# into dinerod and links libcurl, in dinerod only.
+option(DINERO_SWAP_LIGHT_BTC "dinerod: DIN<->BTC swaps without Bitcoin Core (links libcurl)" OFF)
+if(DINERO_SWAP_LIGHT_BTC)
+  target_sources(dinerod PRIVATE
+    ${CMAKE_SOURCE_DIR}/src/daemon/swap_light_btc_install.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_light_chain_io.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_light_backend.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_light_transport.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_light_watcher.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_light_deposit.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_deposit.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_esplora.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_http_curl.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/tower_http.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_merkle_proof.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_raw_tx.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_header_chain.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_header_store.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_p2p.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_p2p_client.cpp)
+  if(WIN32)
+    if(NOT TARGET CURL::libcurl)
+      find_package(CURL REQUIRED)
+    endif()
+    target_link_libraries(dinerod PRIVATE CURL::libcurl)
+  else()
+    target_link_libraries(dinerod PRIVATE curl)
+  endif()
+  dinero_keep_static_openssl_private(dinerod)
+  message(STATUS "DIN<->BTC swaps without Bitcoin Core: ON (dinerod links libcurl)")
+endif()
+
 # ═══════════════════════════════════════════════════════════════════════════
 # Link All Layers: Proper dependency order
 # ═══════════════════════════════════════════════════════════════════════════
@@ -161,11 +234,20 @@ set_target_properties(dinerod PROPERTIES
 #   5. dinero_crypto      (Crypto primitives)
 # ═══════════════════════════════════════════════════════════════════════════
 
+# The retired Bulletproofs FFI and Orchard each embed Rust std. Linking both
+# static archives into the same daemon defines rust_eh_personality twice.
+# Orchard-enabled daemon code has no bp_* references; retain the legacy edge
+# for backend-OFF builds only.
+set(DINERO_DAEMON_BULLETPROOFS_FFI bulletproofs_ffi)
+if(DINERO_BUILD_ORCHARD_BACKEND)
+  set(DINERO_DAEMON_BULLETPROOFS_FFI)
+endif()
+
 if(APPLE)
   target_link_libraries(dinerod PRIVATE
     dinero_rpc_handlers    # RPC handlers
     dinero_core            # Core services/logic; must follow rpc_handlers for static resolution
-    bulletproofs_ffi       # Dalek Bulletproofs via Rust FFI (range proofs)
+    ${DINERO_DAEMON_BULLETPROOFS_FFI}
     "-framework IOKit"      # Week 3: For mining_safety_gates battery/thermal checks
   )
   if(TARGET dinerod_proto)
@@ -175,7 +257,7 @@ else()
   target_link_libraries(dinerod PRIVATE
     dinero_rpc_handlers    # RPC handlers
     -Wl,--whole-archive dinero_core -Wl,--no-whole-archive  # whole-archive core after rpc_handlers resolves static refs in one pass
-    bulletproofs_ffi       # Dalek Bulletproofs via Rust FFI (range proofs)
+    ${DINERO_DAEMON_BULLETPROOFS_FFI}
   )
   if(TARGET dinerod_proto)
     target_link_libraries(dinerod PRIVATE dinerod_proto) # gRPC API (dev mode only)
@@ -222,7 +304,7 @@ target_link_libraries(dinerod PRIVATE
 )
 
 # Ensure dinerod depends on Bulletproofs FFI build (if cargo is available)
-if(CARGO_EXECUTABLE)
+if(CARGO_EXECUTABLE AND NOT DINERO_BUILD_ORCHARD_BACKEND)
   add_dependencies(dinerod build_bulletproofs_ffi)
 endif()
 # Ensure production code path remains on canonical daemon mempool.

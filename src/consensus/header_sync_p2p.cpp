@@ -58,6 +58,11 @@ HeaderSyncManager::ProcessResult HeaderSyncP2P::ProcessHeaders(
     return result;
 }
 
+std::optional<uint32_t> HeaderSyncP2P::ObserveBlockHeader(const BlockHeader& header) {
+    if (!chain_selector_) return std::nullopt;
+    return chain_selector_->ValidateObservedHeaderHeight(header);
+}
+
 void HeaderSyncP2P::OnGetheadersMessage(uint64_t peer_id, const GetheadersMessage& getheaders_msg) {
     // Find headers to send based on locator
     std::vector<BlockHeader> headers_to_send = FindHeadersToSend(
@@ -282,7 +287,7 @@ std::vector<BlockHeader> HeaderSyncP2P::FindHeadersToSend(
 
     for (const auto& hash_hex : locator_hashes) {
         uint256 hash = uint256::FromHexUnsafe(hash_hex);
-        if (chain_selector_->GetHeaderCopy(hash, start_entry)) {
+        if (chain_selector_->GetEligibleAncestorCopy(hash, start_entry)) {
             have_start = true;
             break;
         }

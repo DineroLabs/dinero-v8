@@ -8,13 +8,15 @@
 #include <thread>
 #include <atomic>
 #include <cstdint>
+#include <optional>
 #include "wallet/transaction.h"  // Need full definition for std::vector<Transaction>
 #include "primitives/block.h"
 
 namespace dinero {
 
 // Forward declarations
-class ChainDB;  // Phase W.1.1: For blockchain rescan
+namespace wallet { class IWalletChainView; }  // Task 5.4: rescan goes through the view
+class ChainDB;  // name only — still used by the WalletNotify entry points until Task 6.1
 
 // ═══════════════════════════════════════════════════════════════════════════
 // BLOCKCHAIN → WALLET NOTIFICATION TYPES
@@ -50,6 +52,9 @@ struct WalletJob {
     ReorgDiff diff;
     std::vector<Transaction> transactions;  // Transaction data for block scanning
     Block block;                            // Full block for disconnect rollback
+    // Captured under the manager lease at enqueue. A replaced or reopened wallet
+    // must recover from canonical source; this transient job cannot be retargeted.
+    std::optional<uint64_t> wallet_session;
 
     // Constructors for different job types
     static WalletJob MakeConnect(uint32_t h, const std::string& hash_hex,
@@ -162,14 +167,19 @@ public:
     bool IsRunning() const { return running_.load(); }
 
     // Run a deterministic synchronous rescan through WalletManager.
-    bool RescanSynchronously(class ChainDB* chain_db, int start_height, std::string* error = nullptr);
+    bool RescanSynchronously(const wallet::IWalletChainView* view, int start_height, std::string* error = nullptr);
 
 private:
+    friend struct WalletWorkerTestAccess;
     void WorkerThread();
+    WalletJob BindJob(WalletJob);
+    void ProcessJob(const WalletJob&);
     void ProcessConnect(uint32_t height, const std::string& hash,
-                        const std::vector<Transaction>& transactions);
-    void ProcessDisconnect(uint32_t height, const Block& block);
-    void ProcessReorg(const ReorgDiff& diff);
+                        const std::vector<Transaction>& transactions,
+                        std::optional<uint64_t> session = std::nullopt);
+    void ProcessDisconnect(uint32_t height, const Block& block,
+                           std::optional<uint64_t> session = std::nullopt);
+    void ProcessReorg(const ReorgDiff& diff, std::optional<uint64_t> session = std::nullopt);
 
     BlockingQueue<WalletJob> job_queue_;
     std::atomic<bool> running_;
@@ -197,18 +207,24 @@ namespace WalletNotify {
     void Initialize(class UTXOIndex* utxo_index = nullptr,
                    class WalletManager* wallet_manager = nullptr);
 
+    // Startup guard: a v3 source must not inherit a legacy notification worker.
+    bool IsInitialized();
+
     // Shutdown the wallet notification system
     void Shutdown();
 
     // Phase W.1.1: Rescan blockchain from start_height to current tip
     // This is a synchronous operation that replays blocks through the wallet
-    bool RescanBlockchain(ChainDB* chain_db, int start_height);
+    // NOTE (Task 5.4): these two node-notification entry points still take
+    // ChainDB*; they move to core with D1-D3 in Task 6.1. The forward
+    // declaration below is a name only — no storage header is reached.
+    bool RescanBlockchain(::dinero::ChainDB* chain_db, int start_height);
 
     // Priority 3 FIX: Validate wallet UTXOs against consensus
     // Removes phantom UTXOs (wallet thinks unspent, but consensus doesn't have them)
     // Should be called after reorg completes or at startup
     // Returns count of phantom UTXOs removed
-    size_t ValidateUTXOs(ChainDB* chain_db);
+    size_t ValidateUTXOs(::dinero::ChainDB* chain_db);
 }
 
 } // namespace dinero

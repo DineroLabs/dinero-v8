@@ -1,0 +1,101 @@
+name: Rust source archive
+# Our own copy of every Rust dependency (Orchard and everything under it).
+# The normal build downloads these from crates.io, pinned by checksum. This job
+# proves that, if crates.io or an upstream project ever went away, the archive
+# alone is enough to build every Rust part of Dinero with the network off.
+on:
+  push:
+    branches: [dinero-main]
+    tags: ['v*']
+    paths-ignore: ['docs/**', '**.md']
+  pull_request:
+    paths:
+      - '**/Cargo.lock'
+      - '**/Cargo.toml'
+      - 'rust/orchard_backend/rust-toolchain.toml'
+      - 'scripts/ci/make_rust_source_archive.py'
+      - 'scripts/ci/test_make_rust_source_archive.py'
+      - '.github/workflows/rust-source-archive.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rust-source-archive-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+jobs:
+  archive:
+    name: Build every Rust project from our own archive, network off
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Read pinned compiler
+        id: rust-pin
+        run: |
+          python3 - <<'PYCODE' >> "$GITHUB_OUTPUT"
+          import tomllib
+          with open('rust/orchard_backend/rust-toolchain.toml', 'rb') as f:
+              print('version=' + tomllib.load(f)['toolchain']['channel'])
+          PYCODE
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
+        with:
+          toolchain: ${{ steps.rust-pin.outputs.version }}
+      - name: Make the archive
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/make_rust_source_archive.py make rust-source-archive > make.log 2>&1 || { tail -50 make.log; exit 1; }
+          tail -2 make.log
+          git rev-parse HEAD > rust-source-archive/source-commit.txt
+          rustc --version > rust-source-archive/compiler.txt
+      - name: Make it a second time and require the same bytes
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/make_rust_source_archive.py make second > second.log 2>&1 || { tail -50 second.log; exit 1; }
+          cmp rust-source-archive/dinero-rust-sources.tar.gz second/dinero-rust-sources.tar.gz
+          rm -rf second
+      - name: An incomplete or altered archive must be refused
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          set -euo pipefail
+          export DINERO_RUST_ARCHIVE="$PWD/rust-source-archive/dinero-rust-sources.tar.gz"
+          python3 -m unittest discover -s scripts/ci -p test_make_rust_source_archive.py -v 2>&1 | tee tamper.log
+          grep -q '^Ran 5 tests' tamper.log
+          grep -q '^OK$' tamper.log
+      - name: Build everything from the archive with the network off
+        run: |
+          set -euo pipefail
+          # A new network namespace has no interfaces except loopback, so no
+          # download is possible, whatever cargo is asked to do.
+          cat > offline.sh <<'SH'
+          set -euo pipefail
+          if curl --silent --max-time 5 --output /dev/null https://static.crates.io/; then
+            echo "the network is still reachable; this would not prove anything" >&2
+            exit 1
+          fi
+          echo "network is off"
+          python3 scripts/ci/make_rust_source_archive.py verify rust-source-archive/dinero-rust-sources.tar.gz
+          SH
+          sudo unshare --net -- sudo -u "$USER" env "PATH=$PATH" "HOME=$HOME" \
+            "RUSTUP_TOOLCHAIN=${{ steps.rust-pin.outputs.version }}" bash offline.sh 2>&1 | tee verify.log
+          grep -q '^network is off$' verify.log
+          grep -q '^Rust source archive: OK' verify.log
+      - name: Summary
+        run: |
+          {
+            echo '## Rust source archive'
+            echo 'Every Rust dependency, as published on crates.io and pinned by the lock files. Built from this archive alone with the network off.'
+            echo '```'
+            cat rust-source-archive/dinero-rust-sources.tar.gz.sha256
+            cat rust-source-archive/source-commit.txt rust-source-archive/compiler.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dinero-rust-sources-${{ github.sha }}
+          path: rust-source-archive/
+          if-no-files-found: error
+          retention-days: 90

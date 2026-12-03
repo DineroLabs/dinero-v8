@@ -26,8 +26,8 @@
 set -eu
 
 DATADIR="${DINERO_DATADIR:-/data}"
-SNAPSHOT="${DINERO_SNAPSHOT:-/opt/dinero/dinero-assumeutxo-84131-v4.dat}"
-SNAPSHOT_FALLBACKS="${DINERO_SNAPSHOT_FALLBACKS:-/opt/dinero/dinero-assumeutxo-73035-v4.dat}"
+SNAPSHOT="${DINERO_SNAPSHOT:-/opt/dinero/dinero-assumeutxo-169068-v6-full.dat}"
+SNAPSHOT_FALLBACKS="${DINERO_SNAPSHOT_FALLBACKS:-/opt/dinero/dinero-assumeutxo-167856-v6-full.dat;/opt/dinero/dinero-assumeutxo-163965-v6-full.dat;/opt/dinero/dinero-assumeutxo-155650-v6-full.dat;/opt/dinero/dinero-assumeutxo-153578-v6-full.dat;/opt/dinero/dinero-assumeutxo-153051-v6-full.dat;/opt/dinero/dinero-assumeutxo-148375-v5.dat;/opt/dinero/dinero-assumeutxo-99677-v4.dat;/opt/dinero/dinero-assumeutxo-73035-v4.dat;/opt/dinero/utxo-snapshot-65300.dat}"
 
 # RPC listens on loopback INSIDE the container only. Binding 0.0.0.0 would expose the
 # RPC port to every other container on the same Docker network no matter which ports
@@ -42,6 +42,33 @@ SNAPSHOT_FALLBACKS="${DINERO_SNAPSHOT_FALLBACKS:-/opt/dinero/dinero-assumeutxo-7
 # only do that behind an authenticated proxy on a private network.
 RPCBIND="${DINERO_RPCBIND:-127.0.0.1}"
 
+# New volumes have no operator-selected legacy IPC consumers. Match the
+# packaged fresh-node configuration, which explicitly disables those clients
+# on the scheduled Orchard profile. Never infer permission to change an
+# existing volume or an explicit configuration/Lightning argument.
+config_override=no
+for arg in "$@"; do
+    case "$arg" in
+        -conf|--conf|-conf=*|--conf=*|-config|--config|-config=*|--config=*|\
+        -lightning.*|--lightning.*) config_override=yes ;;
+    esac
+done
+mkdir -p "$DATADIR"
+if [ "$config_override" = no ] && [ ! -L "$DATADIR" ]; then
+    if ! entries=$(find "$DATADIR" -mindepth 1 -maxdepth 1 -print -quit); then
+        echo "[entrypoint] cannot inspect datadir; refusing to initialize configuration" >&2
+        exit 1
+    fi
+    if [ -z "$entries" ]; then
+        # O_EXCL-style noclobber also preserves a concurrent initializer's file.
+        if (umask 077; set -C; printf '%s\n' \
+            '# Fresh Docker node: no legacy Lightning IPC consumers configured.' \
+            'lightning.oracles.enable=0' > "$DATADIR/dinero.conf"); then
+            echo "[entrypoint] initialized fresh-node configuration"
+        fi
+    fi
+fi
+
 # Base flags: serve the network (listen), talk RPC inside the container only.
 set -- \
     -datadir="$DATADIR" \
@@ -52,13 +79,30 @@ set -- \
     -rpcport=20998 \
     "$@"
 
-if [ -f "$SNAPSHOT" ]; then
-    set -- "$@" "--assumeutxo_snapshot=$SNAPSHOT" "--assumeutxo_forward_connect=1"
-    if [ -n "$SNAPSHOT_FALLBACKS" ] && [ -f "$SNAPSHOT_FALLBACKS" ]; then
-        set -- "$@" "--assumeutxo_snapshot_fallbacks=$SNAPSHOT_FALLBACKS"
-    elif [ -n "$SNAPSHOT_FALLBACKS" ]; then
-        echo "[entrypoint] configured AssumeUTXO fallback not found; continuing without it" >&2
-    fi
+if [ ! -f "$SNAPSHOT" ]; then
+    echo "[entrypoint] bundled primary AssumeUTXO snapshot not found: $SNAPSHOT" >&2
+    exit 1
+fi
+set -- "$@" "--assumeutxo_snapshot=$SNAPSHOT" "--assumeutxo_forward_connect=1"
+if [ -n "$SNAPSHOT_FALLBACKS" ]; then
+    case "$SNAPSHOT_FALLBACKS" in
+        ';'*|*';;'*|*';')
+            echo "[entrypoint] empty AssumeUTXO fallback path" >&2
+            exit 1 ;;
+    esac
+    remaining=$SNAPSHOT_FALLBACKS
+    while :; do
+        case "$remaining" in
+            *';'*) fallback=${remaining%%;*}; remaining=${remaining#*;} ;;
+            *)     fallback=$remaining; remaining= ;;
+        esac
+        if [ -z "$fallback" ] || [ ! -f "$fallback" ]; then
+            echo "[entrypoint] configured AssumeUTXO fallback not found: $fallback" >&2
+            exit 1
+        fi
+        [ -n "$remaining" ] || break
+    done
+    set -- "$@" "--assumeutxo_snapshot_fallbacks=$SNAPSHOT_FALLBACKS"
 fi
 
 # NEVER echo "$@": a user-supplied -rpcpassword=... (or any other secret flag) would be
@@ -84,8 +128,5 @@ done
 # user-supplied -rpcbind= would override. The two assumeutxo fields are derived from the
 # final argv and cannot disagree with it; this one deliberately does not claim to be.
 echo "[entrypoint] datadir=$DATADIR rpcbind_default=$RPCBIND assumeutxo_snapshot=$snapshot_armed assumeutxo_fallbacks=$fallbacks_armed assumeutxo_forward_connect=$forward_connect"
-if [ "$snapshot_armed" = no ]; then
-    echo "[entrypoint] no snapshot armed (looked for $SNAPSHOT) — a fresh datadir syncs from genesis; an already-synced one just continues"
-fi
 echo "[entrypoint] starting dinerod (arguments not logged — they may contain secrets)"
 exec dinerod "$@"

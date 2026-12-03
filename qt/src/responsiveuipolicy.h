@@ -12,7 +12,7 @@ inline constexpr int kUtxoPageSize = 200;
 // leaving enough GUI-thread time for long header rows to paint without timer
 // callbacks piling up behind one another.
 inline constexpr int kHashEngineIntervalMs = 200;
-inline constexpr int kBlockFoundHighlightMs = 1000;
+inline constexpr int kBlockFoundHighlightMs = 4000;
 inline constexpr int kTransientMiningErrorMs = 15000;
 
 struct UtxoPage {
@@ -56,6 +56,21 @@ inline bool shouldRunHashEngine(bool mining, bool mining_tab_active,
   // A found block changes row styling only. It must never pause hashing or
   // the live visualization.
   return mining && mining_tab_active;
+}
+
+struct HashRowColor {
+  int r = 0, g = 0, b = 0, a = 0;
+};
+
+// Green matches the terminal miner and is the default on every app launch.
+// The user's session color applies to regular rows, including old finds.
+// The current block find always stays orange.
+inline HashRowColor hashRowColor(bool block_found, bool found_highlight_active,
+                                 quint32 normal_rgb = 0x00ff00) {
+  if (block_found) return {255, 176, 48, found_highlight_active ? 255 : 225};
+  return {static_cast<int>((normal_rgb >> 16) & 0xff),
+          static_cast<int>((normal_rgb >> 8) & 0xff),
+          static_cast<int>(normal_rgb & 0xff), 210};
 }
 
 inline int hashSampleCapacity(int viewport_height, int row_height) {

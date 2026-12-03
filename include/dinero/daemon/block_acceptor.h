@@ -97,7 +97,8 @@ private:
     static bool ValidateParentLink(const ParsedBlock& block, uint64_t parentHeight, std::string& error);
 
     // Transaction validation
-    static bool ValidateMerkleRoot(const ParsedBlock& block, std::string& error);
+    static bool ValidateBodyCommitments(const ParsedBlock& block, uint32_t height,
+                                        std::string& error);
     static bool ValidateBlockSigops(const ParsedBlock& block, std::string& error);
     static bool ValidateContextual(const ParsedBlock& block, uint64_t height, std::string& error);
     static bool ValidateCheckpoint(const ParsedBlock& block, uint64_t height, std::string& error);
@@ -123,7 +124,9 @@ private:
     static std::string ComputeMerkleRoot(const std::vector<std::string>& transactions);
 
     // Notification system
-    static void NotifyBlockConnected(const ParsedBlock& block, uint64_t height);
+    // Called under the ingress owner; returns the hash eligible for relay.
+    // The caller releases that owner before sending to any peer.
+    static std::string PrepareBlockConnectedNotifications(const ParsedBlock& block, uint64_t height);
 
     // Week 3: Context pointer (set by ChainstateService)
     static DaemonContext* ctx_;

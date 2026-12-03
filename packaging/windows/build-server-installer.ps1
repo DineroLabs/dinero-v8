@@ -25,12 +25,26 @@ param(
     [string]$SnapshotPath       = '',
     [string]$SnapshotManifestPath = '',
     [string]$SnapshotAssetName  = '',
-    [string]$SnapshotFileName   = 'dinero-assumeutxo-99677-v4.dat',
-    [string]$SnapshotReleaseTag = 'v8.1.2',
-    [switch]$SkipBuild
+    [string]$SnapshotFileName   = 'dinero-assumeutxo-169068-v6-full.dat',
+    [string]$SnapshotReleaseTag = 'v8.2.7',
+    [switch]$SkipBuild,
+    [switch]$CiOrchardQualification
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Production and CI-only qualification are separate modes. Always pass both
+# switches so a reused CMake cache cannot carry qualification into a release.
+$orchardQualificationMode = 'OFF'
+$orchardReleaseMode = 'ON'
+if ($CiOrchardQualification) {
+    if ($env:GITHUB_ACTIONS -ne 'true' -or $Version -notmatch '-ci$') {
+        throw 'Orchard qualification is restricted to GitHub CI smoke versions ending in -ci.'
+    }
+    $orchardQualificationMode = 'ON'
+    $orchardReleaseMode = 'OFF'
+    Write-Warning 'CI-only Orchard qualification build; not a qualified Windows release.'
+}
 
 $ScriptDir   = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ProjectRoot = (Resolve-Path (Join-Path $ScriptDir '..\..')).Path
@@ -183,8 +197,8 @@ function Resolve-Snapshot {
     #   2. Cached copy at $DistDir\$SnapshotAssetName
     #   3. Download $SnapshotAssetName from the v8 release tagged by -SnapshotReleaseTag.
     #
-    # Default is the height-99677 v4 anchor published with v8.1.11. The daemon
-    # verifies the exact file sha256 and base hash against its compiled registry.
+    # Default is the height-169068 full-v6 snapshot. The daemon
+    # verifies its checksum, selected header-chain commitment and burial.
     # Existing installs keep their prior dinero.conf and datadir snapshot, so an
     # in-progress older lifecycle is not rewritten by an installer upgrade. When
     # a future cut publishes a new snapshot height, bump
@@ -250,6 +264,20 @@ function Resolve-SnapshotManifest([string]$SnapshotSourcePath) {
     throw "No adjacent manifest found for AssumeUTXO snapshot asset $SnapshotAssetName"
 }
 
+function Resolve-PrimaryPublisherAsset([string]$SnapshotSourcePath, [string]$AssetName) {
+    $adjacent = Join-Path (Split-Path -Parent $SnapshotSourcePath) $AssetName
+    if (Test-Path $adjacent) { return (Resolve-Path $adjacent).Path }
+    $cached = Join-Path $DistDir $AssetName
+    if (Test-Path $cached) { return $cached }
+    $url = "https://github.com/DineroLabs/dinero-v8/releases/download/$SnapshotReleaseTag/$AssetName"
+    try { Invoke-WebRequest $url -OutFile $cached -ErrorAction Stop }
+    catch {
+        if (Test-Path $cached) { Remove-Item $cached -Force }
+        throw "Required publisher provenance unavailable: $AssetName"
+    }
+    return $cached
+}
+
 function Assert-SnapshotManifest([string]$DataPath, [string]$ManifestPath) {
     $manifest = (Get-Content -Raw $ManifestPath | ConvertFrom-Json).snapshot
     if ($manifest.snapshot_file -ne $SnapshotFileName) {
@@ -264,6 +292,12 @@ function Assert-SnapshotManifest([string]$DataPath, [string]$ManifestPath) {
         throw "Snapshot length '$actualBytes' does not match manifest '$($manifest.bytes)'"
     }
     Write-Host "Verified AssumeUTXO manifest: $actualBytes bytes, sha256 $actualHash"
+    $freshnessArgs = @('--age-only')
+    if ($env:DINERO_SNAPSHOT_TIP_HEIGHT) {
+        $freshnessArgs = @('--tip-height', $env:DINERO_SNAPSHOT_TIP_HEIGHT)
+    }
+    & python (Join-Path $ProjectRoot 'scripts\ci\check_snapshot_freshness.py') --manifest $ManifestPath @freshnessArgs
+    if ($LASTEXITCODE -ne 0) { throw 'Primary server snapshot failed freshness admission' }
 }
 
 function Resolve-DaemonBinaryPath([string]$BinaryName) {
@@ -290,8 +324,15 @@ if (-not $SkipBuild) {
         '-DDINERO_WINDOWS_SERVER_BUILD=ON',
         '-DDINERO_BUILD_SEEDER=ON',
         '-DDINERO_BUILD_MINER=OFF',
-        '-DDINERO_ENABLE_QUIC=ON'
+        '-DDINERO_BUILD_ORCHARD_BACKEND=ON',
+        "-DDINERO_ORCHARD_WINDOWS_RELEASE=$orchardReleaseMode",
+        "-DDINERO_ORCHARD_WINDOWS_QUALIFICATION=$orchardQualificationMode",
+        '-DDINERO_ENABLE_QUIC=ON',
+        '-DDINERO_REQUIRE_REACHABILITY_STACK=ON'
     )
+    if ($env:DINERO_DEPENDS_PREFIX) {
+        $configureArgs += "-DDINERO_DEPENDS_PREFIX=$env:DINERO_DEPENDS_PREFIX"
+    }
     $vcpkgToolchain = Join-Path $VcpkgRoot 'scripts\buildsystems\vcpkg.cmake'
     if (Test-Path $vcpkgToolchain) {
         $configureArgs += "-DCMAKE_TOOLCHAIN_FILE=$vcpkgToolchain"
@@ -310,6 +351,9 @@ if (-not $SkipBuild) {
         '--parallel', '1'
     )
 }
+
+$resolvedOrchardMode = if ($CiOrchardQualification) { 'Qualification' } else { 'Release' }
+& (Join-Path $ScriptDir 'assert-orchard-build-mode.ps1') -BuildDir $BuildRoot -Mode $resolvedOrchardMode
 
 $daemonBinaries = 'dinerod','dinero-cli','dinero-miner','dinero-stratum-worker','dinero-gpu-miner','dinero-wallet-cli','dinero-seeder'
 foreach ($b in $daemonBinaries) {
@@ -359,6 +403,15 @@ Copy-Item $snapshot (Join-Path $Stage $SnapshotFileName)
 Write-Host "  $SnapshotFileName"
 $snapshotManifest = Resolve-SnapshotManifest $snapshot
 Assert-SnapshotManifest $snapshot $snapshotManifest
+# Qualify any full-v6 primary by its profile suffix, then let the exact catalog
+# pin reject a stale or unexpected height. An exact-name guard can silently
+# skip verification when the primary is retargeted for the next release.
+if ($SnapshotFileName -match '-v6-full\.dat$') {
+    $publisherManifest = Resolve-PrimaryPublisherAsset $snapshot "$SnapshotFileName.publisher.manifest.json"
+    $publisherSignature = Resolve-PrimaryPublisherAsset $snapshot "$SnapshotFileName.publisher.manifest.sig"
+    & python (Join-Path $ProjectRoot 'packaging\snapshot\check_desktop_primary.py') --payload $snapshot --manifest $snapshotManifest --expected-name $SnapshotFileName --publisher-manifest $publisherManifest --publisher-signature $publisherSignature
+    if ($LASTEXITCODE -ne 0) { throw 'Primary server snapshot is not the pinned full-v6 input.' }
+}
 Copy-Item $snapshotManifest (Join-Path $Stage "$SnapshotFileName.manifest.json")
 Write-Host "  $SnapshotFileName.manifest.json"
 

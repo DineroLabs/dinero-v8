@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target_release": "v8.2.0",
+  "status": "qualification-only",
+  "daemon": {
+    "repository": "DineroLabs/dinero-v8",
+    "source_commit": null,
+    "source_commit_status": "pending final source freeze",
+    "version": "8.2.0"
+  },
+  "mining": {
+    "repository": "DineroLabs/dinero-sv2",
+    "source_commit": "4f3d0c64b903c521c1fedbd4b7f22ab9394f677f",
+    "pool_version": "0.1.10",
+    "cpu_version": "0.2.14",
+    "gpu_version": "0.2.14"
+  },
+  "activation": {
+    "sixty_second_height": null,
+    "compact_production_format": false
+  },
+  "artifact_hashes_status": "Record final built/signed artifact hashes; source pins alone do not qualify a release."
+}

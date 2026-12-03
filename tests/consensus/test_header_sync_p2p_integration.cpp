@@ -596,7 +596,132 @@ void Test11_LocalRateDropReleasesOnlyItsRequest() {
 // Main Test Runner
 // ============================================================================
 
-int main() {
+void TestPeerHeaderBatchProgress() {
+    HeaderChainSelector selector;
+    HeaderSyncP2P sync(&selector);
+    const auto genesis = CreateTestHeader(uint256(), 1000000);
+    assert(selector.AddHeader(genesis));
+    auto main = CreateHeaderChain(genesis.GetHash(), 8, 1000001);
+    for (const auto& header : main) assert(selector.AddHeader(header));
+    auto fork = CreateHeaderChain(genesis.GetHash(), 3, 1000101);
+    auto inserted = sync.ProcessHeaders(11, fork);
+    assert(inserted.accepted && inserted.inserted == 3);
+    assert(inserted.accepted_height == 3); // not unrelated global height eight
+    auto duplicate = sync.ProcessHeaders(12, fork);
+    assert(duplicate.accepted && duplicate.inserted == 0 && duplicate.duplicates == 3);
+    assert(duplicate.accepted_height == 3);
+    assert(!sync.ProcessHeaders(12, {}).accepted_height);
+    auto invalid = CreateTestHeader(fork.back().GetHash(), 0);
+    fork.push_back(invalid);
+    const auto refused = sync.ProcessHeaders(12, fork);
+    assert(!refused.accepted && !refused.accepted_height); // no accepted-prefix report
+    std::cout << "PASS PeerHeaderProgress.ExactBatchAndDuplicates\n";
+}
+
+void TestPeerBlockHeaderProgress() {
+    HeaderChainSelector selector;
+    HeaderSyncP2P sync(&selector);
+    const auto genesis = CreateTestHeader(uint256(), 1000000);
+    assert(selector.AddHeader(genesis));
+    auto main = CreateHeaderChain(genesis.GetHash(), 8, 1000001);
+    for (const auto& header : main) assert(selector.AddHeader(header));
+    auto fork = CreateHeaderChain(genesis.GetHash(), 2, 1000101);
+    assert(selector.AddHeader(fork[0]));
+    sync.SetSendGetheadersCallback([](uint64_t, const std::vector<uint256>&, const uint256&) { return true; });
+    sync.OnPeerConnected(11, 9, uint256(), true);
+    sync.OnPeerConnected(12, 2, uint256(), false);
+    assert(sync.RequestHeadersFromPeer(11, HeaderRequestMode::REFRESH));
+    auto before = sync.GetStats();
+    assert(sync.ObserveBlockHeader(fork[1]) == 2);
+    assert(!selector.ContainsHeader(fork[1].GetHash())); // observation cannot alter download routing
+    assert(selector.GetBestHeaderValue()->height == 8);
+    assert(sync.GetStats().current_sync_peer == before.current_sync_peer);
+    assert(sync.GetStats().state == before.state);
+    // Once the normal body/header owner inserts it, duplicate delivery still
+    // carries the same exact peer knowledge and does not satisfy peer 11's request.
+    assert(selector.AddHeader(fork[1]));
+    assert(sync.ObserveBlockHeader(fork[1]) == 2);
+    assert(sync.GetStats().current_sync_peer == 11);
+    assert(sync.ObserveBlockHeader(genesis) == 0);
+    std::cout << "PASS PeerHeaderProgress.BlockHeaderWithoutRequestOrTipMutation\n";
+}
+
+void TestPeerBlockHeaderRefusal() {
+    HeaderChainSelector selector;
+    HeaderSyncP2P sync(&selector);
+    const auto genesis = CreateTestHeader(uint256(), 1000000);
+    assert(selector.AddHeader(genesis));
+    const auto good = CreateTestHeader(genesis.GetHash(), 1000001);
+    assert(sync.ObserveBlockHeader(good) == 1);
+    auto bad = good;
+    bad.version = 0;
+    assert(!sync.ObserveBlockHeader(bad));
+    bad = good; bad.timestamp = 0;
+    assert(!sync.ObserveBlockHeader(bad));
+    bad = good; bad.difficulty = 0;
+    assert(!sync.ObserveBlockHeader(bad));
+    bad = good; bad.prev_block_hash = good.GetHash(); // absent parent
+    assert(!sync.ObserveBlockHeader(bad));
+    bad = genesis; ++bad.nonce; // unrelated genesis must not certify a new identity
+    assert(!sync.ObserveBlockHeader(bad));
+    assert(selector.GetBestHeaderValue()->hash == genesis.GetHash());
+    assert(!selector.ContainsHeader(good.GetHash()));
+    std::cout << "PASS PeerHeaderProgress.RefusalWithoutPublication\n";
+}
+
+void Test12_FailedBranchPeerCannotStarveHonestPeer() {
+    for (int response_kind = 0; response_kind < 3; ++response_kind) {
+        HeaderChainSelector selector;
+        const auto genesis = CreateTestHeader(uint256(), 1'000'000);
+        assert(selector.AddHeader(genesis));
+        const auto failed = CreateHeaderChain(genesis.GetHash(), 5, 1'000'001);
+        for (const auto& header : failed) assert(selector.AddHeader(header));
+        selector.MarkFailedHeader(failed.front().GetHash());
+        assert(selector.GetBestHeaderValue()->hash == genesis.GetHash());
+        assert(selector.GetRawBestHeaderValue()->hash == failed.back().GetHash());
+
+        HeaderSyncP2P sync(&selector);
+        P2PCallbackMocks mocks;
+        sync.SetSendGetheadersCallback(
+            [&](uint64_t peer, const std::vector<uint256>& locator, const uint256& stop) {
+                return mocks.OnSendGetheaders(peer, locator, stop);
+            });
+        const auto fresh_failed = CreateTestHeader(failed.back().GetHash(), 1'000'006);
+        sync.OnPeerConnected(1, response_kind == 2 ? 6 : 5,
+                             response_kind == 2 ? fresh_failed.GetHash() : failed.back().GetHash(), true);
+        sync.OnPeerConnected(2, 4, uint256(), true);
+        sync.StartSync();
+        assert(mocks.getheaders_calls.size() == 1 &&
+               mocks.getheaders_calls.back().peer_id == 1);
+        assert(mocks.getheaders_calls.back().locator.front() == genesis.GetHash());
+
+        const auto response = response_kind == 0 ? std::vector<BlockHeader>{} :
+            response_kind == 1 ? failed : std::vector<BlockHeader>{fresh_failed};
+        const auto no_progress = sync.ProcessHeaders(1, response);
+        assert(no_progress.accepted && no_progress.inserted == (response_kind == 2 ? 1u : 0u));
+        sync.Tick();
+        assert(mocks.getheaders_calls.size() == 2 &&
+               mocks.getheaders_calls.back().peer_id == 2);
+
+        const auto honest = CreateHeaderChain(genesis.GetHash(), 4, 1'000'101);
+        const auto progress = sync.ProcessHeaders(2, honest);
+        assert(progress.accepted && progress.inserted == 4);
+        assert(selector.GetBestHeaderValue()->hash == honest.back().GetHash());
+        assert(selector.GetRawBestHeaderValue()->hash ==
+               (response_kind == 2 ? fresh_failed.GetHash() : failed.back().GetHash()));
+    }
+    std::cout << "PASS FailedBranchPeer.NoProgressRotatesToHonestPeer\n";
+}
+
+int main(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]) == "--peer-progress") {
+        SelectParams(Chain::REGTEST);
+        TestPeerHeaderBatchProgress();
+        TestPeerBlockHeaderProgress();
+        TestPeerBlockHeaderRefusal();
+        return 0;
+    }
+
     SelectParams(Chain::REGTEST);
     std::cout << "=== Phase N.2 Step 2C: Header Sync P2P Integration Test ===" << std::endl;
 
@@ -611,6 +736,7 @@ int main() {
     Test9_ConcurrentTriggersProduceOneRequest();
     Test10_SideBranchContinuationUsesReceivedFrontier();
     Test11_LocalRateDropReleasesOnlyItsRequest();
+    Test12_FailedBranchPeerCannotStarveHonestPeer();
 
     std::cout << "\n=== ALL P2P INTEGRATION TESTS PASSED ===" << std::endl;
     std::cout << "\nPhase N.2 Step 2C Verification:" << std::endl;

@@ -5,6 +5,8 @@
 #include <QJsonArray>
 #include <QDebug>
 #include <QtMath>
+#include <cmath>
+#include <limits>
 
 namespace {
 QString defaultCookiePath() {
@@ -121,7 +123,7 @@ void ConnectionManager::reconnect() {
     
     if (currentRetryAttempt_ >= maxRetries_) {
         setState(Failed);
-        Q_EMIT statusMessage("Failed to connect after " + QString::number(maxRetries_) + " attempts", "error");
+        Q_EMIT statusMessage("Node is not ready yet; checking again every 30 seconds", "warning");
         return;
     }
     
@@ -168,13 +170,15 @@ void ConnectionManager::call(const QString& method, const QJsonObject& params,
 
 void ConnectionManager::callNamed(const QString& method, const QJsonObject& params,
                                   std::function<void(const QJsonObject&)> onSuccess,
-                                  std::function<void(const QString&)> onError)
+                                  std::function<void(const QString&)> onError,
+                                  std::function<void(const QString&, const QJsonObject&)> onErrorDetails)
 {
     RpcCall call;
     call.method = method;
     call.params = params;
     call.onSuccess = onSuccess;
     call.onError = onError;
+    call.onErrorDetails = onErrorDetails;
     call.attempts = 0;
     call.namedParams = true;
     
@@ -207,10 +211,18 @@ void ConnectionManager::setState(ConnectionState newState) {
     if (newState == Connected) {
         consecutiveFailures_ = 0;
         currentRetryAttempt_ = 0;
-        healthCheckTimer_->start();
+        reconnectTimer_->stop();
+        healthCheckTimer_->start(healthCheckInterval_);
         queueProcessTimer_->start();
         Q_EMIT connected();
         Q_EMIT statusMessage("✅ Connected to daemon", "info");
+    } else if (newState == Failed) {
+        // Large pre-Orchard databases can need nearly an hour for the one-time
+        // migration. Exhausting the fast reconnect budget must not strand a
+        // healthy daemon that becomes ready later. Only probe readiness; queued
+        // wallet calls remain disabled until a successful RPC response.
+        reconnectTimer_->stop();
+        healthCheckTimer_->start(30000);
     } else if (newState == Disconnected) {
         healthCheckTimer_->stop();
         Q_EMIT disconnected();
@@ -224,7 +236,7 @@ void ConnectionManager::scheduleHealthCheck() {
 }
 
 void ConnectionManager::onHealthCheckTimer() {
-    if (state_ == Connected) {
+    if (state_ == Connected || state_ == Failed) {
         performHealthCheck();
     }
 }
@@ -238,6 +250,7 @@ void ConnectionManager::performHealthCheck() {
     // Read cookie
     QString cookie = readCookie();
     if (cookie.isEmpty()) {
+        if (state_ == Failed) return; // Keep the slow probe, without reviving fast retries.
         if (state_ == Connected) {
             Q_EMIT statusMessage("Lost connection to daemon (cookie missing)", "error");
             setState(Reconnecting);
@@ -294,23 +307,25 @@ void ConnectionManager::performHealthCheck() {
             return;
         }
         
-        if (replyPtr->error() == QNetworkReply::NoError) {
+        const auto doc = QJsonDocument::fromJson(replyPtr->readAll());
+        const auto object = doc.object();
+        const auto error = object.value("error");
+        const auto result = object.value("result");
+        const double height = result.toDouble(-1);
+        const bool ready = replyPtr->error() == QNetworkReply::NoError &&
+            doc.isObject() && (error.isNull() || error.isUndefined()) &&
+            result.isDouble() && height >= 0 &&
+            height <= std::numeric_limits<int>::max() && std::floor(height) == height;
+        if (ready) {
             // Success
             if (state_ != Connected) {
                 setState(Connected);
             }
             consecutiveFailures_ = 0;
             
-            // Parse response to get block height
-            QByteArray response = replyPtr->readAll();
-            QJsonDocument doc = QJsonDocument::fromJson(response);
-            if (doc.isObject()) {
-                QJsonObject obj = doc.object();
-                if (obj.contains("result")) {
-                    int blocks = obj["result"].toInt();
-                    Q_EMIT blockchainSynced(blocks, blocks);
-                }
-            }
+            // getblockcount proves RPC readiness, but says nothing about the
+            // best header. The regular blockchain.getinfo poll supplies both
+            // heights for the sync display.
         } else {
             // Failure
             consecutiveFailures_++;
@@ -365,6 +380,9 @@ void ConnectionManager::executeRpcCall(const RpcCall& call) {
         if (call.onError) {
             call.onError("Cookie authentication failed");
         }
+        if (call.onErrorDetails) {
+            call.onErrorDetails("Cookie authentication failed", {});
+        }
         Q_EMIT rpcError(call.method, "Cookie authentication failed");
         return;
     }
@@ -416,9 +434,13 @@ void ConnectionManager::executeRpcCall(const RpcCall& call) {
                 QJsonObject obj = doc.object();
                 
                 if (obj.contains("error") && !obj["error"].isNull()) {
-                    QString error = obj["error"].toObject()["message"].toString();
+                    const QJsonObject rpcErrorObject = obj["error"].toObject();
+                    QString error = rpcErrorObject.value("message").toString("Malformed RPC error");
                     if (call.onError) {
                         call.onError(error);
+                    }
+                    if (call.onErrorDetails) {
+                        call.onErrorDetails(error, rpcErrorObject.value("data").toObject());
                     }
                     Q_EMIT rpcError(call.method, error);
                 } else if (obj.contains("result")) {
@@ -427,12 +449,25 @@ void ConnectionManager::executeRpcCall(const RpcCall& call) {
                         call.onSuccess(result);
                     }
                     Q_EMIT rpcSuccess(call.method, result);
+                } else {
+                    const QString error = "RPC response missing result or error";
+                    if (call.onError) call.onError(error);
+                    if (call.onErrorDetails) call.onErrorDetails(error, {});
+                    Q_EMIT rpcError(call.method, error);
                 }
+            } else {
+                const QString error = "Malformed RPC response";
+                if (call.onError) call.onError(error);
+                if (call.onErrorDetails) call.onErrorDetails(error, {});
+                Q_EMIT rpcError(call.method, error);
             }
         } else {
             QString error = replyPtr->errorString();
             if (call.onError) {
                 call.onError(error);
+            }
+            if (call.onErrorDetails) {
+                call.onErrorDetails(error, {});
             }
             Q_EMIT rpcError(call.method, error);
         }

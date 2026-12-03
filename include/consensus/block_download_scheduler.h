@@ -43,6 +43,7 @@
 #include <string>
 #include <thread>
 #include <cstdint>
+#include <span>
 
 namespace dinero {
 
@@ -83,6 +84,9 @@ struct BlockFetchState {
     // full acceptance pass under the block-ingress lock); it is promoted to
     // CONNECTED once the active chain carries this hash at this height.
     bool side_accepted = false;
+    // Ordered CSN proof validation and replay/delta persistence completed for
+    // this exact hash. Receipt alone is not this acknowledgment or activation.
+    bool stateless_proof_staged = false;
 
     BlockFetchState(const uint256& hash, uint32_t h)
         : block_hash(hash), height(h), status(FetchStatus::MISSING) {}
@@ -194,6 +198,12 @@ public:
      * @return true if block is valid and stored
      */
     bool OnBlockReceived(const Block& block, FilePosition* stored_pos_out = nullptr);
+
+    // Header-selected Orchard body storage only: exact framing/identity/size
+    // checks, never proof or canonical acceptance. Requires an expected tip
+    // download and real storage. Stateless mode requires the explicit compact
+    // typed callback; historical proof/backfill routing remains separate.
+    bool OnOrchardBlockReceived(std::span<const uint8_t> bytes);
 
     /**
      * #375: consume a block ONLY if it is an expected AssumeUTXO backfill
@@ -330,6 +340,12 @@ public:
      */
     bool MarkBlockInvalid(const uint256& block_hash);
 
+    // Called by the ordered CSN worker only after successful proof validation
+    // and durable replay/delta staging. Acknowledges a current RECEIVED hash;
+    // never changes canonical membership or turns missing/invalid data valid.
+    bool AcknowledgeStatelessProofStaged(const uint256& block_hash);
+
+
     /**
      * Mark a queued block as consumed by the ordered validation path.
      *
@@ -407,10 +423,26 @@ public:
      */
     using ConnectBlockCallback = std::function<ConnectBlockResult(const Block& block, const std::string& source)>;
 
-    /**
-     * Callback type for querying the actual chainstate tip height.
-     * Used by TryConnectStoredBlocksLocked to enforce strict tip+1 ordering.
-     */
+    // Exact mixed bodies have no implicit historical Block conversion.
+    using ConnectBlockBytesCallback = std::function<ConnectBlockResult(
+        const std::vector<uint8_t>&, const uint256&, uint32_t, const std::string&)>;
+
+    // Set before dispatch begins. Called outside the scheduler mutex with
+    // owned exact bytes and the captured header-selected identity.
+    void SetConnectBlockBytesCallback(ConnectBlockBytesCallback callback) {
+        connect_block_bytes_callback_ = std::move(callback);
+    }
+
+    // Explicit compact Orchard path, configured before dispatch. Historical
+    // stateless bodies still require their separate ordered proof worker.
+    // Invoked outside mutex_; the callback must authenticate the live compact
+    // storage owner and perform canonical validation before CONNECTED.
+    void SetCompactOrchardConnectCallback(ConnectBlockBytesCallback callback) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        compact_orchard_connect_callback_ = std::move(callback);
+    }
+
+    /** Callback for the actual chainstate tip, used for tip+1 ordering. */
     using GetTipHeightCallback = std::function<uint32_t()>;
 
     /**
@@ -496,7 +528,15 @@ public:
      * @param height The current local tip height
      */
     void SetLocalTipHeight(uint32_t height) {
-        local_tip_height_.store(height);
+        const uint32_t prior = local_tip_height_.exchange(height);
+        if (height < prior) rescan_after_tip_regression_.store(true);
+        driver_cv_.notify_all();
+    }
+
+    // Safe while the chainstate's activation lock is held: this only sets an
+    // atomic flag. Tick performs the actual rescan after that lock is released.
+    void RequestTipRescan() {
+        rescan_after_tip_regression_.store(true);
         driver_cv_.notify_all();
     }
 
@@ -542,6 +582,13 @@ public:
     void SetTipRetryTimeout(std::chrono::milliseconds timeout) {
         std::lock_guard<std::mutex> lock(mutex_);
         tip_retry_timeout_ = timeout;
+    }
+
+    // How long a peer whose tip requests keep timing out is left out of
+    // getdata (see slow_peers_).
+    void SetSlowPeerCooldown(std::chrono::milliseconds cooldown) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        slow_peer_cooldown_ = cooldown;
     }
 
     // Stall watchdog (defense-in-depth net): if the tip makes no progress for
@@ -737,6 +784,10 @@ private:
     // Local chainstate tip height (blocks at or below are already synced).
     // Mutable: IsFullySynchronized() refreshes from callback to prevent stale-tip stalls.
     mutable std::atomic<uint32_t> local_tip_height_{0};
+    // Operator invalidation/reorg can lower the active tip while the download
+    // driver is running. The setter is lock-free; Tick rebuilds under mutex_.
+    mutable std::atomic<bool> rescan_after_tip_regression_{false};
+    uint64_t observed_eligibility_generation_{0};  // guarded by mutex_
 
     // True after OnHeadersProcessed() has been called at least once.
     // Before this, the scheduler hasn't populated missing_blocks_ yet,
@@ -789,6 +840,9 @@ private:
     std::function<void(const uint256&, const FilePosition&)> persist_body_position_callback_;
     DisconnectPeerCallback disconnect_peer_callback_;
     ConnectBlockCallback connect_block_callback_;
+    ConnectBlockBytesCallback connect_block_bytes_callback_;
+    ConnectBlockBytesCallback compact_orchard_connect_callback_;
+    bool canonical_drain_active_ = false; // guarded by mutex_, includes unlocked callback
     GetTipHeightCallback get_tip_height_callback_;
     GetBlockHashAtHeightCallback get_block_hash_at_height_callback_;
     ExternalBackpressureCallback external_backpressure_callback_;
@@ -874,11 +928,24 @@ private:
 
     std::unordered_map<uint256, std::string> announcing_peers_;
     std::chrono::milliseconds tip_retry_timeout_{750};
+
+    // Peers whose tip-sync getdata keep expiring unanswered. Each expiry adds a
+    // miss and each block the peer delivers cancels one; at kSlowPeerTimeouts
+    // net misses the peer is staged into the request skip-set for
+    // slow_peer_cooldown_. The daemon callback's liveness guard still never
+    // drops to zero recipients.
+    struct SlowPeer {
+        uint32_t missed = 0;
+        std::chrono::steady_clock::time_point demoted_at{};
+    };
+    static constexpr uint32_t kSlowPeerTimeouts = 2;
+    std::unordered_map<std::string, SlowPeer> slow_peers_;  // guarded by mutex_
+    std::chrono::milliseconds slow_peer_cooldown_{std::chrono::seconds(60)};
     std::atomic<bool> driver_running_{false};
     std::atomic<bool> driver_stop_{false};
     std::thread driver_thread_;
     mutable std::mutex driver_mutex_;
-    std::condition_variable driver_cv_;
+    mutable std::condition_variable driver_cv_;
 
     // ── AssumeUTXO backfill private state ────────────────────────────────────
     // Backfill queue entries reuse BlockFetchState (hash, height, status,
@@ -913,7 +980,7 @@ private:
     // On connection failure (missing parent), requests the PARENT hash
     // via SendGetData — never re-requests the same child block.
     // Caller MUST hold mutex_.
-    size_t TryConnectStoredBlocksLocked(size_t max_blocks = 32);
+    size_t TryConnectStoredBlocksLocked(std::unique_lock<std::mutex>& lock, size_t max_blocks = 32);
 
     // Stage a getdata for block_hash/block_height into deferred_sends_ with
     // its skip-set snapshot (from the per-queue *_peer_lacks_body_at_or_below_
@@ -921,6 +988,7 @@ private:
     // hold mutex_. The actual send happens in DispatchDeferredSends().
     // for_backfill selects which per-queue skip-set to apply (bug #4): backfill
     // requests must ignore tip-queue demotions and vice versa.
+    void CreditTipBodyReceiptLocked(const std::string& peer);
     void StageGetdataLocked(const uint256& block_hash, uint32_t block_height,
                             bool for_backfill = false);
 
@@ -931,7 +999,7 @@ private:
 
     // Tick() body. Caller MUST hold mutex_. Network sends are staged via
     // StageGetdataLocked and dispatched by Tick() after the lock is released.
-    void TickLocked();
+    void TickLocked(std::unique_lock<std::mutex>& lock);
 
     // Stall watchdog, run at the top of TickLocked(). Tracks tip progress and,
     // on no-progress-with-work-queued for stall_watchdog_seconds_, force-recovers

@@ -28,6 +28,7 @@
 # ─────────────────────────────────────────────────────────────────────────
 add_library(dinero_consensus_core STATIC
   # Pure UTXO set (no database, no threading)
+  src/consensus/utxo_publication.cpp
   src/consensus/consensus_utxo_set.cpp
   src/consensus/consensus_invariants.cpp
 
@@ -81,9 +82,16 @@ target_include_directories(dinero_consensus_core PUBLIC
 )
 
 target_link_libraries(dinero_consensus_core PUBLIC
+  dinero_logging
   dinero_crypto
   dinero_pq        # Phase 6: P2MR spend validator (VerifyP2MRSpend) in script_validation.cpp
-  dinero_shielded  # v7 Shielded pool: commitment tree + nullifier set + validation
+  # dinero_shielded was linked here but resolved ZERO symbols (nm-verified,
+  # sep4 stage A): the kernel uses only header-only shielded code
+  # (ShieldedEpochSnapshot, compact.h inlines), which compiles via includes
+  # alone. The edge made every kernel user inherit sqlite3, dinero_zk and
+  # dinero_bip32 at link time for nothing. Real shielded users (the full
+  # dinero_consensus tier's members via dinero_core, orchard staging/reindex)
+  # keep their own declared edges.
   secp256k1
   OpenSSL::Crypto
   zstd  # For Utreexo proof compression
@@ -138,16 +146,14 @@ add_library(dinero_consensus STATIC
   src/consensus/chainparams_impl.cpp   # Chain parameters (mainnet/testnet/regtest)
   src/consensus/chainwork.cpp          # arith_uint256 for difficulty calculations
   src/consensus/block_index.cpp        # Phase 3B: Block index management and fork choice
+  src/consensus/block_index_record.cpp
   src/consensus/block_undo.cpp         # Block undo data structures
   src/consensus/merkle_root.cpp        # Phase 11a.2: Canonical merkle root computation
   src/consensus/witness_commitment.cpp # Phase 11c.1: Witness commitment structure (DINW magic)
   src/consensus/block_filter.cpp      # BIP158 GCS block filters for compact filter commitment
   src/consensus/filter_commitment.cpp # DNRF coinbase filter commitment (SegWit-style OP_RETURN)
   src/consensus/merkle_proof.cpp      # Merkle inclusion proof for coinbase verification
-  src/consensus/coins_db.cpp           # Phase M.1: CoinsDB (UTXO database backend)
-  src/consensus/global_utxo_set_impl.cpp  # Phase 11a: GlobalUTXOSet implementation
-  src/indexing/utxo_position_index.cpp    # Phase 11a: Global UTXO → Utreexo position index
-  src/consensus/coins_view_cache.cpp   # Phase M.1: CoinsViewCache (L1 UTXO cache)
+  src/consensus/utxo_publication.cpp
   src/consensus/consensus_utxo_set.cpp # Phase 2: Pure in-memory UTXO set (no DB, no mutex)
   src/consensus/stateless_verification.cpp # Phase 2.2: Stateless block verification (pure, no DB)
   src/consensus/consensus_invariants.cpp   # Forensic-grade invariant assertions
@@ -178,7 +184,6 @@ add_library(dinero_consensus STATIC
   src/consensus/csn_replay_data.cpp      # Historical CSN targets and spent metadata
   src/consensus/cpu_budget_monitor.cpp   # Phase E.2.d: CPU budget monitoring and validation timeouts
   src/consensus/undo.cpp                 # UndoRecord serialization for ChainDB
-  src/address/addr_codec.cpp           # Address encoding/decoding (Taproot support)
   src/address/addr_types.cpp           # Address type definitions
   src/crypto/ripemd160.cpp             # Crypto primitives
   src/common/serialization.cpp         # Serialization utilities
@@ -188,46 +193,55 @@ add_library(dinero_consensus STATIC
   src/primitives/transaction_serializer.cpp  # TransactionSerializer helpers (ToHex, FromHex, Deserialize)
   src/primitives/hash_domains.cpp      # Phase M.3: Semantic hash domains (TxId, BlockHash, etc.)
   src/common/sha256d.cpp               # SHA256d hashing
+  # Task 2.5 Step 3: pq kernel folded in (its primitive deps, uint256::IsNull
+  # and Transaction::GetBaseSize, are defined only in the consensus tier, so
+  # declaring them from dinero_pq would close a cycle).
+  src/consensus/pq/scheme_registry.cpp
+  src/consensus/pq/ml_dsa_65.cpp
+  src/consensus/pq/ml_dsa_65_keygen.c
+  src/consensus/pq/p2mr_consensus.cpp
 )
 
-target_include_directories(dinero_consensus BEFORE PUBLIC
-  ${CMAKE_SOURCE_DIR}/third_party/rocksdb/include  # Must come BEFORE system paths to override Homebrew headers
+# Folded ml_dsa_65_keygen.c needs PQClean's internal headers and archive,
+# exactly as dinero_pq declares them (src/consensus/pq/CMakeLists.txt),
+# and the same C-standard/PIC settings dinero_pq sets for it.
+set_target_properties(dinero_consensus PROPERTIES
+  C_STANDARD 99
+  C_STANDARD_REQUIRED ON
+  POSITION_INDEPENDENT_CODE ON
 )
+target_include_directories(dinero_consensus PRIVATE
+  ${CMAKE_SOURCE_DIR}/third_party/pqclean/common
+  ${CMAKE_SOURCE_DIR}/third_party/pqclean/crypto_sign/ml-dsa-65/clean
+)
+target_link_libraries(dinero_consensus PRIVATE pqclean_ml_dsa_65)
+
+# Task 2.6 completed what Task 6.1a started: tx_validation.cpp now includes
+# chain_state_view.h, so NO consensus source reaches a rocksdb header and no
+# rocksdb include dir remains on this target at all.
 target_include_directories(dinero_consensus PUBLIC
   ${CMAKE_SOURCE_DIR}/include
   ${CMAKE_SOURCE_DIR}/src
-  ${CMAKE_SOURCE_DIR}/src/daemon
 )
 
 if(APPLE)
   target_link_libraries(dinero_consensus PUBLIC
+    dinero_logging
     dinero_crypto
-    dinero_pq       # Phase 6: P2MR spend validator (pq::VerifyP2MRSpend +
-                    # IsSchemeAcceptedAtHeight) is called from
-                    # script_validation.obj inside this library, and
-                    # transaction_validator.obj in dinero_chainstate. Carrying
-                    # it as a PUBLIC dep means every downstream target that
-                    # links dinero_consensus gets the PQ symbols transitively
-                    # rather than each test having to know to add it.
     dinero_zk       # Shielded proof system support
     jsoncpp_static  # Bundled (no Homebrew dependency)
     secp256k1
     OpenSSL::Crypto # script_crypto.cpp uses SHA256/RIPEMD160 directly
     zstd            # For Utreexo proof compression
-    RocksDB::rocksdb  # Phase M.1: CoinsDB requires RocksDB (CMake target)
-    sqlite3         # Transitive header dependency (wallet headers include sqlite3.h)
   )
 else()
   target_link_libraries(dinero_consensus PUBLIC
+    dinero_logging
     dinero_crypto
-    dinero_pq       # See APPLE branch above for the rationale; mirror the
-                    # PUBLIC dep here so non-Apple consumers get pq::* too.
     dinero_zk       # Shielded proof system support
     jsoncpp_static  # Bundled (same as Mac)
     secp256k1
     OpenSSL::Crypto # script_crypto.cpp uses SHA256/RIPEMD160 directly
     zstd            # For Utreexo proof compression
-    RocksDB::rocksdb  # Phase M.1: CoinsDB requires RocksDB (CMake target)
-    sqlite3         # Transitive header dependency (wallet headers include sqlite3.h)
   )
 endif()

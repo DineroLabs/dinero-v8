@@ -326,7 +326,11 @@ listen=true
 
 **Use Cases:**
 - `listen=true` - Public node (accepts inbound)
-- `listen=false` - Private node (outbound only)
+- `listen=false` - Private node (outbound only). No TCP listener or inbound QUIC
+  sessions or relay-backed inbound peers are accepted. Direct outbound QUIC
+  uses an ephemeral UDP socket, and originated relay circuits remain available.
+  Automatic relay registration and STUN discovery are disabled because there
+  is no inbound route to advertise.
 
 ---
 
@@ -373,9 +377,11 @@ connect=192.168.1.101:20999
 ```
 
 **Behavior:**
-- Daemon connects ONLY to these nodes
+- Daemon dials only these nodes and any explicitly configured `quicconnect` targets
+- `quicconnect` accepts numeric IPv4/IPv6 endpoints and hostnames with IPv4 records
 - Disables DNS seed discovery
-- Disables automatic peer discovery
+- Disables automatic peer and relay discovery, dial-back probes, and hole punching
+- Disables automatic STUN discovery, including public fallback servers
 - Use for isolated/private networks
 
 ---
@@ -386,7 +392,7 @@ connect=192.168.1.101:20999
 **Type:** Integer
 **Default:** `125`
 **Status:** STABLE
-**Valid:** `8-10000`
+**Valid:** `1-10000`
 
 Maximum number of total connections (inbound + outbound).
 
@@ -396,7 +402,7 @@ maxconnections=125
 ```
 
 **Constraints:**
-- Minimum: 8 (required for network health)
+- Minimum: 1 (for isolated or resource-constrained nodes; 8 or more is recommended for public nodes)
 - Maximum: 10000 (theoretical limit)
 - Recommended: 125 (default)
 
@@ -823,7 +829,7 @@ Pruning:
 
 3. **Valid Range Changed**
    - Old range: `p2p.maxconnections=1-1000`
-   - New range: `p2p.maxconnections=8-10000`
+   - New range: `p2p.maxconnections=1-10000` (8 or more recommended for public nodes)
    - **Policy:** Reject invalid configs with clear error message
 
 4. **Option Removed**
@@ -891,6 +897,32 @@ stratummaxconnections=100
 - Specify multiple times
 
 ---
+
+## Atomic Swaps (DIN <-> BTC)
+
+Off by default. With `swap.enable` unset the node starts no swap thread and
+creates no swap files. See `docs/design/din-btc-atomic-swaps.md`.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `swap.enable` | `0` | `1` runs the swap service and enables the `swap.*` RPCs |
+| `swap.btc_rpc` | (required) | Bitcoin Core RPC `HOST:PORT`. Bob's BTC funding uses that node's wallet, so load exactly one wallet. |
+| `swap.btc_rpc_user` / `swap.btc_rpc_pass` | | Bitcoin Core RPC credentials. The password is never logged. |
+| `swap.tick_seconds` | `30` | How often each swap is advanced |
+| `swap.tower_inbox` | (none) | Directory of a `dinero-swap-tower` inbox. When set, Bob's swaps arm the watchtower. |
+| `swap.din_fee_una` | `100000` | DIN claim/refund fee when T_din is 24 h or more away |
+| `swap.din_fee_urgent_una` | `1000000` | DIN claim fee within 6 h of T_din (linear in between) |
+| `swap.btc_fee_sat` | `1000` | BTC claim/refund fee |
+
+Swap files live in `<datadir>/swaps` (mode 0700), encrypted with a key derived
+from the wallet seed. Swap keys are derived at `m/1398227280'/...`, so a wallet
+restored from its seed can resume and refund. The wallet must be encrypted and
+unlocked to start a swap. While it is locked, swaps are paused and
+`swap.status` says so. Bob should run a watchtower if his wallet may be locked
+or offline near a deadline.
+
+`swap.offer`, `swap.accept` and `swap.cancel` are admin methods (refused under
+`--rpc-readonly`). Never expose them on a public RPC endpoint.
 
 ## Command-Line Override
 

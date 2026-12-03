@@ -1,3 +1,4 @@
+#include "daemon/orchard_network_block.h"
 /**
  * v0.14.0.4: Mining RPC Interface (getblocktemplate, submitblock)
  *
@@ -22,11 +23,15 @@
  */
 
 #include "din_json.h"
+#include "rpc/orchard_job_retry.h"
+#include "util/hex.h"
 #include "rpc/rpc_registry.h"
 #include "rpc/gbt_template_time.h"
 #include "consensus/state_commitment.h"
+#include "consensus/merkle_root.h"
 #include "rpc/longpoll_notifier.h"  // Server-side long-poll for getblocktemplate
 #include "daemon/daemon_context.h"
+#include "daemon/config.h"
 #include "daemon/services/chainstate_service.h"
 #include "daemon/services/config_service.h"
 #include "daemon/services/mempool_service.h"
@@ -36,6 +41,7 @@
 #include "mining/miner.h"  // v0.14.0.4: For DineroPoW::BitsToTargetHex
 #include "consensus/adapters/wallet_utxo_adapter.h"  // v2.2.0: UTXO adapter
 #include "consensus/utreexo_activation.h"  // Activation height source of truth
+#include "consensus/orchard_profile.h"
 #include "consensus/chainparams.h"  // For network-aware template safety defaults
 #include "daemon/block_acceptor.h"
 #include "common/logger.h"
@@ -181,10 +187,6 @@ din::Json rpc_getblocktemplate_v14(const ExecutionContext& ctx, const din::Json&
         return result;
     }
 
-    // Get mempool (returns a reference, not a pointer)
-    ::dinero::Mempool& mempool_ref = mempool_service->mempool();
-    ::dinero::Mempool* mempool = &mempool_ref;
-
     // Get mining address (REQUIRED)
     // Handle both object params {"address":"..."} and array params [{"address":"..."}]
     std::string mining_address;
@@ -261,20 +263,52 @@ din::Json rpc_getblocktemplate_v14(const ExecutionContext& ctx, const din::Json&
     if (params_obj.isMember("longpollid") && params_obj["longpollid"].isString()) {
         const std::string client_longpollid = params_obj["longpollid"].asString();
         if (!client_longpollid.empty()) {
-            auto cur_tip = chain_db->getTip();
-            const std::string current_best = cur_tip.ok() ? cur_tip.value().hash.GetHex() : "";
-            if (!current_best.empty() && client_longpollid == current_best) {
-                // Snapshot generation BEFORE waiting so a concurrent
-                // block-connect doesn't race past our observation.
-                auto& notifier = dinero::rpc::LongPollNotifier::instance();
-                const uint64_t seen_generation = notifier.currentGeneration();
-                notifier.waitForChange(seen_generation, std::chrono::milliseconds(8000));
-                // Fall through to template build; state reads below will
-                // pick up whatever the tip is now.
-            }
-            // client_longpollid != current_best: client is behind, give
+            auto& notifier = dinero::rpc::LongPollNotifier::instance();
+            notifier.waitIfCurrentTip([&] {
+                const auto tip = chain_db->getTip();
+                return tip.ok() && client_longpollid == tip->hash.GetHex();
+            }, std::chrono::milliseconds(8000));
+            // Build against fresh state below, including when a tip transition
+            // happened between the generation snapshot and the database read.
+            // A different current tip means the client is behind: give
             // them a fresh template immediately (no wait).
         }
+    }
+
+    // Route legacy callers before acquiring a mining owner: at the activation
+    // parent that acquisition independently replays the historical prefix.
+    // Unsupported callers must never start that work on every retry. Recheck
+    // below under the owner as well, since the selected tip can change here.
+    const auto early_tip = chain_db->getTip();
+    if (early_tip.ok() && early_tip->height >= 0 && early_tip->height < INT32_MAX &&
+        ::dinero::consensus::OrchardActiveForHeight(::dinero::Params(), uint32_t(early_tip->height) + 1)) {
+        const auto config=std::dynamic_pointer_cast<::dinero::ConfigService>(ctx.daemon->config);
+        const auto readiness=::dinero::mining::EvaluateMiningReadiness(chainstate.get(),ctx.daemon->p2p.get(),config.get());
+        if(!readiness.ready) {
+            InvalidateMiningJobsForSafety();PopulateTemplateSafetyError(result,readiness);return result;
+        }
+        bool capable = false;
+        if (params_obj["capabilities"].isArray())
+            for (const auto& capability : params_obj["capabilities"])
+                if (capability.isString() && capability.asString() == "orchard-immutable-jobs-v1") capable = true;
+        if (!capable || !excluded_txids.empty()) {
+            result["error"] = "Orchard mining requires immutable job support; use mining.getjob and mining.submit";
+            return result;
+        }
+        result["profile"] = "orchard-v1";
+        result["height"] = early_tip->height + 1;
+        result["previousblockhash"] = early_tip->hash.GetHex();
+        result["longpollid"] = early_tip->hash.GetHex();
+        result["immutable_job_rpc"] = "mining.getjob";
+        return result;
+    }
+
+    // Longpoll has finished. Keep selected coins, forest and tip from changing
+    // during readiness, construction and response serialization; acquire before pool use.
+    auto chain_guard = ::dinero::ChainstateService::AcquireMiningReadGuard(chainstate);
+    if(!chain_guard) {
+        result["error"] = "Selected mining owner unavailable";
+        return result;
     }
 
     // Safety gate: refuse templates when disconnected/behind, unless explicitly
@@ -299,13 +333,45 @@ din::Json rpc_getblocktemplate_v14(const ExecutionContext& ctx, const din::Json&
         ::dinero::g_logger.warning("[v14 GBT] Header/body convergence pending; serving validated active-tip continuity job");
     }
 
+    // A legacy GBT does not contain the mandatory typed Orchard proof frame.
+    // Advertise the immutable-job contract only to upgraded clients; never
+    // issue legacy work that cannot be accepted at the activation boundary.
+    const auto routing_tip = chain_db->getTip();
+    if (!routing_tip.ok() || routing_tip->height < 0 || routing_tip->height >= INT32_MAX) {
+        result["error"] = "Selected mining parent unavailable";
+        return result;
+    }
+    if (::dinero::consensus::OrchardActiveForHeight(::dinero::Params(), uint32_t(routing_tip->height) + 1)) {
+        bool capable = false;
+        if (params_obj["capabilities"].isArray())
+            for (const auto& capability : params_obj["capabilities"])
+                if (capability.isString() && capability.asString() == "orchard-immutable-jobs-v1") capable = true;
+        if (!capable || !excluded_txids.empty()) {
+            result["error"] = "Orchard mining requires immutable job support; use mining.getjob and mining.submit";
+            return result;
+        }
+        result["profile"] = "orchard-v1";
+        result["height"] = routing_tip->height + 1;
+        result["previousblockhash"] = routing_tip->hash.GetHex();
+        result["longpollid"] = routing_tip->hash.GetHex();
+        result["immutable_job_rpc"] = "mining.getjob";
+        return result;
+    }
+
     // ========================================================================
     // v0.14.0.4: Delegate to BlockAssembler::CreateNewBlock()
     // This is the ONLY place transaction selection happens (no duplication)
     // ========================================================================
 
+    // Acquire after longpoll; retain the pool through response serialization.
+    auto pool_use = ::dinero::MempoolService::AcquirePoolUse(mempool_service);
+    if (!pool_use) {
+        result["error"] = "Mempool service unavailable for template construction";
+        return result;
+    }
     ::dinero::BlockAssembler assembler(chain_db);
-    assembler.setMempool(mempool);
+    assembler.SetHeaderChainSelector(ctx.daemon->header_chain);
+    assembler.setMempool(&pool_use->Pool());
 
     // ========================================================================
     // v0.14.0.4: Configure Utreexo forest and UTXO provider for proof generation
@@ -353,7 +419,8 @@ din::Json rpc_getblocktemplate_v14(const ExecutionContext& ctx, const din::Json&
     assembler.SetBlockValidator(block_validator);
 
     // Create block template (CPFP-aware, deterministic, with Utreexo proof)
-    auto block = assembler.CreateNewBlock(mining_address, excluded_txids);
+    std::unordered_map<uint256, uint64_t> transaction_fees;
+    auto block = assembler.CreateNewBlock(mining_address, excluded_txids, &transaction_fees);
 
     if (!block) {
         const std::string& detail = assembler.getLastTemplateError();
@@ -512,14 +579,8 @@ din::Json rpc_getblocktemplate_v14(const ExecutionContext& ctx, const din::Json&
         }
         tx_obj["data"] = hex_stream.str();
 
-        // Fee (from mempool, already calculated)
-        // Phase M.0: RPC boundary - convert hex to uint256 for mempool lookup
-        auto fee_opt = mempool->getTransactionFee(uint256::FromHexUnsafe(txid_hex));
-        if (fee_opt.has_value()) {
-            tx_obj["fee"] = static_cast<int64_t>(fee_opt.value());
-        } else {
-            tx_obj["fee"] = 0;
-        }
+        // This fee belongs to the same immutable selection as the returned body.
+        tx_obj["fee"] = static_cast<int64_t>(transaction_fees.at(tx.GetTxid().AsUint256()));
 
         transactions.append(tx_obj);
     }
@@ -701,7 +762,12 @@ static std::string to_hex(const std::string& binary) {
 // ---------------------------------------------------------------------------
 struct MiningJob {
     std::string job_id;
-    dinero::Block block;                       // Complete immutable block (Block object, not bytes)
+    dinero::Block block;                       // Historical body only
+    std::shared_ptr<const dinero::OrchardMiningTemplate> orchard;
+    std::weak_ptr<dinero::ChainstateService> orchard_owner;
+    const dinero::BlockHeader& Header() const noexcept {
+        return orchard ? orchard->Header() : block.header;
+    }
     uint256 tip_hash_at_creation;              // block.header.prev_block_hash
     uint32_t height = 0;
     uint32_t bits = 0;
@@ -719,6 +785,8 @@ struct MiningJob {
 class MiningJobStore {
     mutable std::mutex mutex_;
     std::map<std::string, std::shared_ptr<const MiningJob>> jobs_;
+    std::map<std::string, uint64_t> last_use_;
+    uint64_t access_counter_ = 0;
     uint64_t counter_ = 0;
     static constexpr size_t MAX_JOBS = 32;
     static constexpr int TTL_SECONDS = 600;  // 10 minutes
@@ -730,6 +798,7 @@ class MiningJobStore {
             auto age_s = std::chrono::duration_cast<std::chrono::seconds>(
                 now - it->second->created_at).count();
             if (age_s > TTL_SECONDS) {
+                last_use_.erase(it->first);
                 it = jobs_.erase(it);
             } else {
                 ++it;
@@ -745,14 +814,17 @@ public:
         ++counter_;
         std::ostringstream oss;
         oss << std::hex << std::setfill('0')
-            << std::setw(4) << (counter_ & 0xFFFF)
+            << std::setw(16) << counter_
             << std::setw(8) << job.height;
         std::string id = oss.str();
         job.job_id = id;
 
         while (jobs_.size() >= MAX_JOBS) {
-            jobs_.erase(jobs_.begin());
+            const auto oldest = std::min_element(last_use_.begin(), last_use_.end(),
+                [](const auto& a, const auto& b) { return a.second < b.second; });
+            jobs_.erase(oldest->first); last_use_.erase(oldest);
         }
+        last_use_[id] = ++access_counter_;
 
         jobs_[id] = std::make_shared<const MiningJob>(std::move(job));
         return id;
@@ -764,19 +836,21 @@ public:
         evict_expired_locked();
         auto it = jobs_.find(job_id);
         if (it == jobs_.end()) return nullptr;
+        last_use_[job_id] = ++access_counter_;
         return it->second;
     }
 
     // Remove a single job (e.g. after successful block submission).
     void remove(const std::string& job_id) {
         std::lock_guard<std::mutex> lock(mutex_);
-        jobs_.erase(job_id);
+        jobs_.erase(job_id); last_use_.erase(job_id);
     }
 
     // Remove every cached job (used when mining readiness becomes unsafe).
     void invalidate_all() {
         std::lock_guard<std::mutex> lock(mutex_);
         jobs_.clear();
+        last_use_.clear();
     }
 
     // Evict all jobs whose tip doesn't match current_tip.
@@ -784,6 +858,7 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         for (auto it = jobs_.begin(); it != jobs_.end(); ) {
             if (!(it->second->tip_hash_at_creation == current_tip)) {
+                last_use_.erase(it->first);
                 it = jobs_.erase(it);
             } else {
                 ++it;
@@ -799,6 +874,70 @@ void InvalidateMiningJobsForSafety() {
     g_job_store.invalidate_all();
 }
 }  // namespace
+
+namespace {
+std::shared_ptr<const dinero::OrchardMiningTemplate> DeriveOrchardPayoutJob(
+    const dinero::OrchardMiningTemplate& base, const din::Json& request,
+    dinero::MiningChainstateReadGuard& guard) {
+    auto coinbase = base.Transactions().front().Historical();
+    uint64_t expected = 0;
+    for (const auto& output : coinbase.vout) {
+        const auto sum = dinero::CheckedAddUna(expected, output.value.GetUna());
+        if (!sum) throw std::invalid_argument("Coinbase value overflow");
+        expected = *sum;
+    }
+    // The selected owner regenerates every witness/filter/state commitment.
+    // They are never supplied by a pool or copied from a previous coinbase ID.
+    std::erase_if(coinbase.vout, [](const auto& output) {
+        return !output.scriptPubKey.empty() && output.scriptPubKey.front() == 0x6a;
+    });
+    if (request.isMember("coinbase_outputs")) {
+        const auto& outputs = request["coinbase_outputs"];
+        if (!outputs.isArray() || outputs.empty() || outputs.size() > 1024)
+            throw std::invalid_argument("Invalid pool payout count");
+        std::vector<dinero::TxOutput> payouts;
+        uint64_t sum = 0;
+        for (const auto& output : outputs) {
+            if (!output.isObject() || !output["value_una"].isUInt64() ||
+                !output["script_pubkey_hex"].isString())
+                throw std::invalid_argument("Invalid pool payout output");
+            const auto script_hex = output["script_pubkey_hex"].asString();
+            std::vector<uint8_t> script;
+            if (script_hex.empty() || script_hex.size() > 20000 ||
+                !::util::unhex(script_hex, script) || script.empty() || script.front() == 0x6a)
+                throw std::invalid_argument("Invalid pool payout script");
+            const auto value = output["value_una"].asUInt64();
+            const auto total = dinero::CheckedAddUna(sum, value);
+            if (!total || *total > expected) throw std::invalid_argument("Pool payout exceeds coinbase value");
+            sum = *total;
+            payouts.emplace_back(dinero::AmountUna::Una(value), script);
+        }
+        if (sum != expected) throw std::invalid_argument("Pool payouts must equal the exact coinbase value");
+        coinbase.vout = std::move(payouts);
+    }
+    if (request.isMember("coinbase_extranonce")) {
+        if (!request["coinbase_extranonce"].isUInt())
+            throw std::invalid_argument("Invalid pool coinbase extranonce");
+        const uint32_t extranonce = request["coinbase_extranonce"].asUInt();
+        auto& script = coinbase.vin.front().scriptSig;
+        if (script.size() > 95) throw std::invalid_argument("Coinbase script exceeds extranonce bound");
+        script.push_back(4);
+        for (unsigned i = 0; i < 4; ++i) script.push_back(uint8_t(extranonce >> (8 * i)));
+    }
+    const auto& transactions = base.Transactions();
+    const auto result = guard.BuildOrchardTemplate(base.Header(), coinbase,
+        std::span<const dinero::MempoolTransaction>(transactions).subspan(1), base.Height());
+    if (!result || result->Height() != base.Height() ||
+        result->Header().prev_block_hash != base.Header().prev_block_hash ||
+        result->TotalFees() != base.TotalFees() || result->Weight() > 4000000 ||
+        result->Transactions().size() != transactions.size())
+        throw std::runtime_error("Derived pool job identity unavailable");
+    for (size_t i = 1; i < transactions.size(); ++i)
+        if (result->Transactions()[i].Serialize() != transactions[i].Serialize())
+            throw std::runtime_error("Derived pool job changed selected transactions");
+    return result;
+}
+} // namespace
 
 // ---------------------------------------------------------------------------
 // mining.getjob — build immutable block, store server-side, return header
@@ -840,6 +979,10 @@ din::Json rpc_mining_getjob(const ExecutionContext& ctx, const din::Json& params
     else if (params.isObject())                       params_obj = params;
     else { result["error"] = "Missing required parameter: address"; return result; }
 
+    if (params_obj.isMember("include_block") && !params_obj["include_block"].isBool()) {
+        result["error"] = "include_block must be a boolean";
+        return result;
+    }
     if (!params_obj.isMember("address") || !params_obj["address"].isString()) {
         result["error"] = "Missing or invalid address parameter";
         return result;
@@ -847,6 +990,21 @@ din::Json rpc_mining_getjob(const ExecutionContext& ctx, const din::Json& params
     std::string mining_address = params_obj["address"].asString();
     if (mining_address.empty() || mining_address.length() < 10) {
         result["error"] = "Invalid mining address";
+        return result;
+    }
+
+    if (params_obj["longpollid"].isString()) {
+        const auto client_tip=params_obj["longpollid"].asString();
+        if (!client_tip.empty())
+            dinero::rpc::LongPollNotifier::instance().waitIfCurrentTip([&] {
+                const auto tip=chain_db->getTip();
+                return tip.ok() && client_tip==tip->hash.GetHex();
+            }, std::chrono::milliseconds(8000));
+    }
+
+    auto chain_guard = ::dinero::ChainstateService::AcquireMiningReadGuard(chainstate);
+    if(!chain_guard) {
+        result["error"] = "Selected mining owner unavailable";
         return result;
     }
 
@@ -872,50 +1030,161 @@ din::Json rpc_mining_getjob(const ExecutionContext& ctx, const din::Json& params
     }
 
     // --- Build block via CreateNewBlock (single authoritative source) ---
-    ::dinero::Mempool& mempool_ref = mempool_service->mempool();
+    auto pool_use = ::dinero::MempoolService::AcquirePoolUse(mempool_service);
+    if (!pool_use) {
+        result["error"] = "Mempool service unavailable for job construction";
+        return result;
+    }
     ::dinero::BlockAssembler assembler(chain_db);
-    assembler.setMempool(&mempool_ref);
+    assembler.SetHeaderChainSelector(ctx.daemon->header_chain);
+    assembler.setMempool(&pool_use->Pool());
 
-    auto* utreexo_forest = chainstate->utreexoForest();
-    auto* utxo_index = chainstate->utxoIndex();
-    std::shared_ptr<dinero::consensus::WalletUTXOAdapter> utxo_adapter;
-    if (utreexo_forest && utxo_index) {
-        utxo_adapter = std::make_shared<dinero::consensus::WalletUTXOAdapter>(utxo_index);
-        assembler.SetConsensusUTXOSet(chainstate->GetConsensusUTXOSet());  // snapshot forest under shared lock (UAF guard)
-        assembler.SetUTXOProvider(utxo_adapter);
-    }
-
-    // Wire BlockValidator for Utreexo root computation (single source of truth)
-    auto* block_validator = chainstate->GetBlockValidator();
-    if (!block_validator) {
-        result["error"] = "Block validator unavailable (Utreexo oracle not wired)";
-        ::dinero::g_logger.error("[mining.getjob] BlockValidator missing; refusing job generation");
+    const auto selected_tip = chain_db->getTip();
+    if (!selected_tip.ok() || selected_tip->height < 0 || selected_tip->height >= INT32_MAX ||
+        !::dinero::consensus::OrchardProfileConfigurationValid(::dinero::Params())) {
+        result["error"] = "Selected mining parent unavailable";
         return result;
     }
-    assembler.SetBlockValidator(block_validator);
+    MiningJob job;
+    if (::dinero::consensus::OrchardActiveForHeight(::dinero::Params(), uint32_t(selected_tip->height) + 1)) {
+        try {
+            if (params_obj.isMember("base_job_id")) {
+                if (!params_obj["base_job_id"].isString())
+                    throw std::invalid_argument("Invalid base job identity");
+                const auto base = g_job_store.lookup(params_obj["base_job_id"].asString());
+                if (!base || !base->orchard || base->orchard_owner.lock() != chainstate ||
+                    base->tip_hash_at_creation != selected_tip->hash)
+                    throw std::invalid_argument("Pool base job expired or selected parent changed");
+                job.orchard = base->orchard;
+            } else {
+                // A block that arrives while the job is built is not an error:
+                // build it once more on the new tip (rpc/orchard_job_retry.h).
+                bool rebuilt = false;
+                job.orchard = ::dinero::rpc::BuildOrchardJobOnceMoreIfTipMoved(
+                    [&] { return assembler.CreateOrchardBlock(mining_address, *chain_guard); },
+                    [&]() -> std::optional<uint256> {
+                        const auto now = chain_db->getTip();
+                        if (!now.ok()) return std::nullopt;
+                        return now->hash;
+                    },
+                    selected_tip->hash, &rebuilt);
+                if (rebuilt)
+                    ::dinero::g_logger.info("[mining.getjob] a block arrived while the job was being built; "
+                                            "the job was built again on the new tip");
+            }
+            if (job.orchard && (params_obj.isMember("coinbase_outputs") ||
+                params_obj.isMember("coinbase_extranonce")))
+                job.orchard = DeriveOrchardPayoutJob(*job.orchard, params_obj, *chain_guard);
+        } catch (const std::exception& error) {
+            // Keep the RPC refusal stable; retain the construction cause in
+            // the node log for diagnosis without exposing it over JSON-RPC.
+            try { ::dinero::g_logger.warning(std::string("[Orchard mining diagnostic] ") + error.what()); }
+            catch (...) {}
+            result["error"] = "Selected Orchard mining construction unavailable";
+            return result;
+        }
+        if (!job.orchard) {
+            result["error"] = "Selected Orchard mining construction unavailable";
+            return result;
+        }
+        job.orchard_owner = chainstate;
+        job.coinbase_txid_hex = job.orchard->Transactions().front().GetTxid().AsUint256().GetHex();
+    } else {
+        if (params_obj.isMember("base_job_id") || params_obj.isMember("coinbase_outputs") ||
+            params_obj.isMember("coinbase_extranonce")) {
+            result["error"] = "Pool payout jobs require the Orchard profile";
+            return result;
+        }
+        auto* utreexo_forest = chainstate->utreexoForest();
+        auto* utxo_index = chainstate->utxoIndex();
+        auto* consensus_utxo_set = chainstate->GetConsensusUTXOSet();
+        if (utreexo_forest && consensus_utxo_set) {
+            if (!::GetConfig().utreexo_stateless) {
+                // Full-node templates consume selected chain coins, including inputs
+                // unrelated to the local wallet. The outer activation guard retains
+                // the selected view through construction; chainstate owns the set.
+                std::shared_ptr<dinero::consensus::IUTXOProvider> provider(
+                    static_cast<dinero::consensus::IUTXOProvider*>(consensus_utxo_set),
+                    [](dinero::consensus::IUTXOProvider*) {});
+                assembler.SetConsensusUTXOSet(consensus_utxo_set);
+                assembler.SetUTXOProvider(std::move(provider));
+            } else if (utxo_index) {
+                // Preserve the existing stateless path. Frozen/pre-base resolution
+                // and the Utreexo oracle require separate qualification.
+                assembler.SetConsensusUTXOSet(consensus_utxo_set);
+                assembler.SetUTXOProvider(
+                    std::make_shared<dinero::consensus::WalletUTXOAdapter>(utxo_index));
+            }
+        }
 
-    auto block_ptr = assembler.CreateNewBlock(mining_address);
-    if (!block_ptr) {
-        const std::string& detail = assembler.getLastTemplateError();
-        result["error"] = detail.empty() ? "Failed to create block template"
-                                         : "Failed to create block template: " + detail;
-        return result;
+        // Wire BlockValidator for Utreexo root computation (single source of truth)
+        auto* block_validator = chainstate->GetBlockValidator();
+        if (!block_validator) {
+            result["error"] = "Block validator unavailable (Utreexo oracle not wired)";
+            ::dinero::g_logger.error("[mining.getjob] BlockValidator missing; refusing job generation");
+            return result;
+        }
+        assembler.SetBlockValidator(block_validator);
+
+        auto block_ptr = assembler.CreateNewBlock(mining_address);
+        if (!block_ptr) {
+            const std::string& detail = assembler.getLastTemplateError();
+            result["error"] = detail.empty() ? "Failed to create block template"
+                                             : "Failed to create block template: " + detail;
+            return result;
+        }
+
+        job.block = *block_ptr;
+        if (!block_ptr->vtx.empty()) job.coinbase_txid_hex = block_ptr->vtx[0].GetTxid().AsUint256().GetHex();
     }
     auto stats = assembler.getBlockTemplateStats();
-
-    // --- Populate MiningJob from the Block object (structured fields only) ---
-    MiningJob job;
-    job.block = *block_ptr;
-    job.tip_hash_at_creation = block_ptr->header.prev_block_hash;
+    if (job.orchard) {
+        stats.height = job.orchard->Height();
+        stats.total_txs = job.orchard->Transactions().size();
+        stats.total_fees = job.orchard->TotalFees();
+        result["profile"] = "orchard-v1";
+        const auto& coinbase = job.orchard->Transactions().front().Historical();
+        const auto bytes = coinbase.Serialize(dinero::TxSerializationMode::WithWitness);
+        result["coinbase_hex"] = to_hex(bytes.data(), bytes.size());
+        if (params_obj.get("include_block", false).asBool()) {
+            const auto& wire = job.orchard->WireBytes();
+            result["block_hex"] = to_hex(wire.data(), wire.size());
+            std::vector<dinero::TxId> level;
+            for (const auto& transaction : job.orchard->Transactions()) level.push_back(transaction.GetTxid());
+            result["coinbase_merkle_path"] = din::Json(Json::arrayValue);
+            while (level.size() > 1) {
+                const auto& sibling = level[1].AsUint256();
+                result["coinbase_merkle_path"].append(to_hex(sibling.begin(), 32));
+                if (level.size() % 2) level.push_back(level.back());
+                std::vector<dinero::TxId> next;
+                next.reserve(level.size() / 2);
+                for (size_t i = 0; i < level.size(); i += 2)
+                    next.emplace_back(dinero::consensus::ComputeTransactionMerkleRoot(
+                        std::span<const dinero::TxId>(level).subspan(i, 2)));
+                level = std::move(next);
+            }
+            if (level.empty() || level.front().AsUint256() != job.orchard->Header().merkle_root) {
+                result = din::Json(); result["error"] = "Coinbase branch construction unavailable"; return result;
+            }
+        }
+        uint64_t value = 0;
+        for (const auto& output : coinbase.vout) {
+            const auto sum = dinero::CheckedAddUna(value, output.value.GetUna());
+            if (!sum) { result["error"] = "Coinbase value overflow"; return result; }
+            value = *sum;
+        }
+        result["coinbase_value_una"] = static_cast<Json::UInt64>(value);
+        result["transaction_count"] = static_cast<Json::UInt64>(stats.total_txs);
+        result["total_fees_una"] = static_cast<Json::UInt64>(stats.total_fees);
+    } else result["profile"] = "historical";
+    const auto header = job.Header();
+    job.tip_hash_at_creation = header.prev_block_hash;
     job.height = stats.height;
-    job.bits = block_ptr->header.difficulty;
-    job.template_time = block_ptr->header.timestamp;
+    job.bits = header.difficulty;
+    job.template_time = header.timestamp;
     job.max_time = job.template_time + 7200;
     job.target_hex = ::dinero::DineroPoW::BitsToTargetHex(job.bits);
-    job.utreexo_root_hex = block_ptr->header.utreexo_root.GetHex();
-    if (!block_ptr->vtx.empty()) {
-        job.coinbase_txid_hex = block_ptr->vtx[0].GetTxid().AsUint256().GetHex();
-    }
+    job.utreexo_root_hex = header.utreexo_root.GetHex();
     job.created_at = std::chrono::steady_clock::now();
 
     // Save for logging (job will be moved)
@@ -927,25 +1196,25 @@ din::Json rpc_mining_getjob(const ExecutionContext& ctx, const din::Json& params
     std::string job_id = g_job_store.store(std::move(job));
 
     // --- Build response: header + metadata ---
-    auto header_bytes = block_ptr->header.SerializeForHash();
+    auto header_bytes = header.SerializeForHash();
 
     result["job_id"] = job_id;
     result["header_hex"] = to_hex(header_bytes.data(), header_bytes.size());
-    result["target"] = ::dinero::DineroPoW::BitsToTargetHex(block_ptr->header.difficulty);
+    result["target"] = ::dinero::DineroPoW::BitsToTargetHex(header.difficulty);
     result["height"] = static_cast<int>(stats.height);
 
     std::ostringstream bits_hex;
-    bits_hex << std::hex << std::setfill('0') << std::setw(8) << block_ptr->header.difficulty;
+    bits_hex << std::hex << std::setfill('0') << std::setw(8) << header.difficulty;
     result["bits"] = bits_hex.str();
-    result["prev_hash"] = block_ptr->header.prev_block_hash.GetHex();
+    result["prev_hash"] = header.prev_block_hash.GetHex();
 
     // Header field offsets from struct (no magic numbers)
     result["nonce_offset"] = static_cast<int>(offsetof(dinero::BlockHeader, nonce));
     result["nonce_size"]   = static_cast<int>(sizeof(dinero::BlockHeader::nonce));
     result["ntime_offset"] = static_cast<int>(offsetof(dinero::BlockHeader, timestamp));
     result["ntime_size"]   = static_cast<int>(sizeof(dinero::BlockHeader::timestamp));
-    result["min_time"]     = static_cast<int64_t>(block_ptr->header.timestamp);
-    result["max_time"]     = static_cast<int64_t>(block_ptr->header.timestamp + 7200);
+    result["min_time"]     = static_cast<int64_t>(header.timestamp);
+    result["max_time"]     = static_cast<int64_t>(header.timestamp + 7200);
 
     ::dinero::g_logger.info("[mining.getjob] job=" + job_id +
         " height=" + std::to_string(stats.height) +
@@ -967,7 +1236,39 @@ din::Json rpc_mining_getjob(const ExecutionContext& ctx, const din::Json& params
 //   high-hash                        — hash does not meet target
 //   coinbase-modified-after-template — utreexo root integrity check failed
 //   block-rejected                   — consensus validation failed
+//   block-retained                   — valid so far and kept, but not the tip:
+//                                      another block at this height is preferred
+//                                      or still being prepared
 //
+// What mining.submit answers when the submitted block did not become the
+// tip, or null when it did. Separate from the handler so that it can be
+// tested without a node.
+//
+// A kept block is not a refusal of the work: the node stored it and it did
+// not become the tip (another block at that height is preferred or is still
+// being prepared). It is answered "block-retained", so that a miner or pool
+// does not record valid work as invalid. The job is left as it is: the same
+// solution sent again gets the same answer, and the job goes stale by itself
+// when the tip moves. Nothing is announced to peers for a kept block, and
+// the text promises nothing about what happens to it later.
+din::Json MiningSubmitRefusal(const ::dinero::BlockAcceptResult& accepted, bool orchard_job,
+        const ::dinero::uint256& hash, uint64_t height) {
+    din::Json result;
+    if (accepted.retained()) {
+        result["code"] = "block-retained";
+        result["error"] = "The block was kept but is not the tip: another block at this height is preferred or is "
+                          "still being prepared. The node keeps it as a candidate. Ask for a new job.";
+        return result;
+    }
+    if (accepted.rejected() || (orchard_job && (!accepted.connected ||
+        accepted.block_hash != hash || accepted.height != height))) {
+        result["code"] = "block-rejected";
+        result["error"] = accepted.reason;
+        return result;
+    }
+    return result; // null: accepted and, for an Orchard job, connected as this very block
+}
+
 din::Json rpc_mining_submit(const ExecutionContext& ctx, const din::Json& params) {
     din::Json result;
 
@@ -1018,8 +1319,23 @@ din::Json rpc_mining_submit(const ExecutionContext& ctx, const din::Json& params
         return result;
     }
 
+    std::shared_ptr<::dinero::ChainstateService> typed_owner;
+    std::unique_ptr<::dinero::ChainstateService::BlockIngressUse> typed_chain_guard;
+    if (job->orchard) {
+        typed_owner = job->orchard_owner.lock();
+        auto* actual_context = DaemonContext::instance();
+        if (!typed_owner || !ctx.daemon || ctx.daemon->chainstate != typed_owner ||
+            !actual_context || actual_context->chainstate != typed_owner) {
+            result["code"] = "stale-job";
+            result["error"] = "Orchard mining job owner unavailable";
+            return result;
+        }
+
+    }
+
     // --- 3. Stale-job: tip changed since job creation ---
-    if (ctx.daemon) {
+    // Orchard repeats this check under its final owner after detached proofs.
+    if (ctx.daemon && !job->orchard) {
         auto cs = std::dynamic_pointer_cast<::dinero::ChainstateService>(ctx.daemon->chainstate);
         if (cs) {
             auto* cdb = cs->GetChainDB();
@@ -1050,7 +1366,7 @@ din::Json rpc_mining_submit(const ExecutionContext& ctx, const din::Json& params
     }
 
     // --- 5. Build candidate header via struct field access (no byte offsets) ---
-    dinero::BlockHeader header = job->block.header;  // trivial copy (128 bytes)
+    dinero::BlockHeader header = job->Header();  // immutable family-specific owner
     header.nonce = nonce;
     if (has_ntime) {
         header.timestamp = ntime;
@@ -1076,11 +1392,53 @@ din::Json rpc_mining_submit(const ExecutionContext& ctx, const din::Json& params
     }
 
     // --- 8. Build full block with solved header, serialize, submit ---
-    dinero::Block candidate = job->block;   // deep copy (one-time cost for valid solution)
-    candidate.header = header;              // apply solved nonce/ntime
+    std::string block_hex;
+    if (job->orchard) {
+        auto bytes = job->orchard->WireBytes();
+        const auto prefix = header.SerializeForHash();
+        if (bytes.size() < prefix.size()) {
+            result["code"] = "block-rejected";
+            result["error"] = "Stored Orchard mining frame unavailable";
+            return result;
+        }
+        std::copy(prefix.begin(), prefix.end(), bytes.begin());
+        block_hex = to_hex(bytes.data(), bytes.size());
+    } else {
+        dinero::Block candidate = job->block;
+        candidate.header = header;
+        block_hex = to_hex(candidate.Serialize());
+    }
 
-    std::string block_binary = candidate.Serialize();
-    std::string block_hex = to_hex(block_binary);
+    if(job->orchard) {
+        // Construct the immutable solved frame before acquiring the final
+        // selected owner. That owner captures and verifies proofs detached,
+        // then holds the selected parent through acceptance and job removal.
+        typed_chain_guard = ::dinero::ChainstateService::AcquireBlockIngressUse(typed_owner,&block_hex);
+        auto* final_context = DaemonContext::instance();
+        if(!typed_chain_guard || !ctx.daemon || ctx.daemon->chainstate!=typed_owner ||
+            !final_context || final_context->chainstate!=typed_owner) {
+            result["code"] = "stale-job";
+            result["error"] = "Orchard mining job owner unavailable";
+            return result;
+        }
+        // Detached work may outlive expiry, invalidation or another successful
+        // submission. Recheck the same immutable job under the final owner.
+        if(g_job_store.lookup(job_id)!=job) {
+            result["code"]="stale-job";
+            result["error"]="Orchard mining job expired or invalidated during verification";
+            return result;
+        }
+        const auto parent = typed_owner->GetChainDB() ? typed_owner->GetChainDB()->getTip()
+            : dinero::StatusOr<dinero::TipInfo>(dinero::Status::NotFound);
+        const auto* active = typed_owner->GetActiveTip();
+        if (!parent.ok() || !active || active->hash != job->tip_hash_at_creation ||
+            parent->hash != active->hash || parent->height != int32_t(active->height) ||
+            uint64_t(active->height) + 1 != job->height) {
+            result["code"] = "stale-job";
+            result["error"] = "Orchard mining parent changed";
+            return result;
+        }
+    }
 
     ::dinero::g_logger.info("[mining.submit] Submitting job=" + job_id +
         " nonce=" + std::to_string(nonce) +
@@ -1090,15 +1448,22 @@ din::Json rpc_mining_submit(const ExecutionContext& ctx, const din::Json& params
 
     auto accept_result = ::dinero::BlockAcceptor::AcceptBlockFromRPC(block_hex, "mining_submit");
 
-    if (accept_result.rejected()) {
-        result["code"] = "block-rejected";
-        result["error"] = accept_result.reason;
-        ::dinero::g_logger.error("[mining.submit] REJECTED: " + accept_result.reason);
+    if (const auto refusal = MiningSubmitRefusal(accept_result, bool(job->orchard), hash, job->height); !refusal.isNull()) {
+        result = refusal;
+        if (accept_result.retained())
+            ::dinero::g_logger.warning("[mining.submit] KEPT, NOT TIP: " + accept_result.reason);
+        else
+            ::dinero::g_logger.error("[mining.submit] REJECTED: " + accept_result.reason);
         return result;
     }
 
-    // Success — remove used job
+    // Keep the parent owner through canonical acceptance and job consumption.
+    // BlockAcceptor's nested unlock cannot release this outer mining guard.
     g_job_store.remove(job_id);
+    if (job->orchard) {
+        typed_chain_guard.reset();
+        accept_result.relayed=::dinero::AnnounceAcceptedOrchardBlock(typed_owner,accept_result);
+    }
 
     ::dinero::g_logger.info("[mining.submit] ACCEPTED height=" +
         std::to_string(job->height) + " job=" + job_id +
