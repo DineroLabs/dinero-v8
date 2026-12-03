@@ -288,8 +288,9 @@ try {
             $binding.wallet_binding -notmatch '^[0-9a-f]{64}$') {
             throw 'Created wallet has no valid Orchard binding after history verification'
         }
+        # The binding was verified above; createaccount takes only account and binds the active wallet itself.
         $orchard = Invoke-InstalledWalletRpc -Method 'wallet.orchard.createaccount' `
-            -Params @{ account = 0; wallet_binding = $binding.wallet_binding } -TimeoutSeconds 1200
+            -Params @{ account = 0 } -TimeoutSeconds 1200
         if ($orchard.account -ne 0 -or -not $orchard.address) {
             throw 'Deferred Orchard account 0 did not issue a receive address'
         }

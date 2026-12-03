@@ -642,6 +642,18 @@ jobs:
           if ($bad) { $bad.FullName | Write-Error; throw 'unsigned or invalid Windows release payload' }
           Write-Host "Verified $($targets.Count) Authenticode-signed PE files"
 
+      # All binaries and installers are built and signed from a clean tag.
+      # Replace only the installed-wallet test immediately before it runs.
+      - name: Use reviewed Windows gate for release recovery
+        if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$(git rev-list -n 1 '${{ inputs.release_tag }}')"
+          git diff --quiet HEAD --
+          git show "$GITHUB_SHA:scripts/ci/check_windows_installed_snapshot.ps1" > scripts/ci/check_windows_installed_snapshot.ps1
+          test "$(git diff --name-only)" = 'scripts/ci/check_windows_installed_snapshot.ps1'
+          git diff --check
+
       # Prove both final installers install their signed payloads and uninstall.
       - name: Silent GUI and server installer smoke
         shell: powershell
@@ -756,6 +768,13 @@ jobs:
             $uninstall = Start-Process -FilePath (Join-Path $case.Dir 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
             if ($uninstall.ExitCode -ne 0) { throw "uninstall failed: $($case.Installer)" }
           }
+
+      - name: Restore clean tag after Windows gate
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.release_tag != '' }}
+        shell: bash
+        run: |
+          git restore -- scripts/ci/check_windows_installed_snapshot.ps1
+          git diff --quiet HEAD --
 
       - name: Preserve failed installer diagnostics and signed candidates
         if: failure()
