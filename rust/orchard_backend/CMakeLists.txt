@@ -303,6 +303,13 @@ if(TARGET dinero_chainstate)
     "${ORCHARD_HOST_ROOT}/src/consensus/state_commitment.cpp")
   target_link_libraries(dinero_orchard_block_staging PUBLIC dinero_orchard_transparent dinero_chainstate dinero_orchard_block_reader dinero_orchard_block_coins dinero_orchard_state_root dinero_shielded dinero_orchard_legacy_accounting)
   target_include_directories(dinero_orchard_block_staging PRIVATE "${ORCHARD_HOST_ROOT}/src")
+  # Light v2 read-only state points and range pages (served, never trusted).
+  add_library(dinero_orchard_light_reads STATIC "${ORCHARD_HOST_ROOT}/src/daemon/orchard_light_reads.cpp")
+  target_link_libraries(dinero_orchard_light_reads PUBLIC dinero_orchard_runtime_reader
+    dinero_orchard_block_staging dinero_orchard_state_root dinero_chainstate)
+  if(TARGET dinero_core)
+    target_link_libraries(dinero_core PUBLIC dinero_orchard_light_reads)
+  endif()
   add_library(dinero_orchard_chainstate_write STATIC "${ORCHARD_HOST_ROOT}/src/daemon/orchard_chainstate_write.cpp")
   add_library(dinero_orchard_reindex STATIC
     "${ORCHARD_HOST_ROOT}/src/daemon/orchard_reindex.cpp"
