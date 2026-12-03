@@ -1,31 +1,60 @@
 name: Windows signed package qualification
+
+# Reuse the immutable, signed v8.2.8 package bytes from the tag-source build.
+# The packaging job timed out while its installed node was still catching up;
+# this lane reruns only the installed and portable wallet gates with a longer
+# catch-up budget. No compilation or signing happens here.
 on:
-  push:
-    branches: [ci/v820-signed-windows-package-qualification]
   workflow_dispatch:
+
 permissions:
   contents: read
   actions: read
+
 jobs:
   signed-packages:
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify immutable product tag
+        shell: bash
+        run: |
+          test "$(git rev-list -n 1 v8.2.8)" = 4f1f85ead799bda987e006bcdaee0e570ac243bd
+          git cat-file -p v8.2.8 | grep -q 'BEGIN PGP SIGNATURE'
+
       - uses: actions/download-artifact@v4
         with:
-          name: windows-candidate-failure-42108289368
-          run-id: 42108289368
+          name: windows-candidate-failure-47043588996
+          run-id: 47043588996
           github-token: ${{ github.token }}
           path: signed-input
-      - name: Qualify exact signed installers and their portable wallet
+
+      - name: Qualify exact signed GUI and server installers
         shell: powershell
+        timeout-minutes: 300
         run: |
-          python .github/qualification/qualify_signed_windows_packages.py
-          if ($LASTEXITCODE -ne 0) { throw 'Signed Windows package qualification failed' }
-      - uses: actions/upload-artifact@v4
+          .\scripts\ci\qualify_v828_signed_installers.ps1 -ArtifactRoot signed-input
+
+      - name: Qualify signed portable wallet recovery
+        shell: powershell
+        timeout-minutes: 15
+        run: |
+          python -B scripts/ci/qualify_v828_signed_portable.py
+          if ($LASTEXITCODE -ne 0) { throw 'Signed portable wallet qualification failed' }
+
+      - name: Upload signed-package qualification evidence
         if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: qualified-signed-windows-249b
-          path: qualified-windows
-          if-no-files-found: error
+          name: v828-windows-signed-package-qualification-${{ github.run_id }}
+          path: |
+            installed-windows-snapshot-result.json
+            signed-windows-installers-result.json
+            qualified-windows/*.log
+            qualified-windows/*.json
+            ${{ runner.temp }}/dinero-v828-signed-gui/*.log
+          if-no-files-found: warn

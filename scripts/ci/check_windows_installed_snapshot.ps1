@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory = $true)] [string]$InstallDir,
     [Parameter(Mandatory = $true)] [string]$DataDir,
     [Parameter(Mandatory = $true)] [string]$Manifest,
-    [Parameter(Mandatory = $true)] [System.Diagnostics.Process]$InitialQt
+    [Parameter(Mandatory = $true)] [System.Diagnostics.Process]$InitialQt,
+    [ValidateRange(1, 180)] [int]$CatchUpMinutes = 60
 )
 
 $ErrorActionPreference = 'Stop'
@@ -221,7 +222,7 @@ $qt = $InitialQt
 try {
     # The first hosted run was still validating forward blocks at its original
     # 25-minute deadline. Budget for cold header indexing, import and catch-up.
-    $fresh = Wait-SelectedTip -Qt $qt -MinHeight ([int]$base.height + 288) -ProveImport $true -Minutes 60
+    $fresh = Wait-SelectedTip -Qt $qt -MinHeight ([int]$base.height + 288) -ProveImport $true -Minutes $CatchUpMinutes
     Write-Host "Installed Qt reached H$($fresh.blocks) with $($fresh.peers) peers"
     # Use the same native RPC and address count as the GUI wizard. Keep the
     # returned mnemonic in memory; never print it to the release log.
