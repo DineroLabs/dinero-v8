@@ -64,6 +64,10 @@ TEST(OrchardAccountCreation, ActualRpcAllocatesNonconsecutiveOwnersAtOriginAndRe
     OrchardCreationFixture f;const auto initial=f.Catalog();ASSERT_TRUE(initial);ASSERT_TRUE(initial->generated);ASSERT_TRUE(initial->accounts.empty());
     RegisterOrchardAccountRpc();const auto* method=g_rpcRegistry.lookup("wallet.orchard.createaccount");ASSERT_NE(method,nullptr);
     const auto first=(*method)(f.RequestContext(),OrchardBoundParamsForTest(f.RequestContext(),OrchardCreationRequest()));ASSERT_FALSE(first.isMember("error"))<<first["error"].asString();EXPECT_EQ(first["revision"].asUInt64(),1u);EXPECT_TRUE(first["requires_sync"].asBool());
+    const auto listed=rpc_context_wallet_orchard_listaccounts(f.RequestContext(),din::obj());
+    ASSERT_FALSE(listed.isMember("error")) << listed.toStyledString();
+    ASSERT_EQ(listed["accounts"].size(),1u);
+    EXPECT_EQ(listed["accounts"][0]["first_receive_address"].asString(),first["address"].asString());
     const auto account=f.Account();EXPECT_EQ(account.account.Delivery().sequence,0u);EXPECT_EQ(account.account.Scan().Checkpoint().height,101u);EXPECT_EQ(account.account.Scan().Checkpoint().block_hash,f.parent->hash);EXPECT_EQ(account.account.Scan().BalanceUna(),0u);
     const auto keys=f.AccountKeys();const auto expected=wallet::OrchardAccountState::Begin(f.Domain(),keys.ExportFullViewingKey(),102,f.parent->hash).IssueReceiver(orchard::WalletScope::External);
     EXPECT_EQ(first["address"].asString(),expected.second.EncodeAddress(orchard::WalletNetwork::Regtest));EXPECT_EQ(OrchardCreationBytes(account.account),OrchardCreationBytes(expected.first));
@@ -410,6 +414,44 @@ struct Account0RecoveryFixture:OrchardCreationFixture {
     void RestoreLate(){auto use=WalletService::AcquireWalletUse(wallet);use->Wallet().createFromBip39("after-activation-recovery",RecoveryTestPhrase,"");}
     din::Json Recover(bool restart=false){auto p=din::obj();if(restart)p["restart"]=true;return rpc_context_wallet_orchard_recoveraccount0(RequestContext(),p);}
 };
+}
+// The account's full viewing key, as text an auditor can be given. It shows
+// every payment of the account and cannot spend, so the request must say
+// plainly that this is understood; it needs the unlocked wallet, names only
+// an account the wallet has, and writes nothing.
+TEST(OrchardAccountCreation, ViewingKeyIsExportedOnlyWhenAskedPlainlyAndWritesNothing){
+    OrchardCreationFixture f;ASSERT_FALSE(f.Call().isMember("error"));ASSERT_FALSE(f.Call(17).isMember("error"));
+    const auto before=f.Snapshot();
+    const auto ask=[&](din::Json p){return rpc_context_wallet_orchard_exportviewingkey(f.RequestContext(),p);};
+    auto request=OrchardCreationRequest();
+    for(const auto& unsaid:std::vector<std::optional<din::Json>>{std::nullopt,din::Json(false),din::Json("true"),din::Json(1)}){
+        auto p=request;if(unsaid)p["reveals_all_payments"]=*unsaid;const auto refused=ask(p);
+        EXPECT_EQ(refused["error_code"].asString(),"confirmation_required")<<refused.toStyledString();
+        EXPECT_FALSE(refused.isMember("viewing_key"));
+    }
+    request["reveals_all_payments"]=true;
+    const auto out=ask(request);ASSERT_FALSE(out.isMember("error"))<<out.toStyledString();
+    const auto key=out["viewing_key"].asString();
+    EXPECT_EQ(key.rfind("rdinview1",0),0u)<<key;
+    EXPECT_EQ(out["account"].asUInt64(),3u);EXPECT_TRUE(out.isMember("can_spend"));EXPECT_FALSE(out["can_spend"].asBool());
+    EXPECT_EQ(orchard::DecodeViewingKey(key,orchard::WalletNetwork::Regtest),f.AccountKeys().ExportFullViewingKey());
+    EXPECT_THROW((void)orchard::DecodeViewingKey(key,orchard::WalletNetwork::Mainnet),std::exception);
+    EXPECT_THROW((void)orchard::WalletReceiver::DecodeAddress(key,orchard::WalletNetwork::Regtest),std::exception);
+    EXPECT_EQ(ask(request)["viewing_key"].asString(),key);
+    // Each account has its own key; an account the wallet does not have has none.
+    auto other=request;other["account"]=Json::UInt64(17);const auto second=ask(other);
+    ASSERT_FALSE(second.isMember("error"))<<second.toStyledString();EXPECT_NE(second["viewing_key"].asString(),key);
+    EXPECT_EQ(orchard::DecodeViewingKey(second["viewing_key"].asString(),orchard::WalletNetwork::Regtest),f.AccountKeys(17).ExportFullViewingKey());
+    auto missing=request;missing["account"]=Json::UInt64(29);const auto none=ask(missing);
+    EXPECT_EQ(none["error_code"].asString(),"account_not_found")<<none.toStyledString();EXPECT_FALSE(none.isMember("viewing_key"));
+    // Malformed requests refuse.
+    {auto extra=request;extra["scope"]="all";EXPECT_TRUE(ask(extra).isMember("error"));
+     auto bad=request;bad["account"]="3";EXPECT_TRUE(ask(bad).isMember("error"));EXPECT_TRUE(ask(din::arr()).isMember("error"));}
+    EXPECT_EQ(f.Snapshot(),before);
+    // A locked wallet gives no key.
+    {auto use=WalletService::AcquireWalletUse(f.wallet);use->Wallet().open("canonical-recovery");}
+    const auto locked=ask(request);EXPECT_TRUE(locked.isMember("error"));EXPECT_FALSE(locked.isMember("viewing_key"));
+    EXPECT_EQ(f.Snapshot(),before);
 }
 TEST(OrchardAccount0Recovery, LaterRestoreFindsEarlierFundsAndMemoAndSurvivesReopen){
     Account0RecoveryFixture f;const auto keys=f.AccountKeys(0);std::array<uint8_t,512> memo{};memo[0]='R';memo[1]='6';

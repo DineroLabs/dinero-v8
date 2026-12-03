@@ -10,10 +10,10 @@
   },
   "mining": {
     "repository": "DineroLabs/dinero-sv2",
-    "source_commit": "5f3054367646d4abc667d501e01669ff24979e14",
-    "pool_version": "0.1.9",
-    "cpu_version": "0.2.13",
-    "gpu_version": "0.2.13"
+    "source_commit": "4f3d0c64b903c521c1fedbd4b7f22ab9394f677f",
+    "pool_version": "0.1.10",
+    "cpu_version": "0.2.14",
+    "gpu_version": "0.2.14"
   },
   "activation": {
     "sixty_second_height": null,

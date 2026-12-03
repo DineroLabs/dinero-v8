@@ -1,6 +1,15 @@
 #include "wallet/runtime_wallet_recovery.h"
+#include "daemon/runtime_replay_cancellation.h"
+#include "wallet/runtime_recovery_source.h"
+#include "wallet/runtime_index_delivery.h"
+#include "wallet/runtime_origin_projection.h"
 #include "wallet/wallet_manager.h"
 #include <algorithm>
+#include <atomic>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <sqlite3.h>
 
@@ -25,6 +34,43 @@ void CheckPosition(const RuntimeIndexProgress& progress, const RuntimeOutboxPage
     Require(page.after_tip.has_value() && page.after_tip->first==progress.tip_hash &&
         page.after_tip->second==progress.tip_height,"Wallet recovery source position mismatch");
 }
+// What a complete Orchard catalog pass proved, and the wallet database as it
+// stood inside that pass's last (read-only) recheck transaction. Own-connection
+// writes move total_changes; another connection's commits move data_version.
+struct IdleCatalogKey {
+    const WalletManager* wallet=nullptr;
+    std::shared_ptr<const void> instance;
+    // The counters below compare only on the connection that produced them.
+    const sqlite3* db=nullptr;
+    uint64_t session=0,generation=0;
+    RuntimeOutboxCursor head{};
+    decltype(wallet::OrchardAccountDelivery::RestorePoint::checkpoint) origin{};
+    sqlite3_int64 total_changes=0;int64_t data_version=0;
+    RuntimeOrchardCatalogRecoveryResult result{};
+    std::chrono::steady_clock::time_point full_at{};
+};
+struct IdleCatalogState {
+    std::mutex mutex;
+    std::optional<IdleCatalogKey> key;
+    std::atomic<uint64_t> skipped{0},misses{0};
+    std::atomic<int64_t> interval_ms{60000};
+};
+IdleCatalogState& IdleCatalog(){static IdleCatalogState value;return value;}
+int64_t DataVersion(sqlite3* db){
+    sqlite3_stmt* raw=nullptr;
+    Require(sqlite3_prepare_v2(db,"PRAGMA data_version",-1,&raw,nullptr)==SQLITE_OK,"Wallet data version unavailable");
+    std::unique_ptr<sqlite3_stmt,decltype(&sqlite3_finalize)> q(raw,sqlite3_finalize);
+    Require(sqlite3_step(raw)==SQLITE_ROW,"Wallet data version unavailable");
+    return sqlite3_column_int64(raw,0);
+}
+bool SameResult(const RuntimeOrchardCatalogRecoveryResult& a,const RuntimeOrchardCatalogRecoveryResult& b){
+    return a.applied==b.applied&&a.account_revisions==b.account_revisions&&a.catalog_revision==b.catalog_revision;
+}
+}
+uint64_t RuntimeWalletRecovery::IdleCatalogPassesSkipped() noexcept{return IdleCatalog().skipped.load();}
+uint64_t RuntimeWalletRecovery::IdleCatalogSkipMisses() noexcept{return IdleCatalog().misses.load();}
+void RuntimeWalletRecovery::SetIdleCatalogFullPassIntervalForTest(std::chrono::milliseconds value) noexcept{
+    IdleCatalog().interval_ms.store(value.count());
 }
 
 RuntimeTransparentRecoveryResult RuntimeWalletRecovery::Resume(
@@ -52,10 +98,12 @@ RuntimeTransparentRecoveryResult RuntimeWalletRecovery::Resume(
         CheckPosition(*progress,source(progress->cursor,1));
     }
     while (std::min(indexed.cursor.sequence,ordinary.cursor.sequence)<target.sequence) {
+        RuntimeReplayCancellationScope::ThrowIfCancelled();
         const auto after=indexed.cursor.sequence<=ordinary.cursor.sequence?indexed.cursor:ordinary.cursor;
         const auto page=source(after,static_cast<size_t>(std::min<uint64_t>(128,target.sequence-after.sequence)));
         Require(!page.events.empty(),"Wallet recovery source ended before captured head");
         for (const auto& event : page.events) {
+            RuntimeReplayCancellationScope::ThrowIfCancelled();
             Require(event.cursor.sequence<=target.sequence,"Wallet recovery page exceeds captured head");
             const auto lease=wallet.AcquireDatabaseLease();
             const auto current=ReadStores(wallet,index,session);
@@ -157,6 +205,7 @@ RuntimeEnrolledWalletRecoveryResult RuntimeWalletRecovery::ResumeAccounts(
         sequence=std::min(sequence,cursor.sequence);
     }
     for(++sequence;sequence<=target.sequence;++sequence) {
+        RuntimeReplayCancellationScope::ThrowIfCancelled();
         const auto event_handle=view.Event(sequence);const auto& event=*event_handle;
         const auto lease=wallet.AcquireDatabaseLease();
         Require(unchanged(current,read()),"Wallet recovery stores changed during source read");
@@ -173,6 +222,8 @@ RuntimeEnrolledWalletRecoveryResult RuntimeWalletRecovery::ResumeAccounts(
             Require(account_cursor(entry)==event.cursor&&account.account.Scan().Checkpoint()==view.Point(event.cursor).checkpoint,
                 "Wallet recovery account applied position mismatch");
         }
+        // Every account committed this event: bound retained history (v8.2.4).
+        (void)Account::BoundRetainedHistory(wallet,session,view);
     }
     Require(current.indexed.cursor==target&&current.ordinary.cursor==target&&Same(current.indexed,current.ordinary),
         "Wallet recovery captured head mismatch");
@@ -248,6 +299,7 @@ RuntimeEnrolledWalletRecoveryResult RuntimeWalletRecovery::ResumePreparedCatalog
         sequence=std::min(sequence,position.sequence);
     }
     for(++sequence;sequence<=target.sequence;++sequence){
+        RuntimeReplayCancellationScope::ThrowIfCancelled();
         const auto event=view.Event(sequence);auto prepared=prepare(Action::Apply,sequence);
         Require(equal(current,prepared.first),"Wallet recovery catalog changed during source read");
         const auto lease=wallet.AcquireDatabaseLease();recheck(current,*prepared.second);
@@ -257,6 +309,8 @@ RuntimeEnrolledWalletRecoveryResult RuntimeWalletRecovery::ResumePreparedCatalog
         // advance only by this plan's exact retained/non-retained snapshot steps.
         for(size_t i=0;i<current.catalog.accounts.size();++i)if(cursor(current.catalog.accounts[i]).sequence<sequence)
             current.catalog.accounts[i].state=Account::CommitCatalogRecoveryAccount(wallet,session,*prepared.second,i);
+        // After this event's plan fully committed, never inside it (v8.2.4).
+        (void)Account::BoundRetainedHistory(wallet,session,view);
     }
     Require(current.indexed.cursor==target&&current.ordinary.cursor==target&&Same(current.indexed,current.ordinary),"Wallet recovery captured head mismatch");
     for(const auto& entry:current.catalog.accounts)Require(cursor(entry)==target,"Wallet recovery captured head mismatch");
@@ -272,15 +326,47 @@ RuntimeEnrolledWalletRecoveryResult RuntimeWalletRecovery::ResumePreparedCatalog
     for(const auto& entry:current.catalog.accounts)revisions.emplace_back(entry.number,entry.state.revision);
     return {current.indexed,std::move(revisions),final.head,current.catalog.catalog.revision};
 }
-RuntimeOrchardCatalogRecoveryResult RuntimeWalletRecovery::ResumePreparedOrchardCatalog(
+std::optional<RuntimeOrchardCatalogRecoveryResult> RuntimeWalletRecovery::ResumePreparedOrchardCatalog(
         const RuntimeAccountReplay& view,const Source& source,WalletManager& wallet,uint64_t session,
-        const OrchardSourceOwner& bind){
+        const OrchardSourceOwner& bind,size_t max_events){
     using Account=wallet::OrchardAccountDelivery;using Action=Account::CatalogRecoveryAction;
-    Require(bool(bind),"Orchard recovery source owner unavailable");
+    Require(bool(bind)&&max_events,"Orchard recovery source owner or slice limit unavailable");
     {const auto lease=wallet.AcquireDatabaseLease();Require(wallet.database_leases_==1,
         "Orchard recovery requires released caller lease");}
     const auto target=view.Head();Require(target.sequence,"Orchard recovery requires genuine first delivery");
     const auto first=view.Event(1);const auto origin=view.Point({}).checkpoint;
+    // An idle pass (the worker returns about every second) re-proved the same
+    // catalog at the same head: about six complete captures, ~1 s each on a
+    // mainnet wallet, holding the retained replay that wallet reads wait for.
+    // When nothing was written to the wallet database since the last complete
+    // pass proved every account at this head, return that pass's result. The
+    // source position is still proven below on every pass.
+    const auto generation=Account::CatalogRecoveryGeneration();
+    auto& idle=IdleCatalog();
+    std::optional<IdleCatalogKey> last;
+    {std::lock_guard<std::mutex> lock(idle.mutex);last=idle.key;}
+    bool unchanged=false;
+    if(last){
+        const auto lease=wallet.AcquireDatabaseLease();
+        unchanged=last->wallet==&wallet&&last->session==session&&lease->Session()==session&&
+            lease->InstanceToken()==last->instance&&lease->Database()&&lease->Database()==last->db&&
+            last->generation==generation&&
+            last->head==target&&last->origin==origin&&
+            sqlite3_total_changes64(lease->Database())==last->total_changes&&
+            DataVersion(lease->Database())==last->data_version;
+    }
+    const auto now=std::chrono::steady_clock::now();
+    if(unchanged&&now-last->full_at<std::chrono::milliseconds(idle.interval_ms.load())){
+        const auto final=source(target,1);const auto point=view.Point(target).checkpoint;
+        Require(final.after_tip&&final.after_tip->first==point.block_hash&&final.after_tip->second==point.height,
+            "Orchard recovery final source position mismatch");
+        auto result=last->result;result.observed_head=final.head;
+        if(const auto n=idle.skipped.fetch_add(1)+1;n==1||n%1000==0)
+            std::cerr<<"[OrchardDelivery] idle catalog passes skipped: "<<n<<std::endl;
+        return result;
+    }
+    std::optional<std::pair<sqlite3_int64,int64_t>> stamp;bool stamp_next=false;std::shared_ptr<const void> instance;
+    const sqlite3* stamp_db=nullptr;
     const auto cursor=[](const Account::Enrolled& entry){const auto& d=entry.state.account.Delivery();
         return RuntimeOutboxCursor{d.sequence,d.digest};};
     const auto equal=[&](const Account::CatalogEnrolled& a,const Account::CatalogEnrolled& b){
@@ -308,7 +394,12 @@ RuntimeOrchardCatalogRecoveryResult RuntimeWalletRecovery::ResumePreparedOrchard
         const auto lease=wallet.AcquireDatabaseLease();Require(lease->Session()==session,
             "Orchard recovery selection changed");
         CaptureTransaction tx(lease->Database());Account::RecheckCatalogRecoveryInTransaction(wallet,session,plan);
-        fence();tx.Commit();
+        fence();
+        // The final read-only recheck holds the write lock: nothing can land
+        // between what it proved and the database position recorded here.
+        if(stamp_next){stamp.emplace(sqlite3_total_changes64(lease->Database()),DataVersion(lease->Database()));
+            instance=lease->InstanceToken();stamp_db=lease->Database();}
+        tx.Commit();
     };
     const auto prepare=[&](Action action,uint64_t sequence){
         // Complete current/retained/pending/archive restoration and real event
@@ -330,7 +421,9 @@ RuntimeOrchardCatalogRecoveryResult RuntimeWalletRecovery::ResumePreparedOrchard
         Require(position.sequence<=target.sequence,"Orchard recovery account exceeds captured head");
         sequence=std::min(sequence,position.sequence);
     }
-    while(sequence<target.sequence){
+    size_t advanced=0;
+    while(sequence<target.sequence && advanced<max_events){
+        RuntimeReplayCancellationScope::ThrowIfCancelled();
         ++sequence;const auto event=view.Event(sequence);auto prepared=prepare(Action::Apply,sequence);
         Require(equal(current,prepared.first),"Orchard recovery catalog changed during preparation");
         bind([&](const auto& fence){
@@ -344,7 +437,20 @@ RuntimeOrchardCatalogRecoveryResult RuntimeWalletRecovery::ResumePreparedOrchard
                     "Orchard recovery applied position mismatch");
             }
         });
+        // After this event's plan fully committed, under the same selected
+        // fence, bound retained history (v8.2.4). Never inside the plan.
+        bind([&](const auto& fence){(void)Account::BoundRetainedHistory(wallet,session,view);fence();});
+        // Carry the committed catalog into the next event instead of restoring
+        // the wallet's whole inventory again (~12 s per event on mainnet).
+        // Remembered only if the stored bytes are exactly this catalog.
+        try{Account::RememberCatalogRecovery(wallet,session,view,current);}
+        catch(const std::exception&){Account::ForgetCatalogRecovery();}
+        ++advanced;
     }
+    // Each applied event is a real, independently fenced durable account
+    // commit. Preserve its receipt for the next pass, but never reconcile or
+    // report the captured head until every account actually reaches it.
+    if(sequence<target.sequence)return std::nullopt;
     for(const auto& entry:current.accounts)Require(cursor(entry)==target,"Orchard recovery captured head mismatch");
     auto reconciled=prepare(Action::Reconcile,0);
     Require(equal(current,reconciled.first),"Orchard recovery catalog changed before reconciliation");
@@ -356,12 +462,115 @@ RuntimeOrchardCatalogRecoveryResult RuntimeWalletRecovery::ResumePreparedOrchard
     const auto final=source(target,1);const auto point=view.Point(target).checkpoint;
     Require(final.after_tip&&final.after_tip->first==point.block_hash&&final.after_tip->second==point.height,
         "Orchard recovery final source position mismatch");
-    auto checked=prepare(Action::Observe,0);
+    stamp_next=true;auto checked=prepare(Action::Observe,0);stamp_next=false;
     Require(equal(current,checked.first),"Orchard recovery stores changed before return");
     std::vector<std::pair<uint32_t,uint64_t>> revisions;revisions.reserve(current.accounts.size());
     for(const auto& entry:current.accounts)revisions.emplace_back(entry.number,entry.state.revision);
     // No ReadStores/coverage/baseline adoption or transparent/index write occurs
     // on this distinct route. Even success is ONLY this captured Orchard prefix.
-    return {target,std::move(revisions),final.head,current.catalog.revision};
+    RuntimeOrchardCatalogRecoveryResult result{target,std::move(revisions),final.head,
+        current.catalog.revision};
+    // The forced complete pass is also the skip's check: had the key matched,
+    // this pass would have been skipped, so it must have found nothing new.
+    if(unchanged&&!SameResult(result,last->result)){
+        idle.misses.fetch_add(1);
+        std::cerr<<"[OrchardDelivery] an idle catalog pass that would have been skipped found a change; "
+                   "the wallet write that made it did not move the skip key"<<std::endl;
+    }
+    if(stamp){
+        IdleCatalogKey key;key.wallet=&wallet;key.instance=instance;key.db=stamp_db;key.session=session;key.generation=generation;
+        key.head=target;key.origin=origin;key.total_changes=stamp->first;key.data_version=stamp->second;
+        key.result=result;key.full_at=now;
+        std::lock_guard<std::mutex> lock(idle.mutex);idle.key=std::move(key);
+    }
+    return result;
 }
+
+// ---------------------------------------------------------------------------
+// Public entry points over the R1 recovery source (Task 6.3, R2/R3).
+// The lease precondition, the CoverageRequiredForWallet decision and the
+// !ok() -> runtime_error mapping moved here from the node adapter with the
+// same checks and the same exception messages.
+// ---------------------------------------------------------------------------
+RuntimeTransparentRecoveryResult RuntimeWalletRecovery::ResumeTransparentStores(
+        const wallet::IRuntimeRecoverySource& chain, WalletManager& wallet,
+        UTXOIndex& index, uint64_t session) {
+    return Resume([&chain](RuntimeOutboxCursor cursor,size_t count) {
+        const auto page=chain.GetDeliveryPage(cursor,count);
+        if (!page.ok()) throw std::runtime_error("Wallet recovery checked source unavailable");
+        return **page;
+    },wallet,index,session);
+}
+
+RuntimeWalletRecoveryResult RuntimeWalletRecovery::ResumeWalletStores(
+        const wallet::IRuntimeRecoverySource& chain,WalletManager& wallet,
+        UTXOIndex& index,uint64_t session,uint32_t account) {
+    {const auto lease=wallet.AcquireDatabaseLease();
+     if(wallet.database_leases_!=1)throw std::runtime_error("Wallet recovery requires released caller lease");}
+    const auto view=chain.GetAccountReplay();
+    if(!view.ok())throw std::runtime_error("Wallet recovery checked account source unavailable");
+    return ResumeAccount(**view,[&chain](RuntimeOutboxCursor cursor,size_t count){
+        const auto page=chain.GetDeliveryPage(cursor,count);
+        if(!page.ok())throw std::runtime_error("Wallet recovery checked source unavailable");
+        return **page;
+    },wallet,index,session,account);
+}
+
+RuntimeEnrolledWalletRecoveryResult RuntimeWalletRecovery::ResumeEnrolledWalletStores(
+        const wallet::IRuntimeRecoverySource& chain,WalletManager& wallet,
+        UTXOIndex& index,uint64_t session) {
+    {const auto lease=wallet.AcquireDatabaseLease();
+     if(wallet.database_leases_!=1)throw std::runtime_error("Wallet recovery requires released caller lease");}
+    const auto view=chain.GetAccountReplay();
+    if(!view.ok())throw std::runtime_error("Wallet recovery checked account source unavailable");
+    return ResumeAccounts(**view,[&chain](RuntimeOutboxCursor cursor,size_t count){
+        const auto page=chain.GetDeliveryPage(cursor,count);
+        if(!page.ok())throw std::runtime_error("Wallet recovery checked source unavailable");
+        return **page;
+    },wallet,index,session,std::nullopt);
+}
+
+RuntimeEnrolledWalletRecoveryResult RuntimeWalletRecovery::ResumeCatalogWalletStores(
+        const wallet::IRuntimeRecoverySource& chain,WalletManager& wallet,
+        UTXOIndex& index,uint64_t session) {
+    {const auto lease=wallet.AcquireDatabaseLease();
+     if(wallet.database_leases_!=1)throw std::runtime_error("Wallet recovery requires released caller lease");}
+    if(RuntimeOrdinaryDelivery::CoverageRequiredForWallet(wallet,index,session)) {
+        const auto coverage=chain.GetWalletCoverage(wallet,session,index);
+        // Keep the material limit typed: callers stop the session on it
+        // instead of retrying an over-limit capture forever.
+        if(coverage.status()==Status::ResourceLimit)throw RuntimeWalletCoverageMaterialLimit();
+        if(!coverage.ok())throw std::runtime_error("Wallet recovery coverage source unavailable");
+        if(chain.ReconcileWalletCoverage(wallet,index,**coverage)!=Status::Ok)
+            throw std::runtime_error("Wallet recovery coverage reconciliation refused");
+    }
+    const auto view=chain.GetAccountReplay();
+    if(!view.ok())throw std::runtime_error("Wallet recovery checked account source unavailable");
+    return ResumeAccounts(**view,[&chain](RuntimeOutboxCursor cursor,size_t count){
+        const auto page=chain.GetDeliveryPage(cursor,count);
+        if(!page.ok())throw std::runtime_error("Wallet recovery checked source unavailable");
+        return **page;
+    },wallet,index,session,std::nullopt,true);
+}
+
+RuntimeOrchardCatalogRecoveryResult RuntimeWalletRecovery::ResumePreparedOrchardCatalogStores(
+        const RuntimeAccountReplay& replay,const wallet::IRuntimeRecoverySource& chain,
+        WalletManager& wallet,uint64_t session,const OrchardSourceOwner& owner) {
+    auto result=AdvancePreparedOrchardCatalogStores(replay,chain,wallet,session,owner,
+        std::numeric_limits<size_t>::max());
+    Require(result.has_value(),"Orchard recovery did not reach captured head");
+    return std::move(*result);
+}
+
+std::optional<RuntimeOrchardCatalogRecoveryResult>
+RuntimeWalletRecovery::AdvancePreparedOrchardCatalogStores(
+        const RuntimeAccountReplay& replay,const wallet::IRuntimeRecoverySource& chain,
+        WalletManager& wallet,uint64_t session,const OrchardSourceOwner& owner,size_t max_events) {
+    return ResumePreparedOrchardCatalog(replay,[&chain](RuntimeOutboxCursor cursor,size_t count){
+        const auto page=chain.GetDeliveryPage(cursor,count);
+        if(!page.ok())throw std::runtime_error("Imported Orchard delivery page unavailable");
+        return **page;
+    },wallet,session,owner,max_events);
+}
+
 } // namespace dinero

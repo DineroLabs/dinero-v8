@@ -17,7 +17,6 @@
 #include "consensus/chainparams.h"       // For GetActiveChain
 #include "wallet/descriptor_store.h"  // Phase 3C: For descriptor-based address generation
 // #include "lightning/lightning_service.h"  // DISABLED: Lightning is standalone
-#include "storage/archival_block_reader.h"
 #include "sqlite_open.h"
 #include "sqlite_txn.h"
 #include "common/logger.h"
@@ -29,6 +28,7 @@
 #include "wallet/bip32_deriver.h"  // For BIP32 derivation (canonical engine)
 #include "wallet/bip39.h"
 #include "wallet/v7_p2mr_store.h"
+#include "wallet/pq_derivation.h"
 #include "wallet/p2mr_address.h"
 #include "wallet/secure_keypair.h"
 #include "consensus/pq/scheme_registry.h"
@@ -50,7 +50,6 @@
 #include "wallet/key_identity.h"  // Week 1 Day 2: KeyID for descriptor wallet
 #include "wallet/key_origin.h"    // Week 1 Day 2: KeyOriginInfo for descriptor wallet
 #include "address/addr_codec.h"
-#include "daemon/mempool.h"
 #include "dinero/core/common/AddressCodec.h"  // For P2TR address encoding
 #include "external/bech32/bech32.hpp"  // For Bech32/Bech32m encoding
 #include "primitives/block.h"    // Phase 3D: For Block structure in wallet notifications
@@ -64,24 +63,7 @@
 #include <direct.h>
 #endif
 
-// Forward declare coinbase maturity functions to avoid namespace conflicts
-namespace dinero {
-    class CoinbaseMaturity {
-    public:
-        static constexpr uint32_t COINBASE_MATURITY = 100;
-        static bool isCoinbaseMature(uint32_t coinbase_height, uint32_t current_height) {
-            if (current_height < coinbase_height) return false;
-            uint32_t confirmations = current_height - coinbase_height + 1;
-            return confirmations >= COINBASE_MATURITY;
-        }
-        static uint32_t getBlocksUntilMature(uint32_t coinbase_height, uint32_t current_height) {
-            if (isCoinbaseMature(coinbase_height, current_height)) return 0;
-            if (current_height < coinbase_height) return COINBASE_MATURITY;
-            uint32_t confirmations = current_height - coinbase_height + 1;
-            return COINBASE_MATURITY - confirmations;
-        }
-    };
-}
+#include "consensus/coinbase_maturity.h"
 #include <sqlite3.h>
 #include <stdexcept>
 #include <sstream>
@@ -90,7 +72,7 @@ namespace dinero {
 #include <cctype>
 #include <chrono>
 #include <set>                    // For rescanBlockchain watch_scripts matching
-#include "storage/chain_db.h"     // For rescanBlockchain ChainDB access
+#include "wallet/node_interfaces.h"  // Rescan reads the chain through IWalletChainView
 #include "crypto/dinero_crypto_minimal.h"
 
 namespace dinero {
@@ -263,6 +245,19 @@ std::array<uint8_t, 32> DeriveBip39RecoveryKey(const std::vector<uint8_t>& seed)
 }
 
 constexpr char kInitialOwnerSetting[] = "wallet_initial_owner_v1";
+constexpr char kFreshBirthSetting[] = "wallet_fresh_birth_v1";
+std::string FreshBirthKey(const std::vector<uint8_t>& seed) {
+    if (seed.size() != 64) throw std::runtime_error("Fresh birth seed unavailable");
+    const std::string domain = "Dinero WalletManager fresh birth v1";
+    std::vector<uint8_t> material(domain.begin(), domain.end());
+    material.insert(material.end(), seed.begin(), seed.end());
+    std::array<uint8_t, 32> key{};
+    ::sha256(material.data(), material.size(), key.data());
+    secureClearBytes(material);
+    std::string result(reinterpret_cast<const char*>(key.data()), key.size());
+    OPENSSL_cleanse(key.data(), key.size());
+    return result;
+}
 std::string InitialOwnerKey(const std::vector<uint8_t>& seed) {
     if (seed.size() != 64) throw std::runtime_error("Initialization seed unavailable");
     const std::string domain = "Dinero WalletManager initial PQ owner v1";
@@ -362,6 +357,48 @@ WalletManager::WalletManager(const std::filesystem::path& dataDir,
 WalletManager::~WalletManager() {
     close();
     closeRegistry();
+}
+
+void WalletManager::setUTXOIndex(dinero::UTXOIndex* utxo_index) {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    if (utxo_index && full_archive_v3_legacy_rescans_disabled_)
+        throw std::runtime_error("Full-archive v3 wallet source cannot bind legacy wallet writers");
+    if (utxo_index && utxo_index->IsFullArchiveV3MetadataOnly()) {
+        throw std::runtime_error(
+            "Full-archive v3 wallet index cannot be bound to legacy wallet writers");
+    }
+    utxo_index_ = utxo_index;
+}
+
+void WalletManager::DisableLegacyRescansForFullArchiveV3() {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    if (utxo_index_)
+        throw std::runtime_error("Full-archive v3 wallet source still has a legacy UTXO index");
+    full_archive_v3_legacy_rescans_disabled_ = true;
+}
+
+void WalletManager::MarkFullArchiveV2LegacySource() {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    if (full_archive_v3_legacy_rescans_disabled_)
+        throw std::runtime_error("Full-archive v3 wallet source cannot be a v2 legacy source");
+    full_archive_v2_legacy_source_ = true;
+}
+
+bool WalletManager::NoteLegacyRecoveryRequiresFullArchive(uint64_t session) {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    if (legacy_full_archive_refused_session_ == session) return false;
+    legacy_full_archive_refused_session_ = session;
+    return true;
+}
+
+bool WalletManager::LegacyRecoveryRequiresFullArchive(uint64_t session) const {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    return legacy_full_archive_refused_session_ == session;
+}
+
+bool WalletManager::LegacyRescansDisabledForFullArchiveV3() const {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    return full_archive_v3_legacy_rescans_disabled_;
 }
 
 std::string WalletManager::resolveWalletSchemaPath() const {
@@ -1716,7 +1753,8 @@ WalletManager::GeneratedBip39Identity WalletManager::GenerateBip39Identity(
 }
 
 void WalletManager::createFromGeneratedBip39(const std::string& name,
-    GeneratedBip39Identity&& identity, const std::string& passphrase) {
+    GeneratedBip39Identity&& identity, const std::string& passphrase,
+    std::optional<uint32_t> fresh_birth_height) {
     // Consume the generated identity. A moved-from or reused ticket cannot
     // authorize a second initialization, and recovery has no ticket constructor.
     GeneratedBip39Identity owned(std::move(identity));
@@ -1727,7 +1765,8 @@ void WalletManager::createFromGeneratedBip39(const std::string& name,
                          ConstantTimeEqual(check, owned.seed_) && check.size() == 64;
     secureClearBytes(check);
     if (!matches) throw std::runtime_error("Generated BIP39 identity unavailable or mismatched");
-    createWithInitialSeed(name, owned.seed_, &owned.mnemonic_, passphrase, InitialSeedKind::Generated);
+    createWithInitialSeed(name, owned.seed_, &owned.mnemonic_, passphrase, InitialSeedKind::Generated,
+                          fresh_birth_height);
 }
 
 void WalletManager::create(const std::string& name) {
@@ -1769,8 +1808,15 @@ void WalletManager::createWithInitialSeed(
     const std::string& name,
     const std::vector<uint8_t>& initial_master_seed,
     const std::string* authoritative_mnemonic,
-    const std::string& bip39_passphrase, InitialSeedKind kind) {
+    const std::string& bip39_passphrase, InitialSeedKind kind,
+    std::optional<uint32_t> fresh_birth_height) {
     std::lock_guard<std::recursive_mutex> database_lock(database_lifecycle_mutex_);
+    // #939: a v3 node enrolls every identity through the native route. A
+    // generated identity may seal a fresh birth that skips the genesis
+    // replay; a restored seed never does (below), so its enrollment replays
+    // the full history, and Orchard account 0 is recovered from the v3 source.
+    if (fresh_birth_height && kind != InitialSeedKind::Generated)
+        throw std::logic_error("Only a generated identity can seal a fresh birth height");
     if (database_leases_ != 0) throw std::logic_error("Cannot create a wallet during database delivery");
     if (initial_master_seed.size() != 64) {
         throw std::invalid_argument("Initial wallet seed must be exactly 64 bytes");
@@ -1958,6 +2004,24 @@ void WalletManager::createWithInitialSeed(
             const auto owner = util::hex(std::vector<uint8_t>(sealed.begin(), sealed.end()));
             if (!storeMasterSeedOwned(initial_master_seed, "", false, &owner, kind)) {
                 throw std::runtime_error("Failed to persist initial HD wallet seed");
+            }
+            if (fresh_birth_height) {
+                char height[9];
+                std::snprintf(height, sizeof(height), "%08x", *fresh_birth_height);
+                struct Key { std::string value; ~Key() { secureClearString(value); } }
+                    birth_key{FreshBirthKey(initial_master_seed)};
+                const auto sealed_birth = encryptData("DNFB01" + identity.substr(7) + height,
+                                                      birth_key.value);
+                sqlite3_stmt* stmt = nullptr;
+                if (sqlite3_prepare_v2(db_, "INSERT INTO settings (key, value, updated_at) "
+                        "VALUES (?, ?, strftime('%s','now'))", -1, &stmt, nullptr) != SQLITE_OK)
+                    throw std::runtime_error("Failed to prepare fresh birth record");
+                const auto hex = util::hex(std::vector<uint8_t>(sealed_birth.begin(), sealed_birth.end()));
+                sqlite3_bind_text(stmt, 1, kFreshBirthSetting, -1, SQLITE_STATIC);
+                sqlite3_bind_text(stmt, 2, hex.c_str(), -1, SQLITE_TRANSIENT);
+                const int rc = sqlite3_step(stmt);
+                sqlite3_finalize(stmt);
+                if (rc != SQLITE_DONE) throw std::runtime_error("Failed to persist fresh birth record");
             }
             if (authoritative_mnemonic) {
                 std::string recovery_error;
@@ -2271,9 +2335,312 @@ bool WalletManager::isValidDineroBech32(const std::string& addr) const {
     return validPrefix && addr.size() >= 20 && addr.size() <= 90;
 }
 
+namespace {
+// #939 phase 2: the native v3 address pool. Deliberately NOT one of the
+// OrdinaryGuards tables (utxos, transactions, watch_scripts, addresses, tip,
+// sync_meta): issuing a pooled script and labelling it write only here, so the
+// v3 receipts that bind the wallet's exact script domain stay valid. Every
+// pooled script is an ordinary issued row (addresses + watch_scripts) from the
+// moment it is pooled. Generation 0 is sealed by the enrollment coverage; each
+// extension adds the next generation and returns the wallet to native Pending
+// in the same transaction, so a row of the newest generation is covered by a
+// sealed receipt exactly when the wallet is native Complete again.
+constexpr const char* kNativePoolSchema =
+    "CREATE TABLE IF NOT EXISTS native_v3_address_pool("
+    "script_pubkey TEXT PRIMARY KEY NOT NULL CHECK(typeof(script_pubkey)='text' AND length(script_pubkey)=68),"
+    "address TEXT NOT NULL UNIQUE,"
+    "chain INTEGER NOT NULL CHECK(chain IN (0,1)),"
+    "idx INTEGER NOT NULL CHECK(idx>=0),"
+    "generation INTEGER NOT NULL CHECK(generation>=0),"
+    "issued INTEGER NOT NULL DEFAULT 0 CHECK(issued IN (0,1) AND (chain=0 OR issued=0)),"
+    "label TEXT NOT NULL DEFAULT '',"
+    "issued_at INTEGER,"
+    "UNIQUE(chain,idx))";
+// v8.2.4 (#939): the P2MR receive pool of a native v3 wallet, also unguarded.
+// Each row is an authenticated V7P2MRStore key at m/88'/1448'/0'/0/idx (leaf
+// 0). AdoptP2MRIssuanceIntent inserts the row in the SAME wallet transaction
+// that adopts its watch script, so every pooled script belongs to exactly one
+// generation's domain. Generations share one sequence with the Taproot pool.
+constexpr const char* kNativeP2MRPoolSchema =
+    "CREATE TABLE IF NOT EXISTS native_v3_p2mr_pool("
+    "script_pubkey TEXT PRIMARY KEY NOT NULL CHECK(typeof(script_pubkey)='text' AND "
+    "length(script_pubkey)=68 AND substr(script_pubkey,1,4)='5320'),"
+    "address TEXT NOT NULL UNIQUE,"
+    "idx INTEGER NOT NULL UNIQUE CHECK(idx>=0),"
+    "generation INTEGER NOT NULL CHECK(generation>=0),"
+    "issued INTEGER NOT NULL DEFAULT 0 CHECK(issued IN (0,1)),"
+    "label TEXT NOT NULL DEFAULT '',"
+    "issued_at INTEGER)";
+// An open P2MR fill a Pending wallet owes before its coverage may run:
+// indices [first_idx, first_idx+count) of `generation`. Deleted by the
+// adoption that pools its last index.
+constexpr const char* kNativeP2MRTargetSchema =
+    "CREATE TABLE IF NOT EXISTS native_v3_p2mr_target("
+    "generation INTEGER PRIMARY KEY CHECK(generation>=0),"
+    "first_idx INTEGER NOT NULL CHECK(first_idx>=0),"
+    "count INTEGER NOT NULL CHECK(count>0))";
+constexpr const char* kNativeP2MRPathPrefix = "m/88'/1448'/0'/0/";
+struct PoolStatement {
+    sqlite3* db;
+    sqlite3_stmt* stmt=nullptr;
+    PoolStatement(sqlite3* database,const char* sql):db(database) {
+        if(sqlite3_prepare_v2(db,sql,-1,&stmt,nullptr)!=SQLITE_OK) {
+            sqlite3_finalize(stmt);
+            throw std::runtime_error("Native address pool SQL unavailable: "+std::string(sqlite3_errmsg(db)));
+        }
+    }
+    ~PoolStatement(){sqlite3_finalize(stmt);}
+    PoolStatement(const PoolStatement&)=delete;
+    PoolStatement& operator=(const PoolStatement&)=delete;
+    void Int(int i,int64_t value){if(sqlite3_bind_int64(stmt,i,value)!=SQLITE_OK)throw std::runtime_error("Native address pool bind failed");}
+    void Text(int i,const std::string& value){
+        if(value.size()>INT_MAX || sqlite3_bind_text(stmt,i,value.data(),int(value.size()),SQLITE_TRANSIENT)!=SQLITE_OK)
+            throw std::runtime_error("Native address pool bind failed");
+    }
+    bool Row(){
+        const int rc=sqlite3_step(stmt);
+        if(rc==SQLITE_ROW)return true;
+        if(rc!=SQLITE_DONE)throw std::runtime_error("Native address pool read failed: "+std::string(sqlite3_errmsg(db)));
+        return false;
+    }
+    void Done(int expected_changes=-1){
+        if(sqlite3_step(stmt)!=SQLITE_DONE ||
+           (expected_changes>=0 && sqlite3_changes(db)!=expected_changes))
+            throw std::runtime_error("Native address pool write failed: "+std::string(sqlite3_errmsg(db)));
+    }
+    std::string ColumnText(int c) const {
+        const auto* p=reinterpret_cast<const char*>(sqlite3_column_text(stmt,c));
+        if(sqlite3_column_type(stmt,c)!=SQLITE_TEXT || !p)throw std::runtime_error("Native address pool text malformed");
+        return std::string(p,sqlite3_column_bytes(stmt,c));
+    }
+    int64_t ColumnInt(int c) const {
+        if(sqlite3_column_type(stmt,c)!=SQLITE_INTEGER)throw std::runtime_error("Native address pool integer malformed");
+        return sqlite3_column_int64(stmt,c);
+    }
+};
+bool NativePoolPresent(sqlite3* db) {
+    PoolStatement q(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_v3_address_pool'");
+    return q.Row();
+}
+int64_t NativePoolCount(sqlite3* db,const char* sql) {
+    PoolStatement q(db,sql);
+    if(!q.Row())throw std::runtime_error("Native address pool count unavailable");
+    return q.ColumnInt(0);
+}
+// Unissued receive scripts, and change scripts no coin has used yet (the
+// same "unused" rule the native send applies when it picks change).
+int64_t NativePoolUnissuedReceive(sqlite3* db) {
+    return NativePoolCount(db,"SELECT count(*) FROM native_v3_address_pool WHERE chain=0 AND issued=0");
+}
+int64_t NativePoolUnusedChange(sqlite3* db) {
+    return NativePoolCount(db,"SELECT count(*) FROM native_v3_address_pool p WHERE p.chain=1 "
+        "AND NOT EXISTS (SELECT 1 FROM utxos u WHERE u.address=p.address)");
+}
+// Records every account-0 Taproot row of both chains that is not pooled yet.
+// Receive rows below `issued_below` were (or may have been) shown to the user
+// before they were pooled, so they count as issued and keep their label.
+void NativePoolAdopt(sqlite3* db,int64_t generation,int64_t issued_below) {
+    PoolStatement rows(db,"SELECT script_pubkey,address,change,idx,COALESCE(label,'') FROM addresses "
+        "WHERE account=0 AND change IN (0,1) AND type='p2tr' AND script_pubkey IS NOT NULL "
+        "AND lower(script_pubkey) NOT IN (SELECT script_pubkey FROM native_v3_address_pool) ORDER BY change,idx");
+    std::vector<std::tuple<std::string,std::string,int64_t,int64_t,std::string>> found;
+    while(rows.Row())found.emplace_back(rows.ColumnText(0),rows.ColumnText(1),rows.ColumnInt(2),rows.ColumnInt(3),rows.ColumnText(4));
+    for(auto& [script,address,chain,idx,label]:found) {
+        std::transform(script.begin(),script.end(),script.begin(),[](unsigned char c){return char(std::tolower(c));});
+        const bool issued=chain==0 && idx<issued_below;
+        PoolStatement insert(db,"INSERT INTO native_v3_address_pool(script_pubkey,address,chain,idx,generation,issued,label) "
+            "VALUES(?,?,?,?,?,?,?)");
+        insert.Text(1,script);insert.Text(2,address);insert.Int(3,chain);insert.Int(4,idx);
+        insert.Int(5,generation);insert.Int(6,issued?1:0);insert.Text(7,issued?label:std::string());
+        insert.Done(1);
+    }
+}
+// The pooled row must still be the exact ordinary issued row (address,
+// derivation index and watched script) it was recorded as.
+void NativePoolRequireIssuedRow(sqlite3* db,const std::string& script_hex,const std::string& address,int chain,int64_t idx) {
+    PoolStatement row(db,"SELECT 1 FROM addresses a JOIN watch_scripts w ON lower(hex(w.script_pubkey))=lower(a.script_pubkey) "
+        "WHERE a.account=0 AND a.change=? AND a.idx=? AND a.address=? AND lower(a.script_pubkey)=? AND w.is_change=?");
+    row.Int(1,chain);row.Int(2,idx);row.Text(3,address);row.Text(4,script_hex);row.Int(5,chain);
+    if(!row.Row())throw std::runtime_error("Native address pool row lost its issued script");
+}
+// The sealed ordinary receipt is present. Its triggers null it on any write to
+// the guarded script domain, so a present receipt proves the domain (and so
+// every pooled row) is exactly the one its coverage replay sealed.
+bool NativeOrdinaryReceiptSealed(sqlite3* db) {
+    PoolStatement q(db,"SELECT count(*) FROM pragma_table_info('wallet_meta') "
+        "WHERE name IN ('runtime_ordinary_receipt','runtime_ordinary_invalid')");
+    if(!q.Row() || q.ColumnInt(0)!=2)return false;
+    PoolStatement receipt(db,"SELECT runtime_ordinary_receipt IS NOT NULL AND runtime_ordinary_invalid=0 FROM wallet_meta WHERE id=1");
+    return receipt.Row() && receipt.ColumnInt(0)==1;
+}
+bool NativeTablePresent(sqlite3* db,const char* name) {
+    PoolStatement q(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");
+    q.Text(1,name);return q.Row();
+}
+// Newest generation across both pool tables (one shared sequence).
+int64_t NativePoolNewestGeneration(sqlite3* db) {
+    int64_t newest=0;
+    if(NativePoolPresent(db))
+        newest=NativePoolCount(db,"SELECT COALESCE(MAX(generation),0) FROM native_v3_address_pool");
+    if(NativeTablePresent(db,"native_v3_p2mr_pool"))
+        newest=std::max(newest,NativePoolCount(db,"SELECT COALESCE(MAX(generation),0) FROM native_v3_p2mr_pool"));
+    return newest;
+}
+// Pool index of an exact m/88'/1448'/0'/0/idx leaf-0 path, else nullopt.
+std::optional<int64_t> NativeP2MRPoolIndex(const std::string& path,uint32_t leaf) {
+    const std::string prefix(kNativeP2MRPathPrefix);
+    if(leaf!=0 || !path.starts_with(prefix))return std::nullopt;
+    const auto digits=path.substr(prefix.size());
+    if(digits.empty() || digits.size()>9 || (digits.size()>1 && digits[0]=='0') ||
+       !std::all_of(digits.begin(),digits.end(),[](char c){return c>='0' && c<='9';}))
+        return std::nullopt;
+    return std::stoll(digits);
+}
+// The open target that owes `idx` and has no pool row for it yet.
+std::optional<int64_t> NativeP2MRTargetOwing(sqlite3* db,int64_t idx) {
+    if(!NativeTablePresent(db,"native_v3_p2mr_target"))return std::nullopt;
+    if(NativeTablePresent(db,"native_v3_p2mr_pool")) {
+        PoolStatement pooled(db,"SELECT 1 FROM native_v3_p2mr_pool WHERE idx=?");
+        pooled.Int(1,idx);
+        if(pooled.Row())return std::nullopt;
+    }
+    PoolStatement q(db,"SELECT generation FROM native_v3_p2mr_target WHERE ?>=first_idx AND ?<first_idx+count");
+    q.Int(1,idx);q.Int(2,idx);
+    if(!q.Row())return std::nullopt;
+    return q.ColumnInt(0);
+}
+std::vector<int64_t> NativeP2MRMissing(sqlite3* db) {
+    std::vector<int64_t> missing;
+    if(!NativeTablePresent(db,"native_v3_p2mr_target"))return missing;
+    std::vector<std::pair<int64_t,int64_t>> targets;
+    { PoolStatement q(db,"SELECT first_idx,count FROM native_v3_p2mr_target ORDER BY first_idx");
+      while(q.Row())targets.emplace_back(q.ColumnInt(0),q.ColumnInt(1)); }
+    const bool pool=NativeTablePresent(db,"native_v3_p2mr_pool");
+    for(const auto& [first,count]:targets)
+        for(int64_t idx=first;idx<first+count;++idx) {
+            bool present=false;
+            if(pool){PoolStatement q(db,"SELECT 1 FROM native_v3_p2mr_pool WHERE idx=?");q.Int(1,idx);present=q.Row();}
+            if(!present)missing.push_back(idx);
+        }
+    return missing;
+}
+int64_t NativeP2MRUnissued(sqlite3* db) {
+    if(!NativeTablePresent(db,"native_v3_p2mr_pool"))return 0;
+    return NativePoolCount(db,"SELECT count(*) FROM native_v3_p2mr_pool WHERE issued=0");
+}
+// Pools an adopted owed index in the caller's wallet transaction, and closes
+// its target once every index of that target is pooled.
+void NativeP2MRPoolAdopted(sqlite3* db,const std::string& path,uint32_t leaf,
+                           const std::string& address,const std::vector<uint8_t>& script) {
+    const auto idx=NativeP2MRPoolIndex(path,leaf);
+    if(!idx)return;
+    const auto generation=NativeP2MRTargetOwing(db,*idx);
+    if(!generation)return;
+    if(script.size()!=34 || script[0]!=0x53 || script[1]!=0x20 || address.empty())
+        throw std::runtime_error("Native P2MR pool adoption script malformed");
+    static constexpr char digits[]="0123456789abcdef";
+    std::string hex;hex.reserve(68);
+    for(const auto byte:script){hex+=digits[byte>>4];hex+=digits[byte&15];}
+    if(sqlite3_exec(db,kNativeP2MRPoolSchema,nullptr,nullptr,nullptr)!=SQLITE_OK)
+        throw std::runtime_error("Native P2MR pool schema unavailable");
+    { PoolStatement insert(db,"INSERT INTO native_v3_p2mr_pool(script_pubkey,address,idx,generation,issued,label) "
+          "VALUES(?,?,?,?,0,'')");
+      insert.Text(1,hex);insert.Text(2,address);insert.Int(3,*idx);insert.Int(4,*generation);insert.Done(1); }
+    PoolStatement close(db,"DELETE FROM native_v3_p2mr_target WHERE generation=? AND "
+        "(SELECT count(*) FROM native_v3_p2mr_pool p WHERE p.idx>=first_idx AND p.idx<first_idx+count)=count");
+    close.Int(1,*generation);close.Done();
+}
+// P2MR pool scripts can be derived only with the loaded PQ master and a key
+// store path. A wallet without them keeps a Taproot-only pool (P2MR is never
+// "low" for it, so its extensions cannot loop on P2MR).
+bool NativeP2MRDerivable(const WalletManager& wallet) {
+    auto key = wallet.GetV7PqMasterKey();
+    const bool ok = key.has_value() && !wallet.GetV7P2MRStorePath().empty();
+    if (key) OPENSSL_cleanse(key->data(), key->size());
+    return ok;
+}
+bool NativeP2MRLow(sqlite3* db) {
+    if (NativeTablePresent(db, "native_v3_p2mr_target") &&
+        NativePoolCount(db, "SELECT count(*) FROM native_v3_p2mr_target") != 0) return false;
+    return !NativeTablePresent(db, "native_v3_p2mr_pool") ||
+        NativeP2MRUnissued(db) < WalletManager::kNativeV3PoolLowWater;
+}
+// In the caller's enrollment/extension transaction: records the P2MR fill of
+// `generation`. The first time, every authenticated P2MR key already issued
+// at m/88'/1448'/0'/0/idx (leaf 0) with its watch script (the creation-time
+// address, anything shown) is pooled as issued, generation 0.
+void NativeP2MROpenTarget(sqlite3* db, int64_t generation, const std::string& store_path,
+                          int64_t wallet_id) {
+    if (sqlite3_exec(db, kNativeP2MRPoolSchema, nullptr, nullptr, nullptr) != SQLITE_OK ||
+        sqlite3_exec(db, kNativeP2MRTargetSchema, nullptr, nullptr, nullptr) != SQLITE_OK)
+        throw std::runtime_error("Native P2MR pool schema unavailable");
+    std::vector<wallet::P2MRStoredAddress> stored;
+    if (!store_path.empty() && std::filesystem::exists(store_path)) {
+        wallet::V7P2MRStore store;
+        if (store.OpenExistingReadOnly(store_path) != wallet::V7P2MRStore::OpenResult::Ok)
+            throw std::runtime_error("Native P2MR pool key store unavailable");
+        stored = store.ListByWallet(wallet_id);
+    }
+    int64_t next = 0;
+    if (NativePoolCount(db, "SELECT count(*) FROM native_v3_p2mr_pool") != 0)
+        next = NativePoolCount(db, "SELECT MAX(idx)+1 FROM native_v3_p2mr_pool");
+    const bool adopt = next == 0;
+    for (const auto& row : stored) {
+        const auto idx = NativeP2MRPoolIndex(row.derivation_path, row.leaf_index);
+        if (!idx) continue;
+        next = std::max(next, *idx + 1);
+        if (!adopt) continue;
+        const auto script = wallet::BuildP2MRScriptPubKey(row.merkle_root);
+        PoolStatement watched(db, "SELECT 1 FROM watch_scripts WHERE script_pubkey=?");
+        if (sqlite3_bind_blob(watched.stmt, 1, script.data(), int(script.size()), SQLITE_TRANSIENT) != SQLITE_OK)
+            throw std::runtime_error("Native P2MR pool bind failed");
+        if (!watched.Row()) continue;  // an interrupted issuance: repaired, never pooled here
+        static constexpr char digits[] = "0123456789abcdef";
+        std::string hex;
+        for (const auto byte : script) { hex += digits[byte >> 4]; hex += digits[byte & 15]; }
+        PoolStatement insert(db, "INSERT INTO native_v3_p2mr_pool(script_pubkey,address,idx,generation,issued,label) "
+            "VALUES(?,?,?,0,1,?)");
+        insert.Text(1, hex); insert.Text(2, row.address); insert.Int(3, *idx); insert.Text(4, row.label);
+        insert.Done(1);
+    }
+    PoolStatement target(db, "INSERT INTO native_v3_p2mr_target(generation,first_idx,count) VALUES(?,?,?)");
+    target.Int(1, generation); target.Int(2, next); target.Int(3, WalletManager::kNativeV3ReceivePool);
+    target.Done(1);
+}
+} // namespace
+
 void WalletManager::setAddressLabel(const std::string& addr, const std::string& label, bool is_system) {
     if (current_wallet_id_ == -1) {
         throw std::runtime_error("No wallet is currently open");
+    }
+    {
+        // #939: a label is an UPDATE of the guarded addresses table. After
+        // native v3 enrollment it would invalidate the wallet's receipts.
+        // Phase 2: an issued pool address keeps its label in the unguarded
+        // pool row instead.
+        auto lease = AcquireDatabaseLease();
+        if (lease->NativeV3TransparentState() != NativeV3State::Absent) {
+            auto* db = lease->Database();
+            if (db && sqlite3_get_autocommit(db) && NativePoolPresent(db)) {
+                std::optional<std::string> existing;
+                {
+                    PoolStatement row(db, "SELECT label FROM native_v3_address_pool WHERE address=? AND chain=0 AND issued=1");
+                    row.Text(1, addr);
+                    if (row.Row()) existing = row.ColumnText(0);
+                }
+                if (existing) {
+                    const bool keep = is_system && !existing->empty();
+                    if (!keep) {
+                        PoolStatement update(db, "UPDATE native_v3_address_pool SET label=? WHERE address=? AND chain=0 AND issued=1");
+                        update.Text(1, label);
+                        update.Text(2, addr);
+                        update.Done(1);
+                    }
+                    return;
+                }
+            }
+            throw std::runtime_error("Address labels for this wallet are not available on this node yet (wallet index v3)");
+        }
     }
 
     // Validate address format
@@ -2436,6 +2803,65 @@ public:
     IssuedAddressTransaction(const IssuedAddressTransaction&)=delete;
     IssuedAddressTransaction& operator=(const IssuedAddressTransaction&)=delete;
 };
+
+// A separate P2MR key-store commit can precede its wallet watch-script
+// commit. Only an exact durable intent permits adoption of that key row. The
+// caller has already authenticated its ciphertext, public key and address.
+bool AdoptP2MRIssuanceIntent(sqlite3* db,const wallet::P2MRStoredAddress& row,
+                             const std::vector<uint8_t>& script) {
+    if(!db || sqlite3_get_autocommit(db))
+        throw std::runtime_error("P2MR issuance recovery requires a wallet transaction");
+    IssuedStatement schema(db,"SELECT 1 FROM sqlite_schema WHERE type='table' AND name='p2mr_issuance_intent_v1'");
+    const int present=sqlite3_step(schema.value.get());
+    if(present==SQLITE_DONE)return false;
+    IssuanceCheck(db,present,SQLITE_ROW);schema.Done();
+    IssuedStatement intent(db,"SELECT path,leaf_index FROM p2mr_issuance_intent_v1 WHERE id=1");
+    const int found=sqlite3_step(intent.value.get());
+    if(found==SQLITE_DONE)return false;
+    IssuanceCheck(db,found,SQLITE_ROW);
+    if(sqlite3_column_type(intent.value.get(),0)!=SQLITE_TEXT ||
+       sqlite3_column_type(intent.value.get(),1)!=SQLITE_INTEGER)
+        throw std::runtime_error("P2MR issuance intent malformed");
+    const auto* bytes=static_cast<const char*>(sqlite3_column_blob(intent.value.get(),0));
+    const int size=sqlite3_column_bytes(intent.value.get(),0);
+    const int64_t leaf=sqlite3_column_int64(intent.value.get(),1);
+    if(!bytes||size<=0||size>128||std::memchr(bytes,0,size)||leaf<0||leaf>UINT32_MAX)
+        throw std::runtime_error("P2MR issuance intent malformed");
+    const std::string expected(bytes,size);
+    intent.Done();
+    if(expected!=row.derivation_path || uint32_t(leaf)!=row.leaf_index)return false;
+    IssuedStatement policy(db,"PRAGMA synchronous");
+    IssuanceCheck(db,sqlite3_step(policy.value.get()),SQLITE_ROW);
+    if(sqlite3_column_type(policy.value.get(),0)!=SQLITE_INTEGER ||
+       sqlite3_column_int64(policy.value.get(),0)!=2)
+        throw std::runtime_error("P2MR issuance repair requires FULL durability");
+    policy.Done();
+    IssuedStatement watched(db,"SELECT path,is_change FROM watch_scripts WHERE script_pubkey=?");
+    watched.Blob(1,script.data(),int(script.size()));
+    const int watch=sqlite3_step(watched.value.get());
+    if(watch==SQLITE_DONE) {
+        watched.value.reset();
+        IssuedStatement add(db,"INSERT INTO watch_scripts(script_pubkey,path,is_change,last_seen_height,created_at) "
+            "VALUES(?,?,0,0,strftime('%s','now'))");
+        add.Blob(1,script.data(),int(script.size()));add.Text(2,expected);add.Done(true);
+    } else {
+        IssuanceCheck(db,watch,SQLITE_ROW);
+        const auto* path=static_cast<const char*>(sqlite3_column_blob(watched.value.get(),0));
+        const int n=sqlite3_column_bytes(watched.value.get(),0);
+        if(sqlite3_column_type(watched.value.get(),0)!=SQLITE_TEXT || !path ||
+           n!=size || std::memcmp(path,expected.data(),size)!=0 ||
+           sqlite3_column_type(watched.value.get(),1)!=SQLITE_INTEGER ||
+           sqlite3_column_int64(watched.value.get(),1)!=0)
+            throw std::runtime_error("P2MR issuance watch owner conflicts");
+        watched.Done();
+    }
+    IssuedStatement clear(db,"DELETE FROM p2mr_issuance_intent_v1 WHERE id=1 AND path=? AND leaf_index=?");
+    clear.Text(1,expected);clear.Int(2,leaf);clear.Done(true);
+    // v8.2.4: an index an open native v3 P2MR target owes is pooled here,
+    // atomically with its watch script, so its generation's domain is exact.
+    NativeP2MRPoolAdopted(db,expected,uint32_t(leaf),row.address,script);
+    return true;
+}
 bool IssuanceWalletColumn(sqlite3* db,const char* table) {
     const std::string sql="PRAGMA table_info("+std::string(table)+")";
     IssuedStatement query(db,sql.c_str());bool found=false;int rc;size_t rows=0;
@@ -2478,6 +2904,41 @@ void PersistIssuedAddress(sqlite3* db,int change,int index,const std::string& ad
        sqlite3_column_type(check.value.get(),1)!=SQLITE_INTEGER || sqlite3_column_int64(check.value.get(),1)!=change)
         throw std::runtime_error("Address issuance watch ownership mismatch");
     check.Done();
+}
+// The exact BIP86 derivation that Taproot issuance persists. Shared with the
+// native v3 receive pool so a pooled row is byte-identical to an issued one.
+struct DerivedTaprootRow {
+    std::string address,script_hex,path;
+    std::vector<uint8_t> script;
+    std::optional<wallet::KeyID> key,internal,output;
+};
+DerivedTaprootRow DeriveBip86Row(const std::vector<uint8_t>& seed,int change,int index,ILogger* logger) {
+    if(seed.empty()||change<0||change>1||index<0)throw std::runtime_error("Taproot derivation input invalid");
+    auto master_key=dinero::crypto::HDKeychain::fromSeed(seed);
+    auto purpose_key=master_key.derive(86|0x80000000);
+    auto coin_key=purpose_key.derive(dinero::consensus::DINERO_COIN_TYPE|0x80000000);
+    auto account_key=coin_key.derive(0|0x80000000);
+    auto chain_key=account_key.derive(static_cast<uint32_t>(change));
+    auto derived_key=chain_key.derive(static_cast<uint32_t>(index));
+    const auto pubkey=derived_key.getPublicKey();
+    if(pubkey.size()!=33)throw std::runtime_error("Taproot derived pubkey is not 33 bytes");
+    std::vector<uint8_t> xonly(pubkey.begin()+1,pubkey.end());
+    std::array<uint8_t,32> output_key{};
+    if(!ComputeTaprootOutputKey(xonly,output_key,logger))throw std::runtime_error("Taproot output key unavailable");
+    std::string hrp=dinero::HrpForActiveNetworkRef();
+    if(hrp.empty())hrp="din";
+    DerivedTaprootRow row;
+    row.address=bech32::Encode(hrp,1,std::vector<uint8_t>(output_key.begin(),output_key.end()),bech32::Encoding::BECH32M);
+    if(row.address.empty())throw std::runtime_error("Taproot address encoding failed");
+    row.script={0x51,0x20};row.script.insert(row.script.end(),output_key.begin(),output_key.end());
+    row.script_hex="5120"+bytesToHex(output_key.data(),output_key.size());
+    std::array<uint8_t,32> internal{};std::copy(xonly.begin(),xonly.end(),internal.begin());
+    row.internal=wallet::ComputeKeyIDFromXOnly(internal);
+    row.output=wallet::ComputeKeyIDFromXOnly(output_key);
+    row.key=row.internal;
+    row.path="m/86'/"+std::to_string(dinero::consensus::DINERO_COIN_TYPE)+"'/0'/"+
+        std::to_string(change)+"/"+std::to_string(index);
+    return row;
 }
 // Validate explicit BIP84/BIP86 ownership claims without repairing records or
 // publishing derived secrets. The caller owns the wallet transaction and seed.
@@ -2726,7 +3187,17 @@ std::optional<std::string> WalletManager::getAddressLabel(const std::string& add
     if (current_wallet_id_ == -1) {
         return std::nullopt;
     }
-    
+    // #939 phase 2: a native v3 pool row owns its label (unguarded table).
+    try {
+        if (db_ && NativePoolPresent(db_)) {
+            PoolStatement row(db_, "SELECT label FROM native_v3_address_pool WHERE address=?");
+            row.Text(1, addr);
+            if (row.Row()) return row.ColumnText(0);
+        }
+    } catch (const std::exception&) {
+        return std::nullopt;
+    }
+
     sqlite3_stmt* stmt;
     const char* sql = "SELECT label FROM addresses WHERE address = ? AND wallet_id = ?";
     
@@ -2838,9 +3309,207 @@ std::vector<AddressRow> WalletManager::listAddresses(bool includeLabels) const {
 
         addresses.push_back(std::move(row));
     }
-    
+
     sqlite3_finalize(stmt);
+    // #939 phase 2: a native v3 pool row owns its label (unguarded table).
+    if (includeLabels) {
+        try {
+            if (NativePoolPresent(db_)) {
+                std::map<std::string, std::string> labels;
+                PoolStatement pool(db_, "SELECT address,label FROM native_v3_address_pool");
+                while (pool.Row()) labels[pool.ColumnText(0)] = pool.ColumnText(1);
+                for (auto& row : addresses) {
+                    const auto found = labels.find(row.address);
+                    if (found != labels.end()) row.label = found->second;
+                }
+            }
+        } catch (const std::exception&) {
+            logCorruptRow("native_v3_address_pool", "label", "pool labels unavailable");
+        }
+    }
     return addresses;
+}
+
+std::set<std::string> WalletManager::nativePoolHiddenAddresses() const {
+    std::set<std::string> hidden;
+    if (current_wallet_id_ == -1 || !db_ || !NativePoolPresent(db_)) return hidden;
+    PoolStatement rows(db_, "SELECT p.address FROM native_v3_address_pool p WHERE (p.chain=1 OR p.issued=0) "
+        "AND NOT EXISTS (SELECT 1 FROM utxos u WHERE u.address=p.address)");
+    while (rows.Row()) hidden.insert(rows.ColumnText(0));
+    // P2MR keys live in a separate store, but their unissued v3 pool rows are
+    // watched reserves just like the Taproot pool. Do not show all twenty as
+    // addresses handed to the user. The RPC still displays a funded reserve.
+    if (NativeTablePresent(db_, "native_v3_p2mr_pool")) {
+        PoolStatement p2mr(db_, "SELECT address FROM native_v3_p2mr_pool WHERE issued=0");
+        while (p2mr.Row()) hidden.insert(p2mr.ColumnText(0));
+    }
+    return hidden;
+}
+
+WalletManager::NativePoolIssue WalletManager::issueNativePoolAddress(const std::string& label) {
+    std::lock_guard<std::recursive_mutex> key_ownership(database_lifecycle_mutex_);
+    NativePoolIssue result;
+    const auto refuse = [&](const char* message, const char* code, bool retryable) {
+        result.address.clear();
+        result.error = message;
+        result.error_code = code;
+        result.retryable = retryable;
+        return result;
+    };
+    if (current_wallet_id_ < 0 || !db_ || !sqlite3_get_autocommit(db_))
+        throw std::runtime_error("Native address pool owner unavailable");
+    auto lease = AcquireDatabaseLease();
+    if (lease->LegacyTransparentState() != LegacyTransparentState::Absent)
+        throw std::runtime_error("Native address pool requires a native v3 wallet");
+    const auto state = lease->NativeV3TransparentState();
+    if (state == NativeV3State::Absent)
+        throw std::runtime_error("Native address pool requires a native v3 wallet");
+    auto* db = lease->Database();
+    checkUnlockTimeout();
+    const bool locked = wallet_locked_;
+    IssuedAddressTransaction transaction(db);
+    const auto exhausted = [&] {
+        return locked
+            ? refuse(kNativeWalletAddressPoolUnlockRequired, "wallet_native_address_pool_unlock_required", false)
+            : refuse(kNativeWalletAddressPoolExtending, "wallet_native_address_pool_extending", true);
+    };
+    // A wallet enrolled before the pool existed has every receive row on show
+    // already; its first extension adopts them as issued.
+    if (!NativePoolPresent(db)) {
+        if (state == NativeV3State::Complete) return exhausted();
+        return refuse(kNativeWalletAddressUnavailableOnV3, "wallet_native_address_unavailable_on_v3", false);
+    }
+    const auto newest = NativePoolNewestGeneration(db);
+    // Issuable: covered by a SEALED receipt's replay.
+    //  - Complete: the present ordinary receipt sealed the whole current
+    //    domain (every generation). Any guarded write would have nulled it.
+    //  - Pending with newest > 0: an extension is in flight. Every older
+    //    generation was in the domain its predecessor receipt sealed (the
+    //    extension requires that receipt); the newest is not covered yet.
+    //  - Pending with newest == 0: first enrollment; nothing is sealed.
+    int64_t below = 0;
+    if (state == NativeV3State::Complete) {
+        if (!NativeOrdinaryReceiptSealed(db))
+            return refuse(kNativeWalletAddressUnavailableOnV3, "wallet_native_address_unavailable_on_v3", true);
+        below = std::numeric_limits<int64_t>::max();
+    } else if (newest > 0) {
+        below = newest;
+    } else {
+        return refuse(kNativeWalletAddressUnavailableOnV3, "wallet_native_address_unavailable_on_v3", false);
+    }
+    std::string script, address;
+    int64_t idx = 0;
+    {
+        PoolStatement next(db, "SELECT script_pubkey,address,idx FROM native_v3_address_pool "
+            "WHERE chain=0 AND issued=0 AND generation<? ORDER BY idx LIMIT 1");
+        next.Int(1, below);
+        if (!next.Row()) return exhausted();
+        script = next.ColumnText(0);
+        address = next.ColumnText(1);
+        idx = next.ColumnInt(2);
+    }
+    NativePoolRequireIssuedRow(db, script, address, 0, idx);
+    PoolStatement issue(db, "UPDATE native_v3_address_pool SET issued=1,label=?,issued_at=? "
+        "WHERE script_pubkey=? AND chain=0 AND issued=0");
+    issue.Text(1, label);
+    issue.Int(2, static_cast<int64_t>(std::time(nullptr)));
+    issue.Text(3, script);
+    issue.Done(1);
+    // No guard fired: the sealed receipt is still exactly as it was.
+    if (state == NativeV3State::Complete && !NativeOrdinaryReceiptSealed(db))
+        throw std::runtime_error("Native address issuance touched the sealed script domain");
+    transaction.Commit();
+    result.address = std::move(address);
+    return result;
+}
+
+WalletManager::NativePoolIssue WalletManager::issueNativeP2MRPoolAddress(const std::string& label) {
+    std::lock_guard<std::recursive_mutex> key_ownership(database_lifecycle_mutex_);
+    NativePoolIssue result;
+    const auto refuse = [&](const char* message, const char* code, bool retryable) {
+        result.address.clear();
+        result.error = message;
+        result.error_code = code;
+        result.retryable = retryable;
+        return result;
+    };
+    if (current_wallet_id_ < 0 || !db_ || !sqlite3_get_autocommit(db_))
+        throw std::runtime_error("Native P2MR pool owner unavailable");
+    auto lease = AcquireDatabaseLease();
+    if (lease->LegacyTransparentState() != LegacyTransparentState::Absent)
+        throw std::runtime_error("Native P2MR pool requires a native v3 wallet");
+    const auto state = lease->NativeV3TransparentState();
+    if (state == NativeV3State::Absent)
+        throw std::runtime_error("Native P2MR pool requires a native v3 wallet");
+    auto* db = lease->Database();
+    checkUnlockTimeout();
+    const bool locked = wallet_locked_;
+    const auto exhausted = [&] {
+        // A wallet that can never derive P2MR keys (no PQ master or key
+        // store) keeps the honest unavailable refusal; others extend.
+        if (!locked && !NativeP2MRDerivable(*this))
+            return refuse(kNativeWalletP2MRUnavailableOnV3, "wallet_native_p2mr_unavailable_on_v3", false);
+        return locked
+            ? refuse(kNativeWalletAddressPoolUnlockRequired, "wallet_native_address_pool_unlock_required", false)
+            : refuse(kNativeWalletAddressPoolExtending, "wallet_native_address_pool_extending", true);
+    };
+    std::string script, address;
+    int64_t idx = 0;
+    {
+        IssuedAddressTransaction transaction(db);
+        if (!NativeTablePresent(db, "native_v3_p2mr_pool")) {
+            if (state == NativeV3State::Complete) return exhausted();
+            return refuse(kNativeWalletAddressUnavailableOnV3, "wallet_native_address_unavailable_on_v3", false);
+        }
+        const auto newest = NativePoolNewestGeneration(db);
+        int64_t below = 0;
+        if (state == NativeV3State::Complete) {
+            if (!NativeOrdinaryReceiptSealed(db))
+                return refuse(kNativeWalletAddressUnavailableOnV3, "wallet_native_address_unavailable_on_v3", true);
+            below = std::numeric_limits<int64_t>::max();
+        } else if (newest > 0) {
+            below = newest;
+        } else {
+            return refuse(kNativeWalletAddressUnavailableOnV3, "wallet_native_address_unavailable_on_v3", false);
+        }
+        {
+            PoolStatement next(db, "SELECT script_pubkey,address,idx FROM native_v3_p2mr_pool "
+                "WHERE issued=0 AND generation<? ORDER BY idx LIMIT 1");
+            next.Int(1, below);
+            if (!next.Row()) return exhausted();
+            script = next.ColumnText(0);
+            address = next.ColumnText(1);
+            idx = next.ColumnInt(2);
+        }
+        // The pooled row must still be the exact watched P2MR script at its path.
+        {
+            PoolStatement watched(db, "SELECT 1 FROM watch_scripts WHERE lower(hex(script_pubkey))=? AND path=? AND is_change=0");
+            watched.Text(1, script);
+            watched.Text(2, std::string(kNativeP2MRPathPrefix) + std::to_string(idx));
+            if (!watched.Row()) throw std::runtime_error("Native P2MR pool row lost its watched script");
+        }
+        PoolStatement issue(db, "UPDATE native_v3_p2mr_pool SET issued=1,label=?,issued_at=? "
+            "WHERE script_pubkey=? AND issued=0");
+        issue.Text(1, label);
+        issue.Int(2, static_cast<int64_t>(std::time(nullptr)));
+        issue.Text(3, script);
+        issue.Done(1);
+        if (state == NativeV3State::Complete && !NativeOrdinaryReceiptSealed(db))
+            throw std::runtime_error("Native P2MR issuance touched the sealed script domain");
+        transaction.Commit();
+    }
+    // The label also lives in the separate key store (not a guarded table).
+    if (!label.empty()) {
+        wallet::V7P2MRStore store;
+        if (store.Open(GetV7P2MRStorePath()) == wallet::V7P2MRStore::OpenResult::Ok) {
+            const auto row = store.GetByAddress(current_wallet_id_, address);
+            if (!row || !store.UpdateLabelIfExact(current_wallet_id_, address, row->merkle_root, row->pubkey,
+                    row->derivation_path, row->leaf_index, label))
+                WLOG_WARN("Native P2MR pool label not recorded in the key store");
+        }
+    }
+    result.address = std::move(address);
+    return result;
 }
 
 void WalletManager::removeAddress(const std::string& addr) {
@@ -3273,7 +3942,18 @@ void WalletManager::assertNoRetiredLegacyCoinTypeInWalletDatabase(const std::str
     }
 }
 
+namespace {
+std::atomic<void (*)() noexcept> g_decrypted_views_cleared{nullptr};
+void ClearDecryptedViews() noexcept {
+    if (auto* hook = g_decrypted_views_cleared.load()) hook();
+}
+}
+void WalletManager::SetDecryptedViewsClearedHook(void (*hook)() noexcept) noexcept {
+    g_decrypted_views_cleared.store(hook);
+}
+
 void WalletManager::AdvanceDatabaseSession() noexcept {
+    ClearDecryptedViews();
     // Exhaustion must not reuse an identity while a queued job still owns it.
     if (database_session_ == UINT64_MAX) std::terminate();
     ++database_session_;
@@ -3347,6 +4027,15 @@ std::string WalletManager::DatabaseLease::EnsureDeliveryIdentity() {
         throw std::logic_error("Wallet delivery identity used on another thread");
     if (!db_ || name_.empty() || !sqlite3_get_autocommit(db_))
         throw std::runtime_error("Wallet delivery identity ownership unavailable");
+    if (TypedTransparentState() != WalletManager::LegacyTransparentState::Absent) {
+        // A marked migration may never recover from a missing ID by silently
+        // minting a new one. Exact typed delivery must retain the first ID.
+        const auto id = ReadDeliveryIdentity();
+        static constexpr char hex[] = "0123456789abcdef";
+        std::string result = "DNWI01:";
+        for (auto byte : id) { result += hex[byte >> 4]; result += hex[byte & 15]; }
+        return result;
+    }
     struct Statement {
         sqlite3_stmt* stmt = nullptr;
         Statement(sqlite3* db, const char* sql) {
@@ -3418,6 +4107,861 @@ std::string WalletManager::DatabaseLease::EnsureDeliveryIdentity() {
             !sqlite3_get_autocommit(db_)) std::terminate();
         throw;
     }
+}
+
+namespace {
+struct LegacyMigrationStatement {
+    sqlite3_stmt* stmt = nullptr;
+    LegacyMigrationStatement(sqlite3* db, const char* sql) {
+        if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+            sqlite3_finalize(stmt);
+            throw std::runtime_error("Legacy wallet migration SQL unavailable");
+        }
+    }
+    ~LegacyMigrationStatement() { sqlite3_finalize(stmt); }
+};
+
+bool LegacyMigrationColumn(sqlite3* db, std::string_view target) {
+    LegacyMigrationStatement columns(db, "PRAGMA table_info(wallet_meta)");
+    bool found = false;
+    size_t rows = 0;
+    int rc;
+    while ((rc = sqlite3_step(columns.stmt)) == SQLITE_ROW) {
+        if (sqlite3_column_type(columns.stmt, 1) != SQLITE_TEXT)
+            throw std::runtime_error("Legacy wallet metadata schema malformed");
+        const auto* bytes = static_cast<const char*>(sqlite3_column_blob(columns.stmt, 1));
+        const int length = sqlite3_column_bytes(columns.stmt, 1);
+        if (!bytes || length <= 0) throw std::runtime_error("Legacy wallet metadata schema malformed");
+        if (std::string_view(bytes, length) == target) {
+            if (found) throw std::runtime_error("Legacy wallet metadata column duplicated");
+            found = true;
+        }
+        ++rows;
+    }
+    if (rc != SQLITE_DONE || !rows) throw std::runtime_error("Legacy wallet metadata schema unavailable");
+    return found;
+}
+
+void LegacyMigrationExec(sqlite3* db, const char* sql) {
+    if (sqlite3_exec(db, sql, nullptr, nullptr, nullptr) != SQLITE_OK)
+        throw std::runtime_error("Legacy wallet migration SQL failed");
+}
+
+uint32_t LegacyMigrationHeight(sqlite3* db, const char* sql) {
+    LegacyMigrationStatement statement(db, sql);
+    if (sqlite3_step(statement.stmt) != SQLITE_ROW ||
+        sqlite3_column_type(statement.stmt, 0) != SQLITE_INTEGER ||
+        sqlite3_column_int64(statement.stmt, 0) < 0 ||
+        sqlite3_column_int64(statement.stmt, 0) > UINT32_MAX)
+        throw std::runtime_error("Legacy wallet recovery height unavailable");
+    const auto height = static_cast<uint32_t>(sqlite3_column_int64(statement.stmt, 0));
+    if (sqlite3_step(statement.stmt) != SQLITE_DONE)
+        throw std::runtime_error("Legacy wallet recovery height malformed");
+    return height;
+}
+}
+
+WalletManager::LegacyTransparentState
+WalletManager::DatabaseLease::LegacyTransparentState() const {
+    if (thread_ != std::this_thread::get_id())
+        throw std::logic_error("Legacy wallet migration state used on another thread");
+    if (!db_ || name_.empty() || owner_.db_ != db_ || owner_.database_session_ != session_)
+        throw std::runtime_error("Legacy wallet migration state ownership unavailable");
+    if (!LegacyMigrationColumn(db_, "runtime_legacy_transparent_state_v1"))
+        return WalletManager::LegacyTransparentState::Absent;
+    LegacyMigrationStatement state(db_,
+        "SELECT runtime_legacy_transparent_state_v1 FROM wallet_meta WHERE id=1");
+    if (sqlite3_step(state.stmt) != SQLITE_ROW ||
+        sqlite3_column_type(state.stmt, 0) != SQLITE_TEXT)
+        throw std::runtime_error("Legacy wallet migration state malformed");
+    const auto* bytes = static_cast<const char*>(sqlite3_column_blob(state.stmt, 0));
+    const int length = sqlite3_column_bytes(state.stmt, 0);
+    if (!bytes || length <= 0) throw std::runtime_error("Legacy wallet migration state malformed");
+    const std::string value(bytes, length);
+    if (sqlite3_step(state.stmt) != SQLITE_DONE)
+        throw std::runtime_error("Legacy wallet migration state malformed");
+    if (value == "pending") return WalletManager::LegacyTransparentState::Pending;
+    if (value == "complete") return WalletManager::LegacyTransparentState::Complete;
+    throw std::runtime_error("Legacy wallet migration state malformed");
+}
+
+bool WalletManager::DatabaseLease::HasOrchardOwnerState() const {
+    if (thread_ != std::this_thread::get_id())
+        throw std::logic_error("Orchard owner check used on another thread");
+    if (!db_ || name_.empty() || owner_.db_ != db_ || owner_.database_session_ != session_)
+        throw std::runtime_error("Orchard owner check ownership unavailable");
+    {
+        LegacyMigrationStatement settings(db_,
+            "SELECT key FROM settings WHERE key IN ('orchard_account_catalog_v1','wallet_initial_owner_v1')");
+        if (sqlite3_step(settings.stmt) == SQLITE_ROW) return true;
+    }
+    LegacyMigrationStatement tables(db_,
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN "
+        "('orchard_wallet_schema','orchard_wallet_snapshots','orchard_wallet_retained','shielded_state_v1')");
+    return sqlite3_step(tables.stmt) == SQLITE_ROW;
+}
+
+std::optional<uint32_t>
+WalletManager::DatabaseLease::SealedFreshBirthHeight(uint64_t expected_session) const {
+    if (thread_ != std::this_thread::get_id() || !db_ || name_.empty() || owner_.db_ != db_ ||
+        expected_session != session_ || owner_.database_session_ != session_)
+        throw std::runtime_error("Fresh birth ownership unavailable");
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db_, "SELECT value FROM settings WHERE key=?", -1, &stmt, nullptr) != SQLITE_OK)
+        throw std::runtime_error("Fresh birth record unreadable");
+    sqlite3_bind_text(stmt, 1, kFreshBirthSetting, -1, SQLITE_STATIC);
+    int rc = sqlite3_step(stmt);
+    if (rc == SQLITE_DONE) { sqlite3_finalize(stmt); return std::nullopt; }
+    if (rc != SQLITE_ROW || sqlite3_column_type(stmt, 0) != SQLITE_TEXT) {
+        sqlite3_finalize(stmt);
+        throw std::runtime_error("Fresh birth record malformed");
+    }
+    const std::string hex(reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0)),
+                          sqlite3_column_bytes(stmt, 0));
+    sqlite3_finalize(stmt);
+    std::vector<uint8_t> bytes;
+    if (!util::unhex(hex, bytes)) throw std::runtime_error("Fresh birth record encoding invalid");
+    owner_.checkUnlockTimeout();
+    if (owner_.wallet_locked_ || owner_.master_seed_.size() != 64)
+        throw std::runtime_error("Fresh birth record requires the unlocked seed");
+    struct Secret { std::string value; ~Secret() { secureClearString(value); } }
+        key{FreshBirthKey(owner_.master_seed_)}, plain;
+    plain.value = owner_.decryptData(std::string(bytes.begin(), bytes.end()), key.value);
+    if (plain.value.size() != 6 + 64 + 8 || plain.value.substr(0, 6) != "DNFB01")
+        throw std::runtime_error("Fresh birth payload invalid");
+    sqlite3_stmt* id = nullptr;
+    if (sqlite3_prepare_v2(db_, "SELECT runtime_delivery_id FROM wallet_meta WHERE id=1", -1, &id, nullptr) != SQLITE_OK)
+        throw std::runtime_error("Fresh birth identity unreadable");
+    rc = sqlite3_step(id);
+    const bool identity_ok = rc == SQLITE_ROW && sqlite3_column_type(id, 0) == SQLITE_BLOB &&
+        sqlite3_column_bytes(id, 0) == 32 &&
+        plain.value.substr(6, 64) == util::hex(std::vector<uint8_t>(
+            static_cast<const uint8_t*>(sqlite3_column_blob(id, 0)),
+            static_cast<const uint8_t*>(sqlite3_column_blob(id, 0)) + 32));
+    sqlite3_finalize(id);
+    if (!identity_ok) throw std::runtime_error("Fresh birth identity mismatch");
+    const auto height_hex = plain.value.substr(70, 8);
+    if (height_hex.find_first_not_of("0123456789abcdef") != std::string::npos)
+        throw std::runtime_error("Fresh birth height invalid");
+    return static_cast<uint32_t>(std::stoul(height_hex, nullptr, 16));
+}
+
+std::optional<uint32_t>
+WalletManager::DatabaseLease::SealedFreshOrdinaryBirthHeight(uint64_t expected_session) const {
+    const auto birth=SealedFreshBirthHeight(expected_session);
+    if(!birth)return std::nullopt;
+    if(!sqlite3_get_autocommit(db_))
+        throw std::runtime_error("Fresh ordinary inventory requires its own transaction");
+    IssuedAddressTransaction transaction(db_);
+    const auto has_rows=[&](const char* table) {
+        if(!NativeTablePresent(db_,table))return false;
+        const std::string sql=std::string("SELECT 1 FROM ")+table+" LIMIT 1";
+        IssuedStatement q(db_,sql.c_str());
+        const int rc=sqlite3_step(q.value.get());
+        if(rc==SQLITE_ROW)return true;
+        IssuanceCheck(db_,rc,SQLITE_DONE);
+        return false;
+    };
+    // A recovery-word import into this wallet can only preserve the birth
+    // seal when it reproduces the active seed. These tables instead carry
+    // independently supplied keys or descriptors, including watch-only ones.
+    for(const char* table:{"imported_keys","taproot_keys","imported_descriptors",
+                           "imported_descriptor_addresses","covenant_descriptors"})
+        if(has_rows(table))return std::nullopt;
+
+    // Authenticate every HD path against the unlocked seed, including the
+    // address and watch-script companions. Then reject address rows without
+    // a proved HD path; imports must never inherit the wallet's birthday.
+    AuthenticateHdInventory(db_,owner_.master_seed_);
+    {
+        IssuedStatement extra(db_,"SELECT 1 FROM addresses a LEFT JOIN address_derivation_paths p "
+            "ON p.address=a.address WHERE p.address IS NULL LIMIT 1");
+        const int rc=sqlite3_step(extra.value.get());
+        if(rc==SQLITE_ROW)return std::nullopt;
+        IssuanceCheck(db_,rc,SQLITE_DONE);
+    }
+    std::map<std::vector<uint8_t>,std::string> proved_scripts;
+    {
+        IssuedStatement hd(db_,"SELECT script_pubkey,derivation_path FROM address_derivation_paths");
+        int rc;
+        while((rc=sqlite3_step(hd.value.get()))==SQLITE_ROW) {
+            auto* q=hd.value.get();
+            if(sqlite3_column_type(q,0)!=SQLITE_TEXT || sqlite3_column_type(q,1)!=SQLITE_TEXT)
+                throw std::runtime_error("Fresh ordinary HD path malformed");
+            const auto* script=static_cast<const char*>(sqlite3_column_blob(q,0));
+            const auto* path=static_cast<const char*>(sqlite3_column_blob(q,1));
+            const int script_len=sqlite3_column_bytes(q,0),path_len=sqlite3_column_bytes(q,1);
+            if(!script || !path || script_len<=0 || path_len<=0)
+                throw std::runtime_error("Fresh ordinary HD path empty");
+            std::vector<uint8_t> decoded;
+            if(!util::unhex(std::string(script,script_len),decoded) || decoded.empty())
+                throw std::runtime_error("Fresh ordinary HD script malformed");
+            proved_scripts.emplace(std::move(decoded),std::string(path,path_len));
+        }
+        IssuanceCheck(db_,rc,SQLITE_DONE);
+    }
+
+    // Generated P2MR addresses live in a separate key store and have only a
+    // watch-script companion. An imported P2MR seed can claim the same path,
+    // so a path string alone proves nothing: decrypt and rederive each seed.
+    const auto pq_path=owner_.GetV7P2MRStorePath();
+    if(pq_path.empty())throw std::runtime_error("Fresh ordinary PQ path unavailable");
+    std::error_code error;
+    const auto status=std::filesystem::symlink_status(pq_path,error);
+    if(error && error!=std::errc::no_such_file_or_directory)
+        throw std::runtime_error("Fresh ordinary PQ storage unavailable");
+    if(std::filesystem::exists(status)) {
+        wallet::V7P2MRStore store;
+        if(store.OpenExistingReadOnly(pq_path)!=wallet::V7P2MRStore::OpenResult::Ok)
+            throw std::runtime_error("Fresh ordinary PQ storage invalid");
+        const auto rows=store.CaptureKeysByWallet(owner_.current_wallet_id_);
+        if(!rows.empty()) {
+            auto initial=owner_.loadInitialPqMaster(owner_.master_seed_);
+            struct ClearInitial {std::optional<std::array<uint8_t,32>>& value;
+                ~ClearInitial(){if(value)OPENSSL_cleanse(value->data(),value->size());}} clear_initial{initial};
+            if(!initial || (owner_.pq_master_key_loaded_ &&
+                CRYPTO_memcmp(initial->data(),owner_.pq_master_key_.data(),32)!=0))
+                throw std::runtime_error("Fresh ordinary PQ master unavailable");
+            const auto parse_path=[](std::string_view path)->std::optional<std::array<uint32_t,3>> {
+                constexpr std::string_view prefix="m/88'/1448'/";
+                if(!path.starts_with(prefix))return std::nullopt;
+                path.remove_prefix(prefix.size());
+                std::array<uint32_t,3> parts{};
+                for(size_t i=0;i<parts.size();++i) {
+                    if(path.empty() || path.front()<'0' || path.front()>'9')return std::nullopt;
+                    uint64_t value=0;size_t digits=0;
+                    while(digits<path.size() && path[digits]>='0' && path[digits]<='9') {
+                        value=value*10+uint32_t(path[digits++]-'0');
+                        if(value>0x7fffffff)return std::nullopt;
+                    }
+                    if(digits>1 && path.front()=='0')return std::nullopt;
+                    parts[i]=uint32_t(value);path.remove_prefix(digits);
+                    const std::string_view separator=i==0?"'/":i==1?"/":"";
+                    if(!path.starts_with(separator))return std::nullopt;
+                    path.remove_prefix(separator.size());
+                }
+                if(!path.empty() || parts[1]>1)return std::nullopt;
+                return parts;
+            };
+            for(const auto& record:rows) {
+                const auto& row=record.metadata;
+                const auto parts=parse_path(row.derivation_path);
+                if(!parts || row.wallet_id!=owner_.current_wallet_id_)return std::nullopt;
+                auto material=owner_.DeriveV7Bip32Material((*parts)[0],(*parts)[1],(*parts)[2]);
+                if(!material)return std::nullopt;
+                struct ClearMaterial {WalletManager::V7Bip32Material& value;
+                    ~ClearMaterial(){OPENSSL_cleanse(value.private_key.data(),value.private_key.size());
+                        OPENSSL_cleanse(value.chain_code.data(),value.chain_code.size());}} clear_material{*material};
+                struct ClearSeed {std::array<uint8_t,32> value;
+                    ~ClearSeed(){OPENSSL_cleanse(value.data(),value.size());}} expected{
+                        wallet::pq::DerivePQSeed(material->private_key,material->chain_code,row.leaf_index)};
+                wallet::SecureSeed plaintext;
+                const auto& encrypted=record.encrypted_seed;
+                if(wallet::OpenSeedSecure(encrypted.ciphertext,encrypted.nonce,encrypted.tag,*initial,&plaintext)!=wallet::AeadOpenResult::Ok)
+                    throw std::runtime_error("Fresh ordinary PQ seed authentication failed");
+                if(CRYPTO_memcmp(plaintext.bytes().data(),expected.value.data(),32)!=0)
+                    return std::nullopt;
+                wallet::SecureKeypair pair(consensus::pq::ml_dsa_65::KeygenFromSeed(plaintext.bytes()));
+                const auto root=wallet::pq::ComputeSingleLeafMerkleRoot(consensus::pq::SCHEME_ID_ML_DSA_65,pair.pubkey());
+                const auto decoded=wallet::DecodeP2MRAddress(row.address);
+                if(pair.pubkey()!=row.pubkey || root!=row.merkle_root || !decoded || decoded->merkle_root!=root)
+                    throw std::runtime_error("Fresh ordinary PQ address binding invalid");
+                const auto script=wallet::BuildP2MRScriptPubKey(root);
+                if(!proved_scripts.emplace(script,row.derivation_path).second)
+                    throw std::runtime_error("Fresh ordinary PQ script collision");
+            }
+        }
+    }
+    {
+        IssuedStatement watch(db_,"SELECT script_pubkey,path,is_change FROM watch_scripts");
+        int rc;
+        while((rc=sqlite3_step(watch.value.get()))==SQLITE_ROW) {
+            auto* q=watch.value.get();
+            const auto* script=static_cast<const uint8_t*>(sqlite3_column_blob(q,0));
+            const auto* path=static_cast<const char*>(sqlite3_column_blob(q,1));
+            const int script_len=sqlite3_column_bytes(q,0),path_len=sqlite3_column_bytes(q,1);
+            if(sqlite3_column_type(q,0)!=SQLITE_BLOB || sqlite3_column_type(q,1)!=SQLITE_TEXT ||
+               sqlite3_column_type(q,2)!=SQLITE_INTEGER || !script || !path || script_len<=0 || path_len<=0)
+                throw std::runtime_error("Fresh ordinary watch script malformed");
+            const std::vector<uint8_t> key(script,script+script_len);
+            const auto proved=proved_scripts.find(key);
+            if(proved==proved_scripts.end() || proved->second!=std::string(path,path_len))
+                return std::nullopt;
+        }
+        IssuanceCheck(db_,rc,SQLITE_DONE);
+    }
+    transaction.Commit();
+    return birth;
+}
+
+std::optional<uint32_t>
+WalletManager::DatabaseLease::UnenrolledLegacyTransparentScanHeight() const {
+    if (thread_ != std::this_thread::get_id())
+        throw std::logic_error("Legacy wallet enrollment check used on another thread");
+    if (!db_ || name_.empty() || owner_.db_ != db_ || owner_.database_session_ != session_)
+        throw std::runtime_error("Legacy wallet enrollment check ownership unavailable");
+    if (LegacyTransparentState() != WalletManager::LegacyTransparentState::Absent)
+        return std::nullopt;
+    if (LegacyMigrationColumn(db_, "runtime_delivery_id")) {
+        LegacyMigrationStatement identity(db_,
+            "SELECT runtime_delivery_id FROM wallet_meta WHERE id=1");
+        if (sqlite3_step(identity.stmt) != SQLITE_ROW)
+            throw std::runtime_error("Legacy wallet identity metadata unavailable");
+        const int type = sqlite3_column_type(identity.stmt, 0);
+        if (type != SQLITE_NULL &&
+            (type != SQLITE_BLOB || sqlite3_column_bytes(identity.stmt, 0) != 32))
+            throw std::runtime_error("Legacy wallet identity malformed");
+        if (type == SQLITE_BLOB) {
+            const auto* bytes = static_cast<const uint8_t*>(sqlite3_column_blob(identity.stmt, 0));
+            if (!bytes || std::all_of(bytes, bytes + 32, [](uint8_t byte) { return byte == 0; }))
+                throw std::runtime_error("Legacy wallet identity malformed");
+        }
+        if (sqlite3_step(identity.stmt) != SQLITE_DONE)
+            throw std::runtime_error("Legacy wallet identity metadata malformed");
+        if (type != SQLITE_NULL) return std::nullopt;
+    }
+    { LegacyMigrationStatement settings(db_,
+          "SELECT key FROM settings WHERE key IN "
+          "('orchard_account_catalog_v1','wallet_initial_owner_v1')");
+      const int rc = sqlite3_step(settings.stmt);
+      if (rc == SQLITE_ROW) return std::nullopt;
+      if (rc != SQLITE_DONE) throw std::runtime_error("Legacy wallet owner metadata unavailable"); }
+    { LegacyMigrationStatement tables(db_,
+          "SELECT name FROM sqlite_master WHERE type='table' AND name IN "
+          "('orchard_wallet_schema','orchard_wallet_snapshots','orchard_wallet_retained','shielded_state_v1')");
+      const int rc = sqlite3_step(tables.stmt);
+      if (rc == SQLITE_ROW) return std::nullopt;
+      if (rc != SQLITE_DONE) throw std::runtime_error("Legacy wallet Orchard schema unavailable"); }
+    return LegacyMigrationHeight(db_,
+        "SELECT last_scanned_height FROM sync_meta WHERE id=1");
+}
+
+bool WalletManager::DatabaseLease::LegacyV3UpgradeRequired() const {
+    {
+        std::lock_guard<std::recursive_mutex> lock(owner_.database_lifecycle_mutex_);
+        if (!owner_.full_archive_v2_legacy_source_) return false;
+    }
+    const auto state = LegacyTransparentState();
+    if (state == WalletManager::LegacyTransparentState::Pending) return true;
+    return state == WalletManager::LegacyTransparentState::Absent &&
+           UnenrolledLegacyTransparentScanHeight().has_value();
+}
+
+void WalletManager::DatabaseLease::RequireLegacyTransparentFinancialReady() const {
+    if (LegacyV3UpgradeRequired())
+        throw std::runtime_error(WalletManager::kLegacyWalletV3UpgradeRequired);
+    // Either typed v3 class: a native-complete wallet gets the same
+    // tip/scan/memory-height publication check as a legacy-complete one.
+    const auto state = TypedTransparentState();
+    if (state == WalletManager::LegacyTransparentState::Pending)
+        throw std::runtime_error("Legacy transparent wallet migration pending");
+    if (state == WalletManager::LegacyTransparentState::Complete) {
+        (void)ReadDeliveryIdentity();
+        const auto tip = LegacyMigrationHeight(db_, "SELECT height FROM tip WHERE rowid=1");
+        const auto scan = LegacyMigrationHeight(db_,
+            "SELECT last_scanned_height FROM sync_meta WHERE id=1");
+        if (tip != scan || owner_.getBlockchainHeight() != tip)
+            throw std::runtime_error("Legacy transparent wallet height publication pending");
+    }
+}
+
+void WalletManager::DatabaseLease::RequireOrchardWalletReady() const {
+    if (LegacyTransparentState() != WalletManager::LegacyTransparentState::Absent)
+        throw std::runtime_error("Legacy transparent wallet has no Orchard account catalog");
+}
+
+std::string WalletManager::DatabaseLease::BeginLegacyTransparentMigration() {
+    if (thread_ != std::this_thread::get_id())
+        throw std::logic_error("Legacy wallet migration used on another thread");
+    if (!db_ || name_.empty() || owner_.db_ != db_ || owner_.database_session_ != session_ ||
+        owner_.database_leases_ != 1 || !sqlite3_get_autocommit(db_))
+        throw std::runtime_error("Legacy wallet migration ownership unavailable");
+    auto seed = CopyRecoverySeed(session_);
+    (void)seed;
+    LegacyMigrationExec(db_, "PRAGMA synchronous=FULL");
+    { LegacyMigrationStatement policy(db_, "PRAGMA synchronous");
+      if (sqlite3_step(policy.stmt) != SQLITE_ROW || sqlite3_column_int(policy.stmt, 0) != 2 ||
+          sqlite3_step(policy.stmt) != SQLITE_DONE)
+          throw std::runtime_error("Legacy wallet migration durability unavailable"); }
+    LegacyMigrationExec(db_, "BEGIN IMMEDIATE");
+    try {
+        { LegacyMigrationStatement selected(db_, "SELECT id FROM wallet_meta WHERE id=1");
+          if (sqlite3_step(selected.stmt) != SQLITE_ROW ||
+              sqlite3_step(selected.stmt) != SQLITE_DONE)
+              throw std::runtime_error("Legacy wallet metadata unavailable"); }
+        if (LegacyMigrationColumn(db_, "runtime_legacy_transparent_state_v1"))
+            throw std::runtime_error("Legacy wallet migration already enrolled");
+        { LegacyMigrationStatement settings(db_,
+              "SELECT key FROM settings WHERE key IN ('orchard_account_catalog_v1','wallet_initial_owner_v1')");
+          if (sqlite3_step(settings.stmt) != SQLITE_DONE)
+              throw std::runtime_error("Legacy wallet already has an Orchard owner"); }
+        { LegacyMigrationStatement tables(db_,
+              "SELECT name FROM sqlite_master WHERE type='table' AND name IN "
+              "('orchard_wallet_schema','orchard_wallet_snapshots','orchard_wallet_retained','shielded_state_v1')");
+          if (sqlite3_step(tables.stmt) != SQLITE_DONE)
+              throw std::runtime_error("Legacy wallet already has Orchard state"); }
+        if (!LegacyMigrationColumn(db_, "runtime_delivery_id"))
+            LegacyMigrationExec(db_, "ALTER TABLE wallet_meta ADD COLUMN runtime_delivery_id BLOB");
+        { LegacyMigrationStatement old_id(db_,
+              "SELECT runtime_delivery_id FROM wallet_meta WHERE id=1");
+          if (sqlite3_step(old_id.stmt) != SQLITE_ROW ||
+              sqlite3_column_type(old_id.stmt, 0) != SQLITE_NULL ||
+              sqlite3_step(old_id.stmt) != SQLITE_DONE)
+              throw std::runtime_error("Legacy wallet already has a delivery identity"); }
+        LegacyMigrationExec(db_,
+            "ALTER TABLE wallet_meta ADD COLUMN runtime_legacy_transparent_state_v1 TEXT");
+        std::array<unsigned char, 32> id{};
+        if (RAND_bytes(id.data(), int(id.size())) != 1 ||
+            std::all_of(id.begin(), id.end(), [](auto byte) { return byte == 0; }))
+            throw std::runtime_error("Legacy wallet migration randomness unavailable");
+        { LegacyMigrationStatement write(db_,
+              "UPDATE wallet_meta SET runtime_delivery_id=?,runtime_legacy_transparent_state_v1='pending' "
+              "WHERE id=1 AND runtime_delivery_id IS NULL AND runtime_legacy_transparent_state_v1 IS NULL");
+          if (sqlite3_bind_blob(write.stmt, 1, id.data(), int(id.size()), SQLITE_TRANSIENT) != SQLITE_OK ||
+              sqlite3_step(write.stmt) != SQLITE_DONE || sqlite3_changes(db_) != 1)
+              throw std::runtime_error("Legacy wallet migration enrollment failed"); }
+        static constexpr char hex[] = "0123456789abcdef";
+        std::string result = "DNWI01:";
+        for (auto byte : id) { result += hex[byte >> 4]; result += hex[byte & 15]; }
+        LegacyMigrationExec(db_, "COMMIT");
+        return result;
+    } catch (...) {
+        if (!sqlite3_get_autocommit(db_) &&
+            sqlite3_exec(db_, "ROLLBACK", nullptr, nullptr, nullptr) != SQLITE_OK &&
+            !sqlite3_get_autocommit(db_)) std::terminate();
+        throw;
+    }
+}
+
+std::string WalletManager::DatabaseLease::BeginLegacyTransparentMigrationV3(
+    const dinero::UTXOIndex& metadata_index, uint64_t expected_session) {
+    if (thread_ != std::this_thread::get_id())
+        throw std::logic_error("V3 legacy wallet migration used on another thread");
+    if (!metadata_index.IsFullArchiveV3MetadataOnly() || owner_.utxo_index_ != nullptr)
+        throw std::runtime_error("V3 legacy wallet migration requires detached metadata-only index");
+    if (!db_ || name_.empty() || owner_.db_ != db_ || owner_.database_session_ != session_ ||
+        owner_.database_leases_ != 1 || !sqlite3_get_autocommit(db_) ||
+        !expected_session || expected_session != session_)
+        throw std::runtime_error("V3 legacy wallet migration ownership unavailable");
+    auto seed = CopyRecoverySeed(expected_session);
+    LegacyMigrationExec(db_, "PRAGMA synchronous=FULL");
+    { LegacyMigrationStatement policy(db_, "PRAGMA synchronous");
+      if (sqlite3_step(policy.stmt) != SQLITE_ROW || sqlite3_column_int(policy.stmt, 0) != 2 ||
+          sqlite3_step(policy.stmt) != SQLITE_DONE)
+          throw std::runtime_error("V3 legacy wallet migration durability unavailable"); }
+    LegacyMigrationExec(db_, "BEGIN IMMEDIATE");
+    try {
+        { LegacyMigrationStatement selected(db_, "SELECT id FROM wallet_meta WHERE id=1");
+          if (sqlite3_step(selected.stmt) != SQLITE_ROW ||
+              sqlite3_step(selected.stmt) != SQLITE_DONE)
+              throw std::runtime_error("V3 legacy wallet metadata unavailable"); }
+        if (LegacyMigrationColumn(db_, "runtime_legacy_transparent_state_v1"))
+            throw std::runtime_error("V3 legacy wallet migration already enrolled");
+        { LegacyMigrationStatement settings(db_,
+              "SELECT key FROM settings WHERE key IN ('orchard_account_catalog_v1','wallet_initial_owner_v1')");
+          if (sqlite3_step(settings.stmt) != SQLITE_DONE)
+              throw std::runtime_error("V3 legacy wallet already has an Orchard owner"); }
+        { LegacyMigrationStatement tables(db_,
+              "SELECT name FROM sqlite_master WHERE type='table' AND name IN "
+              "('orchard_wallet_schema','orchard_wallet_snapshots','orchard_wallet_retained','shielded_state_v1')");
+          if (sqlite3_step(tables.stmt) != SQLITE_DONE)
+              throw std::runtime_error("V3 legacy wallet already has Orchard state"); }
+        // The seed and every spendable/imported address are checked in this
+        // transaction, before either enrollment field can become durable.
+        ValidateRecoveryInventoryInTransaction(*seed);
+        if (!LegacyMigrationColumn(db_, "runtime_delivery_id"))
+            LegacyMigrationExec(db_, "ALTER TABLE wallet_meta ADD COLUMN runtime_delivery_id BLOB");
+        std::array<unsigned char, 32> id{};
+        bool create = false;
+        { LegacyMigrationStatement old_id(db_,
+              "SELECT runtime_delivery_id FROM wallet_meta WHERE id=1");
+          if (sqlite3_step(old_id.stmt) != SQLITE_ROW)
+              throw std::runtime_error("V3 legacy wallet delivery identity unavailable");
+          create = sqlite3_column_type(old_id.stmt, 0) == SQLITE_NULL;
+          if (!create) {
+              if (sqlite3_column_type(old_id.stmt, 0) != SQLITE_BLOB ||
+                  sqlite3_column_bytes(old_id.stmt, 0) != int(id.size()))
+                  throw std::runtime_error("V3 legacy wallet delivery identity malformed");
+              const auto* bytes = sqlite3_column_blob(old_id.stmt, 0);
+              if (!bytes) throw std::runtime_error("V3 legacy wallet delivery identity unavailable");
+              std::memcpy(id.data(), bytes, id.size());
+              if (std::all_of(id.begin(), id.end(), [](auto byte) { return byte == 0; }))
+                  throw std::runtime_error("V3 legacy wallet delivery identity malformed");
+          }
+          if (sqlite3_step(old_id.stmt) != SQLITE_DONE)
+              throw std::runtime_error("V3 legacy wallet delivery identity incomplete"); }
+        if (create && (RAND_bytes(id.data(), int(id.size())) != 1 ||
+            std::all_of(id.begin(), id.end(), [](auto byte) { return byte == 0; })))
+            throw std::runtime_error("V3 legacy wallet migration randomness unavailable");
+        LegacyMigrationExec(db_,
+            "ALTER TABLE wallet_meta ADD COLUMN runtime_legacy_transparent_state_v1 TEXT");
+        if (create) {
+            LegacyMigrationStatement write(db_,
+                "UPDATE wallet_meta SET runtime_delivery_id=?,runtime_legacy_transparent_state_v1='pending' "
+                "WHERE id=1 AND runtime_delivery_id IS NULL AND runtime_legacy_transparent_state_v1 IS NULL");
+            if (sqlite3_bind_blob(write.stmt, 1, id.data(), int(id.size()), SQLITE_TRANSIENT) != SQLITE_OK ||
+                sqlite3_step(write.stmt) != SQLITE_DONE || sqlite3_changes(db_) != 1)
+                throw std::runtime_error("V3 legacy wallet migration enrollment failed");
+        } else {
+            LegacyMigrationStatement write(db_,
+                "UPDATE wallet_meta SET runtime_legacy_transparent_state_v1='pending' "
+                "WHERE id=1 AND runtime_delivery_id=? AND runtime_legacy_transparent_state_v1 IS NULL");
+            if (sqlite3_bind_blob(write.stmt, 1, id.data(), int(id.size()), SQLITE_TRANSIENT) != SQLITE_OK ||
+                sqlite3_step(write.stmt) != SQLITE_DONE || sqlite3_changes(db_) != 1)
+                throw std::runtime_error("V3 legacy wallet migration enrollment failed");
+        }
+        static constexpr char hex[] = "0123456789abcdef";
+        std::string result = "DNWI01:";
+        for (auto byte : id) { result += hex[byte >> 4]; result += hex[byte & 15]; }
+        LegacyMigrationExec(db_, "COMMIT");
+        return result;
+    } catch (...) {
+        if (!sqlite3_get_autocommit(db_) &&
+            sqlite3_exec(db_, "ROLLBACK", nullptr, nullptr, nullptr) != SQLITE_OK &&
+            !sqlite3_get_autocommit(db_)) std::terminate();
+        throw;
+    }
+}
+
+WalletManager::NativeV3State
+WalletManager::DatabaseLease::NativeV3TransparentState() const {
+    if (thread_ != std::this_thread::get_id())
+        throw std::logic_error("Native wallet migration state used on another thread");
+    if (!db_ || name_.empty() || owner_.db_ != db_ || owner_.database_session_ != session_)
+        throw std::runtime_error("Native wallet migration state ownership unavailable");
+    if (!LegacyMigrationColumn(db_, "runtime_native_v3_state_v1"))
+        return WalletManager::NativeV3State::Absent;
+    // The column is only ever added in the same transaction that sets it.
+    LegacyMigrationStatement state(db_,
+        "SELECT runtime_native_v3_state_v1 FROM wallet_meta WHERE id=1");
+    if (sqlite3_step(state.stmt) != SQLITE_ROW ||
+        sqlite3_column_type(state.stmt, 0) != SQLITE_TEXT)
+        throw std::runtime_error("Native wallet migration state malformed");
+    const auto* bytes = static_cast<const char*>(sqlite3_column_blob(state.stmt, 0));
+    const int length = sqlite3_column_bytes(state.stmt, 0);
+    if (!bytes || length <= 0) throw std::runtime_error("Native wallet migration state malformed");
+    const std::string value(bytes, length);
+    if (sqlite3_step(state.stmt) != SQLITE_DONE)
+        throw std::runtime_error("Native wallet migration state malformed");
+    if (value == "pending") return WalletManager::NativeV3State::Pending;
+    if (value == "complete") return WalletManager::NativeV3State::Complete;
+    throw std::runtime_error("Native wallet migration state malformed");
+}
+
+WalletManager::LegacyTransparentState
+WalletManager::DatabaseLease::TypedTransparentState() const {
+    const auto legacy = LegacyTransparentState();
+    const auto native = NativeV3TransparentState();
+    if (legacy != WalletManager::LegacyTransparentState::Absent &&
+        native != WalletManager::NativeV3State::Absent)
+        throw std::runtime_error("Wallet carries both legacy and native v3 class markers");
+    if (legacy != WalletManager::LegacyTransparentState::Absent) return legacy;
+    if (native == WalletManager::NativeV3State::Pending) return WalletManager::LegacyTransparentState::Pending;
+    if (native == WalletManager::NativeV3State::Complete) return WalletManager::LegacyTransparentState::Complete;
+    return WalletManager::LegacyTransparentState::Absent;
+}
+
+bool WalletManager::DatabaseLease::NativeV3Enrollable() const {
+    if (thread_ != std::this_thread::get_id())
+        throw std::logic_error("Native wallet eligibility used on another thread");
+    if (!db_ || name_.empty() || owner_.db_ != db_ || owner_.database_session_ != session_)
+        throw std::runtime_error("Native wallet eligibility ownership unavailable");
+    if (LegacyMigrationColumn(db_, "runtime_legacy_transparent_state_v1") || !HasOrchardOwnerState())
+        return false;
+    { LegacyMigrationStatement catalog(db_,
+          "SELECT 1 FROM settings WHERE key='orchard_account_catalog_v1'");
+      const int rc = sqlite3_step(catalog.stmt);
+      if (rc == SQLITE_DONE) return false;
+      if (rc != SQLITE_ROW) throw std::runtime_error("Native wallet catalog metadata unavailable"); }
+    if (!LegacyMigrationColumn(db_, "runtime_delivery_id")) return false;
+    LegacyMigrationStatement identity(db_, "SELECT runtime_delivery_id FROM wallet_meta WHERE id=1");
+    if (sqlite3_step(identity.stmt) != SQLITE_ROW)
+        throw std::runtime_error("Native wallet identity metadata unavailable");
+    if (sqlite3_column_type(identity.stmt, 0) != SQLITE_BLOB ||
+        sqlite3_column_bytes(identity.stmt, 0) != 32) return false;
+    const auto* bytes = static_cast<const uint8_t*>(sqlite3_column_blob(identity.stmt, 0));
+    return bytes && std::any_of(bytes, bytes + 32, [](uint8_t byte) { return byte != 0; });
+}
+
+std::string WalletManager::DatabaseLease::BeginNativeTransparentMigrationV3(
+    const dinero::UTXOIndex& metadata_index, uint64_t expected_session) {
+    if (thread_ != std::this_thread::get_id())
+        throw std::logic_error("V3 native wallet migration used on another thread");
+    if (!metadata_index.IsFullArchiveV3MetadataOnly() || owner_.utxo_index_ != nullptr)
+        throw std::runtime_error("V3 native wallet migration requires detached metadata-only index");
+    if (!db_ || name_.empty() || owner_.db_ != db_ || owner_.database_session_ != session_ ||
+        owner_.database_leases_ != 1 || !sqlite3_get_autocommit(db_) ||
+        !expected_session || expected_session != session_ || owner_.current_wallet_id_ < 0)
+        throw std::runtime_error("V3 native wallet migration ownership unavailable");
+    auto seed = CopyRecoverySeed(expected_session);
+    LegacyMigrationExec(db_, "PRAGMA synchronous=FULL");
+    { LegacyMigrationStatement policy(db_, "PRAGMA synchronous");
+      if (sqlite3_step(policy.stmt) != SQLITE_ROW || sqlite3_column_int(policy.stmt, 0) != 2 ||
+          sqlite3_step(policy.stmt) != SQLITE_DONE)
+          throw std::runtime_error("V3 native wallet migration durability unavailable"); }
+    LegacyMigrationExec(db_, "BEGIN IMMEDIATE");
+    try {
+        { LegacyMigrationStatement selected(db_, "SELECT id FROM wallet_meta WHERE id=1");
+          if (sqlite3_step(selected.stmt) != SQLITE_ROW ||
+              sqlite3_step(selected.stmt) != SQLITE_DONE)
+              throw std::runtime_error("V3 native wallet metadata unavailable"); }
+        // The legacy column is a class marker; a native wallet never takes it.
+        if (LegacyMigrationColumn(db_, "runtime_legacy_transparent_state_v1"))
+            throw std::runtime_error("V3 native wallet already carries the legacy class marker");
+        if (LegacyMigrationColumn(db_, "runtime_native_v3_state_v1"))
+            throw std::runtime_error("V3 native wallet migration already enrolled");
+        if (!HasOrchardOwnerState() || !NativeV3Enrollable())
+            throw std::runtime_error("V3 native wallet migration requires an Orchard owner and catalog");
+        // The sealed birth and Orchard catalog are bound to the existing
+        // delivery identity. Keep it; never mint a replacement here.
+        if (!LegacyMigrationColumn(db_, "runtime_delivery_id"))
+            throw std::runtime_error("V3 native wallet delivery identity unavailable");
+        std::array<unsigned char, 32> id{};
+        { LegacyMigrationStatement old_id(db_,
+              "SELECT runtime_delivery_id FROM wallet_meta WHERE id=1");
+          if (sqlite3_step(old_id.stmt) != SQLITE_ROW ||
+              sqlite3_column_type(old_id.stmt, 0) != SQLITE_BLOB ||
+              sqlite3_column_bytes(old_id.stmt, 0) != int(id.size()))
+              throw std::runtime_error("V3 native wallet delivery identity unavailable");
+          const auto* bytes = sqlite3_column_blob(old_id.stmt, 0);
+          if (!bytes) throw std::runtime_error("V3 native wallet delivery identity unavailable");
+          std::memcpy(id.data(), bytes, id.size());
+          if (std::all_of(id.begin(), id.end(), [](auto byte) { return byte == 0; }) ||
+              sqlite3_step(old_id.stmt) != SQLITE_DONE)
+              throw std::runtime_error("V3 native wallet delivery identity malformed"); }
+        // Receive and change pools: the same issued rows (addresses,
+        // derivation path and watched script) that issuance writes, for
+        // Taproot external and internal (change) 0..N-1. One coverage replay
+        // then proves every pooled script, so a send never derives change.
+        int64_t receive_first = 0;
+        for (const int chain : {0, 1}) {
+            LegacyMigrationStatement next(db_,
+                "SELECT COALESCE(MAX(idx),-1)+1 FROM addresses WHERE account=0 AND change=?");
+            if (sqlite3_bind_int(next.stmt, 1, chain) != SQLITE_OK || sqlite3_step(next.stmt) != SQLITE_ROW ||
+                sqlite3_column_type(next.stmt, 0) != SQLITE_INTEGER)
+                throw std::runtime_error("V3 native wallet pool index unavailable");
+            const auto first = sqlite3_column_int64(next.stmt, 0);
+            if (first < 0 || first > INT_MAX || sqlite3_step(next.stmt) != SQLITE_DONE)
+                throw std::runtime_error("V3 native wallet pool index invalid");
+            if (chain == 0) receive_first = first;
+            // v8.2.4: a restored wallet already shows its gap-limit receive
+            // rows, which all count as issued. Top the receive pool up so
+            // enrollment leaves issuable scripts instead of forcing an
+            // immediate extension (a second full replay for a restored seed).
+            int end = WalletManager::kNativeV3ReceivePool;
+            if (chain == 0 && end - first < WalletManager::kNativeV3PoolLowWater)
+                end = int(first) + WalletManager::kNativeV3ReceivePool;
+            for (int index = int(first); index < end; ++index) {
+                const auto row = DeriveBip86Row(owner_.master_seed_, chain, index, owner_.logger_);
+                PersistIssuedAddress(db_, chain, index, row.address, "", "p2tr", row.script_hex,
+                    row.script, row.path, row.key, row.internal, row.output);
+            }
+        }
+        // Phase 2 issuance state, in the unguarded pool table: generation 0,
+        // sealed by this enrollment's coverage. Receive rows that predate
+        // enrollment (index 0, anything already shown) count as issued.
+        LegacyMigrationExec(db_, kNativePoolSchema);
+        if (NativePoolCount(db_, "SELECT count(*) FROM native_v3_address_pool") != 0)
+            throw std::runtime_error("V3 native wallet address pool already populated");
+        NativePoolAdopt(db_, 0, receive_first);
+        // v8.2.4: the P2MR receive pool joins this first coverage (generation
+        // 0), so a restored wallet never needs a second full replay for it.
+        if (NativeP2MRDerivable(owner_))
+            NativeP2MROpenTarget(db_, 0, owner_.GetV7P2MRStorePath(), owner_.current_wallet_id_);
+        // Authenticate the seed and the complete inventory, pool included,
+        // before either the pool or the class marker can become durable.
+        ValidateRecoveryInventoryInTransaction(*seed);
+        LegacyMigrationExec(db_,
+            "ALTER TABLE wallet_meta ADD COLUMN runtime_native_v3_state_v1 TEXT");
+        { LegacyMigrationStatement write(db_,
+              "UPDATE wallet_meta SET runtime_native_v3_state_v1='pending' "
+              "WHERE id=1 AND runtime_delivery_id=? AND runtime_native_v3_state_v1 IS NULL");
+          if (sqlite3_bind_blob(write.stmt, 1, id.data(), int(id.size()), SQLITE_TRANSIENT) != SQLITE_OK ||
+              sqlite3_step(write.stmt) != SQLITE_DONE || sqlite3_changes(db_) != 1)
+              throw std::runtime_error("V3 native wallet migration enrollment failed"); }
+        static constexpr char hex[] = "0123456789abcdef";
+        std::string result = "DNWI01:";
+        for (auto byte : id) { result += hex[byte >> 4]; result += hex[byte & 15]; }
+        LegacyMigrationExec(db_, "COMMIT");
+        return result;
+    } catch (...) {
+        if (!sqlite3_get_autocommit(db_) &&
+            sqlite3_exec(db_, "ROLLBACK", nullptr, nullptr, nullptr) != SQLITE_OK &&
+            !sqlite3_get_autocommit(db_)) std::terminate();
+        throw;
+    }
+}
+
+namespace {
+struct NativePoolLowChains { bool receive = false, change = false; };
+NativePoolLowChains NativePoolLow(sqlite3* db) {
+    if (!NativePoolPresent(db)) return {true, false};  // adopt; every shown receive row is issued
+    return {NativePoolUnissuedReceive(db) < WalletManager::kNativeV3PoolLowWater,
+            NativePoolUnusedChange(db) < WalletManager::kNativeV3PoolLowWater};
+}
+} // namespace
+
+bool WalletManager::DatabaseLease::NativeV3PoolNeedsExtension() const {
+    if (thread_ != std::this_thread::get_id())
+        throw std::logic_error("Native address pool used on another thread");
+    if (!db_ || name_.empty() || owner_.db_ != db_ || owner_.database_session_ != session_)
+        throw std::runtime_error("Native address pool ownership unavailable");
+    if (LegacyMigrationColumn(db_, "runtime_legacy_transparent_state_v1") ||
+        NativeV3TransparentState() != WalletManager::NativeV3State::Complete)
+        return false;
+    const auto low = NativePoolLow(db_);
+    return low.receive || low.change || (NativeP2MRLow(db_) && NativeP2MRDerivable(owner_));
+}
+
+std::vector<int64_t> WalletManager::DatabaseLease::NativeP2MRTargetMissing() const {
+    if (thread_ != std::this_thread::get_id())
+        throw std::logic_error("Native P2MR pool used on another thread");
+    if (!db_ || name_.empty() || owner_.db_ != db_ || owner_.database_session_ != session_)
+        throw std::runtime_error("Native P2MR pool ownership unavailable");
+    return NativeP2MRMissing(db_);
+}
+
+std::string WalletManager::DatabaseLease::NativeV3PooledChangeAddress(const RecoverySeed& owner) {
+    if (thread_ != std::this_thread::get_id())
+        throw std::logic_error("Native change pool used on another thread");
+    if (!db_ || name_.empty() || owner_.db_ != db_ || owner_.database_session_ != session_)
+        throw std::runtime_error("Native change pool ownership unavailable");
+    std::vector<std::pair<std::string, std::string>> candidates;
+    {
+        LegacyMigrationStatement pool(db_,
+            "SELECT a.address, a.script_pubkey FROM addresses a WHERE a.account=0 AND a.change=1 "
+            "AND NOT EXISTS (SELECT 1 FROM utxos u WHERE u.address=a.address) ORDER BY a.idx");
+        int rc;
+        while ((rc = sqlite3_step(pool.stmt)) == SQLITE_ROW) {
+            const auto* address = reinterpret_cast<const char*>(sqlite3_column_text(pool.stmt, 0));
+            const auto* script = reinterpret_cast<const char*>(sqlite3_column_text(pool.stmt, 1));
+            if (!address || !script) continue;
+            candidates.emplace_back(std::string(address, sqlite3_column_bytes(pool.stmt, 0)),
+                                    std::string(script, sqlite3_column_bytes(pool.stmt, 1)));
+        }
+        if (rc != SQLITE_DONE) throw std::runtime_error("Native change pool unavailable");
+    }
+    for (const auto& [address, script] : candidates) {
+        auto key = ResolveSigningKey(script, owner);
+        if (key && key->secret.size() == 32) return address;
+    }
+    return {};
+}
+
+bool WalletManager::DatabaseLease::BeginNativePoolExtensionV3(
+    const dinero::UTXOIndex& metadata_index, uint64_t expected_session) {
+    if (thread_ != std::this_thread::get_id())
+        throw std::logic_error("V3 native pool extension used on another thread");
+    if (!metadata_index.IsFullArchiveV3MetadataOnly() || owner_.utxo_index_ != nullptr)
+        throw std::runtime_error("V3 native pool extension requires detached metadata-only index");
+    if (!db_ || name_.empty() || owner_.db_ != db_ || owner_.database_session_ != session_ ||
+        owner_.database_leases_ != 1 || !sqlite3_get_autocommit(db_) ||
+        !expected_session || expected_session != session_ || owner_.current_wallet_id_ < 0)
+        throw std::runtime_error("V3 native pool extension ownership unavailable");
+    auto seed = CopyRecoverySeed(expected_session);
+    LegacyMigrationExec(db_, "PRAGMA synchronous=FULL");
+    { LegacyMigrationStatement policy(db_, "PRAGMA synchronous");
+      if (sqlite3_step(policy.stmt) != SQLITE_ROW || sqlite3_column_int(policy.stmt, 0) != 2 ||
+          sqlite3_step(policy.stmt) != SQLITE_DONE)
+          throw std::runtime_error("V3 native pool extension durability unavailable"); }
+    LegacyMigrationExec(db_, "BEGIN IMMEDIATE");
+    try {
+        if (LegacyMigrationColumn(db_, "runtime_legacy_transparent_state_v1"))
+            throw std::runtime_error("V3 native pool extension on a legacy-class wallet");
+        if (NativeV3TransparentState() != WalletManager::NativeV3State::Complete)
+            throw std::runtime_error("V3 native pool extension requires a native-complete wallet");
+        // Every existing pooled script is covered by this sealed receipt's
+        // replay (a guarded write would have nulled it). Issuance during the
+        // extension relies on exactly that for the older generations.
+        if (!NativeOrdinaryReceiptSealed(db_))
+            throw std::runtime_error("V3 native pool extension requires a sealed ordinary receipt");
+        LegacyMigrationExec(db_, kNativePoolSchema);
+        const bool adopted = NativePoolCount(db_, "SELECT count(*) FROM native_v3_address_pool") == 0;
+        // A wallet enrolled before the pool existed showed every pooled receive
+        // row already: record them all as issued (generation 0).
+        if (adopted) NativePoolAdopt(db_, 0, std::numeric_limits<int64_t>::max());
+        // Nothing unpooled may remain: every account-0 Taproot row is either
+        // issued or a pooled script whose coverage the pool records.
+        if (NativePoolCount(db_, "SELECT count(*) FROM addresses WHERE account=0 AND change IN (0,1) "
+                "AND type='p2tr' AND lower(script_pubkey) NOT IN (SELECT script_pubkey FROM native_v3_address_pool)") != 0)
+            throw std::runtime_error("V3 native pool extension found an unpooled Taproot row");
+        const auto low = NativePoolLow(db_);
+        const bool p2mr = NativeP2MRLow(db_) && NativeP2MRDerivable(owner_);
+        if (!low.receive && !low.change && !p2mr) {
+            LegacyMigrationExec(db_, "ROLLBACK");
+            return false;
+        }
+        const auto generation = NativePoolNewestGeneration(db_) + 1;
+        for (const int chain : {0, 1}) {
+            if ((chain == 0 && !low.receive) || (chain == 1 && !low.change)) continue;
+            LegacyMigrationStatement next(db_,
+                "SELECT COALESCE(MAX(idx),-1)+1 FROM addresses WHERE account=0 AND change=?");
+            if (sqlite3_bind_int(next.stmt, 1, chain) != SQLITE_OK || sqlite3_step(next.stmt) != SQLITE_ROW ||
+                sqlite3_column_type(next.stmt, 0) != SQLITE_INTEGER)
+                throw std::runtime_error("V3 native pool extension index unavailable");
+            const auto first = sqlite3_column_int64(next.stmt, 0);
+            if (first < 0 || first > INT_MAX - WalletManager::kNativeV3ReceivePool ||
+                sqlite3_step(next.stmt) != SQLITE_DONE)
+                throw std::runtime_error("V3 native pool extension index invalid");
+            for (int index = int(first); index < int(first) + WalletManager::kNativeV3ReceivePool; ++index) {
+                const auto row = DeriveBip86Row(owner_.master_seed_, chain, index, owner_.logger_);
+                // Guarded write: the ordinary receipt is nulled here, in this
+                // transaction, together with the return to Pending below.
+                PersistIssuedAddress(db_, chain, index, row.address, "", "p2tr", row.script_hex,
+                    row.script, row.path, row.key, row.internal, row.output);
+                PoolStatement pooled(db_, "INSERT INTO native_v3_address_pool(script_pubkey,address,chain,idx,generation,issued,label) "
+                    "VALUES(?,?,?,?,?,0,'')");
+                pooled.Text(1, row.script_hex);pooled.Text(2, row.address);pooled.Int(3, chain);
+                pooled.Int(4, index);pooled.Int(5, generation);pooled.Done(1);
+            }
+        }
+        // v8.2.4: the P2MR fill of this generation is owed before coverage.
+        // A P2MR-only extension writes no guarded row here, so retire the
+        // ordinary receipt explicitly (its domain is about to grow).
+        if (p2mr) {
+            NativeP2MROpenTarget(db_, generation, owner_.GetV7P2MRStorePath(), owner_.current_wallet_id_);
+            if (!low.receive && !low.change)
+                LegacyMigrationExec(db_, "UPDATE wallet_meta SET runtime_ordinary_invalid=1,"
+                    "runtime_ordinary_receipt=NULL WHERE id=1 AND runtime_ordinary_receipt IS NOT NULL");
+        }
+        // Authenticate the seed and the complete grown inventory before the
+        // grown domain or the Pending marker can become durable.
+        ValidateRecoveryInventoryInTransaction(*seed);
+        { LegacyMigrationStatement write(db_,
+              "UPDATE wallet_meta SET runtime_native_v3_state_v1='pending' "
+              "WHERE id=1 AND runtime_native_v3_state_v1='complete'");
+          if (sqlite3_step(write.stmt) != SQLITE_DONE || sqlite3_changes(db_) != 1)
+              throw std::runtime_error("V3 native pool extension state change failed"); }
+        if (NativeOrdinaryReceiptSealed(db_))
+            throw std::runtime_error("V3 native pool extension left a receipt over the old domain");
+        LegacyMigrationExec(db_, "COMMIT");
+        return true;
+    } catch (...) {
+        if (!sqlite3_get_autocommit(db_) &&
+            sqlite3_exec(db_, "ROLLBACK", nullptr, nullptr, nullptr) != SQLITE_OK &&
+            !sqlite3_get_autocommit(db_)) std::terminate();
+        throw;
+    }
+}
+
+void WalletManager::PublishRecoveredBlockchainHeight(uint32_t expected_previous,
+                                                      uint32_t recovered, uint64_t session) {
+    auto lease = AcquireDatabaseLease();
+    if (lease->Session() != session ||
+        lease->TypedTransparentState() != LegacyTransparentState::Complete)
+        throw std::runtime_error("Legacy wallet height publication ownership unavailable");
+    if (LegacyMigrationHeight(lease->Database(), "SELECT height FROM tip WHERE rowid=1") != recovered ||
+        LegacyMigrationHeight(lease->Database(),
+            "SELECT last_scanned_height FROM sync_meta WHERE id=1") != recovered)
+        throw std::runtime_error("Legacy wallet durable recovery height mismatch");
+    {
+        std::lock_guard<std::mutex> lock(height_mu_);
+        if (current_blockchain_height_ != expected_previous &&
+            current_blockchain_height_ != recovered)
+            throw std::runtime_error("Legacy wallet published recovery height changed");
+        current_blockchain_height_ = recovered;
+    }
+    height_cv_.notify_all();
 }
 
 WalletManager::RecoverySeed::RecoverySeed(WalletManager& owner, std::span<const uint8_t> seed)
@@ -3869,7 +5413,102 @@ WalletManager::DatabaseLease::ReadHistoricalImportScriptsInTransaction(const Rec
     return result;
 }
 
-void WalletManager::DatabaseLease::ValidateRecoveryInventoryInTransaction(const RecoverySeed& pin) {
+void WalletManager::DatabaseLease::BeginP2MRIssuance(
+    const RecoverySeed& pin,const std::string& path,uint32_t leaf) {
+    if(thread_!=std::this_thread::get_id() || &pin.owner_!=&owner_ ||
+       pin.thread_!=thread_ || session_!=owner_.database_session_ ||
+       owner_.db_!=db_ || owner_.recovery_seeds_!=1 || path.empty() ||
+       path.size()>128 || path.find('\0')!=std::string::npos ||
+       !path.starts_with("m/88'/1448'/"))
+        throw std::runtime_error("P2MR issuance owner unavailable");
+    // Before any typed v3 enrollment the script domain is free. After native
+    // enrollment began, only an index an open P2MR target owes may be issued
+    // (the Pending wallet's coverage waits for it); never in Complete.
+    if(TypedTransparentState()!=WalletManager::LegacyTransparentState::Absent) {
+        const auto idx=NativeP2MRPoolIndex(path,leaf);
+        if(LegacyTransparentState()!=WalletManager::LegacyTransparentState::Absent ||
+           NativeV3TransparentState()!=WalletManager::NativeV3State::Pending ||
+           !idx || !NativeP2MRTargetOwing(db_,*idx))
+            throw std::runtime_error("P2MR issuance owner unavailable");
+    }
+    IssuedAddressTransaction transaction(db_);
+    ValidateRecoveryInventoryInTransaction(pin);
+    IssuanceCheck(db_,sqlite3_exec(db_,
+        "CREATE TABLE IF NOT EXISTS p2mr_issuance_intent_v1("
+        "id INTEGER PRIMARY KEY CHECK(id=1),path TEXT NOT NULL,leaf_index INTEGER NOT NULL)",
+        nullptr,nullptr,nullptr),SQLITE_OK);
+    IssuedStatement existing(db_,"SELECT path,leaf_index FROM p2mr_issuance_intent_v1 WHERE id=1");
+    const int found=sqlite3_step(existing.value.get());
+    if(found==SQLITE_ROW) {
+        const auto* bytes=static_cast<const char*>(sqlite3_column_blob(existing.value.get(),0));
+        const int n=sqlite3_column_bytes(existing.value.get(),0);
+        if(sqlite3_column_type(existing.value.get(),0)!=SQLITE_TEXT || !bytes ||
+           n!=int(path.size()) || std::memcmp(bytes,path.data(),n)!=0 ||
+           sqlite3_column_type(existing.value.get(),1)!=SQLITE_INTEGER ||
+           sqlite3_column_int64(existing.value.get(),1)!=leaf)
+            throw std::runtime_error("Another P2MR issuance intent needs recovery");
+        existing.Done();
+    } else {
+        IssuanceCheck(db_,found,SQLITE_DONE);
+        existing.value.reset();
+        IssuedStatement add(db_,"INSERT INTO p2mr_issuance_intent_v1(id,path,leaf_index) VALUES(1,?,?)");
+        add.Text(1,path);add.Int(2,leaf);add.Done(true);
+    }
+    transaction.Commit();
+}
+
+void WalletManager::DatabaseLease::CompleteP2MRIssuance(
+    const RecoverySeed& pin,const std::string& path,uint32_t leaf,
+    const std::vector<uint8_t>& script) {
+    if(thread_!=std::this_thread::get_id() || &pin.owner_!=&owner_ ||
+       pin.thread_!=thread_ || session_!=owner_.database_session_ ||
+       owner_.db_!=db_ || owner_.recovery_seeds_!=1 ||
+       script.size()!=34 || script[0]!=0x53 || script[1]!=0x20)
+        throw std::runtime_error("P2MR issuance completion owner unavailable");
+    IssuedAddressTransaction transaction(db_);
+    std::map<std::vector<uint8_t>,std::string> authenticated_pq_scripts;
+    ValidateRecoveryInventoryInTransaction(pin,&authenticated_pq_scripts);
+    IssuedStatement intent(db_,"SELECT 1 FROM p2mr_issuance_intent_v1 WHERE id=1");
+    IssuanceCheck(db_,sqlite3_step(intent.value.get()),SQLITE_DONE);
+    IssuedStatement watched(db_,"SELECT path,is_change FROM watch_scripts WHERE script_pubkey=?");
+    watched.Blob(1,script.data(),int(script.size()));
+    IssuanceCheck(db_,sqlite3_step(watched.value.get()),SQLITE_ROW);
+    const auto* bytes=static_cast<const char*>(sqlite3_column_blob(watched.value.get(),0));
+    const int n=sqlite3_column_bytes(watched.value.get(),0);
+    if(sqlite3_column_type(watched.value.get(),0)!=SQLITE_TEXT || !bytes ||
+       n!=int(path.size()) || std::memcmp(bytes,path.data(),n)!=0 ||
+       sqlite3_column_type(watched.value.get(),1)!=SQLITE_INTEGER ||
+       sqlite3_column_int64(watched.value.get(),1)!=0)
+        throw std::runtime_error("P2MR issuance completion watch owner mismatch");
+    watched.Done();
+    std::array<uint8_t,32> root{};
+    std::copy_n(script.data()+2,32,root.begin());
+    wallet::V7P2MRStore store;
+    if(store.OpenExistingReadOnly(owner_.GetV7P2MRStorePath())!=wallet::V7P2MRStore::OpenResult::Ok)
+        throw std::runtime_error("P2MR issuance key store unavailable");
+    const auto recorded=store.GetByMerkleRoot(owner_.current_wallet_id_,root);
+    if(!recorded || recorded->derivation_path!=path || recorded->leaf_index!=leaf)
+        throw std::runtime_error("P2MR issuance key identity differs from request");
+    transaction.Commit();
+    if(owner_.utxo_index_&&!authenticated_pq_scripts.empty())
+        owner_.utxo_index_->MergeRegisteredAddresses(authenticated_pq_scripts);
+}
+
+void WalletManager::DatabaseLease::AuthenticateP2MRInventory(const RecoverySeed& pin) {
+    IssuedAddressTransaction transaction(db_);
+    std::map<std::vector<uint8_t>,std::string> authenticated_pq_scripts;
+    ValidateRecoveryInventoryInTransaction(pin,&authenticated_pq_scripts);
+    transaction.Commit();
+    // A repaired watch row is not usable until the live index knows it. The
+    // full authenticated set is replayed, so a failed index publication can
+    // be retried even after the wallet transaction cleared the intent.
+    if(owner_.utxo_index_&&!authenticated_pq_scripts.empty())
+        owner_.utxo_index_->MergeRegisteredAddresses(authenticated_pq_scripts);
+}
+
+void WalletManager::DatabaseLease::ValidateRecoveryInventoryInTransaction(
+    const RecoverySeed& pin,
+    std::map<std::vector<uint8_t>,std::string>* authenticated_pq_scripts) {
     // This also checks this lease, session, seed pin and active transaction.
     (void)ReadPendingPaymentsInTransaction(pin);
     AuthenticateHdInventory(db_,owner_.master_seed_);
@@ -3931,12 +5570,14 @@ void WalletManager::DatabaseLease::ValidateRecoveryInventoryInTransaction(const 
         if(store.OpenExistingReadOnly(path)!=wallet::V7P2MRStore::OpenResult::Ok)
             throw std::runtime_error("Recovery PQ storage invalid");
         const auto rows=store.CaptureKeysByWallet(owner_.current_wallet_id_);
-        if(!rows.empty()&&!owner_.pq_master_key_loaded_)throw std::runtime_error("Recovery PQ master unavailable");
         struct Master {wallet::AeadKey value{};~Master(){OPENSSL_cleanse(value.data(),value.size());}} master;
-        if(owner_.pq_master_key_loaded_)master.value=owner_.pq_master_key_;
         auto initial=owner_.loadInitialPqMaster(owner_.master_seed_);
         struct ClearInitial {std::optional<std::array<uint8_t,32>>& value;
             ~ClearInitial(){if(value)OPENSSL_cleanse(value->data(),value->size());}} clear_initial{initial};
+        if(!rows.empty()&&!owner_.pq_master_key_loaded_&&!initial)
+            throw std::runtime_error("Recovery PQ master unavailable");
+        if(owner_.pq_master_key_loaded_)master.value=owner_.pq_master_key_;
+        else if(initial)master.value=*initial;
         bool durable_master=initial.has_value();
         if(initial&&owner_.pq_master_key_loaded_&&CRYPTO_memcmp(initial->data(),master.value.data(),32)!=0)
             throw std::runtime_error("Recovery PQ initial owner mismatch");
@@ -3964,6 +5605,8 @@ void WalletManager::DatabaseLease::ValidateRecoveryInventoryInTransaction(const 
             if(pair.pubkey()!=row.pubkey||root!=row.merkle_root||!decoded||decoded->merkle_root!=root||
                !pq_scripts.emplace(wallet::BuildP2MRScriptPubKey(root),row.derivation_path).second)
                 throw std::runtime_error("Recovery PQ key binding invalid");
+            if(authenticated_pq_scripts)
+                (void)AdoptP2MRIssuanceIntent(db_,row,wallet::BuildP2MRScriptPubKey(root));
         }
     }
     IssuedStatement watched(db_,"SELECT script_pubkey,path,is_change FROM watch_scripts ORDER BY script_pubkey");
@@ -3986,6 +5629,7 @@ void WalletManager::DatabaseLease::ValidateRecoveryInventoryInTransaction(const 
     }
     IssuanceCheck(db_,rc,SQLITE_DONE);
     if(matched_pq.size()!=pq_scripts.size())throw std::runtime_error("Recovery PQ recognition owner missing");
+    if(authenticated_pq_scripts)*authenticated_pq_scripts=std::move(pq_scripts);
 }
 
 std::vector<PendingPaymentInput> WalletManager::DatabaseLease::ReadShieldCandidatesInTransaction(
@@ -4458,8 +6102,11 @@ void WalletManager::DatabaseLease::StagePaymentOwned(const RecoverySeed& pin,con
     else transaction->Commit();
 }
 
+namespace { std::atomic<uint64_t> g_shield_history_validations{0}; }
+uint64_t WalletManager::DatabaseLease::ShieldHistoryValidations() noexcept{return g_shield_history_validations.load();}
 void WalletManager::DatabaseLease::ValidateShieldHistoryInTransaction(
         const RecoverySeed& pin,const ShieldHistory& expected) {
+    g_shield_history_validations.fetch_add(1,std::memory_order_relaxed);
     if(thread_!=std::this_thread::get_id() || pin.thread_!=thread_ || &pin.owner_!=&owner_ ||
        !db_ || db_!=owner_.db_ || session_!=owner_.database_session_ || owner_.recovery_seeds_!=1 ||
        sqlite3_get_autocommit(db_))throw std::runtime_error("Shield history owner unavailable");
@@ -5046,12 +6693,13 @@ void WalletManager::lockWallet() {
     pq_master_key_loaded_ = false;
     unlock_timeout_ = 0;
     unlock_time_ = 0;
+    ClearDecryptedViews();
 
     WLOG_INFO("Wallet locked");
 }
 
 std::optional<std::array<uint8_t, 32>> WalletManager::loadInitialPqMaster(
-    const std::vector<uint8_t>& seed) {
+    const std::vector<uint8_t>& seed) const {
     if (!db_ || sqlite3_get_autocommit(db_) != 0)
         throw std::logic_error("Initial owner requires the unlock transaction");
     IssuedStatement owner(db_, "SELECT value FROM settings WHERE key=?");
@@ -5322,6 +6970,7 @@ void WalletManager::unlockWallet(const std::string& passphrase, int timeoutSecon
     // The separate PQ store contributes one immutable statement snapshot.
     // Keep the actual main-wallet lifecycle owner and staged master throughout
     // authentication. This does not make the two databases one atomic owner.
+    std::map<std::vector<uint8_t>,std::string> authenticated_pq_scripts;
     {
         const auto path=GetV7P2MRStorePath();
         if(path.empty())throw std::runtime_error("PQ inventory path unavailable");
@@ -5357,6 +7006,7 @@ void WalletManager::unlockWallet(const std::string& passphrase, int timeoutSecon
                    !decoded || decoded->merkle_root!=root)
                     throw std::runtime_error("PQ inventory key binding mismatch");
                 const auto script=wallet::BuildP2MRScriptPubKey(root);
+                (void)AdoptP2MRIssuanceIntent(db_,row,script);
                 IssuedStatement watched(db_,"SELECT path,is_change FROM watch_scripts WHERE script_pubkey=?");
                 watched.Blob(1,script.data(),int(script.size()));
                 IssuanceCheck(db_,sqlite3_step(watched.value.get()),SQLITE_ROW);
@@ -5368,6 +7018,8 @@ void WalletManager::unlockWallet(const std::string& passphrase, int timeoutSecon
                    sqlite3_column_type(q,1)!=SQLITE_INTEGER || sqlite3_column_int64(q,1)!=0)
                     throw std::runtime_error("PQ inventory recognition binding mismatch");
                 watched.Done();
+                if(!authenticated_pq_scripts.emplace(script,row.derivation_path).second)
+                    throw std::runtime_error("PQ inventory script owner ambiguous");
             }
         }
         // Missing storage is not a complete inventory or permission to create
@@ -5403,6 +7055,8 @@ void WalletManager::unlockWallet(const std::string& passphrase, int timeoutSecon
     if (legacy) WLOG_WARN("Wallet uses legacy HMAC-SHA512 KDF; change password to upgrade");
     (void)ReadPendingPaymentsOwned(seed.value);
     transaction.Commit();
+    if(utxo_index_&&!authenticated_pq_scripts.empty())
+        utxo_index_->MergeRegisteredAddresses(authenticated_pq_scripts);
     // All fallible validation and persistence precede publication. Swaps leave
     // prior plaintext in scoped buffers for cleansing without changing identity.
     encryption_key_.swap(key.value);
@@ -5424,13 +7078,23 @@ void WalletManager::unlockWallet(const std::string& passphrase, int timeoutSecon
 
 std::optional<std::array<uint8_t, 32>> WalletManager::GetV7PqMasterKey() const {
     std::lock_guard<std::recursive_mutex> key_ownership(database_lifecycle_mutex_);
-    if (wallet_locked_ || !pq_master_key_loaded_) {
-        return std::nullopt;
+    if (wallet_locked_) return std::nullopt;
+    if (pq_master_key_loaded_) {
+        // Return a copy. Caller is responsible for scrubbing.
+        std::array<uint8_t, 32> out{};
+        std::memcpy(out.data(), pq_master_key_.data(), out.size());
+        return out;
     }
-    // Return a copy. Caller is responsible for scrubbing.
-    std::array<uint8_t, 32> out{};
-    std::memcpy(out.data(), pq_master_key_.data(), out.size());
-    return out;
+    // A generated, unencrypted wallet seals its PQ master to its initial
+    // owner, not to the absent password wrapper. Read that authenticated
+    // owner only while the seed and database are live. Never infer a master
+    // for a restored or locked wallet.
+    if (wallet_encrypted_ || !db_ || master_seed_.size()!=64) return std::nullopt;
+    if (!sqlite3_get_autocommit(db_)) return loadInitialPqMaster(master_seed_);
+    IssuedAddressTransaction transaction(db_);
+    auto initial=loadInitialPqMaster(master_seed_);
+    transaction.Commit();
+    return initial;
 }
 
 std::vector<WalletManager::ShieldedIncomingViewingKey>
@@ -5611,6 +7275,8 @@ WalletManager::Balance WalletManager::getBalance(const void* mempool_ptr) const 
         WLOG_INFO("getBalance: No database or wallet not open");
         return Balance{};
     }
+    auto legacy_read_lease = const_cast<WalletManager&>(*this).AcquireDatabaseLease();
+    legacy_read_lease->RequireLegacyTransparentFinancialReady();
     
     WLOG_INFO("getBalance: current_wallet_id=" + std::to_string(current_wallet_id_) + ", current_blockchain_height_=" + std::to_string(current_blockchain_height_));
     WLOG_INFO("getBalance: database pointer=" + std::to_string(reinterpret_cast<uintptr_t>(db_)));
@@ -5619,7 +7285,7 @@ WalletManager::Balance WalletManager::getBalance(const void* mempool_ptr) const 
     
     // Query utxos for balance calculation with dynamic coinbase maturity
     // Use positional parameters to avoid name/prefix mismatches
-    sqlite3_stmt* stmt;
+    sqlite3_stmt* stmt = nullptr;
     const char* sql = R"(
         WITH params(h, w) AS (VALUES (?1, ?2)),
         eligible AS (
@@ -5649,39 +7315,36 @@ WalletManager::Balance WalletManager::getBalance(const void* mempool_ptr) const 
 
     int rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
     if (rc != SQLITE_OK) {
-        WLOG_ERR("getBalance: prepare failed: " + std::string(sqlite3_errmsg(db_)));
-        return balance;
+        const std::string error = sqlite3_errmsg(db_);
+        sqlite3_finalize(stmt);
+        throw std::runtime_error("Wallet balance query prepare failed: " + error);
     }
+
+    const auto fail = [&](const std::string& error) -> void {
+        sqlite3_finalize(stmt);
+        throw std::runtime_error("Wallet balance query failed: " + error);
+    };
 
     // Assert parameter count to prevent binding bugs
     const int expected_params = 2;
     const int actual_params = sqlite3_bind_parameter_count(stmt);
     if (actual_params != expected_params) {
-        WLOG_ERR("getBalance: Expected " + std::to_string(expected_params) +
-                              " params, got " + std::to_string(actual_params) +
-                              ": " + std::string(sqlite3_sql(stmt)));
-        sqlite3_finalize(stmt);
-        return balance;
+        fail("expected " + std::to_string(expected_params) +
+             " parameters, got " + std::to_string(actual_params));
     }
 
     // Positional binds: ?1 = current_height, ?2 = active wallet_id
     rc = sqlite3_bind_int(stmt, 1, current_blockchain_height_);
     if (rc != SQLITE_OK) {
-        WLOG_ERR("getBalance: bind ?1 failed: " + std::to_string(rc) +
-                              " SQL: " + std::string(sqlite3_sql(stmt)));
-        sqlite3_finalize(stmt);
-        return balance;
+        fail("height bind failed: " + std::to_string(rc));
     }
 
     rc = sqlite3_bind_int(stmt, 2, current_wallet_id_);
     if (rc != SQLITE_OK) {
-        WLOG_ERR("getBalance: bind ?2 failed: " + std::to_string(rc) +
-                              " SQL: " + std::string(sqlite3_sql(stmt)));
-        sqlite3_finalize(stmt);
-        return balance;
+        fail("wallet bind failed: " + std::to_string(rc));
     }
 
-    if (sqlite3_step(stmt) == SQLITE_ROW) {
+    if ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
         // Get raw values from SQLite
         double confirmed_raw = sqlite3_column_double(stmt, 0);
         double unconfirmed_raw = sqlite3_column_double(stmt, 1);
@@ -5712,10 +7375,14 @@ WalletManager::Balance WalletManager::getBalance(const void* mempool_ptr) const 
                              " total=" + std::to_string(balance.total) + 
                              " utxo_count=" + std::to_string(balance.utxo_count));
     } else {
-        WLOG_WARN("getBalance: no row returned (empty eligible set?)");
+        fail("row unavailable: " + std::to_string(rc));
     }
 
-    sqlite3_finalize(stmt);
+    rc = sqlite3_step(stmt);
+    if (rc != SQLITE_DONE)
+        fail("query did not complete: " + std::to_string(rc));
+    if (sqlite3_finalize(stmt) != SQLITE_OK)
+        throw std::runtime_error("Wallet balance query finalize failed");
     return balance;
 }
 
@@ -5723,6 +7390,8 @@ WalletManager::Balance WalletManager::getAddressBalance(const std::string& addre
     if (!db_) {
         return Balance{};
     }
+    auto legacy_read_lease = const_cast<WalletManager&>(*this).AcquireDatabaseLease();
+    legacy_read_lease->RequireLegacyTransparentFinancialReady();
 
     // Prefer scriptPubKey ownership matching when possible.
     // Address text can vary by network prefix while scriptPubKey is canonical.
@@ -5839,6 +7508,8 @@ WalletManager::Balance WalletManager::getScriptPubKeyBalance(const std::string& 
     if (!db_ || script_pubkey.empty()) {
         return Balance{};
     }
+    auto legacy_read_lease = const_cast<WalletManager&>(*this).AcquireDatabaseLease();
+    legacy_read_lease->RequireLegacyTransparentFinancialReady();
 
     Balance balance;
 
@@ -5926,6 +7597,8 @@ std::vector<WalletManager::TransactionInfo> WalletManager::getTransactionHistory
     if (!db_ || current_wallet_id_ == -1) {
         return history;
     }
+    auto legacy_read_lease = const_cast<WalletManager&>(*this).AcquireDatabaseLease();
+    legacy_read_lease->RequireLegacyTransparentFinancialReady();
     
     sqlite3_stmt* stmt;
     // Per-wallet database: no wallet_id filtering needed
@@ -5938,21 +7611,23 @@ std::vector<WalletManager::TransactionInfo> WalletManager::getTransactionHistory
             t.category,
             t.time,
             COALESCE(t.label, COALESCE(a.label, '')) as label,
-            t.is_coinbase
+            t.is_coinbase,
+            t.height
         FROM transactions t
         LEFT JOIN addresses a ON t.address = a.address
         ORDER BY t.time DESC, t.confirmations DESC
         LIMIT ? OFFSET ?
     )";
 
-    if (!SqlLog::prepare(&stmt, db_, sql, "tx-history-get-real")) {
-        return history;
-    }
+    if (!SqlLog::prepare(&stmt, db_, sql, "tx-history-get-real"))
+        throw std::runtime_error("Transaction history query unavailable");
+    std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> statement(stmt, sqlite3_finalize);
+    if (sqlite3_bind_int(stmt, 1, limit) != SQLITE_OK ||
+        sqlite3_bind_int(stmt, 2, offset) != SQLITE_OK)
+        throw std::runtime_error("Transaction history query parameters unavailable");
 
-    sqlite3_bind_int(stmt, 1, limit);
-    sqlite3_bind_int(stmt, 2, offset);
-    
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
+    int rc;
+    while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
         TransactionInfo tx;
         tx.txid = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
         tx.address = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 1));
@@ -5962,11 +7637,13 @@ std::vector<WalletManager::TransactionInfo> WalletManager::getTransactionHistory
         tx.time = sqlite3_column_int64(stmt, 5);
         tx.label = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 6));
         tx.is_coinbase = sqlite3_column_int(stmt, 7) != 0;
+        tx.height = static_cast<uint32_t>(sqlite3_column_int(stmt, 8));
         
         history.push_back(tx);
     }
     
-    sqlite3_finalize(stmt);
+    if (rc != SQLITE_DONE)
+        throw std::runtime_error("Transaction history query failed: " + std::string(sqlite3_errmsg(db_)));
     return history;
 }
 
@@ -5987,7 +7664,8 @@ std::vector<WalletManager::TransactionInfo> WalletManager::getAddressHistory(con
             category,
             time,
             '' as label,
-            is_coinbase
+            is_coinbase,
+            height
         FROM transactions
         WHERE address = ?
         ORDER BY time DESC, confirmations DESC
@@ -6011,6 +7689,7 @@ std::vector<WalletManager::TransactionInfo> WalletManager::getAddressHistory(con
         tx.time = sqlite3_column_int64(stmt, 5);
         tx.label = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 6));
         tx.is_coinbase = sqlite3_column_int(stmt, 7) != 0;
+        tx.height = static_cast<uint32_t>(sqlite3_column_int(stmt, 8));
         
         history.push_back(tx);
     }
@@ -6181,6 +7860,7 @@ void WalletManager::checkUnlockTimeout() {
             pq_master_key_loaded_ = false;
             unlock_timeout_ = 0;
             unlock_time_ = 0;
+            ClearDecryptedViews();
             WLOG_INFO("Wallet automatically locked due to timeout");
         }
     }
@@ -6188,8 +7868,9 @@ void WalletManager::checkUnlockTimeout() {
 
 // UTXO management for PSBT creation
 std::vector<WalletManager::WalletUTXO> WalletManager::listUnspentUTXOs(
-    int min_confirmations, int max_confirmations, const Mempool* mempool) const {
+    int min_confirmations, int max_confirmations, const wallet::IWalletMempoolView* mempool) const {
     auto lease = const_cast<WalletManager&>(*this).AcquireDatabaseLease();
+    lease->RequireLegacyTransparentFinancialReady();
     if (!db_ || current_wallet_id_ <= 0)
         throw std::runtime_error("Wallet UTXO inventory unavailable");
     if (min_confirmations < 0 || max_confirmations < min_confirmations)
@@ -6314,7 +7995,7 @@ std::vector<WalletManager::WalletUTXO> WalletManager::listUnspentUTXOs(
                 utxo.is_confidential = coin->is_confidential;
             }
         }
-        if (mempool && mempool->isOutputSpentInMempool(
+        if (mempool && mempool->IsOutputSpent(
                 OutPoint(TxId(uint256::FromHexUnsafe(utxo.txid)), utxo.vout))) continue;
         if (utxo.amount_una > 0) utxos.push_back(std::move(utxo));
     }
@@ -6339,7 +8020,7 @@ std::vector<WalletManager::WalletUTXO> WalletManager::listUnspentUTXOs(
             continue; // Also preserve an ordinary spent row; never resurrect it.
         }
         checked(found,SQLITE_DONE);
-        if(mempool&&mempool->isOutputSpentInMempool(OutPoint(TxId(uint256::FromHexUnsafe(candidate.txid)),candidate.vout)))continue;
+        if(mempool&&mempool->IsOutputSpent(OutPoint(TxId(uint256::FromHexUnsafe(candidate.txid)),candidate.vout)))continue;
         utxos.push_back(std::move(candidate));
     }
     return utxos;
@@ -6462,6 +8143,7 @@ size_t WalletManager::unlockAllUTXOs() {
 WalletManager::BalanceSummary WalletManager::getBalanceSummary(const std::string& expected_wallet) const {
     auto& self = const_cast<WalletManager&>(*this);
     auto lease = self.AcquireDatabaseLease();
+    lease->RequireLegacyTransparentFinancialReady();
     if (!db_ || current_wallet_id_ < 0 ||
         (!expected_wallet.empty() && lease->WalletName() != expected_wallet))
         throw std::runtime_error("Balance wallet ownership unavailable");
@@ -6569,6 +8251,7 @@ WalletManager::BalanceSummary WalletManager::ReadBalanceSummaryInTransaction(Dat
 
 double WalletManager::getLockedBalance() const {
     auto& self=const_cast<WalletManager&>(*this);auto lease=self.AcquireDatabaseLease();
+    lease->RequireLegacyTransparentFinancialReady();
     if(!db_)return 0.0;
     IssuedAddressTransaction transaction(db_);auto locks=locked_utxos_;
     if(PaymentColumn(db_)) {
@@ -6950,6 +8633,13 @@ std::string WalletManager::getNewAddress(const std::string& label, const std::st
         WLOG_ERR("No wallet ID set for address generation");
         return "";
     }
+    {
+        auto lease=AcquireDatabaseLease();
+        if (lease->TypedTransparentState()!=LegacyTransparentState::Absent) {
+            WLOG_WARN("Transparent-only wallet cannot issue a new receive address before Orchard enrollment");
+            return "";
+        }
+    }
 
     // ═══════════════════════════════════════════════════════════════
     // Phase 3C: Descriptor-Based Address Generation
@@ -7039,70 +8729,15 @@ std::string WalletManager::getNewAddress(const std::string& label, const std::st
         std::optional<wallet::KeyID> output_key_id;    // Taproot: tweaked output key
 
         if (effective_address_type == "taproot") {
-            // ═══ BIP86 Taproot Address Generation ═══
-            // Derive BIP86 key path: m/86'/1448'/0'/0/index
-            WLOG_INFO("[Taproot] Starting Taproot address generation for index " + std::to_string(next_index));
-
-            auto master_key = dinero::crypto::HDKeychain::fromSeed(master_seed_);
-            // Derive BIP86 key: m/86'/1448'/0'/0/index
-            auto account_key = master_key.derive(86 | 0x80000000);  // 86'
-            auto coin_key = account_key.derive(dinero::consensus::DINERO_COIN_TYPE | 0x80000000);  // coin_type'
-            auto account0_key = coin_key.derive(0 | 0x80000000);  // 0'
-            auto external_key = account0_key.derive(0);  // 0 (receive chain)
-            auto derived_key = external_key.derive(static_cast<uint32_t>(next_index));
-
-            // Get 33-byte compressed public key (internal key)
-            auto pubkey = derived_key.getPublicKey();
-            if (pubkey.size() != 33) {
-                WLOG_ERR("[Taproot] Derived pubkey is not 33 bytes");
-                return "";
-            }
-
-            // Create x-only internal pubkey (drop 0x02/0x03 prefix)
-            std::vector<uint8_t> xonly_pubkey(pubkey.begin() + 1, pubkey.end());
-
-            // Compute BIP341 tweaked output key
-            std::array<uint8_t, 32> output_key{};
-            if (!ComputeTaprootOutputKey(xonly_pubkey, output_key, logger_)) {
-                return "";
-            }
-
-            // Create Taproot address (Bech32m encoding with witness version 1)
-            std::string hrp = dinero::HrpForActiveNetworkRef();
-            if (hrp.empty()) {
-                hrp = "din";
-            }
-
-            std::vector<uint8_t> witness_program(output_key.begin(), output_key.end());
-            address = bech32::Encode(hrp, 1, witness_program, bech32::Encoding::BECH32M);
-
-            if (address.empty()) {
-                WLOG_ERR("[Taproot] Failed to encode Taproot address - Bech32m encoding returned empty");
-                return "";
-            }
-
-            // Build P2TR scriptPubKey: OP_1 (0x51) PUSH32 (0x20) <32-byte tweaked key>
-            script_bytes.push_back(0x51);  // OP_1
-            script_bytes.push_back(0x20);  // Push 32 bytes
-            script_bytes.insert(script_bytes.end(), output_key.begin(), output_key.end());
-            script_pubkey = "5120" + bytesToHex(output_key.data(), output_key.size());
-
-            // ═══ Week 1 Day 2: Compute KeyIDs for descriptor wallet ═══
-            // For Taproot, we need THREE KeyIDs:
-            // 1. internal_key_id: from x-only internal key (before TapTweak)
-            // 2. output_key_id: from tweaked output key (scriptPubKey)
-            // 3. key_id: primary identifier (same as internal_key_id)
-
-            std::array<uint8_t, 32> xonly_internal;
-            std::copy(xonly_pubkey.begin(), xonly_pubkey.end(), xonly_internal.begin());
-
-            internal_key_id = wallet::ComputeKeyIDFromXOnly(xonly_internal);
-            output_key_id = wallet::ComputeKeyIDFromXOnly(output_key);
-            key_id = internal_key_id.value();  // Primary ID is internal key
-
-            WLOG_INFO("[Taproot] Computed KeyIDs:");
-            WLOG_INFO("  internal_key_id: " + wallet::KeyIDToHex(internal_key_id.value()));
-            WLOG_INFO("  output_key_id:   " + wallet::KeyIDToHex(output_key_id.value()));
+            // ═══ BIP86 Taproot Address Generation: m/86'/1448'/0'/0/index ═══
+            // The shared derivation keeps native v3 pool rows byte-identical.
+            auto row = DeriveBip86Row(master_seed_, 0, next_index, logger_);
+            address = std::move(row.address);
+            script_bytes = std::move(row.script);
+            script_pubkey = std::move(row.script_hex);
+            internal_key_id = row.internal;
+            output_key_id = row.output;
+            key_id = row.key;
             WLOG_INFO("[Taproot] Successfully generated Taproot address: " + address);
         } else {
             // ═══ BIP84 Legacy (P2WPKH) Address Generation ═══
@@ -7183,6 +8818,13 @@ std::string WalletManager::getNewChangeAddress(const std::string& label, const s
     if (current_wallet_id_ == -1) {
         WLOG_ERR("No wallet ID set for change address generation");
         return "";
+    }
+    {
+        auto lease=AcquireDatabaseLease();
+        if (lease->TypedTransparentState()!=LegacyTransparentState::Absent) {
+            WLOG_WARN("Transparent-only wallet cannot issue a new change address before Orchard enrollment");
+            return "";
+        }
     }
 
     std::string effective_address_type = "taproot";
@@ -7451,9 +9093,9 @@ WalletManager::WalletScanStatus WalletManager::GetScanStatus(uint32_t chain_heig
     if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) == SQLITE_OK) {
         if (sqlite3_step(stmt) == SQLITE_ROW) {
             status.scan_height = static_cast<uint32_t>(sqlite3_column_int(stmt, 0));
-            int scan_complete = sqlite3_column_int(stmt, 1);
-            // is_scanning = true if scan started but not complete, and not at tip
-            status.is_scanning = (scan_complete == 0) && (status.scan_height < status.chain_height);
+            // Historical rescan completion and current runtime delivery are
+            // separate. A completed scan can still lag newly selected blocks.
+            status.is_scanning = status.scan_height < status.chain_height;
         } else {
             // No sync_meta entry - never scanned
             status.scan_height = 0;
@@ -7478,9 +9120,8 @@ WalletManager::WalletScanStatus WalletManager::GetScanStatus(uint32_t chain_heig
 
 bool WalletManager::rescanBlockchain(int start_height,
                                      int gap_limit,
-                                     dinero::ChainDB* chain_db,
-                                     dinero::BlockStorage* block_storage) {
-    return RescanBlockchainImpl(start_height, gap_limit, chain_db, block_storage, nullptr, 0);
+                                     const wallet::IWalletChainView* view) {
+    return RescanBlockchainImpl(start_height, gap_limit, view, nullptr, 0);
 }
 
 bool WalletManager::snapshotRecoveryAlreadyApplied(uint32_t height,const std::string& hash) {
@@ -7501,13 +9142,32 @@ bool WalletManager::snapshotRecoveryAlreadyApplied(uint32_t height,const std::st
     return true;
 }
 
+bool WalletManager::RescanFromSelectedHistory(int start_height, int gap_limit,
+                                              const SelectedWalletHistory& prepared,
+                                              uint64_t expected_session) {
+    return RescanBlockchainImpl(start_height, gap_limit, nullptr, &prepared, expected_session);
+}
+
+bool WalletManager::SoleDatabaseLeaseHeld() const {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    return database_leases_ == 1;
+}
+
+bool WalletManager::InitialPqMasterPresentInTransaction(const std::vector<uint8_t>& seed) {
+    return loadInitialPqMaster(seed).has_value();
+}
+
 bool WalletManager::RescanBlockchainImpl(int start_height, int gap_limit,
-                                        ChainDB* chain_db, BlockStorage* block_storage,
+                                        const wallet::IWalletChainView* view,
                                         const SelectedWalletHistory* prepared, uint64_t expected_session) {
-    if (!chain_db && !prepared) return false;
+    if (!view && !prepared) return false;
     std::unique_ptr<DatabaseLease> database_lease;
     try { database_lease = AcquireDatabaseLease(); }
     catch (...) { return false; }
+    // Authenticated recovery may apply an owned SelectedWalletHistory. The
+    // mutable chain-view scanner cannot grant a v3 recovery receipt and may
+    // derive addresses or replace ordinary coin/sync rows.
+    if (full_archive_v3_legacy_rescans_disabled_ && !prepared) return false;
     if (!db_ || current_wallet_id_ == -1 || !sqlite3_get_autocommit(db_)) return false;
     if (prepared && (database_leases_ != 1 || !expected_session ||
         database_lease->Session() != expected_session || (prepared->blocks_.empty() && !prepared->snapshot_) ||
@@ -7547,15 +9207,16 @@ bool WalletManager::RescanBlockchainImpl(int start_height, int gap_limit,
     uint32_t tip_height = 0;
     try {
         if (prepared) {
-            const auto end=uint64_t(prepared->first_height_)+prepared->blocks_.size();
+            const auto end=uint64_t(prepared->first_height_)+
+                (prepared->blocks_.empty()?prepared->typed_tail_.size():prepared->blocks_.size());
             if (!end || end>uint64_t(INT32_MAX)+1 ||
                 (!prepared->blocks_.empty()&&prepared->blocks_.back().GetHash()!=prepared->tip_))return false;
             tip_height=uint32_t(end-1);
             if(prepared->snapshot_&&(prepared->snapshot_->height+1!=prepared->first_height_ ||
                 (!utxo_index_) || wallet_locked_))return false;
         } else {
-            const auto tip = chain_db->getTip();
-            if (!tip.ok() || tip->height < 0) return false;
+            const auto tip = view->GetTip();
+            if (!tip || tip->height < 0) return false;
             tip_height = static_cast<uint32_t>(tip->height);
         }
         start_height = std::max(start_height, 0);
@@ -7633,18 +9294,49 @@ bool WalletManager::RescanBlockchainImpl(int start_height, int gap_limit,
         // height cannot wrap to zero and repeatedly replay the source.
         for (uint64_t cursor = static_cast<uint32_t>(start_height); cursor <= tip_height; ++cursor) {
             const auto height = static_cast<uint32_t>(cursor);
+            // Three body sources, one writer: typed deltas (v6-recovery stage
+            // C), owned prepared bodies, or mutable archival reads.
+            const RecoveryTailBlock* delta = prepared && !prepared->typed_tail_.empty()
+                ? &prepared->typed_tail_[height-prepared->first_height_] : nullptr;
             std::optional<Block> legacy_body;
-            if (!prepared) {
-                const auto hash = chain_db->getBlockHashByHeight(height);
-                if (!hash.ok()) throw std::runtime_error("Block rescan source height unavailable");
-                const auto source = dinero::storage::ReadArchivalBlock(*chain_db, block_storage, *hash);
-                if (!source.ok()) throw std::runtime_error("Block rescan source body unavailable");
-                legacy_body = *source;
+            const Block* block = nullptr;
+            if (!delta) {
+                if (!prepared) {
+                    const auto hash = view->GetBlockHashAtHeight(static_cast<int32_t>(height));
+                    if (!hash) throw std::runtime_error("Block rescan source height unavailable");
+                    auto source = view->ReadBlock(*hash);
+                    if (!source) throw std::runtime_error("Block rescan source body unavailable");
+                    legacy_body = std::move(*source);
+                    block = &*legacy_body;
+                } else {
+                    block = &prepared->blocks_[height-prepared->first_height_];
+                }
             }
-            const auto& block = prepared ? prepared->blocks_[height-prepared->first_height_] : *legacy_body;
-            for (size_t tx_index = 0; tx_index < block.vtx.size(); ++tx_index) {
-                const auto& tx = block.vtx[tx_index];
-                const std::string txid = tx.GetTxid().AsUint256().GetHex();
+            const uint32_t block_time = delta ? delta->timestamp : block->header.timestamp;
+            const size_t tx_count = delta ? delta->transactions.size() : block->vtx.size();
+            for (size_t tx_index = 0; tx_index < tx_count; ++tx_index) {
+                // Normalized transaction views: the SQL effects below stay
+                // single-sourced for raw bodies and typed deltas.
+                struct OutputView { uint64_t value_una; const std::vector<uint8_t>* script; bool confidential; };
+                struct InputView { TxId txid; uint32_t vout; };
+                std::string txid; std::vector<OutputView> outs; std::vector<InputView> ins;
+                if (delta) {
+                    const auto& tx = delta->transactions[tx_index];
+                    txid = tx.txid.AsUint256().GetHex();
+                    outs.reserve(tx.outputs.size());
+                    for (const auto& output : tx.outputs)
+                        outs.push_back({output.value_una, &output.script_pub_key, output.is_confidential});
+                    ins.reserve(tx.spends.size());
+                    for (const auto& spend : tx.spends) ins.push_back({spend.txid, spend.vout});
+                } else {
+                    const auto& tx = block->vtx[tx_index];
+                    txid = tx.GetTxid().AsUint256().GetHex();
+                    outs.reserve(tx.vout.size());
+                    for (const auto& output : tx.vout)
+                        outs.push_back({output.value.GetUna(), &output.scriptPubKey, output.is_confidential});
+                    ins.reserve(tx.vin.size());
+                    for (const auto& input : tx.vin) ins.push_back({input.prevout.txid, input.prevout.vout});
+                }
                 const bool coinbase = tx_index == 0;
                 std::map<std::string, int64_t> activity;
                 std::map<std::string, std::set<std::string>> obsolete_receipt_addresses;
@@ -7656,27 +9348,27 @@ bool WalletManager::RescanBlockchainImpl(int start_height, int gap_limit,
                         throw std::runtime_error("Block rescan history amount out of range");
                     amount += value;
                 };
-                for (size_t vout = 0; vout < tx.vout.size(); ++vout) {
-                    const auto& output = tx.vout[vout];
-                    if (!scripts.count(output.scriptPubKey)) continue;
-                    if (output.is_confidential)
+                for (size_t vout = 0; vout < outs.size(); ++vout) {
+                    const auto& output = outs[vout];
+                    if (!scripts.count(*output.script)) continue;
+                    if (output.confidential)
                         throw std::runtime_error("Block rescan confidential history unsupported");
-                    if (output.value.GetUna() > uint64_t(INT64_MAX) || vout > UINT32_MAX)
+                    if (output.value_una > uint64_t(INT64_MAX) || vout > UINT32_MAX)
                         throw std::runtime_error("Block rescan owned output out of range");
                     std::string script;
                     static constexpr char hex[] = "0123456789abcdef";
-                    script.reserve(output.scriptPubKey.size() * 2);
-                    for (const auto byte : output.scriptPubKey) {
+                    script.reserve(output.script->size() * 2);
+                    for (const auto byte : *output.script) {
                         script.push_back(hex[byte >> 4]); script.push_back(hex[byte & 15]);
                     }
-                    std::string address = extractAddressFromScript(output.scriptPubKey);
+                    std::string address = extractAddressFromScript(*output.script);
                     if (address.empty()) address = "script:" + script.substr(0, 16);
-                    accumulate(address, static_cast<int64_t>(output.value.GetUna()));
+                    accumulate(address, static_cast<int64_t>(output.value_una));
                     // Earlier recovery used a Bech32 checksum for Taproot and
                     // a display-only script fallback for P2MR. Reconcile only
                     // aliases derived from this authenticated owned output.
-                    if (output.scriptPubKey.size()==34 && output.scriptPubKey[1]==0x20) {
-                        const auto& spk=output.scriptPubKey;
+                    if (output.script->size()==34 && (*output.script)[1]==0x20) {
+                        const auto& spk=*output.script;
                         if(spk[0]==0x51)
                             obsolete_receipt_addresses[address].insert(bech32::Encode("din",1,
                                 std::vector<uint8_t>(spk.begin()+2,spk.end()),bech32::Encoding::BECH32));
@@ -7692,7 +9384,7 @@ bool WalletManager::RescanBlockchainImpl(int start_height, int gap_limit,
                     checked(sqlite3_bind_text(row.get(), 2, txid.c_str(), -1, SQLITE_TRANSIENT), SQLITE_OK);
                     checked(sqlite3_bind_int64(row.get(), 3, vout), SQLITE_OK);
                     checked(sqlite3_bind_text(row.get(), 4, address.c_str(), -1, SQLITE_TRANSIENT), SQLITE_OK);
-                    checked(sqlite3_bind_int64(row.get(), 5, output.value.GetUna()), SQLITE_OK);
+                    checked(sqlite3_bind_int64(row.get(), 5, output.value_una), SQLITE_OK);
                     checked(sqlite3_bind_text(row.get(), 6, script.c_str(), -1, SQLITE_TRANSIENT), SQLITE_OK);
                     checked(sqlite3_bind_int64(row.get(), 7, height), SQLITE_OK);
                     checked(sqlite3_bind_int(row.get(), 8, coinbase ? 1 : 0), SQLITE_OK);
@@ -7700,12 +9392,12 @@ bool WalletManager::RescanBlockchainImpl(int start_height, int gap_limit,
                     checked(sqlite3_step(row.get()), SQLITE_DONE);
                 }
                 if (!coinbase) {
-                    for (const auto& input : tx.vin) {
-                        const auto previous = input.prevout.txid.AsUint256().GetHex();
+                    for (const auto& input : ins) {
+                        const auto previous = input.txid.AsUint256().GetHex();
                         auto owned = prepare("SELECT address,amount FROM utxos WHERE wallet_id=? AND txid=? AND vout=? AND is_spent=0");
                         checked(sqlite3_bind_int(owned.get(), 1, current_wallet_id_), SQLITE_OK);
                         checked(sqlite3_bind_text(owned.get(), 2, previous.c_str(), -1, SQLITE_TRANSIENT), SQLITE_OK);
-                        checked(sqlite3_bind_int64(owned.get(), 3, input.prevout.vout), SQLITE_OK);
+                        checked(sqlite3_bind_int64(owned.get(), 3, input.vout), SQLITE_OK);
                         const int found = sqlite3_step(owned.get());
                         if (found == SQLITE_ROW) {
                             const auto* address = reinterpret_cast<const char*>(sqlite3_column_text(owned.get(), 0));
@@ -7724,7 +9416,7 @@ bool WalletManager::RescanBlockchainImpl(int start_height, int gap_limit,
                         checked(sqlite3_bind_int64(row.get(), 2, height), SQLITE_OK);
                         checked(sqlite3_bind_int(row.get(), 3, current_wallet_id_), SQLITE_OK);
                         checked(sqlite3_bind_text(row.get(), 4, previous.c_str(), -1, SQLITE_TRANSIENT), SQLITE_OK);
-                        checked(sqlite3_bind_int64(row.get(), 5, input.prevout.vout), SQLITE_OK);
+                        checked(sqlite3_bind_int64(row.get(), 5, input.vout), SQLITE_OK);
                         checked(sqlite3_step(row.get()), SQLITE_DONE);
                     }
                 }
@@ -7801,7 +9493,7 @@ bool WalletManager::RescanBlockchainImpl(int start_height, int gap_limit,
                     checked(sqlite3_bind_int64(history.get(), 5, uint64_t(tip_height)-height+1), SQLITE_OK);
                     checked(sqlite3_bind_text(history.get(), 6, category.c_str(), -1, SQLITE_TRANSIENT), SQLITE_OK);
                     checked(sqlite3_bind_text(history.get(), 7, recovered_label.c_str(), -1, SQLITE_TRANSIENT), SQLITE_OK);
-                    checked(sqlite3_bind_int64(history.get(), 8, block.header.timestamp), SQLITE_OK);
+                    checked(sqlite3_bind_int64(history.get(), 8, block_time), SQLITE_OK);
                     checked(sqlite3_bind_int(history.get(), 9, coinbase ? 1 : 0), SQLITE_OK);
                     checked(sqlite3_bind_int64(history.get(), 10, height), SQLITE_OK);
                     checked(sqlite3_step(history.get()), SQLITE_DONE);
@@ -7811,7 +9503,7 @@ bool WalletManager::RescanBlockchainImpl(int start_height, int gap_limit,
             std::string error;
             // A transparent snapshot baseline does not qualify legacy shielded
             // discovery. Keep that consumer on the existing archival path only.
-            if (!(prepared&&prepared->snapshot_) && !wallet::shielded_ops::RescanConfirmedBlock(*this, height, block.vtx, &error))
+            if (!(prepared&&prepared->snapshot_) && !wallet::shielded_ops::RescanConfirmedBlock(*this, height, block->vtx, &error))
                 throw std::runtime_error("Block rescan shielded consumer failed: " + error);
             if ((cursor - start_height + 1) % 100 == 0 || height == tip_height) {
                 auto progress = prepare(R"(
@@ -7848,6 +9540,7 @@ bool WalletManager::RescanBlockchainImpl(int start_height, int gap_limit,
             };
             stamp(prepared->snapshot_->height,prepared->snapshot_->base);
             for(size_t i=0;i<prepared->blocks_.size();++i)stamp(prepared->first_height_+uint32_t(i),prepared->blocks_[i].GetHash());
+            for(const auto& applied:prepared->typed_tail_)stamp(applied.height,applied.hash);
             std::map<std::vector<uint8_t>,std::string> paths;
             {auto rows=prepare("SELECT script_pubkey,path FROM watch_scripts");int rc;
              while((rc=sqlite3_step(rows.get()))==SQLITE_ROW){const auto* data=static_cast<const uint8_t*>(sqlite3_column_blob(rows.get(),0));
@@ -7942,6 +9635,7 @@ int WalletManager::DiscoverSnapshotCandidates(std::span<const UtxoSetEntry> coin
         current_wallet_id_<=0||!sqlite3_get_autocommit(db_)||base.IsNull()||!height)return -1;
     const char* phase="unlocked-seed";
     try{
+        lease->RequireOrchardWalletReady();
         auto seed=lease->CopyRecoverySeed(expected_session);
         IssuedAddressTransaction transaction(db_);
         phase="unknown-empty-catalog";
@@ -8026,6 +9720,7 @@ int WalletManager::rescanUtxoSet(
     std::unique_ptr<DatabaseLease> database_lease;
     try { database_lease = AcquireDatabaseLease(); }
     catch (...) { return -1; }
+    if (full_archive_v3_legacy_rescans_disabled_) return -1;
     if (!db_ || current_wallet_id_ == -1) return -1;
     if (!sqlite3_get_autocommit(db_)) return -1; // Never adopt a caller transaction.
 
@@ -10113,6 +11808,11 @@ void WalletManager::addWatchScript(const std::vector<uint8_t>& script_pubkey, co
         WLOG_ERR("[addWatchScript] No wallet database open");
         return;
     }
+    auto lease = AcquireDatabaseLease();
+    if (lease->TypedTransparentState() != LegacyTransparentState::Absent) {
+        WLOG_WARN("[addWatchScript] Transparent-only wallet script domain is frozen until Orchard enrollment");
+        return;
+    }
 
     // Insert into watch_scripts table (OR IGNORE prevents duplicates)
     const char* sql = "INSERT OR IGNORE INTO watch_scripts (script_pubkey, path, is_change, last_seen_height, created_at) VALUES (?, ?, ?, 0, ?)";
@@ -10156,6 +11856,11 @@ bool WalletManager::storeCovenantDescriptor(
         record.script_pubkey[0] != 0x51 ||
         record.script_pubkey[1] != 0x20) {
         WLOG_ERR("[storeCovenantDescriptor] Invalid record or no active wallet");
+        return false;
+    }
+    auto lease = AcquireDatabaseLease();
+    if (lease->TypedTransparentState() != LegacyTransparentState::Absent) {
+        WLOG_WARN("[storeCovenantDescriptor] Transparent-only wallet script domain is frozen until Orchard enrollment");
         return false;
     }
 
@@ -10428,6 +12133,11 @@ void WalletManager::addAddress(int account, int change, int idx, const std::stri
         WLOG_ERR("[addAddress] No wallet database open");
         return;
     }
+    auto lease = AcquireDatabaseLease();
+    if (lease->TypedTransparentState() != LegacyTransparentState::Absent) {
+        WLOG_WARN("[addAddress] Transparent-only wallet address domain is frozen until Orchard enrollment");
+        return;
+    }
 
     // Insert into addresses table (OR IGNORE prevents duplicates)
     const char* sql = "INSERT OR IGNORE INTO addresses (account, change, idx, address, type, created_at) VALUES (?, ?, ?, ?, ?, ?)";
@@ -10472,6 +12182,11 @@ void WalletManager::registerTaprootAddress(const std::vector<uint8_t>& script_pu
         WLOG_ERR("[registerTaprootAddress] No wallet database open");
         return;
     }
+    auto lease = AcquireDatabaseLease();
+    if (lease->TypedTransparentState() != LegacyTransparentState::Absent) {
+        WLOG_WARN("[registerTaprootAddress] Transparent-only wallet script domain is frozen until Orchard enrollment");
+        return;
+    }
 
     // Register with UTXOIndex for UTXO scanning
     if (utxo_index_) {
@@ -10511,6 +12226,12 @@ void WalletManager::registerTaprootAddress(const std::vector<uint8_t>& script_pu
 
 void WalletManager::registerP2MRAddress(const std::vector<uint8_t>& script_pubkey,
                                         const std::string& derivation_path) {
+    if (!db_) return;
+    auto lease = AcquireDatabaseLease();
+    if (lease->TypedTransparentState() != LegacyTransparentState::Absent) {
+        WLOG_WARN("[registerP2MRAddress] Transparent-only wallet script domain is frozen until Orchard enrollment");
+        return;
+    }
     if (!db_) {
         WLOG_ERR("[registerP2MRAddress] No wallet database open");
         return;
@@ -10560,6 +12281,7 @@ bool WalletManager::storeTaprootKey(const std::string& address,
         auto lease = AcquireDatabaseLease();
         if (!db_ || !sqlite3_get_autocommit(db_) || recovery_seeds_ ||
             (expected_session && lease->Session()!=expected_session)) return false;
+        if (lease->TypedTransparentState() != LegacyTransparentState::Absent) return false;
         checkUnlockTimeout();
         IssuedAddressTransaction transaction(db_);
         if (require_empty_legacy_imports) {

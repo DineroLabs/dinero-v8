@@ -25,9 +25,25 @@ public:
     OrchardBoundaryReplay(const OrchardBoundaryReplay&)=delete;
     OrchardBoundaryReplay& operator=(const OrchardBoundaryReplay&)=delete;
     std::unique_ptr<const consensus::ValidatedOrchardBlock> Append(const OrchardBlockCandidate& block,uint64_t now){
-        using namespace consensus;Check();poisoned_=true;
+        return AppendChecked(block,now,false);
+    }
+    // The history downloader may retry a selection change before validation
+    // starts. Failures after validation starts still poison the owner.
+    std::unique_ptr<const consensus::ValidatedOrchardBlock> AppendForSelectedHistory(
+        const OrchardBlockCandidate& block,uint64_t now){
+        Require(!events_);
+        return AppendChecked(block,now,true);
+    }
+private:
+    std::unique_ptr<const consensus::ValidatedOrchardBlock> AppendChecked(
+        const OrchardBlockCandidate& block,uint64_t now,bool retry_selection){
+        using namespace consensus;
+        Check();
+        const bool target_selected = TargetSelected();
+        if (retry_selection && !target_selected) return {};
+        poisoned_ = true;
         Require(!finished_&&height_<uint32_t(INT32_MAX)&&(events_||height_<target_height_)&&
-            profile_==ValidatedOrchardBlock::CaptureProfile()&&TargetSelected());
+            profile_==ValidatedOrchardBlock::CaptureProfile()&&target_selected);
         const auto height=height_+1;uint256 expected;uint32_t target=0;
         if(events_)expected=block.Header().GetHash();
         else Require(headers_->GetAncestorHashByHash(target_hash_,height,expected,target)&&target==target_height_&&expected==block.Header().GetHash());
@@ -50,13 +66,18 @@ public:
             [&](const uint256& a)->StatusOr<bool>{if(events_)return ActiveContains(2,a);const auto prefix=Key(2,a);const auto row=spool_.Next(2,prefix);
                 return row&&row->first.size()==37&&std::equal(prefix.begin(),prefix.end(),row->first.begin());},
             [&](const uint256& n)->StatusOr<bool>{return events_?ActiveContains(1,n):spool_.Get(Key(1,n)).has_value();}};
-        const auto before=Commitments();
+        // History mode is append-only. Its previous block's fully checked
+        // commitment sets are exactly this block's "before" sets. Reuse them
+        // instead of walking the growing disk spool twice per block. Event
+        // mode can rewind and follows its existing full-read path.
+        const auto before=!events_&&history_sets_?*history_sets_:Commitments();
         if(events_&&state_)Require(LoadCheckpoint(header_.GetHash()).after_sets==before);
         const auto state=PrepareOrchardStateTransition(*context,state_,coins.Authorizations(),lookups);
         Require(state.Next().pool_balance<=orchard::kMaxMoneyUna-retirement_.retired_value);
         const auto stump=DeriveOrchardCompactBlockStump(block,coins,header_,UtreexoStump::deserialize(catalog_.stump));
         std::unique_ptr<const ValidatedOrchardBlock> verified;
         storage::catalog::State next;
+        std::optional<storage::OrchardCommitmentSets> next_history_sets;
         const auto old_checkpoint=events_?checkpoints_.Get(CheckpointKey(expected)):std::nullopt;
         const uint64_t checkpoint_id=old_checkpoint?DecodeCheckpoint(*old_checkpoint).id:next_checkpoint_;
         if(events_)Require(checkpoint_id&&checkpoint_id<UINT64_MAX);
@@ -72,6 +93,7 @@ public:
             if(events_)RecordOccurrence(2,state.Next().anchor,checkpoint_id,height,expected);
             else {auto anchor=Key(2,state.Next().anchor);for(unsigned i=4;i;--i)anchor.push_back(uint8_t(height>>(8*(i-1))));spool_.Insert(anchor,{});}
             const auto sets=events_?Commitments(expected,height):Commitments();
+            if(!events_)next_history_sets=sets;
             Require(sets.nullifier_count==state.Next().tree_size&&sets.anchor_references==uint64_t(height)+1-context->activation_height);
             const auto root=ComputeOrchardSelectedStateRoot(
                 {context->domain,context->activation_height,height,context->parent_hash},retirement_,state.Next(),sets,
@@ -98,26 +120,41 @@ public:
             if(old_checkpoint)Require(*old_checkpoint==encoded);
             else {checkpoints_.Set(CheckpointKey(expected),encoded);++next_checkpoint_;}
         }
+        if(!events_)history_sets_=std::move(next_history_sets);
         state_=state.Next();catalog_=std::move(next);header_=block.Header();height_=height;poisoned_=false;return verified;
     }
+public:
     void Finish(){Check();poisoned_=true;Require(!finished_&&height_==target_height_&&header_.GetHash()==target_hash_&&(events_||state_.has_value())&&
         profile_==consensus::ValidatedOrchardBlock::CaptureProfile()&&TargetSelected());
         checkpoints_.Freeze();spool_.Freeze();finished_=true;poisoned_=false;}
     uint32_t Height()const{Check();return height_;}
-    // Extend only along the locally selected descendant branch. The existing
-    // validated prefix is retained; no body, event or state may be skipped.
-    void ExtendSelectedTarget(uint32_t height,const uint256& hash){
-        Check();Require(!finished_&&TargetSelected()&&height>=target_height_&&
+    enum class RetargetResult { Retained, Unselected, PrefixChanged };
+    // Continue only from a verified prefix on the replacement selected chain.
+    // Before the first append, preserve the activation block bound to the proof.
+    RetargetResult RetargetSelectedHistory(uint32_t height,const uint256& hash){
+        Check();
+        Require(!events_&&!finished_&&
             profile_==consensus::ValidatedOrchardBlock::CaptureProfile());
-        uint256 ancestor;uint32_t found=0;
-        Require(headers_->GetAncestorHashByHash(hash,target_height_,ancestor,found)&&
-            found==height&&ancestor==target_hash_);
         consensus::HeaderIndexEntry selected;
-        Require(headers_->GetHeaderAtHeightCopy(height,selected)&&selected.hash==hash);
-        target_height_=height;target_hash_=hash;
+        if (!headers_->GetHeaderAtHeightCopy(height, selected) || selected.hash != hash) {
+            return RetargetResult::Unselected;
+        }
+        const auto base_height = baseline_->state.height;
+        const auto prefix_height = std::max(height_, base_height);
+        const auto prefix_hash = height_ >= base_height ? header_.GetHash() : baseline_->state.block_hash;
+        if (height < prefix_height) return RetargetResult::PrefixChanged;
+        uint256 ancestor;
+        uint32_t found = 0;
+        if (!headers_->GetAncestorHashByHash(hash, prefix_height, ancestor, found) || found != height) {
+            return RetargetResult::Unselected;
+        }
+        if (ancestor != prefix_hash) return RetargetResult::PrefixChanged;
+        target_height_ = height;
+        target_hash_ = hash;
+        return RetargetResult::Retained;
     }
     // Readiness observation only; no serialized seal or publication authority.
-    // The worker may extend a checked target as the selected tip advances.
+    // The worker may retarget a checked prefix as the selected chain changes.
     bool AtSelectedTarget()const{Check();return !finished_&&height_==target_height_&&
         header_.GetHash()==target_hash_&&state_.has_value()&&TargetSelected()&&
         profile_==consensus::ValidatedOrchardBlock::CaptureProfile();}
@@ -130,7 +167,7 @@ private:
         std::shared_ptr<const consensus::HeaderChainSelector> headers,uint32_t height,uint256 hash,bool events=false)
         :baseline_(std::move(proof)),headers_(std::move(headers)),target_height_(height),target_hash_(hash),
          profile_(consensus::ValidatedOrchardBlock::CaptureProfile()),
-         spool_(baseline_->disk_nodes?baseline_->disk_nodes->WorkDirectory():std::filesystem::path{}),checkpoints_(spool_),events_(events),height_(baseline_->parent_catalog.height),
+         spool_(baseline_->disk_nodes?baseline_->disk_nodes->WorkDirectory():std::filesystem::path{},true),checkpoints_(spool_),events_(events),height_(baseline_->parent_catalog.height),
          retirement_(baseline_->retirement.record),catalog_(baseline_->parent_catalog){
         Require(headers_&&target_height_>=(events_?baseline_->parent_catalog.height:baseline_->state.height)&&height_+1==baseline_->state.height&&TargetSelected());
         const auto parent=headers_->GetHeaderValue(catalog_.block);Require(parent&&parent->height==height_);header_=parent->header;
@@ -200,6 +237,7 @@ private:
         return consensus::ReadOrchardSnapshotNode(*baseline_,id);
     };}
     storage::OrchardCommitmentSets Commitments(const uint256& event_tip={},uint32_t event_height=0)const{
+        wallet::detail::RuntimeReplaySpool::ReadSpan view(spool_);
         storage::OrchardCommitmentSets sets;crypto::CSHA256 nf,anchor;
         nf.Write(std::string("ONF1\x01",5));anchor.Write(std::string("OAN1\x01",5));
         for(uint8_t space=1;space<=2;++space){
@@ -207,14 +245,17 @@ private:
             const auto flush=[&]{if(group){Require(refs&&refs<=UINT64_MAX-sets.anchor_references);
                 anchor.Write(group->data,32);Bytes bytes;Number(bytes,refs);anchor.Write(bytes.data(),bytes.size());
                 ++sets.anchor_count;sets.anchor_references+=refs;}};
-            Bytes after{space};while(const auto row=spool_.Next(space,after)){
-                after=row->first;
-                if(events_){Require(row->first.size()==41);if(!ActiveOwner(row->second,event_tip.IsNull()?header_.GetHash():event_tip,event_tip.IsNull()?height_:event_height))continue;}
-                else Require(row->second.empty());
-                if(space==1){Require(row->first.size()==(events_?41u:33u));uint256 hash;std::copy_n(row->first.begin()+1,32,hash.begin());
+            Bytes after{space};for(;;){
+                const auto rows=spool_.NextBatch(space,after);if(rows.empty())break;
+                for(const auto& row:rows){
+                after=row.first;
+                if(events_){Require(row.first.size()==41);if(!ActiveOwner(row.second,event_tip.IsNull()?header_.GetHash():event_tip,event_tip.IsNull()?height_:event_height))continue;}
+                else Require(row.second.empty());
+                if(space==1){Require(row.first.size()==(events_?41u:33u));uint256 hash;std::copy_n(row.first.begin()+1,32,hash.begin());
                     Require(!group||*group!=hash);group=hash;nf.Write(hash.data,32);++sets.nullifier_count;}
-                else{Require(row->first.size()==(events_?41u:37u));uint256 hash;std::copy_n(row->first.begin()+1,32,hash.begin());
+                else{Require(row.first.size()==(events_?41u:37u));uint256 hash;std::copy_n(row.first.begin()+1,32,hash.begin());
                     if(!group||*group!=hash){flush();group=hash;refs=0;}Require(refs<UINT64_MAX);++refs;}
+                }
             }
             if(space==2)flush();
         }
@@ -229,5 +270,8 @@ private:
     wallet::detail::RuntimeReplayIndex checkpoints_;const bool events_;uint64_t next_checkpoint_=1;
     uint32_t height_;storage::LegacyRetirementRecord retirement_;storage::catalog::State catalog_;
     BlockHeader header_;std::optional<storage::OrchardStoredState> state_;bool poisoned_=false,finished_=false;
+    // Only the already-validated digest/count tuple is retained. The spool
+    // remains the source for the next post-append full commitment scan.
+    std::optional<storage::OrchardCommitmentSets> history_sets_;
 };
 } // namespace dinero

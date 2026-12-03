@@ -1,10 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
 # Project name is lowercase `dinero` to match the target monorepo
-# repository name (DineroLabs/dinero). VERSION 8.2.0 is the current
-# unified release line after the monorepo consolidation; daemon,
+# repository name (DineroLabs/dinero). The daemon,
 # CLI, Qt GUI, and solo miner all derive their version from this
 # declaration; in-tree subprojects consume DINERO_MONOREPO_VERSION below.
-project(dinero VERSION 8.2.0 LANGUAGES C CXX)
+project(dinero VERSION 8.2.8 LANGUAGES C CXX)
 # In-tree subprojects consume this value instead of each independently deciding
 # the version of binaries shipped in the same release bundle. Standalone builds
 # retain a local fallback in their own CMakeLists.txt.
@@ -280,6 +279,8 @@ target_include_directories(dinero_address_encoding PUBLIC
   ${CMAKE_SOURCE_DIR}
   ${CMAKE_SOURCE_DIR}/src
 )
+# Task 2.7: declare the consensus dependency its sources already use.
+target_link_libraries(dinero_address_encoding PUBLIC dinero_consensus)
 
 # Hardware wallet mock signing guard.
 include(cmake/HardwareWalletMock.cmake)
@@ -541,6 +542,19 @@ set(PROJECT_VERSION "\"${PROJECT_VERSION}\"")
 set(GIT_HASH "\"${GIT_HASH}\"")
 set(BUILD_TIME "\"${BUILD_TIME}\"")
 
+# Logger: its own static library so every target that logs declares it
+# instead of compiling src/common/logger.cpp into itself.
+add_library(dinero_logging STATIC src/common/logger.cpp)
+target_include_directories(dinero_logging PUBLIC ${CMAKE_SOURCE_DIR}/include)
+target_compile_features(dinero_logging PUBLIC cxx_std_20)
+
+# SQLite open helper: one shared static library, so wallet and chainstate
+# link it instead of compiling src/sqlite_open.cpp into themselves.
+add_library(dinero_sqlite STATIC src/sqlite_open.cpp)
+target_include_directories(dinero_sqlite PUBLIC ${CMAKE_SOURCE_DIR}/include)
+target_compile_features(dinero_sqlite PUBLIC cxx_std_20)
+target_link_libraries(dinero_sqlite PUBLIC sqlite3)
+
 # Core crypto library (minimal, vendored crypto)
 add_library(dinero_crypto STATIC
   src/crypto/sha256.cpp
@@ -576,6 +590,7 @@ add_library(dinero_crypto STATIC
   src/crypto/sha256_arm_shani_wrapper.cpp
   src/crypto/encrypted_key.cpp  # Phase W.1.1: Encrypted key utilities (ParseBase64, SecureZero)
   src/crypto/decrypt_encrypted_key.cpp  # Phase W.1.1: Encrypted key decryption
+  src/crypto/pbkdf2.cpp
 )
 
 # Enable ARM Crypto Extensions on ARM64 platforms
@@ -599,7 +614,7 @@ target_include_directories(dinero_crypto PUBLIC
 # Declare the dependency on the target so its configured headers and static
 # archive travel together; a source-tree header copy must never supply this
 # dependency implicitly.
-target_link_libraries(dinero_crypto PUBLIC OpenSSL::Crypto)
+target_link_libraries(dinero_crypto PUBLIC OpenSSL::Crypto dinero_logging secp256k1)  # hd_keychain, extended_pubkey, dinero_crypto_minimal call secp256k1_*
 
 # macOS Security framework is required because dinero_crypto_minimal.cpp
 # calls SecRandomCopyBytes (Apple's CSPRNG). Declared INTERFACE so every
@@ -731,6 +746,18 @@ if(ENABLE_LIGHTNING)
 endif() # ENABLE_LIGHTNING
 
 # RPC handlers library (includes GUI-compatible handlers)
+# V7 post-quantum wallet RPC handlers as their own small library (Task 2.5
+# follow-up, Linux qualification fix 2026-11-07): consumers that need ONLY
+# these handlers (wallet tests, pq tools) link this instead of the full RPC
+# monolith, whose other members pull dinero_core objects that GNU ld cannot
+# resolve outside the daemon executable.
+add_library(dinero_pq_wallet_handlers STATIC src/rpc/v7_pq_handlers.cpp)
+target_include_directories(dinero_pq_wallet_handlers PUBLIC
+  ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
+target_compile_features(dinero_pq_wallet_handlers PUBLIC cxx_std_20)
+target_link_libraries(dinero_pq_wallet_handlers PUBLIC
+  dinero_wallet dinero_pq OpenSSL::Crypto)
+
 add_library(dinero_rpc_handlers STATIC
   src/daemon/rpc/wallet_gui_handlers.cpp
   src/daemon/rpc/wallet_import_handlers.cpp  # Phase W.1.1: Wallet import/rescan (importmnemonic RPC)
@@ -813,6 +840,12 @@ add_library(dinero_rpc_handlers STATIC
   src/rpc/orchard_account_rpc.cpp
   src/rpc/wallet_raw_transaction_rpc.cpp
   src/rpc/methods_swap.cpp  # swap.* RPCs (DIN<->BTC atomic swaps)
+  # The swap service lives with the swap RPCs, not in dinero_core: it calls
+  # DispatchBoundWalletRequest, which is defined in this library. In
+  # dinero_core it was an object with a dependency its library cannot meet;
+  # GNU ld pulls it into any program whose other libraries need a libstdc++
+  # template it happens to carry, and that program then fails to link.
+  src/daemon/services/swap_service.cpp  # DIN<->BTC swaps (off unless swap.enable=1)
   src/rpc/amount_parser.cpp  # Exact DIN/una RPC boundary conversion
   src/rpc/methods_wallet_covenant_profile.cpp  # Regtest-only profile-v1 construction/recovery RPC
   src/rpc/wallet_sync_rpc_handlers.cpp  # Phase W.2.6: Wallet sync UX RPC methods
@@ -846,7 +879,6 @@ add_library(dinero_rpc_handlers STATIC
   src/rpc/logs_rpc_handlers_context.cpp  # logs.recent, logs.services, logs.tail (Unified log aggregator)
   src/rpc/v7_pq_rpc_json.cpp             # Phase 4c.3.1: V7 post-quantum wallet RPC JSON adapters (getnewp2mraddress, listp2mraddresses, signp2mr)
   src/rpc/shielded_rpc_json.cpp          # V7 shielded pool RPCs: wallet.shield, wallet.unshield, wallet.shieldedbalance
-  # NOTE: src/rpc/v7_pq_handlers.cpp is part of dinero_pq (src/consensus/pq/CMakeLists.txt) — linked via target_link_libraries(... dinero_pq)
   src/dpi/dpi_protocol.cpp               # DPI Phase 1: Payment Intent protocol (serialize, verify, tagged hash)
   src/rpc/dpi_rpc_handlers.cpp           # DPI Phase 1: RPC handlers (createinvoice, payinvoice, verifypackage, checkconflicts)
   # DISABLED: Payroll feature (experimental Lightning-based payroll with ZK privacy)
@@ -899,6 +931,7 @@ target_include_directories(dinero_rpc_handlers PUBLIC
 )
 target_link_libraries(dinero_rpc_handlers PRIVATE
   dinero_core      # Needed for address_validator.cpp (IsValidDineroAddress)
+  dinero_pq_wallet_handlers  # v7_pq_handlers.cpp lives there (Task 2.5 follow-up)
   dinero_wallet
   dinero_crypto
   dinero_pq        # Phase 4c.3.1: V7 post-quantum wallet RPC handlers (v7_pq_handlers.cpp, v7_pq_rpc_json.cpp)
@@ -980,18 +1013,14 @@ set(DINERO_CORE_IPC_ORACLE_SOURCES
   src/ipc/oracles/transaction_oracle_client.cpp
 )
 
-set(DINERO_CORE_STORAGE_GLUE_SOURCES
-  src/storage/chainstate_metadata.cpp
-)
-
 set(DINERO_CORE_METRICS_SOURCES
   src/metrics/metrics_registry.cpp
 )
 
 set(DINERO_CORE_POLICY_SOURCES
-  src/policy/mempool_policy.cpp
-  src/policy/rbf_policy.cpp
-  src/policy/fee_estimator.cpp
+
+
+
 )
 
 set(DINERO_CORE_ADDRESS_SOURCES
@@ -1040,14 +1069,6 @@ set(DINERO_CORE_MINING_TEMPLATE_SUPPORT_SOURCES
   src/mining/template_delta_tracker.cpp
 )
 
-set(DINERO_CORE_MEMPOOL_SUPPORT_SOURCES
-  src/mempool/coins_view_mempool.cpp
-  src/mempool/mempool_persistence.cpp
-  src/mempool/fee_estimator.cpp
-  src/mempool/invalid_tx_cache.cpp
-  src/mempool/tx_orphan_pool.cpp
-)
-
 set(DINERO_CORE_DAEMON_EDGE_SERVICE_SOURCES
   src/daemon/services/rbf_policy_service.cpp
   src/daemon/services/block_ingress_service.cpp
@@ -1060,6 +1081,8 @@ set(DINERO_CORE_DAEMON_EDGE_SERVICE_SOURCES
 # This library contains all core business logic that can be tested independently.
 # Excludes: main(), RPC server, gRPC server, WebSocket server
 # Includes: consensus, mining, mempool, services, metrics, daemon context
+include(cmake/MempoolLibrary.cmake)
+
 add_library(dinero_core STATIC
   # Canonical selected-chain maintenance belongs to the core owner, not RPC.
   src/pool/canonical_maintenance.cpp
@@ -1101,7 +1124,6 @@ add_library(dinero_core STATIC
   src/daemon/services/assumeutxo_replay.cpp     # AssumeUTXO isolated replay engine
   src/daemon/services/mempool_service.cpp
   src/daemon/services/metrics_service.cpp
-  src/daemon/services/swap_service.cpp  # DIN<->BTC swaps (off unless swap.enable=1)
   src/daemon/services/p2p_service.cpp
 
   # Phase D.4 (Dinero Core 1.0) — pure health-check decision logic
@@ -1117,14 +1139,14 @@ add_library(dinero_core STATIC
   # Mining subsystem (Phase C - core logic)
   src/mining/block_assembler.cpp
   ${DINERO_CORE_MINING_TEMPLATE_SUPPORT_SOURCES}
-  src/mining/ct_selection_policy.cpp  # CT-specific transaction selection policies
+    # CT-specific transaction selection policies
   src/mining/tx_inclusion_analyzer.cpp  # Phase W.4.1: Transaction inclusion analysis (read-only)
   src/mining/mining_manager_v2.cpp
   # src/mining/mining_manager.cpp  # Phase C: Replaced by mining_manager_v2.cpp (ODR violation fix)
   src/mining/miner.cpp
   src/mining/mining_script_override.cpp
   src/mining/midstate_cache.cpp
-  src/mining/address_validator.cpp  # Phase F.5: Address validation for mining RPC
+    # Phase F.5: Address validation for mining RPC
   src/mining/payout_spec.cpp  # Phase C1: Daemon-defined pool payouts
   src/daemon/mining_safety_gates.cpp
   ${DINERO_CORE_MINING_TELEMETRY_SOURCES}
@@ -1149,24 +1171,28 @@ add_library(dinero_core STATIC
   src/consensus/validation_queue.cpp
   src/consensus/block_validation.cpp
   src/consensus/block_index.cpp
+  src/consensus/block_index_record.cpp
   src/consensus/block_lifecycle.cpp
   src/consensus/orphan_manager.cpp
   src/consensus/genesis_canonical.cpp  # Phase 3: Genesis hash self-test
   src/consensus/adapters/wallet_utxo_adapter.cpp  # UTXO adapter for wallet integration
 
   # Mempool
-  ${DINERO_CORE_MEMPOOL_SUPPORT_SOURCES}
 
   # Network relay
   src/network/tor_control.cpp
   src/network/tor_runtime_controller.cpp
   src/network/embedded_tor_process.cpp
 
+  # Node-side sync/fee diagnostics (moved from the wallet, Task 6.1)
+  src/wallet/wallet_sync_status.cpp
+  src/wallet/slow_reason_analyzer.cpp
+  src/wallet/wallet_fee_bump_hooks.cpp
+
   # Common utilities
-  src/common/logger.cpp
+  src/consensus/global_utxo_set_impl.cpp  # GlobalUTXOSet implementation (moved from consensus, Task 2.3)
   src/common/json_logger.cpp
   src/common/logger_router.cpp
-  src/common/address_script_builder.cpp
   src/common/config_manager.cpp
   src/util/ser.cpp  # Compact size varint serialization
 
@@ -1205,7 +1231,7 @@ add_library(dinero_core STATIC
   src/daemon/block_relay_ingress.cpp  # Canonical typed relay adapter
   src/daemon/orchard_network_block.cpp # Typed network routing and completion
   src/daemon/tx_relay_manager.cpp  # Phase G.3: Mempool relay
-  src/daemon/relay_transaction_reader.cpp
+
 
   # Privacy
   ${DINERO_CORE_PRIVACY_SOURCES}
@@ -1222,8 +1248,6 @@ add_library(dinero_core STATIC
   # IPC oracle clients (Phase 9.2: Lightning event forwarding)
   ${DINERO_CORE_IPC_ORACLE_SOURCES}
 
-  # Chainstate restart metadata persistence
-  ${DINERO_CORE_STORAGE_GLUE_SOURCES}
 )
 
 target_include_directories(dinero_core BEFORE PUBLIC
@@ -1239,6 +1263,9 @@ if(NOT MSVC)
   target_compile_options(dinero_core PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-mismatched-tags)
 else()
   target_compile_options(dinero_core PRIVATE /W3)
+  # chainstate_service.cpp instantiates the header-only Orchard replay types
+  # and exceeds the default COFF section limit (fatal error C1128).
+  target_compile_options(dinero_core PRIVATE /bigobj)
 endif()
 
 # RuntimeBlockBody and the unavailable capture entry share protocol value types.
@@ -1251,6 +1278,7 @@ set_property(SOURCE src/daemon/runtime_block_reader.cpp src/daemon/orchard_compa
 # pool accounting does not depend on core/daemon code; no reverse archive edge.
 
 target_link_libraries(dinero_core PUBLIC
+  dinero_logging
   dinero_address_encoding
   dinero_crypto
   dinero_chainstate
@@ -1258,6 +1286,7 @@ target_link_libraries(dinero_core PUBLIC
   dinero_bridge           # BridgeNode::* (Utreexo proof gen) — used by chainstate_service.cpp
   dinero_pool             # PoolDB / PoolManager / PayoutCalculator — used by chainstate_service.cpp
   dinero_wallet
+  dinero_pq_wallet_handlers  # v8.2.6: native v3 P2MR pool fill (chainstate_service.cpp)
   dinero_rpc_client      # Bitcoin Core RPC for swaps (thin client; see firewall note)
   dinero_lightning_keys  # Phase 3: Lightning key derivation for gRPC wallet service
   dinero_gpu_mining      # GPU mining backends (Metal/CUDA/OpenCL)
@@ -1399,3 +1428,17 @@ option(DINERO_BUILD_ORCHARD_BACKEND "Build the staged Orchard backend" OFF)
 if(DINERO_BUILD_ORCHARD_BACKEND)
   add_subdirectory(rust/orchard_backend)
 endif()
+
+# Wallet/consensus separation gate probes (K1/W1 forced-link executables and
+# their ctests, label "separation"). Off by default; targets are EXCLUDE_FROM_ALL.
+option(DINERO_SEPARATION_GATES "Build wallet/consensus separation gate probes" OFF)
+if(DINERO_SEPARATION_GATES)
+  add_subdirectory(tests/separation)
+endif()
+
+option(DINERO_MEMPOOL_SEPARATION_GATES "Build standalone mempool boundary probes" OFF)
+if(DINERO_MEMPOOL_SEPARATION_GATES)
+  add_subdirectory(tests/mempool_separation)
+endif()
+
+include(cmake/MempoolConsumers.cmake)

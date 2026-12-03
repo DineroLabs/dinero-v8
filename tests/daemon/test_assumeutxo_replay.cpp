@@ -1,3 +1,6 @@
+#include "daemon/services/retained_replay_policy.h"
+#include "rpc/orchard_job_retry.h"
+#include "daemon/services/runtime_replay_retry.h"
 #include "dinero/core/common/AddressCodec.h"
 #include "consensus/pow.hpp"
 #include "consensus/pow.h"
@@ -18,8 +21,18 @@
 #include "daemon/utreexo_tx_payload.h"
 #include "daemon/utreexo_tx_reader.h"
 #include "rpc/rpc_registry.h"
+#ifdef DINERO_TEST_EMBEDDED_MINING
+#include "solo_miner/miner.h"
+#include "mining/miner.h"
+#include "daemon/http_rpc_server.h"
+#include "daemon/rpc_auth.h"
+#endif
+din::Json rpc_context_getblockchaininfo(const ExecutionContext&, const din::Json&);
+din::Json rpc_context_getblockhash(const ExecutionContext&, const din::Json&);
+din::Json rpc_getblocktemplate_v14(const ExecutionContext&, const din::Json&);
 din::Json rpc_mining_getjob(const ExecutionContext&, const din::Json&);
 din::Json rpc_mining_submit(const ExecutionContext&, const din::Json&);
+din::Json MiningSubmitRefusal(const ::dinero::BlockAcceptResult&, bool orchard_job, const ::dinero::uint256& hash, uint64_t height);
 din::Json rpc_context_getblock(const ExecutionContext&, const din::Json&);
 din::Json rpc_context_getblockheader(const ExecutionContext&, const din::Json&);
 din::Json rpc_context_wallet_getrawtransaction(const ExecutionContext&, const din::Json&);
@@ -97,7 +110,29 @@ din::Json rpc_context_wallet_decoderawtransaction(const ExecutionContext&, const
 #include <sqlite3.h>
 #include <filesystem>
 #include <future>
+#ifdef _WIN32
+#include <process.h>
+#include <cstring>
+#include <random>
+// POSIX mkdtemp for the *_checks.h fixture headers below: MSVC has no
+// equivalent. Same contract: replaces the trailing XXXXXX, creates the
+// directory, returns the template or nullptr. create_directory fails on
+// an existing name, preserving the no-reuse guarantee.
+static char* mkdtemp(char* tmpl) {
+    const size_t len = std::strlen(tmpl);
+    if (len < 6 || std::strcmp(tmpl + len - 6, "XXXXXX") != 0) return nullptr;
+    static const char alphabet[] = "abcdefghijklmnopqrstuvwxyz0123456789";
+    std::random_device rd;
+    for (int attempt = 0; attempt < 100; ++attempt) {
+        for (size_t i = len - 6; i < len; ++i) tmpl[i] = alphabet[rd() % 36];
+        std::error_code ec;
+        if (std::filesystem::create_directory(tmpl, ec)) return tmpl;
+    }
+    return nullptr;
+}
+#else
 #include <unistd.h>
+#endif
 
 #include <string>
 #include <vector>
@@ -141,15 +176,31 @@ din::Json rpc_context_wallet_unlock(const ExecutionContext&, const din::Json&);
 
 namespace dinero {
 
+static int TestProcessId() {
+#ifdef _WIN32
+    return _getpid();
+#else
+    return getpid();
+#endif
+}
+
 #ifdef DINERO_TEST_ORCHARD_ORIGIN
+struct RuntimeV3ReadTestAccess {
+    static sqlite3* Connection(UTXOIndex& index) { return index.db_; }
+};
 struct RuntimeOriginProjectionTestAccess {
     static auto Capture(WalletManager& wallet,uint64_t session) {return RuntimeOrdinaryDelivery::CaptureOriginDomain(wallet,session);}
+    static auto CaptureBudget(WalletManager& wallet,uint64_t session,size_t bytes) {
+        return RuntimeOrdinaryDelivery::CaptureOriginDomain(wallet,session,nullptr,false,bytes);
+    }
     static void Check(WalletManager& wallet,const RuntimeWalletOriginProjection& p) {RuntimeOrdinaryDelivery::CheckOriginDomain(wallet,p);}
     static auto Create(const std::vector<uint8_t>& script) {
         auto p=std::unique_ptr<RuntimeWalletOriginProjection>(new RuntimeWalletOriginProjection());
         p->scripts_[script]="fixture";return p;
     }
     static void Append(RuntimeWalletOriginProjection& p,const Block& b,uint32_t height) {p.AppendValidated(b,height);}
+    static void SetMaterialBudget(RuntimeWalletOriginProjection& p,size_t bytes) {p.material_limit_bytes_=bytes;}
+    static void SetRetainedCharge(RuntimeWalletOriginProjection& p,size_t bytes) {p.retained_bytes_=bytes;}
     static auto PrepareCoverage(WalletManager& wallet,const RuntimeWalletCoverageProjection& source){
         return RuntimeOrdinaryDelivery::PrepareCoverage(wallet,source);
     }
@@ -172,6 +223,29 @@ struct RuntimeOriginProjectionTestAccess {
 #endif
 
 struct ShieldedStateStartupTestAccess {
+    static void SetRetainedSnapshotBaseForPayment(ChainstateService& service, uint32_t height) {
+        service.promoted_base_height_ = height;
+    }
+    static bool HasBoundaryCache(ChainstateService& service) {
+        std::lock_guard<std::mutex> lock(service.boundary_parent_cache_mutex_);
+        return bool(service.boundary_parent_cache_);
+    }
+    static auto LockBoundaryPreparation(ChainstateService& service) {
+        return std::unique_lock<std::mutex>(service.boundary_parent_cache_mutex_);
+    }
+    static const auto* ActivationParentRecord(const auto& plan) {
+        return plan->parent?&plan->parent->Record():nullptr;
+    }
+    static bool RestoreSnapshotCache(ChainstateService& service, std::string& error) {
+        return service.RestoreStatefulSnapshotCoinCache(error);
+    }
+    static void CacheSnapshotBase(ChainstateService& service, const uint256& hash,
+                                  uint32_t height, bool promoted = false) {
+        service.assumeutxo_active_ = !promoted;
+        service.assumeutxo_base_block_ = promoted ? uint256{} : hash;
+        service.assumeutxo_base_height_ = promoted ? 0 : height;
+        service.promoted_base_height_ = promoted ? height : 0;
+    }
     static auto SnapshotBootstrapConfig(ChainstateService& service) {
         if(!service.config_)service.config_=std::make_shared<ConfigService>();
         return service.config_;
@@ -261,6 +335,22 @@ struct ShieldedStateStartupTestAccess {
         auto selected=service.AcquireBlockIngressActivationLock();
         service.PublishActiveTipLocked(&tip,ChainstateService::TipPublishReason::kStartupLoad);
     }
+    // RPC refusal fixture only: substitute an already-verified v3 metadata
+    // handle while no WalletIndexUse exists, then restore the original handle
+    // before the initialized chainstate and wallet fixtures are destroyed.
+    static std::unique_ptr<UTXOIndex> SwapWalletIndexForRpc(
+            ChainstateService& service,std::unique_ptr<UTXOIndex> replacement) {
+        std::lock_guard<std::mutex> lock(service.wallet_index_use_mutex_);
+        if(service.wallet_index_uses_ || !replacement || !service.utxo_index_)
+            throw std::runtime_error("RPC index fixture requires idle initialized owner");
+        auto previous=std::move(service.utxo_index_);
+        service.utxo_index_=std::move(replacement);
+        return previous;
+    }
+    static StatusOr<std::shared_ptr<const RuntimeOutboxPage>> ReadDeliveryPrefix(
+            ChainstateService& service,const RuntimeOutboxCursor& captured_head) {
+        return service.getRuntimeDeliveryPageAtPrefix(captured_head,captured_head,1,16*1024*1024);
+    }
 #endif
     static void Select(ChainstateService& service, CBlockIndex& tip) {
         service.active_tip_ = &tip;
@@ -287,6 +377,12 @@ struct ShieldedStateStartupTestAccess {
     static void RemoveBoundaryCoin(ChainstateService& s,const OutPoint& point) {
         s.consensus_utxo_set_->SpendCoin(point);
     }
+    static void InstallHistoricalMiningValidator(ChainstateService& service) {
+        service.block_validator_=std::make_unique<consensus::BlockValidator>(service.consensus_utxo_set_.get());
+        service.block_validator_->setShieldedState(&service.shielded_tree_,&service.shielded_nullifiers_,
+            &service.shielded_anchor_history_);
+        service.block_validator_->setValidationMode(consensus::ValidationMode::STATEFUL);
+    }
     // First boundary fixture invokes the actual service entry points.
     static bool ConnectBoundary(ChainstateService& s,CBlockIndex* next,std::string& error,bool& invalid) {
         // Use the same independently completed parent and selected-lock owner
@@ -295,6 +391,25 @@ struct ShieldedStateStartupTestAccess {
         return s.ConnectTip(next,&error,&invalid);
     }
     static bool DisconnectBoundary(ChainstateService& s,CBlockIndex* next) {return s.DisconnectTip(next);}
+    // Swap the live forest for another one, returning the one that was there.
+    static consensus::UtreexoForest ReplaceForest(ChainstateService& s,const consensus::UtreexoForest& forest) {
+        auto lock=s.AcquireBlockIngressActivationLock();
+        consensus::UtreexoForest previous=s.consensus_utxo_set_->GetForest();
+        s.consensus_utxo_set_->ReplaceForestGuarded(forest);
+        return previous;
+    }
+    // "matches", "mismatch" or "unavailable" (the type itself is private).
+    static std::string TipForestBeforeReorg(ChainstateService& s) {
+        auto lock=s.AcquireBlockIngressActivationLock();
+        switch(s.CheckTipForestBeforeReorgUnderLock()) {
+            case ChainstateService::TipForestCheck::Matches: return "matches";
+            case ChainstateService::TipForestCheck::Mismatch: return "mismatch";
+            case ChainstateService::TipForestCheck::Unavailable: return "unavailable";
+        }
+        return "?";
+    }
+    static void MarkBodyUnreadable(ChainstateService& s,const uint256& hash) {s.unreadable_blocks_.mark(hash);}
+    static bool BodyMarkedUnreadable(ChainstateService& s,const uint256& hash) {return s.unreadable_blocks_.contains(hash);}
     static bool BoundaryTipIs(const ChainstateService& s,const CBlockIndex* tip) {return s.active_tip_==tip;}
     static bool AuditBoundary(ChainstateService& s) {return s.VerifyConsensusJournalAtActiveTip();}
     static auto& CatalogWriterMutex(ChainstateService& s){return s.activation_mutex_;}
@@ -726,7 +841,7 @@ TEST(AssumeUtxoReplay, TimeLocksUseOwnedAncestryWithoutGlobalIndex) {
 
 
 TEST(SelectedWalletHistory, ValidatesBeforeEffectsAndUsesOwnedBodies) {
-    const auto dir=std::filesystem::temp_directory_path()/("selected_wallet_history_"+std::to_string(getpid()));
+    const auto dir=std::filesystem::temp_directory_path()/("selected_wallet_history_"+std::to_string(TestProcessId()));
     std::filesystem::create_directories(dir);
     WalletManager wallet(dir/"wallet"); wallet.create("selected"); wallet.open("selected");
     auto blocks=BuildDeterministicChain(3); ASSERT_EQ(blocks.size(),3u);
@@ -808,9 +923,11 @@ TEST(SelectedWalletHistory, ValidatesBeforeEffectsAndUsesOwnedBodies) {
 
 #ifdef DINERO_TEST_ORCHARD_ORIGIN
 TEST(RuntimeOriginProjection, BindsCapturedWalletAndScriptDomain) {
-    const auto dir=std::filesystem::temp_directory_path()/("origin_wallet_domain_"+std::to_string(getpid()));
+    const auto dir=std::filesystem::temp_directory_path()/("origin_wallet_domain_"+std::to_string(TestProcessId()));
     WalletManager wallet(dir);wallet.create("origin");wallet.open("origin");
     const auto session=wallet.AcquireDatabaseLease()->Session();
+    EXPECT_THROW(RuntimeOriginProjectionTestAccess::CaptureBudget(wallet,session,128*1024*1024+1),
+        std::runtime_error);
     {const auto lease=wallet.AcquireDatabaseLease();
      EXPECT_THROW(RuntimeOriginProjectionTestAccess::Capture(wallet,session),std::runtime_error);}
     auto p=RuntimeOriginProjectionTestAccess::Capture(wallet,session);
@@ -821,6 +938,129 @@ TEST(RuntimeOriginProjection, BindsCapturedWalletAndScriptDomain) {
     EXPECT_NO_THROW(RuntimeOriginProjectionTestAccess::Check(wallet,*p));
     wallet.open("origin");
     EXPECT_THROW(RuntimeOriginProjectionTestAccess::Check(wallet,*p),std::runtime_error);
+}
+
+// Wallet creation asks for the verified history again for a bounded time when
+// a block is delivered during the read (runtime_replay_retry.h).
+TEST(RuntimeReplayRetry, AsksAgainOnlyWhileItCanWinAndOnlyForABoundedTime) {
+    using Result=StatusOr<int>;
+    using Ms=std::chrono::milliseconds;
+    struct Run { std::vector<Status> answers; bool built=true; Ms per_read{0}; };
+    const auto run=[](Run plan,int* reads,Ms* waited){
+        Ms clock{0};*reads=0;*waited=Ms{0};
+        return dinero::ReadRuntimeReplayWithRetry(
+            [&]()->Result{
+                const size_t i=std::min<size_t>(size_t((*reads)++),plan.answers.size()-1);
+                clock+=plan.per_read;
+                return plan.answers[i]==Status::Ok?Result(7):Result(plan.answers[i]);},
+            [&]{return plan.built;},
+            [&]{return std::chrono::steady_clock::time_point(clock);},
+            [&](Ms pause){clock+=pause;*waited+=pause;});
+    };
+    int reads=0;Ms waited{0};
+    // The first attempt wins: nothing else happens.
+    EXPECT_TRUE(run({{Status::Ok}},&reads,&waited).ok());
+    EXPECT_EQ(reads,1);EXPECT_EQ(waited,Ms{0});
+    // A block landed during the read, three times; the fourth attempt wins (the case seen live, once a minute for nine minutes).
+    auto won=run({{Status::Invalid,Status::Invalid,Status::Invalid,Status::Ok}},&reads,&waited);
+    ASSERT_TRUE(won.ok());EXPECT_EQ(*won,7);
+    EXPECT_EQ(reads,4);EXPECT_EQ(waited,Ms{750});
+    // Nothing verified and built yet: asking again cannot win, so the caller is told at once.
+    EXPECT_EQ(run({{Status::Invalid},false},&reads,&waited).status(),Status::Invalid);
+    EXPECT_EQ(reads,1);EXPECT_EQ(waited,Ms{0});
+    // A hard failure is the answer, not something to ask again.
+    EXPECT_EQ(run({{Status::Corruption}},&reads,&waited).status(),Status::Corruption);
+    EXPECT_EQ(reads,1);
+    EXPECT_EQ(run({{Status::Invalid,Status::Internal,Status::Ok}},&reads,&waited).status(),Status::Internal);
+    EXPECT_EQ(reads,2);
+    // Never winning: about ten seconds of asking, then the refusal.
+    EXPECT_EQ(run({{Status::Invalid}},&reads,&waited).status(),Status::Invalid);
+    EXPECT_EQ(waited,Ms{10000});EXPECT_EQ(reads,41);
+    // The first attempt may be the long build and is not counted against the time.
+    EXPECT_TRUE(run({{Status::Invalid,Status::Ok},true,Ms{60000}},&reads,&waited).ok());
+    EXPECT_EQ(reads,2);
+    // But if every further attempt is itself that long (the kept history was lost), one more is all that is tried.
+    EXPECT_EQ(run({{Status::Invalid},true,Ms{60000}},&reads,&waited).status(),Status::Invalid);
+    EXPECT_EQ(reads,2);
+}
+
+// The retained phone replay is kept when a block arrives while a reader holds
+// it (retained_replay_policy.h). It used to be dropped and rebuilt: seven
+// minutes on a phone, on every block, so a wallet never finished recovery.
+TEST(RetainedReplayPolicy, AHeldReplayIsKeptNotRebuilt) {
+    using A=RetainedReplayAction;
+    // Still at the head: handed out as it is, however long it has been held.
+    EXPECT_EQ(WhenRetainedReplayIsHeld(true,0),A::ReturnCurrent);
+    EXPECT_EQ(WhenRetainedReplayIsHeld(true,kRetainedReplayHeldRefusals+5),A::ReturnCurrent);
+    // Held and a block has arrived: kept, and the caller retries.
+    EXPECT_EQ(WhenRetainedReplayIsHeld(false,0),A::KeepAndRetry);
+    EXPECT_EQ(WhenRetainedReplayIsHeld(false,kRetainedReplayHeldRefusals-1),A::KeepAndRetry);
+    // A holder that never lets go does not block the wallet for ever.
+    EXPECT_EQ(WhenRetainedReplayIsHeld(false,kRetainedReplayHeldRefusals),A::DropAndRebuild);
+    EXPECT_EQ(WhenRetainedReplayIsHeld(false,3,3),A::DropAndRebuild);
+    // The same refusal, repeating, is said again with its count.
+    EXPECT_FALSE(RepeatedRefusalIsLogged(1));EXPECT_FALSE(RepeatedRefusalIsLogged(9));
+    EXPECT_TRUE(RepeatedRefusalIsLogged(10));EXPECT_TRUE(RepeatedRefusalIsLogged(100));
+    EXPECT_FALSE(RepeatedRefusalIsLogged(999));EXPECT_TRUE(RepeatedRefusalIsLogged(1000));
+    EXPECT_FALSE(RepeatedRefusalIsLogged(1500));EXPECT_TRUE(RepeatedRefusalIsLogged(987000));
+}
+
+TEST(SnapshotWalletBirth, FirstRunRefusesABirthBelowTheSnapshotBase) {
+    // A first run from a snapshot must not seal a placeholder birth: 0 before
+    // the snapshot loads, or a height not yet advanced to the base after it.
+    // Such a wallet sits below the base, where neither the Orchard receiver
+    // check nor the snapshot-base origin applies, and never recovers.
+    using State=ChainstateService::SnapshotBootstrapState;
+    constexpr uint32_t base=161527;
+    for(const uint32_t birth:{0u,1u,base-1,base,base+1,200000u}) {
+        EXPECT_TRUE(ChainstateService::WalletBirthPrecedesSnapshot(State::Pending,base,birth)) << birth;
+        EXPECT_TRUE(ChainstateService::WalletBirthPrecedesSnapshot(State::Loading,base,birth)) << birth;
+        // Pending refuses without needing to read the base height.
+        EXPECT_TRUE(ChainstateService::WalletBirthPrecedesSnapshot(State::Pending,0,birth)) << birth;
+    }
+    EXPECT_TRUE(ChainstateService::WalletBirthPrecedesSnapshot(State::Loaded,base,0));
+    EXPECT_TRUE(ChainstateService::WalletBirthPrecedesSnapshot(State::Loaded,base,base-1));
+    EXPECT_FALSE(ChainstateService::WalletBirthPrecedesSnapshot(State::Loaded,base,base));
+    EXPECT_FALSE(ChainstateService::WalletBirthPrecedesSnapshot(State::Loaded,base,base+1));
+    // No snapshot bootstrap (full sync, regtest, existing datadir) or a
+    // snapshot that fell back to full sync: a low birth is a real birth.
+    for(const uint32_t birth:{0u,1u,base-1,base}) {
+        EXPECT_FALSE(ChainstateService::WalletBirthPrecedesSnapshot(State::Inactive,base,birth)) << birth;
+        EXPECT_FALSE(ChainstateService::WalletBirthPrecedesSnapshot(State::Fallback,base,birth)) << birth;
+        EXPECT_FALSE(ChainstateService::WalletBirthPrecedesSnapshot(State::Inactive,0,birth)) << birth;
+    }
+}
+
+TEST(RuntimeOriginProjection, SnapshotBaseOriginAcceptsOnlyTheBaseSuccessor) {
+    // A full-v6 snapshot outbox starts at base+1. Only that exact Connect,
+    // child of the authenticated base and above activation, may root an
+    // empty-prefix origin; the activation rule stays exact.
+    constexpr uint32_t activation=150000,base=155650;
+    const uint256 base_block=uint256::FromHexUnsafe(std::string(63,'0')+"7");
+    const auto event=[&](uint64_t sequence,uint64_t height,const uint256& parent,RuntimeBlockDirection direction){
+        RuntimeOutboxEvent e;e.cursor.sequence=sequence;e.direction=direction;
+        e.context.height=height;e.context.activation_height=activation;e.context.parent_hash=parent;return e;
+    };
+    const auto set=[&](const RuntimeOutboxEvent& e,uint32_t h,const uint256& b){
+        auto p=RuntimeOriginProjectionTestAccess::Create({0,20,1});p->SetFirstSnapshotBaseEvent(e,h,b);
+    };
+    const auto ok=event(1,base+1,base_block,RuntimeBlockDirection::Connect);
+    EXPECT_NO_THROW(set(ok,base,base_block));
+    EXPECT_THROW(set(event(1,base+2,base_block,RuntimeBlockDirection::Connect),base,base_block),std::runtime_error);
+    EXPECT_THROW(set(event(1,base,base_block,RuntimeBlockDirection::Connect),base,base_block),std::runtime_error);
+    EXPECT_THROW(set(event(1,base+1,uint256{},RuntimeBlockDirection::Connect),base,base_block),std::runtime_error);
+    EXPECT_THROW(set(event(2,base+1,base_block,RuntimeBlockDirection::Connect),base,base_block),std::runtime_error);
+    EXPECT_THROW(set(event(1,base+1,base_block,RuntimeBlockDirection::Disconnect),base,base_block),std::runtime_error);
+    EXPECT_THROW(set(ok,base,uint256{}),std::runtime_error);
+    // A "base" at or below activation is the activation rule's case, not this one.
+    EXPECT_THROW(set(event(1,activation,base_block,RuntimeBlockDirection::Connect),activation-1,base_block),
+        std::runtime_error);
+    {auto p=RuntimeOriginProjectionTestAccess::Create({0,20,1});p->SetFirstSnapshotBaseEvent(ok,base,base_block);
+     EXPECT_THROW(p->SetFirstSnapshotBaseEvent(ok,base,base_block),std::runtime_error);
+     EXPECT_THROW(p->SetFirstEvent(event(1,activation,base_block,RuntimeBlockDirection::Connect)),std::runtime_error);}
+    // The activation rule still refuses the snapshot successor.
+    {auto p=RuntimeOriginProjectionTestAccess::Create({0,20,1});
+     EXPECT_THROW(p->SetFirstEvent(ok),std::runtime_error);}
 }
 
 TEST(RuntimeOriginProjection, KeepsSpentCoinsAndExactTransactionHistory) {
@@ -856,11 +1096,40 @@ TEST(RuntimeOriginProjection, KeepsSpentCoinsAndExactTransactionHistory) {
     auto other=RuntimeOriginProjectionTestAccess::Create(owned);
     EXPECT_THROW(RuntimeOriginProjectionTestAccess::Append(*other,unsupported,1),std::runtime_error);
 }
+TEST(RuntimeOriginProjection, ArchivalBudgetRequiresExplicitBoundedSelection) {
+    auto source=BuildDeterministicChain(1);ASSERT_EQ(source.size(),1u);
+    const auto owned=source[0].vtx[0].vout[0].scriptPubKey;
+    constexpr size_t compact_limit=64*1024*1024;
+    auto compact=RuntimeOriginProjectionTestAccess::Create(owned);
+    // Phone recovery defaults to 128 MiB; this case exercises an explicit
+    // narrower archival budget passed by a caller.
+    RuntimeOriginProjectionTestAccess::SetMaterialBudget(*compact,compact_limit);
+    RuntimeOriginProjectionTestAccess::SetRetainedCharge(*compact,compact_limit-1);
+    EXPECT_THROW(RuntimeOriginProjectionTestAccess::Append(*compact,source[0],1),
+        RuntimeWalletCoverageMaterialLimit);
+    auto archival=RuntimeOriginProjectionTestAccess::Create(owned);
+    RuntimeOriginProjectionTestAccess::SetRetainedCharge(*archival,compact_limit-1);
+    RuntimeOriginProjectionTestAccess::SetMaterialBudget(*archival,128*1024*1024);
+    EXPECT_NO_THROW(RuntimeOriginProjectionTestAccess::Append(*archival,source[0],1));
+    EXPECT_EQ(archival->Transactions().size(),1u);
+}
+
+TEST(RuntimeOriginProjection, PhoneRecoveryMaterialBoundIs128MiB) {
+    auto source=BuildDeterministicChain(1);ASSERT_EQ(source.size(),1u);
+    const auto owned=source[0].vtx[0].vout[0].scriptPubKey;
+    auto within=RuntimeOriginProjectionTestAccess::Create(owned);
+    RuntimeOriginProjectionTestAccess::SetRetainedCharge(*within,64*1024*1024);
+    EXPECT_NO_THROW(RuntimeOriginProjectionTestAccess::Append(*within,source[0],1));
+    EXPECT_EQ(within->Transactions().size(),1u);
+    auto over=RuntimeOriginProjectionTestAccess::Create(owned);
+    RuntimeOriginProjectionTestAccess::SetRetainedCharge(*over,128*1024*1024-1);
+    EXPECT_THROW(RuntimeOriginProjectionTestAccess::Append(*over,source[0],1),std::runtime_error);
+}
 
 #else
 TEST(RuntimeOriginProjection, UnavailableWithoutBackend) {
     ChainstateService service;
-    WalletManager wallet(std::filesystem::temp_directory_path()/("origin_backend_off_"+std::to_string(getpid())));
+    WalletManager wallet(std::filesystem::temp_directory_path()/("origin_backend_off_"+std::to_string(TestProcessId())));
     // No wallet or chain is opened: the absent implementation must refuse
     // without acquiring either source or silently constructing a projection.
     const auto origin=service.getRuntimeWalletOrigin(wallet,0);
@@ -881,6 +1150,7 @@ TEST(RuntimeOriginProjection, UnavailableWithoutBackend) {
 #include "orchard_parent_drain_checks.h"
 #include "orchard_raw_ingress_checks.h"
 #include "orchard_mining_rpc_checks.h"
+#include "orchard_embedded_mining_checks.h"
 #include "orchard_canonical_pool_checks.h"
 #include "orchard_parent_ingress_checks.h"
 #include "orchard_parent_activation_checks.h"
@@ -905,7 +1175,14 @@ int main(int argc, char** argv) {
     // without coinbase DNRS commitments and its subject is replay digest
     // equivalence, not commitment enforcement (which the state-commitment
     // suites and the forged-snapshot e2e exercise on the active default).
-    dinero::MutableParams().state_commitment_activation_height = UINT32_MAX;
+    if (std::getenv("DINERO_SDK_V5_ACTIVATION_FIXTURE")) {
+        // Test-only old-profile producer: the real SDK consumer below selects
+        // the H1 rule while importing this pre-Orchard v5 parent.
+        dinero::MutableParams().state_commitment_activation_height = 1;
+        dinero::MutableParams().coinbase_structure_activation_height = UINT32_MAX;
+    } else {
+        dinero::MutableParams().state_commitment_activation_height = UINT32_MAX;
+    }
     ::testing::InitGoogleTest(&argc, argv);
 #ifdef DINERO_TEST_REAL_CORE_HANDOFF
     if(argc==2&&std::string(argv[1])=="--export-sdk-activation-fixture") {
@@ -947,6 +1224,7 @@ int main(int argc, char** argv) {
 
 #include "orchard_reorg_readmission_checks.h"
 #include "orchard_typed_fork_checks.h"
+#include "orchard_fork_baseline_checks.h"
 #include "orchard_proof_handoff_checks.h"
 #include "orchard_extension_checks.h"
 #include "orchard_detached_mining_checks.h"
@@ -955,12 +1233,18 @@ int main(int argc, char** argv) {
 #include "orchard_branch_ancestry_checks.h"
 
 #include "wallet_service_owner_checks.h"
+#include "wallet_catchup_checks.h"
 
 #include "chainstate_wallet_index_owner_checks.h"
 #include "wallet_restore_preflight_checks.h"
 #include "snapshot_wallet_source_checks.h"
+#include "stateful_snapshot_cache_checks.h"
 
 #include "wallet_canonical_recovery_checks.h"
+#ifdef DINERO_TEST_ORCHARD_ORIGIN
+#include "wallet_v3_recovery_route_checks.h"
+#endif
+#include "wallet_v3_maintenance_checks.h"
 #include "orchard_rpc_binding_fixture.h"
 #include "orchard_account_issuance_checks.h"
 #include "runtime_delivery_worker_checks.h"
@@ -1021,6 +1305,10 @@ int main(int argc, char** argv) {
 #include "runtime_legacy_consumer_absence_checks.h"
 
 #include "orchard_account_creation_checks.h"
+#ifdef DINERO_TEST_ORCHARD_ORIGIN
+// Uses CanonicalRecoveryFixture and the v3 route helpers (Orchard-origin only).
+#include "wallet_v3_native_orchard_checks.h"
+#endif
 #include "orchard_detached_read_checks.h"
 
 #include "orchard_catalog_issuance_checks.h"
@@ -1040,6 +1328,13 @@ int main(int argc, char** argv) {
 #include "orchard_proof_finalization_checks.h"
 
 #include "orchard_spend_rpc_checks.h"
+#ifdef DINERO_TEST_ORCHARD_ORIGIN
+// Uses ServiceProofTerminal and the v3 route helpers (Orchard-origin only).
+#include "wallet_v3_native_orchard_spend_checks.h"
+#include "wallet_v3_native_restore_checks.h"
+#include "wallet_v3_native_p2mr_pool_checks.h"
+#include "wallet_v3_native_swap_checks.h"
+#endif
 
 #include "orchard_finish_rpc_checks.h"
 
@@ -1059,6 +1354,7 @@ int main(int argc, char** argv) {
 #include "orchard_detached_catalog_checks.h"
 
 #include "orchard_detached_coverage_checks.h"
+#include "recovery_tail_effects_checks.h"
 #include "orchard_detached_recovery_checks.h"
 #include "orchard_detached_issuance_checks.h"
 #include "orchard_issuance_retry_checks.h"
@@ -1077,7 +1373,12 @@ int main(int argc, char** argv) {
 #include "replay_forest_partitions_checks.h"
 
 #include "orchard_canonical_catalog_checks.h"
+#if defined(DINERO_TEST_ORCHARD_ORIGIN) || !defined(_WIN32)
 #include "orchard_snapshot_runtime_checks.h"
+#endif
+#ifdef _WIN32
+#include "orchard_history_cache_windows_checks.h"
+#endif
 #include "orchard_compact_service_checks.h"
 #include "orchard_compact_handoff_checks.h"
 #include "orchard_compact_undo_handoff_checks.h"

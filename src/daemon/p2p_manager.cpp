@@ -1216,6 +1216,7 @@ void P2PManager::handle_relay_connect(const std::string& peer_address,
 // the path.
 void P2PManager::handle_relay_data(const std::string& peer_address,
                                    const P2PMessage& message) {
+    if (connect_only_) return;
     if (message.payload.size() < 9) {
         return;  // need at least circuit_id_8 + direction_1
     }
@@ -1480,6 +1481,7 @@ void P2PManager::RecomputeRelayBehindThrottle() {
 
 bool P2PManager::unwrap_relay_data_endpoint(const std::string& relay_peer_address,
                                             const P2PMessage& message) {
+    if (connect_only_) return false;
     if (message.payload.size() < 9) {
         return false;
     }
@@ -1526,6 +1528,9 @@ bool P2PManager::unwrap_relay_data_endpoint(const std::string& relay_peer_addres
     }
 
     if (!is_local_endpoint) {
+        // A relay is another inbound transport. Outbound-only nodes may
+        // originate circuits, but must not accept a new target-side peer.
+        if (!listen_enabled_) return true;
         std::shared_ptr<PeerInfo> relay_peer;
         {
             std::lock_guard<std::mutex> lock(peers_mutex_);
@@ -1596,9 +1601,16 @@ bool P2PManager::unwrap_relay_data_endpoint(const std::string& relay_peer_addres
             }
         }
 
+        bool admitted = false;
         {
             std::lock_guard<std::mutex> lock(peers_mutex_);
-            connected_peers_.emplace(virtual_peer_key, std::move(virtual_peer));
+            if (inbound_total_slot_available_locked()) {
+                admitted = connected_peers_.emplace(virtual_peer_key, virtual_peer).second;
+            }
+        }
+        if (!admitted) {
+            if (virtual_peer->relay_quic_session) virtual_peer->relay_quic_session->Close();
+            return true;
         }
         is_local_endpoint = true;
         std::cout << "[P2P] relay-data: created inbound virtual peer "
@@ -1625,7 +1637,10 @@ bool P2PManager::unwrap_relay_data_endpoint(const std::string& relay_peer_addres
                 }
             }
             if (handler_peer) {
-                start_peer_handler_thread(std::move(handler_peer));
+                if (!start_peer_handler_thread(std::move(handler_peer))) {
+                    cleanup_peer(virtual_peer_key);
+                    return true;
+                }
             }
         }
     }
@@ -1939,6 +1954,7 @@ bool P2PManager::relay_serving() const {
 }
 
 void P2PManager::set_relay_service_enabled(bool enabled) {
+    if (connect_only_ || !listen_enabled_) enabled = false;
     const bool was = relay_service_enabled_.exchange(enabled, std::memory_order_acq_rel);
     if (was && !enabled) {
         // Our registrants must not keep counting on a relay that left.
@@ -1967,6 +1983,7 @@ uint64_t P2PManager::SendRelayConnect(
     const std::array<uint8_t, 20>& target_node_id,
     std::function<void(bool ok, uint64_t circuit_id,
                        const std::string& msg)> callback) {
+    if (connect_only_) return 0;
     // Origin-side mainnet gate removed: the orchestrator's install path now
     // wires a QUIC client session on the resulting circuit, so the data
     // plane is encrypted end-to-end. RELAY_CONNECT itself rides the existing
@@ -2112,14 +2129,11 @@ std::string P2PManager::install_outbound_virtual_relay_peer(
     const std::array<uint8_t, 20>& target_node_id,
     const std::string& relay_peer_address,
     uint64_t circuit_id) {
-    std::ostringstream key_oss;
-    key_oss << "relay:";
-    key_oss << std::hex << std::setfill('0');
-    for (auto b : target_node_id) {
-        key_oss << std::setw(2) << static_cast<unsigned int>(b);
-    }
-    key_oss << ":" << std::hex << circuit_id;
-    const std::string virtual_peer_key = key_oss.str();
+    if (connect_only_) return {};
+    // Reply demultiplexing reconstructs this name from the acknowledged
+    // numeric circuit ID. Use its canonical, fixed-width representation so
+    // circuits with leading zero hex digits remain addressable.
+    const std::string virtual_peer_key = RelayVirtualPeerAddress(target_node_id, circuit_id);
 
     auto peer = std::make_shared<PeerInfo>();
     peer->address = virtual_peer_key;
@@ -2177,9 +2191,17 @@ std::string P2PManager::install_outbound_virtual_relay_peer(
         }
     }
 
+    bool admitted = false;
     {
         std::lock_guard<std::mutex> lock(peers_mutex_);
-        connected_peers_[virtual_peer_key] = peer;
+        if (reserved_peer_slots_locked() < max_total_connections_) {
+            connected_peers_[virtual_peer_key] = peer;
+            admitted = true;
+        }
+    }
+    if (!admitted) {
+        if (peer->relay_quic_session) peer->relay_quic_session->Close();
+        return {};
     }
     return virtual_peer_key;
 }
@@ -2415,7 +2437,10 @@ P2PManager::ManualRelayDialResult P2PManager::TryDialRelayHint(
                       << std::hex << circuit_id << std::dec
                       << " to " << target_hex << " via "
                       << relay_peer_address << std::endl;
-            start_peer_handler_thread(std::move(virtual_peer));
+            if (!start_peer_handler_thread(std::move(virtual_peer))) {
+                cleanup_peer(virtual_peer_key);
+                return;
+            }
             {
                 std::lock_guard<std::mutex> hints_lock(relay_hints_mutex_);
                 auto hit = relay_hints_by_target_.find(target_hex);
@@ -2608,7 +2633,7 @@ void P2PManager::SignedRelayHintsTick(bool force) {
 
     // As a NAT'd target: one freshly signed hint per confirmed relay.
     std::vector<std::vector<uint8_t>> ours;
-    if (node_identity_) {
+    if (node_identity_ && listen_enabled_ && !connect_only_) {
         std::vector<std::pair<std::string, uint16_t>> relays;
         {
             std::lock_guard<std::mutex> lock(peers_mutex_);
@@ -2716,6 +2741,7 @@ void P2PManager::test_set_peer_services(const std::string& peer_key, uint64_t se
 #endif
 
 void P2PManager::OrchestrateRelayDials() {
+    if (connect_only_) return;
     if (!node_identity_) return;  // can't drive dineroid for the inner handshake
 
     // Snapshot the side-table + already-connected key set so the rest
@@ -2906,7 +2932,10 @@ void P2PManager::OrchestrateRelayDials() {
                           << std::hex << circuit_id << std::dec
                           << " to " << target_hex << " via "
                           << relay_peer_address << std::endl;
-                start_peer_handler_thread(std::move(virtual_peer));
+                if (!start_peer_handler_thread(std::move(virtual_peer))) {
+                    cleanup_peer(virtual_peer_key);
+                    return;
+                }
                 {
                     std::lock_guard<std::mutex> hints_lock(relay_hints_mutex_);
                     auto hit = relay_hints_by_target_.find(target_hex);
@@ -3426,6 +3455,7 @@ void P2PManager::handle_relay_hints(const std::string& peer_address,
 // Lookup is O(N) over configured_relay_endpoints_ (capped at ~3 entries
 // in practice). Per-handshake cost is negligible.
 void P2PManager::SendRelayRegisterIfConfigured(PeerInfo* peer) {
+    if (connect_only_ || !listen_enabled_) return;
     if (!peer || !node_identity_) return;
     if (!peer->identity_proven) return;       // need dineroid to have run
 
@@ -3478,6 +3508,7 @@ void P2PManager::SendRelayRegisterIfConfigured(PeerInfo* peer) {
 // fine — slice 2 doesn't reject duplicates, and the connection is
 // still the same (replay-binding is per-connection).
 void P2PManager::RefreshRelayRegistrations() {
+    if (connect_only_ || !listen_enabled_) return;
     if (!node_identity_) return;
     {
         std::lock_guard<std::mutex> lock(relay_endpoints_mutex_);
@@ -3566,12 +3597,24 @@ P2PMessage P2PMessage::create_dineroid(const dinero::daemon::NodeIdentity& ident
 P2PMessage P2PMessage::create_ping(uint64_t nonce) {
     P2PMessage msg;
     msg.command = "ping";
-    
+
     // 8-byte nonce
     for (int i = 0; i < 8; i++) {
         msg.payload.push_back((nonce >> (i * 8)) & 0xFF);
     }
-    
+
+    return msg;
+}
+
+P2PMessage P2PMessage::create_ping(uint64_t nonce, uint32_t validated_height) {
+    P2PMessage msg = create_ping(nonce);
+
+    // Extended field: sender's validated chain height (4 bytes LE). Legacy
+    // peers parse only the leading 8-byte nonce and ignore the extra bytes.
+    for (int i = 0; i < 4; i++) {
+        msg.payload.push_back((validated_height >> (i * 8)) & 0xFF);
+    }
+
     return msg;
 }
 
@@ -4727,6 +4770,7 @@ constexpr std::pair<const char*, uint16_t> kMainnetRelayPeers[] = {
 }  // namespace
 
 void P2PManager::MaybeAutoRegisterWithRelays() {
+    if (connect_only_ || !listen_enabled_) return;
     // An operator pinned relays via relayregister= — never override them.
     if (relay_endpoints_from_config_.load(std::memory_order_acquire)) return;
 
@@ -5168,6 +5212,7 @@ bool P2PManager::probe_onion_proxy(std::string* message) {
 
 void P2PManager::add_advertised_address(const std::string& address, uint16_t port, bool learned,
                                         dinero::p2p::CandidateSource source) {
+    if (!listen_enabled_) return;
     if (IsLocalOrWildcardAddress(address) || port == 0) {
         std::cout << "[P2P] Skipping unroutable advertised address: "
                   << address << ":" << port << std::endl;
@@ -5321,13 +5366,18 @@ bool P2PManager::start() {
     shutdown_requested_ = false;
     network_active_.store(true, std::memory_order_release);
 
-    if (quic_enabled_ && relay_tls_ready_ && !start_quic_endpoint(listen_port_)) {
+    // Outbound direct QUIC still needs a local UDP socket when listen=0.
+    // Use an ephemeral port and refuse inbound sessions in AcceptFn below.
+    if (quic_enabled_ && relay_tls_ready_ &&
+        !start_quic_endpoint(listen_enabled_ ? listen_port_ : 0)) {
         std::cout << "[P2P] quic: direct QUIC peers unavailable (UDP " << listen_port_
                   << " not bound or QUIC not compiled in)" << std::endl;
     }
     
     // Start listen thread
-    listen_thread_ = std::make_unique<std::thread>(&P2PManager::listen_loop, this);
+    if (listen_enabled_) {
+        listen_thread_ = std::make_unique<std::thread>(&P2PManager::listen_loop, this);
+    }
 
     // Start connection manager thread
     connection_manager_thread_ = std::make_unique<std::thread>(&P2PManager::connection_manager_loop, this);
@@ -5341,7 +5391,9 @@ bool P2PManager::start() {
 
     running_ = true;
 
-    std::cout << "P2P manager started on port " << listen_port_ << " (async outbox + keepalive enabled)" << std::endl;
+    std::cout << "P2P manager started "
+              << (listen_enabled_ ? "on port " + std::to_string(listen_port_) : "outbound-only")
+              << " (async outbox + keepalive enabled)" << std::endl;
     return true;
 }
 
@@ -5370,6 +5422,7 @@ void P2PManager::begin_shutdown() {
 
 // THREAD-SAFE: Multiple concurrent calls to stop() are safe (idempotent)
 void P2PManager::stop() {
+    std::cout << "[P2P] shutdown phase=relay_quota" << std::endl;
     save_relay_quota(/*force=*/true);  // also when start() never ran
     // Atomically check and transition to shutdown state
     bool expected = true;
@@ -5381,6 +5434,7 @@ void P2PManager::stop() {
     // Signal cancellation before the final save. Disk or resolver latency in
     // persistence must never allow an already-queued outbound dial to start.
     begin_shutdown();
+    std::cout << "[P2P] shutdown phase=peers_save" << std::endl;
 #ifdef DINERO_TEST_BUILD
     if (test_before_final_peers_save_) test_before_final_peers_save_();
 #endif
@@ -5393,6 +5447,7 @@ void P2PManager::stop() {
     if (!peers_file_path_.empty()) {
         save_peers_with_seeds(peers_file_path_);
     }
+    std::cout << "[P2P] shutdown phase=peer_sockets" << std::endl;
 
     // Interrupt all peer sockets BEFORE joining threads.
     // Peer threads block on select(1s) — closing sockets makes select() return
@@ -5411,10 +5466,12 @@ void P2PManager::stop() {
         }
     }
     if (quic_endpoint_) {
+        std::cout << "[P2P] shutdown phase=quic_endpoint" << std::endl;
         quic_endpoint_->Stop();  // outside peers_mutex_ (see lock-order note)
     }
 
     // Wait for management threads to finish
+    std::cout << "[P2P] shutdown phase=management_threads" << std::endl;
     if (listen_thread_ && listen_thread_->joinable()) {
         listen_thread_->join();
     }
@@ -5434,6 +5491,7 @@ void P2PManager::stop() {
     if (punch_thread_ && punch_thread_->joinable()) {
         punch_thread_->join();
     }
+    std::cout << "[P2P] shutdown phase=peer_threads" << std::endl;
 
     // TS1 CRITICAL SECTION: Join all peer threads BEFORE erasing peers
     // =================================================================
@@ -5450,6 +5508,7 @@ void P2PManager::stop() {
             entry.thread->join();
         }
     }
+    std::cout << "[P2P] shutdown phase=peer_cleanup" << std::endl;
 
     // Step 2: Now that all threads are joined, transition peers to JOINED state
     {
@@ -5749,6 +5808,27 @@ bool P2PManager::connect_to_peer(const std::string& address, uint16_t port) {
     return connect_to_peer_impl(address, port, false);
 }
 
+void P2PManager::set_connect_only_targets(
+    bool enabled, std::vector<std::pair<std::string, uint16_t>> targets) {
+    connect_only_targets_.clear();
+    for (const auto& [host, port] : targets) {
+        std::string endpoint = dinero::network::FormatEndpoint(host, port);
+        std::transform(endpoint.begin(), endpoint.end(), endpoint.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        connect_only_targets_.insert(std::move(endpoint));
+    }
+    connect_only_ = enabled;
+    if (enabled) set_relay_service_enabled(false);
+}
+
+bool P2PManager::connect_only_allows(const std::string& address, uint16_t port) const {
+    if (!connect_only_) return true;
+    std::string endpoint = dinero::network::FormatEndpoint(address, port);
+    std::transform(endpoint.begin(), endpoint.end(), endpoint.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return connect_only_targets_.count(endpoint) != 0;
+}
+
 std::optional<std::string> P2PManager::resolve_ipv4_for_dial(
     const std::string& host, std::chrono::milliseconds timeout) const {
     struct in_addr ipv4 {};
@@ -5780,6 +5860,7 @@ unsigned P2PManager::test_resolver_in_flight() {
 bool P2PManager::connect_to_peer_impl(const std::string& address, uint16_t port,
                                       bool is_feeler,
                                       const std::optional<std::string>& pre_resolved_ip) {
+    if (!connect_only_allows(address, port)) return false;
     if (shutdown_requested_.load(std::memory_order_acquire) ||
         !network_active_.load(std::memory_order_acquire)) {
         return false;
@@ -5856,7 +5937,9 @@ bool P2PManager::connect_to_peer_impl(const std::string& address, uint16_t port,
     }
 
     // Check if already connected or connection in progress
-    std::string peer_key = dinero::network::FormatEndpoint(address, port);
+    // The handler keys the peer by its resolved address. Reserve that same
+    // key so a DNS seed cannot leave a stale connecting slot after handshake.
+    std::string peer_key = dinero::network::FormatEndpoint(resolved_ip, port);
     {
         std::lock_guard<std::mutex> lock(peers_mutex_);
         auto it = connected_peers_.find(peer_key);
@@ -5877,6 +5960,10 @@ bool P2PManager::connect_to_peer_impl(const std::string& address, uint16_t port,
                 release_feeler();
                 return true;
             }
+        }
+        if (reserved_peer_slots_locked() >= max_total_connections_) {
+            release_feeler();
+            return false;
         }
         connecting_peers_.insert(peer_key);
     }
@@ -6000,6 +6087,7 @@ void P2PManager::listen_loop() {
 }
 
 void P2PManager::connection_manager_loop() {
+    size_t connect_only_seed_offset = 0;
     while (!shutdown_requested_) {
         if (!network_active_.load(std::memory_order_acquire)) {
             std::unique_lock<std::mutex> lock(connection_manager_mutex_);
@@ -6018,7 +6106,7 @@ void P2PManager::connection_manager_loop() {
         // TS2 COMPLIANT: Collect connection targets inside lock, connect outside lock
         std::vector<dinero::p2p::NetworkAddress> addrman_candidates;
         bool durable_outbound_full = false;
-        if (address_manager_) {
+        if (address_manager_ && !connect_only_) {
             // AddrMan also contains bootstrap endpoints. Draw an extra margin
             // so those duplicates cannot crowd learned community candidates
             // out of the randomized sample.
@@ -6042,6 +6130,15 @@ void P2PManager::connection_manager_loop() {
                 }
             }
             has_durable_capacity = active_outbound < MAX_OUTBOUND_CONNECTIONS;
+        }
+        // Every configured connect= endpoint is an operator-selected target,
+        // not a bootstrap introduction. Rotate the first choice so targets
+        // beyond the available outbound slots get a turn after failed dials.
+        if (connect_only_ && !seeds.empty()) {
+            std::rotate(seeds.begin(),
+                        seeds.begin() + (connect_only_seed_offset % seeds.size()),
+                        seeds.end());
+            ++connect_only_seed_offset;
         }
 
         // Dial already-known numeric/onion peers before entering any DNS
@@ -6068,7 +6165,9 @@ void P2PManager::connection_manager_loop() {
             for (const auto& candidate : addrman_candidates) {
                 queue_candidate(candidate.ip);
             }
-            for (const auto& anchor : anchors) queue_candidate(anchor.first);
+            if (!connect_only_) {
+                for (const auto& anchor : anchors) queue_candidate(anchor.first);
+            }
             for (const auto& seed : seeds) queue_candidate(seed.first);
         }
         if (shutdown_requested_.load(std::memory_order_acquire)) break;
@@ -6189,33 +6288,39 @@ void P2PManager::connection_manager_loop() {
                     }
                 }
                 const auto autonomy = dinero::p2p::EvaluateBootstrapAutonomy(
-                    connected_community, community_candidates.size());
+                    connected_community);
 
                 for (const auto& candidate : community_candidates) {
                     consider_candidate(candidate.ip, candidate.port);
                 }
 
-                size_t bootstrap_pending = 0;
-                for (const auto& endpoint : successful_bootstrap_in_pass) {
-                    if (connected_endpoints.count(endpoint) == 0) ++bootstrap_pending;
-                }
-                size_t bootstrap_budget = autonomy.max_bootstrap_hot >
-                        connected_bootstrap + bootstrap_pending
-                    ? autonomy.max_bootstrap_hot - connected_bootstrap - bootstrap_pending
-                    : 0;
-                const auto consider_bootstrap = [&](const std::string& address, uint16_t port) {
-                    if (bootstrap_budget == 0) return;
-                    const size_t before = seeds_to_connect.size();
-                    consider_candidate(address, port);
-                    if (seeds_to_connect.size() != before) {
-                        --bootstrap_budget;
+                if (connect_only_) {
+                    for (const auto& seed : seeds) {
+                        consider_candidate(seed.first, seed.second);
                     }
-                };
-                for (const auto& anchor : anchors) {
-                    consider_bootstrap(anchor.first, anchor.second);
-                }
-                for (const auto& seed : seeds) {
-                    consider_bootstrap(seed.first, seed.second);
+                } else {
+                    size_t bootstrap_pending = 0;
+                    for (const auto& endpoint : successful_bootstrap_in_pass) {
+                        if (connected_endpoints.count(endpoint) == 0) ++bootstrap_pending;
+                    }
+                    size_t bootstrap_budget = autonomy.max_bootstrap_hot >
+                            connected_bootstrap + bootstrap_pending
+                        ? autonomy.max_bootstrap_hot - connected_bootstrap - bootstrap_pending
+                        : 0;
+                    const auto consider_bootstrap = [&](const std::string& address, uint16_t port) {
+                        if (bootstrap_budget == 0) return;
+                        const size_t before = seeds_to_connect.size();
+                        consider_candidate(address, port);
+                        if (seeds_to_connect.size() != before) {
+                            --bootstrap_budget;
+                        }
+                    };
+                    for (const auto& anchor : anchors) {
+                        consider_bootstrap(anchor.first, anchor.second);
+                    }
+                    for (const auto& seed : seeds) {
+                        consider_bootstrap(seed.first, seed.second);
+                    }
                 }
             }
 
@@ -6310,9 +6415,11 @@ void P2PManager::connection_manager_loop() {
             }
 
             // Send pings outside the lock to avoid deadlock
+            const uint32_t our_validated_height =
+                height_provider_ ? height_provider_() : 0;
             for (const auto& peer_key : peers_to_ping) {
                 uint64_t nonce = SecureRandom::GetUInt64();
-                auto ping_msg = P2PMessage::create_ping(nonce);
+                auto ping_msg = P2PMessage::create_ping(nonce, our_validated_height);
                 send_to_peer(peer_key, ping_msg);
             }
         }
@@ -6331,17 +6438,6 @@ void P2PManager::handle_incoming_connection(int client_socket, const std::string
     if (!network_active_.load(std::memory_order_acquire)) {
         close_socket(client_socket);
         return;
-    }
-
-    // Enforce inbound connection caps to prevent resource exhaustion
-    {
-        std::lock_guard<std::mutex> lock(peers_mutex_);
-        std::string why;
-        if (!inbound_slot_available_locked(client_address, &why)) {
-            std::cout << "[P2P] " << why << ", rejecting " << client_address << std::endl;
-            close_socket(client_socket);
-            return;
-        }
     }
 
     // SELF-LOOP PREVENTION: Only reject true self-connections
@@ -6391,6 +6487,23 @@ void P2PManager::handle_incoming_connection(int client_socket, const std::string
         return;
     }
 
+    // Reserve the socket before spawning its handshake thread. Otherwise two
+    // accepts in the same listen-loop pass can both pass the cap check while
+    // neither handler has inserted its peer yet.
+    const std::string peer_key = dinero::network::FormatEndpoint(client_address, source_port);
+    {
+        std::lock_guard<std::mutex> lock(peers_mutex_);
+        std::string why;
+        if (!inbound_slot_available_locked(client_address, &why) ||
+            connecting_peers_.count(peer_key) || connected_peers_.count(peer_key)) {
+            std::cout << "[P2P] " << (why.empty() ? "Duplicate inbound peer" : why)
+                      << ", rejecting " << peer_key << std::endl;
+            close_socket(client_socket);
+            return;
+        }
+        connecting_peers_.insert(peer_key);
+    }
+
     // Ring 3 Phase 4c: Create peer with shared_ptr for TS1 compliance
     auto peer = std::make_shared<PeerInfo>();
     peer->address = client_address;
@@ -6411,6 +6524,10 @@ void P2PManager::handle_incoming_connection(int client_socket, const std::string
     if (test_before_peer_handler_start_) test_before_peer_handler_start_(client_socket);
 #endif
     if (!start_peer_handler_thread(peer)) {
+        {
+            std::lock_guard<std::mutex> lock(peers_mutex_);
+            connecting_peers_.erase(peer_key);
+        }
         close_socket(client_socket);
     }
 }
@@ -6541,10 +6658,28 @@ void P2PManager::peer_handler_loop(std::shared_ptr<PeerInfo> peer) {
 
     // Add to connected peers (manager takes ownership via shared_ptr)
     std::weak_ptr<PeerInfo> peer_weak;  // TS1 Invariant O1: Worker holds weak_ptr only
+    bool capacity_refused = false;
     {
         std::lock_guard<std::mutex> lock(peers_mutex_);
-        connected_peers_[peer_key] = peer;  // shared_ptr copied (not moved)
-        peer_weak = peer;  // Create weak_ptr for thread-safe access
+        const auto existing = connected_peers_.find(peer_key);
+        const bool already_reserved = existing != connected_peers_.end() &&
+                                      existing->second == peer;
+        if (!already_reserved && active_peer_count_locked() >= max_total_connections_) {
+            connecting_peers_.erase(peer_key);
+            capacity_refused = true;
+        } else {
+            connected_peers_[peer_key] = peer;  // shared_ptr copied (not moved)
+            peer_weak = peer;  // Create weak_ptr for thread-safe access
+        }
+    }
+    if (capacity_refused) {
+        peer->lifetime_state.store(PeerLifetimeState::STOPPING, std::memory_order_release);
+        if (peer->socket_fd >= 0) close_socket(peer->socket_fd);
+        peer->socket_fd = -1;
+        if (peer->relay_quic_session) peer->relay_quic_session->Close();
+        std::cout << "[P2P] Total connection limit reached ("
+                  << max_total_connections_ << "), rejecting " << peer_key << std::endl;
+        return;
     }
 
     // Perform handshake
@@ -7337,43 +7472,14 @@ std::vector<PeerInfo> P2PManager::get_connected_peers() const {
 
     for (const auto& pair : connected_peers_) {
         if (pair.second->is_connected) {
-            // Ring 3 Phase 4c: Manual construction because lifetime_state is atomic (non-copyable/non-movable)
-            // Note: We skip copying lifetime_state - it's an internal implementation detail
+            // Snapshot = one memberwise copy of the shared state: a field
+            // added to PeerSharedState is carried automatically, so the
+            // snapshot can never silently drop one. Connection-local
+            // machinery (atomics, mutexes, inbox, QUIC session) is not part
+            // of the base and stays at defaults — lifetime_state in
+            // particular remains ALLOCATED (internal detail, not exposed).
             PeerInfo info;
-            info.address = pair.second->address;
-            info.port = pair.second->port;
-            info.user_agent = pair.second->user_agent;
-            info.protocol_version = pair.second->protocol_version;
-            info.service_flags = pair.second->service_flags;
-            info.start_height = pair.second->start_height;
-            info.best_known_height = pair.second->best_known_height;
-            info.synced_headers = pair.second->synced_headers;
-            info.best_height = pair.second->best_height;
-            info.synced_blocks = pair.second->synced_blocks;
-            info.compact_blocks_enabled = pair.second->compact_blocks_enabled;
-            info.compact_blocks_announce = pair.second->compact_blocks_announce;
-            info.compact_blocks_version = pair.second->compact_blocks_version;
-            info.bytes_recv = pair.second->bytes_recv;
-            info.bytes_sent = pair.second->bytes_sent;
-            info.connected_since = pair.second->connected_since;
-            info.last_message_at = pair.second->last_message_at;
-            info.last_seen = pair.second->last_seen;
-            info.is_feeler = pair.second->is_feeler;
-            info.last_ping_sent = pair.second->last_ping_sent;
-            info.is_outbound = pair.second->is_outbound;
-            info.is_connected = pair.second->is_connected;
-            info.socket_fd = pair.second->socket_fd;
-            info.last_seen_unix = pair.second->last_seen_unix;
-            info.avg_latency_ms = pair.second->avg_latency_ms;
-            info.via_relay = pair.second->via_relay;
-            info.quic_direct = pair.second->quic_direct;
-            info.quic_remote = pair.second->quic_remote;
-            info.punched = pair.second->punched;
-            info.punch_expected_id = pair.second->punch_expected_id;
-            info.identity_proven = pair.second->identity_proven;
-            info.their_node_id = pair.second->their_node_id;
-            info.is_our_relay = pair.second->is_our_relay;
-            // lifetime_state remains at default ALLOCATED (internal detail, not exposed in API)
+            static_cast<PeerSharedState&>(info) = *pair.second;
             seed_peer_sync_telemetry(&info, local_height);
 
             result.emplace_back(std::move(info));
@@ -7842,9 +7948,28 @@ void P2PManager::handle_ping(const std::string& peer_address, const P2PMessage& 
         for (int i = 0; i < 8; i++) {
             nonce |= (static_cast<uint64_t>(message.payload[i]) << (i * 8));
         }
-        
+
         auto pong = P2PMessage::create_pong(nonce);
         send_to_peer(peer_address, pong);
+    }
+
+    // Extended ping: bytes 8..11 carry the sender's self-reported VALIDATED
+    // chain height (LE). Legacy 8-byte pings never set it, so the peer's
+    // validated height stays "unreported" rather than guessed from the
+    // announce tip.
+    if (message.payload.size() >= 12) {
+        const uint32_t reported_validated =
+            static_cast<uint32_t>(message.payload[8]) |
+            (static_cast<uint32_t>(message.payload[9]) << 8) |
+            (static_cast<uint32_t>(message.payload[10]) << 16) |
+            (static_cast<uint32_t>(message.payload[11]) << 24);
+
+        std::lock_guard<std::mutex> lock(peers_mutex_);
+        auto it = connected_peers_.find(peer_address);
+        if (it != connected_peers_.end()) {
+            it->second->validated_height = reported_validated;
+            it->second->validated_height_reported = true;
+        }
     }
 }
 
@@ -8147,7 +8272,66 @@ std::string QuicRemoteHost(const dinero::network::UdpAddr& remote) {
 }
 }  // namespace
 
+size_t P2PManager::active_peer_count_locked() const {
+    size_t active = 0;
+    for (const auto& [_, peer] : connected_peers_) {
+        if (!peer) continue;
+        const auto state = peer->lifetime_state.load(std::memory_order_acquire);
+        if (state != PeerLifetimeState::STOPPING && state != PeerLifetimeState::JOINED) ++active;
+    }
+    return active;
+}
+
+size_t P2PManager::reserved_peer_slots_locked() const {
+    size_t slots = active_peer_count_locked();
+    for (const auto& key : connecting_peers_) {
+        const auto it = connected_peers_.find(key);
+        if (it == connected_peers_.end() || !it->second ||
+            it->second->lifetime_state.load(std::memory_order_acquire) == PeerLifetimeState::STOPPING ||
+            it->second->lifetime_state.load(std::memory_order_acquire) == PeerLifetimeState::JOINED) {
+            ++slots;
+        }
+    }
+    return slots;
+}
+
+bool P2PManager::inbound_total_slot_available_locked(std::string* why) const {
+    const size_t occupied = reserved_peer_slots_locked();
+    if (occupied >= max_total_connections_) {
+        if (why) *why = "Total connection limit reached (" +
+                        std::to_string(max_total_connections_) + ")";
+        return false;
+    }
+
+    // Keep small peer budgets (including maxconnections=1 and the mobile
+    // four-peer profile) fully usable in either direction. Beyond the eight
+    // durable-outbound target, reserve the excess capacity for outbound sync,
+    // up to that target. Established durable outbound peers fill the reserve;
+    // feelers and relayed/punched home peers do not.
+    const size_t outbound_reserve = std::min(
+        MAX_OUTBOUND_CONNECTIONS,
+        max_total_connections_ > MAX_OUTBOUND_CONNECTIONS
+            ? max_total_connections_ - MAX_OUTBOUND_CONNECTIONS : size_t{0});
+    size_t durable_outbound = 0;
+    for (const auto& [_, peer] : connected_peers_) {
+        if (!peer || !peer->is_outbound || peer->is_feeler || peer->is_home_peer()) continue;
+        const auto state = peer->lifetime_state.load(std::memory_order_acquire);
+        if (state != PeerLifetimeState::STOPPING && state != PeerLifetimeState::JOINED) {
+            ++durable_outbound;
+        }
+    }
+    const size_t unfilled_reserve = outbound_reserve > durable_outbound
+        ? outbound_reserve - durable_outbound : 0;
+    if (unfilled_reserve >= max_total_connections_ - occupied) {
+        if (why) *why = "Connection slots reserved for durable outbound peers (" +
+                        std::to_string(unfilled_reserve) + ")";
+        return false;
+    }
+    return true;
+}
+
 bool P2PManager::inbound_slot_available_locked(const std::string& ip, std::string* why) const {
+    if (!inbound_total_slot_available_locked(why)) return false;
     size_t inbound_count = 0;
     size_t same_ip_count = 0;  // same IPv4 address or same IPv6 /64
     const std::string host_key = AddressLimitKey(ip);
@@ -8192,7 +8376,7 @@ bool P2PManager::start_quic_endpoint(uint16_t port) {
         // Runs on the endpoint's socket thread under its mutex: no endpoint
         // calls from here, and is_peer_banned before taking peers_mutex_.
         [this](const dinero::network::UdpAddr& remote) {
-            if (shutdown_requested_.load(std::memory_order_acquire) ||
+            if (!listen_enabled_ || shutdown_requested_.load(std::memory_order_acquire) ||
                 !network_active_.load(std::memory_order_acquire)) {
                 return false;
             }
@@ -8216,7 +8400,9 @@ bool P2PManager::start_quic_endpoint(uint16_t port) {
         });
     if (!ok) return false;
     quic_endpoint_ = std::move(endpoint);
-    std::cout << "[P2P] quic: direct QUIC peers listening on UDP " << quic_endpoint_->Port()
+    std::cout << "[P2P] quic: direct QUIC "
+              << (listen_enabled_ ? "listening" : "outbound-only")
+              << " on UDP " << quic_endpoint_->Port()
               << std::endl;
     return true;
 }
@@ -8498,6 +8684,7 @@ void P2PManager::SendPunchProbes(const std::vector<dinero::network::UdpAddr>& ta
 }
 
 void P2PManager::PunchTick() {
+    if (connect_only_ || !listen_enabled_) return;
     std::lock_guard<std::mutex> tick_lock(punch_tick_mutex_);
     if (!node_identity_ || shutdown_requested_.load(std::memory_order_acquire)) return;
     const PunchPeerId ours = node_identity_->get_node_id_bytes();
@@ -9020,6 +9207,7 @@ uint64_t P2PManager::send_reach_check(const std::string& peer_key,
 }
 
 void P2PManager::run_reachability_tick() {
+    if (connect_only_ || !listen_enabled_) return;
     const auto now = std::chrono::steady_clock::now();
     // Requests that never got an answer count as failures.
     {
@@ -9067,6 +9255,7 @@ void P2PManager::run_reachability_tick() {
 
 uint8_t P2PManager::dialback_probe(const std::string& ip, uint16_t port,
                                    const std::array<uint8_t, 20>& expected) {
+    if (connect_only_) return kReachRefusedRate;
     const int fd = create_client_socket(ip, port);
     if (fd < 0) return kReachConnectFailed;
     // Transient, never in connected_peers_: a feeler-style handshake that
@@ -9138,6 +9327,11 @@ void P2PManager::handle_reach_check(const std::string& peer_address, const P2PMe
         }
         send_to_peer(peer_address, res);
     };
+
+    if (connect_only_) {
+        reply(kReachRefusedRate, 0);
+        return;
+    }
 
     if (transport != static_cast<uint8_t>(dinero::p2p::Transport::Tcp) || via_relay || port == 0 ||
         (!dialback_private_targets_.load() && !IsAdvertisableAddress(target_ip, port))) {
@@ -9266,9 +9460,13 @@ size_t P2PManager::test_reach_checks_sent() const {
 #endif
 
 uint64_t P2PManager::local_quic_service_bits() const {
-    return (quic_endpoint_ && quic_endpoint_->Listening())
+    return accepts_inbound_quic()
                ? (ServiceFlags::NODE_P2P_QUIC | ServiceFlags::NODE_HOLEPUNCH)
                : 0;
+}
+
+bool P2PManager::accepts_inbound_quic() const noexcept {
+    return listen_enabled_ && quic_endpoint_ && quic_endpoint_->Listening();
 }
 
 void P2PManager::set_quic_connect_targets(std::vector<std::string> targets) {
@@ -9307,31 +9505,38 @@ void P2PManager::dial_quic_connect_targets() {
 bool P2PManager::connect_to_peer_quic(
     const std::string& ip, uint16_t port,
     std::optional<std::array<uint8_t, 20>> punch_expected_id) {
+    // Authorize the operator's configured name before resolving it. DNS must
+    // never turn an ambient target into an allowed connect-only dial.
+    if (!connect_only_allows(ip, port)) return false;
     if (shutdown_requested_.load(std::memory_order_acquire) ||
         !network_active_.load(std::memory_order_acquire) ||
         !quic_endpoint_ || !quic_endpoint_->Listening()) {
         return false;
     }
+    const auto resolved_ip = resolve_ipv4_for_dial(ip);
+    if (!resolved_ip) return false;
     dinero::network::UdpAddr remote;
     uint8_t buf[16];
-    if (inet_pton(AF_INET, ip.c_str(), buf) == 1) {
+    if (inet_pton(AF_INET, resolved_ip->c_str(), buf) == 1) {
         remote = dinero::network::UdpAddr::FromIPv4(buf, port);
-    } else if (inet_pton(AF_INET6, ip.c_str(), buf) == 1) {
+    } else if (inet_pton(AF_INET6, resolved_ip->c_str(), buf) == 1) {
         remote = dinero::network::UdpAddr::FromIPv6(buf, port);
     } else {
         return false;
     }
     if (port == quic_endpoint_->Port() &&
-        ((!external_ip_.empty() && ip == external_ip_) || dinero::network::IsLocalInterfaceIp(ip))) {
+        ((!external_ip_.empty() && *resolved_ip == external_ip_) ||
+         dinero::network::IsLocalInterfaceIp(*resolved_ip))) {
         return false;  // ourselves
     }
-    if (is_peer_banned(ip, port)) return false;
+    if (is_peer_banned(ip, port) || is_peer_banned(*resolved_ip, port)) return false;
     const std::string key = dinero::network::FormatEndpoint(QuicRemoteHost(remote), port);
     {
         std::lock_guard<std::mutex> lock(peers_mutex_);
         auto it = connected_peers_.find(key);
         if (it != connected_peers_.end() && it->second->is_connected) return false;
         if (connecting_peers_.count(key)) return false;
+        if (reserved_peer_slots_locked() >= max_total_connections_) return false;
     }
     auto session = quic_endpoint_->Connect(remote, quic_p2p_options_);
     if (!session) return false;
@@ -9373,7 +9578,9 @@ std::string P2PManager::install_direct_quic_peer(
         auto it = connected_peers_.find(key);
         const bool live = it != connected_peers_.end() &&
             it->second->lifetime_state.load(std::memory_order_acquire) != PeerLifetimeState::STOPPING;
-        if (live || connecting_peers_.count(key)) {
+        if (live || connecting_peers_.count(key) ||
+            (outbound ? reserved_peer_slots_locked() >= max_total_connections_
+                      : !inbound_total_slot_available_locked())) {
             refused = true;
         } else {
             // Reserve the address until the handshake ends (the handler or
@@ -10667,9 +10874,11 @@ void P2PManager::keepalive_loop() {
             }
         }
 
+        const uint32_t our_validated_height =
+            height_provider_ ? height_provider_() : 0;
         for (const auto& peer_addr : peer_addresses) {
             uint64_t nonce = static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
-            auto ping_msg = P2PMessage::create_ping(nonce);
+            auto ping_msg = P2PMessage::create_ping(nonce, our_validated_height);
             send_to_peer(peer_addr, ping_msg);
 
             // Update last_ping_sent timestamp

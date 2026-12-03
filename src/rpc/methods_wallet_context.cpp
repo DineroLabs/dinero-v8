@@ -1,4 +1,7 @@
+#include "daemon/services/runtime_replay_retry.h"
 #include "rpc/wallet_request_dispatch.h"
+#include "daemon/mempool_wallet_view.h"
+#include "storage/chain_db_wallet_view.h"
 /**
  * Wallet RPC Methods - Context-Aware (Week 2 Migration)
  *
@@ -25,13 +28,19 @@
 #include "rpc/orchard_account_rpc.h"
 #include "rpc/proof_bundle_consistency.h"
 #include "rpc/amount_parser.h"
+#include "rpc/legacy_transparent_freshness.h"
 #include "daemon/daemon_context.h"
 #include "daemon/services/wallet_service.h"
 #include "daemon/services/chainstate_service.h"
+#include "daemon/config.h"
 #include "daemon/services/mempool_service.h"
 #include "daemon/interfaces/tx_ingress.h"
 #include "wallet/wallet_manager.h"
 #include "wallet/runtime_wallet_balance.h"
+#if DINERO_WALLET_RAW_ORCHARD
+#include "wallet/runtime_ordinary_tip.h"
+#include "orchard_transaction.h"
+#endif
 #include "wallet/hd_wallet.h"
 #include "wallet/wallet_transaction_signer.h"
 #include "util/hex.h"
@@ -92,8 +101,10 @@ using dinero::OutPoint;                   // Phase M.0: Make OutPoint available 
 #include <unordered_map>
 #include <unordered_set>
 #include <fstream>
+#include <filesystem>
 #include <chrono>
 #include <ctime>
+#include <random>
 
 // Forward declarations for cross-handler delegation.
 din::Json rpc_context_wallet_dumpwallet(const ExecutionContext& ctx, const din::Json& params);
@@ -167,11 +178,20 @@ static bool RefuseIfSafeMode(const ExecutionContext& ctx, din::Json& result) {
 struct RescanReadiness {
     bool ok;
     std::string reason;
+    std::string error_code;
 };
 
 RescanReadiness CheckRescanReadiness(const std::shared_ptr<dinero::ChainstateService>& chainstate) {
     if (!chainstate) {
         return {false, "Chainstate service not available"};
+    }
+
+    // A v3 full-archive index is metadata only. Its wallet history must be
+    // restored by the authenticated runtime route, never a legacy rescan.
+    // This applies before, during, and after transparent wallet enrollment.
+    if (chainstate->HasFullArchiveWalletIndexV3()) {
+        return {false, "Full-archive v3 wallet source requires authenticated wallet recovery; legacy rescan is unavailable",
+                "wallet_v3_legacy_rescan_unavailable"};
     }
 
     if (chainstate->IsInSafeMode()) {
@@ -658,6 +678,451 @@ static std::optional<din::Json> ImportedRuntimeBalanceRefusal(const ExecutionCon
     return refusal;
 }
 
+// A completed transparent-only migration has a durable wallet height and a
+// typed ordinary-delivery receipt. Neither alone proves that the amount is
+// current: the selected chain can move before its wallet delivery catches up.
+// Capture selected state outside wallet ownership on both sides of the read.
+class LegacyBalanceNotCurrent final : public std::runtime_error {
+public:
+    LegacyBalanceNotCurrent() : std::runtime_error(
+        "Legacy transparent wallet is catching up to the selected chain") {}
+    // Not a catch-up: a full-archive v2 legacy wallet that only the offline
+    // v3 upgrade can migrate. Callers must not retry it.
+    struct UpgradeRequired {};
+    explicit LegacyBalanceNotCurrent(UpgradeRequired) : std::runtime_error(
+        dinero::WalletManager::kLegacyWalletV3UpgradeRequired), upgrade_required(true) {}
+    // Not a catch-up either: chainstate refused this wallet's legacy recovery
+    // because the node is not a full-archive source, so it can never catch
+    // up here. Callers must not retry it.
+    struct RequiresFullArchive {};
+    explicit LegacyBalanceNotCurrent(RequiresFullArchive) : std::runtime_error(
+        dinero::WalletManager::kLegacyWalletRequiresFullArchive), requires_full_archive(true) {}
+    // Not a catch-up: a full-archive v3 node cannot enroll this wallet until
+    // the user unlocks it (enrollment needs the seed). Retrying alone never
+    // clears it.
+    // #939: an Orchard-owner wallet that the native v3 route cannot serve
+    // (NativeV3Enrollable() is false). Unlocking or retrying never clears it.
+    struct NativeUnsupported {};
+    explicit LegacyBalanceNotCurrent(NativeUnsupported) : std::runtime_error(
+        dinero::WalletManager::kNativeWalletUnsupportedOnV3), native_unsupported(true) {}
+    struct UnlockRequired {};
+    explicit LegacyBalanceNotCurrent(UnlockRequired) : std::runtime_error(
+        dinero::WalletManager::kWalletUnlockRequiredForV3Enrollment), unlock_required(true) {}
+    bool upgrade_required = false;
+    bool requires_full_archive = false;
+    bool unlock_required = false;
+    bool native_unsupported = false;
+};
+
+template <typename Read>
+static auto ReadWithCurrentLegacyTransparentTip(
+    const ExecutionContext& ctx, const std::shared_ptr<dinero::WalletService>& service,
+    Read&& read) {
+    auto use = dinero::WalletService::AcquireWalletUse(service);
+    auto& wallet = use->Wallet();
+    dinero::WalletManager::LegacyTransparentState state;
+    std::optional<uint32_t> unenrolled_scan_height;
+    std::string selected_name;
+    uint64_t session = 0;
+    bool native_unservable = false;
+    {
+        auto lease = wallet.AcquireDatabaseLease();
+        if (lease->WalletName().empty() ||
+            (!ctx.walletName.empty() && ctx.walletName != lease->WalletName()))
+            throw std::runtime_error("Balance wallet ownership unavailable");
+        selected_name = lease->WalletName();
+        session = lease->Session();
+        if (lease->LegacyV3UpgradeRequired())
+            throw LegacyBalanceNotCurrent(LegacyBalanceNotCurrent::UpgradeRequired{});
+        if (wallet.LegacyRecoveryRequiresFullArchive(session))
+            throw LegacyBalanceNotCurrent(LegacyBalanceNotCurrent::RequiresFullArchive{});
+        // Either typed v3 class (#939): a native wallet keeps the legacy
+        // column Absent even once native-complete.
+        state = lease->TypedTransparentState();
+        if (state == dinero::WalletManager::LegacyTransparentState::Absent) {
+            unenrolled_scan_height = lease->UnenrolledLegacyTransparentScanHeight();
+            native_unservable = lease->HasOrchardOwnerState() && !lease->NativeV3Enrollable();
+        }
+    }
+    if (state == dinero::WalletManager::LegacyTransparentState::Absent ||
+        state == dinero::WalletManager::LegacyTransparentState::Pending) {
+        // A full-archive v3 node enrolls an Absent/Pending wallet (legacy or
+        // native) only with its seed. While the wallet is locked that
+        // enrollment is deferred, so say so instead of "catching up" (#939).
+        auto v3_source = ctx.daemon && ctx.daemon->chainstate
+            ? std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate)
+            : nullptr;
+        if (v3_source && v3_source->HasFullArchiveWalletIndexV3() && native_unservable)
+            throw LegacyBalanceNotCurrent(LegacyBalanceNotCurrent::NativeUnsupported{});
+        if (v3_source && v3_source->HasFullArchiveWalletIndexV3() && wallet.isWalletLocked())
+            throw LegacyBalanceNotCurrent(LegacyBalanceNotCurrent::UnlockRequired{});
+    }
+    if (state == dinero::WalletManager::LegacyTransparentState::Pending)
+        throw LegacyBalanceNotCurrent();
+    if (state == dinero::WalletManager::LegacyTransparentState::Absent) {
+        // A v3 full-archive index begins with every v2 coin quarantined. An
+        // unenrolled wallet has no owner-scoped index receipt, even when its
+        // old SQL scan height happens to equal the selected tip.
+        auto source = ctx.daemon && ctx.daemon->chainstate
+            ? std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate)
+            : nullptr;
+        if (source && source->HasFullArchiveWalletIndexV3())
+            throw LegacyBalanceNotCurrent();
+        // An old full-node wallet may be opened at its H(activation-1) SQL
+        // watermark while canonical replay is still waiting for an archival
+        // body. A failed source capture happens before the pending marker can
+        // be written. Refuse that old amount rather than calling it current.
+        if (unenrolled_scan_height && !GetConfig().utreexo_stateless && source) {
+            const auto activation = dinero::Params().orchard_activation_height;
+            if (source && !source->IsAssumeUTXOActive() &&
+                source->GetSnapshotWalletRecoveryBaseHeight() == 0 &&
+                activation != UINT32_MAX && activation > 0 &&
+                *unenrolled_scan_height < activation &&
+                source->getBlockHeight() >= activation) {
+                const auto selected = source->getUtreexoRpcSnapshot();
+                if (!selected.ok() || selected->height >= activation &&
+                    *unenrolled_scan_height < selected->height)
+                    throw LegacyBalanceNotCurrent();
+            }
+        }
+        return read(wallet, selected_name);
+    }
+
+#if DINERO_WALLET_RAW_ORCHARD
+    auto source = ctx.daemon && ctx.daemon->chainstate
+        ? std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate)
+        : nullptr;
+    if (!source) throw LegacyBalanceNotCurrent();
+    const auto before = source->getUtreexoRpcSnapshot();
+    if (!before.ok()) throw LegacyBalanceNotCurrent();
+    std::unique_ptr<dinero::ChainstateService::WalletIndexUse> v3_index;
+    if (source->HasFullArchiveWalletIndexV3()) {
+        try {
+            v3_index = dinero::ChainstateService::AcquireWalletIndexUse(source);
+        } catch (...) {
+            throw LegacyBalanceNotCurrent();
+        }
+    }
+
+    using Result = decltype(read(wallet, selected_name));
+    std::optional<Result> value;
+    {
+        // This outer lease prevents a wallet switch between receipt and the
+        // protected operation. Never hold a wallet lock while capturing
+        // selected-chain state.
+        auto lease = wallet.AcquireDatabaseLease();
+        if (lease->Session() != session || lease->WalletName() != selected_name ||
+            lease->TypedTransparentState() != dinero::WalletManager::LegacyTransparentState::Complete)
+            throw LegacyBalanceNotCurrent();
+        lease->RequireLegacyTransparentFinancialReady();
+        const auto ordinary = dinero::ReadRuntimeOrdinaryWalletTip(wallet, session);
+        if (!ordinary || ordinary->second != before->height ||
+            ordinary->first != before->block_hash)
+            throw LegacyBalanceNotCurrent();
+        if (v3_index) {
+            bool current = false;
+            try {
+                current = dinero::IsRuntimeV3MetadataIndex(v3_index->Index()) &&
+                    dinero::RuntimeV3IndexWalletTipCurrent(v3_index->Index(), *lease,
+                        before->block_hash, before->height);
+            } catch (...) {
+                throw LegacyBalanceNotCurrent();
+            }
+            if (!current) throw LegacyBalanceNotCurrent();
+        }
+        value.emplace(read(wallet, selected_name));
+    }
+    const auto after = source->getUtreexoRpcSnapshot();
+    if (!after.ok() || after->height != before->height ||
+        after->block_hash != before->block_hash)
+        throw LegacyBalanceNotCurrent();
+    return std::move(*value);
+#else
+    // A wallet that was migrated by an Orchard-enabled binary must remain
+    // unavailable if this binary cannot verify its typed delivery receipt.
+    throw LegacyBalanceNotCurrent();
+#endif
+}
+
+static dinero::WalletManager::BalanceSummary ReadCurrentWalletBalanceSummary(
+    const ExecutionContext& ctx, const std::shared_ptr<dinero::WalletService>& service) {
+    return ReadWithCurrentLegacyTransparentTip(ctx, service,
+        [](dinero::WalletManager& wallet, const std::string& name) {
+            return wallet.getBalanceSummary(name);
+        });
+}
+
+static void MarkLegacyBalanceNotCurrent(din::Json& result,
+                                        const LegacyBalanceNotCurrent& error) {
+    result["error"] = error.what();
+    result["error_code"] = error.upgrade_required ? "wallet_index_upgrade_required"
+                         : error.requires_full_archive ? "wallet_requires_full_archive"
+                         : error.unlock_required ? "wallet_unlock_required"
+                         : error.native_unsupported ? "wallet_native_unsupported_on_v3"
+                                                    : "wallet_balance_not_current";
+    result["retryable"] = !error.upgrade_required && !error.requires_full_archive &&
+                          !error.unlock_required && !error.native_unsupported;
+}
+
+bool RefuseIfLegacyTransparentTipNotCurrent(
+    const ExecutionContext& ctx, const std::shared_ptr<dinero::WalletService>& service,
+    din::Json& result) {
+    try {
+        (void)ReadWithCurrentLegacyTransparentTip(ctx, service,
+            [](dinero::WalletManager&, const std::string&) { return true; });
+        return false;
+    } catch (const LegacyBalanceNotCurrent& error) {
+        MarkLegacyBalanceNotCurrent(result, error);
+        return true;
+    }
+}
+
+static bool RefuseAfterLegacyTransparentRead(
+    const ExecutionContext& ctx, const std::shared_ptr<dinero::WalletService>& service,
+    din::Json& result) {
+    din::Json refusal;
+    if (!RefuseIfLegacyTransparentTipNotCurrent(ctx, service, refusal)) return false;
+    // The caller may already have populated amounts. Replace the whole payload
+    // so a late selected-tip change cannot leak stale numbers with an error.
+    if (result.isObject() && result.isMember("walletname"))
+        refusal["walletname"] = result["walletname"];
+    result = std::move(refusal);
+    return true;
+}
+
+static dinero::WalletManager::LegacyTransparentState ReadLegacyTransparentScope(
+    const std::shared_ptr<dinero::WalletService>& service,
+    const std::string& expected_name) {
+    auto use = dinero::WalletService::AcquireWalletUse(service);
+    auto lease = use->Wallet().AcquireDatabaseLease();
+    if (lease->WalletName() != expected_name) throw LegacyBalanceNotCurrent();
+    const auto state = lease->LegacyTransparentState();
+    if (state == dinero::WalletManager::LegacyTransparentState::Pending)
+        throw LegacyBalanceNotCurrent();
+    return state;
+}
+
+// #939: send capability of a native v3 wallet. nullopt: not a native v3
+// wallet. true: native-complete and the recovered-v3 payment source is ready.
+static std::optional<bool> NativeV3SendState(const ExecutionContext& ctx,
+                                             const std::shared_ptr<dinero::WalletService>& service,
+                                             const std::string& expected_name) {
+    const auto source = ctx.daemon && ctx.daemon->chainstate
+        ? std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate)
+        : nullptr;
+    if (!source || !source->HasFullArchiveWalletIndexV3()) return std::nullopt;
+    {
+        auto use = dinero::WalletService::AcquireWalletUse(service);
+        auto lease = use->Wallet().AcquireDatabaseLease();
+        if (lease->WalletName() != expected_name) return std::nullopt;
+        const auto native = lease->NativeV3TransparentState();
+        if (native == dinero::WalletManager::NativeV3State::Absent) return std::nullopt;
+        if (native != dinero::WalletManager::NativeV3State::Complete) return false;
+    }
+    // Selected-source readiness takes the selected lock: no wallet lease held.
+    if (!source->RecoveredV3TransparentSendSourceReady()) return false;
+#if DINERO_WALLET_RAW_ORCHARD
+    return rpc_context_native_v3_ordinary_inventory_ready(ctx, expected_name);
+#else
+    return true;
+#endif
+}
+
+// #939 phase 2: the selected wallet is a native v3 wallet (enrollment begun)
+// on a full-archive v3 node, so its receive addresses come from the pool.
+static bool NativeV3PoolWallet(const ExecutionContext& ctx,
+                               const std::shared_ptr<dinero::WalletService>& service) {
+    const auto source = ctx.daemon && ctx.daemon->chainstate
+        ? std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate)
+        : nullptr;
+    if (!source || !source->HasFullArchiveWalletIndexV3()) return false;
+    auto use = dinero::WalletService::AcquireWalletUse(service);
+    auto lease = use->Wallet().AcquireDatabaseLease();
+    if (lease->WalletName().empty() ||
+        (!ctx.walletName.empty() && lease->WalletName() != ctx.walletName)) return false;
+    return lease->LegacyTransparentState() == dinero::WalletManager::LegacyTransparentState::Absent &&
+        lease->NativeV3TransparentState() != dinero::WalletManager::NativeV3State::Absent;
+}
+
+// #939 phase 2: wallet.getnewaddress for a native v3 wallet. Taproot and
+// (v8.2.4) P2MR come from their sealed pools (writes only the unguarded pool
+// row). Nothing here derives a script.
+static din::Json NativeV3PoolGetNewAddress(const ExecutionContext& ctx,
+                                           const std::shared_ptr<dinero::WalletService>& service,
+                                           const din::Json& params) {
+    din::Json result;
+    std::string normalized, label;
+    if (!params.empty() && params[0].is<std::string>())
+        for (char c : params[0].as<std::string>())
+            normalized += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (params.size() >= 2 && params[1].is<std::string>()) label = params[1].as<std::string>();
+    // A "p2mr" receive default asks for P2MR; "split" degrades to Taproot.
+    if (normalized.empty() && service->get().getSetting("receive_default", "") == "p2mr")
+        normalized = "p2mr";
+    if (normalized == "p2mr" || normalized == "p2mr_v3") {
+        // v8.2.4: P2MR comes from the sealed P2MR pool (unguarded row only).
+        auto use = dinero::WalletService::AcquireWalletUse(service);
+        const auto issued = use->Wallet().issueNativeP2MRPoolAddress(label);
+        if (issued.address.empty()) {
+            result["error"] = issued.error;
+            result["error_code"] = issued.error_code;
+            result["retryable"] = issued.retryable;
+            return result;
+        }
+        result["address"] = issued.address;
+        result["address_type"] = "p2mr";
+        result["rpc_schema"] = "din.wallet.v1";
+        return result;
+    }
+    if (!normalized.empty() && normalized != "taproot" && normalized != "p2tr" &&
+        normalized != "bech32m" && normalized != "witness_v1_taproot") {
+        result["error"] = "Unsupported address_type. Use 'taproot', 'p2tr', or 'p2mr'";
+        return result;
+    }
+    auto use = dinero::WalletService::AcquireWalletUse(service);
+    const auto issued = use->Wallet().issueNativePoolAddress(label);
+    if (issued.address.empty()) {
+        result["error"] = issued.error;
+        result["error_code"] = issued.error_code;
+        result["retryable"] = issued.retryable;
+        return result;
+    }
+    result["address"] = issued.address;
+    result["address_type"] = "taproot";
+    result["rpc_schema"] = "din.wallet.v1";
+    if (ctx.logger)
+        ctx.logger->info("[wallet.getnewaddress] Issued pooled taproot address: " + issued.address);
+    return result;
+}
+
+static void MarkNativeV3SendReady(din::Json& result) {
+    result["send_ready"] = true;
+    result["send_scope"] = "transparent_native_v3";
+    result.removeMember("send_unavailable_reason");
+    result.removeMember("send_unavailable_code");
+}
+
+static void MarkNativeV3SendUnavailable(din::Json& result,bool locked) {
+    result["send_ready"] = false;
+    if (locked) {
+        result["send_unavailable_reason"] = "Unlock this wallet to authenticate its Orchard ownership inventory";
+        result["send_unavailable_code"] = "wallet_locked";
+        return;
+    }
+    result["send_unavailable_reason"] = dinero::WalletManager::kNativeWalletSendUnavailableOnV3;
+    result["send_unavailable_code"] = "wallet_native_send_unavailable_on_v3";
+}
+
+static void MarkLegacyTransparentLimitedScope(din::Json& result) {
+    result["wallet_scope"] = "legacy_transparent_only";
+    result["balance_scope"] = "transparent_current_tip";
+    result["whole_wallet_ready"] = false;
+    result["send_ready"] = false;
+    result["send_unavailable_reason"] = "Orchard wallet enrollment is required before sending";
+}
+
+static bool RefuseLegacyTransparentWalletOwnership(din::Json& result,
+                                                   const char* error) {
+    // These helpers are JSON preflights. A failed lease must stop the caller
+    // before it reaches signing or address mutation, without escaping past an
+    // RPC adapter that normally returns an error object.
+    result = din::Json(Json::objectValue);
+    result["error"] = error;
+    return true;
+}
+
+bool RefuseIfLegacyTransparentSpendUnavailable(
+    const ExecutionContext& ctx, const std::shared_ptr<dinero::WalletService>& service,
+    din::Json& result) {
+    try {
+        // Preserve the adapter's selected-wallet error before the freshness
+        // probe, which also checks the name but reports only a generic read
+        // ownership failure. Release this lease before reading chain state.
+        if (!ctx.walletName.empty()) {
+            auto selected_use = dinero::WalletService::AcquireWalletUse(service);
+            auto selected_lease = selected_use->Wallet().AcquireDatabaseLease();
+            if (selected_lease->WalletName() != ctx.walletName)
+                return RefuseLegacyTransparentWalletOwnership(result, "wallet_selection_changed");
+        }
+        if (RefuseIfLegacyTransparentTipNotCurrent(ctx, service, result)) return true;
+        auto use = dinero::WalletService::AcquireWalletUse(service);
+        auto lease = use->Wallet().AcquireDatabaseLease();
+        if (lease->WalletName().empty() ||
+            (!ctx.walletName.empty() && lease->WalletName() != ctx.walletName))
+            return RefuseLegacyTransparentWalletOwnership(result, "wallet_selection_changed");
+        if (lease->NativeV3TransparentState() != dinero::WalletManager::NativeV3State::Absent) {
+            // #939 phase 1: a native v3 wallet has no send route yet. The
+            // ordinary payment path would derive change (a guarded write)
+            // and its source binding is the v2 index; refuse honestly.
+            const auto source = ctx.daemon && ctx.daemon->chainstate
+                ? std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate)
+                : nullptr;
+            if (source && source->HasFullArchiveWalletIndexV3()) {
+                result["error"] = dinero::WalletManager::kNativeWalletSendUnavailableOnV3;
+                result["error_code"] = "wallet_native_send_unavailable_on_v3";
+                result["retryable"] = false;
+                return true;
+            }
+        }
+        if (lease->LegacyTransparentState() !=
+            dinero::WalletManager::LegacyTransparentState::Complete) return false;
+        // Address/change derivation changes the ordinary script domain and
+        // invalidates the receipt. This class has no Orchard catalog from which
+        // the postactivation payment path can re-establish that authority.
+        result["error"] = "Transparent-only recovered wallet cannot sign or send without Orchard wallet enrollment";
+        result["error_code"] = "wallet_transparent_only_send_unavailable";
+        MarkLegacyTransparentLimitedScope(result);
+        return true;
+    } catch (const std::exception&) {
+        return RefuseLegacyTransparentWalletOwnership(result, "wallet_ownership_unavailable");
+    }
+}
+
+bool RefuseIfLegacyTransparentAddressMutation(
+    const ExecutionContext& ctx, const std::shared_ptr<dinero::WalletService>& service,
+    din::Json& result) {
+    try {
+        auto use = dinero::WalletService::AcquireWalletUse(service);
+        auto lease = use->Wallet().AcquireDatabaseLease();
+        if (lease->WalletName().empty() ||
+            (!ctx.walletName.empty() && lease->WalletName() != ctx.walletName))
+            return RefuseLegacyTransparentWalletOwnership(result, "wallet_selection_changed");
+        if (lease->LegacyTransparentState() ==
+            dinero::WalletManager::LegacyTransparentState::Absent) {
+            const auto source = ctx.daemon && ctx.daemon->chainstate
+                ? std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate)
+                : nullptr;
+            if (source && source->HasFullArchiveWalletIndexV3() && lease->HasOrchardOwnerState()) {
+                // #939: once native enrollment has begun, the script domain
+                // is frozen (Pending: the reconcile proves exactly that
+                // domain; Complete: a new row would invalidate both receipts
+                // and receive funds no replay has covered). Before enrollment
+                // the domain is still free; the route will cover it.
+                if (lease->NativeV3TransparentState() != dinero::WalletManager::NativeV3State::Absent) {
+                    result["error"] = dinero::WalletManager::kNativeWalletAddressUnavailableOnV3;
+                    result["error_code"] = "wallet_native_address_unavailable_on_v3";
+                    result["retryable"] = false;
+                    return true;
+                }
+                // A wallet the route can never enroll would receive funds
+                // this node cannot show: keep the interim refusal.
+                if (!lease->NativeV3Enrollable()) {
+                    result["error"] = dinero::WalletManager::kNativeWalletUnsupportedOnV3;
+                    result["error_code"] = "wallet_native_unsupported_on_v3";
+                    result["retryable"] = false;
+                    return true;
+                }
+            }
+            return false;
+        }
+        result["error"] = "Recovered transparent-only wallet cannot issue new addresses during migration";
+        result["error_code"] = "wallet_transparent_only_address_unavailable";
+        return true;
+    } catch (const std::exception&) {
+        return RefuseLegacyTransparentWalletOwnership(result, "wallet_ownership_unavailable");
+    }
+}
+
 din::Json rpc_context_wallet_getbalance(const ExecutionContext& ctx, const din::Json& params) {
     din::Json result;
 
@@ -676,18 +1141,20 @@ din::Json rpc_context_wallet_getbalance(const ExecutionContext& ctx, const din::
         result["error"] = "No active wallet";
         return result;
     }
-
     try {
+        result["walletname"] = wallet_service->getCurrentWalletName();
         if (const auto refusal = ImportedRuntimeBalanceRefusal(ctx)) {
+            auto unavailable = *refusal;
+            unavailable["walletname"] = result["walletname"];
             auto source=std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
             auto index_use=dinero::ChainstateService::AcquireWalletIndexUse(source);
             auto wallet_use=dinero::WalletService::AcquireWalletUse(wallet_service);
             uint64_t session;std::string intended;
             {auto lease=wallet_use->Wallet().AcquireDatabaseLease();
-             if(!ctx.walletName.empty()&&ctx.walletName!=lease->WalletName())return *refusal;
+             if(!ctx.walletName.empty()&&ctx.walletName!=lease->WalletName())return unavailable;
              intended=lease->WalletName();session=lease->Session();}
             const auto captured=source->readImportedRuntimeWalletBalance(wallet_use->Wallet(),index_use->Index(),session,intended);
-            if(!captured.ok())return *refusal;
+            if(!captured.ok())return unavailable;
             // Entire numeric payload uses this immutable owned capture. Do not
             // fall through to independent confidential/asset/legacy row reads.
             const auto& summary=(*captured)->Summary();const auto& balance=summary.balance;
@@ -715,12 +1182,38 @@ din::Json rpc_context_wallet_getbalance(const ExecutionContext& ctx, const din::
         if (ctx.daemon->chainstate) {
             auto cs = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
             if (cs) {
-                mgr.WaitForHeight(cs->getBlockHeight(), std::chrono::milliseconds(5000));
+                // A completed transparent-only wallet uses the exact receipt
+                // and selected-tip fence below, with an immediate retryable
+                // refusal while behind. Keep the legacy wait for other wallets.
+                auto lease = mgr.AcquireDatabaseLease();
+                const bool marked = lease->TypedTransparentState() !=
+                    dinero::WalletManager::LegacyTransparentState::Absent;
+                lease.reset();
+                if (!marked) mgr.WaitForHeight(cs->getBlockHeight(), std::chrono::milliseconds(5000));
             }
         }
 
-        const auto summary = mgr.getBalanceSummary(ctx.walletName);
+        const auto summary = ReadCurrentWalletBalanceSummary(ctx, wallet_service);
         const auto& balance = summary.balance;
+        const bool transparent_only = ReadLegacyTransparentScope(wallet_service, summary.wallet_name) ==
+            dinero::WalletManager::LegacyTransparentState::Complete;
+        auto v3_source = ctx.daemon->chainstate
+            ? std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate)
+            : nullptr;
+        const bool transparent_send = transparent_only && v3_source &&
+            v3_source->RecoveredV3TransparentSendSourceReady();
+        const auto native_send_state = NativeV3SendState(ctx, wallet_service, summary.wallet_name);
+        const bool native_no_send = native_send_state && !*native_send_state;
+        const bool native_send = native_send_state && *native_send_state;
+        result["walletname"] = summary.wallet_name;
+        if (transparent_only) MarkLegacyTransparentLimitedScope(result);
+        if (transparent_send) {
+            result["send_ready"] = true;
+            result["send_scope"] = "transparent_recovered_v3";
+            result.removeMember("send_unavailable_reason");
+        }
+        if (native_no_send) MarkNativeV3SendUnavailable(result,wallet_service->get().isWalletLocked());
+        if (native_send) MarkNativeV3SendReady(result);
         result["reservation_status"] = ReservationStatusName(summary.reservations);
 
         // Phase 35: Enhanced balance breakdown
@@ -729,7 +1222,8 @@ din::Json rpc_context_wallet_getbalance(const ExecutionContext& ctx, const din::
         result["immature"] = balance.immature;
         result["locked"] = ReservationAmount(summary.locked);
         result["total"] = balance.total;
-        result["spendable"] = ReservationAmount(summary.available_confirmed);
+        result["spendable"] = (transparent_only && !transparent_send) || native_no_send
+            ? din::Json(Json::nullValue) : ReservationAmount(summary.available_confirmed);
         result["utxo_count"] = balance.utxo_count;
 
         // Same wallet snapshot as the balance and recorded reservations.
@@ -740,13 +1234,14 @@ din::Json rpc_context_wallet_getbalance(const ExecutionContext& ctx, const din::
 
         // Phase 35: Detailed breakdown for verification
         din::Json breakdown;
-        breakdown["spendable"] = ReservationAmount(summary.available_confirmed);  // confirmed - locked
+        breakdown["spendable"] = transparent_only && !transparent_send
+            ? din::Json(Json::nullValue) : ReservationAmount(summary.available_confirmed);
         breakdown["pending"] = balance.unconfirmed;  // unconfirmed
         breakdown["unspendable"] = ReservationAmount(summary.unavailable_confirmed_and_immature);
         result["breakdown"] = breakdown;
 
         // Phase F: Add confidential balance if chainstate/UTXOIndex available
-        if (ctx.daemon->chainstate) {
+        if (!transparent_only && ctx.daemon->chainstate) {
             auto chainstate = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
             if (chainstate && chainstate->utxoIndex()) {
                 try {
@@ -763,8 +1258,14 @@ din::Json rpc_context_wallet_getbalance(const ExecutionContext& ctx, const din::
                 }
             }
         }
+        if (transparent_only) {
+            result["confidential"] = din::Json(Json::nullValue);
+            result["total_with_confidential"] = din::Json(Json::nullValue);
+        }
 
-        // Phase 33.6: Add multi-asset balances
+        // Phase 33.6: The global asset registry has no v3 wallet receipt.
+        // Keep the transparent-only response limited to authenticated DIN.
+        if (!transparent_only) {
         try {
             auto& asset_registry = dinero::assets::GetAssetRegistry();
             auto addresses = wallet_service->get().getWalletAddresses();
@@ -809,8 +1310,12 @@ din::Json rpc_context_wallet_getbalance(const ExecutionContext& ctx, const din::
             // Asset registry may not be initialized - silently skip
             // DIN balance still works
         }
+        }
 
+        if (RefuseAfterLegacyTransparentRead(ctx, wallet_service, result)) return result;
         result["rpc_schema"] = "din.wallet.v1";
+    } catch (const LegacyBalanceNotCurrent& e) {
+        MarkLegacyBalanceNotCurrent(result, e);
     } catch (const std::exception& e) {
         result["error"] = std::string("Balance query error: ") + e.what();
     }
@@ -856,6 +1361,15 @@ din::Json rpc_context_wallet_getwalletinfo(const ExecutionContext& ctx, const di
 
         // Wallet name
         result["walletname"] = mgr.current();
+        // v8.2.4 (#939): Orchard account 0 of a restored wallet is recovered
+        // in the background; say so, and why it is not progressing if not.
+        if (mgr.getSetting(dinero::WalletManager::kOrchardAccount0RestorePendingSetting) == "1") {
+            din::Json recovery = din::obj();
+            const auto status = mgr.getSetting(dinero::WalletManager::kOrchardAccount0RestoreStatusSetting);
+            recovery["state"] = mgr.isWalletLocked() ? "waiting_for_unlock" : "in_progress";
+            if (!status.empty()) recovery["detail"] = status;
+            result["orchard_account0_recovery"] = recovery;
+        }
 
         // Keep non-secret loaded-wallet metadata available without reporting
         // ordinary rows as a current mixed balance. This branch writes no
@@ -872,19 +1386,37 @@ din::Json rpc_context_wallet_getwalletinfo(const ExecutionContext& ctx, const di
             result["retryable"] = true;
         } else {
         // Balance aggregation (read-only), original non-imported behavior.
-        const auto summary = mgr.getBalanceSummary(ctx.walletName);
+        const auto summary = ReadCurrentWalletBalanceSummary(ctx, wallet_service);
         const auto& balance = summary.balance;
+        const bool transparent_only = ReadLegacyTransparentScope(wallet_service, summary.wallet_name) ==
+            dinero::WalletManager::LegacyTransparentState::Complete;
+        auto v3_source = ctx.daemon->chainstate
+            ? std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate)
+            : nullptr;
+        const bool transparent_send = transparent_only && v3_source &&
+            v3_source->RecoveredV3TransparentSendSourceReady();
+        const auto native_send_state = NativeV3SendState(ctx, wallet_service, summary.wallet_name);
+        const bool native_no_send = native_send_state && !*native_send_state;
+        const bool native_send = native_send_state && *native_send_state;
         result["walletname"] = summary.wallet_name;
+        if (transparent_only) MarkLegacyTransparentLimitedScope(result);
+        if (transparent_send) {
+            result["send_ready"] = true;
+            result["send_scope"] = "transparent_recovered_v3";
+            result.removeMember("send_unavailable_reason");
+        }
+        if (native_no_send) MarkNativeV3SendUnavailable(result,wallet_service->get().isWalletLocked());
+        if (native_send) MarkNativeV3SendReady(result);
         result["reservation_status"] = ReservationStatusName(summary.reservations);
         result["balance"] = balance.total;
         result["transparent_balance"] = balance.total;
         result["confirmed_balance"] = balance.confirmed;
         result["unconfirmed_balance"] = balance.unconfirmed;
         result["immature_balance"] = balance.immature;
-        result["confidential_balance"] = 0.0;
-        result["total_with_confidential"] = balance.total;
+        result["confidential_balance"] = transparent_only ? din::Json(Json::nullValue) : din::Json(0.0);
+        result["total_with_confidential"] = transparent_only ? din::Json(Json::nullValue) : din::Json(balance.total);
 
-        if (ctx.daemon->chainstate) {
+        if (!transparent_only && ctx.daemon->chainstate) {
             auto chainstate = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
             if (chainstate && chainstate->utxoIndex()) {
                 try {
@@ -902,7 +1434,8 @@ din::Json rpc_context_wallet_getwalletinfo(const ExecutionContext& ctx, const di
         result["locked_balance"] = ReservationAmount(summary.locked);
 
         // Spendable balance
-        result["spendable_balance"] = ReservationAmount(summary.available_confirmed);
+        result["spendable_balance"] = transparent_only && !transparent_send
+            ? din::Json(Json::nullValue) : ReservationAmount(summary.available_confirmed);
         result["utxo_count"] = balance.utxo_count;
         result["immature_utxo_count"] = balance.immature_utxo_count;
         }
@@ -960,6 +1493,14 @@ din::Json rpc_context_wallet_getwalletinfo(const ExecutionContext& ctx, const di
         // Virtual keypool: HD wallet derives keys on demand
         result["keypoolsize"] = 1000;
 
+        if (RefuseAfterLegacyTransparentRead(ctx, wallet_service, result)) return result;
+
+    } catch (const LegacyBalanceNotCurrent& e) {
+        result["balance_status"] = e.requires_full_archive ? "requires_full_archive"
+                                 : e.unlock_required ? "unlock_required"
+                                 : e.native_unsupported ? "native_unsupported_on_v3"
+                                                        : "reconciliation_required";
+        MarkLegacyBalanceNotCurrent(result, e);
     } catch (const std::exception& e) {
         result["error"] = std::string("Wallet info query error: ") + e.what();
     }
@@ -1399,19 +1940,22 @@ din::Json rpc_context_wallet_snapshot(const ExecutionContext& ctx, const din::Js
         wallet_obj["unlocked"] = !mgr.isWalletLocked();
         wallet_obj["hd_enabled"] = (mgr.getHDWallet() != nullptr);
 
-        const auto summary = mgr.getBalanceSummary(ctx.walletName);
+        const auto summary = ReadCurrentWalletBalanceSummary(ctx, wallet_service);
         const auto& balance = summary.balance;
+        const bool transparent_only = ReadLegacyTransparentScope(wallet_service, summary.wallet_name) ==
+            dinero::WalletManager::LegacyTransparentState::Complete;
         wallet_obj["name"] = summary.wallet_name;
+        if (transparent_only) MarkLegacyTransparentLimitedScope(wallet_obj);
         balances["reservation_status"] = ReservationStatusName(summary.reservations);
         balances["confirmed"] = balance.confirmed;
         balances["unconfirmed"] = balance.unconfirmed;
         balances["immature"] = balance.immature;
         balances["locked"] = ReservationAmount(summary.locked);
         balances["total"] = balance.total;
-        balances["spendable"] = ReservationAmount(summary.available_confirmed);
+        balances["spendable"] = transparent_only ? din::Json(Json::nullValue) : ReservationAmount(summary.available_confirmed);
         balances["utxo_count"] = balance.utxo_count;
         balances["immature_utxo_count"] = balance.immature_utxo_count;
-        balances["breakdown"]["spendable"] = ReservationAmount(summary.available_confirmed);
+        balances["breakdown"]["spendable"] = transparent_only ? din::Json(Json::nullValue) : ReservationAmount(summary.available_confirmed);
         balances["breakdown"]["pending"] = balance.unconfirmed;
         balances["breakdown"]["unspendable"] = ReservationAmount(summary.unavailable_confirmed_and_immature);
 
@@ -1488,7 +2032,7 @@ din::Json rpc_context_wallet_snapshot(const ExecutionContext& ctx, const din::Js
             std::vector<uint8_t> exact_script;
             const bool known_script = util::unhex(addr_row.script_pubkey, exact_script) && !exact_script.empty();
             const auto available = summary.available_by_script.find(known_script ? util::hex(exact_script) : "");
-            addr_obj["spendable"] = available == summary.available_by_script.end()
+            addr_obj["spendable"] = transparent_only || available == summary.available_by_script.end()
                 ? din::Json(Json::nullValue) : din::Json(available->second);
             addr_obj["reservation_status"] = ReservationStatusName(summary.reservations);
             addr_obj["utxo_count"] = addr_balance.utxo_count;
@@ -1526,9 +2070,14 @@ din::Json rpc_context_wallet_snapshot(const ExecutionContext& ctx, const din::Js
             tx_obj["time"] = static_cast<double>(tx.time);
             tx_obj["label"] = tx.label;
             tx_obj["is_coinbase"] = tx.is_coinbase;
+            tx_obj["height"] = tx.height;
             PopulateWalletHistoryMetadata(tx_obj, tx);
             history_obj["items"].append(tx_obj);
         }
+        if (RefuseAfterLegacyTransparentRead(ctx, wallet_service, result)) return result;
+    } catch (const LegacyBalanceNotCurrent& e) {
+        MarkLegacyBalanceNotCurrent(result, e);
+        return result;
     } catch (const std::exception& e) {
         result["error"] = std::string("Failed to build wallet snapshot: ") + e.what();
         return result;
@@ -1666,6 +2215,11 @@ din::Json rpc_context_wallet_getnewaddress(const ExecutionContext& ctx, const di
     }
 
     try {
+        // #939 phase 2: a native v3 wallet issues from its sealed pool; every
+        // other address mutation keeps the refusal below.
+        if (NativeV3PoolWallet(ctx, wallet_service))
+            return NativeV3PoolGetNewAddress(ctx, wallet_service, params);
+        if (RefuseIfLegacyTransparentAddressMutation(ctx, wallet_service, result)) return result;
         std::string label = "";
         std::string address_type = "taproot";
 
@@ -1805,8 +2359,18 @@ din::Json rpc_context_wallet_listaddresses(const ExecutionContext& ctx, const di
     }
 
     try {
+        if (RefuseIfLegacyTransparentTipNotCurrent(ctx, wallet_service, result)) return result;
         auto addresses = wallet_service->get().listAddresses(true);
         din::Json addr_array = din::arr();
+        const bool transparent_only = ReadLegacyTransparentScope(wallet_service,
+            wallet_service->getCurrentWalletName()) ==
+            dinero::WalletManager::LegacyTransparentState::Complete;
+        // #939 phase 2: a native v3 wallet's unissued receive pool and unused
+        // change chain are prepared scripts, not addresses the user was given.
+        // Any pooled script that has received coins is always listed, so the
+        // listed balances add up to the wallet balance.
+        const auto hidden = NativeV3PoolWallet(ctx, wallet_service)
+            ? wallet_service->get().nativePoolHiddenAddresses() : std::set<std::string>{};
 
         auto build_path = [](const dinero::AddressRow& addr_row) -> std::string {
             if (addr_row.account < 0) {
@@ -1822,6 +2386,7 @@ din::Json rpc_context_wallet_listaddresses(const ExecutionContext& ctx, const di
         };
 
         for (const auto& addr_row : addresses) {
+            if (hidden.count(addr_row.address)) continue;
             din::Json addr_obj;
             auto balance = addr_row.script_pubkey.empty()
                                ? wallet_service->get().getAddressBalance(addr_row.address)
@@ -1844,7 +2409,8 @@ din::Json rpc_context_wallet_listaddresses(const ExecutionContext& ctx, const di
             addr_obj["confirmed"] = balance.confirmed;
             addr_obj["unconfirmed"] = balance.unconfirmed;
             addr_obj["immature"] = balance.immature;
-            addr_obj["spendable"] = balance.spendable;
+            addr_obj["spendable"] = transparent_only
+                ? din::Json(Json::nullValue) : din::Json(balance.spendable);
             addr_obj["utxo_count"] = balance.utxo_count;
             addr_array.append(addr_obj);
         }
@@ -1853,7 +2419,10 @@ din::Json rpc_context_wallet_listaddresses(const ExecutionContext& ctx, const di
         // not in the legacy `addresses` table. Merge them in so wallet.listaddresses
         // is the single source of truth for the wallet's receive set.
         const std::string p2mr_store_path = wallet_service->get().GetV7P2MRStorePath();
-        if (!p2mr_store_path.empty()) {
+        // The v3 receipt covers only enrolled transparent wallet paths. This
+        // separate store is neither part of that receipt nor read-only on
+        // Open(), so do not merge it into a recovered v3 address inventory.
+        if (!transparent_only && !p2mr_store_path.empty()) {
             dinero::wallet::V7P2MRStore p2mr_store;
             if (p2mr_store.Open(p2mr_store_path) ==
                 dinero::wallet::V7P2MRStore::OpenResult::Ok) {
@@ -1866,6 +2435,7 @@ din::Json rpc_context_wallet_listaddresses(const ExecutionContext& ctx, const di
                         dinero::wallet::BuildP2MRScriptPubKey(p2mr.merkle_root);
                     const std::string script_pubkey_hex = BytesToHex(script_pubkey);
                     auto balance = wallet_service->get().getScriptPubKeyBalance(script_pubkey_hex);
+                    if (hidden.count(p2mr.address) && balance.utxo_count == 0) continue;
                     addr_obj["address"]    = p2mr.address;
                     if (!p2mr.label.empty()) {
                         addr_obj["label"]  = p2mr.label;
@@ -1884,13 +2454,15 @@ din::Json rpc_context_wallet_listaddresses(const ExecutionContext& ctx, const di
                     addr_obj["confirmed"]  = balance.confirmed;
                     addr_obj["unconfirmed"]= balance.unconfirmed;
                     addr_obj["immature"]   = balance.immature;
-                    addr_obj["spendable"]  = balance.spendable;
+                    addr_obj["spendable"]  = transparent_only
+                        ? din::Json(Json::nullValue) : din::Json(balance.spendable);
                     addr_obj["utxo_count"] = balance.utxo_count;
                     addr_array.append(addr_obj);
                 }
             }
         }
 
+        if (RefuseIfLegacyTransparentTipNotCurrent(ctx, wallet_service, result)) return result;
         result = addr_array;
     } catch (const std::exception& e) {
         result["error"] = std::string("Failed to list addresses: ") + e.what();
@@ -1920,6 +2492,7 @@ din::Json rpc_context_wallet_listunspent(const ExecutionContext& ctx, const din:
     }
 
     try {
+        if (RefuseIfLegacyTransparentTipNotCurrent(ctx, wallet_service, result)) return result;
         int min_conf = 1;
         int max_conf = 9999999;
 
@@ -1972,11 +2545,17 @@ din::Json rpc_context_wallet_listunspent(const ExecutionContext& ctx, const din:
         auto lease = mgr.AcquireDatabaseLease();
         if (lease->Session() != session || lease->WalletName() != wallet_name)
             throw std::runtime_error("Wallet request selection changed");
+        const bool transparent_only = lease->LegacyTransparentState() ==
+            dinero::WalletManager::LegacyTransparentState::Complete;
+        lease.reset();
         if (mgr.getUTXOIndex() && (!index_use || mgr.getUTXOIndex() != &index_use->Index()))
             throw std::runtime_error("Wallet index owner does not match selected wallet");
+        std::optional<dinero::MempoolWalletView> mempool_view;
+        if (pool_use) mempool_view.emplace(pool_use->Pool());
         const dinero::Mempool* mempool = pool_use ? &pool_use->Pool() : nullptr;
 
-        auto utxos = mgr.listUnspentUTXOs(min_conf, max_conf, mempool);
+        auto utxos = mgr.listUnspentUTXOs(min_conf, max_conf,
+                                          mempool_view ? &*mempool_view : nullptr);
         if(funding){
             utxos.erase(std::remove_if(utxos.begin(),utxos.end(),[&](const auto& coin){
                 return funding->unavailable.contains(dinero::OutPoint(dinero::TxId(dinero::uint256::FromHexUnsafe(coin.txid)),coin.vout));
@@ -2002,7 +2581,7 @@ din::Json rpc_context_wallet_listunspent(const ExecutionContext& ctx, const din:
             din::Json utxo_obj;
             const bool solvable = mgr.hasSigningMaterialForScriptPubKey(utxo.script_pubkey);
             const bool locked = mgr.isUTXOLocked(utxo.txid, utxo.vout);
-            const bool spendable = utxo.spendable && solvable && !locked;
+            const bool spendable = !transparent_only && utxo.spendable && solvable && !locked;
 
             // Phase 35: Enhanced UTXO metadata
             utxo_obj["txid"] = utxo.txid;
@@ -2046,6 +2625,12 @@ din::Json rpc_context_wallet_listunspent(const ExecutionContext& ctx, const din:
             utxo_array.append(utxo_obj);
         }
 
+        pool_use.reset();
+        index_use.reset();
+        if (RefuseIfLegacyTransparentTipNotCurrent(ctx, wallet_service, result)) return result;
+        auto closing_lease = mgr.AcquireDatabaseLease();
+        if (closing_lease->Session() != session || closing_lease->WalletName() != wallet_name)
+            throw std::runtime_error("Wallet request selection changed");
         result = utxo_array;
     } catch (const std::exception& e) {
         result["error"] = std::string("Failed to list UTXOs: ") + e.what();
@@ -2159,6 +2744,11 @@ din::Json rpc_context_wallet_lockunspent(const ExecutionContext& ctx, const din:
             result["success"] = true;
             return result;
         }
+
+        // Lock changes affect coin selection and must not alter a wallet whose
+        // recovered coin view is receive/display-only. The no-argument query
+        // above remains available.
+        if (RefuseIfLegacyTransparentSpendUnavailable(ctx, wallet_service, result)) return result;
 
         // Special case: Lock/unlock ALL UTXOs (empty outputs array)
         if (has_outputs_param && outputs_array.size() == 0) {
@@ -2276,6 +2866,7 @@ din::Json rpc_context_wallet_abandontransaction(const ExecutionContext& ctx, con
     }
 
     try {
+        if (RefuseIfLegacyTransparentSpendUnavailable(ctx, wallet_service, result)) return result;
         auto& mgr = wallet_service->get();
         std::string txid = params[0].as<std::string>();
 
@@ -2365,7 +2956,13 @@ din::Json rpc_context_wallet_getinfo(const ExecutionContext& ctx, const din::Jso
                     "database as the exact backup and migrate funds to a mnemonic-backed wallet.";
             }
 
-            auto balance = mgr.getBalance();
+            const auto balance = ReadWithCurrentLegacyTransparentTip(ctx, wallet_service,
+                [](dinero::WalletManager& wallet, const std::string&) {
+                    return wallet.getBalance();
+                });
+            if (ReadLegacyTransparentScope(wallet_service, result["wallet_name"].asString()) ==
+                dinero::WalletManager::LegacyTransparentState::Complete)
+                MarkLegacyTransparentLimitedScope(result);
             result["balance"] = balance.total;
             result["utxo_count"] = balance.utxo_count;
 
@@ -2388,7 +2985,14 @@ din::Json rpc_context_wallet_getinfo(const ExecutionContext& ctx, const din::Jso
         }
         result["available_wallets"] = wallet_array;
 
+        if (wallet_service->hasActiveWallet() &&
+            RefuseAfterLegacyTransparentRead(ctx, wallet_service, result)) return result;
         result["rpc_schema"] = "din.wallet.v1";
+    } catch (const LegacyBalanceNotCurrent& e) {
+        din::Json refusal;
+        MarkLegacyBalanceNotCurrent(refusal, e);
+        if (result.isMember("wallet_name")) refusal["wallet_name"] = result["wallet_name"];
+        result = std::move(refusal);
     } catch (const std::exception& e) {
         result["error"] = std::string("Failed to get wallet info: ") + e.what();
     }
@@ -2522,9 +3126,22 @@ din::Json rpc_context_wallet_unlock(const ExecutionContext& ctx, const din::Json
             wallet_use->Wallet().unlockWallet(passphrase, timeout);
         }
         result["success"] = true;
-        std::string recovery_error;
-        if (!wallet_service->RecoverActiveWalletFromSnapshotIfNeeded(&recovery_error, unlocked_session)) {
-            result["recovery_warning"] = recovery_error;
+        const auto source = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
+        if (source && source->HasFullArchiveWalletIndexV3()) {
+            // Unlock only makes the keys available. The owner-scoped runtime
+            // worker certifies v3 recovery separately; the legacy snapshot
+            // hook always refuses v3 and its warning is not recovery status.
+            result["recovery_mode"] = "owner_scoped_async";
+        } else if (wallet_use->Wallet().AcquireDatabaseLease()->LegacyV3UpgradeRequired()) {
+            // Never run the full-archive v2 origin replay inline on this RPC;
+            // that class migrates only through the offline v3 upgrade.
+            result["recovery_mode"] = "upgrade_required";
+            result["recovery_warning"] = dinero::WalletManager::kLegacyWalletV3UpgradeRequired;
+        } else {
+            std::string recovery_error;
+            if (!wallet_service->RecoverActiveWalletFromSnapshotIfNeeded(&recovery_error, unlocked_session)) {
+                result["recovery_warning"] = recovery_error;
+            }
         }
         if (ctx.logger) {
             ctx.logger->info("[wallet.unlock] Wallet unlocked");
@@ -2673,12 +3290,53 @@ din::Json rpc_context_wallet_sendtoaddress(const ExecutionContext& ctx, const di
         return result;
     }
 
+    // A completed full-archive v3 recovery has an independently verified
+    // transparent coin inventory. Only this ordinary send path can use it;
+    // other wallet mutation RPCs retain the Orchard-enrollment refusal.
+    // #939: a native-complete wallet uses the same receipt-fenced payment
+    // owner; its change comes from the pooled chain. Orchard owners are
+    // authenticated before claiming send readiness or signing.
+    bool recovered_v3_send = false;
+    bool native_v3_send = false;
+#if DINERO_WALLET_RAW_ORCHARD
+    if (ctx.daemon->chainstate) {
+        auto source = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
+        if (source && source->HasFullArchiveWalletIndexV3()) {
+            auto use = dinero::WalletService::AcquireWalletUse(wallet_service);
+            auto lease = use->Wallet().AcquireDatabaseLease();
+            recovered_v3_send = lease->TypedTransparentState() ==
+                dinero::WalletManager::LegacyTransparentState::Complete;
+            native_v3_send = recovered_v3_send &&
+                lease->NativeV3TransparentState() == dinero::WalletManager::NativeV3State::Complete;
+        }
+    }
+#endif
+    if (recovered_v3_send) {
+        if (RefuseIfLegacyTransparentTipNotCurrent(ctx, wallet_service, result)) return result;
+        auto source = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
+        if (!source || !source->RecoveredV3TransparentSendSourceReady()) {
+            result["error"] = "Recovered payment selected source unavailable";
+            result["error_code"] = "wallet_v3_send_source_unavailable";
+            return result;
+        }
+    } else if (RefuseIfLegacyTransparentSpendUnavailable(ctx, wallet_service, result)) {
+        return result;
+    }
+
     // Check if wallet is locked
     if (wallet_service->get().isWalletLocked()) {
         result["error"] = "Wallet is locked. Use wallet.unlock first.";
         return result;
     }
-
+#if DINERO_WALLET_RAW_ORCHARD
+    if (native_v3_send && !rpc_context_native_v3_ordinary_inventory_ready(
+            ctx,wallet_service->get().getCurrentWalletName())) {
+        result["error"] = dinero::WalletManager::kNativeWalletSendUnavailableOnV3;
+        result["error_code"] = "wallet_native_send_unavailable_on_v3";
+        result["retryable"] = false;
+        return result;
+    }
+#endif
     // Check chainstate for UTXOs
     if (!ctx.daemon->chainstate) {
         result["error"] = "Chainstate service not available";
@@ -3125,9 +3783,47 @@ din::Json rpc_context_wallet_sendtoaddress(const ExecutionContext& ctx, const di
         int64_t estimated_fee = coin_result.fee;
         int64_t change_amount = coin_result.change_amount;
 
-        // Phase 6: Use client-specified change address if provided, otherwise derive
+        // The v3 recovery owns only the scripts already proved by its two
+        // receipts. Deriving a new script would invalidate those receipts;
+        // using the recipient for change could lose the remainder of a coin.
+        // Reuse an existing input address only after matching its recorded
+        // script and signing key. The payment owner checks it again at commit.
         std::string change_address;
-        if (!override_change_address.empty()) {
+        if (recovered_v3_send) {
+            if (!override_change_address.empty()) {
+                result["error"] = "Recovered transparent wallet cannot override its change address";
+                result["error_code"] = "wallet_v3_change_override_unavailable";
+                return result;
+            }
+            auto lease = wallet_use->Wallet().AcquireDatabaseLease();
+            if (lease->Session() != signing_identity.session ||
+                lease->WalletName() != signing_identity.name)
+                throw std::runtime_error("Recovered payment wallet selection changed");
+            auto pin = lease->CopyRecoverySeed(signing_identity.session);
+            if (native_v3_send) {
+                // First pooled change-chain address with no coin history. It
+                // was sealed by the enrollment receipts; nothing is derived.
+                change_address = lease->NativeV3PooledChangeAddress(*pin);
+            }
+            // A wallet enrolled before the change pool existed (and the legacy
+            // class) reuses an owned input address instead.
+            for (const auto& coin : selected_utxos) {
+                if (!change_address.empty()) break;
+                if (coin.address.empty() || coin.script_pubkey.empty()) continue;
+                auto recorded = wallet_use->Wallet().getScriptPubKeyForAddress(coin.address);
+                if (!recorded || *recorded != coin.script_pubkey) continue;
+                auto key = lease->ResolveSigningKey(coin.script_pubkey, *pin);
+                if (key && key->secret.size() == 32) {
+                    change_address = coin.address;
+                    break;
+                }
+            }
+            if (change_address.empty()) {
+                result["error"] = "Recovered transparent wallet has no existing owned change address";
+                result["error_code"] = "wallet_v3_change_owner_unavailable";
+                return result;
+            }
+        } else if (!override_change_address.empty()) {
             change_address = override_change_address;
             if (ctx.logger) {
                 ctx.logger->debug("[wallet.sendtoaddress] Using client-specified change address: " + change_address.substr(0, 20) + "...");
@@ -3135,7 +3831,7 @@ din::Json rpc_context_wallet_sendtoaddress(const ExecutionContext& ctx, const di
         } else {
             change_address = wallet_service->get().getNewAddress("change", "taproot");
         }
-        if (change_address.empty()) {
+        if (!recovered_v3_send && change_address.empty()) {
             // Fallback: use recipient address for change
             change_address = address;
             if (ctx.logger) {
@@ -3207,6 +3903,11 @@ din::Json rpc_context_wallet_sendtoaddress(const ExecutionContext& ctx, const di
                 return result;
             }
 
+            if (recovered_v3_send) {
+                if (RefuseIfLegacyTransparentTipNotCurrent(ctx, wallet_service, result)) return result;
+            } else if (RefuseIfLegacyTransparentSpendUnavailable(ctx, wallet_service, result)) {
+                return result;
+            }
             auto sign_result=chainstate_service->signAndStageWalletPayment(
                 wallet_use->Wallet(),signing_identity,build_result.unsigned_tx,
                 dinero::PendingPaymentIntent{address,parsed_amount_una,""});
@@ -3303,6 +4004,8 @@ din::Json rpc_context_wallet_sendtoaddress(const ExecutionContext& ctx, const di
         }
 
         result["available_keys"] = static_cast<int>(available_keys);
+        if (recovered_v3_send && RefuseAfterLegacyTransparentRead(ctx, wallet_service, result))
+            return result;
 
         if (ctx.logger) {
             ctx.logger->info("[wallet.sendtoaddress] Preview: " + std::to_string(amount_din) +
@@ -3350,7 +4053,49 @@ static din::Json SendManyWithWalletOwner(const ExecutionContext& ctx, const din:
         return result;
     }
 
+    // v8.2.5: a completed full-archive v3 recovery (legacy class) or a
+    // native-complete v3 wallet pays through the same receipt-fenced owner as
+    // wallet.sendtoaddress: its coins are the certified inventory and its
+    // change goes to an already-covered address, never a derived one.
+    bool recovered_v3_send = false;
+    bool native_v3_send = false;
+#if DINERO_WALLET_RAW_ORCHARD
+    if (ctx.daemon->chainstate) {
+        auto source = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
+        if (source && source->HasFullArchiveWalletIndexV3()) {
+            auto use = dinero::WalletService::AcquireWalletUse(wallet_service);
+            auto lease = use->Wallet().AcquireDatabaseLease();
+            recovered_v3_send = lease->TypedTransparentState() ==
+                dinero::WalletManager::LegacyTransparentState::Complete;
+            native_v3_send = recovered_v3_send &&
+                lease->NativeV3TransparentState() == dinero::WalletManager::NativeV3State::Complete;
+        }
+    }
+#endif
+    // True when the wallet cannot pay now (result carries the refusal).
+    const auto spend_refused = [&]() -> bool {
+        if (!recovered_v3_send) return RefuseIfLegacyTransparentSpendUnavailable(ctx, wallet_service, result);
+        if (RefuseIfLegacyTransparentTipNotCurrent(ctx, wallet_service, result)) return true;
+        auto source = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
+        if (!source || !source->RecoveredV3TransparentSendSourceReady()) {
+            result["error"] = "Recovered payment selected source unavailable";
+            result["error_code"] = "wallet_v3_send_source_unavailable";
+            return true;
+        }
+#if DINERO_WALLET_RAW_ORCHARD
+        if (native_v3_send && !wallet_service->get().isWalletLocked() &&
+            !rpc_context_native_v3_ordinary_inventory_ready(ctx, wallet_service->get().getCurrentWalletName())) {
+            result["error"] = dinero::WalletManager::kNativeWalletSendUnavailableOnV3;
+            result["error_code"] = "wallet_native_send_unavailable_on_v3";
+            result["retryable"] = false;
+            return true;
+        }
+#endif
+        return false;
+    };
+
     try {
+        if (spend_refused()) return result;
         if(required_identity && (!required_service || required_service!=wallet_service || !requested))
             throw std::runtime_error("Bound payment wallet service or request format changed");
         // Retain the actual manager through all synchronous callbacks. This
@@ -3649,7 +4394,33 @@ static din::Json SendManyWithWalletOwner(const ExecutionContext& ctx, const din:
         // Build transaction using only our pre-filtered candidate UTXOs so that
         // the builder never selects stale/CT/immature inputs we have no key for.
         dinero::TransactionBuilder builder(chainstate_service->utxoIndex());
-        std::string change_address = wallet_service->get().getNewAddress("change", "taproot");
+        // A v3 wallet owns only scripts its sealed receipts proved: change goes
+        // to a pooled change address (native), else to an owned candidate
+        // address whose key this seed resolves (legacy class). Deriving a new
+        // script would invalidate the receipts and leave change unscanned.
+        std::string change_address;
+        if (recovered_v3_send) {
+            auto lease = wallet_use->Wallet().AcquireDatabaseLease();
+            if (lease->Session() != signing_identity.session || lease->WalletName() != signing_identity.name)
+                throw std::runtime_error("Recovered payment wallet selection changed");
+            auto pin = lease->CopyRecoverySeed(signing_identity.session);
+            if (native_v3_send) change_address = lease->NativeV3PooledChangeAddress(*pin);
+            for (const auto& coin : utxos) {
+                if (!change_address.empty()) break;
+                if (coin.address.empty() || coin.script_pubkey.empty()) continue;
+                auto recorded = wallet_use->Wallet().getScriptPubKeyForAddress(coin.address);
+                if (!recorded || *recorded != coin.script_pubkey) continue;
+                auto key = lease->ResolveSigningKey(coin.script_pubkey, *pin);
+                if (key && key->secret.size() == 32) change_address = coin.address;
+            }
+            if (change_address.empty()) {
+                result["error"] = "Recovered transparent wallet has no existing owned change address";
+                result["error_code"] = "wallet_v3_change_owner_unavailable";
+                return result;
+            }
+        } else {
+            change_address = wallet_service->get().getNewAddress("change", "taproot");
+        }
 
         // The builder's vsize estimator can undercount the final serialized size
         // on some wallet states. Start conservatively, then rebuild with a higher
@@ -3692,6 +4463,7 @@ static din::Json SendManyWithWalletOwner(const ExecutionContext& ctx, const din:
             if(intent.request && static_cast<uint64_t>(unsigned_tx.fee)>intent.request->maximum_fee_una) {
                 result["error"]="Payment exceeds explicit request fee limit";return result;
             }
+            if (spend_refused()) return result;
             auto signed_result=intent.request
                 ? dinero::SignWalletRequestPreview(wallet_service->get(),signing_identity,unsigned_tx,intent)
                 : dinero::SignWalletTransaction(wallet_service->get(),signing_identity,unsigned_tx);
@@ -3725,6 +4497,7 @@ static din::Json SendManyWithWalletOwner(const ExecutionContext& ctx, const din:
             effective_fee_rate = std::max(effective_fee_rate * 2.0, effective_fee_rate + 1.0);
         }
 
+        if (spend_refused()) return result;
         auto retained = chainstate_service->signAndStageWalletPayment(wallet_use->Wallet(), signing_identity, unsigned_tx, intent);
         if (!retained.success) { result["error"] = "Payment retention failed: " + retained.error; return result; }
         build_result.transaction = std::move(retained.signed_tx.tx);
@@ -3823,6 +4596,19 @@ din::Json rpc_context_wallet_utxoproof(const ExecutionContext& ctx, const din::J
         if (txid.size() != 64 || txid.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) {
             result["error"] = "Invalid txid: expected 32-byte hexadecimal value";
             return result;
+        }
+
+        // The v2 wallet index rows of an unmigrated full-archive legacy
+        // wallet are not current; never answer a wallet amount from them.
+        if (const auto wallet_service = ctx.daemon->wallet
+                ? std::dynamic_pointer_cast<dinero::WalletService>(ctx.daemon->wallet) : nullptr;
+            wallet_service && wallet_service->hasActiveWallet()) {
+            auto use = dinero::WalletService::AcquireWalletUse(wallet_service);
+            if (use->Wallet().AcquireDatabaseLease()->LegacyV3UpgradeRequired()) {
+                MarkLegacyBalanceNotCurrent(result,
+                    LegacyBalanceNotCurrent(LegacyBalanceNotCurrent::UpgradeRequired{}));
+                return result;
+            }
         }
 
         // The index is a recognition check only. Its metadata is not the
@@ -4337,6 +5123,9 @@ din::Json rpc_context_wallet_validatestatelessbalance(const ExecutionContext& ct
         result["error"] = "No active wallet";
         return result;
     }
+    // This validator reports a spendable UTXO set. A transparent-only wallet
+    // has no supported postactivation signer or complete Orchard account view.
+    if (RefuseIfLegacyTransparentSpendUnavailable(ctx, wallet_service, result)) return result;
 
     if (!ctx.daemon->chainstate) {
         result["error"] = "Chainstate service not available";
@@ -4707,6 +5496,7 @@ din::Json rpc_context_wallet_listtransactions(const ExecutionContext& ctx, const
     }
 
     try {
+        if (RefuseIfLegacyTransparentTipNotCurrent(ctx, wallet_service, result)) return result;
         int limit = 100;
         int offset = 0;
         int min_conf = -1;
@@ -4812,10 +5602,16 @@ din::Json rpc_context_wallet_listtransactions(const ExecutionContext& ctx, const
             tx_obj["time"] = static_cast<double>(tx.time);
             tx_obj["label"] = tx.label;
             tx_obj["is_coinbase"] = tx.is_coinbase;
+            tx_obj["height"] = tx.height;
             PopulateWalletHistoryMetadata(tx_obj, tx);
             tx_array.append(tx_obj);
         }
 
+        if (RefuseIfLegacyTransparentTipNotCurrent(ctx, wallet_service, result)) {
+            // A selected-chain advance during history pagination must never
+            // leave stale transaction amounts in the response.
+            return result;
+        }
         result = tx_array;
     } catch (const std::exception& e) {
         result["error"] = std::string("Failed to list transactions: ") + e.what();
@@ -4825,7 +5621,7 @@ din::Json rpc_context_wallet_listtransactions(const ExecutionContext& ctx, const
 }
 
 /**
- * GetPrevoutInfo - Helper to lookup previous output information
+ * WalletGetPrevoutInfo - Helper to lookup previous output information
  *
  * Searches for a specific output from a previous transaction.
  * Tries multiple sources in order of efficiency:
@@ -4839,10 +5635,9 @@ din::Json rpc_context_wallet_listtransactions(const ExecutionContext& ctx, const
  * @param out_script [OUT] scriptPubKey of the output
  * @return true if prevout was found, false otherwise
  */
-template<typename ChainDBType>
-static bool GetPrevoutInfo(
+bool WalletGetPrevoutInfo(
     dinero::ChainstateService* chainstate,
-    ChainDBType* chain_db,
+    dinero::ChainDB* chain_db,
     dinero::BlockStorage* block_storage,
     uint32_t current_height,
     const uint256& prev_txid,
@@ -4850,7 +5645,32 @@ static bool GetPrevoutInfo(
     int64_t& out_value,
     std::vector<uint8_t>& out_script)
 {
-    // Search through blocks to find the previous transaction
+    if (chainstate) {
+        // Through the transaction index, with the reader that knows every
+        // transaction format (as blockchain.gettransaction does). The walk
+        // below reads each block as a historical block and skips the ones
+        // that do not read, so a coin created in a block that holds an
+        // Orchard transaction was never found.
+        const auto made = chainstate->getTransactionInclusion(prev_txid);
+        if (!made.ok()) return false;
+        if (made->body.IsOrchard()) {
+#if DINERO_WALLET_RAW_ORCHARD
+            const auto& outputs = made->body.Orchard().Outputs();
+            if (vout >= outputs.size()) return false;
+            out_value = static_cast<int64_t>(outputs[vout].amount_una);
+            out_script = outputs[vout].script_pub_key;
+            return true;
+#else
+            return false;  // a build without Orchard cannot read its outputs
+#endif
+        }
+        const auto& tx = made->body.Historical();
+        if (vout >= tx.vout.size()) return false;
+        out_value = tx.vout[vout].value.GetInt64();
+        out_script = tx.vout[vout].scriptPubKey;
+        return true;
+    }
+    // Without a chainstate service (tools, some tests): walk the chain.
     for (int32_t height = current_height; height >= 0; --height) {
         std::string block_hash_str = dinero::storage::GetBlockHash(chain_db, height);
         if (block_hash_str.empty()) continue;
@@ -4882,6 +5702,138 @@ static bool GetPrevoutInfo(
     }
 
     return false;  // Transaction not found
+}
+
+/**
+ * The chain part of wallet.gettransaction: block, inputs, outputs and fee of a
+ * confirmed transaction. The transaction is found through the transaction
+ * index with the reader that knows every transaction format. The walk that
+ * follows reads each block as a historical block and skips the ones that do
+ * not read, so on its own it never found a transaction in a block that holds
+ * an Orchard transaction.
+ */
+void AddWalletTransactionChainDetail(const ExecutionContext& ctx, const std::string& txid, din::Json& result) {
+    if (!ctx.daemon || !ctx.daemon->chainstate) return;
+    auto chainstate = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
+    if (!chainstate) return;
+    auto* chain_db = chainstate->GetChainDB();
+    if (!chain_db) return;
+
+    uint32_t current_height = chainstate->getBlockHeight();
+    uint256 target_txid = uint256::FromHexUnsafe(txid);
+    bool found_in_chain = false;
+
+    const auto render = [&](const dinero::Transaction& tx, const uint256& block_hash, int32_t height) {
+
+        // Add detailed breakdown
+        result["blockhash"] = block_hash.GetHex();
+        result["blockheight"] = static_cast<int>(height);
+
+        // Input breakdown
+        din::Json inputs_array = din::arr();
+        int64_t total_input = 0;
+        for (const auto& input : tx.vin) {
+            din::Json input_obj;
+            input_obj["txid"] = input.prevout.txid.AsUint256().GetHex();
+            input_obj["vout"] = static_cast<int>(input.prevout.vout);
+
+            // Lookup prevout amount (if not coinbase)
+            if (!tx.IsCoinbase()) {
+                int64_t prevout_value = 0;
+                std::vector<uint8_t> prevout_script;
+
+                if (WalletGetPrevoutInfo(
+                        chainstate.get(),
+                        chain_db,
+                        ctx.daemon ? ctx.daemon->block_storage.get() : nullptr,
+                        current_height,
+                        input.prevout.txid.AsUint256(),
+                        input.prevout.vout,
+                        prevout_value,
+                        prevout_script)) {
+                    input_obj["value"] = static_cast<double>(prevout_value) / 1e8;
+                    total_input += prevout_value;
+                }
+            }
+
+            inputs_array.append(input_obj);
+        }
+        result["inputs"] = inputs_array;
+        result["input_count"] = static_cast<int>(tx.vin.size());
+
+        // Output breakdown
+        din::Json outputs_array = din::arr();
+        uint64_t total_output = 0;
+        bool has_confidential_outputs = false;
+        for (size_t i = 0; i < tx.vout.size(); ++i) {
+            const auto& output = tx.vout[i];
+            din::Json output_obj;
+            output_obj["vout"] = static_cast<int>(i);
+            PopulateWalletOutputDisplay(output_obj, output);
+            output_obj["type"] = output.IsTaproot() ? "taproot" : (output.IsSegWitV0() ? "segwit_v0" : "legacy");
+            has_confidential_outputs = has_confidential_outputs || output.is_confidential;
+
+            // Check if this is a change output by comparing with wallet addresses
+            // For now, mark as "output" - wallet could enhance this
+            output_obj["category"] = "output";
+
+            outputs_array.append(output_obj);
+            if (!output.is_confidential) {
+                total_output += output.value.GetUna();  // Phase M.6.2
+            }
+        }
+        result["outputs"] = outputs_array;
+        result["output_count"] = static_cast<int>(tx.vout.size());
+        result["has_confidential_outputs"] = has_confidential_outputs;
+
+        // Add fee calculation (if inputs were resolved)
+        if (!tx.IsCoinbase() && total_input > 0 && !has_confidential_outputs) {
+            int64_t fee = total_input - static_cast<int64_t>(total_output);
+            result["fee"] = static_cast<double>(fee) / 1e8;
+            result["fee_una"] = static_cast<double>(fee);
+        } else if (has_confidential_outputs) {
+            result["fee_hidden"] = true;
+        }
+
+    };
+
+    const auto made = chainstate->getTransactionInclusion(target_txid);
+    if (made.ok()) {
+        found_in_chain = true;
+        if (made->body.IsOrchard()) {
+            result["blockhash"] = made->block_hash.GetHex();
+            result["blockheight"] = static_cast<int>(made->height);
+            result["classification"] = "orchard";
+            result["hint"] = "Use blockchain.gettransaction for the inputs, outputs and fee";
+        } else {
+            render(made->body.Historical(), made->block_hash, static_cast<int32_t>(made->height));
+        }
+    }
+
+    for (int32_t height = current_height; !found_in_chain && height >= 0 && height > static_cast<int32_t>(current_height) - 1000; --height) {
+        std::string block_hash_str = dinero::storage::GetBlockHash(chain_db, height);
+        if (block_hash_str.empty()) continue;
+
+        uint256 block_hash = uint256::FromHexUnsafe(block_hash_str);
+        auto block_result = ReadWalletRpcBlock(
+            chainstate.get(),
+            chain_db,
+            ctx.daemon ? ctx.daemon->block_storage.get() : nullptr,
+            block_hash);
+        if (block_result.status() != dinero::Status::Ok) continue;
+
+        for (const auto& tx : block_result.value().vtx) {
+            if (tx.GetTxid().AsUint256() == target_txid) {
+                found_in_chain = true;
+                render(tx, block_hash, height);
+                break;
+            }
+        }
+    }
+
+    if (!found_in_chain) {
+        result["note"] = "Transaction confirmed but detailed breakdown unavailable (block may be pruned)";
+    }
 }
 
 /**
@@ -4917,6 +5869,7 @@ din::Json rpc_context_wallet_gettransaction(const ExecutionContext& ctx, const d
     std::string txid = params[0].as<std::string>();
 
     try {
+        if (RefuseIfLegacyTransparentTipNotCurrent(ctx, wallet_service, result)) return result;
         // Get transaction from wallet history
         auto txs = wallet_service->get().getTransactionHistory(10000, 0);
         bool found = false;
@@ -4951,118 +5904,9 @@ din::Json rpc_context_wallet_gettransaction(const ExecutionContext& ctx, const d
         result["label"] = tx_info.label;
 
         // Try to get detailed breakdown from blockchain
-        if (ctx.daemon->chainstate) {
-            auto chainstate = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
-            if (chainstate) {
-                auto* chain_db = chainstate->GetChainDB();
-                if (chain_db) {
-                    // Search for transaction in blockchain for detailed breakdown
-                    uint32_t current_height = chainstate->getBlockHeight();
-                    uint256 target_txid = uint256::FromHexUnsafe(txid);
-                    bool found_in_chain = false;
+        AddWalletTransactionChainDetail(ctx, txid, result);
 
-                    for (int32_t height = current_height; height >= 0 && height > static_cast<int32_t>(current_height) - 1000; --height) {
-                        std::string block_hash_str = dinero::storage::GetBlockHash(chain_db, height);
-                        if (block_hash_str.empty()) continue;
-
-                        uint256 block_hash = uint256::FromHexUnsafe(block_hash_str);
-                        auto block_result = ReadWalletRpcBlock(
-                            chainstate.get(),
-                            chain_db,
-                            ctx.daemon ? ctx.daemon->block_storage.get() : nullptr,
-                            block_hash);
-                        if (block_result.status() != dinero::Status::Ok) continue;
-
-                        const dinero::Block& block = block_result.value();
-
-                        for (const auto& tx : block.vtx) {
-                            if (tx.GetTxid().AsUint256() == target_txid) {
-                                found_in_chain = true;
-
-                                // Add detailed breakdown
-                                result["blockhash"] = block_hash.GetHex();
-                                result["blockheight"] = static_cast<int>(height);
-
-                                // Input breakdown
-                                din::Json inputs_array = din::arr();
-                                int64_t total_input = 0;
-                                for (const auto& input : tx.vin) {
-                                    din::Json input_obj;
-                                    input_obj["txid"] = input.prevout.txid.AsUint256().GetHex();
-                                    input_obj["vout"] = static_cast<int>(input.prevout.vout);
-
-                                    // Lookup prevout amount (if not coinbase)
-                                    if (!tx.IsCoinbase()) {
-                                        int64_t prevout_value = 0;
-                                        std::vector<uint8_t> prevout_script;
-
-                                        if (GetPrevoutInfo(
-                                                chainstate.get(),
-                                                chain_db,
-                                                ctx.daemon ? ctx.daemon->block_storage.get() : nullptr,
-                                                current_height,
-                                                input.prevout.txid.AsUint256(),
-                                                input.prevout.vout,
-                                                prevout_value,
-                                                prevout_script)) {
-                                            input_obj["value"] = static_cast<double>(prevout_value) / 1e8;
-                                            total_input += prevout_value;
-                                        }
-                                    }
-
-                                    inputs_array.append(input_obj);
-                                }
-                                result["inputs"] = inputs_array;
-                                result["input_count"] = static_cast<int>(tx.vin.size());
-
-                                // Output breakdown
-                                din::Json outputs_array = din::arr();
-                                uint64_t total_output = 0;
-                                bool has_confidential_outputs = false;
-                                for (size_t i = 0; i < tx.vout.size(); ++i) {
-                                    const auto& output = tx.vout[i];
-                                    din::Json output_obj;
-                                    output_obj["vout"] = static_cast<int>(i);
-                                    PopulateWalletOutputDisplay(output_obj, output);
-                                    output_obj["type"] = output.IsTaproot() ? "taproot" : (output.IsSegWitV0() ? "segwit_v0" : "legacy");
-                                    has_confidential_outputs = has_confidential_outputs || output.is_confidential;
-
-                                    // Check if this is a change output by comparing with wallet addresses
-                                    // For now, mark as "output" - wallet could enhance this
-                                    output_obj["category"] = "output";
-
-                                    outputs_array.append(output_obj);
-                                    if (!output.is_confidential) {
-                                        total_output += output.value.GetUna();  // Phase M.6.2
-                                    }
-                                }
-                                result["outputs"] = outputs_array;
-                                result["output_count"] = static_cast<int>(tx.vout.size());
-                                result["has_confidential_outputs"] = has_confidential_outputs;
-
-                                // Add fee calculation (if inputs were resolved)
-                                if (!tx.IsCoinbase() && total_input > 0 && !has_confidential_outputs) {
-                                    int64_t fee = total_input - static_cast<int64_t>(total_output);
-                                    result["fee"] = static_cast<double>(fee) / 1e8;
-                                    result["fee_una"] = static_cast<double>(fee);
-                                } else if (has_confidential_outputs) {
-                                    result["fee_hidden"] = true;
-                                }
-
-                                break;
-                            }
-                        }
-
-                        if (found_in_chain) break;
-                    }
-
-                    if (!found_in_chain) {
-                        result["note"] = "Transaction confirmed but detailed breakdown unavailable (block may be pruned)";
-                    }
-                }
-            }
-        }
-
+        if (RefuseAfterLegacyTransparentRead(ctx, wallet_service, result)) return result;
     } catch (const std::exception& e) {
         result["error"] = std::string("Failed to get transaction: ") + e.what();
     }
@@ -5157,6 +6001,8 @@ din::Json rpc_context_wallet_createfundedpsbt(const ExecutionContext& ctx, const
         result["error"] = "No active wallet";
         return result;
     }
+
+    if (RefuseIfLegacyTransparentSpendUnavailable(ctx, wallet_service, result)) return result;
 
     if (params.empty() || !params[0].isObject()) {
         result["error"] = "Usage: wallet.createfundedpsbt {\"address\": amount, ...} [options]";
@@ -5287,6 +6133,7 @@ din::Json rpc_context_wallet_processpsbt(const ExecutionContext& ctx, const din:
     try {
         std::string psbt_base64 = params[0].as<std::string>();
         bool do_sign = params.size() < 2 || params[1].asBool();
+        if (do_sign && RefuseIfLegacyTransparentSpendUnavailable(ctx, wallet_service, result)) return result;
 
         // Decode PSBT
         dinero::PSBT psbt = dinero::PSBT::FromBase64(psbt_base64);
@@ -5607,6 +6454,7 @@ din::Json rpc_context_wallet_signrawtransaction(const ExecutionContext& ctx, con
     }
 
     try {
+        if (RefuseIfLegacyTransparentSpendUnavailable(ctx, wallet_service, result)) return result;
         std::string tx_hex = params[0].asString();
 
         // Deserialize transaction
@@ -5857,6 +6705,7 @@ din::Json rpc_context_wallet_signrawtransaction(const ExecutionContext& ctx, con
                             i,
                             prevout_entries[i],
                             validation_height,
+                            dinero::Params(),
                             prevout_entries,
                             &precomputed) !=
                         dinero::consensus::ScriptValidationResult::OK) {
@@ -5902,6 +6751,15 @@ din::Json rpc_context_wallet_sendrawtransaction(const ExecutionContext& ctx, con
     din::Json result;
     if (RefuseIfSafeMode(ctx, result)) return result;
 
+    // This wallet-namespaced alias must not silently bypass the recovered
+    // transparent-only wallet's receive/display-only scope. Generic external
+    // transaction relay remains available as mempool.sendrawtransaction.
+    if (ctx.daemon && ctx.daemon->wallet) {
+        auto wallet_service = std::dynamic_pointer_cast<dinero::WalletService>(ctx.daemon->wallet);
+        if (wallet_service && wallet_service->hasActiveWallet() &&
+            RefuseIfLegacyTransparentSpendUnavailable(ctx, wallet_service, result)) return result;
+    }
+
     // Phase 38: Wallet MUST route through mempool.sendrawtransaction
     // This ensures wallet doesn't bypass mempool policy validation
 
@@ -5937,6 +6795,7 @@ din::Json rpc_context_wallet_recordsend(const ExecutionContext& ctx, const din::
         result["error"] = "No active wallet";
         return result;
     }
+    if (RefuseIfLegacyTransparentSpendUnavailable(ctx, wallet_service, result)) return result;
 
     std::string txid, address;
     double amount_din = 0.0, fee_din = 0.0;
@@ -6022,6 +6881,7 @@ din::Json rpc_context_wallet_importprivkey(const ExecutionContext& ctx, const di
     }
 
     try {
+        if (RefuseIfLegacyTransparentAddressMutation(ctx, wallet_service, result)) return result;
         std::string privkey_str = params[0].asString();
         std::string label = params.size() >= 2 ? params[1].asString() : "";
         bool rescan = params.size() < 3 || params[2].asBool();
@@ -6315,6 +7175,7 @@ din::Json rpc_context_wallet_importwallet(const ExecutionContext& ctx, const din
     }
 
     try {
+        if (RefuseIfLegacyTransparentAddressMutation(ctx, wallet_service, result)) return result;
         std::string filename = params[0].as<std::string>();
         auto& wallet = wallet_service->get();
         uint64_t expected_session=0;
@@ -6417,18 +7278,25 @@ din::Json rpc_context_wallet_exportcsv(const ExecutionContext& ctx, const din::J
         return result;
     }
 
+    // A historical export must not turn an incomplete migration into a
+    // plausible CSV. Check before creating a file, then again before publish.
+    if (RefuseIfLegacyTransparentTipNotCurrent(ctx, wallet_service, result)) return result;
+
+    struct TemporaryExport {
+        std::filesystem::path path;
+        ~TemporaryExport() {
+            if (!path.empty()) {
+                std::error_code ignored;
+                std::filesystem::remove(path, ignored);
+            }
+        }
+    } temporary;
     try {
         std::string filename = params[0].as<std::string>();
+        const auto wallet_name = wallet_service->getCurrentWalletName();
         auto& wallet = wallet_service->get();
-
-        std::ofstream file(filename);
-        if (!file.is_open()) {
-            result["error"] = "Cannot open file for writing: " + filename;
-            return result;
-        }
-
-        // Write CSV header
-        file << "Date,Type,Address,Amount,TxID,Confirmations,Label\n";
+        std::ostringstream csv;
+        csv << "Date,Type,Address,Amount,TxID,Confirmations,Label\n";
 
         // Get transaction history
         auto txs = wallet.getTransactionHistory(10000, 0);  // Get up to 10k txs
@@ -6446,7 +7314,7 @@ din::Json rpc_context_wallet_exportcsv(const ExecutionContext& ctx, const din::J
             std::string label = tx.label;
 
             // Write CSV row
-            file << date_buf << ","
+            csv << date_buf << ","
                  << tx.category << ","
                  << address << ","
                  << std::fixed << std::setprecision(9) << tx.amount << ","
@@ -6455,8 +7323,37 @@ din::Json rpc_context_wallet_exportcsv(const ExecutionContext& ctx, const din::J
                  << label << "\n";
             exported++;
         }
+        if (wallet_service->getCurrentWalletName() != wallet_name) {
+            result["error"] = "Wallet selection changed during export";
+            result["error_code"] = "wallet_selection_changed";
+            return result;
+        }
+        if (RefuseAfterLegacyTransparentRead(ctx, wallet_service, result)) return result;
 
-        file.close();
+        // Write next to the destination so publication is a same-volume
+        // rename. The random suffix prevents concurrent exports colliding.
+        auto candidate = std::filesystem::path(filename);
+        candidate += ".partial-" +
+            std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) +
+            "-" + std::to_string(std::random_device{}());
+        if (std::filesystem::exists(candidate))
+            throw std::runtime_error("Temporary export path already exists");
+        temporary.path = std::move(candidate);
+        {
+            std::ofstream file(temporary.path, std::ios::binary | std::ios::trunc);
+            if (!file.is_open()) throw std::runtime_error("Cannot open export file for writing");
+            file << csv.str();
+            file.close();
+            if (!file) throw std::runtime_error("Failed to write export file");
+        }
+        if (wallet_service->getCurrentWalletName() != wallet_name) {
+            result["error"] = "Wallet selection changed during export";
+            result["error_code"] = "wallet_selection_changed";
+            return result;
+        }
+        if (RefuseAfterLegacyTransparentRead(ctx, wallet_service, result)) return result;
+        std::filesystem::rename(temporary.path, filename);
+        temporary.path.clear();
 
         result["filename"] = filename;
         result["transactions_exported"] = exported;
@@ -6502,7 +7399,6 @@ din::Json rpc_context_wallet_rescanblockchain(const ExecutionContext& ctx, const
         result["error"] = "No active wallet";
         return result;
     }
-
     auto chainstate_service = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
     if (!chainstate_service) {
         result["error"] = "Chainstate service not available";
@@ -6512,9 +7408,11 @@ din::Json rpc_context_wallet_rescanblockchain(const ExecutionContext& ctx, const
     const auto readiness = CheckRescanReadiness(chainstate_service);
     if (!readiness.ok) {
         result["error"] = readiness.reason;
+        if (!readiness.error_code.empty()) result["error_code"] = readiness.error_code;
         result["rescan_blocked"] = true;
         return result;
     }
+    if (RefuseIfLegacyTransparentAddressMutation(ctx, wallet_service, result)) return result;
 
     try {
         uint32_t current_height = chainstate_service->getBlockHeight();
@@ -6590,11 +7488,14 @@ din::Json rpc_context_wallet_rescanblockchain(const ExecutionContext& ctx, const
         //   - Reorg safety (clears UTXOs >= start_height)
         // ═══════════════════════════════════════════════════════════════
         constexpr int kRescanGapLimit = 20;
+        std::optional<dinero::storage::ChainDbWalletView> chain_view;
+        if (chain_db)
+            chain_view.emplace(*chain_db,
+                               ctx.daemon ? ctx.daemon->block_storage.get() : nullptr);
         bool rescan_ok = wallet.rescanBlockchain(
             start_height,
             kRescanGapLimit,
-            chain_db,
-            ctx.daemon ? ctx.daemon->block_storage.get() : nullptr);
+            chain_view ? &*chain_view : nullptr);
 
         if (!rescan_ok) {
             result["error"] = "Block-scanning rescan failed";
@@ -7040,8 +7941,12 @@ din::Json rpc_context_wallet_listaddresseswithbalances(const ExecutionContext& c
     }
 
     try {
+        if (RefuseIfLegacyTransparentTipNotCurrent(ctx, wallet_service, result)) return result;
         auto addresses = wallet_service->get().listAddresses(true);
         din::Json addr_array = din::arr();
+        const bool transparent_only = ReadLegacyTransparentScope(wallet_service,
+            wallet_service->getCurrentWalletName()) ==
+            dinero::WalletManager::LegacyTransparentState::Complete;
 
         auto build_path = [](const dinero::AddressRow& addr_row) -> std::string {
             if (addr_row.account < 0) {
@@ -7079,12 +7984,14 @@ din::Json rpc_context_wallet_listaddresseswithbalances(const ExecutionContext& c
                 addr_obj["confirmed"] = balance.confirmed;
                 addr_obj["unconfirmed"] = balance.unconfirmed;
                 addr_obj["immature"] = balance.immature;
-                addr_obj["spendable"] = balance.spendable;
+                addr_obj["spendable"] = transparent_only
+                    ? din::Json(Json::nullValue) : din::Json(balance.spendable);
                 addr_obj["utxo_count"] = balance.utxo_count;
                 addr_array.append(addr_obj);
             }
         }
 
+        if (RefuseIfLegacyTransparentTipNotCurrent(ctx, wallet_service, result)) return result;
         result = addr_array;
     } catch (const std::exception& e) {
         result["error"] = std::string("Failed to list addresses with balances: ") + e.what();
@@ -7162,8 +8069,82 @@ din::Json rpc_context_wallet_generateqrcode(const ExecutionContext& ctx, const d
     return result;
 }
 
+// Taproot index 0 is derived by RpcCreateHDWallet. This adds P2MR index 0 and,
+// when history is ready, Orchard account 0. A snapshot-backed first run may
+// explicitly defer Orchard, with no private receiver issued until authenticated
+// history is available. Address failures never undo wallet creation; callers
+// must check the returned per-receiver state.
+static void AddCreationReceiveAddresses(const ExecutionContext& ctx, din::Json& result,
+                                        bool defer_orchard) {
+    try {
+        if (auto* p2mr = g_rpcRegistry.lookup("wallet.getnewp2mraddress")) {
+            din::Json p2mr_params;
+            p2mr_params["account"] = 0;
+            p2mr_params["change"] = 0;
+            p2mr_params["address_index"] = 0;
+            p2mr_params["leaf_index"] = 0;
+            p2mr_params["label"] = "";
+            const auto issued = (*p2mr)(ctx, p2mr_params);
+            if (issued.isMember("address") && issued["address"].isString())
+                result["first_p2mr_address"] = issued["address"];
+            else
+                result["p2mr_error"] = issued.isMember("error") ? issued["error"] : din::Json("unavailable");
+        } else {
+            result["p2mr_error"] = "wallet.getnewp2mraddress handler not registered";
+        }
+    } catch (const std::exception& e) {
+        result["p2mr_error"] = e.what();
+    }
+#if DINERO_WALLET_RAW_ORCHARD
+    if (defer_orchard) {
+        // The newly generated wallet has no Orchard account or disclosed
+        // Orchard receiver. Its authenticated history can finish in the
+        // background while Taproot/P2MR are already usable.
+        result["orchard_deferred"] = true;
+    } else {
+        try {
+            din::Json orchard_params;
+            orchard_params["account"] = 0;
+            const auto orchard = rpc_context_wallet_orchard_createaccount(ctx, orchard_params);
+            if (orchard.isMember("address") && orchard["address"].isString())
+                result["first_orchard_address"] = orchard["address"];
+            else
+                result["orchard_error"] = orchard.isMember("error") ? orchard["error"] : din::Json("unavailable");
+        } catch (const std::exception& e) {
+            result["orchard_error"] = e.what();
+        }
+    }
+#else
+    (void)defer_orchard;
+    result["orchard_error"] = "Orchard wallet backend unavailable";
+#endif
+    // Bitcoin, from the same recovery words (the built-in Bitcoin wallet's
+    // account), when this node runs its Bitcoin client: the new wallet can
+    // be paid bitcoin, and sell DIN for it, without a further step. Absent
+    // on a node that does not run it; never an error of wallet creation.
+    try {
+        if (auto* btc = g_rpcRegistry.lookup("btc.enable")) {
+            const auto enabled = (*btc)(ctx, din::Json(Json::objectValue));
+            if (enabled.isObject() && enabled.isMember("address") && enabled["address"].isString())
+                result["first_btc_address"] = enabled["address"];
+        }
+    } catch (const std::exception&) {
+    }
+}
+
 din::Json rpc_context_wallet_createhd(const ExecutionContext& ctx, const din::Json& params) {
     din::Json result;
+
+    // Opt-in for the desktop first-run wizard. Older callers keep the
+    // all-receivers-ready contract. A deferred Orchard receiver is never
+    // advertised as an address and must be set up after history is ready.
+    if (params.isObject() && params.isMember("allow_deferred_orchard") &&
+        !params["allow_deferred_orchard"].isBool()) {
+        result["error"] = "allow_deferred_orchard must be a boolean";
+        return result;
+    }
+    const bool allow_deferred_orchard = params.isObject() &&
+        params.get("allow_deferred_orchard", false).asBool();
 
     if (!ctx.daemon || !ctx.daemon->wallet) {
         result["error"] = "Wallet service not available";
@@ -7176,10 +8157,114 @@ din::Json rpc_context_wallet_createhd(const ExecutionContext& ctx, const din::Js
         return result;
     }
 
-    const uint32_t birth_height = ctx.daemon->chainstate ? ctx.daemon->chainstate->getBlockHeight() : 0;
+    uint32_t birth_height = ctx.daemon->chainstate ? ctx.daemon->chainstate->getBlockHeight() : 0;
+    // A first run bootstrapping from a snapshot must not seal a placeholder
+    // birth (0 before the load, or a height not yet advanced to the base).
+    // Refuse before creating anything; the caller retries once the node is at
+    // its snapshot base.
+    if (const auto source = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
+        source && source->WalletBirthPrecedesSnapshot(birth_height)) {
+        result["error"] = "The node is still loading its starting snapshot; wallet was not created. Retry in a few minutes.";
+        result["error_code"] = "snapshot_bootstrap_pending";
+        result["retryable"] = true;
+        return result;
+    }
+    // Refuse before creating anything on a node that could never credit the
+    // wallet (see ChainstateService::NativeWalletServable).
+    if (const auto source = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate)) {
+        std::string unservable;
+        if (!source->NativeWalletServable(&unservable)) {
+            result["error"] = unservable;
+            result["error_code"] = "native_wallet_unservable";
+            result["retryable"] = false;
+            return result;
+        }
+    }
+#if DINERO_WALLET_RAW_ORCHARD
+    bool defer_orchard = false;
+    // The default post-activation contract promises an Orchard receiver and
+    // refuses before wallet creation until its history is authenticated.
+    // The explicit desktop fast path returns a typed, visible deferred state
+    // with no Orchard receiver; it never advertises a partial receiver.
+    if (birth_height >= dinero::Params().orchard_activation_height) {
+        const auto source = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
+        // Only a new, sealed-birth wallet on an authenticated full-v6
+        // snapshot may take the opt-in fast path. No Orchard key/account or
+        // address is issued before the full history source becomes usable.
+        defer_orchard = allow_deferred_orchard && source &&
+            source->IsAssumeUTXOActive() && source->HasOrchardSnapshotHistorySource();
+        if (!defer_orchard) {
+            // The read refuses when a block is delivered while it runs, which
+            // during a first run's catch-up is nearly every time. It is asked
+            // again for a few seconds before the user is told to come back.
+            const auto replay = source ? dinero::ReadRuntimeReplayWithRetry(
+                    [&] { return source->getRuntimeAccountReplay(); },
+                    [&] { return source->PhoneReplayCaptureCounts().first > 0; }) :
+                dinero::StatusOr<std::shared_ptr<const dinero::RuntimeAccountReplay>>(dinero::Status::Invalid);
+            if (!replay.ok()) {
+                result["error"] = "Orchard history is not ready; wallet was not created. Retry after history sync.";
+                result["error_code"] = "orchard_history_pending";
+                result["retryable"] = replay.status()==dinero::Status::NotFound ||
+                    replay.status()==dinero::Status::Invalid;
+                result["source_status"] = dinero::StatusToString(replay.status());
+                return result;
+            }
+        }
+    }
+#else
+    (void)allow_deferred_orchard;
+    const bool defer_orchard = false;
+#endif
+    // The history read above takes from a moment to a minute or more (its
+    // first build, then the bounded retry), and blocks keep arriving: the
+    // birth is the chain height when the wallet is created, not when the
+    // request came in. Nothing is held across that wait (no selected lock, no
+    // wallet lease, no creation owner). A height that moved is put through
+    // the snapshot guard again before anything is created.
+    if (ctx.daemon->chainstate) {
+        const uint32_t now_height = ctx.daemon->chainstate->getBlockHeight();
+        if (now_height != birth_height) {
+            birth_height = now_height;
+            if (const auto source = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
+                source && source->WalletBirthPrecedesSnapshot(birth_height)) {
+                result["error"] = "The node is still loading its starting snapshot; wallet was not created. Retry in a few minutes.";
+                result["error_code"] = "snapshot_bootstrap_pending";
+                result["retryable"] = true;
+                return result;
+            }
+        }
+    }
+    auto creation_owner = wallet_service->AcquireCreationOwner();
     result = dinero::rpc::RpcCreateHDWallet(params, &wallet_service->get(), birth_height);
     if (!result.isMember("error")) {
         wallet_service->EnsureRuntimeWalletBindings();
+        const bool encrypted = result.isMember("encrypted") && result["encrypted"].asBool();
+        if (encrypted) {
+            std::string password = params.isArray()&&params.size()>3&&params[3].isString()
+                ? params[3].asString()
+                : params.isObject()&&params.isMember("password")&&params["password"].isString()
+                    ? params["password"].asString() : std::string();
+            struct ClearPassword {
+                std::string& value;
+                ~ClearPassword() { if (!value.empty()) OPENSSL_cleanse(value.data(), value.size()); }
+            } clear_password{password};
+            try {
+                if (password.empty()) throw std::runtime_error("Creation password unavailable");
+                wallet_service->get().unlockWallet(password, 0);
+                AddCreationReceiveAddresses(ctx, result, defer_orchard);
+                wallet_service->get().lockWallet();
+            } catch (const std::exception& e) {
+                if (!wallet_service->get().isWalletLocked()) {
+                    try { wallet_service->get().lockWallet(); } catch(...) {}
+                }
+                if (!result.isMember("first_p2mr_address")) result["p2mr_error"] = e.what();
+                if (!result.isMember("first_orchard_address")) result["orchard_error"] = e.what();
+            }
+        } else {
+            AddCreationReceiveAddresses(ctx, result, defer_orchard);
+        }
+        result["addresses_ready"] = result.isMember("first_address") &&
+            result.isMember("first_p2mr_address") && result.isMember("first_orchard_address");
     }
     return result;
 }
@@ -7199,10 +8284,27 @@ din::Json rpc_context_wallet_recoversnapshot(const ExecutionContext& ctx,const d
             addresses.front().address!=params["expected_first_address"].asString()){
             result["error"]="Active wallet differs from requested recovery wallet";return result;
          }session=lease->Session();}
-        std::string error;const auto recovered=source->RecoverTransparentSnapshotWallet(wallet,&error,session);
-        if(!recovered){result["error"]=error;result["retryable"]=true;return result;}
+        std::string error;dinero::ChainstateService::SnapshotRecoveryOutcome outcome;
+        const auto recovered=source->RecoverTransparentSnapshotWallet(wallet,&error,session,false,&outcome);
+        if(!recovered){
+            result["error"]=error;
+            // Permanent capability refusals must not be hot-retried: both
+            // phone apps retry any retryable error every 15 seconds, and an
+            // Orchard-active node with NO configured V5 source cannot clear
+            // without provisioning (2026-11-11-native-v6-wallet-recovery-
+            // design.md). Everything else (locks, sessions, safe mode, typed
+            // history still downloading) stays retryable. The classification
+            // is the recovery function's typed outcome, not a string match.
+            result["retryable"]=outcome.refusal!=
+                dinero::ChainstateService::SnapshotRecoveryOutcome::Refusal::PermanentCapability;
+            return result;
+        }
         result["success"]=true;result["recovered_height"]=Json::UInt64(*recovered);
-        result["scope"]="transparent-current-coins-and-post-snapshot-history";
+        // The apps accept exactly this scope for a compact-v6 receipt; the
+        // legacy scope only qualifies a pre-Orchard base.
+        result["scope"]=outcome.composed_v6
+            ?"transparent-current-coins-and-post-snapshot-history-v6"
+            :"transparent-current-coins-and-post-snapshot-history";
         result["whole_wallet_certified"]=false;
         return result;
     }catch(const std::exception& e){result["error"]=e.what();return result;}
@@ -7227,10 +8329,28 @@ din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Jso
         rescan_requested = params["rescan"].asBool();
     }
 
+    // Same first-run window as wallet.createhd: while the node is still loading
+    // its starting snapshot (or its height has not reached the base), refuse
+    // before any effect, for rescan=true and rescan=false alike, so a restore
+    // never changes the selected wallet against a placeholder chain height.
+    if (const auto source = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
+        source && source->WalletBirthPrecedesSnapshot(source->getBlockHeight())) {
+        result["error"] = "The node is still loading its starting snapshot; wallet was not restored. Retry in a few minutes.";
+        result["error_code"] = "snapshot_bootstrap_pending";
+        result["retryable"] = true;
+        return result;
+    }
+
     // A restore changes the selected wallet/seed before its legacy rescan.
     // Refuse an unavailable historical source BEFORE those effects; returning
     // a warning after switching wallets leaves a new partial inventory active.
     // rescan=false remains an explicit key-import operation, never recovery.
+    // v8.2.4 (#939): a full-archive v3 index has no legacy rescan. A restored
+    // seed is recovered by the native v3 route instead: after the first
+    // unlock it enrolls with a FULL historical replay (a restored identity
+    // never has a sealed fresh birth), and Orchard account 0 is recovered
+    // from the authenticated v3 source.
+    bool native_v3_recovery = false;
     if (rescan_requested) {
         auto source = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
         if (!source) {
@@ -7238,6 +8358,7 @@ din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Jso
             result["recovery_required"] = true;
             return result;
         }
+        native_v3_recovery = source->HasFullArchiveWalletIndexV3();
         const auto selected = source->GetSyncSnapshot();
         auto* database = source->GetChainDB();
         const auto durable = database ? database->getTip() : dinero::StatusOr<dinero::TipInfo>(dinero::Status::Invalid);
@@ -7248,21 +8369,36 @@ din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Jso
             result["recovery_required"] = true;
             return result;
         }
-        const auto readiness = CheckRescanReadiness(source);
+        const auto readiness = native_v3_recovery ? RescanReadiness{true, {}, {}} : CheckRescanReadiness(source);
         if (!readiness.ok) {
             result["error"] = readiness.reason;
+            if (!readiness.error_code.empty()) result["error_code"] = readiness.error_code;
             result["rescan_blocked"] = true;
             return result;
         }
     }
 
-    result = dinero::rpc::RpcRestoreWallet(params, &wallet_service->get());
-    if (!result.isMember("error")) {
-        wallet_service->EnsureRuntimeWalletBindings();
+    {
+        // Exclusive creation owner (as wallet.createhd): no worker recovery or
+        // other RPC may enroll or read the restored wallet until its file,
+        // policy and gap-limit addresses exist. Released before any rescan.
+        auto creation_owner = wallet_service->AcquireCreationOwner();
+        result = dinero::rpc::RpcRestoreWallet(params, &wallet_service->get());
+        if (!result.isMember("error")) {
+            // The ordinary desktop restore also recovers Orchard account 0 on
+            // every node type: the runtime worker continues it while unlocked.
+            if (result.isMember("success") && result["success"].asBool())
+                wallet_service->get().setSetting(
+                    dinero::WalletManager::kOrchardAccount0RestorePendingSetting, "1");
+            wallet_service->EnsureRuntimeWalletBindings();
+        }
     }
 
     if (result.isMember("success") && result["success"].asBool()) {
-        if (rescan_requested) {
+        result["orchard_account0_recovery"] = "automatic_after_unlock";
+        if (native_v3_recovery) {
+            result["history_recovery"] = "native_v3_after_unlock";
+        } else if (rescan_requested) {
             din::Json rescan_params(Json::arrayValue);
             rescan_params.append(0);
             din::Json rescan_result = rpc_context_wallet_rescanblockchain(ctx, rescan_params);
@@ -7452,6 +8588,7 @@ din::Json rpc_context_wallet_importmnemonic(const ExecutionContext& ctx, const d
         if (!readiness.ok) {
             result["success"] = false;
             result["error"] = readiness.reason;
+            if (!readiness.error_code.empty()) result["error_code"] = readiness.error_code;
             result["rescan_blocked"] = true;
             result["hint"] = "Retry wallet.importmnemonic once chain activation failures stop, or import with rescan=false.";
             return result;
@@ -7463,6 +8600,8 @@ din::Json rpc_context_wallet_importmnemonic(const ExecutionContext& ctx, const d
         result["error"] = "Failed to cast wallet service";
         return result;
     }
+    if (wallet_service->hasActiveWallet() &&
+        RefuseIfLegacyTransparentAddressMutation(ctx, wallet_service, result)) return result;
     dinero::WalletManager* wallet_manager = &wallet_service->get();
 
     din::Json import_params = params;
@@ -7605,8 +8744,20 @@ din::Json rpc_context_wallet_importtaprootdescriptor(const ExecutionContext& ctx
         return result;
     }
 
+    // This import always rescans after persisting the key. A full-archive v3
+    // index has no legacy block rescan source, so refuse before the key or
+    // address is written, including while its wallet receipt is still Absent.
+    if (ctx.daemon->chainstate->HasFullArchiveWalletIndexV3()) {
+        result["error"] = "Taproot descriptor import requires a legacy block rescan unavailable on full-archive wallet index v3";
+        result["error_code"] = "wallet_v3_descriptor_rescan_unavailable";
+        result["success"] = false;
+        return result;
+    }
+
     // Get WalletManager from context
     auto& wallet_service = ctx.daemon->wallet;
+    if (wallet_service->hasActiveWallet() &&
+        RefuseIfLegacyTransparentAddressMutation(ctx, wallet_service, result)) return result;
     dinero::WalletManager* wallet_manager = &wallet_service->get();
 
     // Call the Taproot descriptor import implementation
@@ -7707,6 +8858,8 @@ din::Json rpc_context_wallet_importdescriptors(const ExecutionContext& ctx, cons
 
     // Get WalletManager from context
     auto& wallet_service = ctx.daemon->wallet;
+    if (wallet_service->hasActiveWallet() &&
+        RefuseIfLegacyTransparentAddressMutation(ctx, wallet_service, result)) return result;
     dinero::WalletManager* wallet_manager = &wallet_service->get();
 
     // Call the descriptor RPC implementation (din::Json is an alias for Json::Value)
@@ -7734,6 +8887,7 @@ din::Json rpc_context_wallet_consolidate(const ExecutionContext& ctx, const din:
     if (!chainstate_service || !chainstate_service->utxoIndex()) { result["ok"] = false; result["error"] = "UTXO index not available"; return result; }
 
     try {
+        if (RefuseIfLegacyTransparentSpendUnavailable(ctx, wallet_service, result)) { result["ok"] = false; return result; }
         const auto signing_identity=dinero::CaptureWalletSigningIdentity(wallet_service->get(),ctx.walletName);
         // RPC may pass the options object directly OR wrapped in a single-element
         // array (params == [ {...} ]). Normalize to the effective options object.
@@ -7947,6 +9101,7 @@ din::Json rpc_context_wallet_consolidate(const ExecutionContext& ctx, const din:
         auto br = dinero::UnsignedTxBuilder::Build(cins, outs, bo);
         if (!br.success) { result["ok"] = false; result["error"] = "Failed to build transaction: " + br.error; return result; }
 
+        if (RefuseIfLegacyTransparentSpendUnavailable(ctx, wallet_service, result)) { result["ok"] = false; return result; }
         auto sr=dinero::SignWalletTransaction(wallet_service->get(),signing_identity,br.unsigned_tx);
         if (!sr.success) { result["ok"] = false; result["error"] = "Failed to sign transaction: " + sr.error; return result; }
 

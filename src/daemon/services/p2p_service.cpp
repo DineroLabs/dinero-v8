@@ -1,6 +1,8 @@
 #include "consensus/release_profile.h"
 #include "consensus/orchard_profile.h"
 #include "daemon/services/p2p_service.h"
+#include "p2p/start_once_due.h"
+#include "p2p/cached_source.h"
 #include "daemon/services/relay_role_policy.h"
 #include "daemon/services/logger_service.h"
 #include "daemon/services/config_service.h"
@@ -42,6 +44,7 @@
 #include "daemon/wallet_input_proof_source.h"
 #include "daemon/config.h"
 #endif
+#include <iostream>
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
@@ -336,6 +339,12 @@ std::shared_ptr<const consensus::OrchardSnapshotSection> P2PService::ReadyActiva
 #endif
     return {};
 }
+uint64_t P2PService::OrchardCatalogExpectedBytes() const {
+#ifdef DINERO_HAS_ORCHARD_P2P
+    if(const auto client=CatalogDownload())return client->ExpectedBytes();
+#endif
+    return 0;
+}
 
 bool P2PService::SetNetworkActive(bool active) {
     if (!p2p_mgr_) {
@@ -430,7 +439,7 @@ P2PService::NetworkStatus P2PService::GetNetworkStatus() const {
 
     status.network_active = p2p_mgr_->is_network_active();
     status.listening = p2p_mgr_->IsListening();
-    status.listen_port = p2p_mgr_->get_listen_port();
+    status.listen_port = status.listening ? p2p_mgr_->get_listen_port() : 0;
     status.advertised_addresses = p2p_mgr_->get_advertised_addresses();
     // Explicit address or dial-back verified: what peers can actually dial.
     status.has_explicit_advertised = p2p_mgr_->has_proven_reachable();
@@ -529,7 +538,7 @@ P2PService::NetworkStatus P2PService::GetNetworkStatus() const {
     }
     {
         const auto autonomy = dinero::p2p::EvaluateBootstrapAutonomy(
-            connected_community_outbound, 0);
+            connected_community_outbound);
         dinero::p2p::PeerGovernorConfig governor_config;
         governor_config.max_configured_seed_hot = autonomy.max_bootstrap_hot;
         for (auto& candidate : governor_candidates) {
@@ -581,8 +590,8 @@ P2PService::NetworkStatus P2PService::GetNetworkStatus() const {
     if (p2p_mgr_) status.hole_punch = p2p_mgr_->punch_stats();
     if (p2p_mgr_ && p2p_mgr_->quic_endpoint()) {
         const auto* ep = p2p_mgr_->quic_endpoint();
-        status.quic_listening = ep->Listening();
-        status.quic_listen_port = ep->Port();
+        status.quic_listening = p2p_mgr_->accepts_inbound_quic();
+        status.quic_listen_port = status.quic_listening ? ep->Port() : 0;
         status.quic_sessions = ep->SessionCount();
     }
     return status;
@@ -683,6 +692,8 @@ std::string P2PService::RelayMode() const {
 }
 
 bool P2PService::IsRelayRoleEnabled() const {
+    if (config_ && !config_->GetString("p2p.connect", "").empty()) return false;
+    if (config_ && !config_->GetBool("p2p.listen", true)) return false;
     std::string operator_mode;
     {
         std::lock_guard<std::mutex> lock(relay_service_mutex_);
@@ -699,6 +710,8 @@ P2PService::RelayServiceStatus P2PService::GetRelayServiceStatus() const {
     const std::string configured = RelayMode();
     status.enabled = RelayRoleEnabled(status.mode, configured, relay_active_.load(),
                                       relay_verified_.load());
+    if (config_ && !config_->GetString("p2p.connect", "").empty()) status.enabled = false;
+    if (config_ && !config_->GetBool("p2p.listen", true)) status.enabled = false;
     return status;
 }
 
@@ -844,7 +857,7 @@ void P2PService::MaybeRunDynamicP2PActiveChurn(std::chrono::steady_clock::time_p
     }
 
     const auto autonomy = dinero::p2p::EvaluateBootstrapAutonomy(
-        connected_community_outbound, 0);
+        connected_community_outbound);
     dinero::p2p::PeerGovernorConfig governor_config;
     governor_config.max_configured_seed_hot = autonomy.max_bootstrap_hot;
     std::unordered_set<std::string> protected_anchors;
@@ -909,6 +922,19 @@ void P2PService::MaybeRunDynamicP2PActiveChurn(std::chrono::steady_clock::time_p
 //     used, and add_advertised_address gets the result.
 void P2PService::StartStunDiscoveryIfEnabled() {
     if (!p2p_mgr_) return;
+    // STUN contacts servers outside the configured peer list. A connect-only
+    // node must not make those ambient UDP requests. Without an inbound
+    // listener the discovered mapping cannot serve incoming peers either.
+    if (config_ && !config_->GetString("p2p.connect", "").empty()) {
+        std::lock_guard<std::mutex> lock(stun_status_mutex_);
+        stun_message_ = "disabled by connect-only";
+        return;
+    }
+    if (config_ && !config_->GetBool("p2p.listen", true)) {
+        std::lock_guard<std::mutex> lock(stun_status_mutex_);
+        stun_message_ = "disabled by listen=0";
+        return;
+    }
     const bool enabled = config_ ? config_->GetBool("p2p.stun.enabled", true) : true;
     if (!enabled) {
         std::lock_guard<std::mutex> lock(stun_status_mutex_);
@@ -1063,6 +1089,9 @@ void P2PService::StartSchedulerTickLoop() {
         int activate_tick_counter = 0;
         size_t reconnect_cursor = 0;
         auto last_invariant_check = std::chrono::steady_clock::now();
+#ifdef DINERO_HAS_ORCHARD_P2P
+        std::optional<std::chrono::steady_clock::time_point> orchard_history_priority_since;
+#endif
 
         while (scheduler_tick_running_.load(std::memory_order_relaxed)) {
             MaybeRemeasureStun();
@@ -1095,7 +1124,42 @@ void P2PService::StartSchedulerTickLoop() {
                         const auto& config = GetConfig();
                         const bool wants_history = dinero::nodecore::RuntimeRetainsHistoricalBodies(
                             config.sync_profile, config.utreexo_stateless);
-                        if (validating && wants_history && st.snapshot_base_height > 0) {
+                        bool prioritize_orchard_history = false;
+#ifdef DINERO_HAS_ORCHARD_P2P
+                        // A snapshot imported after P2P start (every first run)
+                        // makes the history workers due only now.
+                        if (st.assumeutxo_active) EnsureSnapshotHistoryWorkers();
+                        // Snapshot-born wallets need the independently verified
+                        // Orchard activation prefix before they can issue an
+                        // account. The peer receive loop also handles backfill
+                        // bodies, so continuous backfill can starve the catalog
+                        // transfer before the history worker can request its
+                        // first body. Give either active transfer one bounded
+                        // window long enough for the catalog and verified
+                        // history on slower Windows disks, then resume
+                        // validation if it cannot finish. The local
+                        // history cache can be reverified after restart without
+                        // receiving a new catalog manifest in this process.
+                        if (validating && wants_history) {
+                            const auto catalog = CatalogDownload();
+                            const auto history = PhoneHistoryDownload();
+                            const auto progress = history ? history->Observe() :
+                                p2p::OrchardPhoneHistoryDownload::Progress{};
+                            if ((catalog && catalog->InFlight()) ||
+                                (progress.requested && !progress.ready)) {
+                                    const auto now = std::chrono::steady_clock::now();
+                                    if (!orchard_history_priority_since) {
+                                        orchard_history_priority_since = now;
+                                        if (logger_interface_) logger_interface_->info(
+                                            "[P2PService] Prioritizing Orchard wallet history over snapshot body backfill for up to 45 minutes");
+                                    }
+                                    prioritize_orchard_history =
+                                        now - *orchard_history_priority_since < std::chrono::minutes(45);
+                            }
+                        }
+#endif
+                        if (validating && wants_history && st.snapshot_base_height > 0 &&
+                            !prioritize_orchard_history) {
                             ctx->block_download->EnableBackfill(
                                 1, st.snapshot_base_height, st.snapshot_base_block);
                         } else {
@@ -1183,18 +1247,15 @@ void P2PService::StartSchedulerTickLoop() {
                     auto anchors = dinero::config::getAnchorPeers(Params().name);
                     uint16_t anchor_port = Params().p2p_port;
                     auto connected_peers = p2p_mgr_->get_connected_peers();
-                    std::unordered_set<std::string> connected_ips;
-                    for (const auto& peer : connected_peers) {
-                        connected_ips.insert(peer.address);
-                    }
                     for (const auto& anchor : anchors) {
                         // Never reconnect to an anchor that resolves to a local interface —
                         // self-loops poison the BlockDownloadScheduler (see LocalInterfaceIps).
                         if (IsLocalInterfaceIp(anchor.hostname)) {
                             continue;
                         }
-                        if (connected_ips.find(anchor.hostname) == connected_ips.end()) {
-                            uint16_t port = (anchor.port != 0) ? anchor.port : anchor_port;
+                        uint16_t port = (anchor.port != 0) ? anchor.port : anchor_port;
+                        if (!dinero::daemon::hasConnectedOutboundAnchor(
+                                connected_peers, anchor.hostname, port)) {
                             if (p2p_mgr_->connect_to_peer(anchor.hostname, port)) {
                                 if (logger_interface_) {
                                     logger_interface_->info("[P2PService] Reconnecting anchor peer: " +
@@ -1628,15 +1689,6 @@ void P2PService::StartPortMappingIfEnabled() {
         port_mapping_message_ = "discovering (background)";
     }
 
-    // Defensive: if a prior worker is still around (e.g. Start was somehow
-    // re-entered), join it before launching another.
-    if (port_mapping_worker_.joinable()) {
-        port_mapping_cancel_.store(true);
-        port_mapping_wait_cv_.notify_all();
-        port_mapping_worker_.join();
-    }
-    port_mapping_cancel_.store(false);
-
     if (logger_interface_) {
         logger_interface_->info("[P2PService] P2P port mapping discovery dispatched in background (" +
                                 network::PortMappingModeName(mode) + ", timeout " +
@@ -1646,24 +1698,29 @@ void P2PService::StartPortMappingIfEnabled() {
     const int retry_seconds = std::max(
         30, config_->GetInt("p2p.portmap_retry_seconds", 300));
 
-    port_mapping_worker_ = std::thread([this, portmap_config, mode,
-                                        discovery_timeout_seconds,
-                                        retry_seconds]() mutable {
+    // Start() stops any previous worker first, bounded. The worker reaches
+    // this service only inside state->WithOwner(), and does all router I/O
+    // outside it, so StopPortMapping can abandon a worker stuck in a router
+    // call without the worker ever touching this service afterwards.
+    port_mapping_worker_.Start([this, portmap_config, mode,
+                                discovery_timeout_seconds,
+                                retry_seconds](
+                                   const std::shared_ptr<network::BoundedWorker::State>& state) mutable {
         network::PortMappingSession session;
         std::string advertised_host;
         uint16_t advertised_port = 0;
         bool mapped_once = false;
 
-        while (!port_mapping_cancel_.load()) {
+        while (!state->Cancelled()) {
             const auto deadline = std::chrono::steady_clock::now() +
                                   std::chrono::seconds(discovery_timeout_seconds);
-            portmap_config.should_abort = [this, deadline]() {
-                return port_mapping_cancel_.load() ||
+            portmap_config.should_abort = [state, deadline]() {
+                return state->Cancelled() ||
                        std::chrono::steady_clock::now() >= deadline;
             };
 
             const auto result = session.Start(portmap_config);
-            if (port_mapping_cancel_.load()) break;
+            if (state->Cancelled()) break;
 
             const bool timed_out = std::chrono::steady_clock::now() >= deadline;
             if (timed_out) session.Stop();
@@ -1674,88 +1731,91 @@ void P2PService::StartPortMappingIfEnabled() {
                 ParseEndpoint(result.external_address, portmap_config.external_port,
                               &next_host, &next_port);
 
-            {
-                std::lock_guard<std::mutex> lock(port_mapping_status_mutex_);
-                ++port_mapping_attempts_;
-                port_mapping_active_ = result.success && !timed_out;
-                if (port_mapping_active_ && mapped_once) ++port_mapping_renewals_;
-                if (p2p_mgr_) p2p_mgr_->set_port_mapping_active(port_mapping_active_);
-                port_mapping_protocol_ = port_mapping_active_ ? result.protocol : "";
-                port_mapping_external_address_ = port_mapping_active_
-                    ? result.external_address : "";
-                if (timed_out) {
-                    port_mapping_message_ = "discovery timed out after " +
-                        std::to_string(discovery_timeout_seconds) + "s; retry scheduled";
-                } else if (port_mapping_active_) {
-                    port_mapping_message_ = result.message + "; automatic renewal armed";
-                } else {
-                    port_mapping_message_ =
-                        (result.message.empty() ? "unavailable" : result.message) +
-                        "; retry scheduled";
+            // Publish under WithOwner only: no router I/O in here.
+            const bool owner_present = state->WithOwner([&] {
+                {
+                    std::lock_guard<std::mutex> lock(port_mapping_status_mutex_);
+                    ++port_mapping_attempts_;
+                    port_mapping_active_ = result.success && !timed_out;
+                    if (port_mapping_active_ && mapped_once) ++port_mapping_renewals_;
+                    if (p2p_mgr_) p2p_mgr_->set_port_mapping_active(port_mapping_active_);
+                    port_mapping_protocol_ = port_mapping_active_ ? result.protocol : "";
+                    port_mapping_external_address_ = port_mapping_active_
+                        ? result.external_address : "";
+                    if (timed_out) {
+                        port_mapping_message_ = "discovery timed out after " +
+                            std::to_string(discovery_timeout_seconds) + "s; retry scheduled";
+                    } else if (port_mapping_active_) {
+                        port_mapping_message_ = result.message + "; automatic renewal armed";
+                    } else {
+                        port_mapping_message_ =
+                            (result.message.empty() ? "unavailable" : result.message) +
+                            "; retry scheduled";
+                    }
                 }
-            }
 
-            if (!advertised_host.empty() &&
-                (!have_advertise || advertised_host != next_host || advertised_port != next_port) &&
-                p2p_mgr_) {
-                p2p_mgr_->remove_explicit_advertised_address(advertised_host,
-                                                             advertised_port);
-                advertised_host.clear();
-                advertised_port = 0;
-            }
-            if (have_advertise && !timed_out && p2p_mgr_) {
-                p2p_mgr_->add_advertised_address(next_host, next_port, /*learned=*/false,
-                                                 dinero::p2p::CandidateSource::PortMapping);
-                advertised_host = next_host;
-                advertised_port = next_port;
-            }
-
-            if (logger_interface_) {
-                if (result.success && !timed_out) {
-                    logger_interface_->info(
-                        "[P2PService] P2P port mapping " +
-                        std::string(mapped_once ? "renewed" : "established") + " via " +
-                        result.protocol + ": " + result.message);
-                } else {
-                    logger_interface_->warning(
-                        "[P2PService] P2P port mapping unavailable (" +
-                        network::PortMappingModeName(mode) + "): " +
-                        (timed_out ? "discovery timeout" : result.message) +
-                        "; retrying in " + std::to_string(retry_seconds) + "s");
+                if (!advertised_host.empty() &&
+                    (!have_advertise || advertised_host != next_host || advertised_port != next_port) &&
+                    p2p_mgr_) {
+                    p2p_mgr_->remove_explicit_advertised_address(advertised_host,
+                                                                 advertised_port);
+                    advertised_host.clear();
+                    advertised_port = 0;
                 }
-            }
+                if (have_advertise && !timed_out && p2p_mgr_) {
+                    p2p_mgr_->add_advertised_address(next_host, next_port, /*learned=*/false,
+                                                     dinero::p2p::CandidateSource::PortMapping);
+                    advertised_host = next_host;
+                    advertised_port = next_port;
+                }
+
+                if (logger_interface_) {
+                    if (result.success && !timed_out) {
+                        logger_interface_->info(
+                            "[P2PService] P2P port mapping " +
+                            std::string(mapped_once ? "renewed" : "established") + " via " +
+                            result.protocol + ": " + result.message);
+                    } else {
+                        logger_interface_->warning(
+                            "[P2PService] P2P port mapping unavailable (" +
+                            network::PortMappingModeName(mode) + "): " +
+                            (timed_out ? "discovery timeout" : result.message) +
+                            "; retrying in " + std::to_string(retry_seconds) + "s");
+                    }
+                }
+            });
+            if (!owner_present) break;
             mapped_once = mapped_once || (result.success && !timed_out);
 
             const auto delay = network::PortMappingNextActionDelay(
                 result.success && !timed_out,
                 portmap_config.lifetime_seconds,
                 retry_seconds);
-            std::unique_lock<std::mutex> wait_lock(port_mapping_wait_mutex_);
-            port_mapping_wait_cv_.wait_for(wait_lock, delay, [this] {
-                return port_mapping_cancel_.load();
-            });
+            state->WaitCancelled(std::chrono::duration_cast<std::chrono::milliseconds>(delay));
         }
 
         session.Stop();
-        if (!advertised_host.empty() && p2p_mgr_) {
-            p2p_mgr_->remove_explicit_advertised_address(advertised_host,
-                                                         advertised_port);
+        if (!advertised_host.empty()) {
+            state->WithOwner([&] {
+                if (p2p_mgr_) {
+                    p2p_mgr_->remove_explicit_advertised_address(advertised_host,
+                                                                 advertised_port);
+                }
+            });
         }
     });
 }
 
 void P2PService::StopPortMapping() {
-    // Signal cancel first so a worker that's mid-discovery exits without
-    // publishing or holding a stale router mapping. Then join: the worker
-    // is bounded by the underlying miniupnpc / libnatpmp call timing out
-    // (a few seconds in the worst case). We intentionally block shutdown
-    // here rather than detach so the captured `this` stays valid.
-    port_mapping_cancel_.store(true);
-    port_mapping_wait_cv_.notify_all();
-    if (port_mapping_worker_.joinable()) {
-        port_mapping_worker_.join();
+    // Cancel, then wait a bounded time. miniupnpc and libnatpmp calls cannot
+    // be interrupted, and a router that never answers must not hold up
+    // shutdown past the watchdog. A worker still blocked is abandoned: it
+    // can no longer reach this service, and its mapping lease expires.
+    if (port_mapping_worker_.Stop() == network::BoundedWorker::StopResult::Abandoned &&
+        logger_interface_) {
+        logger_interface_->warning(
+            "[P2PService] Port mapping worker still waiting on the router; leaving it behind");
     }
-    port_mapping_cancel_.store(false);
 
     {
         std::lock_guard<std::mutex> lock(port_mapping_status_mutex_);
@@ -1895,7 +1955,7 @@ bool P2PService::Init(DaemonContext& ctx) {
             const bool requested = network::TorOptInStore(
                 datadir + "/onion_service_enabled").Read().value_or(
                     config_->GetBool("p2p.listen_onion", false));
-            if (requested) {
+            if (requested && config_->GetBool("p2p.listen", true)) {
                 const auto embedded = embedded_tor_->Start();
                 if (embedded.running) {
                     onion_proxy_ = "127.0.0.1:" + std::to_string(embedded.socks_port);
@@ -1906,6 +1966,13 @@ bool P2PService::Init(DaemonContext& ctx) {
         }
         // Create P2PManager instance
         p2p_mgr_ = std::make_unique<::P2PManager>(listen_port_, external_ip_);
+        p2p_mgr_->set_listen_enabled(config_->GetBool("p2p.listen", true));
+        const int max_connections = config_->GetInt("p2p.maxconnections", 125);
+        if (max_connections < 1 || max_connections > 10000) {
+            logger_interface_->error("[P2PService] maxconnections must be between 1 and 10000");
+            return false;
+        }
+        p2p_mgr_->set_max_total_connections(static_cast<size_t>(max_connections));
         {
             ::P2PManager::RelayServiceLimits limits;
             limits.max_circuits = relay_service_status_.limits.max_circuits;
@@ -1997,7 +2064,8 @@ bool P2PService::Init(DaemonContext& ctx) {
         // simply won't engage on this node.
         {
             onion_service_requested_ =
-                config_ && config_->GetBool("p2p.listen_onion", false);
+                config_ && config_->GetBool("p2p.listen_onion", false) &&
+                config_->GetBool("p2p.listen", true);
             std::string control_host;
             uint16_t control_port = 0;
             const std::string control = config_->GetString(
@@ -2020,24 +2088,26 @@ bool P2PService::Init(DaemonContext& ctx) {
                 tor_onion_config_.control_host = "127.0.0.1";
                 tor_onion_config_.control_port = embedded_tor_->status().control_port;
             }
-            onion_runtime_ = std::make_unique<network::TorRuntimeController>(
-                network::TorOptInStore(datadir + "/onion_service_enabled"),
-                [this]() {
-                    return std::make_unique<network::TorOnionService>(tor_onion_config_);
-                },
-                [this](const std::string& address) {
-                    if (p2p_mgr_) p2p_mgr_->add_advertised_address(
-                        address, listen_port_, /*learned=*/true);
-                },
-                [this](const std::string& address) {
-                    if (p2p_mgr_) p2p_mgr_->remove_explicit_advertised_address(
-                        address, listen_port_);
-                });
-            const auto onion_status = onion_runtime_->Initialize(
-                onion_service_requested_);
-            onion_service_requested_ = onion_status.requested;
-            if (onion_status.requested && !onion_status.active) {
-                logger_interface_->warning("[P2PService] " + onion_status.message);
+            if (config_->GetBool("p2p.listen", true)) {
+                onion_runtime_ = std::make_unique<network::TorRuntimeController>(
+                    network::TorOptInStore(datadir + "/onion_service_enabled"),
+                    [this]() {
+                        return std::make_unique<network::TorOnionService>(tor_onion_config_);
+                    },
+                    [this](const std::string& address) {
+                        if (p2p_mgr_) p2p_mgr_->add_advertised_address(
+                            address, listen_port_, /*learned=*/true);
+                    },
+                    [this](const std::string& address) {
+                        if (p2p_mgr_) p2p_mgr_->remove_explicit_advertised_address(
+                            address, listen_port_);
+                    });
+                const auto onion_status = onion_runtime_->Initialize(
+                    onion_service_requested_);
+                onion_service_requested_ = onion_status.requested;
+                if (onion_status.requested && !onion_status.active) {
+                    logger_interface_->warning("[P2PService] " + onion_status.message);
+                }
             }
 
             auto node_identity = std::make_shared<dinero::daemon::NodeIdentity>();
@@ -2089,6 +2159,135 @@ bool P2PService::Init(DaemonContext& ctx) {
     }
 }
 
+// The workers that fetch and verify the Orchard history a snapshot-born node
+// lacks (a new wallet cannot be created without it). Whether they are needed
+// is only known once the snapshot is in: on a first run that is minutes after
+// P2P has started, so this is asked again from the scheduler tick loop until
+// it has started them, not decided once at start-up. Before, a first run never
+// requested the history at all and only a restart of the node did.
+void P2PService::EnsureSnapshotHistoryWorkers() {
+#ifdef DINERO_HAS_ORCHARD_P2P
+        if(snapshot_history_start_.Started())return;
+        std::lock_guard start(snapshot_history_start_mutex_);
+        const bool needs_snapshot_history=GetConfig().utreexo_stateless ||
+            (chainstate_ && chainstate_->HasOrchardSnapshotHistorySource());
+        const bool can_start=chainstate_&&
+           consensus::OrchardProfileConfigurationValid(Params())&&Params().orchard_activation_height!=UINT32_MAX&&
+           Params().orchard_catalog_commitment_activation_height==Params().orchard_activation_height;
+        auto* context=DaemonContext::instance();const auto headers=context?context->header_chain:nullptr;
+        if(!snapshot_history_start_.Due(needs_snapshot_history&&can_start&&headers))return;
+        {
+            {
+                if(GetConfig().utreexo_stateless){
+                    auto funding=std::make_shared<p2p::WalletFundingDownload>([this]{
+                        std::vector<p2p::OrchardCatalogClient::Peer> peers;
+                        if(p2p_mgr_&&p2p_mgr_->is_network_active())
+                            for(const auto& p:p2p_mgr_->connected_peer_sessions())
+                                peers.push_back({p.address,p.nonce,p.services});
+                        return peers;
+                    },[this](const auto& peer,const auto& command,const auto& bytes){
+                        ::P2PMessage message{};message.command=command;message.payload=bytes;
+                        return p2p_mgr_&&p2p_mgr_->is_network_active()&&p2p_mgr_->send_to_peer(peer.address,message,peer.session);
+                    });
+                    {std::lock_guard lock(orchard_catalog_download_mutex_);wallet_funding_bodies_=std::move(funding);}
+                }else{
+                    // A full-v6 snapshot has authenticated current state but
+                    // lacks the pre-base Orchard receipt history. Request the
+                    // same verified history that compact nodes use before a
+                    // newly created wallet is allowed to issue account 0.
+                    chainstate_->RequestRetainedPhoneHistoryData();
+                }
+                const auto cache=phone_history_root_?std::make_shared<p2p::OrchardHistoryCache>(*phone_history_root_):nullptr;
+                {std::lock_guard lock(orchard_catalog_download_mutex_);wallet_history_cache_=cache;}
+                // A refused cached activation proof retires the proof cache for
+                // this process: the catalog is then fetched from peers instead
+                // of retrying the same refused record forever.
+                const auto proof_cache_retired=std::make_shared<std::atomic<bool>>(false);
+                const auto cached_proof=[cache,headers,proof_cache_retired]()->std::optional<uint256>{
+                    consensus::HeaderIndexEntry first;
+                    if(!cache||proof_cache_retired->load())return {};
+                    try{
+                        if(headers->GetHeaderAtHeightCopy(Params().orchard_activation_height,first)&&cache->Has('p',first.hash))return first.hash;
+                    }catch(...){cache->Check();proof_cache_retired->store(true);}
+                    return {};
+                };
+                auto download=std::make_shared<p2p::OrchardCatalogDownload>(
+                // ConfigService owns the canonical --datadir binding. The
+                // legacy global datadir can be empty in embedded startup.
+                headers,std::filesystem::path(config_->DataDir()),
+                [this,source=chainstate_,cached_proof,
+                 next_check=std::chrono::steady_clock::time_point{},needed=false]() mutable {
+                    if(!p2p_mgr_||!p2p_mgr_->is_network_active())return false;
+                    // Catalog transfer is DATA only. During snapshot backfill
+                    // the selected lock can be occupied for a long stretch;
+                    // recheck the source at a bounded interval instead of
+                    // blocking every received page behind that lock. The
+                    // selected proof and final wallet adoption are fenced
+                    // independently before they gain authority.
+                    const auto now=std::chrono::steady_clock::now();
+                    if(now<next_check)return needed;
+                    needed=(GetConfig().utreexo_stateless&&source->NeedsOrchardActivationCatalog())||
+                        (source->PhoneHistoryTarget().has_value()&&!cached_proof());
+                    next_check=now+std::chrono::seconds(5);
+                    return needed;
+                },[this]{
+                    std::vector<p2p::OrchardCatalogDownload::Peer> peers;
+                    if(p2p_mgr_)for(const auto& p:p2p_mgr_->connected_peer_sessions())
+                        peers.push_back({p.address,p.nonce,p.services});
+                    return peers;
+                },[this](const auto& peer,const auto& command,const auto& bytes){
+                    ::P2PMessage message{};message.command=command;message.payload=bytes;
+                    return p2p_mgr_&&p2p_mgr_->send_to_peer(peer.address,message,peer.session);
+                });
+                {std::lock_guard lock(orchard_catalog_download_mutex_);orchard_catalog_download_=std::move(download);}
+                // The selected target is read at most every 5 s (it takes the
+                // selected lock). This source is called from the download's
+                // worker AND from every wallet thread that asks Ready(): the
+                // cache is therefore a locked one, not lambda state. A torn
+                // target matches nothing and reads as "history not ready".
+                const auto selected_target=std::make_shared<p2p::CachedSource<p2p::OrchardPhoneHistoryTarget>>(
+                    [source=chainstate_]{return source->PhoneHistoryTarget();},std::chrono::seconds(5));
+                auto history=std::make_shared<p2p::OrchardPhoneHistoryDownload>(headers,
+                    std::filesystem::path(config_->DataDir()),[this,source=chainstate_,cached_proof,selected_target]()
+                            ->std::optional<p2p::OrchardPhoneHistoryTarget> {
+                        const bool retained=bool(cached_proof());
+                        if(retained)source->RequestRetainedPhoneHistoryData(); // PUBLIC DATA scheduling only.
+                        if(!retained&&(!p2p_mgr_||!p2p_mgr_->is_network_active()))return std::nullopt;
+                        return selected_target->Get();
+                    },[this,cache,cached_proof,proof_cache_retired]{
+                        if(const auto first=cached_proof()){
+                            std::shared_ptr<const consensus::OrchardSnapshotSection> proof;
+                            try{
+                                cache->Read('p',*first,consensus::ORCHARD_SNAPSHOT_MAX_SECTION_BYTES,[&](uint64_t size,const auto& read){
+                                    proof=std::make_shared<const consensus::OrchardSnapshotSection>(
+                                        consensus::ReadOrchardSnapshotSection(size,read,std::filesystem::path(config_->DataDir())));});
+                                return proof; // Untrusted until PreparePhoneHistoryVerifier reauthenticates.
+                            }catch(...){cache->Check();proof_cache_retired->store(true);}
+                        }
+                        return ReadyActivationCatalog();
+                    },
+                    [source=chainstate_](auto proof,const auto& target){return source->PreparePhoneHistoryVerifier(std::move(proof),target);},
+                    [this]{std::vector<p2p::OrchardCatalogClient::Peer> peers;
+                        if(p2p_mgr_)for(const auto& p:p2p_mgr_->connected_peer_sessions())peers.push_back({p.address,p.nonce,p.services});
+                        return peers;},[this](const auto& peer,const auto& command,const auto& bytes){
+                        ::P2PMessage message{};message.command=command;message.payload=bytes;
+                        return p2p_mgr_&&p2p_mgr_->is_network_active()&&p2p_mgr_->send_to_peer(peer.address,message,peer.session);
+                    },cache,
+                    // Undocumented field fallback: support can set
+                    // orchard.history_window=1 (the previous one-request
+                    // behaviour) without a new build. Clamped to 1..16.
+                    size_t(std::max(1,config_?config_->GetInt("orchard.history_window",
+                        int(p2p::OrchardPhoneHistoryDownload::kDefaultWindow)):
+                        int(p2p::OrchardPhoneHistoryDownload::kDefaultWindow))));
+                // On stderr, with the other [OrchardHistory] lines: a
+                // capture of the node's stderr (a phone) must show it too.
+                std::cerr<<"[OrchardHistory] body window "<<history->Window()<<std::endl;
+                {std::lock_guard lock(orchard_catalog_download_mutex_);orchard_phone_history_=std::move(history);}
+            }
+        }
+#endif
+}
+
 void P2PService::StartOrchardHistoryWorkers() {
         // Only a full archival profile serves activation catalogs. The local
         // load/export switch does not gate this consensus-state transport.
@@ -2109,77 +2308,7 @@ void P2PService::StartOrchardHistoryWorkers() {
             }else wallet_input_server_=std::make_shared<p2p::WalletInputProofServer>(
                 [source=chainstate_](const auto& request){return ServeWalletInputProof(*source,request);},send);
         }
-        if(chainstate_&&GetConfig().utreexo_stateless&&
-           consensus::OrchardProfileConfigurationValid(Params())&&Params().orchard_activation_height!=UINT32_MAX&&
-           Params().orchard_catalog_commitment_activation_height==Params().orchard_activation_height){
-            auto* context=DaemonContext::instance();const auto headers=context?context->header_chain:nullptr;
-            if(headers){
-                auto funding=std::make_shared<p2p::WalletFundingDownload>([this]{
-                    std::vector<p2p::OrchardCatalogClient::Peer> peers;
-                    if(p2p_mgr_&&p2p_mgr_->is_network_active())for(const auto& p:p2p_mgr_->connected_peer_sessions())
-                        peers.push_back({p.address,p.nonce,p.services});
-                    return peers;
-                },[this](const auto& peer,const auto& command,const auto& bytes){
-                    ::P2PMessage message{};message.command=command;message.payload=bytes;
-                    return p2p_mgr_&&p2p_mgr_->is_network_active()&&p2p_mgr_->send_to_peer(peer.address,message,peer.session);
-                });
-                {std::lock_guard lock(orchard_catalog_download_mutex_);wallet_funding_bodies_=std::move(funding);}
-#ifndef _WIN32
-                const auto cache=phone_history_root_?std::make_shared<p2p::OrchardHistoryCache>(*phone_history_root_):nullptr;
-#else
-                // Retention requires the POSIX no-follow/no-replace contract.
-                // Keep the existing genuinely verified volatile source on
-                // other platforms; never replace these checks with weaker IO.
-                const std::shared_ptr<p2p::OrchardHistoryCache> cache;
-#endif
-                {std::lock_guard lock(orchard_catalog_download_mutex_);wallet_history_cache_=cache;}
-                const auto cached_proof=[cache,headers]()->std::optional<uint256>{
-                    consensus::HeaderIndexEntry first;
-                    if(cache&&headers->GetHeaderAtHeightCopy(Params().orchard_activation_height,first)&&cache->Has('p',first.hash))return first.hash;
-                    return {};
-                };
-                auto download=std::make_shared<p2p::OrchardCatalogDownload>(
-                // ConfigService owns the canonical --datadir binding. The
-                // legacy global datadir can be empty in embedded startup.
-                headers,std::filesystem::path(config_->DataDir()),
-                [this,source=chainstate_,cached_proof]{
-                    return p2p_mgr_&&p2p_mgr_->is_network_active()&&
-                        (source->NeedsOrchardActivationCatalog()||(source->PhoneHistoryTarget().has_value()&&!cached_proof()));
-                },[this]{
-                    std::vector<p2p::OrchardCatalogDownload::Peer> peers;
-                    if(p2p_mgr_)for(const auto& p:p2p_mgr_->connected_peer_sessions())
-                        peers.push_back({p.address,p.nonce,p.services});
-                    return peers;
-                },[this](const auto& peer,const auto& command,const auto& bytes){
-                    ::P2PMessage message{};message.command=command;message.payload=bytes;
-                    return p2p_mgr_&&p2p_mgr_->send_to_peer(peer.address,message,peer.session);
-                });
-                {std::lock_guard lock(orchard_catalog_download_mutex_);orchard_catalog_download_=std::move(download);}
-                auto history=std::make_shared<p2p::OrchardPhoneHistoryDownload>(headers,
-                    std::filesystem::path(config_->DataDir()),[this,source=chainstate_,cached_proof]{
-                        const bool retained=bool(cached_proof());
-                        if(retained)source->RequestRetainedPhoneHistoryData(); // PUBLIC DATA scheduling only.
-                        return retained||(p2p_mgr_&&p2p_mgr_->is_network_active())?source->PhoneHistoryTarget():std::nullopt;
-                    },[this,cache,cached_proof]{
-                        if(const auto first=cached_proof()){
-                            std::shared_ptr<const consensus::OrchardSnapshotSection> proof;
-                            cache->Read('p',*first,consensus::ORCHARD_SNAPSHOT_MAX_SECTION_BYTES,[&](uint64_t size,const auto& read){
-                                proof=std::make_shared<const consensus::OrchardSnapshotSection>(
-                                    consensus::ReadOrchardSnapshotSection(size,read,std::filesystem::path(config_->DataDir())));});
-                            return proof; // Untrusted until PreparePhoneHistoryVerifier reauthenticates.
-                        }
-                        return ReadyActivationCatalog();
-                    },
-                    [source=chainstate_](auto proof,const auto& target){return source->PreparePhoneHistoryVerifier(std::move(proof),target);},
-                    [this]{std::vector<p2p::OrchardCatalogClient::Peer> peers;
-                        if(p2p_mgr_)for(const auto& p:p2p_mgr_->connected_peer_sessions())peers.push_back({p.address,p.nonce,p.services});
-                        return peers;},[this](const auto& peer,const auto& command,const auto& bytes){
-                        ::P2PMessage message{};message.command=command;message.payload=bytes;
-                        return p2p_mgr_&&p2p_mgr_->is_network_active()&&p2p_mgr_->send_to_peer(peer.address,message,peer.session);
-                    },cache);
-                {std::lock_guard lock(orchard_catalog_download_mutex_);orchard_phone_history_=std::move(history);}
-            }
-        }
+        EnsureSnapshotHistoryWorkers();
         if(!offline_mode_&&chainstate_&&!GetConfig().utreexo_stateless&&(!prune_||!prune_->isEnabled())&&
            consensus::OrchardProfileConfigurationValid(Params())&&Params().orchard_activation_height!=UINT32_MAX&&
            Params().orchard_catalog_commitment_activation_height==Params().orchard_activation_height){
@@ -2219,6 +2348,34 @@ bool P2PService::Start() {
 
         const std::string connect_config = config_ ? config_->GetString("p2p.connect", "") : "";
         const bool connect_only = !connect_config.empty();
+        std::vector<std::string> configured_connect_nodes;
+        std::vector<std::pair<std::string, uint16_t>> allowed_dials;
+        if (connect_only) {
+            const uint16_t default_port = Params().p2p_port;
+            std::istringstream ss(connect_config);
+            std::string entry;
+            while (std::getline(ss, entry, ',')) {
+                // connect=0 is used by offline diagnostic harnesses.
+                if (entry.empty() || entry == "0") continue;
+                configured_connect_nodes.push_back(entry);
+                std::string host;
+                uint16_t port = 0;
+                if (ParseEndpoint(entry, default_port, &host, &port)) {
+                    allowed_dials.emplace_back(host, port);
+                }
+            }
+            // An explicitly configured direct QUIC target is also an
+            // operator-selected peer, even when TCP connect= is active.
+            std::istringstream quic(config_->GetString("p2p.quic_connect", ""));
+            while (std::getline(quic, entry, ',')) {
+                std::string host;
+                uint16_t port = 0;
+                if (ParseEndpoint(entry, default_port, &host, &port)) {
+                    allowed_dials.emplace_back(host, port);
+                }
+            }
+        }
+        p2p_mgr_->set_connect_only_targets(connect_only, std::move(allowed_dials));
 
         if (address_manager_) {
             p2p_mgr_->set_address_manager(address_manager_->getManager());
@@ -2293,7 +2450,7 @@ bool P2PService::Start() {
             }
         }
 
-        for (const auto& seed : seed_nodes_) {
+        for (const auto& seed : connect_only ? configured_connect_nodes : seed_nodes_) {
             std::string host;
             uint16_t port = 0;
             if (ParseEndpoint(seed, p2p_port, &host, &port)) {
@@ -2568,7 +2725,7 @@ bool P2PService::Start() {
             // Relay data is still guarded by the P2PManager caps: 64 KB/s per
             // circuit, 5 MB/s global, and 50 GB/day.
             p2p_mgr_->set_service_flags_provider([this, prune_svc,
-                                                  bridge_enabled]() -> uint64_t {
+                                                  bridge_enabled, connect_only]() -> uint64_t {
                 uint64_t flags = ServiceFlags::NODE_UTREEXO | ServiceFlags::NODE_COMPACT_TIMING_V1;
 #ifdef DINERO_HAS_ORCHARD_P2P
                 flags |= ServiceFlags::NODE_ORCHARD_V1;
@@ -2588,7 +2745,9 @@ bool P2PService::Start() {
                     flags |= ServiceFlags::NODE_RELAY;
                 }
                 flags |= p2p_mgr_->local_quic_service_bits();
-                flags |= ServiceFlags::NODE_DIALBACK;  // we answer reachchk
+                if (!connect_only) {
+                    flags |= ServiceFlags::NODE_DIALBACK;  // we answer reachchk
+                }
                 return flags;
             });
             bool pruned = prune_svc && prune_svc->isEnabled();
@@ -2642,7 +2801,11 @@ bool P2PService::Start() {
         }
 
         logger_interface_->info("[P2PService] P2P networking started successfully");
-        logger_interface_->info("[P2PService] Listening on port " + std::to_string(listen_port_));
+        if (config_->GetBool("p2p.listen", true)) {
+            logger_interface_->info("[P2PService] Listening on port " + std::to_string(listen_port_));
+        } else {
+            logger_interface_->info("[P2PService] Inbound listeners disabled (listen=0)");
+        }
 
         // Stage B: surface QUIC relay-transport readiness at startup so the
         // operator can see whether encrypted relay DATA can flow on this binary
@@ -2701,6 +2864,7 @@ void P2PService::ReleaseStoppedDependencies() {
     {std::lock_guard lock(orchard_catalog_download_mutex_);funding=std::move(wallet_funding_bodies_);history=std::move(orchard_phone_history_);download=std::move(orchard_catalog_download_);}
     inputs.reset();wallet_input_server_.reset();funding.reset();history.reset();download.reset();
     {std::lock_guard lock(orchard_catalog_download_mutex_);wallet_history_cache_.reset();}
+    {std::lock_guard start(snapshot_history_start_mutex_);snapshot_history_start_.Reset();}
     orchard_catalog_server_.reset();
     OnNewBlock = {};
     OnNewTx = {};
@@ -2771,16 +2935,22 @@ void P2PService::Stop() {
         if (onion_runtime_) onion_runtime_->Shutdown();
         if (embedded_tor_) embedded_tor_->Stop();
 
+        logger_interface_->info("[P2PService] Stopping port mapping...");
         StopPortMapping();
+        logger_interface_->info("[P2PService] Port mapping stopped");
 
         // NAT traversal Phase C1: tear down the STUN client (closes the
         // ephemeral UDP socket + joins the reader thread). Idempotent. The
         // endpoint outlives it, so unhook its STUN handler first.
         if (auto* ep = p2p_mgr_->quic_endpoint()) ep->SetStunHandler(nullptr);
+        logger_interface_->info("[P2PService] Stopping STUN client...");
         stun_client_.reset();
+        logger_interface_->info("[P2PService] STUN client stopped");
 
         // Stop P2P manager (disconnects all peers, stops threads)
+        logger_interface_->info("[P2PService] Stopping P2P manager...");
         p2p_mgr_->stop();
+        logger_interface_->info("[P2PService] P2P manager stopped");
 
         logger_interface_->info("[P2PService] P2P networking stopped cleanly");
 

@@ -19,6 +19,7 @@
 #include "common/annotated_mutex.h"
 #include "wallet/utxo_index.h"
 #include "wallet/runtime_funding_candidates.h"
+#include "wallet/runtime_recovery_limits.h"
 #include "interfaces/wallet_notifier.h"  // Phase 3D: Wallet event notifications
 #include "consensus/utreexo_accumulator.h"  // v0.14.0.4: Utreexo enforcement
 #include "consensus/header_convergence.h"  // #439: HeaderConvergence + pure rule
@@ -153,6 +154,13 @@ namespace pool {
  * - Start() initializes genesis block and loads chain state
  * - Stop() performs clean shutdown and flushes data
  */
+class WalletManager;
+// v8.2.4 (#939): issue every P2MR pool script an open native v3 P2MR target
+// owes (one #945 cross-store issuance each, pool row adopted atomically with
+// its watch script). Needs the unlocked wallet; throws on any failure. The
+// runtime worker calls it before a Pending native wallet's coverage.
+void FillNativeP2MRTargetsV3(WalletManager& wallet,uint64_t session);
+
 class ChainstateService : public IService, public std::enable_shared_from_this<ChainstateService> {
     struct SelectedReadUse;
 public:
@@ -193,6 +201,28 @@ public:
     };
     [[nodiscard]] static std::unique_ptr<WalletIndexUse> AcquireWalletIndexUse(
         std::shared_ptr<ChainstateService> source);
+    // Classification only; does not certify a selected wallet's v3 receipt.
+    bool HasFullArchiveWalletIndexV3() const;
+    // Static source class for a v2 index bind: Orchard configured and no
+    // stateless, compact, assumeutxo, snapshot or imported pre-base source.
+    // An incomplete legacy wallet on this class needs the offline v3 upgrade
+    // (WalletManager::MarkFullArchiveV2LegacySource); never auto-migrated.
+    bool FullArchiveV2LegacySourceClass(const UTXOIndex& index);
+    // Can a wallet created on this node now ever be credited by it? A wallet
+    // created by 8.2 is a native wallet: it is served through the v3 wallet
+    // index (a node synced from the first block), through an authenticated
+    // Orchard (v6) snapshot base, or by compact/stateless storage. A stateful
+    // node whose legacy (v2) wallet index still carries an older snapshot's
+    // markers is none of these: the v3 upgrade refuses it for good, and a
+    // native wallet created there replays the chain on every delivery pass
+    // and is never credited (mainnet, a Windows desktop started from a
+    // 52,287 snapshot: 1,100 DIN mined to a wallet that showed zero).
+    // False only for that class; `why` then holds what to tell the user.
+    bool NativeWalletServable(std::string* why);
+    // Source-side capability hint for a current recovered transparent wallet.
+    // Signing rechecks every condition and both wallet receipts under the
+    // selected lock; this alone never authorizes a payment.
+    bool RecoveredV3TransparentSendSourceReady();
 
     // Phase 39: ChainManager accessor (temporary - callers being migrated)
     ChainManager& chainManager();
@@ -219,7 +249,7 @@ public:
     // callers before I/O. Captures real storage owners briefly under the lock,
     // then reads and independently validates the hash-linked branch outside it.
     // A prepared result is not activation permission or an acknowledgment.
-    [[nodiscard]] std::unique_ptr<PreparedOrchardParent> PrepareSelectedOrchardParent();
+    [[nodiscard]] std::unique_ptr<PreparedOrchardParent> PrepareSelectedOrchardParent(bool prepare_catalog=true);
     // Read-only comparison against ALL current selected live/durable owners.
     // Result is valid only for this call, not a continuing readiness certificate.
     [[nodiscard]] std::optional<storage::LegacyRetirementRecord>
@@ -279,8 +309,29 @@ public:
     // snapshot's complete live leaf coverage and selected post-base bodies,
     // then applies owned coins/history under one wallet transaction. Does not
     // replace keys or certify pre-base spent history/other wallet consumers.
+    // Native v6 recovery (stages B+C of the design,
+    // 2026-11-11-native-v6-wallet-recovery-design.md): with an Orchard-active
+    // selected tip AND a configured wallet_recovery_v5_source (a V5 container
+    // at exactly the activation parent), the base coin set comes from that
+    // container and the activation..tip transparent effects from the verified
+    // composed account replay (typed tail); reports the tip. While the replay
+    // is not yet available the refusal is transient (retryable), unlike the
+    // permanent no-source capability refusal. v6_partial_base_for_tests is
+    // harness-only (no RPC sets it): it skips the typed tail, recovers ONLY
+    // the PARTIAL base set (coins spent after activation still counted) and
+    // reports the activation parent, never a client-visible scope.
+    // Typed recovery outcome for the RPC layer (stage C step 4): the refusal
+    // class drives retryable classification instead of a string match, and
+    // composed_v6 marks the typed-tail composed recovery whose success scope
+    // is transparent-current-coins-and-post-snapshot-history-v6.
+    struct SnapshotRecoveryOutcome {
+        enum class Refusal { None, Transient, PermanentCapability };
+        Refusal refusal=Refusal::None;
+        bool composed_v6=false;
+    };
     std::optional<uint32_t> RecoverTransparentSnapshotWallet(
-        WalletManager&,std::string* error=nullptr,uint64_t expected_session=0);
+        WalletManager&,std::string* error=nullptr,uint64_t expected_session=0,
+        bool v6_partial_base_for_tests=false,SnapshotRecoveryOutcome* outcome=nullptr);
     // Exact fresh imported activation parent only. Checked source/seed-bound
     // candidate discovery, NOT wallet history/index completion or coin authority.
     // Caller retains WalletUse/WalletIndexUse and holds no SQLite/selected owner.
@@ -438,6 +489,12 @@ public:
     // failures (missing-utxo, I/O) un-poisoned.
     bool ConnectTip(class CBlockIndex* tip_to_connect, std::string* out_error = nullptr,
                     bool* out_consensus_invalid = nullptr);
+    enum class StoredBodyBindingResult { Bound, Quarantined, StorageError };
+    // Used before both ordinary connect and the CSN reorg replay path, which
+    // deliberately bypasses ConnectTip. StorageError must abort activation.
+    StoredBodyBindingResult QuarantineIfStoredBodyUnbound(
+        class CBlockIndex* index, const Block& body);
+    bool QuarantineStoredBodyForReplacement(class CBlockIndex* index);
 
     // Mixed-body transitions require a complete typed consumer implementation.
     // Absence/refusal prevents the durable write; this is not an optional event.
@@ -603,7 +660,15 @@ public:
     // Export current UTXO set to snapshot file
     consensus::SnapshotExportResult ExportSnapshot(const std::filesystem::path& snapshot_path, bool compact_export = false);
     // Load UTXO set from snapshot file (fast sync)
-    consensus::SnapshotImportResult LoadSnapshot(const std::filesystem::path& snapshot_path);
+    // persisted_base_rehydrate is reserved for startup recovery of the exact
+    // base already recorded in the durable AssumeUTXO lifecycle. Fresh imports
+    // must use the default and satisfy the full header burial rule.
+    consensus::SnapshotImportResult LoadSnapshot(const std::filesystem::path& snapshot_path,
+                                                 bool persisted_base_rehydrate = false);
+    // RPC import of the configured first-run snapshot shares the bootstrap
+    // single-flight state with the automatic loader. A successful manual load
+    // must publish Loaded so wallet creation can leave the pending guard.
+    consensus::SnapshotImportResult LoadSnapshotFromRpc(const std::filesystem::path& snapshot_path);
 
     // Phase 42: AssumeUTXO State Management
     bool IsAssumeUTXOActive() const { return assumeutxo_active_; }
@@ -822,9 +887,39 @@ public:
     // Safe to poll from any thread.
     bool IsStarted() const { return started_flag_.load(); }
 
+    // Snapshot bootstrap lifecycle (see snapshot_bootstrap_state_ below).
+    enum class SnapshotBootstrapState { Inactive = 0, Pending, Loading, Loaded, Fallback };
     bool IsSnapshotBootstrapPending() const {
         const auto s = snapshot_bootstrap_state_.load();
         return s == SnapshotBootstrapState::Pending || s == SnapshotBootstrapState::Loading;
+    }
+    // A wallet created now would record `birth_height` as its birth. On a node
+    // bootstrapping from a snapshot, a birth below the snapshot base is never a
+    // real birth: the selected height is still a placeholder (0 before the load,
+    // or not yet advanced right after it). Such a wallet would sit below the
+    // base forever, where neither the Orchard receiver check nor the snapshot
+    // base origin applies, so it would never recover its coins. Callers refuse,
+    // retryably, while this is true. Nodes without a snapshot bootstrap
+    // (full sync, regtest, an existing datadir) are never affected.
+    static bool WalletBirthPrecedesSnapshot(SnapshotBootstrapState state, uint32_t base_height,
+                                            uint32_t birth_height) {
+        switch (state) {
+            case SnapshotBootstrapState::Pending:
+            case SnapshotBootstrapState::Loading: return true;
+            case SnapshotBootstrapState::Loaded: return birth_height < base_height;
+            case SnapshotBootstrapState::Inactive:
+            case SnapshotBootstrapState::Fallback: return false;
+        }
+        return true;
+    }
+    bool WalletBirthPrecedesSnapshot(uint32_t birth_height) const {
+        // Read the base only after observing a state that is published after
+        // it (Start writes path/base before Pending); Pending/Loading refuse
+        // without reading it.
+        const auto state = snapshot_bootstrap_state_.load();
+        if (state != SnapshotBootstrapState::Loaded)
+            return WalletBirthPrecedesSnapshot(state, 0, birth_height);
+        return WalletBirthPrecedesSnapshot(state, snapshot_bootstrap_base_height_, birth_height);
     }
     // Drive the deferred bootstrap: load if the base hash is now on the header
     // chain; give up (→ full IBD) if headers passed the base height without it.
@@ -899,6 +994,7 @@ public:
         if (!published_tip_valid_) return std::nullopt;
         return published_tip_height_;
     }
+    bool GetPublishedActiveHashAtHeight(uint32_t height, uint256& out_hash) const;
 
     std::string getBestBlockHash() const;
 
@@ -1013,6 +1109,16 @@ public:
     // Captures an indexed transaction from the selected canonical block under
     // the activation lock. Preserves its family and verifies ordinal and txid.
     StatusOr<MempoolTransaction> getTransactionBody(const uint256& txid) const;
+    // The same transaction with its block. NotFound means the transaction is
+    // not on the selected chain; any other failure means it could not be
+    // read, which a caller must report as such and never as "not found".
+    struct TransactionInclusion {
+        MempoolTransaction body;
+        uint256 block_hash;
+        uint32_t height;
+        uint32_t tip_height;
+    };
+    StatusOr<TransactionInclusion> getTransactionInclusion(const uint256& txid) const;
     struct BlockHeaderRpcSnapshot {
         BlockHeader header;
         uint32_t height;
@@ -1037,6 +1143,47 @@ public:
     // Explicit limits/missing origin material
     // refuse; this is not baseline certification or all-consumer readiness.
     StatusOr<std::shared_ptr<const RuntimeAccountReplay>> getRuntimeAccountReplay() const;
+    // Observational counters for the retained phone replay: full prefix builds
+    // versus tail-only extensions. No authority; diagnostics and tests only.
+    std::pair<uint64_t,uint64_t> PhoneReplayCaptureCounts() const{
+        return {phone_replay_full_builds_.load(),phone_replay_extensions_.load()};
+    }
+    // Full outbox material reads by getRuntimeAccountReplay (diagnostics/tests).
+    uint64_t PhoneReplaySourceReads() const{return phone_replay_source_reads_.load();}
+    // Full-archive replay uses the same immutable prefix/tail contract as the
+    // phone reader. These counters expose full rebuilds versus tail extension.
+    // While one of these is alive on a thread, a read of the full account
+    // replay that finds the retained view held by another reader answers the
+    // retryable Status::Invalid instead of rebuilding the replay (bounded by
+    // kFullReplayWorkerRefusals). For callers that come back by themselves:
+    // the runtime delivery worker.
+    struct PreferReplayRetryScope {
+        PreferReplayRetryScope();~PreferReplayRetryScope();
+        PreferReplayRetryScope(const PreferReplayRetryScope&)=delete;
+        PreferReplayRetryScope& operator=(const PreferReplayRetryScope&)=delete;
+    private:
+        const char* previous_caller_;
+    };
+    // The same for a wallet read that is asked again by whoever asked it (the
+    // wallet.orchard.* reads: a page polls them). It has its own allowance
+    // (kFullReplayReaderRefusals), so a polling page cannot use up the
+    // delivery worker's passes and push the worker into a rebuild.
+    struct ReaderReplayRetryScope {
+        ReaderReplayRetryScope();~ReaderReplayRetryScope();
+        ReaderReplayRetryScope(const ReaderReplayRetryScope&)=delete;
+        ReaderReplayRetryScope& operator=(const ReaderReplayRetryScope&)=delete;
+    private:
+        const char* previous_caller_;
+    };
+    // Consecutive "not now" answers given while the retained view was held:
+    // {to the delivery worker, to wallet reads}. Both return to zero when the
+    // view is extended or rebuilt (diagnostics/tests).
+    std::pair<uint32_t,uint32_t> FullReplayHeldRefusals() const{
+        return {full_replay_worker_refusals_.load(),full_replay_reader_refusals_.load()};}
+    void SetV3PendingReconcileHookForTest(std::function<void()> hook){test_after_v3_pending_reconcile_=std::move(hook);}
+    std::pair<uint64_t,uint64_t> FullReplayCaptureCounts() const{
+        return {full_replay_full_builds_.load(),full_replay_extensions_.load()};
+    }
     // Read-only archival source. No selected lock during proof work; a real
     // service-use pins DB/header lifetimes through shutdown and rechecks them.
     StatusOr<std::shared_ptr<const consensus::OrchardSnapshotSection>> captureOrchardActivationProof(
@@ -1061,6 +1208,7 @@ public:
     // On-demand below-snapshot history DATA only. Never publishes chainstate,
     // an outbox event, lifecycle flag, wallet owner or applied scan cursor.
     std::optional<p2p::OrchardPhoneHistoryTarget> PhoneHistoryTarget(bool require_request=true);
+    bool HasOrchardSnapshotHistorySource();
     // Scheduling PUBLIC cached bytes only, not wallet/state authority. A warm
     // cache still passes the same proof/body/selected-target constructors.
     void RequestRetainedPhoneHistoryData(){orchard_phone_history_requested_.store(true);}
@@ -1100,12 +1248,13 @@ public:
     std::unique_ptr<wallet::OrchardQueuedSpend> queueRuntimeWalletShieldPayment(
         WalletManager&,uint64_t session,uint32_t account,uint64_t expected_revision,
         const std::array<uint8_t,32>& operation,std::span<const orchard::WalletPayment>,
-        uint64_t fee_una,wallet::OrchardProofJobs&);
+        uint64_t fee_una,wallet::OrchardProofJobs&,
+        double min_fee_rate=0.0); // A new shield whose fee is below this rate at its size refuses before anything is reserved.
     std::unique_ptr<wallet::OrchardQueuedSpend> queueRuntimeWalletShield(
         WalletManager&,uint64_t session,uint32_t account,uint64_t expected_revision,
         const std::array<uint8_t,32>& operation,std::span<const orchard::ResolvedInput>,
         std::span<const orchard::WalletPayment>,std::span<const orchard::TransparentOutput>,
-        uint64_t fee_una,wallet::OrchardProofJobs&);
+        uint64_t fee_una,wallet::OrchardProofJobs&,double min_fee_rate=0.0);
     // Own proof/request, resolve selected coins, sign with exact wallet keys,
     // recheck the selected head and verify both authorizations, then retain
     // Ready in a checked FULL commit before returning any signed bytes. Caller
@@ -1119,7 +1268,8 @@ public:
         WalletManager&,uint64_t session,uint32_t account,const std::array<uint8_t,32>& operation,
         std::span<const orchard::ResolvedInput>,std::span<const orchard::WalletPayment>,
         std::span<const orchard::TransparentOutput>,uint64_t fee_una,wallet::OrchardProofJobs&,
-        std::vector<uint8_t>* current_input_proof=nullptr,bool reacquire_input_proofs=false);
+        std::vector<uint8_t>* current_input_proof=nullptr,bool reacquire_input_proofs=false,
+        double min_fee_rate=0.0); // A not-yet-signed shield below this rate refuses before Ready.
 
 
 
@@ -1128,7 +1278,28 @@ public:
     // source has no canonical wallet log to resume. A nonnull result reports
     // an earned captured prefix, never lasting readiness or global inventory.
     StatusOr<std::shared_ptr<const RuntimeEnrolledWalletRecoveryResult>>
-        resumeRuntimeWalletRecoveryIfNeeded(WalletManager&, UTXOIndex&, uint64_t expected_session = 0);
+        resumeRuntimeWalletRecoveryIfNeeded(WalletManager&, UTXOIndex&, uint64_t expected_session = 0,
+            size_t legacy_material_limit_bytes = 128*1024*1024);
+    // v8.2.4 (#939): a wallet restored from its seed (wallet.restore marks
+    // it) recovers Orchard account 0 without a manual RPC. Advances the
+    // bounded, resumable recovery once while the wallet is unlocked and
+    // clears the mark when it completes. Best effort: a refusal only retries
+    // on the next pass. Caller holds the wallet-index use and no lease/lock.
+    void continueRestoredOrchardAccount0(WalletManager&, uint64_t expected_session);
+    // The v2 worker body; the public entry adds the restored-wallet step.
+    StatusOr<std::shared_ptr<const RuntimeEnrolledWalletRecoveryResult>>
+        resumeRuntimeWalletRecoveryIfNeededImpl(WalletManager&, UTXOIndex&, uint64_t expected_session,
+            size_t legacy_material_limit_bytes);
+    // Full-archive v3 has a metadata-only index and no legacy wallet worker.
+    // Enrolls one authenticated named wallet, restores its transparent history
+    // from a checked source prefix, then resumes both owner-scoped stores.
+    // A captured prefix is progress only; it is not whole-wallet readiness.
+    // advanced_partial is set only when this call durably advanced a bounded
+    // ordinary or Orchard prefix but did not complete the captured head.
+    StatusOr<std::shared_ptr<const RuntimeEnrolledWalletRecoveryResult>>
+        resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager&, UTXOIndex& metadata_index,
+            uint64_t expected_session = 0, size_t material_limit_bytes = 128*1024*1024,
+            size_t orchard_events_per_pass = 0, bool* advanced_partial = nullptr);
     // Distinct automatic Orchard-only delivery for the authenticated completed
     // imported owner. Null success means NOT this source composition; failure
     // never falls back to mixed replay or earns missing transparent baselines.
@@ -1137,7 +1308,8 @@ public:
     // Null ONLY for another source composition or BOTH absent baselines.
     // Every failed/partial/invalid mixed attempt remains closed, never fallback.
     StatusOr<std::shared_ptr<const RuntimeImportedMixedRecoveryResult>>
-        resumeRuntimeImportedMixedRecovery(WalletManager&,UTXOIndex&,uint64_t expected_session);
+        resumeRuntimeImportedMixedRecovery(WalletManager&,UTXOIndex&,uint64_t expected_session,
+            size_t material_limit_bytes = kWalletRecoveryMaterialLimitBytes);
     // Observation-only readmission fence at the genuinely empty activation
     // parent. Restores/rechecks every declared encrypted owner under the current
     // source; does not adopt transparent receipts or manufacture delivery.
@@ -1163,7 +1335,15 @@ public:
     // genesis through the exact runtime head, including disconnect/reconnect.
     // Read-only source material: does not replace invalidated store receipts.
     StatusOr<std::shared_ptr<const RuntimeWalletCoverageProjection>> getRuntimeWalletCoverage(
-        WalletManager&,uint64_t expected_session,UTXOIndex&) const;
+        WalletManager&,uint64_t expected_session,UTXOIndex&,
+        size_t material_limit_bytes = kWalletRecoveryMaterialLimitBytes) const;
+    // Full archival v3 capture owns no legacy index coin/script map. The
+    // metadata handle only authenticates the selected owner; source bytes are
+    // replayed from the verified chain at a retained outbox prefix. New tip
+    // extensions may follow that prefix, but a reorg of it is refused.
+    StatusOr<std::shared_ptr<const RuntimeWalletCoverageProjection>> getRuntimeWalletCoverageV3(
+        WalletManager&,uint64_t expected_session,UTXOIndex& metadata_index,
+        size_t material_limit_bytes = 128*1024*1024) const;
     // Recheck exact selected source and authenticate wallet owners/rows before
     // index-first and ordinary-second baseline commits. Not account catch-up
     // or all-consumer readiness; caller must complete normal recovery after it.
@@ -1203,6 +1383,11 @@ public:
      * @return true if block was accepted, false if rejected
      */
     bool ProcessIncomingBlockHex(const std::string& blockHex, const std::string& peer_id);
+    // The ordered CSN worker may receive ingress acceptance without active-tip
+    // connection. Permit a corrected same-hash body to reach ingress again.
+    void ForgetCompletedBlockForRetry(const uint256& hash);
+    // Dispatches CSN body retries after the activation lock has been released.
+    void DispatchQueuedCsnBodyRefetches();
 
     /**
      * @brief Process incoming block from P2P network (Block struct)
@@ -1560,6 +1745,13 @@ public:
         std::shared_ptr<ChainstateService> owner);
 
 private:
+    // One recoverOrchardAccount0 pass. Lets OrchardAccountDelivery::CatalogChanged
+    // through so the caller can retry it; every other failure is a Status.
+    StatusOr<wallet::OrchardAccount0RecoveryProgress> recoverOrchardAccount0Once(
+        WalletManager&,uint64_t expected_session,bool restart);
+    // Refill the full-node coin cache only after restoring the selected forest
+    // and exact snapshot lifecycle. Frozen rows alone do not authorize a spend.
+    bool RestoreStatefulSnapshotCoinCache(std::string& error);
     friend class DaemonApp;
     std::shared_ptr<ChainDB> StageCompletedActivationRoot(const daemon::DatadirGuard&);
     // Startup-only reconstruction. The caller owns the datadir and has not
@@ -1577,6 +1769,40 @@ private:
         const std::optional<RuntimeOutboxCursor>& captured_head,
         const RuntimeOutboxCursor& after,size_t maximum_events,size_t maximum_bytes) const;
     bool AuditSelectedOrchardTipUnderLock(std::string* reason) const;
+    // The audit above costs seconds (it stages and abandons a full disconnect
+    // of the tip on the live forest) and ran five times for every accepted
+    // block, under the selected lock. Its verdict depends only on the selected
+    // tip, the durable store and the restored coin state. A PASS is therefore
+    // remembered with everything that can change it, and the audit is skipped
+    // only while all of it is unchanged: the same tip entry and its index
+    // fields, the store's open generation and RocksDB write sequence (every
+    // write to any column advances it), the UTXO set's best block and height,
+    // the forest's leaf count and every root slot, and safe mode off. Any
+    // difference, any doubt (fence unavailable), a failed audit, compact
+    // storage and the snapshot-base audit all run the real audit. Nothing is
+    // remembered across a restart. Guarded by activation_mutex_.
+    struct SelectedTipAuditPass {
+        const CBlockIndex* tip=nullptr;
+        uint256 hash;
+        uint32_t height=0;
+        uint32_t status=0,file_number=0,data_pos=0,data_size=0,undo_file=0,undo_pos=0,undo_size=0;
+        std::pair<uint64_t,uint64_t> store_fence{0,0};
+        uint256 utxo_best;
+        uint32_t utxo_height=0;
+        uint64_t forest_leaves=0;
+        std::vector<std::optional<consensus::UtreexoHash>> forest_roots;
+        bool operator==(const SelectedTipAuditPass&) const=default;
+    };
+    std::optional<SelectedTipAuditPass> CurrentSelectedTipAuditKeyUnderLock() const;
+    mutable std::optional<SelectedTipAuditPass> selected_tip_audit_pass_;
+    mutable std::atomic<uint64_t> selected_tip_audits_run_{0};
+    mutable std::atomic<uint64_t> selected_tip_audits_reused_{0};
+public:
+    // How many selected-tip audits ran in full, and how many reused a pass.
+    std::pair<uint64_t,uint64_t> SelectedTipAuditCounts() const {
+        return {selected_tip_audits_run_.load(),selected_tip_audits_reused_.load()};
+    }
+private:
     // Recheck a reconstructed activation parent without publishing it.
     bool AuditCompactBoundaryUnderLock(const CBlockIndex&,std::string* reason) const;
     bool AuditHistoricalCompactTipUnderLock(const CBlockIndex&,std::string* reason) const;
@@ -1588,6 +1814,20 @@ private:
 
     struct CompactStartupReadUse;
     struct ParentPreparationScope;
+    // One completed immutable boundary proof per service/profile/parent. This
+    // mutex is acquired only outside the selected-chain lock.
+    struct BoundaryParentCache;
+    std::mutex boundary_parent_cache_mutex_;
+    std::unique_ptr<BoundaryParentCache> boundary_parent_cache_;
+    // Completed activation-parent proof material reused by post-activation
+    // branch preparations (reorgs). Held only briefly; never across a replay.
+    struct ActivationParentCache;
+    std::mutex activation_parent_cache_mutex_;
+    std::unique_ptr<ActivationParentCache> activation_parent_cache_;
+    std::atomic<uint64_t> activation_parent_cache_hits_{0};
+    std::atomic<uint64_t> activation_parent_replays_{0};
+    bool HasActivationParentCache();
+    void ResetActivationParentCache();
     struct PreparedOrchardExtension;
     struct PreparedOrchardInverse;
     std::unique_ptr<PreparedOrchardInverse> CaptureOrchardInverseUnderLock();
@@ -1667,6 +1907,10 @@ private:
         std::unique_ptr<PreparedOrchardExtension> extension;
         std::string extension_wire;
     };
+    // Test access only: split capture, detached completion and exact rebind so
+    // a candidate can be staged deterministically between the proof and the
+    // commit without adding a callback to the production replay hot loop.
+    friend struct OrchardActivationParentTestAccess;
     // Retains startup lifetime without opening ordinary read admission. Proof
     // work runs outside the activation lock; binding never publishes a tip.
     struct PreparedCompactStartupAudit {
@@ -1686,9 +1930,20 @@ private:
     bool CheckCompactStartupDeliveryUnderLock(PreparedCompactStartupAudit&,bool capture) const;
     friend struct CompactStartupAuditTestAccess;
     bool CompleteActivationParentPlan(ActivationParentPlan&);
+    bool CompleteActivationParentPlanBody(ActivationParentPlan&);
     void ActivateBestChainPass(const ActivationParentPlan*,std::unique_ptr<ActivationParentPlan>&,bool,
         PreparedOrchardInverse* = nullptr);
-    bool CompletePreparedOrchardParent(PreparedOrchardParent&);
+    bool CompletePreparedOrchardParent(PreparedOrchardParent&,bool prepare_catalog=true,bool audit_canonical=false);
+    bool CompletePreparedOrchardBranch(PreparedOrchardParent&,size_t historical_bytes);
+    bool CompleteOrchardForkBranch(PreparedOrchardParent&);
+    static bool PlanUsesForkBase(const ActivationParentPlan&);
+    // Fork plans refused because of the node's own data, keyed by (fork,
+    // best, active tip): the next plan for the same switch takes the
+    // activation-parent path instead of retrying the same refusal.
+    bool ForkPathRefused(const uint256& fork,const uint256& best,const uint256& active) const;
+    void RecordForkPathRefusal(const uint256& fork,const uint256& best,const uint256& active);
+    mutable std::mutex fork_path_refusals_mutex_;
+    std::set<std::tuple<uint256,uint256,uint256>> fork_path_refusals_;
     bool BindActivationParentUnderLock(CBlockIndex*,CBlockIndex*,const std::vector<CBlockIndex*>&,
         const std::vector<CBlockIndex*>&,const ActivationParentPlan*,std::unique_ptr<ActivationParentPlan>&,
         bool,std::unique_ptr<ParentPreparationScope>&);
@@ -1715,16 +1970,31 @@ private:
     StatusOr<std::unique_ptr<const ImportedWalletSource>> CaptureImportedWalletSourceUnderLock(
         const std::unique_lock<std::mutex>& snapshot, UTXOIndex&);
     struct ImportedOrchardDeliverySource;
+    // Requires activation_mutex_. The full-archive admission for a legacy
+    // transparent wallet: no compact, stateless, snapshot or imported base.
+    bool FullArchiveV2LegacySourceUnderLock(const UTXOIndex& index);
     StatusOr<std::shared_ptr<const RuntimeWalletOriginProjection>> captureRuntimeWalletOrigin(
-        WalletManager&,uint64_t,UTXOIndex*,bool existing_identity_only,bool public_history,bool& body_data_pending,bool retained_history = false) const;
+        WalletManager&,uint64_t,UTXOIndex*,bool existing_identity_only,bool public_history,bool& body_data_pending,
+        bool retained_history = false,size_t material_limit_bytes = kWalletRecoveryMaterialLimitBytes,
+        const std::optional<RuntimeOutboxCursor>& captured_head = std::nullopt,
+        bool fresh_empty_prefix = false,
+        const std::optional<std::pair<uint32_t,uint256>>& snapshot_base_origin = std::nullopt) const;
+    // #939 phase 3: Orchard account delivery for a native-complete wallet on a
+    // full-archive v3 source. Writes Orchard account state only.
+    // False success means a bounded, durable Orchard prefix was applied and
+    // the worker should revisit it after serving the transparent wallet.
+    StatusOr<bool> resumeRuntimeOrchardDeliveryV3(WalletManager&,UTXOIndex& metadata_index,
+        uint64_t session,size_t max_events);
     StatusOr<std::shared_ptr<const RuntimeWalletCoverageProjection>> captureRuntimeWalletCoverage(
-        WalletManager&,uint64_t,UTXOIndex&,bool public_history,bool& body_data_pending,bool retained_history = false) const;
+        WalletManager&,uint64_t,UTXOIndex&,bool public_history,bool& body_data_pending,
+        bool retained_history = false,size_t material_limit_bytes = kWalletRecoveryMaterialLimitBytes) const;
     std::unique_ptr<const ImportedOrchardDeliverySource> CaptureImportedOrchardDeliveryUnderLock(
         const std::unique_lock<std::mutex>&,UTXOIndex&,const RuntimeAccountReplay&);
     // Transport is not storage authority. This narrower pre-boundary route
     // accepts ONLY independently executed full backing, never assumed state.
     bool CheckIndependentLegacyMobileParentUnderLock() const;
     std::shared_ptr<const RuntimeAccountReplay> CaptureEmptyActivationParentReplayUnderLock();
+    std::shared_ptr<const RuntimeAccountReplay> CaptureEmptyActivationParentReplay();
     // Caller owns snapshot_load_mutex_ THEN activation_mutex_. The context
     // retains its original full/explicit-proof coin authority unchanged.
     bool CheckRuntimeAccountReplayCurrentUnderLock(const RuntimeAccountReplay&,
@@ -1765,6 +2035,7 @@ private:
     friend struct WalletBatchPaymentTestAccess;
     friend struct PreBaseLookupTestAccess;
     friend struct UtreexoProofCaptureTestAccess;
+    friend struct WalletV3MaintenanceTestAccess;
     struct ShieldedStateSnapshot {
         uint256 root;
         uint64_t tree_size{0};
@@ -1772,6 +2043,13 @@ private:
     };
 
     bool VerifyForkPointForestUnderLock(CBlockIndex*);
+    // Before a stateful reorganisation disconnects anything: does the forest
+    // still match the commitment in the active tip's header (the state after
+    // that block)? Unavailable: the header's commitment could not be read.
+    // The tip is read with whichever reader fits it: the historical decoder
+    // cannot read a block that holds an Orchard transaction.
+    enum class TipForestCheck { Matches, Mismatch, Unavailable };
+    TipForestCheck CheckTipForestBeforeReorgUnderLock(uint256* expected = nullptr, uint256* actual = nullptr);
     bool PrepareRuntimeReorgUnderLock(const std::vector<CBlockIndex*>& disconnect,
         const std::vector<CBlockIndex*>& connect, std::unique_ptr<RuntimeReorgTransition>&);
     bool DisconnectOrchardTip(CBlockIndex*);
@@ -1781,6 +2059,7 @@ private:
     bool LoadShieldedState();
     consensus::SnapshotExportResult ExportOrchardSnapshot(const std::filesystem::path&, bool compact_export = false);
     consensus::SnapshotImportResult LoadOrchardSnapshot(const std::filesystem::path&);
+    bool HasPersistedActiveSnapshotBase(const uint256& base_hash, uint32_t base_height) const;
     bool InitOrchardSnapshotStorage();
     bool StartOrchardSnapshotStorage();
     bool InitCompactSnapshotBootstrap(const std::filesystem::path&);
@@ -2052,6 +2331,45 @@ private:
     // ❌ DELETED: std::unique_ptr<ChainDB> chain_db_ (violated ONE DB Definition)
     // ChainDB is owned by global g_chain_manager, constructed by DaemonApp
     mutable std::mutex wallet_index_use_mutex_;
+    // One retained phone activation-prefix replay. Later captures extend its
+    // tail with new outbox events instead of re-verifying the whole history.
+    // Serializes replay capture; never held by a caller of activation_mutex_.
+    mutable std::mutex phone_replay_mutex_;
+    mutable std::shared_ptr<const RuntimeAccountReplay> phone_replay_;
+    mutable std::optional<std::pair<uint32_t,uint256>> phone_replay_base_;
+    mutable std::atomic<uint64_t> phone_replay_full_builds_{0},phone_replay_extensions_{0},phone_replay_source_reads_{0};
+    // Full activation-origin sources previously rebuilt and reverified the
+    // entire retained outbox for each wallet delivery and Orchard RPC. The
+    // immutable view may be shared while current; tail extension requires its
+    // sole owner and otherwise falls back to a fresh verified capture.
+    mutable std::mutex full_replay_mutex_;
+    mutable std::shared_ptr<const RuntimeAccountReplay> full_replay_;
+    // How long a caller waits for another reader to let go of the retained
+    // full view before a full capture is paid for.
+    static constexpr std::chrono::milliseconds kFullReplayHeldWait{250};
+    // Delivery passes that may answer "not this pass" in a row while the
+    // retained view stays held, before one of them pays for a full capture.
+    static constexpr uint32_t kFullReplayWorkerRefusals=30;
+    mutable std::atomic<uint32_t> full_replay_worker_refusals_{0};
+    // Wallet reads that may be told "ask again" in a row for the same reason.
+    // A page asks every few seconds, so this is about a minute.
+    static constexpr uint32_t kFullReplayReaderRefusals=20;
+    mutable std::atomic<uint32_t> full_replay_reader_refusals_{0};
+    // Consecutive "kept, retry" answers for a held phone replay (retained_replay_policy.h).
+    mutable std::atomic<uint32_t> phone_replay_held_refusals_{0};
+    // Observational counters, for the log only: reads that waited for a
+    // reader of a retained replay, and held phone replays kept for a retry.
+    mutable std::atomic<uint64_t> phone_replay_reader_waits_{0},phone_replay_kept_{0},full_replay_reader_waits_{0};
+    // Test only, empty in the daemon: runs in the v3 Pending branch between
+    // the transparent reconcile and the Orchard delivery read, so a test can
+    // land a block there.
+    std::function<void()> test_after_v3_pending_reconcile_;
+    mutable std::atomic<uint64_t> full_replay_full_builds_{0},full_replay_extensions_{0};
+    // Outbox head whose material needs the phone activation prefix while no
+    // verified history is available. Until the head changes or history is
+    // ready, a capture refuses without re-reading the whole outbox.
+    mutable std::mutex phone_prefix_pending_mutex_;
+    mutable std::optional<std::pair<uint64_t,uint256>> phone_prefix_pending_head_; // sequence, digest
     mutable std::condition_variable wallet_index_use_changed_;
     std::map<std::thread::id,size_t> wallet_index_uses_by_thread_;
     size_t wallet_index_uses_=0;
@@ -2107,7 +2425,11 @@ private:
     // and then write block failure flags MUST hold this, and AssertHeld turns
     // that from a comment into an enforced invariant. Satisfies Lockable, so
     // every existing lock_guard/unique_lock site is unchanged.
-    mutable AnnotatedRecursiveMutex activation_mutex_;  // Protects ActivateBestChain from concurrent entry
+    mutable AnnotatedRecursiveMutex activation_mutex_;  // Protects selected transitions and activation binding
+    // One root owns detached activation through capture, proof completion and
+    // selected binding. Competing roots defer; recursive selected-lock calls
+    // retain their existing consume-only path without acquiring this mutex.
+    std::mutex activation_prepare_mutex_;
     // Keep exclusive ownership, but install destruction only in the real
     // runtime factory. Backend-OFF services retain an empty owner and do not
     // reference a destructor whose implementation is absent from that build.
@@ -2120,7 +2442,7 @@ private:
     std::unique_ptr<CompactStartupState> compact_startup_;
     std::unique_ptr<OrchardSnapshotStartupState> orchard_snapshot_startup_;
     std::atomic<bool> orchard_compact_bootstrap_pending_{false};
-    bool snapshot_bootstrap_v6_=false;
+    bool snapshot_bootstrap_requires_burial_=false;
 
     // Phase 43: Safe mode state (deep reorg protection)
     bool safe_mode_active_ = false;
@@ -2213,7 +2535,6 @@ private:
     //   Inactive --(startup: fresh + snapshot configured)--> Pending
     //   Pending  --(base hash on header chain; CAS winner)---> Loading --> Loaded
     //   Pending  --(load failed | headers passed base height)-> Fallback
-    enum class SnapshotBootstrapState { Inactive = 0, Pending, Loading, Loaded, Fallback };
     std::atomic<SnapshotBootstrapState> snapshot_bootstrap_state_{SnapshotBootstrapState::Inactive};
     std::string snapshot_bootstrap_path_;
     uint256 snapshot_bootstrap_base_hash_;
@@ -2362,6 +2683,8 @@ private:
     // CSN reorg support: StatelessNode for forest checkpoint restore during reorg
     std::shared_ptr<network::StatelessNode> stateless_node_;
     std::atomic<uint32_t> csn_reorg_reset_height_{0};
+    // Under activation_mutex_; drained only after leaving that lock.
+    std::set<uint256> pending_csn_body_refetches_;
     std::shared_ptr<pool::PoolManager> pool_manager_;
 
     // Phase C.3: Block download scheduling (Phase 3)

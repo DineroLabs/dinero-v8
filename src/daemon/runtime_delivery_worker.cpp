@@ -1,4 +1,5 @@
 #include "daemon/runtime_delivery_worker.h"
+#include "daemon/runtime_replay_cancellation.h"
 #include "daemon/runtime_reorg_readmission.h"
 #include "daemon/services/chainstate_service.h"
 #include "daemon/services/wallet_service.h"
@@ -13,6 +14,7 @@
 #include <limits>
 #include <algorithm>
 #include <stdexcept>
+#include <iostream>
 
 namespace dinero {
 RuntimeDeliveryWorker::RuntimeDeliveryWorker(std::shared_ptr<ChainstateService> source,
@@ -23,7 +25,9 @@ RuntimeDeliveryWorker::RuntimeDeliveryWorker(std::shared_ptr<ChainstateService> 
     : source_(std::move(source)),wallet_(std::move(wallet)),limits_(limits) {
     if (!source_ || !limits_.intents_per_slice || limits_.intents_per_slice>1024 ||
         limits_.retry_interval<std::chrono::milliseconds(1) ||
-        limits_.retry_interval>std::chrono::minutes(1))
+        limits_.retry_interval>std::chrono::minutes(1) ||
+        !limits_.legacy_material_limit_bytes ||
+        limits_.legacy_material_limit_bytes>kWalletRecoveryMaterialLimitBytes)
         throw std::invalid_argument("Invalid runtime delivery worker owner or limits");
 }
 RuntimeDeliveryWorker::~RuntimeDeliveryWorker() { Stop(); }
@@ -39,12 +43,26 @@ void RuntimeDeliveryWorker::Start() {
         std::lock_guard lock(state_->mutex);state_->stopping=true;state_->requested=false;state_->report.running=false;throw;
     }
 }
-void RuntimeDeliveryWorker::Stop() {
-    std::lock_guard lifecycle(lifecycle_);
+void RuntimeDeliveryWorker::SignalStop() noexcept {
     {std::lock_guard lock(state_->mutex);state_->stopping=true;state_->requested=false;}
     state_->wake.notify_one();
+}
+void RuntimeDeliveryWorker::RequestStop() {
+    std::lock_guard lifecycle(lifecycle_);
+    SignalStop();
+}
+void RuntimeDeliveryWorker::Stop() {
+    std::lock_guard lifecycle(lifecycle_);
+    SignalStop();
     // No consumer mutex or selected/wallet owner is held while joining.
-    if (thread_.joinable()) thread_.join();
+    if (thread_.joinable()) {
+        static constexpr const char* stages[] = {"idle", "wallet_preflight", "wallet_mixed",
+            "wallet_orchard", "wallet_recovery", "retired_notes", "vault", "reorg"};
+        std::cerr << "[RuntimeDeliveryWorker] joining at stage "
+                  << stages[static_cast<size_t>(stage_.load())] << '\n';
+        thread_.join();
+        std::cerr << "[RuntimeDeliveryWorker] joined" << std::endl;
+    }
     std::lock_guard lock(state_->mutex);state_->report.running=false;
 }
 void RuntimeDeliveryWorker::RequestReplay() noexcept { CaptureWakeHandle().RequestReplay(); }
@@ -93,10 +111,24 @@ void RuntimeDeliveryWorker::ObserveVault(Report& report,VaultObservationCache& l
         report.vault_height=last.height;report.vault_revision=last.revision;report.vault_tip=last.tip;
     } catch(...) {last={};/* Existing durable state remains owned; retry later. */}
 }
-void RuntimeDeliveryWorker::RecoverWallet(Report& report) const {
+void RuntimeDeliveryWorker::RecoverWallet(Report& report,
+        std::optional<uint64_t>& resource_blocked_session,uint64_t& recovery_attempts) const {
     report.wallet=WalletOutcome::Deferred;report.wallet_head.reset();
+    report.wallet_recovery_attempts=recovery_attempts;
     if (!wallet_) {report.wallet=WalletOutcome::ExplicitlyAbsent;return;}
+    // This worker returns every retry interval. If another reader holds the
+    // retained account replay when a block has arrived, wait for the next
+    // pass instead of rebuilding the replay from the origin (minutes on a
+    // long chain, with every wallet read refused meanwhile).
+    const ChainstateService::PreferReplayRetryScope prefer_retry;
+    // A stop request cancels long chain-length replays on this thread, so Stop
+    // can join promptly; the cancelled attempt fails before any projection and
+    // its committed per-store prefixes stay retryable.
+    const RuntimeReplayCancellationScope cancellation([state=state_] {
+        std::lock_guard lock(state->mutex);return state->stopping;
+    });
     try {
+        auto recovery_owner=wallet_->AcquireCreationReader();
         auto use=WalletService::AcquireWalletUse(wallet_);
         uint64_t session;
         {
@@ -104,23 +136,67 @@ void RuntimeDeliveryWorker::RecoverWallet(Report& report) const {
             if (!use->Wallet().hasActiveWallet()) {report.wallet=WalletOutcome::NoActiveWallet;return;}
             session=lease->Session();
         }
+        // The bounded recovery material is deterministic for this wallet
+        // session. Periodic wakes must not replay its entire origin again.
+        if(resource_blocked_session==session){report.wallet=WalletOutcome::ResourceLimited;return;}
+        resource_blocked_session.reset();
         auto index=ChainstateService::AcquireWalletIndexUse(source_);
+        const bool full_archive_v3=index->Index().IsFullArchiveV3MetadataOnly();
+        if(full_archive_v3) {
+            WalletManager::LegacyTransparentState state;
+            {
+                auto lease=use->Wallet().AcquireDatabaseLease();
+                if(lease->Session()!=session)return;
+                // Either typed class (#939): a native wallet is Absent in the
+                // legacy column even after it completes.
+                state=lease->TypedTransparentState();
+            }
+            // Absent/pending v3 recovery needs the encrypted seed. Defer before
+            // origin capture so periodic wakes cannot replay the full chain
+            // while a selected wallet is locked. Complete wallets can keep
+            // receiving incremental delivery without an unlock.
+            if(state!=WalletManager::LegacyTransparentState::Complete &&
+               use->Wallet().isWalletLocked())return;
+        }
+        const auto refuse_resource_limit=[&](Status status){
+            if(status!=Status::ResourceLimit)return;
+            resource_blocked_session=session;report.wallet=WalletOutcome::ResourceLimited;
+            std::cerr << "[RuntimeDeliveryWorker] Wallet recovery material limit reached; automatic recovery paused for this wallet session\n";
+        };
+        if(recovery_attempts!=std::numeric_limits<uint64_t>::max())++recovery_attempts;
+        report.wallet_recovery_attempts=recovery_attempts;
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
-        const auto mixed=source_->resumeRuntimeImportedMixedRecovery(use->Wallet(),index->Index(),session);
-        if(!mixed.ok())return;
-        if(*mixed){report.wallet=WalletOutcome::AppliedImportedMixedPrefix;
-            report.wallet_head=(*mixed)->observed_head;return;}
-        // Explicit source-composition routing, NEVER a catch/fallback after a
-        // mixed recovery failure. Imported failure remains closed/deferred.
-        const auto orchard=source_->resumeRuntimeImportedOrchardRecovery(use->Wallet(),index->Index(),session);
-        if(!orchard.ok())return;
-        if(*orchard){
-            report.wallet=WalletOutcome::AppliedOrchardPrefix;report.wallet_head=(*orchard)->observed_head;return;
+        // Full-archive v3 owns metadata only. Its transparent recovery must
+        // bypass imported snapshot and Orchard-account recovery entirely.
+        if(!full_archive_v3) {
+            stage_.store(Stage::WalletMixed);
+            const auto mixed=source_->resumeRuntimeImportedMixedRecovery(use->Wallet(),index->Index(),session,
+                limits_.legacy_material_limit_bytes);
+            if(!mixed.ok()){refuse_resource_limit(mixed.status());return;}
+            if(*mixed){report.wallet=WalletOutcome::AppliedImportedMixedPrefix;
+                report.wallet_head=(*mixed)->observed_head;return;}
+            // Explicit source-composition routing, NEVER a catch/fallback
+            // after a mixed recovery failure. Imported failure stays deferred.
+            stage_.store(Stage::WalletOrchard);
+            const auto orchard=source_->resumeRuntimeImportedOrchardRecovery(use->Wallet(),index->Index(),session);
+            if(!orchard.ok()){refuse_resource_limit(orchard.status());return;}
+            if(*orchard){
+                report.wallet=WalletOutcome::AppliedOrchardPrefix;report.wallet_head=(*orchard)->observed_head;return;
+            }
         }
 #endif
-        const auto recovered=source_->resumeRuntimeWalletRecoveryIfNeeded(use->Wallet(),index->Index(),session);
-        if (!recovered.ok()) return;
-        if (!*recovered) {report.wallet=WalletOutcome::NoLog;return;}
+        bool advanced_partial=false;
+        stage_.store(Stage::WalletRecovery);
+        const auto recovered=full_archive_v3 ?
+            source_->resumeRuntimeWalletRecoveryV3IfNeeded(use->Wallet(),index->Index(),session,
+                limits_.legacy_material_limit_bytes,1,&advanced_partial) :
+            source_->resumeRuntimeWalletRecoveryIfNeeded(use->Wallet(),index->Index(),session,
+                limits_.legacy_material_limit_bytes);
+        if (!recovered.ok()){refuse_resource_limit(recovered.status());return;}
+        if (!*recovered) {
+            report.wallet=advanced_partial?WalletOutcome::AdvancedPending:WalletOutcome::NoLog;
+            return;
+        }
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
         report.wallet=WalletOutcome::AppliedPrefix;report.wallet_head=(*recovered)->observed_head;
 #endif
@@ -134,6 +210,14 @@ void RuntimeDeliveryWorker::RestoreRetiredLegacyPendingNotes() const {
         height = source_->getBlockHeight();
     }
     if (!consensus::OrchardActiveForHeight(Params(), height)) return;
+    // A full-archive v3 index is a metadata-only owner source. Its wallet
+    // recovery is transparent-only, including the locked/un-enrolled first
+    // pass. The legacy shielded restore opens and writes a separate sidecar,
+    // outside the v3 wallet receipt, so never run it for this source type.
+    {
+        auto index=ChainstateService::AcquireWalletIndexUse(source_);
+        if (index->Index().IsFullArchiveV3MetadataOnly()) return;
+    }
     // Read the committed tip before acquiring the wallet owner. The mempool's
     // block-connected update has evicted every retired legacy spend by now.
     auto use = WalletService::AcquireWalletUse(wallet_);
@@ -166,27 +250,41 @@ bool RuntimeDeliveryWorker::ReconcileSlice(Report& report) const {
 }
 void RuntimeDeliveryWorker::Run() noexcept {
     Report pass;VaultObservationCache vault_observation;bool continue_pass=false;uint64_t slices=0;
+    std::optional<uint64_t> resource_blocked_session;
+    uint64_t recovery_attempts=0;
     try {
         for(;;) {
             bool restart=false;
             {
                 std::unique_lock lock(state_->mutex);
-                if (!continue_pass) state_->wake.wait_for(lock,limits_.retry_interval,[&]{return state_->stopping||state_->requested;});
+                // A bounded v3 prefix just committed and more work is known.
+                // Revisit it promptly while yielding between durable writes;
+                // ordinary no-work and locked-wallet retries keep their normal interval.
+                const auto retry=pass.wallet==WalletOutcome::AdvancedPending?
+                    std::min(limits_.retry_interval,std::chrono::milliseconds(10)):
+                    limits_.retry_interval;
+                if (!continue_pass) state_->wake.wait_for(lock,retry,[&]{return state_->stopping||state_->requested;});
                 if (state_->stopping) break;
                 restart=state_->requested||!continue_pass;state_->requested=false;
             }
             if (restart) {
                 pass=Report{};
-                RecoverWallet(pass);
+                stage_.store(Stage::WalletPreflight);
+                RecoverWallet(pass,resource_blocked_session,recovery_attempts);
+                if (Stopping()) break;
+                stage_.store(Stage::RetiredNotes);
                 try { RestoreRetiredLegacyPendingNotes(); }
                 catch (...) { /* Keep the durable note state for the next retry. */ }
+                stage_.store(Stage::Vault);
                 ObserveVault(pass,vault_observation);
             }
+            stage_.store(Stage::Reorg);
             try {continue_pass=ReconcileSlice(pass);}
             catch (...) {pass.source_deferred=true;pass.reorg_eof=false;continue_pass=false;}
             if (slices!=std::numeric_limits<uint64_t>::max())++slices;
             pass.slices=slices;pass.running=true;
             {std::lock_guard lock(state_->mutex);state_->report=pass;}
+            stage_.store(Stage::Idle);
         }
     } catch (...) {
         std::lock_guard lock(state_->mutex);state_->report.source_deferred=true;state_->report.reorg_eof=false;

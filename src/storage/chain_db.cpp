@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <cctype>
 #include <unordered_set>
+#include <unordered_map>
 #include <mutex>
 #include <set>
 #ifndef _WIN32
@@ -378,6 +379,12 @@ Status ChainDB::initReadOnlyForHandoff(const std::filesystem::path& dir) {
     return initAttempt(dir_,false,true);
 }
 
+Status ChainDB::initReadOnlyForWalletIndexMaintenance(const std::filesystem::path& dir) {
+    if (!storage::OrchardHandoffControlsAbsent(dir.parent_path()))
+        return Status::Corruption;
+    return initReadOnlyForHandoff(dir);
+}
+
 Status ChainDB::initAttempt(const std::filesystem::path& dir, bool allow_lock_recovery, bool read_only,
     const SelectedHandoffOpen* selected) {
     if(selected&&(read_only||allow_lock_recovery||selected->directory!=dir))return Status::Invalid;
@@ -553,8 +560,8 @@ Status ChainDB::putBlock(const ChainWriteToken& token, const uint256& hash, cons
         wb->Put(cf_[idx_blocks_].get(), key, value);
         return Status::Ok;
     } else {
-        auto status = db_->Put(rocksdb::WriteOptions(), cf_[idx_blocks_].get(), key, value);
-        return convertRocksDBStatus(status);
+        rocksdb::WriteBatch batch;batch.Put(cf_[idx_blocks_].get(),key,value);
+        return writeBatch(token,std::move(batch),false);
     }
 }
 
@@ -570,8 +577,8 @@ Status ChainDB::deleteBlock(const ChainWriteToken& token, const uint256& hash, r
         wb->Delete(cf_[idx_blocks_].get(), key);
         return Status::Ok;
     } else {
-        auto status = db_->Delete(rocksdb::WriteOptions(), cf_[idx_blocks_].get(), key);
-        return convertRocksDBStatus(status);
+        rocksdb::WriteBatch batch;batch.Delete(cf_[idx_blocks_].get(),key);
+        return writeBatch(token,std::move(batch),false);
     }
 }
 
@@ -687,8 +694,8 @@ Status ChainDB::putHeader(const ChainWriteToken& token, const uint256& hash, con
         wb->Put(cf_[idx_headers_].get(), key, value);
         return Status::Ok;
     } else {
-        auto status = db_->Put(rocksdb::WriteOptions(), cf_[idx_headers_].get(), key, value);
-        return convertRocksDBStatus(status);
+        rocksdb::WriteBatch batch;batch.Put(cf_[idx_headers_].get(),key,value);
+        return writeBatch(token,std::move(batch),false);
     }
 }
 
@@ -782,8 +789,8 @@ Status ChainDB::putHeaderMetadata(const ChainWriteToken& token, const uint256& h
         wb->Put(cf_[idx_headers_].get(), key, value);
         return Status::Ok;
     } else {
-        auto status = db_->Put(rocksdb::WriteOptions(), cf_[idx_headers_].get(), key, value);
-        return convertRocksDBStatus(status);
+        rocksdb::WriteBatch batch;batch.Put(cf_[idx_headers_].get(),key,value);
+        return writeBatch(token,std::move(batch),false);
     }
 }
 
@@ -1037,6 +1044,77 @@ Status ChainDB::forEachHeaderMetadata(std::function<bool(const uint256& hash, co
     return Status::Ok;
 }
 
+Status ChainDB::forEachHeaderMetadataStrict(
+    std::function<bool(const uint256&, const PersistedHeaderMetadata&)> callback) const {
+    if (!db_) return Status::Internal;
+    std::unique_ptr<rocksdb::Iterator> it(
+        db_->NewIterator(rocksdb::ReadOptions(), cf_[idx_headers_].get()));
+    if (!it) return Status::Internal;
+
+    std::unordered_set<uint256> modern_hashes;
+    bool stopped = false;
+    const auto parse_hash = [](const std::string& key, uint256& hash) {
+        if (key.size() != 65 ||
+            !std::all_of(key.begin() + 1, key.end(), [](unsigned char c) {
+                return std::isxdigit(c) != 0;
+            })) return false;
+        return uint256::FromHex(key.substr(1), hash);
+    };
+    const auto scan = [&](char prefix, bool modern) -> Status {
+        for (it->SeekToFirst(); it->Valid(); it->Next()) {
+            const std::string key = it->key().ToString();
+            if (key.empty() || key[0] != prefix) continue;
+            uint256 hash;
+            if (!parse_hash(key, hash)) return Status::Corruption;
+            if (!modern && modern_hashes.contains(hash)) continue;
+            const std::string value = it->value().ToString();
+            if (!modern && IsCanonicalHeaderValue(value)) continue;
+            auto metadata = DeserializePersistedHeaderMetadataValue(value);
+            if (!metadata.ok()) return Status::Corruption;
+            if (modern) modern_hashes.insert(hash);
+            try {
+                if (!callback(hash, metadata.value())) { stopped = true; break; }
+            } catch (const std::exception&) {
+                return Status::Internal;
+            }
+        }
+        return it->status().ok() ? Status::Ok : convertRocksDBStatus(it->status());
+    };
+    const auto modern = scan(PREFIX_HEADER_META, true);
+    if (modern != Status::Ok) return modern;
+    if (stopped) return Status::Ok;
+    return scan(PREFIX_HEADER, false);
+}
+
+StatusOr<std::vector<uint256>> ChainDB::getFailedHeaderDescendants(const uint256& root) const {
+    struct Child {
+        uint256 hash;
+        uint32_t flags;
+    };
+    std::unordered_multimap<uint256, Child> by_parent;
+    const auto status = forEachHeaderMetadataStrict(
+        [&](const uint256& hash, const PersistedHeaderMetadata& metadata) {
+            by_parent.emplace(metadata.parent_hash, Child{hash, metadata.status_flags});
+            return true;
+        });
+    if (status != Status::Ok) return status;
+
+    std::vector<uint256> failed;
+    std::vector<uint256> frontier{root};
+    std::unordered_set<uint256> seen{root};
+    for (size_t cursor = 0; cursor < frontier.size(); ++cursor) {
+        const auto [begin, end] = by_parent.equal_range(frontier[cursor]);
+        for (auto it = begin; it != end; ++it) {
+            const auto& child = it->second;
+            if (!seen.insert(child.hash).second) continue;
+            frontier.push_back(child.hash);
+            if (child.flags & (BLOCK_FAILED_VALID | BLOCK_FAILED_CHILD))
+                failed.push_back(child.hash);
+        }
+    }
+    return failed;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Phase P.2: CBlockIndex Persistence (Disk Positions + Status)
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1096,6 +1174,18 @@ Status ChainDB::setTip(const ChainWriteToken& token, const uint256& hash, int he
         auto status = db_->Put(opts, cf_[idx_meta_].get(), KEY_TIP, value);
         return convertRocksDBStatus(status);
     }
+}
+
+std::optional<std::pair<uint64_t,uint64_t>> ChainDB::readRevision() const {
+    if (!db_) return {};
+    const auto revision=historical_revision_.load();
+    if(revision==UINT64_MAX)return {};
+    return std::make_pair(open_generation_, revision);
+}
+
+std::optional<std::pair<uint64_t,uint64_t>> ChainDB::startupWriteFence() const {
+    if (!db_) return {};
+    return std::make_pair(open_generation_, db_->GetLatestSequenceNumber());
 }
 
 StatusOr<TipInfo> ChainDB::getTip() const {
@@ -1289,8 +1379,8 @@ Status ChainDB::putHeightIndex(const ChainWriteToken& token, int height, const u
         wb->Put(cf_[idx_height_].get(), key, hash.GetHex());
         return Status::Ok;
     } else {
-        auto status = db_->Put(rocksdb::WriteOptions(), cf_[idx_height_].get(), key, hash.GetHex());
-        return convertRocksDBStatus(status);
+        rocksdb::WriteBatch batch;batch.Put(cf_[idx_height_].get(),key,hash.GetHex());
+        return writeBatch(token,std::move(batch),false);
     }
 }
 
@@ -1305,8 +1395,8 @@ Status ChainDB::deleteHeightIndex(const ChainWriteToken& token, int height, rock
         wb->Delete(cf_[idx_height_].get(), key);
         return Status::Ok;
     } else {
-        auto status = db_->Delete(rocksdb::WriteOptions(), cf_[idx_height_].get(), key);
-        return convertRocksDBStatus(status);
+        rocksdb::WriteBatch batch;batch.Delete(cf_[idx_height_].get(),key);
+        return writeBatch(token,std::move(batch),false);
     }
 }
 
@@ -1474,6 +1564,60 @@ Status ChainDB::flushForTesting() {
 
 Status ChainDB::writeBatch(const ChainWriteToken& token, rocksdb::WriteBatch&& batch, bool sync) {
     if (!db_) return Status::Internal;
+
+    // Serialize the existence comparison with the actual commit. In particular,
+    // an old staged "new-key insert" must detect a key created before it commits.
+    // Hash-addressed additions cannot change a completed prefix; treating every
+    // side-chain header as a mutation would continually discard its proof.
+    std::lock_guard historical_write(historical_write_mutex_);
+    const std::array<uint32_t,3> families={cf_[idx_blocks_]->GetID(),cf_[idx_headers_]->GetID(),cf_[idx_height_]->GetID()};
+    const auto replaces=[&](uint32_t id,const rocksdb::Slice& key,const rocksdb::Slice& value) {
+        if(id==families[1] && !key.empty() && key[0]==PREFIX_HEADER_META) {
+            // Status/undo bookkeeping is not historical body input. A changed
+            // canonical flatfile locator IS, including a newly introduced row.
+            uint256 hash;
+            if(key.size()!=65 || !uint256::FromHex(key.ToString().substr(1),hash))return true;
+            const auto height=getBlockHeight(hash);
+            if(!height.ok())return height.status()!=Status::NotFound;
+            const auto canonical=getBlockHashByHeight(*height);
+            if(!canonical.ok())return canonical.status()!=Status::NotFound;
+            if(*canonical!=hash)return false;
+            const auto next=DeserializePersistedHeaderMetadataValue(value.ToString());
+            if(!next.ok())return true;
+            const auto previous=getHeaderMetadata(hash);
+            if(!previous.ok())return previous.status()!=Status::NotFound || next->data_size!=0;
+            return previous->file_number!=next->file_number || previous->data_pos!=next->data_pos ||
+                previous->data_size!=next->data_size;
+        }
+        for(const auto& handle:cf_)if(handle->GetID()==id) {
+            std::string existing;
+            const auto status=db_->Get(rocksdb::ReadOptions(),handle.get(),key,&existing);
+            if(status.IsNotFound())return id==families[2];
+            return !status.ok() || rocksdb::Slice(existing)!=value;
+        }
+        return true;
+    };
+    struct HistoricalWrites final : rocksdb::WriteBatch::Handler {
+        std::array<uint32_t,3> families;
+        const decltype(replaces)& check_replacement;
+        bool changed=false;
+        HistoricalWrites(std::array<uint32_t,3> ids,const decltype(replaces)& check):families(ids),check_replacement(check){}
+        bool Historical(uint32_t id)const{return std::find(families.begin(),families.end(),id)!=families.end();}
+        void Observe(uint32_t id) {changed=changed || Historical(id);}
+        rocksdb::Status PutCF(uint32_t id,const rocksdb::Slice& key,const rocksdb::Slice& value) override {
+            if(Historical(id)&&check_replacement(id,key,value))changed=true;return rocksdb::Status::OK();
+        }
+        rocksdb::Status DeleteCF(uint32_t id,const rocksdb::Slice&) override {Observe(id);return rocksdb::Status::OK();}
+        rocksdb::Status SingleDeleteCF(uint32_t id,const rocksdb::Slice&) override {Observe(id);return rocksdb::Status::OK();}
+        rocksdb::Status DeleteRangeCF(uint32_t id,const rocksdb::Slice&,const rocksdb::Slice&) override {Observe(id);return rocksdb::Status::OK();}
+        rocksdb::Status MergeCF(uint32_t id,const rocksdb::Slice&,const rocksdb::Slice&) override {Observe(id);return rocksdb::Status::OK();}
+    } historical(families,replaces);
+    if(!batch.Iterate(&historical).ok())historical.changed=true;
+    struct HistoricalCommit {
+        ChainDB& owner;bool changed;
+        ~HistoricalCommit(){if(changed)owner.invalidateHistoricalReadCache();}
+    } commit{*this,historical.changed};
+    if(historical.changed)invalidateHistoricalReadCache();
 
     // token validates authorization (compile-time check)
     (void)token;
@@ -3081,7 +3225,8 @@ std::vector<rocksdb::ColumnFamilyDescriptor> ChainDB::getColumnFamilyDescriptors
     };
 }
 
-Status ChainDB::forEachUTXO(std::function<bool(const uint256& txid, uint32_t vout, const Coin& coin)> callback) const {
+Status ChainDB::forEachUTXO(std::function<bool(const uint256& txid, uint32_t vout, const Coin& coin)> callback,
+                          std::function<void()> snapshot_ready) const {
     // Phase 34.1: Write diagnostics to file for visibility when daemon forks
     std::ofstream diag("/tmp/chaindb_foreach_utxo.log", std::ios::app);
 
@@ -3114,6 +3259,10 @@ Status ChainDB::forEachUTXO(std::function<bool(const uint256& txid, uint32_t vou
     read_opts.io_activity = rocksdb::Env::IOActivity::kDBIterator;
     std::unique_ptr<rocksdb::Iterator> it(db_->NewIterator(read_opts, cf_[idx_utxo_].get()));
 
+    // A non-tailing RocksDB iterator retains its implicit snapshot for its
+    // entire lifetime, including writes committed after this callback.
+    if (snapshot_ready) snapshot_ready();
+
     // Seek to beginning of UTXO column family
     it->SeekToFirst();
 
@@ -3135,15 +3284,11 @@ Status ChainDB::forEachUTXO(std::function<bool(const uint256& txid, uint32_t vou
             return Status::Corruption;
         }
 
-        // Extract txid (bytes 1-32), convert raw bytes to hex string
-        std::string txid_hex;
-        txid_hex.reserve(64);
-        for (size_t i = 1; i <= 32; ++i) {
-            char buf[3];
-            snprintf(buf, sizeof(buf), "%02x", static_cast<unsigned char>(key[i]));
-            txid_hex.append(buf);
-        }
-        uint256 txid = uint256::FromHexUnsafe(txid_hex);
+        // Keys store display-order bytes; uint256 stores the reverse order.
+        // Preserve that mapping without 32 formatted strings and streams per
+        // coin. This path is used for complete inventories, not only lookups.
+        uint256 txid;
+        std::reverse_copy(key.begin() + 1, key.begin() + 33, txid.begin());
 
         // Extract vout (bytes 33-36, big-endian)
         uint32_t be_vout;

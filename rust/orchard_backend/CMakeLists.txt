@@ -178,6 +178,9 @@ target_link_libraries(dinero_transaction_reader PUBLIC dinero_orchard_backend)
 add_library(dinero_orchard_mempool_body STATIC
   "${ORCHARD_HOST_ROOT}/src/daemon/orchard_mempool_transaction.cpp")
 target_link_libraries(dinero_orchard_mempool_body PUBLIC dinero_transaction_reader)
+if(TARGET dinero_mempool)
+  target_link_libraries(dinero_mempool PUBLIC dinero_orchard_mempool_body)
+endif()
 if(TARGET dinero_core)
   target_link_libraries(dinero_core PUBLIC dinero_orchard_mempool_body)
   set_property(SOURCE "${ORCHARD_HOST_ROOT}/src/daemon/relay_transaction_reader.cpp"
@@ -234,7 +237,15 @@ if(TARGET dinero_chainstate)
   add_library(dinero_orchard_wallet_account STATIC "${ORCHARD_HOST_ROOT}/src/wallet/orchard_account_state.cpp")
   target_link_libraries(dinero_orchard_wallet_account PUBLIC dinero_orchard_wallet_scan dinero_orchard_account_metadata)
   add_library(dinero_orchard_header STATIC "${ORCHARD_HOST_ROOT}/src/consensus/orchard_header.cpp")
-  target_link_libraries(dinero_orchard_header PUBLIC dinero_orchard_transparent dinero_consensus)
+  # Task 6.3 follow-up (owner 2026-11-07): the pure block-context function is
+  # its own small consensus-side library, so wallet delivery code can name it
+  # without the node-coupled header-validation library.
+  add_library(dinero_orchard_block_context STATIC
+    "${ORCHARD_HOST_ROOT}/src/consensus/orchard_block_context.cpp")
+  target_include_directories(dinero_orchard_block_context PRIVATE "${ORCHARD_HOST_ROOT}/src")
+  # orchard_header.h's include closure needs the backend/transparent headers.
+  target_link_libraries(dinero_orchard_block_context PUBLIC dinero_orchard_transparent dinero_consensus)
+  target_link_libraries(dinero_orchard_header PUBLIC dinero_orchard_transparent dinero_consensus dinero_orchard_block_context)
   add_library(dinero_orchard_runtime_reader STATIC
     "${ORCHARD_HOST_ROOT}/src/daemon/runtime_reorg_store.cpp")
   if(TARGET dinero_core)
@@ -308,7 +319,16 @@ if(TARGET dinero_chainstate)
     # linkers, even for small fixtures that first enter through genesis/storage.
     target_link_libraries(dinero_orchard_chainstate_write PRIVATE dinero_core)
     target_link_libraries(dinero_orchard_reindex PRIVATE dinero_core)
-    target_link_libraries(dinero_orchard_header PRIVATE dinero_core)
+    # The removed core edge had also been supplying the RocksDB include dirs
+    # transitively; the lib's headers (pow_context -> archival_block_reader ->
+    # chain_db.h) still need the DECLARATIONS, so declare the include dir
+    # directly (6.1a pattern), with no link.
+    target_include_directories(dinero_orchard_header BEFORE PRIVATE
+      "${ORCHARD_HOST_ROOT}/third_party/rocksdb/include")
+    # dinero_orchard_header's PRIVATE dinero_core edge removed 2026-11-08:
+    # after the SelectedOrchardBlockContext extraction its objects need zero
+    # core symbols (nm audit), and the edge dragged dinero_core into every
+    # header-test closure on GNU ld.
   endif()
   add_library(dinero_orchard_snapshot STATIC
     "${ORCHARD_HOST_ROOT}/src/consensus/orchard_snapshot_catalog.cpp"
@@ -341,18 +361,24 @@ if(TARGET dinero_chainstate)
     target_link_libraries(dinero_core PUBLIC dinero_orchard_snapshot_store)
   endif()
   add_library(dinero_orchard_account_replay STATIC "${ORCHARD_HOST_ROOT}/src/wallet/runtime_account_replay.cpp")
-  target_link_libraries(dinero_orchard_account_replay PUBLIC dinero_orchard_chainstate_write dinero_orchard_wallet_account)
+  # Task 6.3: account_replay needs only SelectedOrchardBlockContext from the
+  # header library (nm audit); the chainstate_write edge is gone. The
+  # header->staging->chainstate reach that remains is the queued owner
+  # decision (task-6.3-owner-decision-orchard-header.md).
+  target_link_libraries(dinero_orchard_account_replay PUBLIC dinero_orchard_block_context dinero_orchard_wallet_account)
   target_link_libraries(dinero_orchard_runtime_reader PUBLIC dinero_orchard_chainstate_write)
   add_library(dinero_orchard_index_delivery STATIC
     "${ORCHARD_HOST_ROOT}/src/wallet/runtime_index_delivery.cpp"
+    "${ORCHARD_HOST_ROOT}/src/wallet/recovery_tail_effects.cpp"
     "${ORCHARD_HOST_ROOT}/src/wallet/runtime_wallet_index_delivery.cpp"
     "${ORCHARD_HOST_ROOT}/src/wallet/runtime_wallet_recovery.cpp"
-    "${ORCHARD_HOST_ROOT}/src/wallet/runtime_wallet_recovery_service.cpp"
     "${ORCHARD_HOST_ROOT}/src/wallet/orchard_account_delivery.cpp")
   target_include_directories(dinero_orchard_index_delivery PRIVATE "${ORCHARD_HOST_ROOT}/src")
   # WalletManager references ChainDB/BlockStorage even in the account-only
   # executable. Keep its archive before the chainstate provider for GNU ld.
-  target_link_libraries(dinero_orchard_index_delivery PUBLIC dinero_wallet dinero_orchard_account_replay dinero_orchard_chainstate_write dinero_orchard_operation_archive dinero_orchard_wallet_account sqlite3 dinero_orchard_proof_jobs dinero_orchard_ownership_inventory)
+  # Task 6.3: the wallet delivery library is node-free — no chainstate_write
+  # (its objects need zero symbols from it; nm audit 2026-11-07).
+  target_link_libraries(dinero_orchard_index_delivery PUBLIC dinero_wallet dinero_orchard_account_replay dinero_orchard_operation_archive dinero_orchard_wallet_account sqlite3 dinero_orchard_proof_jobs dinero_orchard_ownership_inventory)
   if(TARGET test_assumeutxo_replay)
     # The service's reader definition is source-local. Bind the projection
     # tests to the actual optional implementation rather than inheriting it.
@@ -370,6 +396,8 @@ if(TARGET dinero_chainstate)
     set_tests_properties(OrchardTypedFork PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;mandatory")
     add_test(NAME OrchardBranchReplay COMMAND test_assumeutxo_replay --gtest_filter=OrchardBranchReplay.*)
     set_tests_properties(OrchardBranchReplay PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;mandatory")
+    add_test(NAME OrchardForkBaseline COMMAND test_assumeutxo_replay --gtest_filter=OrchardForkBaseline.*)
+    set_tests_properties(OrchardForkBaseline PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;mandatory")
     add_test(NAME OrchardExtension COMMAND test_assumeutxo_replay --gtest_filter=OrchardExtension.*)
     set_tests_properties(OrchardExtension PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;mandatory")
     add_test(NAME OrchardHistoryCapture COMMAND test_assumeutxo_replay --gtest_filter=OrchardHistoryCapture.*)
@@ -393,39 +421,58 @@ if(TARGET dinero_chainstate)
     set_tests_properties(OrchardCompactHistoricalUndo PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;storage;mandatory")
     add_test(NAME OrchardCompactGlobalIndex COMMAND test_assumeutxo_replay --gtest_filter=OrchardCompactGlobalIndex.*)
     set_tests_properties(OrchardCompactGlobalIndex PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;storage;mandatory")
-    add_test(NAME OrchardCompactHeaderBinding COMMAND test_assumeutxo_replay --gtest_filter=OrchardCompactHeaderBinding.*)
-    set_tests_properties(OrchardCompactHeaderBinding PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;storage;mandatory")
+    # Each case constructs and verifies genuine Orchard proofs and durable
+    # stores. A growing suite must not share one case's 180-second budget.
+    # Register the source cases automatically so new regressions cannot be
+    # omitted from CTest; keep the original assertions, labels and deadline.
+    include(GoogleTest)
+    function(dinero_add_compact_cases header labels)
+      gtest_add_tests(TARGET test_assumeutxo_replay
+        SOURCES "${ORCHARD_HOST_ROOT}/tests/daemon/${header}"
+        TEST_LIST cases)
+      if(NOT cases)
+        message(FATAL_ERROR "No compact regression cases found in ${header}")
+      endif()
+      set_tests_properties(${cases} PROPERTIES TIMEOUT 180
+        ENVIRONMENT "RAYON_NUM_THREADS=2" LABELS "${labels}")
+    endfunction()
+    dinero_add_compact_cases("orchard_compact_header_binding_checks.h" "daemon;orchard;storage;mandatory")
     add_test(NAME OrchardCompactHeaderRetention COMMAND test_assumeutxo_replay --gtest_filter=OrchardCompactHeaderRetention.*)
     set_tests_properties(OrchardCompactHeaderRetention PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;storage;mandatory")
     add_test(NAME OrchardCompactHeaderTransition COMMAND test_assumeutxo_replay --gtest_filter=OrchardCompactHeaderTransition.*)
     set_tests_properties(OrchardCompactHeaderTransition PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;storage;mandatory")
-    add_test(NAME OrchardCompactBoundaryAudit COMMAND test_assumeutxo_replay --gtest_filter=OrchardCompactBoundaryAudit.*)
-    set_tests_properties(OrchardCompactBoundaryAudit PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;storage;mandatory")
-    add_test(NAME OrchardHistoricalSpendTransition COMMAND test_assumeutxo_replay --gtest_filter=OrchardHistoricalSpendTransition.*)
-    set_tests_properties(OrchardHistoricalSpendTransition PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;storage;mandatory")
-    add_test(NAME OrchardHistoricalIndexOwner COMMAND test_assumeutxo_replay --gtest_filter=OrchardHistoricalIndexOwner.*)
-    set_tests_properties(OrchardHistoricalIndexOwner PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;storage;mandatory")
-    add_test(NAME OrchardHistoricalController COMMAND test_assumeutxo_replay --gtest_filter=OrchardHistoricalController.*)
-    set_tests_properties(OrchardHistoricalController PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;storage;mandatory")
-    add_test(NAME OrchardOutgoingHandoff COMMAND test_assumeutxo_replay --gtest_filter=OrchardOutgoingHandoff.*)
-    set_tests_properties(OrchardOutgoingHandoff PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;storage;mandatory")
-    add_test(NAME OrchardCompactTransition COMMAND test_assumeutxo_replay --gtest_filter=OrchardCompactTransition.*)
-    set_tests_properties(OrchardCompactTransition PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;storage;mandatory")
-    add_test(NAME OrchardCompactNetwork COMMAND test_assumeutxo_replay --gtest_filter=OrchardCompactNetwork.*)
-    set_tests_properties(OrchardCompactNetwork PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;p2p;storage;mandatory")
-    add_test(NAME OrchardCompactQueuedIngress COMMAND test_assumeutxo_replay --gtest_filter=OrchardCompactQueuedIngress.*)
-    set_tests_properties(OrchardCompactQueuedIngress PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;storage;mandatory")
+    dinero_add_compact_cases("orchard_compact_boundary_audit_checks.h" "daemon;orchard;storage;mandatory")
+    # The boundary-audit and transition headers register each historical case
+    # separately. Suite-wide registrations would run those cases twice.
+    dinero_add_compact_cases("orchard_outgoing_handoff_checks.h" "daemon;orchard;storage;mandatory")
+    dinero_add_compact_cases("orchard_compact_transition_checks.h" "daemon;orchard;storage;mandatory")
+    # These continuous two-edge recovery cases pass in 102-106 seconds on
+    # Linux alone, but compete for the prover and durable-store I/O when
+    # scheduled together. Preserve their full history and 180-second limits.
+    set_tests_properties(
+      OrchardOutgoingHandoff.HistoricalRangeWriterTwoEdgesRoundTripAndAbandonment
+      OrchardCompactTransition.HistoricalCommittedPrefixReopensAndRetriesRemainingEdge
+      PROPERTIES RUN_SERIAL TRUE)
+    dinero_add_compact_cases("orchard_compact_network_checks.h" "daemon;orchard;p2p;storage;mandatory")
+    dinero_add_compact_cases("orchard_compact_queued_ingress_checks.h" "daemon;orchard;storage;mandatory")
     add_test(NAME OrchardCompactHeaderRestore COMMAND test_assumeutxo_replay --gtest_filter=OrchardCompactHeaderRestore.*)
     set_tests_properties(OrchardCompactHeaderRestore PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;headers;storage;mandatory")
-    add_test(NAME OrchardCompactStart COMMAND test_assumeutxo_replay --gtest_filter=OrchardCompactStart.*)
-    set_tests_properties(OrchardCompactStart PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;storage;mandatory")
-    add_test(NAME OrchardCompactStartupAudit COMMAND test_assumeutxo_replay --gtest_filter=OrchardCompactStartupAudit.*)
-    set_tests_properties(OrchardCompactStartupAudit PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;storage;mandatory")
+    dinero_add_compact_cases("orchard_compact_start_checks.h" "daemon;orchard;storage;mandatory")
+    dinero_add_compact_cases("orchard_compact_startup_audit_checks.h" "daemon;orchard;storage;mandatory")
     target_compile_definitions(test_assumeutxo_replay PRIVATE DINERO_TEST_ORCHARD_ORIGIN=1)
     target_link_libraries(test_assumeutxo_replay PRIVATE dinero_orchard_index_delivery)
   endif()
   if(TARGET dinero_core)
     target_link_libraries(dinero_core PUBLIC dinero_orchard_index_delivery)
+    # Task 6.3: the R1 recovery adapter is node code; dinero_core links it.
+    add_library(dinero_orchard_recovery_adapter STATIC
+      "${ORCHARD_HOST_ROOT}/src/wallet/runtime_wallet_recovery_service.cpp")
+    target_include_directories(dinero_orchard_recovery_adapter PRIVATE
+      "${ORCHARD_HOST_ROOT}/src" "${ORCHARD_HOST_ROOT}/src/daemon")
+    target_include_directories(dinero_orchard_recovery_adapter BEFORE PRIVATE
+      "${ORCHARD_HOST_ROOT}/third_party/rocksdb/include")
+    target_link_libraries(dinero_orchard_recovery_adapter PUBLIC dinero_orchard_index_delivery)
+    target_link_libraries(dinero_core PUBLIC dinero_orchard_recovery_adapter)
   endif()
 
   if(TARGET dinero_core)
@@ -498,13 +545,19 @@ if(DINERO_ORCHARD_BUILD_TESTS)
       message(FATAL_ERROR "OrchardDaemonWalletCycle requires the native copied-datadir migration target")
     endif()
     add_dependencies(test_orchard_wallet_cycle_daemon migrate_shielded_datadir)
+    add_test(NAME OrchardCatalogReadRetry COMMAND python3 -B
+      ${ORCHARD_HOST_ROOT}/tests/integration/test_orchard_catalog_read_retry.py)
+    set_tests_properties(OrchardCatalogReadRetry PROPERTIES
+      LABELS "integration;orchard;wallet;regression" TIMEOUT 30)
     add_test(NAME OrchardDaemonWalletCycle COMMAND python3
       ${ORCHARD_HOST_ROOT}/tests/integration/test_orchard_daemon_wallet_cycle.py
       $<TARGET_FILE:test_orchard_wallet_cycle_daemon>
       $<TARGET_FILE:migrate_shielded_datadir>)
+    # This full wallet lifecycle performs repeated daemon restarts and reindexes;
+    # a normal-priority Linux run took 1159s, beyond the former 900s limit.
     set_tests_properties(OrchardDaemonWalletCycle PROPERTIES
       LABELS "integration;e2e-daemon;orchard;wallet;restart;reorg;mandatory"
-      TIMEOUT 900 RUN_SERIAL TRUE ENVIRONMENT "RAYON_NUM_THREADS=2")
+      TIMEOUT 1800 RUN_SERIAL TRUE ENVIRONMENT "RAYON_NUM_THREADS=2")
     if(NOT TARGET test_orchard_coupled_cycle_daemon)
       message(FATAL_ERROR "OrchardCoupledWalletCycle requires its coupled release daemon")
     endif()
@@ -603,7 +656,11 @@ if(DINERO_ORCHARD_BUILD_TESTS)
       "${ORCHARD_HOST_ROOT}/src/consensus/header_store.cpp"
       "${ORCHARD_HOST_ROOT}/src/consensus/genesis_canonical.cpp"
       "${ORCHARD_HOST_ROOT}/src/common/logger.cpp")
-    target_link_libraries(test_orchard_header PRIVATE dinero_orchard_header)
+        # Task 6.1a: declares RocksDB itself (consensus no longer exports it).
+    target_include_directories(test_orchard_header BEFORE PRIVATE "${ORCHARD_HOST_ROOT}/third_party/rocksdb/include")
+target_link_libraries(test_orchard_header PRIVATE dinero_orchard_header)
+    # After the main block: GNU ld needs RocksDB to follow consensus (I1).
+    target_link_libraries(test_orchard_header PRIVATE RocksDB::rocksdb)
     target_include_directories(test_orchard_header PRIVATE "${ORCHARD_HOST_ROOT}/src")
     add_test(NAME OrchardHeader COMMAND test_orchard_header)
     set_tests_properties(OrchardHeader PROPERTIES TIMEOUT 120 LABELS "orchard;integration-staging")
@@ -662,7 +719,6 @@ if(DINERO_ORCHARD_BUILD_TESTS)
       "${ORCHARD_HOST_ROOT}/src/daemon/lightning_stubs.cpp"
       "${ORCHARD_HOST_ROOT}/tests/stubs/mempool_test_stubs.cpp"
       "${ORCHARD_HOST_ROOT}/tests/consensus/test_orchard_wallet_account.cpp"
-      "${ORCHARD_HOST_ROOT}/src/wallet/utxo_index.cpp"
       "${ORCHARD_HOST_ROOT}/src/sqlite_open.cpp"
       "${ORCHARD_HOST_ROOT}/src/common/logger.cpp")
     target_compile_definitions(test_orchard_account_delivery PRIVATE DINERO_TEST_BOUND_ACCOUNT=1)
@@ -674,7 +730,6 @@ if(DINERO_ORCHARD_BUILD_TESTS)
       "${ORCHARD_HOST_ROOT}/src/daemon/lightning_stubs.cpp"
       "${ORCHARD_HOST_ROOT}/tests/stubs/mempool_test_stubs.cpp"
       "${ORCHARD_HOST_ROOT}/tests/consensus/test_orchard_block_staging.cpp"
-      "${ORCHARD_HOST_ROOT}/src/wallet/utxo_index.cpp"
       "${ORCHARD_HOST_ROOT}/src/sqlite_open.cpp"
       "${ORCHARD_HOST_ROOT}/src/common/logger.cpp")
     target_compile_definitions(test_orchard_index_delivery PRIVATE DINERO_TEST_ORCHARD_INDEX_DELIVERY=1)
@@ -693,7 +748,14 @@ if(DINERO_ORCHARD_BUILD_TESTS)
     add_executable(test_runtime_replay_branch_views
       "${ORCHARD_HOST_ROOT}/tests/wallet/test_runtime_replay_branch_views.cpp"
       "${ORCHARD_HOST_ROOT}/src/common/logger.cpp")
-    target_link_libraries(test_runtime_replay_branch_views PRIVATE dinero_orchard_account_replay dinero_orchard_chainstate_write dinero_orchard_block_staging dinero_crypto RocksDB::rocksdb)
+    # The fixture's core closure discovers chainstate-write references after
+    # GNU ld's first archive pass. Pull its one object in on that first pass.
+    target_link_libraries(test_runtime_replay_branch_views PRIVATE
+      dinero_orchard_account_replay
+      "$<$<PLATFORM_ID:Linux>:-Wl,--whole-archive>"
+      dinero_orchard_chainstate_write
+      "$<$<PLATFORM_ID:Linux>:-Wl,--no-whole-archive>"
+      dinero_orchard_block_staging dinero_crypto RocksDB::rocksdb)
     target_include_directories(test_runtime_replay_branch_views PRIVATE "${ORCHARD_HOST_ROOT}/src")
     add_test(NAME RuntimeReplayBranchViews COMMAND test_runtime_replay_branch_views "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
     set_tests_properties(RuntimeReplayBranchViews PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE
@@ -727,4 +789,23 @@ if(DINERO_ORCHARD_BUILD_TESTS)
       "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=-crt-static")
   endif()
 
+endif()
+
+# Task 6.3 R4: standalone wallet recovery through the fake R1 source. With
+# the SelectedOrchardBlockContext extraction (owner decision 2026-11-07),
+# this target's whole link closure is node-free — verified by
+# check_link_closure --gate W6: 0 violations (task-6.3b-r4closure_on.log).
+if(TARGET dinero_orchard_index_delivery)
+  add_executable(test_wallet_recovery_without_node
+    "${ORCHARD_HOST_ROOT}/tests/wallet/test_wallet_recovery_without_node.cpp")
+  target_include_directories(test_wallet_recovery_without_node PRIVATE
+    "${ORCHARD_HOST_ROOT}/include" "${ORCHARD_HOST_ROOT}")
+  target_link_libraries(test_wallet_recovery_without_node PRIVATE
+    dinero_orchard_index_delivery
+    dinero_orchard_account_replay
+    dinero_wallet
+    sqlite3)
+  add_test(NAME WalletRecoveryWithoutNode COMMAND test_wallet_recovery_without_node)
+  set_tests_properties(WalletRecoveryWithoutNode PROPERTIES TIMEOUT 120
+    LABELS "orchard;wallet;separation")
 endif()

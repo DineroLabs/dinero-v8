@@ -1,3 +1,4 @@
+#include "recoverywordspolicy.h"
 #include "privatecovenantwidget.h"
 #include "covenantformpolicy.h"
 #include "build_identity.h"
@@ -8,17 +9,24 @@
 #include "segwitaddress.h"
 #include "miningrewards.h"
 #include "inforow.h"
+#include "scoreboardlabel.h"
 #include "mainwindow.h"
+#include "bordercomet.h"
+#include "daemonoutput.h"
 #if defined(DIN_ENABLE_ORCHARD_UI) && DIN_ENABLE_ORCHARD_UI
 #include "orchardwidget.h"
 #endif
 #if defined(DIN_ENABLE_SWAP_UI) && DIN_ENABLE_SWAP_UI
 #include "swapwidget.h"
+#include "portfoliowidget.h"
 #endif
 #include "miningsessionstatus.h"
 #include "peerheightsemantics.h"
 #include "responsiveuipolicy.h"
+#include "transactiontypedisplay.h"
+#include "walletbackuplock.h"
 #include "rpcclient.h"
+#include "rpcconnectionpolicy.h"
 #include <QMenu>
 #include <QMenuBar>
 #include <QAction>
@@ -35,6 +43,8 @@
 #include "cmdkpanel.h"
 #include "overviewconnectivitycard.h"
 #include "scrollsupport.h"
+#include "i18n.h"
+#include "apprestart.h"
 // AI panel uses ClaudeProcess (no more AiTools)
 #include "aistatusstrip.h"
 #include <solo_miner/chain_identity.h>
@@ -67,6 +77,7 @@
 #include <QIcon>
 #include <QTimer>
 #include <QPointer>
+#include <QUuid>
 #include <QThread>
 #include <QGroupBox>
 #include <QScrollArea>
@@ -104,6 +115,8 @@
 #include <QDateTime>
 #include <QTimeZone>
 #include <QDesktopServices>
+#include "swaplaunchpolicy.h"
+#include "portmappolicy.h"
 #include <QSettings>
 #include <QShortcut>
 #include <QKeyEvent>
@@ -119,6 +132,8 @@
 #include <QRandomGenerator>
 #include <QScrollBar>
 #include <QFontDatabase>
+#include <QFocusEvent>
+#include <QResizeEvent>
 #include <QThread>
 #include <QStackedWidget>
 #include <cmath>
@@ -137,16 +152,89 @@
 
 namespace {
 
+// Show the same small scoreboard digits as Run until the user edits the thread
+// count. Focusing the field restores normal editable text and the caret.
+class ScoreboardNumberEdit final : public QLineEdit {
+public:
+  explicit ScoreboardNumberEdit(const QString& value, QWidget* parent = nullptr)
+      : QLineEdit(value, parent), display_(new MiningScoreboardLabel(value, this)) {
+    display_->setGlyphScale(0.75);
+    display_->setFitToWidth(true);
+    display_->setAlignment(Qt::AlignCenter);
+    display_->setStyleSheet(
+        "QLabel { color: #c2cbd2; background: transparent; } "
+        "QLabel:disabled { color: #747e86; }");
+    display_->setAttribute(Qt::WA_TransparentForMouseEvents);
+    connect(this, &QLineEdit::textChanged, display_, &QLabel::setText);
+  }
+
+  void setControlStyleSheet(const QString& style) {
+    baseStyle_ = style;
+    refreshDisplay();
+  }
+
+protected:
+  void resizeEvent(QResizeEvent* event) override {
+    QLineEdit::resizeEvent(event);
+    display_->setGeometry(rect().adjusted(1, 1, -1, -1));
+  }
+
+  void focusInEvent(QFocusEvent* event) override {
+    QLineEdit::focusInEvent(event);
+    refreshDisplay();
+  }
+
+  void focusOutEvent(QFocusEvent* event) override {
+    QLineEdit::focusOutEvent(event);
+    refreshDisplay();
+  }
+
+private:
+  void refreshDisplay() {
+    const bool editing = hasFocus();
+    display_->setVisible(!editing);
+    QLineEdit::setStyleSheet(baseStyle_ + (editing ? QString() :
+        QStringLiteral(" QLineEdit { color: transparent; }")));
+  }
+
+  MiningScoreboardLabel* display_;
+  QString baseStyle_;
+};
+
+class SessionFindsButton final : public QPushButton {
+public:
+  using QPushButton::QPushButton;
+
+  QSize sizeHint() const override {
+    QSize hint = QPushButton::sizeHint();
+    if (layout()) hint.setWidth(qMax(hint.width(), layout()->sizeHint().width() + 2));
+    return hint;
+  }
+};
+
 constexpr int kWalletUnlockTimeoutSeconds = 60 * 60;
+constexpr int kStartupWatchdogMs = 5 * 60 * 1000;
+QString fullySyncedBadgeText() {
+  return QStringLiteral("<img src=\":/ui-icons/sync-ready.png\" width=\"18\" height=\"18\"/> Fully synced!");
+}
 // A main tab's real name. Narrow windows show icon-only tabs (empty text, name
 // in the tooltip), so look tabs up through this, never through tabText().
 QString mainTabName(const QTabWidget* tabs, int index) {
+  if (index < 0 || index >= tabs->count()) return {};
+  const QString key = tabs->widget(index)->property("dineroMainTabKey").toString();
+  if (!key.isEmpty()) return key;
   const QString stored = tabs->tabBar()->tabData(index).toString();
   return stored.isEmpty() ? tabs->tabText(index) : stored;
 }
 
+int addNamedMainTab(QTabWidget* tabs, QWidget* page, const QIcon& icon,
+                    const QString& label, const char* key) {
+  page->setProperty("dineroMainTabKey", QString::fromLatin1(key));
+  return tabs->addTab(page, icon, label);
+}
+
 // CPU mining threads shown when the app starts (the user can change it per session).
-constexpr int kDefaultMiningThreads = 4;
+constexpr int kDefaultMiningThreads = 2;
 
 enum class NavigationGlyph {
   Dashboard,
@@ -155,6 +243,7 @@ enum class NavigationGlyph {
   Send,
   Receive,
   Transactions,
+  Mempool,
   Link,
   Hardware,
   Card,
@@ -222,6 +311,12 @@ QPixmap drawNavigationGlyph(NavigationGlyph glyph, const QColor& color) {
     case NavigationGlyph::Transactions:
       line(9, 10, 31, 10); line(9, 20, 31, 20); line(9, 30, 25, 30);
       painter.drawPoint(QPointF(5, 10)); painter.drawPoint(QPointF(5, 20)); painter.drawPoint(QPointF(5, 30));
+      break;
+    case NavigationGlyph::Mempool:
+      // Three waiting transactions feed into the next block.
+      rect(4, 8, 9, 6, 1.5); rect(4, 17, 9, 6, 1.5); rect(4, 26, 9, 6, 1.5);
+      line(16, 20, 24, 20); line(21, 17, 24, 20); line(21, 23, 24, 20);
+      rect(27, 8, 9, 24, 2);
       break;
     case NavigationGlyph::Swap:
       // Two opposing arrows: one asset goes out, the other comes in.
@@ -317,6 +412,19 @@ QIcon navigationIcon(NavigationGlyph glyph) {
   icon.addPixmap(drawNavigationGlyph(glyph, QColor("#f2f5f8")), QIcon::Selected, QIcon::Off);
   icon.addPixmap(drawNavigationGlyph(glyph, QColor("#d3dbe4")), QIcon::Active, QIcon::Off);
   return icon;
+}
+
+QGroupBox* walletLegendGroup(const QString& title, const QPixmap& pixmap) {
+  auto* group = new QGroupBox(pixmap.isNull() ? title : QStringLiteral("     ") + title);
+  if (!pixmap.isNull()) {
+    auto* icon = new QLabel(group);
+    icon->setFixedSize(18, 18);
+    icon->setPixmap(pixmap.scaled(18, 18, Qt::KeepAspectRatio,
+                                  Qt::SmoothTransformation));
+    icon->move(16, 0);
+    icon->setAttribute(Qt::WA_TransparentForMouseEvents);
+  }
+  return group;
 }
 
 // Temporary product gate: Cmd+K should expose only My Node Dashboard while
@@ -551,12 +659,8 @@ QString localStratumEndpoint() {
 }
 
 constexpr int kDineroMainnetP2PPort = 20999;
-QString p2pAccessPromptAcceptedKey() {
-  return QStringLiteral("network/p2p_access_prompt_accepted_v1");
-}
-
 QString p2pPortMapAllowedKey() {
-  return QStringLiteral("network/p2p_portmap_auto_allowed_v1");
+  return PortMapPolicy::key();
 }
 
 // ─────── SV2 pool miner (dinero-sv2-miner) ───────
@@ -744,6 +848,30 @@ bool rpcMinerRequiresInsecureAck(const QString& helpText) {
   return helpText.contains("--i-know-this-is-insecure", Qt::CaseInsensitive);
 }
 
+// The HTTP dispatcher forwards wallet balance refusals as a bare -32603
+// message, so these exact texts are the client-visible contract (#939).
+const QLatin1String kWalletCatchingUpRefusal(
+    "Legacy transparent wallet is catching up to the selected chain");
+const QLatin1String kWalletUnlockRequiredRefusalPrefix(
+    "Wallet is locked: unlock it once so this node can finish setting it up");
+
+const QLatin1String kNativeWalletUnsupportedRefusalPrefix(
+    "This wallet was created or restored by Dinero 8.2 and this node's wallet index (v3)");
+
+// #939 interim: no v3 route for this wallet yet; unlocking or waiting never helps.
+bool isNativeWalletUnsupportedRefusal(const QString& message) {
+  return message.startsWith(kNativeWalletUnsupportedRefusalPrefix);
+}
+
+bool isWalletUnlockRequiredRefusal(const QString& message) {
+  return message.startsWith(kWalletUnlockRequiredRefusalPrefix);
+}
+
+// A wallet whose balance will become current (after time, or after an unlock).
+bool isWalletBalancePendingRefusal(const QString& message) {
+  return message == kWalletCatchingUpRefusal || isWalletUnlockRequiredRefusal(message);
+}
+
 bool walletUnlockedFromRpc(const QJsonObject& obj) {
   // Prefer the explicit "unlocked" field when present (canonical source).
   if (obj.contains("unlocked")) {
@@ -769,18 +897,67 @@ bool walletUnlockedFromRpc(const QJsonObject& obj) {
   return false;
 }
 
+// The Mining page's status line is the tagline and nothing else, on every
+// platform and in every wallet state (the owner's wording). Whether mining is
+// running is said by the Start/Stop button and the counters beside it; what a
+// missing or locked wallet means for "Use Wallet" is said by that button's
+// tooltip. Short-lived states (stopping, verifying a found block) still add
+// their own words after the tagline.
 QString miningStatusActiveText() {
-  return QStringLiteral("Mining - Dinero: Real Money For Free People - Post-Quantum Native");
+  return QStringLiteral("Dinero: Real Money For Free People");
 }
 
 QString miningStatusInactiveText() {
-  return QStringLiteral("Not-Mining - Dinero: Real Money For Free People - Post-Quantum Native");
+  return QStringLiteral("Dinero: Real Money For Free People");
 }
 
 QString chromePillStyle() {
   return QStringLiteral(
     "QLabel { padding: 5px 10px; background: #272c33; color: #d6dde6; "
     "border: 1px solid #3a4048; border-radius: 6px; font-weight: 600; }");
+}
+
+QString miningStatusStyle() {
+  return QStringLiteral(
+    "QLabel { padding: 5px 10px; background: #000000; color: #bec8d0; "
+    "border: 1px solid #293138; border-radius: 6px; font-weight: 600; }");
+}
+
+QString miningButtonStyle() {
+  return QStringLiteral(
+    "QPushButton { min-height: 30px; max-height: 30px; padding: 0 10px; "
+    "background: #000000; color: #c2cbd2; border: 1px solid #303940; "
+    "border-radius: 8px; font-size: 12px; font-weight: 600; } "
+    "QPushButton:hover { background: #10161a; border-color: #48525a; } "
+    "QPushButton:pressed { background: #182127; } "
+    "QPushButton:disabled { background: #000000; color: #747e86; "
+    "border-color: #252c31; }");
+}
+
+QString miningStatStyle(const char* color = "#bec8d0", bool strong = false,
+                        bool italic = false) {
+  // Match the 12 px text in the adjacent Session button, including
+  // values whose color or emphasis changes as mining state changes.
+  return QStringLiteral(
+    "QLabel { font-size: 12px; color: %1; font-weight: %2; font-style: %3; }")
+    .arg(QString::fromLatin1(color), strong ? QStringLiteral("600") : QStringLiteral("400"),
+         italic ? QStringLiteral("italic") : QStringLiteral("normal"));
+}
+
+QString miningComboStyle() {
+  return QStringLiteral(
+    "QComboBox { background: #000000; color: #c2cbd2; border: 1px solid #303940; "
+    "border-radius: 8px; padding: 0 8px; font-size: 12px; } "
+    "QComboBox:disabled { color: #747e86; border-color: #252c31; } "
+    "QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: center right; "
+    "width: 22px; border-left: 1px solid #303940; background: #000000; "
+    "border-top-right-radius: 8px; border-bottom-right-radius: 8px; } "
+    "QComboBox::down-arrow { width: 0; height: 0; margin-right: 7px; "
+    "border-left: 5px solid transparent; border-right: 5px solid transparent; "
+    "border-top: 6px solid #aebac3; } "
+    "QComboBox::down-arrow:disabled { border-top: 6px solid #5d6870; } "
+    "QComboBox QAbstractItemView { background: #050505; color: #c2cbd2; "
+    "selection-background-color: #1b262b; selection-color: #d4dce2; }");
 }
 
 QString chromeSectionLabelStyle() {
@@ -828,8 +1005,9 @@ QScrollArea* makeScrollableTab(QWidget* page) {
 
 QString miningControlFieldStyle() {
   return QStringLiteral(
-    "QLineEdit { min-height: 30px; max-height: 30px; background: #1f2328; color: #d7dde5; "
-    "border: 1px solid #353b44; border-radius: 8px; padding: 0 10px; font-size: 13px; }");
+    "QLineEdit { min-height: 30px; max-height: 30px; background: #000000; color: #c2cbd2; "
+    "border: 1px solid #303940; border-radius: 8px; padding: 0 10px; font-size: 13px; } "
+    "QLineEdit:disabled { color: #747e86; border-color: #252c31; }");
 }
 
 QString miningConsoleFontFamily() {
@@ -1274,7 +1452,7 @@ QString peerHeightDisplayText(int peerHeight, int localTip) {
     return QStringLiteral("N/A");
   }
   if (localTip > 0 && peerHeight + 2 < localTip) {
-    return QString("%1 seen").arg(peerHeight);
+    return QString("%1 adv.").arg(peerHeight);
   }
   return QString::number(peerHeight);
 }
@@ -1298,10 +1476,31 @@ QString peerSeenHeightTooltip(const QString& kind,
                                                 bestKnown,
                                                 localTip);
   tooltip.prepend(
-      QString("%1 seen through local P2P telemetry: %2\n"
+      QString("%1 advertised through local P2P telemetry: %2\n"
               "This does not prove the remote node's active validated tip.\n"
               "Use that node's authenticated blockchain RPC for validation.\n\n")
           .arg(kind, value >= 0 ? QString::number(value) : QStringLiteral("N/A")));
+  return tooltip;
+}
+
+QString peerValidatedHeightTooltip(int validatedHeight, int localTip) {
+  QString tooltip;
+  if (validatedHeight >= 0) {
+    tooltip = QString("Validated height self-reported by the peer: %1\n").arg(validatedHeight);
+  } else {
+    tooltip = QStringLiteral(
+        "This peer has not reported a validated height.\n"
+        "Peers on older builds do not send the field.\n");
+  }
+  tooltip += QStringLiteral(
+      "\nCarried by the extended P2P ping. Unlike Blocks/Headers Seen it\n"
+      "reflects how far the peer says it has actually VALIDATED — the\n"
+      "announce tip can run ahead of this during catch-up or recovery.\n"
+      "Self-reported and unauthenticated; for proof use that node's\n"
+      "authenticated blockchain RPC.");
+  if (localTip > 0) {
+    tooltip += QString("\nlocal node tip: %1").arg(localTip);
+  }
   return tooltip;
 }
 
@@ -1315,7 +1514,7 @@ QString peerHeightBreakdownTooltip(int startHeight,
   };
 
   QString tooltip =
-      QString("Last-seen peer height from local P2P telemetry.\n"
+      QString("Peer-advertised height from local P2P telemetry.\n"
               "This is not a live RPC query to that server.\n\n"
               "Breakdown\n"
               "startingheight: %1\n"
@@ -1610,9 +1809,9 @@ QString ensureDineroBlockCoinGlyphPath() {
 }
 
 constexpr char kMiningBlockCardProperty[] = "_dineroMiningBlockCardLines";
-constexpr char kMiningOutputTextColor[] = "#f1f4f7";
-constexpr char kMiningOutputIdleBackground[] = "#181c22";
-constexpr char kMiningOutputMatrixBackground[] = "#14181e";
+constexpr char kMiningOutputTextColor[] = "#bec8d0";
+constexpr char kMiningOutputIdleBackground[] = "#000000";
+constexpr char kMiningOutputMatrixBackground[] = "#000000";
 
 bool isMiningBlockFoundHeader(const QString& line) {
   return line.contains(QStringLiteral("BLOCK FOUND"), Qt::CaseInsensitive) ||
@@ -1970,8 +2169,15 @@ MainWindow::MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
     , txtMiningInfo_(nullptr)
 {
   
-  setWindowTitle("Dinero Cryptocurrency Wallet - Real Money For Free People");
-  setWindowIcon(QIcon(resolveBundledAssetPath(QStringLiteral("Dinero-Coin.png"))));
+  setWindowTitle(tr("Dinero Cryptocurrency Wallet - Real Money For Free People"));
+  const QString dineroIconPath = resolveBundledAssetPath(QStringLiteral("Dinero-Coin.png"));
+  setWindowIcon(QIcon(dineroIconPath));
+#if defined(Q_OS_MAC)
+  // macOS shows a title-bar proxy icon only for windows associated with an
+  // existing file. The window title above stays in place, while the icon is
+  // the same coin used in the wallet and in the app bundle.
+  if (!dineroIconPath.isEmpty()) setWindowFilePath(dineroIconPath);
+#endif
 
   // Fit window to screen — never taller than available space
   QRect screenRect = QGuiApplication::primaryScreen()->availableGeometry();
@@ -2003,7 +2209,9 @@ MainWindow::MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
   // ═══════════════════════════════════════════════════════════════
   // 🛡️ ConnectionManager Setup (Bulletproof Connection Management)
   // ═══════════════════════════════════════════════════════════════
-  connectionMgr_->setDaemonUrl("http://127.0.0.1:20998");
+  // Health and wallet requests must reach the same selected daemon. RpcClient
+  // may have discovered a non-default local port or an explicit RPC endpoint.
+  connectionMgr_->setDaemonUrl(rpc_->currentServer());
   connectionMgr_->setCookiePath(QDir(rpc_->datadir()).filePath(".cookie"));
   connectionMgr_->setHealthCheckInterval(5000);   // Check every 5 seconds
   // Windows slow-start: a node with many wallets at high height can take ~150s
@@ -2031,11 +2239,9 @@ MainWindow::MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
   // Auto-connect ConnectionManager for wallet/address operations
   connectionMgr_->connectToDaemon();
 
-  // Friendly startup countdown. On Windows a node with many wallets at high
-  // height can take up to ~3 minutes to serve RPC. Without visible feedback,
-  // users assume the app hung and force-quit + relaunch mid-init — which is
-  // exactly what wedged startup historically. A live mm:ss countdown shows
-  // progress so they wait it out. Auto-dismisses the instant we connect.
+  // Show elapsed startup time, not a promised ETA: the one-time migration of
+  // a large existing chain database can take much longer than an ordinary
+  // cold start. Auto-dismiss the moment RPC is actually ready.
   //
   // MUST be a plain widget-based QDialog, NOT a QMessageBox. On macOS a
   // QMessageBox is presented as a native NSAlert that spins its own nested
@@ -2051,7 +2257,7 @@ MainWindow::MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
     auto* box = new QDialog(this);
     box->setAttribute(Qt::WA_DeleteOnClose);
     box->setModal(false);
-    box->setWindowTitle("Starting Dinero…");
+    box->setWindowTitle(tr("Starting Dinero."));
 
     auto* layout = new QVBoxLayout(box);
     auto* titleLabel = new QLabel(box);
@@ -2072,37 +2278,43 @@ MainWindow::MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
     layout->addLayout(btnRow);
     QObject::connect(hideBtn, &QPushButton::clicked, box, &QDialog::close);
 
-    auto remaining = std::make_shared<int>(180);  // 3:00
+    auto elapsed = std::make_shared<int>(0);
     auto render = [titleLabel, infoLabel](int secs) {
-      if (secs > 0) {
-        titleLabel->setText(QString("Starting the Dinero node — ready in about %1:%2")
-                                .arg(secs / 60)
-                                .arg(secs % 60, 2, 10, QChar('0')));
-        infoLabel->setText(
-            "This can take up to ~3 minutes on first start.\n"
-            "Please wait — do NOT close or restart. The wallet opens "
-            "automatically once the node is ready.");
-      } else {
-        titleLabel->setText("Almost there — the node is taking a little longer than usual.");
-        infoLabel->setText(
-            "Still starting… please keep waiting and do NOT close or restart.");
-      }
+      titleLabel->setText(QString("Starting the Dinero node — %1:%2 elapsed")
+                              .arg(secs / 60)
+                              .arg(secs % 60, 2, 10, QChar('0')));
+      infoLabel->setText(
+          secs < 180
+            ? "Opening your local chain data. Please keep the app open; the wallet "
+              "connects automatically when the node is ready."
+            : "Still waiting for the local node. A large database may take "
+              "several minutes to check, including after a restart. Keep the "
+              "app open; the wallet connects when the node is ready.");
     };
-    render(*remaining);
+    render(*elapsed);
 
     auto* tick = new QTimer(box);
     tick->setInterval(1000);
-    QObject::connect(tick, &QTimer::timeout, box, [this, box, remaining, render]() {
+    QObject::connect(tick, &QTimer::timeout, box, [this, box, elapsed, render]() {
       if (connectionMgr_ && connectionMgr_->isConnected()) {
         box->close();
         return;
       }
-      if (*remaining > 0) {
-        --(*remaining);
-      }
-      render(*remaining);
+      ++(*elapsed);
+      render(*elapsed);
     });
     tick->start();
+
+    // A small three-step motion in the title shows that startup is alive
+    // even while the elapsed time advances more slowly below it.
+    auto* dots = new QTimer(box);
+    dots->setInterval(600);
+    auto dotCount = std::make_shared<int>(1);
+    QObject::connect(dots, &QTimer::timeout, box, [box, dotCount]() {
+      *dotCount = *dotCount % 3 + 1;
+      box->setWindowTitle(QStringLiteral("Starting Dinero") + QString(*dotCount, QChar('.')));
+    });
+    dots->start();
 
     // Close the moment the daemon connects, even between ticks.
     QObject::connect(connectionMgr_, &ConnectionManager::connected, box,
@@ -2126,17 +2338,17 @@ MainWindow::MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
 
   connect(rpc_, &RpcClient::rpcError, this, &MainWindow::onRpcError);
   connect(rpc_, &RpcClient::serverChanged, this, [this](const QString& newServer) {
-    lblConnectionStatus_->setText("Connected");
+    lblConnectionStatus_->setText(tr("Connected"));
     lblConnectionStatus_->setStyleSheet(headerPillStyle());
     lblConnectionStatus_->setToolTip(newServer);
   });
   connect(rpc_, &RpcClient::connectionOk, this, [this]() {
-    lblConnectionStatus_->setText("Connected");
+    lblConnectionStatus_->setText(tr("Connected"));
     lblConnectionStatus_->setStyleSheet(headerPillStyle());
     lblConnectionStatus_->setToolTip(rpc_->currentServer());
   });
   connect(rpc_, &RpcClient::connectionFailed, this, [this](const QString& reason) {
-    lblConnectionStatus_->setText("Connection issue");
+    lblConnectionStatus_->setText(tr("Connection issue"));
     lblConnectionStatus_->setStyleSheet(headerPillStyle());
     lblConnectionStatus_->setToolTip(reason);
   });
@@ -2152,7 +2364,7 @@ MainWindow::MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
       return;
     }
     if (lblSyncProgress_) {
-      lblSyncProgress_->setText("🔄 Retrying blockchain scan...");
+      lblSyncProgress_->setText(tr("🔄 Retrying blockchain scan..."));
     }
     rpc_->call("wallet.rescanblockchain", QJsonArray());
   });
@@ -2215,11 +2427,10 @@ MainWindow::MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
 
   // #295: visible timeout on the startup wait. If RPC never comes up the
   // user previously stared at "Connecting..." forever with no explanation.
-  // Bumped 60s -> 100s -> 180s: on Windows a node with many wallets at high
-  // height can take ~150s to be RPC-ready, and the old 100s watchdog nagged
-  // with "Still Waiting for Daemon" before it connected. The handler no-ops if
-  // already connected, so this only delays the alert for a GENUINE hang.
-  QTimer::singleShot(180000, this, &MainWindow::onStartupWatchdogTimeout);
+  // A node reopening a large chain database can take several minutes to serve
+  // RPC. The handler no-ops once connected, so this only delays the notice for
+  // a startup that is still in progress after five minutes.
+  QTimer::singleShot(kStartupWatchdogMs, this, &MainWindow::onStartupWatchdogTimeout);
 
   // Cmd+K dashboard. The AI assistant surface is temporarily hidden by
   // kShowAiAssistantPanel, but the shortcut remains the dashboard entry point.
@@ -2229,7 +2440,7 @@ MainWindow::MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
   // Initial state before auto-start logic settles.
   btnStartDaemon_->setVisible(true);
   btnStopDaemon_->setVisible(false);
-  lblConnectionStatus_->setText("Daemon stopped");
+  lblConnectionStatus_->setText(tr("Daemon stopped"));
   lblConnectionStatus_->setStyleSheet(headerPillStyle());
 }
 
@@ -2352,13 +2563,12 @@ void MainWindow::setupUI() {
     "QMenuBar::item:selected { background: #2d323b; color: #eef2f6; } "
     "QMenuBar::item:pressed { background: #353b45; }"
   );
-  // rc8+: Network menu with a checkable router-port-mapping toggle.
-  // Writes the same QSettings key the daemon launcher reads. Takes
-  // effect on the next daemon restart (File → Quit, then reopen).
+  // On unless the user turned it off (PortMapPolicy). Takes effect on the
+  // next daemon restart.
   auto *networkMenu = menuBar->addMenu(tr("&Network"));
   auto *portmapAction = networkMenu->addAction(tr("Enable router port mapping (UPnP/NAT-PMP)"));
   portmapAction->setCheckable(true);
-  portmapAction->setChecked(QSettings().value(p2pPortMapAllowedKey(), true).toBool());
+  portmapAction->setChecked(PortMapPolicy::enabled(QSettings()));
   connect(portmapAction, &QAction::toggled, this, [this](bool enabled) {
     QSettings().setValue(p2pPortMapAllowedKey(), enabled);
     QMessageBox::information(this, tr("Router port mapping"),
@@ -2394,13 +2604,13 @@ void MainWindow::setupUI() {
   central->setStyleSheet(appPageStyle());
   
   // Wallet name indicator kept for internal status updates only.
-  lblWalletName_ = new QLabel("Wallet: none");
+  lblWalletName_ = new QLabel(tr("Wallet: none"));
   lblWalletName_->setStyleSheet(headerPillStyle());
   lblWalletName_->setMinimumWidth(0);
   lblWalletName_->setMaximumWidth(190);
   lblWalletName_->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
   lblWalletName_->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
-  lblWalletName_->setToolTip("No wallet loaded. Create or restore a wallet to get started.");
+  lblWalletName_->setToolTip(tr("No wallet loaded. Create or restore a wallet to get started."));
   lblWalletName_->setVisible(false);
 
   cmbWalletSelector_ = new QComboBox;
@@ -2411,14 +2621,14 @@ void MainWindow::setupUI() {
     "QComboBox { background: #1f2328; color: #d7dde5; border: 1px solid #353b44; "
     "border-radius: 8px; padding: 0 8px; font-size: 12px; } "
     "QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 22px; border-left: 1px solid #353b44; background: #21262c; border-top-right-radius: 8px; border-bottom-right-radius: 8px; } QComboBox::down-arrow { width: 0; height: 0; margin-right: 7px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid #c4cdd9; } QComboBox::down-arrow:disabled { border-top: 6px solid #5b6470; }");
-  cmbWalletSelector_->setToolTip("Select a wallet to load");
+  cmbWalletSelector_->setToolTip(tr("Select a wallet to load"));
   cmbWalletSelector_->setEnabled(false);
   cmbWalletSelector_->setVisible(!singleWalletMode_);
 
-  btnLoadWallet_ = new QPushButton("Load Wallet");
+  btnLoadWallet_ = new QPushButton(tr("Load Wallet"));
   btnLoadWallet_->setStyleSheet(chromeButtonStyle());
   btnLoadWallet_->setFixedWidth(128);
-  btnLoadWallet_->setToolTip("Load selected wallet");
+  btnLoadWallet_->setToolTip(tr("Load selected wallet"));
   btnLoadWallet_->setEnabled(false);
   btnLoadWallet_->setVisible(!singleWalletMode_);
   connect(btnLoadWallet_, &QPushButton::clicked, this, &MainWindow::onLoadSelectedWallet);
@@ -2427,15 +2637,15 @@ void MainWindow::setupUI() {
   });
 
   // Single toggle button for wallet lock/unlock (status shown in button text)
-  btnWalletLock_ = new QPushButton("Locked | Unlock");
+  btnWalletLock_ = new QPushButton(tr("Locked | Unlock"));
   btnWalletLock_->setStyleSheet(chromeButtonStyle());
   btnWalletLock_->setMinimumWidth(0);
   btnWalletLock_->setMaximumWidth(205);
   btnWalletLock_->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
-  btnWalletLock_->setToolTip("Unlock wallet to enable Taproot signing and transactions");
+  btnWalletLock_->setToolTip(tr("Unlock wallet to enable Taproot signing and transactions"));
   connect(btnWalletLock_, &QPushButton::clicked, this, &MainWindow::onWalletLockToggle);
 
-  btnEncryptWallet_ = new QPushButton("Encrypt Wallet");
+  btnEncryptWallet_ = new QPushButton(tr("Encrypt Wallet"));
   btnEncryptWallet_->setStyleSheet(chromeButtonStyle());
   btnEncryptWallet_->setFixedWidth(122);
   connect(btnEncryptWallet_, &QPushButton::clicked, this, [this]() { onEncryptWallet(); });
@@ -2447,12 +2657,15 @@ void MainWindow::setupUI() {
 
   // Tab widget
   auto *tabs = new QTabWidget;
+  tabs->setObjectName(QStringLiteral("mainNavigationTabs"));
   tabs->setIconSize(QSize(16, 16));
   // On macOS a tab bar without scroll buttons demands the full width of every
   // named tab as its minimum, so the window could not be made narrower than
   // the names and the switch to icon-only tabs below never got a chance.
   tabs->tabBar()->setUsesScrollButtons(true);
   mainTabs_ = tabs;
+  // A small light circling the content frame (decorative, low cost).
+  new BorderComet(tabs);
   // Icon-only tabs when the full names do not fit; names come back when they do.
   class CompactTabsWatcher : public QObject {
   public:
@@ -2483,6 +2696,15 @@ void MainWindow::setupUI() {
   connect(tabs, &QTabWidget::currentChanged, this, [this](int index) {
     updateMiningFocusDimState();
     setMiningOutputCinematicEnabled(isMining_);
+    const QString selectedTab = mainTabName(mainTabs_, index);
+#if defined(DIN_ENABLE_ORCHARD_UI) && DIN_ENABLE_ORCHARD_UI
+    // The Wallet page shows the Orchard balance and counts it in the total.
+    if (orchardWidget_) orchardWidget_->setBalanceWanted(selectedTab == QStringLiteral("Wallet"));
+#endif
+    if (selectedTab == QStringLiteral("Receive"))
+      rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
+    else if (selectedTab == QStringLiteral("Transactions"))
+      loadTransactionHistory();
     if (isUtxoTabActive()) {
       renderUtxoPage();
       requestUtxoRefresh();
@@ -2567,7 +2789,7 @@ void MainWindow::setupUI() {
     topRow->setSpacing(kOverviewGutter);
     topRow->setSpacing(12);
     
-    auto *infoGroup = new QGroupBox("Network Info");
+    auto *infoGroup = new QGroupBox(tr("Network Info"));
     auto *infoLayout = new QVBoxLayout(infoGroup);
     infoGroup->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
     
@@ -2580,6 +2802,11 @@ void MainWindow::setupUI() {
     lblPhase_ = new InfoRow("Next halving: -");
     lblSupply_ = new InfoRow("Supply: -");
     lblReward_ = new InfoRow("Next Reward: -");
+    lblHeight_->setValueStyle(InfoRow::ValueStyle::Scoreboard);
+    lblHeaders_->setValueStyle(InfoRow::ValueStyle::Scoreboard);
+    for (InfoRow* row : {lblConnections_, lblPhase_, lblSupply_, lblReward_}) {
+      row->setValueStyle(InfoRow::ValueStyle::SmallScoreboard);
+    }
     lblSyncProgress_ = new QLabel("");
     lblSyncProgress_->setStyleSheet("QLabel { color: #cbd3dc; font-weight: 600; background: #262b32; border: 1px solid #373d46; border-radius: 6px; padding: 5px; }");
     
@@ -2598,7 +2825,7 @@ void MainWindow::setupUI() {
     // 🛡️ V7 CONSENSUS HEALTH
     // ═══════════════════════════════════════════════════════════════════
     {
-      auto *v7Group = new QGroupBox("v7 Consensus Health");
+      auto *v7Group = new QGroupBox(tr("v7 Consensus Health"));
       auto *v7Column = new QVBoxLayout;
       v7Column->setContentsMargins(10, 12, 10, 10);
       v7Column->setSpacing(8);
@@ -2607,19 +2834,19 @@ void MainWindow::setupUI() {
 
       // Utreexo validation mode. Values come from one guarded accumulator
       // snapshot via blockchain.getutreexocommitment.
-      auto *utreexoBox = new QGroupBox("Utreexo Validation");
+      auto *utreexoBox = new QGroupBox(tr("Utreexo Validation"));
       auto *utreexoLay = new QVBoxLayout(utreexoBox);
       utreexoLay->setContentsMargins(10, 12, 10, 10);
       utreexoLay->setSpacing(4);
       utreexoBox->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
       utreexoBox->setMaximumHeight(132);
-      lblUtreexoHealth_ = new QLabel("Health: --");
+      lblUtreexoHealth_ = new QLabel(tr("Health: --"));
       lblUtreexoHealth_->setStyleSheet("QLabel { font-size: 12px; font-weight: bold; color: #2d8a4e; }");
-      lblUtreexoRole_ = new QLabel("Role: --");
+      lblUtreexoRole_ = new QLabel(tr("Role: --"));
       lblUtreexoRole_->setStyleSheet("QLabel { font-size: 11px; color: #c5ced8; }");
-      lblUtreexoState_ = new QLabel("State: --");
+      lblUtreexoState_ = new QLabel(tr("State: --"));
       lblUtreexoState_->setStyleSheet("QLabel { font-size: 11px; color: #c5ced8; }");
-      lblUtreexoStorage_ = new QLabel("Storage: --");
+      lblUtreexoStorage_ = new QLabel(tr("Storage: --"));
       lblUtreexoStorage_->setStyleSheet("QLabel { font-size: 10px; color: #868e96; }");
       utreexoLay->addWidget(lblUtreexoHealth_);
       utreexoLay->addWidget(lblUtreexoRole_);
@@ -2628,17 +2855,17 @@ void MainWindow::setupUI() {
       v7Column->addWidget(utreexoBox);
 
       // PQ Status box
-      auto *pqBox = new QGroupBox("Post-Quantum");
+      auto *pqBox = new QGroupBox(tr("Post-Quantum"));
       auto *pqLay = new QVBoxLayout(pqBox);
       pqLay->setContentsMargins(10, 12, 10, 10);
       pqLay->setSpacing(4);
       pqBox->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
       pqBox->setMaximumHeight(105);
-      lblPqOverviewRatio_ = new QLabel("PQ Ratio: --");
+      lblPqOverviewRatio_ = new QLabel(tr("PQ Ratio: --"));
       lblPqOverviewRatio_->setStyleSheet("QLabel { font-size: 12px; font-weight: bold; color: #d6dde6; }");
-      lblPqOverviewUtxos_ = new QLabel("P2MR UTXOs: --");
+      lblPqOverviewUtxos_ = new QLabel(tr("P2MR UTXOs: --"));
       lblPqOverviewUtxos_->setStyleSheet("QLabel { font-size: 11px; color: #c5ced8; }");
-      lblPqOverviewScheme_ = new QLabel("Active: ML-DSA-65");
+      lblPqOverviewScheme_ = new QLabel(tr("Active: ML-DSA-65"));
       lblPqOverviewScheme_->setStyleSheet("QLabel { font-size: 11px; color: #868e96; }");
       pqLay->addWidget(lblPqOverviewRatio_);
       pqLay->addWidget(lblPqOverviewUtxos_);
@@ -2662,7 +2889,7 @@ void MainWindow::setupUI() {
     chainActivityRow->setSpacing(kOverviewGutter);
     chainActivityRow->setSpacing(12);
     {
-      auto* blocksCard = new QGroupBox("Latest Blocks");
+      auto* blocksCard = new QGroupBox(tr("Latest Blocks"));
       // Hug the content. Without this the card absorbs the slack created by
       // overview->setMinimumHeight() and renders as a mostly-empty box.
       blocksCard->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
@@ -2671,15 +2898,15 @@ void MainWindow::setupUI() {
       cardLayout->setSpacing(6);
 
       auto* header = new QHBoxLayout();
-      auto* hint = new QLabel("Newest blocks from your node. Double-click one to open it in the explorer.");
+      auto* hint = new QLabel(tr("Newest blocks from your node. Double-click one to open it in the explorer."));
       // Transparent: the surrounding page styles bare QLabels with a filled
       // background, which made this read as a disabled text input.
       hint->setStyleSheet("QLabel { color: #9fb3c8; background: transparent; padding: 0; }");
       hint->setWordWrap(true);
       header->addWidget(hint, 1);
-      auto* btnOpenExplorer = new QPushButton("Open Explorer");
+      auto* btnOpenExplorer = new QPushButton(tr("Open Explorer"));
       btnOpenExplorer->setStyleSheet(chromeButtonStyle());
-      btnOpenExplorer->setToolTip("Search blocks, transactions and addresses in a separate window.");
+      btnOpenExplorer->setToolTip(tr("Search blocks, transactions and addresses in a separate window."));
       connect(btnOpenExplorer, &QPushButton::clicked, this, &MainWindow::showExplorerWindow);
       header->addWidget(btnOpenExplorer, 0);
       cardLayout->addLayout(header);
@@ -2688,7 +2915,6 @@ void MainWindow::setupUI() {
       overviewColumnCard(blocksCard);
       chainActivityRow->addWidget(blocksCard, kOverviewLeftStretch);
     }
-    layout->addLayout(chainActivityRow);
 
 
     // ═══════════════════════════════════════════════════════════════════
@@ -2701,7 +2927,7 @@ void MainWindow::setupUI() {
     auto *monitoringColumns = new QHBoxLayout;
     monitoringColumns->setContentsMargins(0, 0, 0, 0);
     monitoringColumns->setSpacing(kOverviewGutter);
-    auto *nodeOperationBox = new QGroupBox("Node operation");
+    auto *nodeOperationBox = new QGroupBox(tr("Node operation"));
     auto *networkColumn = new QVBoxLayout(nodeOperationBox);
     networkColumn->setContentsMargins(10, 12, 10, 10);
     networkColumn->setSpacing(10);
@@ -2728,9 +2954,11 @@ void MainWindow::setupUI() {
         }
       }
     });
-    contributionHeader->addWidget(contributionSummary, 1);
-    contributionHeader->addWidget(btnNetworkSettings);
-    connectivityLayout->addLayout(contributionHeader);
+    // Compact: the explanation is the button's tooltip, and the button sits at
+    // the end of the status tiles instead of on a row of its own.
+    contributionSummary->hide();
+    btnNetworkSettings->setToolTip(contributionSummary->text());
+    delete contributionHeader;
 
     auto* contributionTiles = new QHBoxLayout;
     contributionTiles->setSpacing(8);
@@ -2739,10 +2967,12 @@ void MainWindow::setupUI() {
       auto* tile = new QWidget(connectivityBox);
       tile->setStyleSheet(
           "QWidget { background: #171b20; border: 1px solid #2f363f; border-radius: 6px; }");
-      auto* tileLayout = new QHBoxLayout(tile);
-      tileLayout->setContentsMargins(10, 6, 10, 6);
-      tileLayout->setSpacing(7);
-      auto* titleLabel = new QLabel(title + QStringLiteral(" —"), tile);
+      // Label above value (as the Mempool tiles), so both fit beside the
+      // Network settings button without truncation.
+      auto* tileLayout = new QVBoxLayout(tile);
+      tileLayout->setContentsMargins(10, 5, 10, 5);
+      tileLayout->setSpacing(1);
+      auto* titleLabel = new QLabel(title, tile);
       titleLabel->setStyleSheet(
           "QLabel { color: #8f9ba8; font-size: 10px; border: none; background: transparent; }");
       valueLabel = new QLabel("Checking…", tile);
@@ -2750,19 +2980,19 @@ void MainWindow::setupUI() {
           "QLabel { color: #d6dde6; font-size: 13px; font-weight: 600; border: none; background: transparent; }");
       tileLayout->addWidget(titleLabel);
       tileLayout->addWidget(valueLabel);
-      tileLayout->addStretch();
       contributionTiles->addWidget(tile, 1);
     };
     addContributionTile("REACHABILITY", lblOverviewReachability_);
     addContributionTile("CONTRIBUTION", lblOverviewContribution_);
     addContributionTile("CONNECTIVITY", lblOverviewConnectivity_);
+    contributionTiles->addWidget(btnNetworkSettings);
     connectivityLayout->addLayout(contributionTiles);
 
     connectivityBox->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
     connectivityBox->setMaximumHeight(235);
     networkColumn->addWidget(connectivityBox);
 
-    auto *cpuBox = new QGroupBox("Resources & mining");
+    auto *cpuBox = new QGroupBox(tr("Resources & mining"));
     auto *cpuLayout = new QVBoxLayout(cpuBox);
     cpuLayout->setContentsMargins(10, 10, 10, 8);
     cpuLayout->setSpacing(3);
@@ -2777,8 +3007,8 @@ void MainWindow::setupUI() {
     cpuProgressBar_->setTextVisible(false);
     cpuProgressBar_->setFixedHeight(18);
     cpuProgressBar_->setStyleSheet(chromeProgressBarStyle());
-    lblCpuTemp_ = new QLabel("Temp: --");
-    lblPowerStatus_ = new QLabel("Power: --");
+    lblCpuTemp_ = new QLabel(tr("Temp: --"));
+    lblPowerStatus_ = new QLabel(tr("Power: --"));
     lblCpuTemp_->setStyleSheet("QLabel { font-size: 11px; color: #c5ced8; }");
     lblPowerStatus_->setStyleSheet("QLabel { font-size: 11px; color: #868e96; }");
     auto* cpuHeader = new QHBoxLayout;
@@ -2789,18 +3019,18 @@ void MainWindow::setupUI() {
     cpuLayout->addWidget(cpuProgressBar_);
     cpuLayout->addWidget(lblCpuTemp_);
     cpuLayout->addWidget(lblPowerStatus_);
-    lblLocalHashrate_ = new QLabel("Local: 0 H/s");
-    lblNetworkHashrate_ = new QLabel("Network: 0 H/s");
+    lblLocalHashrate_ = new QLabel(tr("Local: 0 H/s"));
+    lblNetworkHashrate_ = new QLabel(tr("Network: 0 H/s"));
     lblLocalHashrate_->setStyleSheet("QLabel { font-size: 12px; }");
     lblNetworkHashrate_->setStyleSheet("QLabel { font-size: 12px; color: #868e96; }");
     cpuLayout->addWidget(lblLocalHashrate_);
     cpuLayout->addWidget(lblNetworkHashrate_);
-    lblMinerModeOverview_ = new QLabel("Miner: Idle");
-    lblGpuBackendOverview_ = new QLabel("Mining: --");
-    lblGpuDeviceOverview_ = new QLabel("GPU: --");
-    lblGpuLoadOverview_ = new QLabel("GPU Load: --");
-    lblGpuMemoryOverview_ = new QLabel("GPU Mem: --");
-    lblGpuThermalsOverview_ = new QLabel("GPU Temp/Fan: --");
+    lblMinerModeOverview_ = new QLabel(tr("Miner: Idle"));
+    lblGpuBackendOverview_ = new QLabel(tr("Mining: --"));
+    lblGpuDeviceOverview_ = new QLabel(tr("GPU: --"));
+    lblGpuLoadOverview_ = new QLabel(tr("GPU Load: --"));
+    lblGpuMemoryOverview_ = new QLabel(tr("GPU Mem: --"));
+    lblGpuThermalsOverview_ = new QLabel(tr("GPU Temp/Fan: --"));
     lblMinerModeOverview_->setStyleSheet("QLabel { font-size: 12px; }");
     lblGpuBackendOverview_->setStyleSheet("QLabel { font-size: 11px; color: #c5ced8; }");
     lblGpuDeviceOverview_->setStyleSheet("QLabel { font-size: 11px; color: #868e96; }");
@@ -2817,17 +3047,49 @@ void MainWindow::setupUI() {
     // Live mempool summary. The transaction rows make short-lived pending
     // activity observable instead of reducing it to a periodically sampled
     // counter that can remain visually indistinguishable from "unavailable".
-    auto *mempoolBox = new QGroupBox("📦 Mempool");
+    auto *mempoolBox = walletLegendGroup(
+      "Mempool", drawNavigationGlyph(NavigationGlyph::Mempool, QColor("#bec8d0")));
+    mempoolBox->setObjectName("overviewMempoolCard");
     auto *mempoolLayout = new QVBoxLayout(mempoolBox);
+    mempoolLayout->setSpacing(6);
     mempoolBox->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     mempoolBox->setMinimumHeight(210);
     mempoolBox->setMaximumHeight(235);
-    lblMempoolSize_ = new QLabel("Loading…");
-    lblMempoolSize_->setStyleSheet("QLabel { font-size: 18px; font-weight: bold; color: #d6dde6; }");
-    lblMempoolBytes_ = new QLabel("Waiting for local node");
-    lblMempoolBytes_->setStyleSheet("QLabel { font-size: 11px; color: #868e96; }");
-    mempoolLayout->addWidget(lblMempoolSize_);
-    mempoolLayout->addWidget(lblMempoolBytes_);
+    // Four stat tiles: pending, size, fee rate, oldest.
+    auto* mempoolTiles = new QGridLayout;
+    mempoolTiles->setHorizontalSpacing(6);
+    mempoolTiles->setVerticalSpacing(0);
+    auto mempoolTile = [&](int column, const QString& name, QLabel*& value, QLabel** detail) {
+      auto* tile = new QFrame;
+      tile->setObjectName("overviewMempoolTile");
+      tile->setStyleSheet("QFrame#overviewMempoolTile { background: #1c2026; border: 1px solid #2c323a; border-radius: 6px; }");
+      auto* v = new QVBoxLayout(tile);
+      v->setContentsMargins(8, 5, 8, 5);
+      v->setSpacing(1);
+      auto* label = new QLabel(name);
+      QFont capsFont = label->font();
+      capsFont.setCapitalization(QFont::AllUppercase);
+      capsFont.setPointSizeF(capsFont.pointSizeF() * 0.8);
+      label->setFont(capsFont);
+      label->setStyleSheet("QLabel { color: #b9c2cc; background: transparent; border: none; }");
+      value = new QLabel("—");
+      value->setStyleSheet("QLabel { color: #ccd3dc; font-size: 15px; font-weight: 600; background: transparent; border: none; }");
+      v->addWidget(label);
+      v->addWidget(value);
+      if (detail) {
+        *detail = new QLabel("");
+        (*detail)->setStyleSheet("QLabel { color: #8f9aa6; font-size: 10px; background: transparent; border: none; }");
+        v->addWidget(*detail);
+      }
+      mempoolTiles->addWidget(tile, 0, column);
+      mempoolTiles->setColumnStretch(column, 1);
+    };
+    mempoolTile(0, "Pending", lblMempoolSize_, nullptr);
+    mempoolTile(1, "Size", lblMempoolBytes_, nullptr);
+    mempoolTile(2, "Fee rate", lblMempoolFeeRate_, &lblMempoolFeeRange_);
+    mempoolTile(3, "Oldest", lblMempoolOldest_, nullptr);
+    lblMempoolSize_->setText(tr("Loading…"));
+    mempoolLayout->addLayout(mempoolTiles);
     tblMempoolOverview_ = new QTableWidget(0, 4);
     tblMempoolOverview_->setObjectName("overviewMempoolTable");
     tblMempoolOverview_->setHorizontalHeaderLabels({"Transaction", "Fee", "Size", "Age"});
@@ -2840,21 +3102,37 @@ void MainWindow::setupUI() {
       tblMempoolOverview_->horizontalHeader()->resizeSection(column, width);
     }
     tblMempoolOverview_->verticalHeader()->setVisible(false);
+    tblMempoolOverview_->verticalHeader()->setDefaultSectionSize(22);
+    tblMempoolOverview_->setShowGrid(false);
+    tblMempoolOverview_->setAlternatingRowColors(true);
+    tblMempoolOverview_->setFrameShape(QFrame::NoFrame);
+    tblMempoolOverview_->setStyleSheet(
+        "QTableWidget#overviewMempoolTable { background: transparent; alternate-background-color: #1c2026; border: none; } "
+        "QTableWidget#overviewMempoolTable QHeaderView::section { background: transparent; border: none; "
+        "border-bottom: 1px solid #2c323a; color: #b9c2cc; padding: 3px 4px; }");
     tblMempoolOverview_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     tblMempoolOverview_->setSelectionBehavior(QAbstractItemView::SelectRows);
-    tblMempoolOverview_->setMinimumHeight(120);
-    tblMempoolOverview_->setToolTip("Transactions currently held by this local node");
+    tblMempoolOverview_->setMinimumHeight(70);
+    tblMempoolOverview_->setToolTip(tr("Transactions currently held by this local node"));
     mempoolLayout->addWidget(tblMempoolOverview_);
+    // Empty state: a quiet line instead of an otherwise empty table.
+    lblMempoolEmpty_ = new QLabel(tr("No pending transactions in this local node"));
+    lblMempoolEmpty_->setObjectName("overviewMempoolEmpty");
+    lblMempoolEmpty_->setAlignment(Qt::AlignCenter);
+    lblMempoolEmpty_->setStyleSheet("QLabel { color: #8f9aa6; padding: 10px 0; }");
+    lblMempoolEmpty_->hide();
+    mempoolLayout->addWidget(lblMempoolEmpty_);
+    mempoolLayout->addStretch(1);
     overviewColumnCard(mempoolBox);
-    chainActivityRow->addWidget(mempoolBox, kOverviewRightStretch);
+    chainActivityRow->addWidget(cpuBox, kOverviewRightStretch);
     
     // Peers Summary + compact connected peers table
-    auto *peersBox = new QGroupBox("🌐 Peers");
+    auto *peersBox = new QGroupBox(tr("🌐 Peers"));
     auto *peersLayout = new QVBoxLayout(peersBox);
-    lblPeersCount_ = new QLabel("0 peers");
+    lblPeersCount_ = new QLabel(tr("0 peers"));
     lblPeersCount_->setObjectName("overviewPeersCount");
     lblPeersCount_->setStyleSheet("QLabel { font-size: 18px; font-weight: bold; color: #d6dde6; }");
-    lblPeersStatus_ = new QLabel("Disconnected");
+    lblPeersStatus_ = new QLabel(tr("Disconnected"));
     lblPeersStatus_->setStyleSheet("QLabel { font-size: 11px; color: #868e96; }");
     auto* peersSummary = new QHBoxLayout;
     peersSummary->setSpacing(10);
@@ -2867,16 +3145,21 @@ void MainWindow::setupUI() {
     lblPeersStatus_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     peersLayout->addLayout(peersSummary);
 
-    tblPeersOverview_ = new QTableWidget(0, 6);
+    tblPeersOverview_ = new QTableWidget(0, 7);
     tblPeersOverview_->setHorizontalHeaderLabels(
-        {"Location", "Activity", "Last Seen", "Blocks Seen", "Headers Seen", "Client"});
+        {"Location", "Activity", "Last Seen", "Blocks Adv.", "Headers Adv.", "Validated", "Client"});
     for (int column : {3, 4}) {
       if (auto* seenHeader = tblPeersOverview_->horizontalHeaderItem(column)) {
-        seenHeader->setToolTip(
+        seenHeader->setToolTip(tr(
             "Observed through this local node's P2P connection.\n"
             "This is not the remote node's active validated tip.\n"
-            "Validation requires that node's authenticated blockchain RPC.");
+            "Validation requires that node's authenticated blockchain RPC."));
       }
+    }
+    if (auto* validatedHeader = tblPeersOverview_->horizontalHeaderItem(5)) {
+      validatedHeader->setToolTip(tr(
+          "Validated chain height self-reported by the peer (extended ping).\n"
+          "Shows — for peers on older builds that do not report it."));
     }
     tblPeersOverview_->horizontalHeader()->setStretchLastSection(true);
     tblPeersOverview_->verticalHeader()->setVisible(false);
@@ -2896,14 +3179,15 @@ void MainWindow::setupUI() {
     // My mining rewards: this wallet's mined blocks, coins still maturing and
     // when the next ones unlock. It stretches so the right column ends level
     // with Node operation.
-    auto* rewardsBox = new QGroupBox("My mining rewards");
+    auto* rewardsBox = new QGroupBox(tr("My mining rewards"));
     auto* rewardsLayout = new QVBoxLayout(rewardsBox);
     rewardsLayout->setContentsMargins(10, 10, 10, 8);
     rewardsLayout->setSpacing(3);
-    lblRewardsHeadline_ = new QLabel("Loading…");
+    lblRewardsHeadline_ = new QLabel(tr("Loading…"));
     lblRewardsHeadline_->setObjectName("miningRewardsHeadline");
     lblRewardsHeadline_->setStyleSheet("QLabel { font-size: 15px; font-weight: bold; }");
     lblRewardsPeriod_ = new QLabel(" ");
+    lblRewardsPeriod_->setObjectName("miningRewardsPeriod");
     lblRewardsPeriod_->setStyleSheet("QLabel { font-size: 11px; color: #868e96; }");
     lblRewardsMaturing_ = new QLabel(" ");
     lblRewardsMaturing_->setObjectName("miningRewardsMaturing");
@@ -2922,7 +3206,7 @@ void MainWindow::setupUI() {
     auto* rightMonitoringLayout = new QVBoxLayout(rightMonitoring);
     rightMonitoringLayout->setContentsMargins(0, 0, 0, 0);
     rightMonitoringLayout->setSpacing(kOverviewGutter);
-    rightMonitoringLayout->addWidget(cpuBox);
+    rightMonitoringLayout->addWidget(mempoolBox);
     rightMonitoringLayout->addWidget(rewardsBox, 1);
     overviewColumnCard(rightMonitoring);
 
@@ -2930,10 +3214,13 @@ void MainWindow::setupUI() {
     nodeOperationBox->setSizePolicy(nodeOperationBox->sizePolicy().horizontalPolicy(), QSizePolicy::Preferred);
     monitoringColumns->addWidget(nodeOperationBox, kOverviewLeftStretch);
     monitoringColumns->addWidget(rightMonitoring, kOverviewRightStretch);
+    // Row order by importance: Network Info, then Node operation + Peers
+    // (with Mempool), then Latest Blocks (with Resources).
     layout->addLayout(monitoringColumns);
+    layout->addLayout(chainActivityRow);
 
     // Row 3: Alerts (last 5 events)
-    auto *alertsBox = new QGroupBox("⚠️ Recent Alerts");
+    auto *alertsBox = new QGroupBox(tr("⚠️ Recent Alerts"));
     alertsBox->setObjectName("overviewAlertsBox");
     auto *alertsLayout = new QVBoxLayout(alertsBox);
     txtAlerts_ = new QTextEdit;
@@ -2942,10 +3229,10 @@ void MainWindow::setupUI() {
     txtAlerts_->setStyleSheet(
       "QTextEdit { background: #1d2126; border: 1px solid #373d46; color: #cfd7df; font-family: monospace; font-size: 11px; }"
     );
-    txtAlerts_->setPlaceholderText("No recent alerts");
+    txtAlerts_->setPlaceholderText(tr("No recent alerts"));
     // Compact when empty: one muted line instead of an empty box. With alerts,
     // the list sizes itself to its content (up to about six lines, then scrolls).
-    auto* lblNoAlerts = new QLabel("No recent alerts");
+    auto* lblNoAlerts = new QLabel(tr("No recent alerts"));
     lblNoAlerts->setStyleSheet("QLabel { color: #868e96; font-size: 11px; background: transparent; }");
     alertsLayout->addWidget(lblNoAlerts);
     alertsLayout->addWidget(txtAlerts_);
@@ -2967,7 +3254,7 @@ void MainWindow::setupUI() {
     // Row 5: Export Button
     auto *exportLayout = new QHBoxLayout;
     exportLayout->addStretch();
-    auto *btnExportMetrics = new QPushButton("📊 Export Metrics (JSON/CSV)");
+    auto *btnExportMetrics = new QPushButton(tr("📊 Export Metrics (JSON/CSV)"));
     btnExportMetrics->setStyleSheet(chromeButtonStyle());
     connect(btnExportMetrics, &QPushButton::clicked, this, &MainWindow::onExportMetrics);
     exportLayout->addWidget(btnExportMetrics);
@@ -2980,7 +3267,25 @@ void MainWindow::setupUI() {
     // ═══════════════════════════════════════════════════════════════════
     
     overview->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::MinimumExpanding);
-    tabs->addTab(makeScrollableTab(overview), navigationIcon(NavigationGlyph::Dashboard), "Overview");
+    // Uniform Overview typography: every card title in capitals, and one
+    // whitish tone for titles, values and tables (status colours keep theirs).
+    // Titles are 20% smaller than the body text; contents keep their size.
+    for (auto* group : overview->findChildren<QGroupBox*>()) {
+      group->setTitle(group->title().toUpper());
+      const QFont body = group->font();
+      QFont title = body;
+      title.setPointSizeF(body.pointSizeF() * 0.8);
+      group->setFont(title);
+      // (name, options) form: the options-only overload needs Qt 6.3+.
+      for (auto* child : group->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly)) child->setFont(body);
+    }
+    // Nothing on Overview is brighter than the top tab bar (#d5dce5).
+    overview->setStyleSheet(QStringLiteral(
+        "QLabel, QPushButton, QCheckBox { color: #ccd3dc; } "
+        "QGroupBox::title { color: #ccd3dc; } "
+        "QTableWidget, QTableView { color: #ccd3dc; } "
+        "QHeaderView::section { color: #ccd3dc; font-weight: 600; }"));
+    addNamedMainTab(tabs, makeScrollableTab(overview), navigationIcon(NavigationGlyph::Dashboard), tr("Overview"), "Overview");
   }
 
   // === Wallet Tab ===
@@ -2989,7 +3294,8 @@ void MainWindow::setupUI() {
     auto *layout = new QVBoxLayout(wallet);
     
     // HD Wallet Setup Banner
-    auto *walletSetupGroup = new QGroupBox("🔐 HD Wallet");
+    auto *walletSetupGroup = walletLegendGroup(
+      "HD Wallet", drawNavigationGlyph(NavigationGlyph::Wallet, QColor("#bec8d0")));
     auto *walletSetupLayout = new QVBoxLayout(walletSetupGroup);
     walletSetupLayout->setSpacing(8);
     auto *walletIntroLayout = new QHBoxLayout;
@@ -3005,9 +3311,9 @@ void MainWindow::setupUI() {
       : "🆕 Create/Restore Wallet");
     btnCreateWallet->setStyleSheet(chromeButtonStyle());
     connect(btnCreateWallet, &QPushButton::clicked, this, &MainWindow::onCreateWallet);
-    btnRescanWallet_ = new QPushButton("🔄 Rescan Wallet");
+    btnRescanWallet_ = new QPushButton(tr("🔄 Rescan Wallet"));
     btnRescanWallet_->setStyleSheet(chromeButtonStyle());
-    btnRescanWallet_->setToolTip("If balance/history looks wrong, rescan blockchain for this wallet.");
+    btnRescanWallet_->setToolTip(tr("If balance/history looks wrong, rescan blockchain for this wallet."));
     connect(btnRescanWallet_, &QPushButton::clicked, this, &MainWindow::onRescanWallet);
     walletIntroLayout->addWidget(lblWalletInfo, 1);
     walletSetupLayout->addLayout(walletIntroLayout);
@@ -3017,7 +3323,7 @@ void MainWindow::setupUI() {
     auto *walletControlLayout = new QHBoxLayout;
     walletControlLayout->setContentsMargins(0, 0, 0, 0);
     walletControlLayout->setSpacing(8);
-    auto *lblWalletSelector = new QLabel("Wallet:");
+    auto *lblWalletSelector = new QLabel(tr("Wallet:"));
     lblWalletSelector->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
     lblWalletSelector->setStyleSheet("QLabel { background: transparent; }");
     lblWalletSelector->setVisible(!singleWalletMode_);
@@ -3036,34 +3342,54 @@ void MainWindow::setupUI() {
       walletControlLayout->addWidget(action, 1);
     }
     walletSetupLayout->addLayout(walletControlLayout);
+    // The wallet's recovery words were never confirmed as written down
+    // (recoverywordspolicy.h): said here until the user has seen and confirmed them.
+    recoveryReminder_ = new QFrame(wallet);
+    recoveryReminder_->setObjectName("walletRecoveryReminder");
+    recoveryReminder_->setStyleSheet(
+      "QFrame#walletRecoveryReminder { background: #3a2f12; border: 1px solid #b8860b; border-radius: 8px; }"
+      "QFrame#walletRecoveryReminder QLabel { color: #f3e3b0; background: transparent; }");
+    auto *reminderLayout = new QHBoxLayout(recoveryReminder_);
+    auto *lblReminder = new QLabel(RecoveryWordsPolicy::reminderText(), recoveryReminder_);
+    lblReminder->setWordWrap(true);
+    auto *btnShowWords = new QPushButton(RecoveryWordsPolicy::reminderButton(), recoveryReminder_);
+    btnShowWords->setObjectName("walletShowRecoveryWords");
+    btnShowWords->setStyleSheet(chromeButtonStyle());
+    connect(btnShowWords, &QPushButton::clicked, this, &MainWindow::onExportSeed);
+    reminderLayout->addWidget(lblReminder, 1);
+    reminderLayout->addWidget(btnShowWords);
+    recoveryReminder_->setVisible(false);
+    layout->addWidget(recoveryReminder_);
     layout->addWidget(walletSetupGroup);
     
     // Cross-Platform Compatibility Banner
-    auto *compatGroup = new QGroupBox("📱 Seed & Address Compatibility");
+    auto *compatGroup = new QGroupBox(tr("📱 Seed & Address Compatibility"));
     auto *compatLayout = new QVBoxLayout(compatGroup);
     compatGroup->setStyleSheet("QGroupBox { background: #20252c; border: 1px solid #343b45; border-radius: 10px; }");
     
     auto *compatSummaryRow = new QHBoxLayout;
-    auto *lblCompatSummary = new QLabel(
-        "<b>One seed, two address lanes:</b> <code>din1p\u2026</code> Taproot and "
-        "<code>din1r\u2026</code> quantum-safe, restorable on desktop and mobile.");
+    auto *lblCompatSummary = new QLabel(tr(
+        "<b>Back up both key types:</b> your BIP39 seed restores Taproot addresses, "
+        "but P2MR keys need a separate wallet backup."));
     lblCompatSummary->setWordWrap(true);
     compatSummaryRow->addWidget(lblCompatSummary, 1);
-    auto *btnSeedAbout = new QPushButton("About seed compatibility");
+    auto *btnSeedAbout = new QPushButton(tr("About seed compatibility"));
     btnSeedAbout->setObjectName("walletSeedAbout");
     btnSeedAbout->setStyleSheet(chromeButtonStyle());
     compatSummaryRow->addWidget(btnSeedAbout);
     compatLayout->addLayout(compatSummaryRow);
 
     // The full explanation is useful once; it no longer pushes the balance down.
-    auto *lblCompat = new QLabel(
-        "<b>One seed, two address lanes.</b><br><br>"
-        "<b>BIP39 seed phrase</b> restores the same wallet across Dinero Qt and mobile. "
-        "<b>BIP86 Taproot</b> addresses (<code>din1p...</code>) are the mobile-friendly payment lane. "
-        "<b>Purpose 88 P2MR</b> addresses (<code>din1r...</code>) are the quantum-safe lane using ML-DSA-65 signatures.<br><br>"
+    auto *lblCompat = new QLabel(tr(
+        "<b>Keep a backup of your wallet and seed phrase.</b><br><br>"
+        "<b>BIP39 seed phrase</b> restores BIP86 Taproot addresses (<code>din1p...</code>) "
+        "on supported desktop and mobile wallets. "
+        "<b>P2MR</b> addresses (<code>din1r...</code>) use separately generated "
+        "quantum-safe keys. A seed phrase alone does not restore those keys or their funds; "
+        "preserve a separate wallet backup before receiving to P2MR addresses.<br><br>"
         "✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend<br>"
-        "✅ Mobile (iOS Wallet) - seed-compatible Taproot payments; P2MR keys derive from the same seed as mobile support expands"
-    );
+        "✅ Mobile - seed-compatible Taproot payments on supported apps"
+    ));
     lblCompat->setWordWrap(true);
     lblCompat->setObjectName("walletSeedDetails");
     lblCompat->setVisible(false);
@@ -3072,27 +3398,36 @@ void MainWindow::setupUI() {
     });
     compatLayout->addWidget(lblCompat);
     
-    auto *btnExportSeed = new QPushButton("🧾 Seed Backup / Mobile Restore");
+    auto *btnExportSeed = new QPushButton(tr("🧾 Seed Backup / Mobile Restore"));
     btnExportSeed->setStyleSheet(chromeButtonStyle());
-    btnExportSeed->setToolTip("Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.");
+    btnExportSeed->setToolTip(tr("Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup."));
     connect(btnExportSeed, &QPushButton::clicked, this, &MainWindow::onExportSeed);
     compatLayout->addWidget(btnExportSeed);
     
     layout->addWidget(compatGroup);
     
     // Enhanced Balance Display
-    auto *balanceGroup = new QGroupBox("💰 Balance");
+    auto *balanceGroup = walletLegendGroup(
+      "Balance", QPixmap(":/wallet-icons/dinero.png"));
     auto *balanceLayout = new QVBoxLayout(balanceGroup);
 
     // Main balance includes public funds and shielded funds, including covenant-locked notes.
-    lblBalance_ = new QLabel("0.00 DIN");
+    lblBalance_ = new QLabel(tr("0.00 DIN"));
     lblBalance_->setStyleSheet("QLabel { font-size: 32px; font-weight: bold; color: #e6ecf2; }");
     lblBalance_->setAlignment(Qt::AlignCenter);
-    lblBalance_->setToolTip("Total wallet balance: public and shielded funds, including covenant-locked value. See Shielded for funds available for ordinary private payments.");
+    lblBalance_->setToolTip(tr("Total wallet balance: public and shielded funds, including covenant-locked value. See Shielded for funds available for ordinary private payments."));
     balanceLayout->addWidget(lblBalance_);
 
+    lblBalanceScope_ = new QLabel;
+    lblBalanceScope_->setObjectName("walletBalanceScope");
+    lblBalanceScope_->setAlignment(Qt::AlignCenter);
+    lblBalanceScope_->setWordWrap(true);
+    lblBalanceScope_->setStyleSheet("QLabel { color: #f0b429; font-weight: 600; }");
+    lblBalanceScope_->setVisible(false);
+    balanceLayout->addWidget(lblBalanceScope_);
+
     // Total label (used for combined balance updates)
-    lblTotalWalletBalance_ = new QLabel("0.00000000 DIN");
+    lblTotalWalletBalance_ = new QLabel(tr("0.00000000 DIN"));
     lblTotalWalletBalance_->setObjectName("lblTotalWalletBalance");
     lblTotalWalletBalance_->setVisible(false); // hidden, used for data only
 
@@ -3119,7 +3454,7 @@ void MainWindow::setupUI() {
       return std::make_pair(column, grid);
     };
     auto amountLabel = [](const char* objectName, const QString& tip) {
-      auto *value = new QLabel("0.00000000 DIN");
+      auto *value = new QLabel(tr("0.00000000 DIN"));
       value->setObjectName(objectName);
       value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
       value->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -3128,11 +3463,11 @@ void MainWindow::setupUI() {
     };
 
     auto [publicColumn, publicGrid] = makeColumn("walletPublicColumn", "Transparent / public");
-    publicGrid->addWidget(new QLabel("Taproot:"), 1, 0);
+    publicGrid->addWidget(new QLabel(tr("Taproot:")), 1, 0);
     lblTransparentTaprootBalance_ = amountLabel("lblTransparentTaprootBalance", "Public Taproot spendable balance");
     publicGrid->addWidget(lblTransparentTaprootBalance_, 1, 1);
 
-    publicGrid->addWidget(new QLabel("P2MR quantum-safe:"), 2, 0);
+    publicGrid->addWidget(new QLabel(tr("P2MR quantum-safe:")), 2, 0);
     auto *pqRow = new QHBoxLayout;
     pqRow->setContentsMargins(0, 0, 0, 0);
     barPqRatio_ = new QProgressBar;
@@ -3142,7 +3477,7 @@ void MainWindow::setupUI() {
     barPqRatio_->setMaximumHeight(16);
     barPqRatio_->setMaximumWidth(120);
     barPqRatio_->setFormat("%p%");
-    barPqRatio_->setToolTip("Share of public spendable funds held in quantum-safe P2MR outputs");
+    barPqRatio_->setToolTip(tr("Share of public spendable funds held in quantum-safe P2MR outputs"));
     pqRow->addWidget(barPqRatio_);
     pqRow->addStretch();
     lblPqRatio_ = amountLabel("lblTransparentP2mrBalance", QString());
@@ -3154,10 +3489,20 @@ void MainWindow::setupUI() {
     publicGrid->setRowStretch(3, 1);
 
     auto [privateColumn, privateGrid] = makeColumn("walletPrivateColumn", "Shielded / private");
-    privateGrid->addWidget(new QLabel("Private:"), 1, 0);
-    lblShieldedBalance_ = amountLabel("lblShieldedBalance", "Confirmed shielded note balance");
-    privateGrid->addWidget(lblShieldedBalance_, 1, 1);
-    privateGrid->setRowStretch(2, 1);
+    // Orchard is the shielded pool in use. The pool it replaced is listed
+    // only for a wallet that still holds something in it.
+    privateGrid->addWidget(new QLabel(tr("Orchard:")), 1, 0);
+    lblOrchardBalance_ = amountLabel("lblOrchardBalance", "Confirmed Orchard balance");
+    privateGrid->addWidget(lblOrchardBalance_, 1, 1);
+    lblRetiredPoolCaption_ = new QLabel(tr("Retired pool:"));
+    lblRetiredPoolCaption_->setObjectName("lblRetiredPoolCaption");
+    lblRetiredPoolCaption_->setToolTip(tr("The shielded pool Orchard replaced. Funds still in it are listed here."));
+    privateGrid->addWidget(lblRetiredPoolCaption_, 2, 0);
+    lblShieldedBalance_ = amountLabel("lblShieldedBalance", "Balance left in the retired shielded pool");
+    privateGrid->addWidget(lblShieldedBalance_, 2, 1);
+    lblRetiredPoolCaption_->setVisible(false);
+    lblShieldedBalance_->setVisible(false);
+    privateGrid->setRowStretch(3, 1);
 
     breakdownRow->addWidget(publicColumn, 3);
     breakdownRow->addWidget(privateColumn, 2);
@@ -3168,14 +3513,14 @@ void MainWindow::setupUI() {
     auto *pendingRow = new QHBoxLayout(notYetSpendable);
     pendingRow->setContentsMargins(8, 6, 8, 0);
     pendingRow->setSpacing(8);
-    auto *lblNotYet = new QLabel("Not yet spendable:");
+    auto *lblNotYet = new QLabel(tr("Not yet spendable:"));
     lblNotYet->setStyleSheet("QLabel { font-weight: 600; color: #d6dde6; }");
     pendingRow->addWidget(lblNotYet);
-    pendingRow->addWidget(new QLabel("Pending"));
+    pendingRow->addWidget(new QLabel(tr("Pending")));
     auto *lblUnconfirmed = amountLabel("lblUnconfirmed", "Incoming payments waiting for confirmation");
     pendingRow->addWidget(lblUnconfirmed);
     pendingRow->addSpacing(16);
-    pendingRow->addWidget(new QLabel("Mining (maturing)"));
+    pendingRow->addWidget(new QLabel(tr("Mining (maturing)")));
     auto *lblImmature = amountLabel("lblImmature", "Recently mined coins (available after 100 confirmations)");
     pendingRow->addWidget(lblImmature);
     pendingRow->addStretch();
@@ -3210,9 +3555,9 @@ void MainWindow::setupUI() {
     // implicit routing decisions inside the wallet engine.
     // Consolidate button - shown when UTXO count > 50
     // Consolidate button — created here but added to receive tab button row below
-    btnConsolidate_ = new QPushButton("Consolidate");
+    btnConsolidate_ = new QPushButton(tr("Consolidate"));
     btnConsolidate_->setStyleSheet(chromeButtonStyle());
-    btnConsolidate_->setToolTip("Combine many small UTXOs into fewer larger ones to reduce fees and improve performance");
+    btnConsolidate_->setToolTip(tr("Combine many small UTXOs into fewer larger ones to reduce fees and improve performance"));
     btnConsolidate_->setVisible(true);  // Always visible in receive tab
     connect(btnConsolidate_, &QPushButton::clicked, this, &MainWindow::onConsolidateUTXOs);
 
@@ -3221,19 +3566,19 @@ void MainWindow::setupUI() {
     lblAssets->setObjectName("lblAssets");
     lblAssets->setWordWrap(true);
     lblAssets->setStyleSheet("QLabel { color: #666; font-size: 11px; margin-top: 5px; }");
-    lblAssets->setToolTip("Taproot assets held in this wallet");
+    lblAssets->setToolTip(tr("Taproot assets held in this wallet"));
     lblAssets->setVisible(false);  // shown only when the wallet holds assets
     balanceLayout->addWidget(lblAssets);
 
     layout->addWidget(balanceGroup);
     
-    auto *addressGroup = new QGroupBox("Receive Address");
+    auto *addressGroup = new QGroupBox(tr("Receive Address"));
     auto *addressLayout = new QVBoxLayout(addressGroup);
 
     auto *addressModeRow = new QHBoxLayout;
     addressModeRow->setContentsMargins(0, 0, 0, 0);
     addressModeRow->setSpacing(8);
-    addressModeRow->addWidget(new QLabel("Mode:"));
+    addressModeRow->addWidget(new QLabel(tr("Mode:")));
     cmbWalletAddressMode_ = new QComboBox;
     cmbWalletAddressMode_->addItem(QString::fromUtf8("\xF0\x9F\x8C\x90 Taproot"), "standard");
     cmbWalletAddressMode_->addItem(QString::fromUtf8("\xF0\x9F\x94\x92 Quantum-Safe (P2MR)"), "p2mr");
@@ -3241,11 +3586,11 @@ void MainWindow::setupUI() {
     // NOTE: "Private" is NOT an address type — it's a send mode.
     // Privacy is selected on the Send tab, not here. Both Taproot and
     // P2MR addresses can receive funds transparently or privately.
-    cmbWalletAddressMode_->setToolTip(
+    cmbWalletAddressMode_->setToolTip(tr(
         "Taproot: fast, small signatures (secp256k1)\n"
         "Quantum-Safe: ML-DSA-65 post-quantum signatures\n\n"
         "Privacy is a send mode, not an address type.\n"
-        "Select private/transparent on the Send tab.");
+        "Select private/transparent on the Send tab."));
     addressModeRow->addWidget(cmbWalletAddressMode_);
     lblReceivePathHint_ = new QLabel;
     lblReceivePathHint_->setFixedHeight(28);
@@ -3259,13 +3604,13 @@ void MainWindow::setupUI() {
     addressLayout->addLayout(addressModeRow);
     
     edtAddress_ = new QLineEdit;
-    edtAddress_->setPlaceholderText("din1...");
+    edtAddress_->setPlaceholderText(tr("din1..."));
     edtAddress_->setReadOnly(true);
     
     auto *btnRow = new QHBoxLayout;
-    btnNewAddress_ = new QPushButton("Generate Public Address");
-    btnValidate_ = new QPushButton("Validate");
-    btnCopy_ = new QPushButton("Copy");
+    btnNewAddress_ = new QPushButton(tr("Generate Public Address"));
+    btnValidate_ = new QPushButton(tr("Validate"));
+    btnCopy_ = new QPushButton(tr("Copy"));
     
     btnRow->addWidget(btnNewAddress_);
     btnRow->addWidget(btnValidate_);
@@ -3280,6 +3625,12 @@ void MainWindow::setupUI() {
     addressLayout->addWidget(txtValidation_);
     
     layout->addWidget(addressGroup);
+#if defined(DIN_ENABLE_SWAP_UI) && DIN_ENABLE_SWAP_UI
+    // The other coins this wallet can hold (Bitcoin first), on the Wallet page
+    // itself: most users hold only DIN, so this is one more section here, not
+    // an entry of its own in the main menu (docs/design/multi-coin-wallet.md).
+    layout->addWidget(new PortfolioWidget(rpc_, wallet, PortfolioWidget::Place::WithinWallet));
+#endif
     layout->addStretch(1);  // spare height goes below the content, not into the boxes
     
     connect(btnNewAddress_, &QPushButton::clicked, this, &MainWindow::onNewAddress);
@@ -3289,7 +3640,7 @@ void MainWindow::setupUI() {
             this, [this](int) { updateWalletAddressModeUi(); });
     updateWalletAddressModeUi();
     
-    tabs->addTab(makeScrollableTab(wallet), navigationIcon(NavigationGlyph::Wallet), "Wallet");
+    addNamedMainTab(tabs, makeScrollableTab(wallet), navigationIcon(NavigationGlyph::Wallet), tr("Wallet"), "Wallet");
   }
 
   // === Contracts Tab (Phase 4) ===
@@ -3306,7 +3657,7 @@ void MainWindow::setupUI() {
     constexpr int kFormStretch = 3;
     constexpr int kReviewStretch = 2;
     constexpr int kGutter = 12;
-    covenantReviewBox_ = new QGroupBox("Review");
+    covenantReviewBox_ = new QGroupBox(tr("Review"));
     covenantReviewBox_->setObjectName("covenantReview");
     auto* reviewGrid = new QGridLayout(covenantReviewBox_);
     reviewGrid->setHorizontalSpacing(12);
@@ -3356,10 +3707,10 @@ void MainWindow::setupUI() {
     privateCovenantWidget_->hide();
     layout->addWidget(privateCovenantWidget_);
     // Header with summary
-    auto *headerGroup = new QGroupBox("Public Contracts");
+    auto *headerGroup = new QGroupBox(tr("Public Contracts"));
     auto *headerLayout = new QVBoxLayout(headerGroup);
 
-    lblContractsSummary_ = new QLabel("Loading...");
+    lblContractsSummary_ = new QLabel(tr("Loading..."));
     lblContractsSummary_->setWordWrap(true);
     headerLayout->addWidget(lblContractsSummary_);
 
@@ -3391,16 +3742,16 @@ void MainWindow::setupUI() {
 
     // Action buttons at bottom
     auto *btnRow = new QHBoxLayout;
-    auto *btnRefreshContracts = new QPushButton("Refresh");
+    auto *btnRefreshContracts = new QPushButton(tr("Refresh"));
     btnRefreshContracts->setStyleSheet(chromeButtonStyle());
     connect(btnRefreshContracts, &QPushButton::clicked, this, [this]() {
         refreshContractsList();
     });
     btnRow->addWidget(btnRefreshContracts);
 
-    auto *btnNewContract = new QPushButton("+ New Contract");
+    auto *btnNewContract = new QPushButton(tr("+ New Contract"));
     btnNewContract->setStyleSheet(chromeButtonStyle());
-    btnNewContract->setToolTip("Create and fund a covenant here");
+    btnNewContract->setToolTip(tr("Create and fund a covenant here"));
     connect(btnNewContract, &QPushButton::clicked, this, [this]() {
         if (sendComposer_) sendComposer_->setFocus();
         if (edtRecipient_) edtRecipient_->setFocus();
@@ -3410,12 +3761,12 @@ void MainWindow::setupUI() {
     layout->addLayout(btnRow);
 
     // Info label at bottom
-    auto *lblInfo = new QLabel(
+    auto *lblInfo = new QLabel(tr(
         "Contracts are programmable spending rules attached to your funds. "
         "Vaults lock funds to a specific template. Timelocks release after a duration. "
         "Create, fund, track and spend public covenants here. "
         "Public covenants require a matching recovery descriptor. Private covenants recover from encrypted funding notes and require separate network activation."
-    );
+    ));
     lblInfo->setWordWrap(true);
     lblInfo->setStyleSheet("color: #888; font-size: 11px; padding: 8px;");
     layout->addWidget(lblInfo);
@@ -3434,23 +3785,23 @@ void MainWindow::setupUI() {
     sendComposerHome_->setContentsMargins(0, 0, 0, 0);
     sendComposerHome_->addWidget(send);
     
-    auto *sendGroup = new QGroupBox("📤 Send / Convert");
+    auto *sendGroup = new QGroupBox(tr("📤 Send / Convert"));
     sendFormGroup_ = sendGroup;
     auto *sendLayout = new QGridLayout(sendGroup);
 
     // Pick the spend source explicitly. Taproot and P2MR are public
     // transparent sends; shielded notes use the private RPC surface.
-    sendLayout->addWidget(new QLabel("Mode:"), 0, 0);
+    sendLayout->addWidget(new QLabel(tr("Mode:")), 0, 0);
     cmbSendAction_ = new QComboBox;
     cmbSendAction_->addItem("Send publicly", "public_transfer");
     // Use the journal-backed shielded composer for private operations.
     cmbSendAction_->addItem("Send privately / convert…", "private_composer");
     cmbSendAction_->addItem("Create public covenant", "public_contract");
     cmbSendAction_->addItem("Private covenants", "private_contract");
-    cmbSendAction_->setToolTip(
+    cmbSendAction_->setToolTip(tr(
         "Public payments use transparent funds. Private payments and conversions open "
         "the Shielded composer, subject to network activation. Covenants currently use "
-        "public or private funds through their respective covenant controls.");
+        "public or private funds through their respective covenant controls."));
     cmbSendAction_->setObjectName("sendMode");
     // On Covenants the composer chooses only public vs private covenant; the
     // payment menu stays on Send.
@@ -3459,12 +3810,12 @@ void MainWindow::setupUI() {
     modeRow->addWidget(cmbSendAction_, 1);
     const QString kindStyle = chromeButtonStyle() +
         " QPushButton:checked { background: #2f5d8f; border: 1px solid #4a86c5; color: #ffffff; }";
-    covenantKindPublic_ = new QPushButton("Public covenant");
+    covenantKindPublic_ = new QPushButton(tr("Public covenant"));
     covenantKindPublic_->setObjectName("covenantKindPublic");
-    covenantKindPublic_->setToolTip("Amounts and recipients are visible on-chain");
-    covenantKindPrivate_ = new QPushButton("Private covenant");
+    covenantKindPublic_->setToolTip(tr("Amounts and recipients are visible on-chain"));
+    covenantKindPrivate_ = new QPushButton(tr("Private covenant"));
     covenantKindPrivate_->setObjectName("covenantKindPrivate");
-    covenantKindPrivate_->setToolTip("Funded from shielded notes; requires network activation");
+    covenantKindPrivate_->setToolTip(tr("Funded from shielded notes; requires network activation"));
     auto* kindGroup = new QButtonGroup(this);
     kindGroup->setExclusive(true);
     for (auto* kind : {covenantKindPublic_, covenantKindPrivate_}) {
@@ -3510,14 +3861,14 @@ void MainWindow::setupUI() {
     recomputeMode();
     
     // Recipient address
-    sendLayout->addWidget(new QLabel("Recipient:"), 1, 0);
+    sendLayout->addWidget(new QLabel(tr("Recipient:")), 1, 0);
     edtRecipient_ = new QLineEdit;
     edtRecipient_->setObjectName("sendRecipient");
-    edtRecipient_->setPlaceholderText("din1p... (Taproot) or din1r... (Quantum-Safe)");
+    edtRecipient_->setPlaceholderText(tr("din1p... (Taproot) or din1r... (Quantum-Safe)"));
     sendLayout->addWidget(edtRecipient_, 1, 1);
     
     // Amount
-    sendLayout->addWidget(new QLabel("Amount (DIN):"), 2, 0);
+    sendLayout->addWidget(new QLabel(tr("Amount (DIN):")), 2, 0);
     auto *amountLayout = new QHBoxLayout;
     edtAmount_ = new QLineEdit;
     edtAmount_->setObjectName("sendAmount");
@@ -3530,7 +3881,7 @@ void MainWindow::setupUI() {
         this));
     amountLayout->addWidget(edtAmount_);
     
-    btnUseMax_ = new QPushButton("Max");
+    btnUseMax_ = new QPushButton(tr("Max"));
     btnUseMax_->setObjectName("sendMax");
     btnUseMax_->setStyleSheet("QPushButton { padding: 5px; }");
     connect(btnUseMax_, &QPushButton::clicked, this, &MainWindow::onUseMaxAmount);
@@ -3538,7 +3889,7 @@ void MainWindow::setupUI() {
     sendLayout->addLayout(amountLayout, 2, 1);
     
     // Fee priority selector (Phase 35)
-    sendLayout->addWidget(new QLabel("Fee Priority:"), 3, 0);
+    sendLayout->addWidget(new QLabel(tr("Fee Priority:")), 3, 0);
     auto *feeLayout = new QHBoxLayout;
     cmbFeePreset_ = new QComboBox;
     cmbFeePreset_->addItem("Low (25+ blocks)", 25);      // ~25 blocks to confirm
@@ -3546,7 +3897,7 @@ void MainWindow::setupUI() {
     cmbFeePreset_->addItem("High (2 blocks)", 2);        // ~2 blocks to confirm
     cmbFeePreset_->addItem("Custom", -1);                // Manual fee entry
     cmbFeePreset_->setCurrentIndex(1);  // Default to Normal
-    cmbFeePreset_->setToolTip("Select transaction priority (confirmation target)");
+    cmbFeePreset_->setToolTip(tr("Select transaction priority (confirmation target)"));
     connect(cmbFeePreset_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &MainWindow::onFeePresetChanged);
     feeLayout->addWidget(cmbFeePreset_);
@@ -3558,14 +3909,14 @@ void MainWindow::setupUI() {
 
     // Custom fee input (hidden by default)
     edtFee_ = new QLineEdit;
-    edtFee_->setPlaceholderText("una/vB");
+    edtFee_->setPlaceholderText(tr("una/vB"));
     edtFee_->setValidator(new QDoubleValidator(1.0, 10000.0, 2, this));
     edtFee_->setMaximumWidth(100);
     edtFee_->setVisible(false);  // Show only when "Custom" is selected
     feeLayout->addWidget(edtFee_);
 
     // Estimated fee display
-    lblEstimatedFee_ = new QLabel("Est: ~0.00001 DIN");
+    lblEstimatedFee_ = new QLabel(tr("Est: ~0.00001 DIN"));
     lblEstimatedFee_->setStyleSheet("QLabel { color: #666; font-size: 11px; }");
     feeLayout->addWidget(lblEstimatedFee_);
     feeLayout->addStretch();
@@ -3576,7 +3927,7 @@ void MainWindow::setupUI() {
     auto *contractLayout = new QVBoxLayout(contractGroup_);
 
     auto *templateRow = new QHBoxLayout;
-    templateRow->addWidget(new QLabel("Template:"));
+    templateRow->addWidget(new QLabel(tr("Template:")));
     cmbContractTemplate_ = new QComboBox;
     cmbContractTemplate_->setObjectName("contractTemplate");
     cmbContractTemplate_->addItem("Simple Lock", "vault");
@@ -3597,9 +3948,9 @@ void MainWindow::setupUI() {
         }
       }
     }
-    cmbContractTemplate_->setToolTip("Simple Lock: funds locked to one withdrawal address (CTV)\n"
+    cmbContractTemplate_->setToolTip(tr("Simple Lock: funds locked to one withdrawal address (CTV)\n"
                                      "Batch Payment: payment to multiple recipients (CTV)\n"
-                                     "Recovery key, time lock and custom scripts are coming soon");
+                                     "Recovery key, time lock and custom scripts are coming soon"));
     templateRow->addWidget(cmbContractTemplate_);
     templateRow->addStretch();
     contractLayout->addLayout(templateRow);
@@ -3611,8 +3962,8 @@ void MainWindow::setupUI() {
     // Page 0: Vault — no extra fields
     contractVaultPage_ = new QWidget;
     auto *vaultPageLayout = new QVBoxLayout(contractVaultPage_);
-    auto *vaultInfo = new QLabel("Your funds will be locked to a specific withdrawal destination.\n"
-                                 "Only the preset recipient can receive them.");
+    auto *vaultInfo = new QLabel(tr("Your funds will be locked to a specific withdrawal destination.\n"
+                                 "Only the preset recipient can receive them."));
     vaultInfo->setWordWrap(true);
     vaultInfo->setStyleSheet("QLabel { color: #9fb3c8; padding: 4px; }");
     vaultPageLayout->addWidget(vaultInfo);
@@ -3621,17 +3972,17 @@ void MainWindow::setupUI() {
     // Page 1: Conditional Vault (CTV + CHECKSIG recovery)
     contractConditionalPage_ = new QWidget;
     auto *condPageLayout = new QVBoxLayout(contractConditionalPage_);
-    auto *condInfo = new QLabel(
+    auto *condInfo = new QLabel(tr(
         "Unavailable in this build. Recovery contracts require a descriptor-backed\n"
-        "multi-path Taproot profile. The former prototype was not safe for funds.");
+        "multi-path Taproot profile. The former prototype was not safe for funds."));
     condInfo->setWordWrap(true);
     condInfo->setStyleSheet("QLabel { color: #9fb3c8; padding: 4px; }");
     condPageLayout->addWidget(condInfo);
 
     auto *recoveryRow = new QHBoxLayout;
-    recoveryRow->addWidget(new QLabel("Recovery key:"));
+    recoveryRow->addWidget(new QLabel(tr("Recovery key:")));
     edtRecoveryPubkey_ = new QLineEdit;
-    edtRecoveryPubkey_->setPlaceholderText("Paste your recovery key here (64 characters)");
+    edtRecoveryPubkey_->setPlaceholderText(tr("Paste your recovery key here (64 characters)"));
     edtRecoveryPubkey_->setMaxLength(64);
     edtRecoveryPubkey_->setStyleSheet("QLineEdit { font-family: monospace; font-size: 11px; }");
     edtRecoveryPubkey_->setEnabled(false);
@@ -3643,7 +3994,7 @@ void MainWindow::setupUI() {
     // Page 2: Timelock
     contractTimelockPage_ = new QWidget;
     auto *timelockPageLayout = new QHBoxLayout(contractTimelockPage_);
-    timelockPageLayout->addWidget(new QLabel("Lock duration:"));
+    timelockPageLayout->addWidget(new QLabel(tr("Lock duration:")));
     spnTimelockDuration_ = new QSpinBox;
     spnTimelockDuration_->setMinimum(1);
     spnTimelockDuration_->setMaximum(100000);
@@ -3653,7 +4004,7 @@ void MainWindow::setupUI() {
     cmbTimelockUnit_->addItem("blocks", "blocks");
     cmbTimelockUnit_->addItem("hours (estimated)", "hours");
     cmbTimelockUnit_->addItem("days (estimated)", "days");
-    cmbTimelockUnit_->setToolTip("Estimated from the network's current block time. The lock starts at funding confirmation and is enforced in blocks, not wall-clock time.");
+    cmbTimelockUnit_->setToolTip(tr("Estimated from the network's current block time. The lock starts at funding confirmation and is enforced in blocks, not wall-clock time."));
     timelockPageLayout->addWidget(cmbTimelockUnit_);
     timelockPageLayout->addStretch();
     contractTemplateStack_->addWidget(contractTimelockPage_);
@@ -3662,10 +4013,10 @@ void MainWindow::setupUI() {
     contractPayrollPage_ = new QWidget;
     auto *payrollPageLayout = new QVBoxLayout(contractPayrollPage_);
 
-    auto *payrollInfo = new QLabel(
+    auto *payrollInfo = new QLabel(tr(
         "Payroll: batch payment locked to multiple recipients.\n"
         "The CTV template commits to the exact output set.\n"
-        "Amounts and recipients are public. Choose Private covenants for payments to one or two fixed shielded recipients.");
+        "Amounts and recipients are public. Choose Private covenants for payments to one or two fixed shielded recipients."));
     payrollInfo->setWordWrap(true);
     payrollInfo->setStyleSheet("QLabel { color: #9fb3c8; padding: 4px; }");
     payrollPageLayout->addWidget(payrollInfo);
@@ -3685,7 +4036,7 @@ void MainWindow::setupUI() {
 
     // Add/Remove row buttons
     auto *payrollBtnRow = new QHBoxLayout;
-    auto *btnAddRecipient = new QPushButton("+ Add Recipient");
+    auto *btnAddRecipient = new QPushButton(tr("+ Add Recipient"));
     connect(btnAddRecipient, &QPushButton::clicked, this, [this]() {
         int row = tblPayrollRecipients_->rowCount();
         tblPayrollRecipients_->insertRow(row);
@@ -3694,14 +4045,14 @@ void MainWindow::setupUI() {
     });
     payrollBtnRow->addWidget(btnAddRecipient);
 
-    auto *btnRemoveRecipient = new QPushButton("- Remove Last");
+    auto *btnRemoveRecipient = new QPushButton(tr("- Remove Last"));
     connect(btnRemoveRecipient, &QPushButton::clicked, this, [this]() {
         int rows = tblPayrollRecipients_->rowCount();
         if (rows > 1) tblPayrollRecipients_->removeRow(rows - 1);
     });
     payrollBtnRow->addWidget(btnRemoveRecipient);
 
-    lblPayrollTotal_ = new QLabel("Total: 0.00000000 DIN");
+    lblPayrollTotal_ = new QLabel(tr("Total: 0.00000000 DIN"));
     lblPayrollTotal_->setStyleSheet("QLabel { font-weight: bold; }");
     payrollBtnRow->addWidget(lblPayrollTotal_);
     payrollBtnRow->addStretch();
@@ -3736,7 +4087,7 @@ void MainWindow::setupUI() {
     lblCustomScriptWarning_->setStyleSheet("QLabel { color: #ffa94d; padding: 4px; font-weight: bold; }");
     customPageLayout->addWidget(lblCustomScriptWarning_);
     edtCustomScript_ = new QLineEdit;
-    edtCustomScript_->setPlaceholderText("Enter Tapscript hex...");
+    edtCustomScript_->setPlaceholderText(tr("Enter Tapscript hex..."));
     edtCustomScript_->setStyleSheet("QLineEdit { font-family: monospace; }");
     edtCustomScript_->setEnabled(false);
     customPageLayout->addWidget(edtCustomScript_);
@@ -3764,14 +4115,15 @@ void MainWindow::setupUI() {
     // Send buttons row
     auto *sendBtnLayout = new QHBoxLayout;
 
-    btnSend_ = new QPushButton("📤 Send Transaction");
+    btnSend_ = new QPushButton(tr("📤 Send Transaction"));
+    btnSend_->setObjectName("walletSendButton");
     btnSend_->setStyleSheet(chromeButtonStyle());
-    btnSend_->setToolTip("Sign and broadcast with software wallet");
+    btnSend_->setToolTip(tr("Sign and broadcast with software wallet"));
     connect(btnSend_, &QPushButton::clicked, this, &MainWindow::onSendTransaction);
     sendBtnLayout->addWidget(btnSend_);
 
     // Create PSBT for hardware wallet
-    btnHardwareWalletSend_ = new QPushButton("🔐 Hardware Wallet PSBT");
+    btnHardwareWalletSend_ = new QPushButton(tr("🔐 Hardware Wallet PSBT"));
     btnHardwareWalletSend_->setStyleSheet(chromeButtonStyle());
     btnHardwareWalletSend_->setToolTip(hardwareWalletPsbtTooltip());
     connect(btnHardwareWalletSend_, &QPushButton::clicked, this, &MainWindow::onCreatePSBT);
@@ -3797,12 +4149,12 @@ void MainWindow::setupUI() {
     layout->addWidget(lblSendStatus_);
     
     // Result display
-    auto *resultGroup = new QGroupBox("Transaction Result");
+    auto *resultGroup = new QGroupBox(tr("Transaction Result"));
     auto *resultLayout = new QVBoxLayout(resultGroup);
     txtSendResult_ = new QTextEdit;
     txtSendResult_->setReadOnly(true);
     txtSendResult_->setMaximumHeight(150);
-    txtSendResult_->setPlaceholderText("Transaction details will appear here after sending...");
+    txtSendResult_->setPlaceholderText(tr("Transaction details will appear here after sending..."));
     resultLayout->addWidget(txtSendResult_);
     resultGroup->setVisible(false);
     connect(txtSendResult_, &QTextEdit::textChanged, resultGroup, [this, resultGroup]() {
@@ -3812,7 +4164,7 @@ void MainWindow::setupUI() {
     
     layout->addStretch();
     
-    tabs->addTab(makeScrollableTab(sendPage), navigationIcon(NavigationGlyph::Send), "Send");
+    addNamedMainTab(tabs, makeScrollableTab(sendPage), navigationIcon(NavigationGlyph::Send), tr("Send"), "Send");
   }
   
   // === Receive Tab (HD Address List) ===
@@ -3821,7 +4173,7 @@ void MainWindow::setupUI() {
     auto *layout = new QVBoxLayout(receive);
     
     auto *headerLayout = new QHBoxLayout;
-    auto *lblHeader = new QLabel("📥 Receive");
+    auto *lblHeader = new QLabel(tr("📥 Receive"));
     lblHeader->setStyleSheet(chromeSectionLabelStyle());
     headerLayout->addWidget(lblHeader);
     headerLayout->addStretch();
@@ -3839,12 +4191,19 @@ void MainWindow::setupUI() {
 
     btnDeriveAddress_ = new QPushButton(QString::fromUtf8("\xF0\x9F\x86\x95 New Address"));
     btnDeriveAddress_->setStyleSheet(chromeButtonStyle());
-    btnDeriveAddress_->setToolTip("Derive a new address of the currently selected type");
+    btnDeriveAddress_->setToolTip(tr("Derive a new address of the currently selected type"));
     connect(btnDeriveAddress_, &QPushButton::clicked, this, &MainWindow::onDeriveNewAddress);
     headerLayout->addWidget(btnDeriveAddress_);
     headerLayout->addWidget(btnConsolidate_);
 
     layout->addLayout(headerLayout);
+
+    lblAddressListStatus_ = new QLabel(receive);
+    lblAddressListStatus_->setObjectName("addressListStatus");
+    lblAddressListStatus_->setStyleSheet(
+        "QLabel { color: #f0b429; padding: 6px; background: #2c2618; border-radius: 4px; }");
+    lblAddressListStatus_->setVisible(false);
+    layout->addWidget(lblAddressListStatus_);
 
     // Single unified address table. Filter is applied in the listaddresses
     // response handler based on cmbReceiveMode_'s current value.
@@ -3867,14 +4226,14 @@ void MainWindow::setupUI() {
 
     layout->addWidget(tblAddresses_, 1);
 
-    btnLoadAllAddresses_ = new QPushButton("📋 Reload");
+    btnLoadAllAddresses_ = new QPushButton(tr("📋 Reload"));
     btnLoadAllAddresses_->setStyleSheet(chromeButtonStyle());
     connect(btnLoadAllAddresses_, &QPushButton::clicked, [this]() {
       rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
     });
     layout->addWidget(btnLoadAllAddresses_);
 
-    tabs->addTab(makeScrollableTab(receive), navigationIcon(NavigationGlyph::Receive), "Receive");
+    addNamedMainTab(tabs, makeScrollableTab(receive), navigationIcon(NavigationGlyph::Receive), tr("Receive"), "Receive");
   }
   
   // === Transactions Tab (History) ===
@@ -3883,12 +4242,12 @@ void MainWindow::setupUI() {
     auto *layout = new QVBoxLayout(transactions);
     
     auto *headerLayout = new QHBoxLayout;
-    auto *lblHeader = new QLabel("📜 Transaction History");
+    auto *lblHeader = new QLabel(tr("📜 Transaction History"));
     lblHeader->setStyleSheet(chromeSectionLabelStyle());
     headerLayout->addWidget(lblHeader);
     headerLayout->addStretch();
 
-    auto *lblTypeFilter = new QLabel("View:");
+    auto *lblTypeFilter = new QLabel(tr("View:"));
     headerLayout->addWidget(lblTypeFilter);
 
     cmbTxTypeFilter_ = new QComboBox;
@@ -3896,20 +4255,31 @@ void MainWindow::setupUI() {
     cmbTxTypeFilter_->addItem("Mined", "mined");
     cmbTxTypeFilter_->addItem("Sent", "sent");
     cmbTxTypeFilter_->addItem("Received", "received");
+    cmbTxTypeFilter_->addItem("Shield (into Orchard)", "shield");
+    cmbTxTypeFilter_->addItem("Unshield (out of Orchard)", "unshield");
     cmbTxTypeFilter_->addItem("Contract", "contract");
+    cmbTxTypeFilter_->setObjectName("transactionTypeFilter");
     headerLayout->addWidget(cmbTxTypeFilter_);
     connect(cmbTxTypeFilter_, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, [this](int) { loadTransactionHistory(); });
+            this, [this](int) { historyCount_ = 200; loadTransactionHistory(); });
     
-    auto *btnRefreshTxs = new QPushButton("🔄 Refresh");
+    auto *btnRefreshTxs = new QPushButton(tr("🔄 Refresh"));
     btnRefreshTxs->setStyleSheet(chromeButtonStyle());
     connect(btnRefreshTxs, &QPushButton::clicked, this, &MainWindow::loadTransactionHistory);
     headerLayout->addWidget(btnRefreshTxs);
     
     layout->addLayout(headerLayout);
+
+    lblTransactionListStatus_ = new QLabel(transactions);
+    lblTransactionListStatus_->setObjectName("transactionListStatus");
+    lblTransactionListStatus_->setStyleSheet(
+        "QLabel { color: #f0b429; padding: 6px; background: #2c2618; border-radius: 4px; }");
+    lblTransactionListStatus_->setVisible(false);
+    layout->addWidget(lblTransactionListStatus_);
     
     // Transaction table
     tblTransactions_ = new QTableWidget(0, 7);
+    tblTransactions_->setObjectName("tblTransactions");
     tblTransactions_->setHorizontalHeaderLabels({"Date", "Time", "Type", "Amount (DIN)", "Address", "Confirmations", "TxID"});
     tblTransactions_->horizontalHeader()->setStretchLastSection(false);
     tblTransactions_->horizontalHeader()->setSectionResizeMode(4, QHeaderView::Stretch); // Address column
@@ -3920,11 +4290,30 @@ void MainWindow::setupUI() {
     tblTransactions_->setAlternatingRowColors(true);
     tblTransactions_->setStyleSheet(chromeTableStyle());
     layout->addWidget(tblTransactions_);
+
+    // The list holds the newest rows only. A miner adds one row a minute, so
+    // say how many are shown and offer the older ones.
+    auto *historyFooter = new QHBoxLayout;
+    lblTransactionFooter_ = new QLabel(transactions);
+    lblTransactionFooter_->setObjectName("transactionListFooter");
+    lblTransactionFooter_->setStyleSheet("QLabel { color: #9aa4b2; }");
+    historyFooter->addWidget(lblTransactionFooter_, 1);
+    btnShowOlderTxs_ = new QPushButton(tr("Show older"));
+    btnShowOlderTxs_->setObjectName("transactionsShowOlder");
+    btnShowOlderTxs_->setStyleSheet(chromeButtonStyle());
+    btnShowOlderTxs_->setToolTip(tr("Load more of this wallet's earlier transactions."));
+    btnShowOlderTxs_->setVisible(false);
+    connect(btnShowOlderTxs_, &QPushButton::clicked, this, [this] {
+      historyCount_ = std::min(historyCount_ + 400, 5000);  // the node's own limit
+      loadTransactionHistory();
+    });
+    historyFooter->addWidget(btnShowOlderTxs_);
+    layout->addLayout(historyFooter);
     
     // Auto-load transaction history after 5 seconds
     QTimer::singleShot(5000, this, &MainWindow::loadTransactionHistory);
     
-    tabs->addTab(transactions, navigationIcon(NavigationGlyph::Transactions), "Transactions");
+    addNamedMainTab(tabs, transactions, navigationIcon(NavigationGlyph::Transactions), tr("Transactions"), "Transactions");
   }
   
   // === UTXOs Tab (Advanced) ===
@@ -3934,12 +4323,12 @@ void MainWindow::setupUI() {
     auto *layout = new QVBoxLayout(utxos);
     
     auto *headerLayout = new QHBoxLayout;
-    auto *lblHeader = new QLabel("🔗 Unspent Outputs (UTXOs)");
+    auto *lblHeader = new QLabel(tr("🔗 Unspent Outputs (UTXOs)"));
     lblHeader->setStyleSheet(chromeSectionLabelStyle());
     headerLayout->addWidget(lblHeader);
     headerLayout->addStretch();
     
-    auto *btnRefreshUTXOs = new QPushButton("🔄 Refresh");
+    auto *btnRefreshUTXOs = new QPushButton(tr("🔄 Refresh"));
     btnRefreshUTXOs->setStyleSheet(chromeButtonStyle());
     connect(btnRefreshUTXOs, &QPushButton::clicked, this,
             [this]() { requestUtxoRefresh(true); });
@@ -3960,9 +4349,9 @@ void MainWindow::setupUI() {
     layout->addWidget(tblUTXOs_);
 
     auto* pageLayout = new QHBoxLayout;
-    lblUtxoPage_ = new QLabel("Open this tab to load unspent outputs.");
-    btnPrevUtxoPage_ = new QPushButton("Previous");
-    btnNextUtxoPage_ = new QPushButton("Next");
+    lblUtxoPage_ = new QLabel(tr("Open this tab to load unspent outputs."));
+    btnPrevUtxoPage_ = new QPushButton(tr("Previous"));
+    btnNextUtxoPage_ = new QPushButton(tr("Next"));
     btnPrevUtxoPage_->setEnabled(false);
     btnNextUtxoPage_->setEnabled(false);
     connect(btnPrevUtxoPage_, &QPushButton::clicked, this, [this]() {
@@ -3988,13 +4377,15 @@ void MainWindow::setupUI() {
     hardwareWalletWidget_ = new HardwareWalletWidget(rpc_);
     connect(hardwareWalletWidget_, &HardwareWalletWidget::transactionBroadcasted,
             this, &MainWindow::handleHardwareWalletBroadcast);
-    tabs->addTab(hardwareWalletWidget_, navigationIcon(NavigationGlyph::Hardware), "Hardware");  // short: every name fits at 1440 px
+    // Scrollable like the other tall pages: its content must never force the
+    // whole window taller than the screen.
+    addNamedMainTab(tabs, makeScrollableTab(hardwareWalletWidget_), navigationIcon(NavigationGlyph::Hardware), tr("Hardware"), "Hardware");  // short: every name fits at 1440 px
   }
 
   // === DPI Pay/Collect Tab ===
   {
     dpiWidget_ = new DpiWidget(rpc_, this);
-    tabs->addTab(dpiWidget_, navigationIcon(NavigationGlyph::Card), "Pay/Collect");
+    addNamedMainTab(tabs, dpiWidget_, navigationIcon(NavigationGlyph::Card), tr("Pay/Collect"), "Pay/Collect");
     // Payment links and plain addresses are paid through Send, which owns fee
     // choice, confirmation and the wallet checks.
     connect(dpiWidget_, &DpiWidget::payToAddressRequested, this,
@@ -4048,7 +4439,7 @@ void MainWindow::setupUI() {
   // === Swap Tab: DIN <-> BTC atomic swaps via the local node's swap.* RPCs ===
   // Off in release builds until the swap code has had external review.
   {
-    tabs->addTab(makeScrollableTab(new SwapWidget(rpc_, this)), navigationIcon(NavigationGlyph::Swap), "Swap");
+    addNamedMainTab(tabs, makeScrollableTab(new SwapWidget(rpc_, this)), navigationIcon(NavigationGlyph::Swap), tr("Swap"), "Swap");
   }
 #endif
 
@@ -4067,7 +4458,7 @@ void MainWindow::setupUI() {
   // and contributor table together exceed a laptop viewport.
   {
     poolPanel_ = new PoolPanel(rpc_, this);
-    tabs->addTab(makeScrollableTab(poolPanel_), navigationIcon(NavigationGlyph::Pool), "Pool");
+    addNamedMainTab(tabs, makeScrollableTab(poolPanel_), navigationIcon(NavigationGlyph::Pool), tr("Pool"), "Pool");
   }
 
   // === Shielded Tab (Phase 5 — daemon shielded pool, gated by
@@ -4080,15 +4471,32 @@ void MainWindow::setupUI() {
     {
       // Preview: the new Orchard screens sit beside the current pool, so the
       // main tab bar keeps its width.
+      // v8.2.4: Orchard is the shielded pool. The pre-Orchard pool is
+      // retired (read-only) after activation; its tab appears only for a
+      // wallet that still holds notes there (regtest keeps it as before).
       auto* shieldedTabs = new QTabWidget(this);
       shieldedTabs->setObjectName("shieldedSubTabs");
-      shieldedTabs->addTab(shieldedWidget_, "Current pool");
       orchardWidget_ = new OrchardWidget(rpc_, this);
-      shieldedTabs->addTab(makeScrollableTab(orchardWidget_), "Orchard (preview)");
-      tabs->addTab(shieldedTabs, navigationIcon(NavigationGlyph::Shield), "Shielded");
+      connect(orchardWidget_, &OrchardWidget::balanceChanged, this, &MainWindow::onOrchardBalanceChanged);
+      shieldedTabs->addTab(makeScrollableTab(orchardWidget_), "Orchard");
+      auto* legacyPage = makeScrollableTab(shieldedWidget_);
+      const int legacyTab = shieldedTabs->addTab(legacyPage, "Retired pool");
+      shieldedTabs->setTabVisible(legacyTab, false);
+      shieldedTabs->setCurrentIndex(0);
+      shieldedTabs->tabBar()->hide();
+      connect(shieldedWidget_, &ShieldedWidget::retiredPoolVisibilityChanged, shieldedTabs,
+              [shieldedTabs, legacyPage](bool visible, const QString& label) {
+                const int index = shieldedTabs->indexOf(legacyPage);
+                if (index < 0) return;
+                shieldedTabs->setTabText(index, label);
+                if (!visible && shieldedTabs->currentIndex() == index) shieldedTabs->setCurrentIndex(0);
+                shieldedTabs->setTabVisible(index, visible);
+                shieldedTabs->tabBar()->setVisible(visible);
+              });
+      addNamedMainTab(tabs, shieldedTabs, navigationIcon(NavigationGlyph::Shield), tr("Shielded"), "Shielded");
     }
 #else
-    tabs->addTab(shieldedWidget_, navigationIcon(NavigationGlyph::Shield), "Shielded");
+    addNamedMainTab(tabs, shieldedWidget_, navigationIcon(NavigationGlyph::Shield), tr("Shielded"), "Shielded");
 #endif
   }
 
@@ -4143,21 +4551,21 @@ void MainWindow::setupUI() {
       return box;
     };
 
-    auto *searchGroup = new QGroupBox("Chain Explorer");
+    auto *searchGroup = new QGroupBox(tr("Chain Explorer"));
     auto *searchLayout = new QVBoxLayout(searchGroup);
 
     auto *searchRow = new QHBoxLayout;
     edtBlockHash_ = new QLineEdit;
-    edtBlockHash_->setPlaceholderText("Search block height, transaction hash, block hash, or din1/tdin1/rdin1 address...");
+    edtBlockHash_->setPlaceholderText(tr("Search block height, transaction hash, block hash, or din1/tdin1/rdin1 address..."));
     edtBlockHash_->setMinimumHeight(34);
-    btnGetBlock_ = new QPushButton("Search");
+    btnGetBlock_ = new QPushButton(tr("Search"));
     btnGetBlock_->setMinimumHeight(34);
 
     searchRow->addWidget(edtBlockHash_, 1);
     searchRow->addWidget(btnGetBlock_);
     searchLayout->addLayout(searchRow);
 
-    lblExplorerStatus_ = new QLabel("Search a block, transaction, or address. Latest blocks load from the connected daemon.");
+    lblExplorerStatus_ = new QLabel(tr("Search a block, transaction, or address. Latest blocks load from the connected daemon."));
     lblExplorerStatus_->setWordWrap(true);
     lblExplorerStatus_->setStyleSheet(
         "QLabel { color: #aab4c2; background: #20252b; border: 1px solid #333a43; "
@@ -4173,7 +4581,7 @@ void MainWindow::setupUI() {
     statsGrid->addWidget(makeExplorerStat("Money Supply", &lblExplorerSupply_), 0, 3);
     searchLayout->addLayout(statsGrid);
 
-    lblBestBlock_ = new QLabel("Best Block: -");
+    lblBestBlock_ = new QLabel(tr("Best Block: -"));
     lblBestBlock_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     lblBestBlock_->setStyleSheet("QLabel { color: #9da8b6; font-family: monospace; padding-top: 2px; }");
     searchLayout->addWidget(lblBestBlock_);
@@ -4212,7 +4620,7 @@ void MainWindow::setupUI() {
     // into a column of mostly empty space.
     tblRecentBlocks_->horizontalHeader()->setStretchLastSection(false);
     tblRecentBlocks_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
-    tblRecentBlocks_->setToolTip("Double-click a row to open block detail in the explorer.");
+    tblRecentBlocks_->setToolTip(tr("Double-click a row to open block detail in the explorer."));
     if (overviewBlocksLayout_) {
       overviewBlocksLayout_->addWidget(tblRecentBlocks_);
     }
@@ -4235,7 +4643,7 @@ void MainWindow::setupUI() {
           showExplorerWindow();
         });
 
-    auto *detailGroup = new QGroupBox("Explorer Detail");
+    auto *detailGroup = new QGroupBox(tr("Explorer Detail"));
     auto *detailLayout = new QVBoxLayout(detailGroup);
 
     lblExplorerSummary_ = new QLabel;
@@ -4341,7 +4749,7 @@ void MainWindow::setupUI() {
     explorerWindow_ = makeScrollableTab(explorer);
     explorerWindow_->setParent(this);
     explorerWindow_->setWindowFlags(Qt::Window);
-    explorerWindow_->setWindowTitle("Dinero Chain Explorer");
+    explorerWindow_->setWindowTitle(tr("Dinero Chain Explorer"));
     explorerWindow_->resize(1100, 820);
     explorerWindow_->hide();
   }
@@ -4397,32 +4805,34 @@ void MainWindow::setupUI() {
             throw std::runtime_error("QML failed to load");
         }
         
-        tabs->addTab(miningWidget_, navigationIcon(NavigationGlyph::Mining), "Mining");
+        addNamedMainTab(tabs, miningWidget_, navigationIcon(NavigationGlyph::Mining), tr("Mining"), "Mining");
         miningTabWidget_ = miningWidget_;
     } catch (...) {
         // Fallback to simple message if QML fails
         qWarning() << "QML mining tab failed, using fallback";
         auto *mining = new QWidget;
         auto *layout = new QVBoxLayout(mining);
-        auto *label = new QLabel(
+        auto *label = new QLabel(tr(
           "<h2>⛏️ Mining</h2>"
           "<p><b>Use command-line miner:</b></p>"
           "<p>1. Generate address in Wallet tab</p>"
           "<p>2. Run in terminal:</p>"
           "<pre>./build/dinero-miner --rpc http://127.0.0.1:20998/ \\\n"
           "  --address YOUR_ADDRESS --threads 8</pre>"
-        );
+        ));
         label->setWordWrap(true);
         label->setTextFormat(Qt::RichText);
         layout->addWidget(label);
         layout->addStretch();
         auto* miningPage = makeScrollableTab(mining);
-        tabs->addTab(miningPage, navigationIcon(NavigationGlyph::Mining), "Mining");
+        addNamedMainTab(tabs, miningPage, navigationIcon(NavigationGlyph::Mining), tr("Mining"), "Mining");
         miningTabWidget_ = miningPage;
     }
 #else
     // Widgets-based mining tab
     auto *mining = new QWidget;
+    mining->setObjectName("miningContent");
+    mining->setStyleSheet("QWidget#miningContent { background: #000000; }");
     auto *layout = new QVBoxLayout(mining);
     layout->setSpacing(6); // Compact spacing
 
@@ -4430,8 +4840,9 @@ void MainWindow::setupUI() {
     auto *quickMineGroup = new QGroupBox("");
     miningControlsGroup_ = quickMineGroup;
     quickMineGroup->setStyleSheet(
-      "QGroupBox { border: 1px solid #30353d; border-radius: 10px; margin-top: 0px; "
-      "padding-top: 8px; background: #20242a; }");
+      "QGroupBox { border: 1px solid #293138; border-radius: 10px; margin-top: 0px; "
+      "padding-top: 8px; background: #000000; } "
+      "QGroupBox QLabel { background: transparent; color: #bec8d0; }");
     quickMineGroup->setMaximumHeight(150); // Increased height for miner type row
     auto *quickMineLayout = new QVBoxLayout(quickMineGroup);
     quickMineLayout->setSpacing(6);
@@ -4440,25 +4851,22 @@ void MainWindow::setupUI() {
     // Row 0: Mining mode selection (solo default, pool optional)
     auto *modeRow = new QHBoxLayout;
     modeRow->setSpacing(6);
-    modeRow->addWidget(new QLabel("Mode:"));
+    modeRow->addWidget(new QLabel(tr("Mode:")));
     cmbMiningMode_ = new QComboBox;
     cmbMiningMode_->addItem("Solo Mining (Default)", "solo");
     cmbMiningMode_->addItem("Pool Mining (Stratum V1)", "pool");
     cmbMiningMode_->addItem("Pool Mining (SV2)", "sv2_pool");
     cmbMiningMode_->setCurrentIndex(0);
     cmbMiningMode_->setFixedHeight(30);
-    cmbMiningMode_->setStyleSheet(
-      "QComboBox { background: #1f2328; color: #d7dde5; border: 1px solid #353b44; "
-      "border-radius: 8px; padding: 0 8px; font-size: 12px; } "
-      "QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 22px; border-left: 1px solid #353b44; background: #21262c; border-top-right-radius: 8px; border-bottom-right-radius: 8px; } QComboBox::down-arrow { width: 0; height: 0; margin-right: 7px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid #c4cdd9; } QComboBox::down-arrow:disabled { border-top: 6px solid #5b6470; }");
-    cmbMiningMode_->setToolTip(
+    cmbMiningMode_->setStyleSheet(miningComboStyle());
+    cmbMiningMode_->setToolTip(tr(
       "Solo = mine directly with your node.\n"
       "Pool (Stratum V1) = submit shares to a V1 pool (legacy, cleartext).\n"
       "Pool (SV2) = Noise-encrypted pool mining. Choose Shared rewards\n"
-      "for PPLNS payouts or Solo rewards for a miner-owned coinbase.");
+      "for PPLNS payouts or Solo rewards for a miner-owned coinbase."));
     modeRow->addWidget(cmbMiningMode_);
 
-    lblStratumEndpoint_ = new QLabel("Pool Endpoint:");
+    lblStratumEndpoint_ = new QLabel(tr("Pool Endpoint:"));
     lblStratumEndpoint_->setVisible(false);
     modeRow->addWidget(lblStratumEndpoint_);
 
@@ -4472,8 +4880,8 @@ void MainWindow::setupUI() {
       edtStratumEndpoint_->setText(savedOrEnvEndpoint);
     }
     if (qEnvironmentVariableIsSet("DINERO_STRATUM_ENDPOINT")) {
-      edtStratumEndpoint_->setToolTip(
-        "Endpoint currently overridden by DINERO_STRATUM_ENDPOINT environment variable.");
+      edtStratumEndpoint_->setToolTip(tr(
+        "Endpoint currently overridden by DINERO_STRATUM_ENDPOINT environment variable."));
     }
     connect(edtStratumEndpoint_, &QLineEdit::editingFinished, this, [this]() {
       if (!edtStratumEndpoint_) {
@@ -4485,18 +4893,18 @@ void MainWindow::setupUI() {
     });
     modeRow->addWidget(edtStratumEndpoint_, 2);
 
-    btnLocalStratum_ = new QPushButton("Start Local");
-    btnLocalStratum_->setStyleSheet(headerButtonStyle());
+    btnLocalStratum_ = new QPushButton(tr("Start Local"));
+    btnLocalStratum_->setStyleSheet(miningButtonStyle());
     btnLocalStratum_->setFixedSize(104, 30);
     btnLocalStratum_->setVisible(false);
-    btnLocalStratum_->setToolTip(
-      "Start a localhost dinero-stratum server and use it as this pool endpoint.");
+    btnLocalStratum_->setToolTip(tr(
+      "Start a localhost dinero-stratum server and use it as this pool endpoint."));
     connect(btnLocalStratum_, &QPushButton::clicked,
             this, &MainWindow::onToggleLocalStratumServer);
     modeRow->addWidget(btnLocalStratum_);
 
     // ── SV2 pool endpoint (separate from V1, own settings keys) ──
-    lblSv2Endpoint_ = new QLabel("SV2 Pool:");
+    lblSv2Endpoint_ = new QLabel(tr("SV2 Pool:"));
     lblSv2Endpoint_->setVisible(false);
     modeRow->addWidget(lblSv2Endpoint_);
 
@@ -4507,8 +4915,8 @@ void MainWindow::setupUI() {
     edtSv2Endpoint_->setVisible(false);
     edtSv2Endpoint_->setText(sv2PoolEndpoint());
     if (qEnvironmentVariableIsSet("DINERO_SV2_POOL")) {
-      edtSv2Endpoint_->setToolTip(
-        "SV2 endpoint currently overridden by DINERO_SV2_POOL environment variable.");
+      edtSv2Endpoint_->setToolTip(tr(
+        "SV2 endpoint currently overridden by DINERO_SV2_POOL environment variable."));
     }
     connect(edtSv2Endpoint_, &QLineEdit::editingFinished, this, [this]() {
       if (!edtSv2Endpoint_) return;
@@ -4520,7 +4928,7 @@ void MainWindow::setupUI() {
     // SV2 noise pubkey lives on its own row to avoid crowding the endpoint row.
     auto *sv2PubkeyRow = new QHBoxLayout;
     sv2PubkeyRow->setSpacing(6);
-    lblSv2Pubkey_ = new QLabel("SV2 Pubkey:");
+    lblSv2Pubkey_ = new QLabel(tr("SV2 Pubkey:"));
     lblSv2Pubkey_->setVisible(false);
     sv2PubkeyRow->addWidget(lblSv2Pubkey_);
 
@@ -4530,9 +4938,9 @@ void MainWindow::setupUI() {
     edtSv2Pubkey_->setFixedHeight(30);
     edtSv2Pubkey_->setVisible(false);
     edtSv2Pubkey_->setText(sv2PoolServerPubkey());
-    edtSv2Pubkey_->setToolTip(
+    edtSv2Pubkey_->setToolTip(tr(
       "64-hex-char static public key of the SV2 pool. Pinned on connect — "
-      "leave blank only for first-contact TOFU (not recommended).");
+      "leave blank only for first-contact TOFU (not recommended)."));
     if (qEnvironmentVariableIsSet("DINERO_SV2_SERVER_PUBKEY")) {
       edtSv2Pubkey_->setToolTip(edtSv2Pubkey_->toolTip() +
         "\nCurrently overridden by DINERO_SV2_SERVER_PUBKEY environment variable.");
@@ -4544,7 +4952,7 @@ void MainWindow::setupUI() {
     sv2PubkeyRow->addWidget(edtSv2Pubkey_, 2);
 
     // Backend: CPU multi-thread or GPU (Metal on Apple Silicon).
-    lblSv2Backend_ = new QLabel("Backend:");
+    lblSv2Backend_ = new QLabel(tr("Backend:"));
     lblSv2Backend_->setVisible(false);
     sv2PubkeyRow->addWidget(lblSv2Backend_);
 
@@ -4560,13 +4968,10 @@ void MainWindow::setupUI() {
       cmbSv2Backend_->setCurrentIndex(idx >= 0 ? idx : 0);
     }
     cmbSv2Backend_->setFixedHeight(30);
-    cmbSv2Backend_->setStyleSheet(
-      "QComboBox { background: #1f2328; color: #d7dde5; border: 1px solid #353b44; "
-      "border-radius: 8px; padding: 0 8px; font-size: 12px; } "
-      "QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 22px; border-left: 1px solid #353b44; background: #21262c; border-top-right-radius: 8px; border-bottom-right-radius: 8px; } QComboBox::down-arrow { width: 0; height: 0; margin-right: 7px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid #c4cdd9; } QComboBox::down-arrow:disabled { border-top: 6px solid #5b6470; }");
-    cmbSv2Backend_->setToolTip(
+    cmbSv2Backend_->setStyleSheet(miningComboStyle());
+    cmbSv2Backend_->setToolTip(tr(
       "CPU = dinero-sv2-miner (all cores hashing).\n"
-      "GPU (Metal) = dinero-sv2-gpu-miner (Apple Silicon, ~500 MH/s).");
+      "GPU (Metal) = dinero-sv2-gpu-miner (Apple Silicon, ~500 MH/s)."));
     cmbSv2Backend_->setVisible(false);
     connect(cmbSv2Backend_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this](int) {
@@ -4578,7 +4983,7 @@ void MainWindow::setupUI() {
     });
     sv2PubkeyRow->addWidget(cmbSv2Backend_);
 
-    lblSv2RewardMode_ = new QLabel("Rewards:");
+    lblSv2RewardMode_ = new QLabel(tr("Rewards:"));
     lblSv2RewardMode_->setVisible(false);
     sv2PubkeyRow->addWidget(lblSv2RewardMode_);
 
@@ -4593,9 +4998,9 @@ void MainWindow::setupUI() {
     }
     cmbSv2RewardMode_->setFixedHeight(30);
     cmbSv2RewardMode_->setStyleSheet(cmbSv2Backend_->styleSheet());
-    cmbSv2RewardMode_->setToolTip(
+    cmbSv2RewardMode_->setToolTip(tr(
       "Pool Shared = each accepted share contributes to the pool's PPLNS window.\n"
-      "Pool Solo = the miner owns the block coinbase, but receives nothing unless it finds a block.");
+      "Pool Solo = the miner owns the block coinbase, but receives nothing unless it finds a block."));
     cmbSv2RewardMode_->setVisible(false);
     connect(cmbSv2RewardMode_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this](int) {
@@ -4610,7 +5015,7 @@ void MainWindow::setupUI() {
     // Row 1: Solo miner engine, or pool worker binary when Pool mode is selected.
     auto *row0 = new QHBoxLayout;
     row0->setSpacing(6);
-    lblMinerType_ = new QLabel("Miner:");
+    lblMinerType_ = new QLabel(tr("Miner:"));
     row0->addWidget(lblMinerType_);
     cmbMinerType_ = new QComboBox;
     cmbMinerType_->addItem("Solo CPU", "internal");
@@ -4633,28 +5038,25 @@ void MainWindow::setupUI() {
     // anymore and the setting isn't persisted between launches.
     cmbMinerType_->setCurrentIndex(0); // Default to internal
     cmbMinerType_->setFixedHeight(30);
-    cmbMinerType_->setStyleSheet(
-      "QComboBox { background: #1f2328; color: #d7dde5; border: 1px solid #353b44; "
-      "border-radius: 8px; padding: 0 8px; font-size: 12px; } "
-      "QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 22px; border-left: 1px solid #353b44; background: #21262c; border-top-right-radius: 8px; border-bottom-right-radius: 8px; } QComboBox::down-arrow { width: 0; height: 0; margin-right: 7px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid #c4cdd9; } QComboBox::down-arrow:disabled { border-top: 6px solid #5b6470; }");
-    cmbMinerType_->setToolTip("Choose the solo mining engine");
+    cmbMinerType_->setStyleSheet(miningComboStyle());
+    cmbMinerType_->setToolTip(tr("Choose the solo mining engine"));
     connect(cmbMinerType_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &MainWindow::onMinerTypeChanged);
     row0->addWidget(cmbMinerType_);
 
-    lblMinerPath_ = new QLabel("Worker:");
+    lblMinerPath_ = new QLabel(tr("Worker:"));
     lblMinerPath_->setVisible(false);
     row0->addWidget(lblMinerPath_);
 
     edtMinerPath_ = new QLineEdit;
-    edtMinerPath_->setPlaceholderText("Path to dinero-stratum-worker binary...");
+    edtMinerPath_->setPlaceholderText(tr("Path to dinero-stratum-worker binary..."));
     edtMinerPath_->setStyleSheet(miningControlFieldStyle());
     edtMinerPath_->setFixedHeight(30);
     edtMinerPath_->setVisible(false); // Hidden by default (solo built-in miner)
     row0->addWidget(edtMinerPath_, 2);
 
-    btnBrowseMiner_ = new QPushButton("Browse...");
-    btnBrowseMiner_->setStyleSheet(headerButtonStyle());
+    btnBrowseMiner_ = new QPushButton(tr("Browse..."));
+    btnBrowseMiner_->setStyleSheet(miningButtonStyle());
     btnBrowseMiner_->setFixedSize(84, 30);
     btnBrowseMiner_->setVisible(false); // Hidden by default
     connect(btnBrowseMiner_, &QPushButton::clicked, this, &MainWindow::onBrowseMinerBinary);
@@ -4664,22 +5066,23 @@ void MainWindow::setupUI() {
     // Row 1: Address and threads
     auto *row1 = new QHBoxLayout;
     row1->setSpacing(6);
-    row1->addWidget(new QLabel("Address:"));
+    row1->addWidget(new QLabel(tr("Address:")));
     edtMiningAddress_ = new QLineEdit;
-    edtMiningAddress_->setPlaceholderText("din1p... (Taproot only)");
+    edtMiningAddress_->setPlaceholderText(tr("din1p... (Taproot only)"));
     edtMiningAddress_->setStyleSheet(miningControlFieldStyle());
     edtMiningAddress_->setFixedHeight(30);
     row1->addWidget(edtMiningAddress_, 2);
-    btnUseWalletAddr_ = new QPushButton("Use Wallet");
-    btnUseWalletAddr_->setStyleSheet(headerButtonStyle());
+    btnUseWalletAddr_ = new QPushButton(tr("Use Wallet"));
+    btnUseWalletAddr_->setStyleSheet(miningButtonStyle());
     btnUseWalletAddr_->setFixedSize(100, 30);
-    btnUseWalletAddr_->setToolTip("Fill mining address from your wallet (requires unlocked wallet)");
+    btnUseWalletAddr_->setToolTip(tr("Use your wallet's first Taproot receive address (requires unlock)"));
     connect(btnUseWalletAddr_, &QPushButton::clicked, this, &MainWindow::onSetMiningAddress);
     row1->addWidget(btnUseWalletAddr_);
-    row1->addWidget(new QLabel("Threads:"));
-    edtMiningThreads_ = new QLineEdit(QString::number(kDefaultMiningThreads));
+    row1->addWidget(new QLabel(tr("Threads:")));
+    auto* threadsEdit = new ScoreboardNumberEdit(QString::number(kDefaultMiningThreads));
+    edtMiningThreads_ = threadsEdit;
     edtMiningThreads_->setObjectName("miningThreads");
-    edtMiningThreads_->setStyleSheet(miningControlFieldStyle());
+    threadsEdit->setControlStyleSheet(miningControlFieldStyle());
     edtMiningThreads_->setAlignment(Qt::AlignCenter);
     edtMiningThreads_->setFixedSize(56, 30);
     row1->addWidget(edtMiningThreads_);
@@ -4698,24 +5101,33 @@ void MainWindow::setupUI() {
     onMiningModeChanged(cmbMiningMode_ ? cmbMiningMode_->currentIndex() : 0);
     
     auto *row2 = new QHBoxLayout;
+    row2->setSpacing(3);
     // v0.14.0.4: Single toggle button for Start/Stop mining
-    btnStartMining_ = new QPushButton("Start Mining");
-    btnStartMining_->setStyleSheet(headerButtonStyle());
+    btnStartMining_ = new QPushButton(tr("Start Mining"));
+    btnStartMining_->setStyleSheet(miningButtonStyle());
     // CRITICAL: Start disabled - will be enabled when daemon connects
     btnStartMining_->setEnabled(false);
-    btnStartMining_->setToolTip("Start daemon first to enable mining");
+    btnStartMining_->setToolTip(tr("Start daemon first to enable mining"));
     const int miningControlHeight = 30;
     btnStartMining_->setFixedHeight(miningControlHeight);
-    btnStartMining_->setMinimumWidth(170);
+    btnStartMining_->setMinimumWidth(125);
     // v0.14.0.4: Toggle button handler - toggles between start and stop
     connect(btnStartMining_, &QPushButton::clicked, this, &MainWindow::onToggleMining);
     row2->addWidget(btnStartMining_);
     // Legacy stop button - hidden but kept for internal use
-    btnStopMining_ = new QPushButton("Stop");
+    btnStopMining_ = new QPushButton(tr("Stop"));
     btnStopMining_->setVisible(false);  // Hidden - we use toggle button instead
 
     lblMiningStatus_ = new QLabel(miningStatusInactiveText());
-    lblMiningStatus_->setStyleSheet(chromePillStyle());
+    lblMiningStatus_->setObjectName("miningStatusLine");
+    QFont miningStatusFont = lblMiningStatus_->font();
+    if (miningStatusFont.pointSizeF() > 0) {
+      miningStatusFont.setPointSizeF(miningStatusFont.pointSizeF() * 0.9);
+    } else if (miningStatusFont.pixelSize() > 0) {
+      miningStatusFont.setPixelSize(qMax(1, qRound(miningStatusFont.pixelSize() * 0.9)));
+    }
+    lblMiningStatus_->setFont(miningStatusFont);
+    lblMiningStatus_->setStyleSheet(miningStatusStyle());
     lblMiningStatus_->setFixedHeight(miningControlHeight);
     lblMiningStatus_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     lblMiningStatus_->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
@@ -4726,47 +5138,108 @@ void MainWindow::setupUI() {
             this, &MainWindow::onMiningModeChanged);
 
     // Tiny stats
-    lblBlocksFound_ = new QLabel("0");
-    lblBlocksFound_->setStyleSheet("QLabel { font-weight: bold; color: #d6dde6; }");
-    row2->addWidget(new QLabel("Blocks:"));
+    auto* blocksScoreboard = new MiningScoreboardLabel("0");
+    blocksScoreboard->setFitToWidth(true);
+    lblBlocksFound_ = blocksScoreboard;
+    lblBlocksFound_->setStyleSheet(miningStatStyle("#bec8d0", true));
+    lblBlocksCaption_ = new QLabel(currentMiningMode() == QStringLiteral("sv2_pool")
+      ? tr("Block candidates:") : tr("Blocks:"));
+    lblBlocksCaption_->setStyleSheet(miningStatStyle());
+    if (currentMiningMode() == QStringLiteral("sv2_pool")) {
+      lblBlocksCaption_->setToolTip(tr("Local block-target submissions. Pool and node acceptance is not confirmed here."));
+    }
+    row2->addWidget(lblBlocksCaption_);
     row2->addWidget(lblBlocksFound_);
 
-    row2->addWidget(new QLabel("Height:"));
-    lblMiningHeight_ = new QLabel("-");
-    lblMiningHeight_->setStyleSheet("QLabel { font-weight: bold; color: #d6dde6; }");
+    auto* lblHeightCaption = new QLabel(tr("Height:"));
+    lblHeightCaption->setStyleSheet(miningStatStyle());
+    row2->addWidget(lblHeightCaption);
+    auto* heightScoreboard = new MiningScoreboardLabel("-");
+    heightScoreboard->setFitToWidth(true);
+    lblMiningHeight_ = heightScoreboard;
+    lblMiningHeight_->setStyleSheet(miningStatStyle("#bec8d0", true));
     row2->addWidget(lblMiningHeight_);
 
-    row2->addWidget(new QLabel("Difficulty:"));
-    lblMiningDifficulty_ = new QLabel("-");
-    lblMiningDifficulty_->setStyleSheet(
-      "QLabel { font-family: monospace; font-weight: bold; color: #d6dde6; }");
+    auto* lblTargetBitsCaption = new QLabel(tr("Target:"));
+    lblTargetBitsCaption->setStyleSheet(miningStatStyle());
+    lblTargetBitsCaption->setToolTip(tr(
+      "Compact proof-of-work target (nBits); this can stay at the network's easiest allowed target."));
+    row2->addWidget(lblTargetBitsCaption);
+    constexpr qreal kTargetMiningStatScale = 0.7;
+    constexpr qreal kSecondaryMiningStatScale = 0.75;
+    auto* targetScoreboard = new MiningScoreboardLabel("-");
+    targetScoreboard->setGlyphScale(kTargetMiningStatScale);
+    targetScoreboard->setFitToWidth(true);
+    lblMiningDifficulty_ = targetScoreboard;
+    lblMiningDifficulty_->setStyleSheet(miningStatStyle("#bec8d0", true));
     row2->addWidget(lblMiningDifficulty_);
     
-    lblCurrentHash_ = new QLabel("0.00");
-    lblCurrentHash_->setStyleSheet("QLabel { font-weight: bold; color: #339af0; font-size: 10px; }");
-    row2->addWidget(new QLabel("MH/s:"));
+    auto* hashRateScoreboard = new MiningScoreboardLabel("0.00");
+    hashRateScoreboard->setGlyphScale(kSecondaryMiningStatScale);
+    hashRateScoreboard->setFitToWidth(true);
+    lblCurrentHash_ = hashRateScoreboard;
+    lblCurrentHash_->setStyleSheet(miningStatStyle("#bec8d0", true));
+    auto* lblHashrateCaption = new QLabel(tr("MH/s:"));
+    lblHashrateCaption->setStyleSheet(miningStatStyle());
+    row2->addWidget(lblHashrateCaption);
     row2->addWidget(lblCurrentHash_);
     
-    lblMiningUptime_ = new QLabel("-");
-    lblMiningUptime_->setStyleSheet("QLabel { font-size: 10px; }");
-    lblMiningUptimeCaption_ = new QLabel("Run:");
+    auto* runtimeScoreboard = new MiningScoreboardLabel("-");
+    runtimeScoreboard->setGlyphScale(kSecondaryMiningStatScale);
+    runtimeScoreboard->setFitToWidth(true);
+    lblMiningUptime_ = runtimeScoreboard;
+    lblMiningUptime_->setStyleSheet(miningStatStyle("#bec8d0", true));
+    lblMiningUptimeCaption_ = new QLabel(tr("Run:"));
+    lblMiningUptimeCaption_->setStyleSheet(miningStatStyle());
     row2->addWidget(lblMiningUptimeCaption_);
     row2->addWidget(lblMiningUptime_);
 
-    btnMiningSessionFinds_ = new QPushButton("Session finds");
-    btnMiningSessionFinds_->setStyleSheet(headerButtonStyle());
+    btnMiningSessionFinds_ = new SessionFindsButton;
+    btnMiningSessionFinds_->setToolTip(tr("Blocks found this mining session"));
+    btnMiningSessionFinds_->setAccessibleName("Session");
+    btnMiningSessionFinds_->setStyleSheet(miningButtonStyle());
     btnMiningSessionFinds_->setFixedHeight(miningControlHeight);
+    btnMiningSessionFinds_->setMinimumWidth(110);
+    auto* sessionContents = new QHBoxLayout(btnMiningSessionFinds_);
+    sessionContents->setContentsMargins(9, 0, 9, 0);
+    sessionContents->setSpacing(3);
+    const QString sessionTextStyle = QStringLiteral(
+        "QLabel { font-size: 12px; font-weight: 600; color: #c2cbd2; "
+        "background: transparent; } QLabel:disabled { color: #747e86; }");
+    auto* sessionCaption = new QLabel("Session", btnMiningSessionFinds_);
+    sessionCaption->setStyleSheet(sessionTextStyle);
+    sessionCaption->setAttribute(Qt::WA_TransparentForMouseEvents);
+    sessionContents->addWidget(sessionCaption);
+    miningSessionCountGroup_ = new QWidget(btnMiningSessionFinds_);
+    miningSessionCountGroup_->setAttribute(Qt::WA_TransparentForMouseEvents);
+    auto* countContents = new QHBoxLayout(miningSessionCountGroup_);
+    countContents->setContentsMargins(0, 0, 0, 0);
+    countContents->setSpacing(0);
+    auto* openParen = new QLabel("(", miningSessionCountGroup_);
+    openParen->setStyleSheet(sessionTextStyle);
+    countContents->addWidget(openParen);
+    auto* sessionCount = new MiningScoreboardLabel("0", miningSessionCountGroup_);
+    sessionCount->setGlyphScale(kSecondaryMiningStatScale);
+    sessionCount->setFitToWidth(true);
+    sessionCount->setStyleSheet(sessionTextStyle);
+    lblMiningSessionCount_ = sessionCount;
+    countContents->addWidget(sessionCount);
+    auto* closeParen = new QLabel(")", miningSessionCountGroup_);
+    closeParen->setStyleSheet(sessionTextStyle);
+    countContents->addWidget(closeParen);
+    miningSessionCountGroup_->hide();
+    sessionContents->addWidget(miningSessionCountGroup_);
     btnMiningSessionFinds_->setEnabled(false);
     connect(btnMiningSessionFinds_, &QPushButton::clicked, this, [this]() {
       if (miningSessionFinds_.isEmpty()) return;
 
       auto* dialog = new QDialog(this);
       dialog->setAttribute(Qt::WA_DeleteOnClose);
-      dialog->setWindowTitle("Blocks found this session");
+      dialog->setWindowTitle(tr("Blocks Found This Session"));
       auto* dialogLayout = new QVBoxLayout(dialog);
       auto* table = new QTableWidget(miningSessionFinds_.size(), 6, dialog);
       table->setHorizontalHeaderLabels(
-        {"Height", "Hash", "Merkle root", "Utreexo root", "Nonce", "Difficulty"});
+        {"Height", "Hash", "Merkle Root", "Utreexo Root", "Nonce", "Target Bits"});
       table->setEditTriggers(QAbstractItemView::NoEditTriggers);
       table->setSelectionBehavior(QAbstractItemView::SelectRows);
       table->setWordWrap(false);
@@ -4805,9 +5278,8 @@ void MainWindow::setupUI() {
 
     // SV2-only: live share counter. Updated in place so we never spam
     // the mining-output panel with one line per accept.
-    lblSv2Shares_ = new QLabel("Shares: 0");
-    lblSv2Shares_->setStyleSheet(
-      "QLabel { font-size: 10px; color: #9ddf9d; font-weight: bold; }");
+    lblSv2Shares_ = new QLabel(tr("Shares: 0"));
+    lblSv2Shares_->setStyleSheet(miningStatStyle("#bec8d0", true));
     lblSv2Shares_->setVisible(false);
     row2->addWidget(lblSv2Shares_);
 
@@ -4844,7 +5316,7 @@ void MainWindow::setupUI() {
     miningOutputViewport->setPalette(miningOutputPalette);
     txtMiningOutput_->viewport()->setAutoFillBackground(true);
     txtMiningOutput_->viewport()->setBackgroundRole(QPalette::Base);
-    txtMiningOutput_->setPlaceholderText("Mining output will appear here when you start mining...");
+    txtMiningOutput_->setPlaceholderText(tr("Mining output will appear here when you start mining..."));
     // QTextEdit's styled document paints above its viewport palette on macOS.
     // Keep a dedicated transparent paint layer for the live Hash Engine so
     // candidate rows remain visible without replacing the preserved log.
@@ -4853,14 +5325,62 @@ void MainWindow::setupUI() {
     miningHashOverlay_->setStyleSheet("background: transparent;");
     miningHashOverlay_->hide();
 
-    // Text size controls in the top-right corner, on the status line. They are
-    // children of the text edit (not its viewport) so the live hash overlay,
-    // which is raised on every frame, never covers them.
+    // Keep the controls at the right of the document's first line. As children
+    // of the edit, they can stay above the live hash overlay in its viewport.
+    const struct { const char* name; const char* label; quint32 rgb; } hashChoices[] = {
+      {"miningHashColorGreen", "Green", 0x00ff00},
+      {"miningHashColorBlue", "Blue", 0x489cff},
+      {"miningHashColorWhite", "White", 0xffffff},
+      {"miningHashColorRed", "Red", 0xff5050},
+    };
+    auto* hashColorGroup = new QButtonGroup(txtMiningOutput_);
+    hashColorGroup->setExclusive(true);
+    QVector<QPushButton*> hashColorButtons;
+    for (const auto& choice : hashChoices) {
+      auto* swatch = new QPushButton(txtMiningOutput_);
+      swatch->setObjectName(QString::fromLatin1(choice.name));
+      swatch->setToolTip(QString("%1 mining hashes").arg(QString::fromLatin1(choice.label)));
+      swatch->setAccessibleName(swatch->toolTip());
+      swatch->setFixedSize(12, 20);
+      // The 10x10 visible square has just 2px between adjacent choices.
+      swatch->setIconSize(QSize(12, 12));
+      swatch->setCheckable(true);
+      swatch->setFlat(true);
+      swatch->setFocusPolicy(Qt::NoFocus);
+      swatch->setCursor(Qt::PointingHandCursor);
+      const auto square = [rgb = choice.rgb](const QColor& border) {
+        QPixmap pixmap(24, 24);
+        pixmap.setDevicePixelRatio(2);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        painter.fillRect(QRectF(1, 1, 10, 10), QColor::fromRgb(rgb));
+        painter.setPen(QPen(border, 1));
+        painter.drawRect(QRectF(1.5, 1.5, 9, 9));
+        return pixmap;
+      };
+      QIcon icon;
+      icon.addPixmap(square(QColor("#5d6871")), QIcon::Normal, QIcon::Off);
+      icon.addPixmap(square(QColor("#e1e8ed")), QIcon::Normal, QIcon::On);
+      swatch->setIcon(icon);
+      swatch->setStyleSheet(QStringLiteral(
+        "QPushButton { background: transparent; border: none; padding: 0; } "
+        "QPushButton:hover { background: #10161a; }"));
+      hashColorGroup->addButton(swatch);
+      hashColorButtons.append(swatch);
+      connect(swatch, &QPushButton::clicked, this, [this, rgb = choice.rgb]() {
+        miningHashColorRgb_ = rgb;
+        updateMiningOutputCinematicFrame();
+      });
+    }
+    hashColorButtons.first()->setChecked(true);
+
+    // Text size controls stay in the top-right corner of the same first line.
     const QString zoomStyle = QStringLiteral(
-      "QPushButton { background: #232830; color: #c9d2dc; border: 1px solid #3a414b; "
-      "border-radius: 4px; padding: 0; font-weight: 700; } "
-      "QPushButton:hover { background: #2d333c; } "
-      "QPushButton:disabled { color: #59616b; border-color: #2c323a; }");
+      "QPushButton { background: transparent; color: #bec8d0; border: none; "
+      "padding: 0; font-weight: 700; } "
+      "QPushButton:hover { color: #d4dce2; } "
+      "QPushButton:pressed { color: #f0bf68; } "
+      "QPushButton:disabled { color: #59616b; }");
     btnMiningZoomOut_ = new QPushButton(QString::fromUtf8("\xE2\x88\x92"), txtMiningOutput_);
     btnMiningZoomOut_->setObjectName("miningZoomOut");
     btnMiningZoomOut_->setToolTip(QString::fromUtf8("Smaller text (\xE2\x8C\x98\xE2\x88\x92)"));
@@ -4869,6 +5389,7 @@ void MainWindow::setupUI() {
     btnMiningZoomIn_->setToolTip(QString::fromUtf8("Larger text (\xE2\x8C\x98+)"));
     for (QPushButton* zoom : {btnMiningZoomOut_, btnMiningZoomIn_}) {
       zoom->setFixedSize(22, 20);
+      zoom->setFlat(true);
       zoom->setFocusPolicy(Qt::NoFocus);
       zoom->setCursor(Qt::PointingHandCursor);
       zoom->setStyleSheet(zoomStyle);
@@ -4879,16 +5400,23 @@ void MainWindow::setupUI() {
             [this]() { applyMiningOutputFontSize(miningOutputFontPx_ + 1); });
     // Keeps the buttons in the corner on resize and handles Cmd -, Cmd + and
     // Cmd = while the mining output has focus (Ctrl on other platforms).
-    class MiningOutputZoomFilter : public QObject {
+    class MiningOutputControlsFilter : public QObject {
     public:
-      MiningOutputZoomFilter(QTextEdit* out, QPushButton* minus, QPushButton* plus, std::function<void(int)> step)
-          : QObject(out), out_(out), minus_(minus), plus_(plus), step_(std::move(step)) {
+      MiningOutputControlsFilter(QTextEdit* out, QVector<QPushButton*> swatches,
+                                 QPushButton* minus, QPushButton* plus,
+                                 std::function<void(int)> step)
+          : QObject(out), out_(out), swatches_(std::move(swatches)),
+            minus_(minus), plus_(plus), step_(std::move(step)) {
         out->installEventFilter(this);
+        out->viewport()->installEventFilter(this);
         place();
       }
-      bool eventFilter(QObject*, QEvent* event) override {
+      bool eventFilter(QObject* watched, QEvent* event) override {
         if (event->type() == QEvent::Resize || event->type() == QEvent::Show) {
-          place();
+          // QTextEdit resizes its viewport after its own resize event. Place
+          // again when that viewport changes, and once layout settles.
+          if (watched == out_->viewport()) place();
+          else QTimer::singleShot(0, this, [this] { place(); });
         } else if (event->type() == QEvent::KeyPress) {
           auto* key = static_cast<QKeyEvent*>(event);
           if (key->modifiers() & Qt::ControlModifier) {
@@ -4901,25 +5429,44 @@ void MainWindow::setupUI() {
     private:
       void place() {
         const QRect area = out_->viewport()->geometry();
-        const int y = area.top() + 5;
+        const int y = 5;
         plus_->move(area.right() - plus_->width() - 6, y);
         minus_->move(plus_->x() - minus_->width() - 4, y);
+        // Place the compact color choices beside the zoom controls, with
+        // green through red reading left to right.
+        int x = minus_->x() - 6;
+        for (int i = swatches_.size() - 1; i >= 0; --i) {
+          QPushButton* swatch = swatches_.at(i);
+          x -= swatch->width();
+          swatch->move(x, y);
+          swatch->raise();
+        }
         minus_->raise();
         plus_->raise();
       }
       QTextEdit* out_;
+      QVector<QPushButton*> swatches_;
       QPushButton* minus_;
       QPushButton* plus_;
       std::function<void(int)> step_;
     };
-    new MiningOutputZoomFilter(txtMiningOutput_, btnMiningZoomOut_, btnMiningZoomIn_,
-                               [this](int delta) { applyMiningOutputFontSize(miningOutputFontPx_ + delta); });
+    new MiningOutputControlsFilter(txtMiningOutput_, std::move(hashColorButtons),
+                                   btnMiningZoomOut_, btnMiningZoomIn_,
+                                   [this](int delta) { applyMiningOutputFontSize(miningOutputFontPx_ + delta); });
     applyMiningOutputFontSize(QSettings().value("mining/outputFontPx", 10).toInt());
     layout->addWidget(txtMiningOutput_, 10); // HUGE stretch factor = takes all remaining space!
     setMiningOutputCinematicEnabled(false);
     
     auto* miningPage = makeScrollableTab(mining);
-    tabs->addTab(miningPage, navigationIcon(NavigationGlyph::Mining), "Mining");
+    miningPage->setObjectName("miningScrollArea");
+    miningPage->setStyleSheet("QScrollArea#miningScrollArea { background: #000000; border: none; }");
+    QPalette miningPagePalette = miningPage->palette();
+    miningPagePalette.setColor(QPalette::Window, QColor("#000000"));
+    miningPagePalette.setColor(QPalette::Base, QColor("#000000"));
+    miningPage->setPalette(miningPagePalette);
+    miningPage->viewport()->setPalette(miningPagePalette);
+    miningPage->viewport()->setAutoFillBackground(true);
+    addNamedMainTab(tabs, miningPage, navigationIcon(NavigationGlyph::Mining), tr("Mining"), "Mining");
     miningTabWidget_ = miningPage;
 
     // Create embedded miner controller (in-process via dinero-solo-miner library)
@@ -5002,6 +5549,7 @@ void MainWindow::setupUI() {
 
     connect(minerCtrl_, &MinerController::templateChanged, this,
             [this](int height, quint32 difficultyBits) {
+      miningFoundPendingTemplate_ = false;
       if (!miningSessionHeader_.isEmpty()) {
         replaceMiningOutputFirstLine(txtMiningOutput_, miningSessionHeader_);
       }
@@ -5035,9 +5583,19 @@ void MainWindow::setupUI() {
       }
       if (btnMiningSessionFinds_) {
         btnMiningSessionFinds_->setEnabled(true);
-        btnMiningSessionFinds_->setText(
-          QString("Session finds (%1)").arg(miningSessionFinds_.size()));
+        const QString count = QString::number(miningSessionFinds_.size());
+        lblMiningSessionCount_->setText(count);
+        miningSessionCountGroup_->show();
+        btnMiningSessionFinds_->updateGeometry();
+        btnMiningSessionFinds_->setAccessibleName(QString("Session (%1)").arg(count));
       }
+      miningFoundPendingTemplate_ = true;
+      // The live hash field is only for the visible mining session. Keeping
+      // offscreen find rows made a return to this tab show hours of old hits
+      // as if they were live; the Session button preserves their history.
+      const bool miningTabActive = mainTabs_ && miningTabWidget_ &&
+        mainTabs_->currentWidget() == miningTabWidget_;
+      if (!miningTabActive) return;
       const QString liveRecord = QString(
         "nonce=0x%1 hash=%2 prev=%3 merkle=%4 utreexo=%5 version=0x%6 "
         "time=%7 bits=0x%8 reserved=000000000000000000000000 height=%9")
@@ -5053,10 +5611,12 @@ void MainWindow::setupUI() {
       foundSample.headerFields = liveRecord;
       foundSample.renderedLine.setText(liveRecord);
       foundSample.renderedLine.setPerformanceHint(QStaticText::AggressiveCaching);
+      for (auto& sample : miningHashSamples_) sample.blockFound = false;
       foundSample.blockFound = true;
       foundSample.highlightUntilMs = QDateTime::currentMSecsSinceEpoch() +
                                      dinero::qt::kBlockFoundHighlightMs;
       miningHashSamples_.append(std::move(foundSample));
+      updateMiningOutputCinematicFrame();
     });
 
     // Forward embedded miner state into the daemon's relay auto-mode so
@@ -5070,11 +5630,14 @@ void MainWindow::setupUI() {
 
     connect(minerCtrl_, &MinerController::runningChanged, this, [this]() {
         isMining_ = minerCtrl_->running();
+        miningFoundPendingTemplate_ = false;
         if (isMining_) {
             miningSessionFinds_.clear();
             miningHashSamples_.clear();
             if (btnMiningSessionFinds_) {
-                btnMiningSessionFinds_->setText("Session finds");
+                miningSessionCountGroup_->hide();
+                lblMiningSessionCount_->setText("0");
+                btnMiningSessionFinds_->setAccessibleName("Session");
                 btnMiningSessionFinds_->setEnabled(false);
             }
             if (mining_stats_.mining_started <= 0) {
@@ -5082,24 +5645,24 @@ void MainWindow::setupUI() {
             }
             updateMiningRuntimeLabel();
             if (btnStartMining_) {
-                btnStartMining_->setText("Stop Mining");
-                btnStartMining_->setStyleSheet(headerButtonStyle());
-                btnStartMining_->setToolTip("Click to stop mining");
+                btnStartMining_->setText(tr("Stop Mining"));
+                btnStartMining_->setStyleSheet(miningButtonStyle());
+                btnStartMining_->setToolTip(tr("Click to stop mining"));
             }
             if (lblMiningStatus_) {
                 lblMiningStatus_->setText(miningStatusActiveText());
-                lblMiningStatus_->setStyleSheet(chromePillStyle());
+                lblMiningStatus_->setStyleSheet(miningStatusStyle());
             }
             updateOverviewHardwareTelemetry();
         } else {
             if (btnStartMining_) {
-                btnStartMining_->setText("Start Mining");
-                btnStartMining_->setStyleSheet(headerButtonStyle());
-                btnStartMining_->setToolTip("Click to start mining");
+                btnStartMining_->setText(tr("Start Mining"));
+                btnStartMining_->setStyleSheet(miningButtonStyle());
+                btnStartMining_->setToolTip(tr("Click to start mining"));
             }
             if (lblMiningStatus_) {
                 lblMiningStatus_->setText(miningStatusInactiveText());
-                lblMiningStatus_->setStyleSheet(chromePillStyle());
+                lblMiningStatus_->setStyleSheet(miningStatusStyle());
             }
             miningSessionHeader_ = QString("Embedded solo miner · %1 · Stopped")
                                        .arg(MinerController::versionLabel());
@@ -5108,7 +5671,7 @@ void MainWindow::setupUI() {
             mining_stats_.mining_started = 0;
             if (lblMiningUptime_) {
                 lblMiningUptime_->setText("-");
-                lblMiningUptime_->setStyleSheet("QLabel { color: #868e96; }");
+                lblMiningUptime_->setStyleSheet(miningStatStyle("#868e96"));
             }
             setMiningModeControlsLocked(false);
             resetOverviewMiningTelemetry();
@@ -5127,19 +5690,19 @@ void MainWindow::setupUI() {
     layout->setSpacing(12);
     layout->setContentsMargins(20, 20, 20, 20);
 
-    auto *lblHeader = new QLabel("Utreexo Proof Service");
+    auto *lblHeader = new QLabel(tr("Utreexo Proof Service"));
     lblHeader->setStyleSheet("QLabel { font-size: 16px; font-weight: bold; color: #d6dde6; }");
     layout->addWidget(lblHeader);
 
-    auto *lblDesc = new QLabel(
+    auto *lblDesc = new QLabel(tr(
         "Live daemon diagnostics for Utreexo proof caching and proof serving. "
         "This is not the asset bridge; it shows whether this node can serve "
-        "compact proof data to stateless/mobile peers.");
+        "compact proof data to stateless/mobile peers."));
     lblDesc->setWordWrap(true);
     lblDesc->setStyleSheet("QLabel { color: #868e96; font-size: 12px; margin-bottom: 8px; }");
     layout->addWidget(lblDesc);
 
-    lblBridgeSummary_ = new QLabel("Waiting for Utreexo proof metrics...");
+    lblBridgeSummary_ = new QLabel(tr("Waiting for Utreexo proof metrics..."));
     lblBridgeSummary_->setWordWrap(true);
     lblBridgeSummary_->setStyleSheet(
         "QLabel { background: #232930; color: #cdd6e0; border: 1px solid #353c46; "
@@ -5161,52 +5724,52 @@ void MainWindow::setupUI() {
 
     lblBridgeStatus_ = new QLabel("--");
     lblBridgeStatus_->setStyleSheet("QLabel { font-size: 13px; font-weight: bold; }");
-    grid->addRow(new QLabel("Status:"), lblBridgeStatus_);
+    grid->addRow(new QLabel(tr("Status:")), lblBridgeStatus_);
 
     lblBridgeRequests_ = makeValueLabel();
-    grid->addRow(new QLabel("Requests:"), lblBridgeRequests_);
+    grid->addRow(new QLabel(tr("Requests:")), lblBridgeRequests_);
 
     lblBridgeQueue_ = makeValueLabel();
-    grid->addRow(new QLabel("Queue:"), lblBridgeQueue_);
+    grid->addRow(new QLabel(tr("Queue:")), lblBridgeQueue_);
 
     lblBridgeCacheHits_ = makeValueLabel();
-    grid->addRow(new QLabel("Cache Hits:"), lblBridgeCacheHits_);
+    grid->addRow(new QLabel(tr("Cache Hits:")), lblBridgeCacheHits_);
 
     lblBridgeCacheMisses_ = makeValueLabel();
-    grid->addRow(new QLabel("Cache Misses:"), lblBridgeCacheMisses_);
+    grid->addRow(new QLabel(tr("Cache Misses:")), lblBridgeCacheMisses_);
 
     lblBridgeHitRate_ = makeValueLabel();
-    grid->addRow(new QLabel("Hit Rate:"), lblBridgeHitRate_);
+    grid->addRow(new QLabel(tr("Hit Rate:")), lblBridgeHitRate_);
 
     lblBridgeBlockEntries_ = makeValueLabel();
-    grid->addRow(new QLabel("Block Cache:"), lblBridgeBlockEntries_);
+    grid->addRow(new QLabel(tr("Block Cache:")), lblBridgeBlockEntries_);
 
     lblBridgeTxEntries_ = makeValueLabel();
-    grid->addRow(new QLabel("Tx Cache:"), lblBridgeTxEntries_);
+    grid->addRow(new QLabel(tr("Tx Cache:")), lblBridgeTxEntries_);
 
     lblBridgeIndexed_ = makeValueLabel();
-    grid->addRow(new QLabel("Indexed History:"), lblBridgeIndexed_);
+    grid->addRow(new QLabel(tr("Indexed History:")), lblBridgeIndexed_);
 
     lblBridgeEvictions_ = makeValueLabel();
-    grid->addRow(new QLabel("Evictions / TTL:"), lblBridgeEvictions_);
+    grid->addRow(new QLabel(tr("Evictions / TTL:")), lblBridgeEvictions_);
 
     lblBridgeWorkers_ = makeValueLabel();
-    grid->addRow(new QLabel("Proof Workers:"), lblBridgeWorkers_);
+    grid->addRow(new QLabel(tr("Proof Workers:")), lblBridgeWorkers_);
 
     lblBridgeActiveGens_ = makeValueLabel();
-    grid->addRow(new QLabel("Active Generations:"), lblBridgeActiveGens_);
+    grid->addRow(new QLabel(tr("Active Generations:")), lblBridgeActiveGens_);
 
     lblBridgeLatency_ = makeValueLabel();
-    grid->addRow(new QLabel("Proof Latency:"), lblBridgeLatency_);
+    grid->addRow(new QLabel(tr("Proof Latency:")), lblBridgeLatency_);
 
     lblBridgeQueueWait_ = makeValueLabel();
-    grid->addRow(new QLabel("Queue Wait:"), lblBridgeQueueWait_);
+    grid->addRow(new QLabel(tr("Queue Wait:")), lblBridgeQueueWait_);
 
     lblBridgePriority_ = makeValueLabel();
-    grid->addRow(new QLabel("Priority Routing:"), lblBridgePriority_);
+    grid->addRow(new QLabel(tr("Priority Routing:")), lblBridgePriority_);
 
     lblBridgeTasks_ = makeValueLabel();
-    grid->addRow(new QLabel("Tasks:"), lblBridgeTasks_);
+    grid->addRow(new QLabel(tr("Tasks:")), lblBridgeTasks_);
 
     // Style the row labels
     for (int i = 0; i < grid->rowCount(); ++i) {
@@ -5230,13 +5793,13 @@ void MainWindow::setupUI() {
 
     // Header with refresh button
     auto *headerLayout = new QHBoxLayout;
-    auto *lblHeader = new QLabel("🌐 Connected Peers");
+    auto *lblHeader = new QLabel(tr("🌐 Connected Peers"));
     lblHeader->setStyleSheet("QLabel { font-size: 16px; font-weight: bold; }");
     headerLayout->addWidget(lblHeader);
     headerLayout->addStretch();
 
-    btnRefreshPeers_ = new QPushButton("🔄 Refresh");
-    btnRefreshPeers_->setToolTip("Refresh peer list from daemon");
+    btnRefreshPeers_ = new QPushButton(tr("🔄 Refresh"));
+    btnRefreshPeers_->setToolTip(tr("Refresh peer list from daemon"));
     connect(btnRefreshPeers_, &QPushButton::clicked, [this]() {
       rpc_->call("getpeerinfo", QJsonArray{});
       rpc_->call("getnetworkinfo", QJsonArray{});
@@ -5244,14 +5807,14 @@ void MainWindow::setupUI() {
     headerLayout->addWidget(btnRefreshPeers_);
     layout->addLayout(headerLayout);
 
-    auto *statusGroup = new QGroupBox("Network Status");
+    auto *statusGroup = new QGroupBox(tr("Network Status"));
     auto *statusGrid = new QGridLayout(statusGroup);
-    lblPeerSummary_ = new QLabel("Connections: -");
-    lblPeerReachability_ = new QLabel("Listening: -");
-    lblPeerPortMapping_ = new QLabel("Port mapping: -");
-    lblPeerRelay_ = new QLabel("Relay: -");
-    lblPeerAdvertised_ = new QLabel("Advertised: -");
-    lblPeerReachabilityAdvice_ = new QLabel("Reachability: checking");
+    lblPeerSummary_ = new QLabel(tr("Connections: -"));
+    lblPeerReachability_ = new QLabel(tr("Listening: -"));
+    lblPeerPortMapping_ = new QLabel(tr("Port mapping: -"));
+    lblPeerRelay_ = new QLabel(tr("Relay: -"));
+    lblPeerAdvertised_ = new QLabel(tr("Advertised: -"));
+    lblPeerReachabilityAdvice_ = new QLabel(tr("Reachability: checking"));
     lblPeerReachabilityAdvice_->setWordWrap(true);
     lblPeerReachabilityAdvice_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     lblPeerReachabilityAdvice_->setStyleSheet("QLabel { color: #aeb8c2; font-size: 12px; }");
@@ -5270,16 +5833,21 @@ void MainWindow::setupUI() {
     layout->addWidget(statusGroup);
 
     // Peer table
-    tblPeers_ = new QTableWidget(0, 7);
+    tblPeers_ = new QTableWidget(0, 8);
     tblPeers_->setHorizontalHeaderLabels(
-        {"ID", "Location", "Type", "Client", "Blocks Seen", "Headers Seen", "Direction"});
+        {"ID", "Location", "Type", "Client", "Blocks Adv.", "Headers Adv.", "Validated", "Direction"});
     for (int column : {4, 5}) {
       if (auto* seenHeader = tblPeers_->horizontalHeaderItem(column)) {
-        seenHeader->setToolTip(
+        seenHeader->setToolTip(tr(
             "Observed through this local node's P2P connection.\n"
             "This is not the remote node's active validated tip.\n"
-            "Validation requires that node's authenticated blockchain RPC.");
+            "Validation requires that node's authenticated blockchain RPC."));
       }
+    }
+    if (auto* validatedHeader = tblPeers_->horizontalHeaderItem(6)) {
+      validatedHeader->setToolTip(tr(
+          "Validated chain height self-reported by the peer (extended ping).\n"
+          "Shows — for peers on older builds that do not report it."));
     }
     tblPeers_->horizontalHeader()->setStretchLastSection(true);
     tblPeers_->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -5289,25 +5857,25 @@ void MainWindow::setupUI() {
 
     // Action buttons
     auto *btnLayout = new QHBoxLayout;
-    btnDisconnectPeer_ = new QPushButton("❌ Disconnect");
-    btnDisconnectPeer_->setToolTip("Disconnect from selected peer");
+    btnDisconnectPeer_ = new QPushButton(tr("❌ Disconnect"));
+    btnDisconnectPeer_->setToolTip(tr("Disconnect from selected peer"));
     connect(btnDisconnectPeer_, &QPushButton::clicked, this, &MainWindow::onDisconnectPeer);
     btnLayout->addWidget(btnDisconnectPeer_);
 
-    btnBanPeer_ = new QPushButton("🚫 Ban");
-    btnBanPeer_->setToolTip("Ban selected peer (blocks reconnection)");
+    btnBanPeer_ = new QPushButton(tr("🚫 Ban"));
+    btnBanPeer_->setToolTip(tr("Ban selected peer (blocks reconnection)"));
     btnBanPeer_->setStyleSheet(chromeButtonStyle());
     connect(btnBanPeer_, &QPushButton::clicked, this, &MainWindow::onBanPeer);
     btnLayout->addWidget(btnBanPeer_);
 
-    btnReconnectAllPeers_ = new QPushButton("🔄 Reconnect All");
-    btnReconnectAllPeers_->setToolTip("Disconnect and reconnect all peers (refreshes peer heights)");
+    btnReconnectAllPeers_ = new QPushButton(tr("🔄 Reconnect All"));
+    btnReconnectAllPeers_->setToolTip(tr("Disconnect and reconnect all peers (refreshes peer heights)"));
     btnReconnectAllPeers_->setStyleSheet(chromeButtonStyle());
     connect(btnReconnectAllPeers_, &QPushButton::clicked, this, &MainWindow::onReconnectAllPeers);
     btnLayout->addWidget(btnReconnectAllPeers_);
 
-    btnCopyNetworkDiagnostics_ = new QPushButton("📋 Copy Diagnostics");
-    btnCopyNetworkDiagnostics_->setToolTip("Copy P2P status, port mapping, advertised addresses, and peers");
+    btnCopyNetworkDiagnostics_ = new QPushButton(tr("📋 Copy Diagnostics"));
+    btnCopyNetworkDiagnostics_->setToolTip(tr("Copy P2P status, port mapping, advertised addresses, and peers"));
     btnCopyNetworkDiagnostics_->setStyleSheet(chromeButtonStyle());
     connect(btnCopyNetworkDiagnostics_, &QPushButton::clicked, this, &MainWindow::onCopyNetworkDiagnostics);
     btnLayout->addWidget(btnCopyNetworkDiagnostics_);
@@ -5326,37 +5894,39 @@ void MainWindow::setupUI() {
 
     // Header with stats
     auto *headerLayout = new QHBoxLayout;
-    auto *lblHeader = new QLabel("📋 Block Template");
+    auto *lblHeader = new QLabel(tr("📋 Block Template"));
     lblHeader->setStyleSheet("QLabel { font-size: 16px; font-weight: bold; }");
     headerLayout->addWidget(lblHeader);
     headerLayout->addStretch();
 
-    btnRefreshTemplate_ = new QPushButton("🔄 Refresh");
-    btnRefreshTemplate_->setToolTip("Fetch latest block template from daemon");
+    btnRefreshTemplate_ = new QPushButton(tr("🔄 Refresh"));
+    btnRefreshTemplate_->setToolTip(tr("Fetch latest block template from daemon"));
     connect(btnRefreshTemplate_, &QPushButton::clicked, this, &MainWindow::onRefreshTemplate);
     headerLayout->addWidget(btnRefreshTemplate_);
     layout->addLayout(headerLayout);
 
     // Template stats
-    auto *statsGroup = new QGroupBox("Template Stats");
+    auto *statsGroup = new QGroupBox(tr("Template Stats"));
     auto *statsLayout = new QGridLayout(statsGroup);
 
-    statsLayout->addWidget(new QLabel("Height:"), 0, 0);
+    statsLayout->addWidget(new QLabel(tr("Height:")), 0, 0);
     lblTemplateHeight_ = new QLabel("-");
     lblTemplateHeight_->setStyleSheet("QLabel { font-weight: bold; }");
     statsLayout->addWidget(lblTemplateHeight_, 0, 1);
 
-    statsLayout->addWidget(new QLabel("Transactions:"), 0, 2);
+    statsLayout->addWidget(new QLabel(tr("Transactions:")), 0, 2);
     lblTemplateTxCount_ = new QLabel("-");
     lblTemplateTxCount_->setStyleSheet("QLabel { font-weight: bold; }");
     statsLayout->addWidget(lblTemplateTxCount_, 0, 3);
 
-    statsLayout->addWidget(new QLabel("Total Fees:"), 1, 0);
+    statsLayout->addWidget(new QLabel(tr("Total Fees:")), 1, 0);
     lblTemplateFees_ = new QLabel("-");
     lblTemplateFees_->setStyleSheet("QLabel { font-weight: bold; color: #d6dde6; }");
     statsLayout->addWidget(lblTemplateFees_, 1, 1);
 
-    statsLayout->addWidget(new QLabel("Difficulty:"), 1, 2);
+    auto *lblTemplateTargetBits = new QLabel(tr("Target bits:"));
+    lblTemplateTargetBits->setToolTip(tr("Compact proof-of-work target (nBits)."));
+    statsLayout->addWidget(lblTemplateTargetBits, 1, 2);
     lblTemplateDifficulty_ = new QLabel("-");
     lblTemplateDifficulty_->setStyleSheet("QLabel { font-weight: bold; }");
     statsLayout->addWidget(lblTemplateDifficulty_, 1, 3);
@@ -5366,12 +5936,12 @@ void MainWindow::setupUI() {
     layout->addWidget(statsGroup);
 
     // Template JSON display
-    auto *jsonGroup = new QGroupBox("Raw Template (JSON)");
+    auto *jsonGroup = new QGroupBox(tr("Raw Template (JSON)"));
     auto *jsonLayout = new QVBoxLayout(jsonGroup);
     txtBlockTemplate_ = new QTextEdit;
     txtBlockTemplate_->setReadOnly(true);
     txtBlockTemplate_->setFont(QFont("Courier", 10));
-    txtBlockTemplate_->setPlaceholderText("Click 'Refresh' to fetch block template...");
+    txtBlockTemplate_->setPlaceholderText(tr("Click 'Refresh' to fetch block template..."));
     jsonLayout->addWidget(txtBlockTemplate_);
     layout->addWidget(jsonGroup);
 
@@ -5384,6 +5954,54 @@ void MainWindow::setupUI() {
     auto *settings = new QWidget;
     auto *layout = new QVBoxLayout(settings);
     layout->setSpacing(12);
+
+    auto *languageGroup = new QGroupBox(tr("Language"));
+    auto *languageLayout = new QVBoxLayout(languageGroup);
+    auto *languageForm = new QFormLayout;
+    auto *languageCombo = new QComboBox;
+    languageCombo->setIconSize(QSize(24, 18));
+    for (const auto &language : dinero::qt::i18n::AvailableLanguages()) {
+      languageCombo->addItem(QIcon(language.flagIconPath), language.nativeName,
+                             language.code);
+    }
+    const int storedLanguage =
+        languageCombo->findData(dinero::qt::i18n::CurrentLanguageCode());
+    if (storedLanguage >= 0) languageCombo->setCurrentIndex(storedLanguage);
+    languageForm->addRow(new QLabel(tr("Interface language:")), languageCombo);
+    languageLayout->addLayout(languageForm);
+
+    auto *languageNote = new QLabel(
+        tr("Untranslated text stays in English. Amounts always use a dot decimal separator, in every language."));
+    languageNote->setWordWrap(true);
+    languageLayout->addWidget(languageNote);
+    auto *languageRestartHint = new QLabel;
+    languageRestartHint->setWordWrap(true);
+    languageRestartHint->hide();
+    languageLayout->addWidget(languageRestartHint);
+    auto *languageRestartButton = new QPushButton(tr("Restart Dinero Now"));
+    languageRestartButton->hide();
+    languageLayout->addWidget(languageRestartButton);
+    connect(languageCombo, &QComboBox::currentIndexChanged, this,
+            [languageCombo, languageRestartHint, languageRestartButton](int index) {
+      if (index < 0) return;
+      dinero::qt::i18n::SetLanguageCode(languageCombo->itemData(index).toString());
+      languageRestartHint->setText(tr("Language saved. Restart Dinero to apply it."));
+      languageRestartHint->show();
+      languageRestartButton->show();
+    });
+    connect(languageRestartButton, &QPushButton::clicked, this, [this]() {
+      QMessageBox confirm(this);
+      confirm.setIcon(QMessageBox::Question);
+      confirm.setWindowTitle(tr("Restart Dinero"));
+      confirm.setText(tr("Restart Dinero now to apply the new language?"));
+      confirm.setInformativeText(tr("The wallet and its built-in node shut down cleanly and start again. Any sync or mining in progress pauses until Dinero is back up."));
+      QPushButton *restart = confirm.addButton(tr("Restart Now"), QMessageBox::AcceptRole);
+      confirm.addButton(tr("Later"), QMessageBox::RejectRole);
+      confirm.setDefaultButton(restart);
+      confirm.exec();
+      if (confirm.clickedButton() == restart) dinero::qt::apprestart::RequestRestart();
+    });
+    layout->addWidget(languageGroup);
 
     auto actualDataDir = [this]() {
       QString dataDir = rpc_ ? rpc_->datadir() : QString();
@@ -5437,7 +6055,9 @@ void MainWindow::setupUI() {
         QDir::NoDotAndDotDot | QDir::AllEntries | QDir::Hidden | QDir::System);
       for (const QFileInfo& entry : entries) {
         const QString dst = QDir(dstPath).filePath(entry.fileName());
-        if (entry.isDir()) {
+        if (entry.isSymbolicLink()) {
+          errors << QString("Wallet backup source contains a symlink: %1").arg(entry.absoluteFilePath());
+        } else if (entry.isDir()) {
           copied += self(self, entry.absoluteFilePath(), dst, errors);
         } else if (copyFileIntoBackup(entry.absoluteFilePath(), dst, errors)) {
           ++copied;
@@ -5448,14 +6068,14 @@ void MainWindow::setupUI() {
 
     // Header
     auto *headerLayout = new QHBoxLayout;
-    auto *lblHeader = new QLabel("⚙️ Settings & Backup");
+    auto *lblHeader = new QLabel(tr("⚙️ Settings & Backup"));
     lblHeader->setStyleSheet("QLabel { font-size: 16px; font-weight: bold; }");
     headerLayout->addWidget(lblHeader);
     headerLayout->addStretch();
     layout->addLayout(headerLayout);
 
     // Node runtime section
-    auto *runtimeGroup = new QGroupBox("📁 Node Runtime");
+    auto *runtimeGroup = new QGroupBox(tr("📁 Node Runtime"));
     auto *runtimeLayout = new QGridLayout(runtimeGroup);
     runtimeLayout->setColumnStretch(1, 1);
     runtimeLayout->setHorizontalSpacing(10);
@@ -5480,49 +6100,49 @@ void MainWindow::setupUI() {
       ? QStringLiteral("Bundled dinerod (inside app)")
       : savedDaemonPath;
 
-    btnStartDaemon_ = new QPushButton("Start Daemon");
+    btnStartDaemon_ = new QPushButton(tr("Start Daemon"));
     btnStartDaemon_->setStyleSheet(chromeButtonStyle());
     btnStartDaemon_->setFixedWidth(136);
-    btnStartDaemon_->setToolTip("Start local dinerod daemon");
+    btnStartDaemon_->setToolTip(tr("Start local dinerod daemon"));
     connect(btnStartDaemon_, &QPushButton::clicked, this, &MainWindow::onStartDaemon);
 
-    btnStopDaemon_ = new QPushButton("Stop Daemon");
+    btnStopDaemon_ = new QPushButton(tr("Stop Daemon"));
     btnStopDaemon_->setStyleSheet(chromeButtonStyle());
     btnStopDaemon_->setFixedWidth(136);
-    btnStopDaemon_->setToolTip("Stop local dinerod daemon");
+    btnStopDaemon_->setToolTip(tr("Stop local dinerod daemon"));
     btnStopDaemon_->setVisible(false);
     connect(btnStopDaemon_, &QPushButton::clicked, this, &MainWindow::onStopDaemon);
 
     edtDaemonPath_ = new QLineEdit(settings);
-    edtDaemonPath_->setPlaceholderText("dinerod path (optional)...");
+    edtDaemonPath_->setPlaceholderText(tr("dinerod path (optional)..."));
     edtDaemonPath_->setStyleSheet(
       "QLineEdit { background: #1f2328; color: #d7dde5; border: 1px solid #353b44; "
       "border-radius: 8px; padding: 0 10px; font-size: 12px; }");
-    edtDaemonPath_->setToolTip("Custom path to dinerod binary (optional)");
+    edtDaemonPath_->setToolTip(tr("Custom path to dinerod binary (optional)"));
     edtDaemonPath_->setVisible(false);
 
-    btnBrowseDaemon_ = new QPushButton("Browse Daemon…");
+    btnBrowseDaemon_ = new QPushButton(tr("Browse Daemon…"));
     btnBrowseDaemon_->setStyleSheet(chromeButtonStyle());
     btnBrowseDaemon_->setFixedWidth(148);
-    btnBrowseDaemon_->setToolTip("Select a custom dinerod binary");
+    btnBrowseDaemon_->setToolTip(tr("Select a custom dinerod binary"));
     connect(btnBrowseDaemon_, &QPushButton::clicked, this, &MainWindow::onBrowseDaemonBinary);
 
-    lblConnectionStatus_ = new QLabel("Disconnected");
+    lblConnectionStatus_ = new QLabel(tr("Disconnected"));
     lblConnectionStatus_->setStyleSheet(headerPillStyle());
     lblConnectionStatus_->setMinimumWidth(120);
     lblConnectionStatus_->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
 
-    lblNetworkInfo_ = new QLabel("Network: -");
+    lblNetworkInfo_ = new QLabel(tr("Network: -"));
     lblNetworkInfo_->setStyleSheet(headerPillStyle());
     lblNetworkInfo_->setMinimumWidth(210);
     lblNetworkInfo_->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
 
-    lblDaemonVersion_ = new QLabel("Core: -");
+    lblDaemonVersion_ = new QLabel(tr("Core: -"));
     lblDaemonVersion_->setStyleSheet(headerPillStyle());
     lblDaemonVersion_->setMinimumWidth(110);
     lblDaemonVersion_->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
 
-    lblDbHealth_ = new QLabel("DB: -");
+    lblDbHealth_ = new QLabel(tr("DB: -"));
     lblDbHealth_->setStyleSheet(headerPillStyle());
     lblDbHealth_->setMinimumWidth(150);
     lblDbHealth_->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
@@ -5555,14 +6175,14 @@ void MainWindow::setupUI() {
     addRuntimeRow(2, "Daemon binary", daemonText);
 
     auto *runtimeButtons = new QHBoxLayout;
-    auto *btnOpenDataDir = new QPushButton("📂 Open Data Directory");
+    auto *btnOpenDataDir = new QPushButton(tr("📂 Open Data Directory"));
     btnOpenDataDir->setStyleSheet(chromeButtonStyle());
     connect(btnOpenDataDir, &QPushButton::clicked, [actualDataDir]() {
       QDesktopServices::openUrl(QUrl::fromLocalFile(actualDataDir()));
     });
     runtimeButtons->addWidget(btnOpenDataDir);
 
-    auto *btnOpenChainDir = new QPushButton("⛓️ Open Chain Database");
+    auto *btnOpenChainDir = new QPushButton(tr("⛓️ Open Chain Database"));
     btnOpenChainDir->setStyleSheet(chromeButtonStyle());
     connect(btnOpenChainDir, &QPushButton::clicked, [actualDataDir]() {
       QDesktopServices::openUrl(QUrl::fromLocalFile(QDir(actualDataDir()).filePath("blockchain/chaindb")));
@@ -5570,13 +6190,13 @@ void MainWindow::setupUI() {
     runtimeButtons->addWidget(btnOpenChainDir);
 
     if (!savedDaemonPath.isEmpty() && !savedDaemonIsBundled) {
-      auto *btnClearDaemonPath = new QPushButton("Reset Daemon Path");
+      auto *btnClearDaemonPath = new QPushButton(tr("Reset Daemon Path"));
       btnClearDaemonPath->setStyleSheet(chromeButtonStyle());
-      btnClearDaemonPath->setToolTip("Return to the bundled or system dinerod on the next daemon start.");
+      btnClearDaemonPath->setToolTip(tr("Return to the bundled or system dinerod on the next daemon start."));
       connect(btnClearDaemonPath, &QPushButton::clicked, [this]() {
         QSettings().remove("daemon/custom_path");
-        QMessageBox::information(this, "Daemon Path Reset",
-          "Dinero-Qt will use the bundled or system dinerod the next time the daemon is started.");
+        QMessageBox::information(this, tr("Daemon Path Reset"),
+          tr("Dinero-Qt will use the bundled or system dinerod the next time the daemon is started."));
       });
       runtimeButtons->addWidget(btnClearDaemonPath);
     }
@@ -5585,7 +6205,7 @@ void MainWindow::setupUI() {
     runtimeLayout->addLayout(runtimeButtons, 3, 0, 1, 2);
     layout->addWidget(runtimeGroup);
 
-    auto* networkPrivacyGroup = new QGroupBox("Network & Privacy");
+    auto* networkPrivacyGroup = new QGroupBox(tr("Network & Privacy"));
     auto* networkPrivacyLayout = new QVBoxLayout(networkPrivacyGroup);
     networkPrivacyLayout->setSpacing(8);
     auto* networkPrivacySummary = new QLabel(
@@ -5606,14 +6226,14 @@ void MainWindow::setupUI() {
     });
     layout->addWidget(networkPrivacyGroup);
 
-    auto *developerGroup = new QGroupBox("🧪 Developer Menu");
+    auto *developerGroup = new QGroupBox(tr("🧪 Developer Menu"));
     auto *developerLayout = new QVBoxLayout(developerGroup);
     developerLayout->setSpacing(10);
 
-    auto *developerSummary = new QLabel(
+    auto *developerSummary = new QLabel(tr(
       "Advanced local daemon controls, reconnect tools, and runtime diagnostics. "
       "Hidden by default so the main wallet stays calm."
-    );
+    ));
     developerSummary->setWordWrap(true);
     developerSummary->setStyleSheet(backupPanelStyle());
     developerLayout->addWidget(developerSummary);
@@ -5638,12 +6258,12 @@ void MainWindow::setupUI() {
     developerActions->addWidget(btnStopDaemon_);
     developerActions->addWidget(btnBrowseDaemon_);
 
-    auto *btnReconnect = new QPushButton("Reconnect");
-    btnReconnect->setToolTip("Force reconnection (reload cookie & retry)");
+    auto *btnReconnect = new QPushButton(tr("Reconnect"));
+    btnReconnect->setToolTip(tr("Force reconnection (reload cookie & retry)"));
     btnReconnect->setFixedWidth(108);
     btnReconnect->setStyleSheet(chromeButtonStyle());
     connect(btnReconnect, &QPushButton::clicked, this, [this]() {
-      lblConnectionStatus_->setText("Reconnecting...");
+      lblConnectionStatus_->setText(tr("Reconnecting..."));
       lblConnectionStatus_->setStyleSheet(headerPillStyle());
       rpc_->reconnect();
       QTimer::singleShot(2000, this, &MainWindow::refresh);
@@ -5674,9 +6294,9 @@ void MainWindow::setupUI() {
       });
     }
 
-    auto *developerNote = new QLabel(
+    auto *developerNote = new QLabel(tr(
       "Use these controls when testing daemon startup, connection recovery, or local runtime health."
-    );
+    ));
     developerNote->setWordWrap(true);
     developerNote->setStyleSheet(mutedLabelStyle());
     developerPanelLayout->addWidget(developerNote);
@@ -5699,15 +6319,75 @@ void MainWindow::setupUI() {
     developerLayout->addWidget(developerPanel);
     layout->addWidget(developerGroup);
 
+    // An old-snapshot user can return to the preserved wallet files without
+    // finding hidden folders or editing the app's settings database. Switching
+    // takes effect only after the current daemon has stopped with the app.
+    const QString newProfile = QSettings()
+        .value("data/active_dir_after_legacy_snapshot_v1").toString();
+    const QString preservedProfile = QDir::cleanPath(defaultDineroDataDir());
+    const QString currentProfile = actualDataDir();
+    if (!newProfile.isEmpty() &&
+        (currentProfile == preservedProfile || currentProfile == QDir::cleanPath(newProfile))) {
+      auto* profileGroup = new QGroupBox("Wallet data folders");
+      auto* profileLayout = new QVBoxLayout(profileGroup);
+      const bool usingPreserved = currentProfile == preservedProfile;
+      auto* profileNote = new QLabel(usingPreserved
+          ? QStringLiteral("This app is using your preserved older wallet data. "
+                           "A separate new wallet is available in another folder.")
+          : QStringLiteral("This app is using a separate new wallet. "
+                           "Your older wallet files remain in their original folder; "
+                           "their coins were not transferred."));
+      profileNote->setWordWrap(true);
+      profileNote->setStyleSheet(backupPanelStyle());
+      profileLayout->addWidget(profileNote);
+      auto* switchProfile = new QPushButton(usingPreserved
+          ? QStringLiteral("Use separate new wallet after restart")
+          : QStringLiteral("Open preserved older wallet after restart"));
+      switchProfile->setStyleSheet(chromeButtonStyle());
+      profileLayout->addWidget(switchProfile);
+      connect(switchProfile, &QPushButton::clicked, this,
+              [this, usingPreserved, newProfile, preservedProfile]() {
+        const QString destination = usingPreserved ? newProfile : preservedProfile;
+        if (!QFileInfo(destination).isDir()) {
+          QMessageBox::warning(this, "Wallet data folder missing",
+              QString("The wallet data folder is missing:\n%1\n\nNo change was made.")
+                  .arg(QDir::toNativeSeparators(destination)));
+          return;
+        }
+        const QString destinationName = usingPreserved
+            ? QStringLiteral("the separate new wallet")
+            : QStringLiteral("the preserved older wallet");
+        if (QMessageBox::question(this, "Switch wallet data after restart",
+                QString("After you quit and reopen Dinero, it will use %1. "
+                        "The current wallet stays open until you quit. "
+                        "Wallet files and coins are not moved between folders.\n\nContinue?")
+                    .arg(destinationName),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+          return;
+        QSettings settings;
+        settings.setValue("data/use_preserved_legacy_dir_v1", !usingPreserved);
+        settings.sync();
+        if (settings.status() != QSettings::NoError) {
+          QMessageBox::warning(this, "Could not save wallet selection",
+              "Dinero could not save the folder selection. No wallet files were moved.");
+          return;
+        }
+        QMessageBox::information(this, "Wallet data selection saved",
+            QString("Quit and reopen Dinero to use %1.").arg(destinationName));
+      });
+      layout->addWidget(profileGroup);
+    }
+
     // Backup section
-    auto *backupGroup = new QGroupBox("💾 Backup");
+    auto *backupGroup = new QGroupBox(tr("💾 Backup"));
     auto *backupLayout = new QVBoxLayout(backupGroup);
     backupLayout->setSpacing(10);
 
-    auto *backupInfoLabel = new QLabel(
-      "<b>Wallet backup:</b> copies wallet databases, HD wallet state, and wallet registry from the live daemon data directory. "
+    auto *backupInfoLabel = new QLabel(tr(
+      "<b>Wallet backup:</b> stop the daemon first, then copy wallet databases, HD wallet state, and wallet registry. "
+      "A seed phrase alone does not restore P2MR keys. "
       "<b>Chain backup:</b> optional; it can be large and can always be rebuilt by syncing again."
-    );
+    ));
     backupInfoLabel->setWordWrap(true);
     backupInfoLabel->setStyleSheet(backupPanelStyle());
     backupLayout->addWidget(backupInfoLabel);
@@ -5717,19 +6397,62 @@ void MainWindow::setupUI() {
     backupGrid->setHorizontalSpacing(12);
     backupGrid->setVerticalSpacing(10);
 
-    auto *btnBackupWallet = new QPushButton("💼 Backup Wallet Data");
+    auto *btnBackupWallet = new QPushButton(tr("💼 Backup Wallet Data"));
     btnBackupWallet->setStyleSheet(chromeButtonStyle());
-    btnBackupWallet->setToolTip("Backup wallets/, hd_wallet/, and wallet_registry.db files from the daemon data directory.");
+    btnBackupWallet->setToolTip(tr("Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory."));
     connect(btnBackupWallet, &QPushButton::clicked,
             [this, actualDataDir, copyFileIntoBackup, copyDirectoryIntoBackup]() {
+      if ((daemonProcess_ && daemonProcess_->state() != QProcess::NotRunning) ||
+          (connectionMgr_ && connectionMgr_->isConnected())) {
+        QMessageBox::warning(this, tr("Stop Daemon Before Backup"),
+          tr("Wallet databases can change while the daemon is running. Use Stop Daemon, "
+          "wait for it to finish, then run Backup Wallet Data again."));
+        return;
+      }
       const QString backupDir = QFileDialog::getExistingDirectory(this, "Select Wallet Backup Location");
       if (backupDir.isEmpty()) return;
 
       const QString dataDir = actualDataDir();
+      const QString sourceRoot = QFileInfo(dataDir).canonicalFilePath();
+      const QString destinationRoot = QFileInfo(backupDir).canonicalFilePath();
+      if (sourceRoot.isEmpty() || destinationRoot.isEmpty()) {
+        QMessageBox::warning(this, tr("Backup Failed"), tr("Could not resolve the wallet or backup directory."));
+        return;
+      }
+#ifdef Q_OS_WIN
+      const auto pathComparison = Qt::CaseInsensitive;
+#else
+      const auto pathComparison = Qt::CaseSensitive;
+#endif
+      if (destinationRoot.compare(sourceRoot, pathComparison) == 0 ||
+          destinationRoot.startsWith(sourceRoot + QLatin1Char('/'), pathComparison)) {
+        QMessageBox::warning(this, tr("Choose Another Backup Location"),
+          tr("Save the backup outside the daemon's data directory."));
+        return;
+      }
+      const QDir walletsDir(QDir(dataDir).filePath("wallets"));
+      if (walletsDir.entryList(QStringList{QStringLiteral("wallet_*.db")}, QDir::Files).isEmpty()) {
+        QMessageBox::warning(this, tr("Backup Failed"),
+          QString("No wallet database was found in %1. Nothing was backed up.")
+            .arg(walletsDir.path()));
+        return;
+      }
+      if (!QFile::exists(QDir(dataDir).filePath("wallet_registry.db"))) {
+        QMessageBox::warning(this, tr("Backup Failed"),
+          tr("The wallet registry is missing. No complete wallet backup can be made."));
+        return;
+      }
+      WalletBackupDatadirLock datadirLock(dataDir);
+      if (!datadirLock.held()) {
+        QMessageBox::warning(this, tr("Stop Daemon Before Backup"),
+          tr("The selected data directory is in use or cannot be locked. "
+          "Stop every daemon using it, then retry the backup."));
+        return;
+      }
       const QString timestamp = QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss");
       const QString backupPath = QDir(backupDir).filePath("dinero_wallet_backup_" + timestamp);
       if (!QDir().mkpath(backupPath)) {
-        QMessageBox::warning(this, "Backup Failed", QString("Could not create:\n%1").arg(backupPath));
+        QMessageBox::warning(this, tr("Backup Failed"), QString("Could not create:\n%1").arg(backupPath));
         return;
       }
 
@@ -5754,35 +6477,36 @@ void MainWindow::setupUI() {
         }
       }
 
-      if (copiedCount > 0) {
+      if (copiedCount > 0 && errors.isEmpty()) {
         QString message = QString("Wallet backup complete.\n\nItems copied: %1\nLocation: %2")
           .arg(copiedCount)
           .arg(backupPath);
-        if (!errors.isEmpty()) {
-          message += QString("\n\nSkipped: %1 item(s)").arg(errors.size());
-        }
-        QMessageBox::information(this, "Backup Complete", message);
+        QMessageBox::information(this, tr("Backup Complete"), message);
+      } else if (!errors.isEmpty()) {
+        QMessageBox::warning(this, tr("Backup Incomplete"),
+          QString("Some wallet files could not be copied to %1. Do not rely on this backup.\n\n%2")
+            .arg(backupPath, errors.join("\n")));
       } else {
-        QMessageBox::warning(this, "Backup Failed",
+        QMessageBox::warning(this, tr("Backup Failed"),
           QString("No wallet data was found in:\n%1").arg(dataDir));
       }
     });
     backupGrid->addWidget(btnBackupWallet, 0, 0);
 
-    auto *lblWalletBackup = new QLabel("Copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.");
+    auto *lblWalletBackup = new QLabel(tr("After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key."));
     lblWalletBackup->setWordWrap(true);
     lblWalletBackup->setStyleSheet(mutedLabelStyle());
     backupGrid->addWidget(lblWalletBackup, 0, 1);
 
-    auto *btnBackupChain = new QPushButton("⛓️ Backup Chain Data");
+    auto *btnBackupChain = new QPushButton(tr("⛓️ Backup Chain Data"));
     btnBackupChain->setStyleSheet(chromeButtonStyle());
-    btnBackupChain->setToolTip("Backup blockchain/, blocks/, and headers/ from the daemon data directory.");
+    btnBackupChain->setToolTip(tr("Backup blockchain/, blocks/, and headers/ from the daemon data directory."));
     connect(btnBackupChain, &QPushButton::clicked,
             [this, actualDataDir, copyDirectoryIntoBackup]() {
-      const auto reply = QMessageBox::question(this, "Backup Chain Data",
-        "Chain data can be large and may take several minutes to copy.\n\n"
+      const auto reply = QMessageBox::question(this, tr("Backup Chain Data"),
+        tr("Chain data can be large and may take several minutes to copy.\n\n"
         "This is optional because the node can resync from the network.\n\n"
-        "Continue?",
+        "Continue?"),
         QMessageBox::Yes | QMessageBox::No);
       if (reply != QMessageBox::Yes) return;
 
@@ -5793,7 +6517,7 @@ void MainWindow::setupUI() {
       const QString timestamp = QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss");
       const QString backupPath = QDir(backupDir).filePath("dinero_chain_backup_" + timestamp);
       if (!QDir().mkpath(backupPath)) {
-        QMessageBox::warning(this, "Backup Failed", QString("Could not create:\n%1").arg(backupPath));
+        QMessageBox::warning(this, tr("Backup Failed"), QString("Could not create:\n%1").arg(backupPath));
         return;
       }
 
@@ -5814,15 +6538,15 @@ void MainWindow::setupUI() {
         if (!errors.isEmpty()) {
           message += QString("\n\nSkipped: %1 item(s)").arg(errors.size());
         }
-        QMessageBox::information(this, "Backup Complete", message);
+        QMessageBox::information(this, tr("Backup Complete"), message);
       } else {
-        QMessageBox::warning(this, "Backup Failed",
+        QMessageBox::warning(this, tr("Backup Failed"),
           QString("No chain data was found in:\n%1").arg(dataDir));
       }
     });
     backupGrid->addWidget(btnBackupChain, 1, 0);
 
-    auto *lblChainBackup = new QLabel("Copies blockchain/, blocks/, and headers/. Wallet backup is the critical one.");
+    auto *lblChainBackup = new QLabel(tr("Copies blockchain/, blocks/, and headers/. Wallet backup is the critical one."));
     lblChainBackup->setWordWrap(true);
     lblChainBackup->setStyleSheet(mutedLabelStyle());
     backupGrid->addWidget(lblChainBackup, 1, 1);
@@ -5830,34 +6554,35 @@ void MainWindow::setupUI() {
     backupLayout->addLayout(backupGrid);
     layout->addWidget(backupGroup);
 
-    auto *note = new QLabel(
+    auto *note = new QLabel(tr(
       "Backups are created as timestamped folders. For the cleanest filesystem snapshot, stop mining first and avoid closing the app during the copy."
-    );
+    ));
     note->setWordWrap(true);
     note->setStyleSheet(backupPanelStyle());
     layout->addWidget(note);
 
-    auto *updatesGroup = new QGroupBox("Updates");
+    auto *updatesGroup = new QGroupBox(tr("Updates"));
     auto *updatesLayout = new QVBoxLayout(updatesGroup);
-    auto *chkCheckUpdates = new QCheckBox("Check for updates and network upgrades");
+    auto *chkCheckUpdates = new QCheckBox(tr("Check for updates and network upgrades"));
     chkCheckUpdates->setChecked(QSettings().value("updates/check_enabled", true).toBool());
     connect(chkCheckUpdates, &QCheckBox::toggled, this, [this](bool on) {
       QSettings().setValue("updates/check_enabled", on);
       if (on && updateChecker_) updateChecker_->checkNow();
     });
     updatesLayout->addWidget(chkCheckUpdates);
-    auto *lblUpdatesNote = new QLabel("Asks GitHub for the latest Dinero release and any scheduled network upgrade. Nothing about you or your wallet is sent.");
+    auto *lblUpdatesNote = new QLabel(tr("Asks GitHub for the latest Dinero release and any scheduled network upgrade. Nothing about you or your wallet is sent."));
     lblUpdatesNote->setWordWrap(true);
     lblUpdatesNote->setStyleSheet(mutedLabelStyle());
     updatesLayout->addWidget(lblUpdatesNote);
     layout->addWidget(updatesGroup);
 
     layout->addStretch();
-    tabs->addTab(makeScrollableTab(settings), navigationIcon(NavigationGlyph::Settings), "Settings");
+    addNamedMainTab(tabs, makeScrollableTab(settings), navigationIcon(NavigationGlyph::Settings), tr("Settings"), "Settings");
   }
 
   // === Error Message Bar (at very bottom) ===
   lblErrorMessage_ = new QLabel("");
+  lblErrorMessage_->setObjectName("walletGlobalError");
   lblErrorMessage_->setVisible(false);  // Hidden by default, shown when error occurs
   lblErrorMessage_->setStyleSheet(
     "QLabel { "
@@ -5868,7 +6593,17 @@ void MainWindow::setupUI() {
     "  border-top: 1px solid #3d434d; "
     "}"
   );
-  lblErrorMessage_->setWordWrap(true);
+  // One fixed line whose space is kept while hidden: messages coming and
+  // going must never resize (and so jump) the page above. Long messages are
+  // elided by the label's width; the full text stays in the tooltip.
+  lblErrorMessage_->setWordWrap(false);
+  lblErrorMessage_->setFixedHeight(lblErrorMessage_->sizeHint().height() + 4);
+  {
+    QSizePolicy keep = lblErrorMessage_->sizePolicy();
+    keep.setHorizontalPolicy(QSizePolicy::Ignored);
+    keep.setRetainSizeWhenHidden(true);
+    lblErrorMessage_->setSizePolicy(keep);
+  }
   mainLayout->addWidget(lblErrorMessage_);
 }
 
@@ -5934,8 +6669,15 @@ void MainWindow::refresh() {
   refreshShieldedBalanceSummary();
   rpc_->call("wallet.listwallets", QJsonArray());
 
-  // ✅ Load all addresses to populate Receive tab (regardless of balance)
-  rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
+  // History and address reads can briefly refuse while a newly mined block
+  // is delivered. Retry while their panel is visible, without polling hidden
+  // tables or surfacing a global error on every block.
+  const QString selectedTab = mainTabs_
+      ? mainTabName(mainTabs_, mainTabs_->currentIndex()) : QString();
+  if (selectedTab == QStringLiteral("Receive"))
+    rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
+  else if (selectedTab == QStringLiteral("Transactions"))
+    loadTransactionHistory();
   // Large mining wallets may contain thousands of UTXOs. Fetch them only
   // while their panel is visible instead of rebuilding a hidden table every
   // five seconds on Qt's UI thread.
@@ -5943,12 +6685,13 @@ void MainWindow::refresh() {
   rpc_->getBestBlockHash();  // Load explorer data
 
   // Auto-refresh block template when mining is active
-  if (isMining_ && edtMiningAddress_ && !edtMiningAddress_->text().trimmed().isEmpty()) {
+  if (isMining_ && txtBlockTemplate_ && txtBlockTemplate_->isVisible() &&
+      edtMiningAddress_ && !edtMiningAddress_->text().trimmed().isEmpty()) {
     QJsonArray tplParams;
     QJsonObject tplReq;
     tplReq["address"] = edtMiningAddress_->text().trimmed();
     tplParams.append(tplReq);
-    rpc_->call("mining.getblocktemplate", tplParams);
+    rpc_->call("mining.getjob", tplParams);
   }
 }
 
@@ -6004,15 +6747,15 @@ void MainWindow::updateWalletAddressModeUi() {
   }
   if (lblReceivePathHint_) {
     if (p2mrMode) {
-      lblReceivePathHint_->setText("Path: m/88'/1448'/0'/0/i | din1r");
-      lblReceivePathHint_->setToolTip(
+      lblReceivePathHint_->setText(tr("Path: m/88'/1448'/0'/0/i | din1r"));
+      lblReceivePathHint_->setToolTip(tr(
           "Purpose 88 P2MR lane.\n"
-          "Quantum-safe ML-DSA-65 receive addresses derive from the same BIP39 seed.");
+          "Quantum-safe ML-DSA-65 receive addresses derive from the same BIP39 seed."));
     } else {
-      lblReceivePathHint_->setText("Path: m/86'/1448'/0'/0/i | din1p");
-      lblReceivePathHint_->setToolTip(
+      lblReceivePathHint_->setText(tr("Path: m/86'/1448'/0'/0/i | din1p"));
+      lblReceivePathHint_->setToolTip(tr(
           "BIP86 Taproot lane.\n"
-          "Mobile-friendly receive addresses derive from the same BIP39 seed.");
+          "Mobile-friendly receive addresses derive from the same BIP39 seed."));
     }
   }
   if (btnNewAddress_) {
@@ -6053,12 +6796,12 @@ void MainWindow::updateReceiveModeUi() {
   const QString mode = currentReceiveMode();  // "all" | "taproot" | "p2mr"
   if (btnDeriveAddress_) {
     if (mode == "p2mr") {
-      btnDeriveAddress_->setText("New P2MR Address");
-      btnDeriveAddress_->setToolTip("Generate a quantum-safe ML-DSA-65 receive address (din1r...)");
+      btnDeriveAddress_->setText(tr("New P2MR Address"));
+      btnDeriveAddress_->setToolTip(tr("Generate a quantum-safe ML-DSA-65 receive address (din1r...)"));
     } else {
       // "all" and "taproot" both default-derive to Taproot
-      btnDeriveAddress_->setText("New Taproot Address");
-      btnDeriveAddress_->setToolTip("Generate a new Taproot receive address (din1p...)");
+      btnDeriveAddress_->setText(tr("New Taproot Address"));
+      btnDeriveAddress_->setToolTip(tr("Generate a new Taproot receive address (din1p...)"));
     }
   }
   applyPrimaryAddressesToReceiveTab();
@@ -6069,6 +6812,10 @@ void MainWindow::updateSendModeUi() {
   if (!btnSend_ || !edtRecipient_ || !edtAmount_) return;
 
   const QString mode = currentSendMode();
+  if (walletTransparentV3SendReady_) {
+    btnSend_->setEnabled(mode == "public_transfer" && !currentWalletName_.isEmpty() &&
+        walletUnlocked_ && !walletRescanning_ && !sendSubmissionPending_);
+  }
   const bool publicMode = isSendModePublic(mode);
   const bool confidentialMode = isSendModeConfidential(mode);
   const bool privateMode = isSendModePrivate(mode);
@@ -6121,44 +6868,45 @@ void MainWindow::updateSendModeUi() {
   if (edtRecipient_) {
     edtRecipient_->setEnabled(inputsEnabled && !unshieldMode && !batch);
     if (publicMode) {
-      edtRecipient_->setPlaceholderText("din1p... (Taproot) or din1r... (P2MR public)");
+      edtRecipient_->setPlaceholderText(tr("din1p... (Taproot) or din1r... (P2MR public)"));
     } else if (privateMode) {
-      edtRecipient_->setPlaceholderText("dins1... (shielded)");
+      edtRecipient_->setPlaceholderText(tr("dins1... (shielded)"));
     } else if (shieldToMode) {
-      edtRecipient_->setPlaceholderText("dins1... (shielded destination)");
+      edtRecipient_->setPlaceholderText(tr("dins1... (shielded destination)"));
     } else if (unshieldMode) {
-      edtRecipient_->setPlaceholderText("Fresh wallet Taproot address will be generated");
+      edtRecipient_->setPlaceholderText(tr("Fresh wallet Taproot address will be generated"));
     } else {
-      edtRecipient_->setPlaceholderText("din1p... or din1r...");
+      edtRecipient_->setPlaceholderText(tr("din1p... or din1r..."));
     }
   }
 
   if (btnSend_) {
     if (privateComposer) {
-      btnSend_->setText("Open private send / convert");
-      btnSend_->setToolTip("Continue in Shielded. Availability depends on network activation.");
+      btnSend_->setText(tr("Open private send / convert"));
+      btnSend_->setToolTip(tr("Continue in Shielded. Availability depends on network activation."));
     } else if (contractMode) {
-      btnSend_->setText("Create Contract");
-      btnSend_->setToolTip("Create an on-chain contract lock with spending rules");
+      btnSend_->setText(tr("Create Contract"));
+      btnSend_->setToolTip(tr("Create an on-chain contract lock with spending rules"));
     } else if (privateMode) {
-      btnSend_->setText("Send Privately");
-      btnSend_->setToolTip("Spend shielded notes to a shielded address");
+      btnSend_->setText(tr("Send Privately"));
+      btnSend_->setToolTip(tr("Spend shielded notes to a shielded address"));
     } else if (shieldToMode) {
-      btnSend_->setText("Send to Shielded");
-      btnSend_->setToolTip("Fund a shielded dins1 address from your transparent balance");
+      btnSend_->setText(tr("Send to Shielded"));
+      btnSend_->setToolTip(tr("Fund a shielded dins1 address from your transparent balance"));
     } else if (unshieldMode) {
-      btnSend_->setText("Convert to Public");
-      btnSend_->setToolTip("Unshield selected private value to a fresh wallet Taproot address");
+      btnSend_->setText(tr("Convert to Public"));
+      btnSend_->setToolTip(tr("Unshield selected private value to a fresh wallet Taproot address"));
     } else {
-      btnSend_->setText("Send");
-      btnSend_->setToolTip("Send DIN transparently from public Taproot/P2MR funds");
+      btnSend_->setText(tr("Send"));
+      btnSend_->setToolTip(tr("Send DIN transparently from public Taproot/P2MR funds"));
     }
   }
 
   if (btnHardwareWalletSend_) {
     btnHardwareWalletSend_->setVisible(!contractMode && !privateComposer);
     const bool hwSupported = (mode == "public_transfer");
-    btnHardwareWalletSend_->setEnabled(hwSupported && btnSend_ && btnSend_->isEnabled());
+    btnHardwareWalletSend_->setEnabled(!walletTransparentV3SendReady_ &&
+        hwSupported && btnSend_ && btnSend_->isEnabled());
     btnHardwareWalletSend_->setToolTip(hwSupported
       ? hardwareWalletPsbtTooltip()
       : "Hardware-wallet signing is currently wired only for public Taproot transfers");
@@ -6176,25 +6924,39 @@ void MainWindow::updateSendModeUi() {
       // The per-mode hints below, so switching tabs or modes replaces them.
       status == "Create an on-chain contract with spending rules." ||
       status == "Send DIN publicly from transparent Taproot/P2MR funds." ||
+      status == "This recovered wallet supports public transfers only." ||
       status.startsWith("From Pay: ");
     if (isModeHint) {
       if (privateComposer) {
-        lblSendStatus_->setText("Open Shielded to send privately or convert funds. The daemon reports activation availability. Use Covenants for private contract controls when activated.");
+        lblSendStatus_->setText(tr("Open Shielded to send privately or convert funds. The daemon reports activation availability. Use Covenants for private contract controls when activated."));
       } else if (contractMode) {
-        lblSendStatus_->setText("Create an on-chain contract with spending rules.");
+        lblSendStatus_->setText(tr("Create an on-chain contract with spending rules."));
       } else if (privateMode) {
-        lblSendStatus_->setText(
-          "Spend shielded balance privately. Recipient must be a dins1 shielded address.");
+        lblSendStatus_->setText(tr(
+          "Spend shielded balance privately. Recipient must be a dins1 shielded address."));
       } else if (shieldToMode) {
-        lblSendStatus_->setText(
-          "Send transparent balance into a shielded address. Recipient must be a dins1 shielded address.");
+        lblSendStatus_->setText(tr(
+          "Send transparent balance into a shielded address. Recipient must be a dins1 shielded address."));
       } else if (unshieldMode) {
-        lblSendStatus_->setText(
-          "Convert shielded balance to public Taproot. The daemon sends it to a fresh wallet address.");
+        lblSendStatus_->setText(tr(
+          "Convert shielded balance to public Taproot. The daemon sends it to a fresh wallet address."));
       } else {
-        lblSendStatus_->setText("Send DIN publicly from transparent Taproot/P2MR funds.");
+        lblSendStatus_->setText(tr("Send DIN publicly from transparent Taproot/P2MR funds."));
       }
       lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
+    }
+  }
+  if (walletTransparentV3SendReady_ && mode != "public_transfer") {
+    btnSend_->setToolTip(tr("This recovered wallet supports public transfers only"));
+    if (lblSendStatus_)
+      lblSendStatus_->setText(tr("This recovered wallet supports public transfers only."));
+  }
+  if (!walletSendReady_) {
+    btnSend_->setEnabled(false);
+    btnSend_->setToolTip(walletSendUnavailableReason_);
+    if (btnHardwareWalletSend_) {
+      btnHardwareWalletSend_->setEnabled(false);
+      btnHardwareWalletSend_->setToolTip(walletSendUnavailableReason_);
     }
   }
   updateCovenantReview();
@@ -6243,11 +7005,11 @@ void MainWindow::updateCovenantReview() {
   lblReviewTotal_->setText(review.lockedUna > 0 && feeUna > 0 ? "~" + din(review.lockedUna + feeUna) : none);
 
   if (batch) {
-    lblReviewRule_->setText("Funds can only go to the listed recipients, in exactly these amounts. "
-                            "Everything is visible on-chain.");
+    lblReviewRule_->setText(tr("Funds can only go to the listed recipients, in exactly these amounts. "
+                            "Everything is visible on-chain."));
   } else if (key == "timelock") {
-    lblReviewRule_->setText("Only the address above can receive these funds, after the lock period. "
-                            "Everything is visible on-chain.");
+    lblReviewRule_->setText(tr("Only the address above can receive these funds, after the lock period. "
+                            "Everything is visible on-chain."));
   } else {
     lblReviewRule_->setText("Only the address above can ever receive these funds, minus the " +
                             din(CovenantFormPolicy::spendFeeUna) + " withdrawal fee. "
@@ -6259,10 +7021,12 @@ void MainWindow::updateCovenantReview() {
   if (currentWalletName_.isEmpty()) blockers << "Create or load a wallet first";
   else if (walletRescanning_) blockers << "Wait for the wallet rescan to finish";
   else if (!walletUnlocked_) blockers << "Unlock your wallet";
+  else if (!walletSendReady_) blockers << walletSendUnavailableReason_;
+  else if (walletTransparentV3SendReady_) blockers << "Recovered wallet supports public transfers only";
   else if (sendSubmissionPending_) blockers << "Wait for the previous transaction to be sent";
   if (!review.blocker.isEmpty()) blockers << review.blocker;
   if (blockers.isEmpty()) {
-    lblReviewStatus_->setText("Ready. Create Contract shows a final confirmation before anything is sent.");
+    lblReviewStatus_->setText(tr("Ready. Create Contract shows a final confirmation before anything is sent."));
     lblReviewStatus_->setStyleSheet("QLabel { color: #2ecc71; padding: 8px; background: #1f2a22; border-radius: 6px; }");
   } else {
     lblReviewStatus_->setText("To continue: " + blockers.join(QString::fromUtf8(" \xC2\xB7 ")));
@@ -6271,11 +7035,58 @@ void MainWindow::updateCovenantReview() {
 }
 
 void MainWindow::updateWalletBalanceDisplay() {
+  if (lblBalanceScope_) {
+    const bool stale = walletBalanceAccepted_ && walletBalanceUnavailable_;
+    const bool limited = walletBalanceAccepted_ &&
+        (!walletSendReady_ || walletTransparentV3SendReady_ || stale);
+    lblBalanceScope_->setVisible(limited);
+    if (stale) {
+      const QString verifiedAt = QDateTime::fromMSecsSinceEpoch(walletBalanceVerifiedAtMs_)
+                                     .toUTC().toString("yyyy-MM-dd HH:mm:ss 'UTC'");
+      lblBalanceScope_->setText(QString("Last verified %1 · waiting for current wallet balance · Sending paused")
+                                    .arg(verifiedAt));
+    } else if (walletTransparentV3SendReady_) {
+      lblBalanceScope_->setText(tr(
+          "Recovered transparent balance · Public sends supported · Orchard/private actions unavailable"));
+    } else if (limited) {
+      lblBalanceScope_->setText("Balance observed · Sending paused: " + walletSendUnavailableReason_);
+    }
+  }
+  // A refused balance cannot authorize combining cached transparent amounts
+  // with later independent shielded replies. Keep the last displayed wallet
+  // snapshot frozen until a new named getbalance response is accepted.
+  if (walletBalanceAccepted_ && walletBalanceUnavailable_) return;
+  if (!walletBalanceAccepted_ &&
+      (walletBalanceUnavailable_ || !currentWalletName_.isEmpty())) {
+    // No amount from the newly selected wallet has been accepted yet. Clear
+    // every visible amount so the previous wallet cannot bleed across a switch.
+    const QString state = walletBalanceUnavailable_
+        ? QStringLiteral("Balance unavailable") : QStringLiteral("Loading...");
+    for (QLabel* label : {lblBalance_, lblTotalWalletBalance_,
+                          lblTransparentTaprootBalance_, lblTransparentP2mrBalance_,
+                          lblShieldedBalance_, lblOrchardBalance_, findChild<QLabel*>("lblUnconfirmed"),
+                          findChild<QLabel*>("lblImmature")}) {
+      if (label) label->setText(state);
+    }
+    // The Orchard line is an amount like the others: the previous wallet's
+    // figure (and the tooltip that explained it) must not outlive the switch.
+    if (lblOrchardBalance_) lblOrchardBalance_->setToolTip(QString());
+    if (barPqRatio_) barPqRatio_->setValue(0);
+    return;
+  }
   const double transparent = std::max(0.0, cachedTransparentBalance_);
   const double p2mr = std::clamp(cachedP2mrBalance_, 0.0, transparent);
   const double taproot = std::max(0.0, transparent - p2mr);
   const double shielded = std::max(0.0, cachedShieldedBalance_);
-  const double total = transparent + shielded;
+#if defined(DIN_ENABLE_ORCHARD_UI) && DIN_ENABLE_ORCHARD_UI
+  const bool orchardOffered = orchardWidget_ != nullptr;
+#else
+  const bool orchardOffered = false;
+#endif
+  const auto privateView = OrchardDisplay::walletPrivate(orchardOffered, cachedOrchard_, shielded, cachedShieldedRetired_);
+  // Shielding moves money, it does not remove it: the Orchard balance is part
+  // of the wallet's total as soon as the node has reported it.
+  const double total = transparent + shielded + privateView.countedDin;
   const QString lockedNote = cachedShieldedRetired_ && shielded > 0.0
       ? " (includes retired, locked shielded funds)" : QString();
   // Thousands separators, as on the Overview. onUseMaxAmount() strips them again.
@@ -6284,25 +7095,40 @@ void MainWindow::updateWalletBalanceDisplay() {
 
   if (lblBalance_) {
     lblBalance_->setText(din(total) + lockedNote);
+    lblBalance_->setToolTip(walletTransparentV3SendReady_
+        ? "Recovered transparent balance; only verified public sends are available."
+        : walletSendReady_
+        ? "Total wallet balance: public and shielded funds, including covenant-locked value."
+        : "Observed wallet balance; sending is unavailable: " + walletSendUnavailableReason_);
   }
   if (lblTotalWalletBalance_) {
     lblTotalWalletBalance_->setText(din(total) + lockedNote);
   }
   if (lblTransparentTaprootBalance_) {
     lblTransparentTaprootBalance_->setText(din(taproot));
+    lblTransparentTaprootBalance_->setToolTip(walletTransparentV3SendReady_
+        ? "Recovered public Taproot balance; available coins can be sent publicly."
+        : walletSendReady_
+        ? "Public Taproot spendable balance"
+        : "Observed public Taproot balance; sending is unavailable");
   }
   if (lblTransparentP2mrBalance_) {
     lblTransparentP2mrBalance_->setText(din(p2mr));
   }
+  if (lblOrchardBalance_) {
+    lblOrchardBalance_->setText(privateView.orchardText);
+    lblOrchardBalance_->setToolTip(privateView.orchardTip);
+  }
   if (lblShieldedBalance_) {
-    lblShieldedBalance_->setText(din(shielded) + (cachedShieldedRetired_ && shielded > 0.0
-        ? " (retired, locked)" : QString()));
+    lblShieldedBalance_->setText(privateView.showRetired ? privateView.retiredText : din(0.0));
+    lblShieldedBalance_->setVisible(privateView.showRetired);
+    if (lblRetiredPoolCaption_) lblRetiredPoolCaption_->setVisible(privateView.showRetired);
   }
 
   auto lblUnconfirmed = findChild<QLabel*>("lblUnconfirmed");
   if (lblUnconfirmed) {
     if (cachedPendingBalance_ == 0.0) {
-      lblUnconfirmed->setText("0.00000000 DIN");
+      lblUnconfirmed->setText(tr("0.00000000 DIN"));
     } else {
       const QString prefix = cachedPendingBalance_ > 0 ? "+" : "";
       lblUnconfirmed->setText(prefix + din(cachedPendingBalance_));
@@ -6326,12 +7152,86 @@ void MainWindow::updateWalletBalanceDisplay() {
   }
 }
 
+void MainWindow::showWalletBalanceUnavailable(bool transientCatchUp) {
+  const bool firstUnavailable = !walletBalanceUnavailable_;
+  walletBalanceUnavailable_ = true;
+  walletSendReady_ = false;
+  walletTransparentV3SendReady_ = false;
+  walletSendUnavailableReason_ = "Waiting for a current wallet balance";
+  updateWalletBalanceDisplay();
+  updateWalletUIState();
+  if (transientCatchUp && walletBalanceAccepted_) {
+    // A newly mined block can briefly make getinfo and getbalance refuse in
+    // either order. Pause sending now, retry the financial read, and reserve
+    // the global warning for a balance that stays stale beyond one refresh.
+    if (firstUnavailable) {
+      const QString wallet = currentWalletName_;
+      const qint64 verifiedAt = walletBalanceVerifiedAtMs_;
+      QTimer::singleShot(1500, this, [this, wallet, verifiedAt]() {
+        if (rpc_ && currentWalletName_ == wallet && walletBalanceUnavailable_ &&
+            walletBalanceVerifiedAtMs_ == verifiedAt)
+          rpc_->getBalance();
+      });
+      QTimer::singleShot(6000, this, [this, wallet, verifiedAt]() {
+        if (currentWalletName_ == wallet && walletBalanceUnavailable_ &&
+            walletBalanceVerifiedAtMs_ == verifiedAt)
+          showWalletBalanceUnavailable();
+      });
+    }
+    return;
+  }
+  showWalletUnavailableBanner();
+  askWalletCatchUp();
+}
+
+void MainWindow::showWalletUnavailableBanner() {
+  if (!lblErrorMessage_ || !walletBalanceUnavailable_) return;
+  errorMessageMethod_.clear();
+  lblErrorMessage_->setText(walletRecoveryUnlockNeeded_ && !walletUnlocked_
+      ? "Wallet history is incomplete. Unlock this wallet to finish recovery; sending is paused."
+      : walletBalanceAccepted_
+        ? "Wallet balance unavailable; showing the last verified amount. Sending paused."
+        : walletCatchUp_
+          ? WalletCatchUp::banner(*walletCatchUp_)
+          : "Wallet balance unavailable; waiting for a complete wallet response.");
+  lblErrorMessage_->setVisible(true);
+}
+
+// While a newly selected wallet's balance is refused, ask the node how far
+// its catch-up has got, now and every few seconds. One request at a time.
+void MainWindow::askWalletCatchUp() {
+  if (!rpc_ || !walletBalanceUnavailable_ || walletBalanceAccepted_ || currentWalletName_.isEmpty()) return;
+  if (!walletCatchUpTimer_) {
+    walletCatchUpTimer_ = new QTimer(this);
+    walletCatchUpTimer_->setInterval(5000);
+    connect(walletCatchUpTimer_, &QTimer::timeout, this, &MainWindow::askWalletCatchUp);
+  }
+  if (!walletCatchUpTimer_->isActive()) walletCatchUpTimer_->start();
+  if (walletCatchUpInFlight_) return;
+  walletCatchUpInFlight_ = true;
+  rpc_->call("wallet.getsyncstate");
+}
+
+// The balance was accepted, or another wallet was selected. A reply still on
+// its way for the previous wallet must not be shown for the new one.
+void MainWindow::forgetWalletCatchUp(bool walletChanged) {
+  // The banner may be showing this wallet's progress: it goes with it.
+  if (walletCatchUp_ && lblErrorMessage_ && lblErrorMessage_->text() == WalletCatchUp::banner(*walletCatchUp_)) {
+    lblErrorMessage_->clear();
+    lblErrorMessage_->setVisible(false);
+  }
+  walletCatchUp_.reset();
+  if (walletCatchUpTimer_) walletCatchUpTimer_->stop();
+  if (walletChanged && walletCatchUpInFlight_) walletCatchUpDiscardNext_ = true;
+}
+
 void MainWindow::refreshShieldedBalanceSummary() {
   if (!rpc_ || currentWalletName_.isEmpty()) {
     cachedShieldedBalance_ = 0.0;
     updateWalletBalanceDisplay();
     return;
   }
+  if (legacyShieldedBalanceUnsupported_) return;
   rpc_->call("wallet.shieldedbalance", QJsonArray());
 }
 
@@ -6350,11 +7250,16 @@ void MainWindow::refreshConfidentialWalletState() {
 }
 
 void MainWindow::onNewAddress() {
+  if (walletTransparentV3SendReady_) {
+    if (txtValidation_) txtValidation_->setText(tr(
+        "This recovered wallet uses its existing addresses until Orchard enrollment is complete."));
+    return;
+  }
 
   // Disable button to prevent double-clicks
   if (btnNewAddress_) {
     btnNewAddress_->setEnabled(false);
-    btnNewAddress_->setText("Generating...");
+    btnNewAddress_->setText(tr("Generating..."));
   }
 
   // P2MR mode: use the direct RPC path with positional params (matches
@@ -6376,7 +7281,11 @@ void MainWindow::onNewAddress() {
             rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
           }
         }
-        if (btnNewAddress_) { btnNewAddress_->setEnabled(true); updateWalletAddressModeUi(); }
+        if (btnNewAddress_) {
+          btnNewAddress_->setEnabled(walletSendReady_ && !walletTransparentV3SendReady_ &&
+              walletUnlocked_ && !walletRescanning_);
+          updateWalletAddressModeUi();
+        }
       });
     return;
   }
@@ -6388,7 +7297,7 @@ void MainWindow::onNewAddress() {
       
       if (!address.isEmpty()) {
         edtAddress_->setText(address);
-        txtValidation_->setText("✅ New address generated successfully!");
+        txtValidation_->setText(tr("✅ New address generated successfully!"));
         txtValidation_->setStyleSheet("QTextEdit { color: #d6dde6; }");
         qDebug() << "MainWindow: Generated new address:" << address;
         
@@ -6401,13 +7310,14 @@ void MainWindow::onNewAddress() {
           qDebug() << "MainWindow: Set mining address to new address:" << address;
         }
       } else {
-        txtValidation_->setText("⚠️ Address generation returned empty result");
+        txtValidation_->setText(tr("⚠️ Address generation returned empty result"));
         txtValidation_->setStyleSheet("QTextEdit { color: #f59f00; }");
       }
       
       // Re-enable button
       if (btnNewAddress_) {
-        btnNewAddress_->setEnabled(true);
+        btnNewAddress_->setEnabled(walletSendReady_ && !walletTransparentV3SendReady_ &&
+            walletUnlocked_ && !walletRescanning_);
         updateWalletAddressModeUi();
       }
     },
@@ -6419,7 +7329,8 @@ void MainWindow::onNewAddress() {
       
       // Re-enable button with error tooltip
       if (btnNewAddress_) {
-        btnNewAddress_->setEnabled(true);
+        btnNewAddress_->setEnabled(walletSendReady_ && !walletTransparentV3SendReady_ &&
+            walletUnlocked_ && !walletRescanning_);
         updateWalletAddressModeUi();
         btnNewAddress_->setToolTip("Previous attempt failed: " + error + " (click to retry)");
       }
@@ -6430,7 +7341,7 @@ void MainWindow::onNewAddress() {
 void MainWindow::onValidateAddress() {
   if (currentWalletAddressMode() == "confidential") {
     if (txtValidation_) {
-      txtValidation_->setText("🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.");
+      txtValidation_->setText(tr("🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above."));
     }
     return;
   }
@@ -6442,7 +7353,7 @@ void MainWindow::onValidateAddress() {
 void MainWindow::onCopyAddress() {
   if (!edtAddress_->text().isEmpty()) {
     QApplication::clipboard()->setText(edtAddress_->text());
-    txtValidation_->setText("Address copied to clipboard!");
+    txtValidation_->setText(tr("Address copied to clipboard!"));
   }
 }
 
@@ -6503,6 +7414,99 @@ void MainWindow::onRefreshBlocks() {
 void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
   // Guard: if RPC client has been destroyed (app shutting down), bail out
   if (!rpc_) return;
+
+  if (method == QLatin1String("wallet.getsyncstate")) {
+    walletCatchUpInFlight_ = false;
+    if (walletCatchUpDiscardNext_) { walletCatchUpDiscardNext_ = false; return; }
+    if (!walletBalanceUnavailable_ || walletBalanceAccepted_) { walletCatchUp_.reset(); return; }
+    walletCatchUp_ = WalletCatchUp::parse(result);
+    showWalletUnavailableBanner();
+    return;
+  }
+
+  if (method == QLatin1String("mining.use_wallet_address")) {
+    miningWalletAddressPending_ = false;
+    const QString requestedWallet = miningWalletAddressRequestWallet_;
+    miningWalletAddressRequestWallet_.clear();
+    updateWalletUIState();
+    if (walletSwitchInFlight_ || !walletUnlocked_ || currentWalletName_ != requestedWallet)
+      return;
+
+    if (!result.isArray()) {
+      const QString detail = result.isObject()
+          ? result.toObject().value("error").toString() : QString();
+      QMessageBox::warning(this, tr("Mining Address Unavailable"),
+          detail.isEmpty() ? "Could not read your wallet's addresses. Please try again."
+                           : detail);
+      return;
+    }
+
+    QString firstTaprootAddress;
+    for (const QJsonValue& value : result.toArray()) {
+      if (!value.isObject()) continue;
+      const QJsonObject row = value.toObject();
+      const QString address = row.value("address").toString();
+      const QString label = row.value("label").toString();
+      if (row.value("account").toInt(-1) != 0 ||
+          row.value("change").toInt(-1) != 0 ||
+          row.value("index").toInt(-1) != 0 ||
+          (label == QLatin1String("shieldcoins") ||
+           label == QLatin1String("consolidate") ||
+           label == QLatin1String("shield_change") ||
+           label == QLatin1String("consolidation")))
+        continue;
+      if (address.startsWith(QLatin1String("din1p")) ||
+          address.startsWith(QLatin1String("tdin1p")) ||
+          address.startsWith(QLatin1String("rdin1p"))) {
+        firstTaprootAddress = address;
+        break;
+      }
+    }
+
+    if (firstTaprootAddress.isEmpty()) {
+      QMessageBox::warning(this, tr("No Taproot Wallet Address"),
+          tr("The wallet's first Taproot receive address is unavailable. "
+          "Check the Receive tab before using this wallet for mining."));
+      return;
+    }
+    // A user may have pasted a different address while the RPC was in flight.
+    if (edtMiningAddress_ && edtMiningAddress_->text() == miningWalletAddressPriorText_)
+      edtMiningAddress_->setText(firstTaprootAddress);
+    return;
+  }
+
+  // A call that failed earlier has now succeeded: its error is resolved.
+  if (!errorMessageMethod_.isEmpty() && method == errorMessageMethod_ && lblErrorMessage_ &&
+      !(result.isObject() && result.toObject().contains(QStringLiteral("error")) &&
+        !result.toObject().value(QStringLiteral("error")).isNull())) {
+    lblErrorMessage_->setVisible(false);
+    lblErrorMessage_->clear();
+    errorMessageMethod_.clear();
+  }
+
+  // Any reply proving the active wallet is encrypted retires the Encrypt
+  // action, including the setup wizard's own wallet.encrypt (issue #939).
+  if (btnEncryptWallet_ && result.isObject()) {
+    const auto obj = result.toObject();
+    if (method == "wallet.encrypt" && !obj.contains("error") && obj.value("success").toBool(false))
+      btnEncryptWallet_->setVisible(false);
+    else if ((method == "wallet.getinfo" || method == "getwalletinfo" ||
+              method == "wallet.open" || method == "wallet.load") &&
+             !obj.contains("error") && obj.value("encrypted").isBool())
+      btnEncryptWallet_->setVisible(!obj.value("encrypted").toBool());
+  }
+
+  if (method.startsWith(QLatin1String("overview.miningrewards:"))) {
+    if (walletSwitchInFlight_ || method != miningRewardsReplyAlias()) return;
+    if (result.isArray()) updateMiningRewards(result.toArray());
+    else if (result.isObject() &&
+             ((result.toObject().value("error_code").toString() == QLatin1String("wallet_balance_not_current") &&
+               result.toObject().value("retryable").toBool()) ||
+              result.toObject().value("error_code").toString() == QLatin1String("wallet_unlock_required")))
+      showMiningRewardsWaiting();
+    else showMiningRewardsUnavailable();
+    return;
+  }
 
   if (shouldIgnoreWalletScopedResult(method)) {
     qDebug() << "Ignoring wallet-scoped RPC result during wallet switch:" << method
@@ -6577,17 +7581,14 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         int tipHeight = obj["tip_height"].toInt();
         lblDbHealth_->setText(QString("DB healthy | H:%1").arg(tipHeight));
         lblDbHealth_->setStyleSheet(headerPillStyle());
-        lblDbHealth_->setToolTip("Database is healthy.");
+        lblDbHealth_->setToolTip(tr("Database is healthy."));
       } else {
         QString error = obj["error"].toString();
-        lblDbHealth_->setText("DB issue");
+        lblDbHealth_->setText(tr("DB issue"));
         lblDbHealth_->setStyleSheet(headerPillStyle());
         lblDbHealth_->setToolTip(error);
       }
     }
-  }
-  else if (method == "overview.miningrewards") {
-    if (result.isArray()) updateMiningRewards(result.toArray());
   }
   else if (method == "getconsensusinfo") {
     nodeReleaseHeight_ = UpgradePolicy::parseReleaseActivationHeight(result.toObject());
@@ -6598,6 +7599,10 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       auto obj = result.toObject();
       updateStatus(obj);
       cachedHeight_ = obj["blocks"].toInt();
+#if defined(DIN_ENABLE_ORCHARD_UI) && DIN_ENABLE_ORCHARD_UI
+      // Orchard data changes with a block: the Orchard page reads on this.
+      if (orchardWidget_) orchardWidget_->setTipHeight(static_cast<quint64>(std::max(0, cachedHeight_)));
+#endif
       cachedHeaders_ = obj["headers"].toInt();
       evaluateUpgradeBanner();
       requestMiningRewards();
@@ -6696,7 +7701,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         }
       } else {
         qWarning() << "getsupply missing issued supply fields";
-        lblSupply_->setText("Supply: unavailable");
+        lblSupply_->setText(tr("Supply: unavailable"));
       }
     }
   } else if (method == "wallet.getnewaddress") {
@@ -6712,9 +7717,51 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       txtValidation_->setText(doc.toJson(QJsonDocument::Indented));
     }
   } else if (method == "wallet.getbalance") {
-    // Handle the new getbalance RPC format (returns object with breakdown)
+    // A successful reply must identify the wallet it was read from. A reply
+    // from the previously selected wallet may arrive after a switch completes.
     if (result.isObject()) {
       auto obj = result.toObject();
+      const auto replyWallet = obj.value("walletname");
+      if (replyWallet.isString() && replyWallet.toString() != currentWalletName_) {
+        return;
+      }
+      if (obj.contains("error") || !replyWallet.isString() ||
+          !obj.value("confirmed").isDouble() ||
+          !obj.value("unconfirmed").isDouble() || !obj.value("immature").isDouble()) {
+        showWalletBalanceUnavailable();
+        return;
+      }
+      const bool recoveringFromLockedWallet = walletRecoveryUnlockNeeded_;
+      forgetWalletCatchUp(false);
+      walletBalanceAccepted_ = true;
+      walletBalanceUnavailable_ = false;
+      walletRecoveryUnlockNeeded_ = false;
+      walletBalanceVerifiedAtMs_ = QDateTime::currentMSecsSinceEpoch();
+      const auto sendReady = obj.value("send_ready");
+      walletSendReady_ = sendReady.isUndefined() ||
+          (sendReady.isBool() && sendReady.toBool());
+      walletTransparentV3SendReady_ = walletSendReady_ &&
+          obj.value("send_scope").toString() == "transparent_recovered_v3";
+      const QString sendScope = obj.value("send_scope").toString();
+      const bool nativeOrTransparentOnly =
+          sendScope == "transparent_native_v3" ||
+          obj.value("wallet_scope").toString() == "legacy_transparent_only" ||
+          obj.value("send_unavailable_code").toString() == "wallet_native_send_unavailable_on_v3";
+      if (nativeOrTransparentOnly) legacyShieldedBalanceUnsupported_ = true;
+      else if (!sendScope.isEmpty() || obj.contains("wallet_scope"))
+        legacyShieldedBalanceUnsupported_ = false;
+      if (legacyShieldedBalanceUnsupported_) cachedShieldedBalance_ = 0.0;
+      walletSendUnavailableReason_ = walletSendReady_ ? QString() :
+          obj.value("send_unavailable_reason").toString(
+              "Sending is unavailable for this wallet");
+      if (lblErrorMessage_ &&
+          (lblErrorMessage_->text().startsWith("Wallet balance unavailable;") ||
+           lblErrorMessage_->text().startsWith("Wallet history is incomplete."))) {
+        lblErrorMessage_->setVisible(false);
+      }
+      if (recoveringFromLockedWallet && lblConnectionStatus_ &&
+          lblConnectionStatus_->text().startsWith("Wallet selected;"))
+        lblConnectionStatus_->setText(tr("Wallet selected; balance current"));
       double confirmed = obj["confirmed"].toDouble();
       double unconfirmed = obj["unconfirmed"].toDouble();
       double immature = obj["immature"].toDouble();
@@ -6727,6 +7774,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
           : 0.0;
       refreshAiStatusStrip();
       updateWalletBalanceDisplay();
+      updateWalletUIState();
 
       // v7 Overview tab: update PQ status from getbalance response
       if (obj.contains("pq_ratio") && lblPqOverviewRatio_) {
@@ -6772,22 +7820,28 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         lblAssets->setVisible(false);
       }
     } else {
-      // Fallback for old format
-      double balance = result.toDouble();
-      cachedBalance_ = balance;
-      cachedTransparentBalance_ = balance;
-      cachedP2mrBalance_ = 0.0;
-      updateWalletBalanceDisplay();
+      // Scalar replies have no wallet identity and cannot be correlated after
+      // a wallet switch. Require the named object reply from the paired node.
+      showWalletBalanceUnavailable();
     }
   } else if (method == "wallet.shieldedbalance") {
     if (result.isObject()) {
       const auto obj = result.toObject();
       const QString innerError = obj.value("error").toString();
+      const auto replyWallet = obj.value("walletname");
+      if (replyWallet.isString() && replyWallet.toString() != currentWalletName_) return;
+      if (walletBalanceUnavailable_) return;
       if (innerError == "shielded_not_active") {
+        // The pre-activation reply has no wallet identity. A late reply from
+        // the previous wallet must not erase the newly selected one's amount.
+        if (!replyWallet.isString()) return;
         cachedShieldedBalance_ = 0.0;
         cachedShieldedRetired_ = false;
       } else if (innerError.isEmpty()) {
-        const qint64 balanceUna = obj.value("balance_una").toVariant().toLongLong();
+        if (!replyWallet.isString()) return;
+        bool amountOk = false;
+        const qint64 balanceUna = obj.value("balance_una").toVariant().toLongLong(&amountOk);
+        if (!amountOk || balanceUna < 0) return;
         cachedShieldedBalance_ = static_cast<double>(balanceUna) / 100000000.0;
         cachedShieldedRetired_ = !obj.value("spend_enabled").toBool(false) &&
             obj.value("spend_disabled_reason").toString().contains("retired", Qt::CaseInsensitive);
@@ -6796,9 +7850,15 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
     }
   } else if (method == "wallet.gettotalbalance") {
     if (result.isObject()) {
+      if (walletBalanceUnavailable_) return;
       const auto obj = result.toObject();
+      const auto replyWallet = obj.value("walletname");
+      if (!replyWallet.isString() || replyWallet.toString() != currentWalletName_) return;
+      const auto amount = obj.contains("total_balance")
+          ? obj.value("total_balance") : obj.value("total");
+      if (obj.contains("error") || !amount.isDouble()) return;
       const auto transparent = obj.value("transparent").toObject();
-      const double total = jsonToDouble(obj.value("total_balance"));
+      const double total = amount.toDouble();
       if (lblTotalWalletBalance_) {
         const QString lockedNote = cachedShieldedRetired_ && cachedShieldedBalance_ > 0.0
             ? " (includes retired, locked shielded funds)" : QString();
@@ -6815,7 +7875,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         walletRescanning_ = false;
         updateWalletUIState();
         if (lblSyncProgress_) {
-          lblSyncProgress_->setText("✅ Wallet scan complete");
+          lblSyncProgress_->setText(tr("✅ Wallet scan complete"));
         }
         rpc_->getBalance();
         rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
@@ -6831,7 +7891,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         clearSafeModeRescanRetry();
         walletRescanning_ = false;
         updateWalletUIState();
-        QMessageBox::warning(this, "Wallet Scan Failed",
+        QMessageBox::warning(this, tr("Wallet Scan Failed"),
           QString("Wallet restore succeeded, but blockchain scan failed:\n\n%1\n\n"
                   "You can retry with RPC method wallet.rescanblockchain.")
             .arg(error));
@@ -6853,7 +7913,8 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       
       if (btnSend_) {
         btnSend_->setEnabled(true);
-        btnSend_->setText("📤 Send Transaction");
+        btnSend_->setText(tr("📤 Send Transaction"));
+        updateSendModeUi();
       }
       
       if (!error.isEmpty()) {
@@ -6921,7 +7982,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
           txTracker_->trackSend(tracked);
         }
 
-        lblSendStatus_->setText("✅ Transaction sent successfully!");
+        lblSendStatus_->setText(tr("✅ Transaction sent successfully!"));
         lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; font-weight: 600; }");
 
         if (txtSendResult_) {
@@ -6945,7 +8006,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         refresh();
       } else if (!txHex.isEmpty()) {
         // Legacy daemon path: created transaction and requires explicit broadcast.
-        lblSendStatus_->setText("✅ Transaction created and signed! Broadcasting...");
+        lblSendStatus_->setText(tr("✅ Transaction created and signed! Broadcasting..."));
         lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
         
         // Broadcast the transaction
@@ -7033,7 +8094,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
           lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
         }
       } else if (!txid.isEmpty()) {
-        lblSendStatus_->setText("✅ Transaction sent successfully!");
+        lblSendStatus_->setText(tr("✅ Transaction sent successfully!"));
         lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; font-weight: 600; }");
         
         if (txtSendResult_) {
@@ -7166,7 +8227,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
     }
     updateExplorerRecentBlocks(height);
     // Update connection status to green when we get a successful response
-    lblConnectionStatus_->setText("Connected");
+    lblConnectionStatus_->setText(tr("Connected"));
     lblConnectionStatus_->setStyleSheet(headerPillStyle());
   } else if (method == "blockchain.getmininginfo") {
     if (result.isObject()) {
@@ -7285,45 +8346,12 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       // Extract comprehensive sync information
       QString phase = obj["phase"].toString("unknown");
       QString phaseName = obj["phase_name"].toString("Unknown");
-      double overallProgress = obj["overall_progress"].toDouble(0.0);
       QString progressPercent = obj["overall_progress_percent"].toString("0.0%");
       QString etaFormatted = obj["eta_formatted"].toString("Estimating...");
-      bool isSynced = obj["is_synced"].toBool(false);
-
-      // Update sync progress label with enhanced information
-      if (lblSyncProgress_) {
-        QString syncText;
-        if (isSynced) {
-          syncText = "✅ Fully Synced";
-        } else {
-          syncText = QString("%1: %2 (ETA: %3)")
-            .arg(phaseName)
-            .arg(progressPercent)
-            .arg(etaFormatted);
-        }
-        lblSyncProgress_->setText(syncText);
-      }
-
-      // Extract detailed progress breakdown
-      if (obj.contains("headers") && obj["headers"].isObject()) {
-        auto headers = obj["headers"].toObject();
-        int headersSynced = headers["synced"].toInt(0);
-        int headersTotal = headers["total"].toInt(0);
-
-        if (lblHeaders_) {
-          lblHeaders_->setText(QString("Headers: %1 / %2").arg(headersSynced).arg(headersTotal));
-        }
-      }
-
-      if (obj.contains("blocks") && obj["blocks"].isObject()) {
-        auto blocks = obj["blocks"].toObject();
-        int blocksSynced = blocks["synced"].toInt(0);
-        int blocksTotal = blocks["total"].toInt(0);
-
-        if (lblHeight_) {
-          lblHeight_->setText(QString("Height: %1 / %2").arg(blocksSynced).arg(blocksTotal));
-        }
-      }
+      // Wallet delivery progress is a different measure from the node's
+      // block/header progress. The Overview node labels are owned by
+      // blockchain.getinfo, so asynchronous wallet replies cannot replace a
+      // real chain percentage with an unrelated value or a false "synced".
 
       // Extract slow reason information
       if (obj.contains("slow_reason") && obj["slow_reason"].isObject()) {
@@ -7522,13 +8550,13 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
           isMining_ = is_mining;
           if (btnStartMining_) {
             if (is_mining) {
-              btnStartMining_->setText("Stop Mining");
-              btnStartMining_->setStyleSheet(headerButtonStyle());
-              btnStartMining_->setToolTip("Click to stop mining");
+              btnStartMining_->setText(tr("Stop Mining"));
+              btnStartMining_->setStyleSheet(miningButtonStyle());
+              btnStartMining_->setToolTip(tr("Click to stop mining"));
             } else {
-              btnStartMining_->setText("Start Mining");
-              btnStartMining_->setStyleSheet(headerButtonStyle());
-              btnStartMining_->setToolTip("Click to start mining");
+              btnStartMining_->setText(tr("Start Mining"));
+              btnStartMining_->setStyleSheet(miningButtonStyle());
+              btnStartMining_->setToolTip(tr("Click to start mining"));
             }
           }
         }
@@ -7536,10 +8564,10 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         if (lblMiningStatus_) {
           if (is_mining) {
             lblMiningStatus_->setText(miningStatusActiveText());
-            lblMiningStatus_->setStyleSheet(chromePillStyle());
+            lblMiningStatus_->setStyleSheet(miningStatusStyle());
           } else {
             lblMiningStatus_->setText(miningStatusInactiveText());
-            lblMiningStatus_->setStyleSheet(chromePillStyle());
+            lblMiningStatus_->setStyleSheet(miningStatusStyle());
           }
         }
 
@@ -7571,50 +8599,42 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         }
         lblMempool_->setText(mempoolText);
 
-        // Update monitoring dashboard
-        if (lblMempoolSize_) {
-          QString sizeText = QString("%1 txs").arg(size);
-          if (oldestTxAge > 0) {
-            // Show oldest tx age
-            QString ageText;
-            if (oldestTxAge > 3600) {
-              ageText = QString("%1h").arg(oldestTxAge / 3600);
-            } else if (oldestTxAge > 60) {
-              ageText = QString("%1m").arg(oldestTxAge / 60);
-            } else {
-              ageText = QString("%1s").arg(oldestTxAge);
-            }
-            sizeText += QString(" (oldest: %1)").arg(ageText);
-          }
-          lblMempoolSize_->setText(sizeText);
-        }
+        // Update the Overview mempool tiles and activity line.
+        const auto shortAge = [](int seconds) {
+          return seconds >= 3600 ? QString("%1h").arg(seconds / 3600)
+               : seconds >= 60 ? QString("%1m").arg(seconds / 60)
+               : QString("%1s").arg(seconds);
+        };
+        if (lblMempoolSize_) lblMempoolSize_->setText(QString::number(size));
         if (lblMempoolBytes_) {
-          // Format bytes nicely with fee rate range
-          QString bytesStr;
-          if (bytes > 1024 * 1024) {
-            bytesStr = QString("%1 MB").arg(bytes / (1024.0 * 1024.0), 0, 'f', 2);
-          } else if (bytes > 1024) {
-            bytesStr = QString("%1 KB").arg(bytes / 1024.0, 0, 'f', 2);
-          } else {
-            bytesStr = QString("%1 bytes").arg(bytes);
-          }
-          lblMempoolBytes_->setText(bytesStr);
+          lblMempoolBytes_->setText(bytes >= 1024 * 1024 ? QString("%1 MB").arg(bytes / (1024.0 * 1024.0), 0, 'f', 2)
+                                    : bytes >= 1024 ? QString("%1 KB").arg(bytes / 1024.0, 0, 'f', 1)
+                                    : QString("%1 B").arg(bytes));
         }
+        if (lblMempoolFeeRate_) {
+          lblMempoolFeeRate_->setText(size > 0 && avgFeeRate > 0 ? QString::number(avgFeeRate, 'f', 1) : QString("—"));
+          lblMempoolFeeRate_->setToolTip(tr("Average fee rate, una per virtual byte"));
+        }
+        if (lblMempoolFeeRange_) {
+          lblMempoolFeeRange_->setText(size > 0 && maxFeeRate > 0
+              ? QString("una/vB · %1–%2").arg(minFeeRate).arg(maxFeeRate) : QString("una/vB"));
+        }
+        if (lblMempoolOldest_) lblMempoolOldest_->setText(size > 0 && oldestTxAge > 0 ? shortAge(oldestTxAge) : QString("—"));
       } else {
         qWarning() << "getmempoolinfo missing required fields";
-        lblMempool_->setText("Mempool: N/A");
+        lblMempool_->setText(tr("Mempool: N/A"));
       }
     }
   } else if (method == "mempool.getrawmempool") {
     if (!result.isObject() || !tblMempoolOverview_) {
-      if (lblMempoolSize_) lblMempoolSize_->setText("Mempool unavailable");
-      if (lblMempoolBytes_) lblMempoolBytes_->setText("Local node returned an invalid response");
+      if (lblMempoolSize_) lblMempoolSize_->setText(tr("Mempool unavailable"));
+      if (lblMempoolBytes_) lblMempoolBytes_->setText(tr("Local node returned an invalid response"));
       return;
     }
 
     const QJsonObject entries = result.toObject();
     if (entries.contains("error")) {
-      if (lblMempoolSize_) lblMempoolSize_->setText("Mempool unavailable");
+      if (lblMempoolSize_) lblMempoolSize_->setText(tr("Mempool unavailable"));
       if (lblMempoolBytes_) lblMempoolBytes_->setText(entries.value("error").toString());
       overviewMempoolInitialized_ = false;
       return;
@@ -7657,21 +8677,26 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       auto* txidItem = new QTableWidgetItem(shortTxid);
       txidItem->setToolTip(entry.txid);
       tblMempoolOverview_->setItem(row, 0, txidItem);
-      tblMempoolOverview_->setItem(row, 1, new QTableWidgetItem(
-          QString::number(entry.details.value("fee").toDouble(), 'f', 8) + " DIN"));
+      {
+        // Compact fee: trailing zeros trimmed; the exact value is the tooltip.
+        const double fee = entry.details.value("fee").toDouble();
+        QString compact = QString::number(fee, 'f', 8);
+        while (compact.contains('.') && (compact.endsWith('0') || compact.endsWith('.'))) compact.chop(1);
+        auto* feeItem = new QTableWidgetItem(compact + " DIN");
+        feeItem->setToolTip(QString::number(fee, 'f', 8) + " DIN");
+        tblMempoolOverview_->setItem(row, 1, feeItem);
+      }
       tblMempoolOverview_->setItem(row, 2, new QTableWidgetItem(
           QStringLiteral("%1 B").arg(static_cast<qint64>(entry.details.value("size").toDouble()))));
       tblMempoolOverview_->setItem(row, 3, new QTableWidgetItem(age));
     }
-    if (rows.isEmpty()) {
-      tblMempoolOverview_->insertRow(0);
-      auto* empty = new QTableWidgetItem(overviewNodeSynced_
+    // Empty pool: the quiet empty-state line replaces the table.
+    tblMempoolOverview_->setVisible(!rows.isEmpty());
+    if (lblMempoolEmpty_) {
+      lblMempoolEmpty_->setText(overviewNodeSynced_
           ? "No pending transactions in this local node"
           : "No pending transactions shown while the local node is syncing");
-      empty->setForeground(QBrush(QColor("#868e96")));
-      empty->setTextAlignment(Qt::AlignCenter);
-      tblMempoolOverview_->setItem(0, 0, empty);
-      tblMempoolOverview_->setSpan(0, 0, 1, 4);
+      lblMempoolEmpty_->setVisible(rows.isEmpty());
     }
     tblMempoolOverview_->setSortingEnabled(true);
 
@@ -7745,13 +8770,13 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
     }
     if (lblPeersStatus_) {
       if (peerCount == 0) {
-        lblPeersStatus_->setText("Disconnected");
+        lblPeersStatus_->setText(tr("Disconnected"));
         lblPeersStatus_->setStyleSheet("QLabel { font-size: 11px; color: #a9b2bc; }");
       } else if (peerCount < 3) {
-        lblPeersStatus_->setText("Poor connectivity");
+        lblPeersStatus_->setText(tr("Poor connectivity"));
         lblPeersStatus_->setStyleSheet("QLabel { font-size: 11px; color: #b8c0ca; }");
       } else {
-        lblPeersStatus_->setText("Good connectivity");
+        lblPeersStatus_->setText(tr("Good connectivity"));
         lblPeersStatus_->setStyleSheet("QLabel { font-size: 11px; color: #d0d7df; }");
       }
     }
@@ -7791,8 +8816,8 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
           activity = "Quiet";
         }
         auto* activityItem = new QTableWidgetItem(activity);
-        activityItem->setToolTip(
-            "Dinero Core currently reports peer activity timestamps, not per-peer ping latency.");
+        activityItem->setToolTip(tr(
+            "Dinero Core currently reports peer activity timestamps, not per-peer ping latency."));
         tblPeersOverview_->setItem(row, 1, activityItem);
 
         // Last Seen: time since last message from this peer.
@@ -7845,16 +8870,28 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         }
         tblPeersOverview_->setItem(row, 4, headersItem);
 
+        // Validated: the peer's self-reported validated height (extended
+        // ping). — when the peer runs an older build that never reports it.
+        const int validatedHeight = peer["validated_height"].toInt(-1);
+        auto* validatedItem = new QTableWidgetItem(
+            validatedHeight >= 0 ? QString::number(validatedHeight)
+                                 : QStringLiteral("—"));
+        validatedItem->setToolTip(peerValidatedHeightTooltip(validatedHeight, cachedHeight_));
+        if (cachedHeight_ > 0 && validatedHeight >= 0 && validatedHeight + 2 < cachedHeight_) {
+          validatedItem->setForeground(QColor("#d9b36a"));
+        }
+        tblPeersOverview_->setItem(row, 5, validatedItem);
+
         // Client
         const QString rawClient = peer["subver"].toString();
         auto* clientItem = new QTableWidgetItem(peerClientLabel(rawClient));
         clientItem->setToolTip(peerClientTooltip(rawClient));
-        tblPeersOverview_->setItem(row, 5, clientItem);
+        tblPeersOverview_->setItem(row, 6, clientItem);
       }
       
       tblPeersOverview_->setSortingEnabled(true);
     }
-  } else if (method == "mining.getblocktemplate") {
+  } else if (method == "mining.getjob" || method == "mining.getblocktemplate") {
     if (result.isObject()) {
       updateBlockTemplate(result.toObject());
     }
@@ -7881,7 +8918,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
           .arg(headers));
         lblSyncProgress_->setStyleSheet("QLabel { color: #d0d7df; font-weight: 600; background: #262b32; border: 1px solid #373d46; border-radius: 6px; padding: 5px; }");
       } else if (headers == blocks && blocks > 0) {
-        lblSyncProgress_->setText("✅ Fully synced!");
+        lblSyncProgress_->setText(fullySyncedBadgeText());
         lblSyncProgress_->setStyleSheet("QLabel { color: #e1e6ec; font-weight: 600; background: #2b3037; border: 1px solid #3a4048; border-radius: 6px; padding: 5px; }");
       } else {
         lblSyncProgress_->setText("");
@@ -7891,14 +8928,22 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
     // Check if HD wallet is enabled
     if (result.isObject()) {
       auto obj = result.toObject();
+      // A retryable wallet-delivery refusal is not evidence that the wallet
+      // was unloaded or locked. Keep the last known identity/security state.
+      if (obj.contains("error")) return;
+      if (recoveryReminder_ && !walletSwitchInFlight_ &&
+          !currentWalletName_.isEmpty() &&
+          obj.value("wallet_name").toString() == currentWalletName_) {
+        recoveryReminder_->setVisible(RecoveryWordsPolicy::reminderNeeded(obj));
+      }
       bool hdEnabled = obj["hd_enabled"].toBool(false);
       bool unlocked = walletUnlockedFromRpc(obj);
       
       // Avoid auto-launching restore/create flow; keep wallet actions explicit.
       if (!hdEnabled && lblConnectionStatus_) {
-        lblConnectionStatus_->setText("No wallet loaded");
+        lblConnectionStatus_->setText(tr("No wallet loaded"));
         lblConnectionStatus_->setStyleSheet(headerPillStyle());
-        lblConnectionStatus_->setToolTip("No active wallet is loaded.");
+        lblConnectionStatus_->setToolTip(tr("No active wallet is loaded."));
       }
       
       // Keep connection pill stable; expose wallet state in tooltip only.
@@ -7997,11 +9042,20 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       }
 
       if (loadSucceeded) {
+        QString confirmedName;
         if (obj.contains("wallet_name")) {
-          openedWalletName = obj.value("wallet_name").toString(openedWalletName);
+          confirmedName = obj.value("wallet_name").toString();
         } else if (obj.contains("name")) {
-          openedWalletName = obj.value("name").toString(openedWalletName);
+          confirmedName = obj.value("name").toString();
         }
+        // Only the daemon's named success reply can establish the new
+        // wallet identity if the later financial wallet.getinfo is refused.
+        if (!confirmedName.isEmpty() && confirmedName == pendingWalletOpenName_) {
+          confirmedWalletOpenName_ = confirmedName;
+          confirmedWalletOpenUnlocked_ = obj.contains("locked") &&
+              obj.value("locked").isBool() && !obj.value("locked").toBool();
+        }
+        if (!confirmedName.isEmpty()) openedWalletName = confirmedName;
         pendingWalletOpenName_ = openedWalletName;
         updateWalletSwitcherState();
 
@@ -8009,7 +9063,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
           lblErrorMessage_->setVisible(false);
         }
 
-        lblConnectionStatus_->setText("Switching wallet");
+        lblConnectionStatus_->setText(tr("Switching wallet"));
         lblConnectionStatus_->setStyleSheet(headerPillStyle());
         lblConnectionStatus_->setToolTip(QString("Binding active wallet: %1").arg(openedWalletName));
 
@@ -8029,6 +9083,8 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
 
     walletSwitchInFlight_ = false;
     pendingWalletOpenName_.clear();
+    confirmedWalletOpenName_.clear();
+    confirmedWalletOpenUnlocked_ = false;
     updateWalletSwitcherState();
     if (!currentWalletName_.isEmpty()) {
       checkRescanStatus();
@@ -8037,7 +9093,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       rpc_->call("wallet.listunspent", QJsonArray());
       loadTransactionHistory();
     }
-    QMessageBox::warning(this, "Wallet Load Failed",
+    QMessageBox::warning(this, tr("Wallet Load Failed"),
       QString("Could not load selected wallet.\n\n%1").arg(errorText));
   } else if (method == "wallet.unload") {
     QString errorText;
@@ -8071,9 +9127,9 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         changeAddrMgr_->setWalletIdentityKey(QString());
       }
       if (lblWalletName_) {
-        lblWalletName_->setText("Wallet: none");
+        lblWalletName_->setText(tr("Wallet: none"));
         lblWalletName_->setStyleSheet(headerPillStyle());
-        lblWalletName_->setToolTip("No wallet loaded. Create or restore a wallet to get started.");
+        lblWalletName_->setToolTip(tr("No wallet loaded. Create or restore a wallet to get started."));
       }
 
       clearWalletScopedUiState();
@@ -8084,13 +9140,13 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       if (lblErrorMessage_) {
         lblErrorMessage_->setVisible(false);
       }
-      lblConnectionStatus_->setText("No wallet loaded");
+      lblConnectionStatus_->setText(tr("No wallet loaded"));
       lblConnectionStatus_->setStyleSheet(headerPillStyle());
-      lblConnectionStatus_->setToolTip("No active wallet is loaded.");
+      lblConnectionStatus_->setToolTip(tr("No active wallet is loaded."));
       return;
     }
 
-    lblConnectionStatus_->setText("Wallet unload failed");
+    lblConnectionStatus_->setText(tr("Wallet unload failed"));
     lblConnectionStatus_->setStyleSheet(headerPillStyle());
     lblConnectionStatus_->setToolTip(errorText);
   } else if (method == "wallet.covenant.ctvfund") {
@@ -8160,16 +9216,17 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       consolidationInFlight_ = false;
       pendingConsolidateParams_ = {};
       if (btnConsolidate_) btnConsolidate_->setEnabled(
+        walletSendReady_ && !walletTransparentV3SendReady_ &&
         dinero::qt::shouldEnableConsolidation(cachedUtxoCount_, consolidationInFlight_));
       // Daemon found nothing eligible to consolidate.
-      QMessageBox::information(this, "Consolidation",
-        "Nothing to consolidate — no eligible UTXOs.");
+      QMessageBox::information(this, tr("Consolidation"),
+        tr("Nothing to consolidate — no eligible UTXOs."));
     } else if (isPreview) {
       // Dry-run plan accepted: confirm the real numbers, then broadcast.
       const double fee = obj.value("estimated_fee").toDouble();
       const double out = obj.value("output_value").toDouble();
       QMessageBox box(this);
-      box.setWindowTitle("Confirm Consolidation");
+      box.setWindowTitle(tr("Confirm Consolidation"));
       box.setText(QString("Consolidate %1 UTXOs into one output.").arg(sel));
       box.setInformativeText(QString("Estimated fee: %1 DIN\nResulting output: %2 DIN")
                                .arg(fee, 0, 'f', 8).arg(out, 0, 'f', 8));
@@ -8187,6 +9244,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         consolidationInFlight_ = false;
         pendingConsolidateParams_ = {};
         if (btnConsolidate_) btnConsolidate_->setEnabled(
+          walletSendReady_ && !walletTransparentV3SendReady_ &&
           dinero::qt::shouldEnableConsolidation(cachedUtxoCount_, consolidationInFlight_));
         if (btnConsolidate_ && cachedUtxoCount_ > 50) {
           btnConsolidate_->setText(QString("\xF0\x9F\xA7\xB9 Consolidate (%1 UTXOs)").arg(cachedUtxoCount_));
@@ -8196,16 +9254,17 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       consolidationInFlight_ = false;
       pendingConsolidateParams_ = {};
       if (btnConsolidate_) btnConsolidate_->setEnabled(
+        walletSendReady_ && !walletTransparentV3SendReady_ &&
         dinero::qt::shouldEnableConsolidation(cachedUtxoCount_, consolidationInFlight_));
       // Fee gate or execution error — surface the daemon's reason.
-      QMessageBox::warning(this, "Consolidation Failed",
+      QMessageBox::warning(this, tr("Consolidation Failed"),
         obj.value("reason").toString(obj.value("error").toString("Consolidation could not be completed.")));
     } else {
       consolidationInFlight_ = false;
       pendingConsolidateParams_ = {};
       // Executed + broadcast.
       const QString txid = obj.value("txid").toString();
-      QMessageBox::information(this, "Consolidation Complete",
+      QMessageBox::information(this, tr("Consolidation Complete"),
         txid.isEmpty() ? QString("Consolidation submitted.")
                        : QString("Consolidation broadcast.\nTXID: %1").arg(txid));
       refresh();
@@ -8217,10 +9276,10 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
   } else if (method == "wallet.covenant.inspect") {
     const QJsonObject obj = result.toObject();
     if (!obj.value("success").toBool(false)) {
-      QMessageBox::warning(this, "Contract Inspection",
+      QMessageBox::warning(this, tr("Contract Inspection"),
         obj.value("error").toString("Unable to inspect descriptor."));
     } else {
-      QMessageBox::information(this, "Verified Contract Descriptor",
+      QMessageBox::information(this, tr("Verified Contract Descriptor"),
         QString("<b>Profile:</b> %1<br><b>Descriptor ID:</b><br><span style='font-family:monospace'>%2</span><br><br>"
                 "<b>Template hash:</b><br><span style='font-family:monospace'>%3</span><br><br>"
                 "The descriptor checksum and Taproot artifacts were re-derived successfully.")
@@ -8230,41 +9289,43 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
     }
   } else if (method == "wallet.listtransactions") {
     if (result.isArray()) {
+      if (lblTransactionListStatus_) lblTransactionListStatus_->setVisible(false);
       updateTransactionTable(result.toArray());
     } else {
       qWarning() << "listtransactions returned non-array result";
-      tblTransactions_->setRowCount(0);
-      tblTransactions_->insertRow(0);
-      auto *item = new QTableWidgetItem("No transactions found");
-      item->setForeground(QBrush(QColor("#868e96")));
-      item->setTextAlignment(Qt::AlignCenter);
-      tblTransactions_->setItem(0, 0, item);
-      tblTransactions_->setSpan(0, 0, 1, 7);
+      if (lblTransactionListStatus_) {
+        lblTransactionListStatus_->setText(tr("Transaction history is unavailable. Refresh to try again."));
+        lblTransactionListStatus_->setVisible(true);
+      }
     }
   } else if (method == "wallet.listunspent") {
     utxoRequestPending_ = false;
     if (result.isArray()) {
       const QJsonArray incoming = result.toArray();
-      const bool changed = incoming != cachedUtxos_;
       cachedUtxos_ = incoming;
-      if (isUtxoTabActive() && (changed || (tblUTXOs_ && tblUTXOs_->rowCount() == 0))) {
+      if (isUtxoTabActive()) {
         updateUTXOTable(cachedUtxos_);
       }
     } else {
       qWarning() << "listunspent returned non-array result";
+      cachedUtxos_ = {};
+      cachedUtxoCount_ = 0;
       auto *tblUTXOs = tblUTXOs_;
       if (tblUTXOs && isUtxoTabActive()) {
         tblUTXOs->setRowCount(0);
         tblUTXOs->insertRow(0);
-        auto *item = new QTableWidgetItem("No UTXOs found");
+        auto *item = new QTableWidgetItem("UTXO data is unavailable");
         item->setForeground(QBrush(QColor("#868e96")));
         item->setTextAlignment(Qt::AlignCenter);
         tblUTXOs->setItem(0, 0, item);
-        tblUTXOs->setSpan(0, 0, 1, 6);
+        tblUTXOs->setSpan(0, 0, 1, 7);
+        if (lblUtxoPage_) lblUtxoPage_->setText(tr("UTXOs unavailable"));
+        if (btnConsolidate_) btnConsolidate_->setVisible(false);
       }
     }
   } else if (method == "wallet.listaddresses") {
     if (result.isArray()) {
+      if (lblAddressListStatus_) lblAddressListStatus_->setVisible(false);
       tblAddresses_->setSortingEnabled(false);
       tblAddresses_->setUpdatesEnabled(false);
       tblAddresses_->blockSignals(true);
@@ -8345,8 +9406,8 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         auto *labelItem = new QTableWidgetItem(label);
         labelItem->setForeground(label.isEmpty() ? QBrush(QColor("#868e96")) : QBrush(QColor("#c6ced8")));
         if (label.isEmpty()) {
-          labelItem->setText("(no label)");
-          labelItem->setToolTip("Double-click to add a label");
+          labelItem->setText(tr("(no label)"));
+          labelItem->setToolTip(tr("Double-click to add a label"));
         }
         tblAddresses_->setItem(row, 2, labelItem);
 
@@ -8369,7 +9430,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         tblAddresses_->setItem(row, 4, pathItem);
 
         // Column 5: Copy button
-        auto *btnCopy = new QPushButton("📋 Copy");
+        auto *btnCopy = new QPushButton(tr("📋 Copy"));
         connect(btnCopy, &QPushButton::clicked, [address]() {
           QApplication::clipboard()->setText(address);
         });
@@ -8387,6 +9448,9 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       } else {
         qDebug() << "Loaded" << addresses.size() << "addresses";
       }
+    } else if (lblAddressListStatus_) {
+      lblAddressListStatus_->setText(tr("Addresses are unavailable. Reload to try again."));
+      lblAddressListStatus_->setVisible(true);
     }
   } else if (method == "wallet.listaddresseswithbalances") {
     // Update address table with balances
@@ -8441,8 +9505,8 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         auto *labelItem = new QTableWidgetItem(label);
         labelItem->setForeground(label.isEmpty() ? QBrush(QColor("#868e96")) : QBrush(QColor("#c6ced8")));
         if (label.isEmpty()) {
-          labelItem->setText("(no label)");
-          labelItem->setToolTip("Double-click to add a label");
+          labelItem->setText(tr("(no label)"));
+          labelItem->setToolTip(tr("Double-click to add a label"));
         }
         tblAddresses_->setItem(row, 2, labelItem);
 
@@ -8465,7 +9529,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         tblAddresses_->setItem(row, 4, pathItem);
 
         // Column 5: Copy button
-        auto *btnCopy = new QPushButton("📋 Copy");
+        auto *btnCopy = new QPushButton(tr("📋 Copy"));
         connect(btnCopy, &QPushButton::clicked, [address]() {
           QApplication::clipboard()->setText(address);
         });
@@ -8485,22 +9549,113 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
   if (method == "wallet.sendtoaddress" || method == "sendtoaddress" || method == "wallet.covenant.ctvfund")
     sendSubmissionPending_ = false;
   if (!rpc_) return;  // Guard: shutting down
+  if (method == QLatin1String("wallet.getsyncstate")) {
+    // No progress to show; the balance banner says what it said before.
+    walletCatchUpInFlight_ = false;
+    if (walletCatchUpDiscardNext_) { walletCatchUpDiscardNext_ = false; return; }
+    if (walletCatchUp_) { walletCatchUp_.reset(); showWalletUnavailableBanner(); }
+    return;
+  }
+  if (method == QLatin1String("mining.use_wallet_address")) {
+    miningWalletAddressPending_ = false;
+    const QString requestedWallet = miningWalletAddressRequestWallet_;
+    miningWalletAddressRequestWallet_.clear();
+    updateWalletUIState();
+    if (!walletSwitchInFlight_ && walletUnlocked_ && currentWalletName_ == requestedWallet)
+      QMessageBox::warning(this, tr("Mining Address Unavailable"),
+          "Could not read your wallet's addresses: " + message);
+    return;
+  }
+  // A background probe can race the embedded daemon's first RPC listener.
+  // The startup dialog already explains this state; don't turn it into a
+  // frightening global error. After the first connection, show refusals.
+  if (RpcConnectionPolicy::ShouldSuppressStartupRefusal(
+        daemonEverConnected_, connectionMgr_ && connectionMgr_->isConnected(),
+        code, message)) return;
+  if (method == "wallet.encrypt" && btnEncryptWallet_ &&
+      message.contains("already encrypted", Qt::CaseInsensitive))
+    btnEncryptWallet_->setVisible(false);
 
-  // Older nodes (v8.1.12 and earlier) do not have this method; that is not an error.
-  if (method == "getconsensusinfo") return;
-  // The Overview rewards panel shows its own state; never the bottom error bar.
-  if (method == "overview.miningrewards") {
-    if (lblRewardsHeadline_) {
-      lblRewardsHeadline_->setText("Mining rewards unavailable");
-      lblRewardsPeriod_->setText("Load a wallet to see its mining rewards");
-      lblRewardsMaturing_->setVisible(false);
-      lblRewardsLastFound_->setVisible(false);
+  // PoolPanel owns these per-call routes and shows their errors in its own
+  // earnings card. An explorer request for the same address has a different
+  // route and must not turn a pool-only error into a global error banner.
+  if (method.startsWith(QStringLiteral("pool.earnings."))) return;
+
+  // The same for the Orchard tab (every call is tagged "orchardtab|...") and
+  // the shielded pool view's background reads: each widget shows its own
+  // state and explains it there. A poll failing every few seconds must not
+  // become a sticky global "Error" bar.
+  if (method.startsWith(QStringLiteral("orchardtab|")) ||
+      method == QStringLiteral("wallet.getshieldedaddress") ||
+      method == QStringLiteral("wallet.listshielded") ||
+      method == QStringLiteral("orchard.getactivationstatus"))
+    return;
+
+  if (method == QStringLiteral("wallet.shieldedbalance")) {
+    if (!walletSwitchInFlight_ && code == -32603 &&
+        message.contains("wallet index v3", Qt::CaseInsensitive)) {
+      legacyShieldedBalanceUnsupported_ = true;
+      cachedShieldedBalance_ = 0.0;
+      updateWalletBalanceDisplay();
     }
     return;
   }
 
+  // The Swap tab owns its routes and says in its own words what went wrong.
+  // It asks for the swap list every few seconds, and a node with swaps off
+  // (the default) refuses each time: that is not an error to raise here.
+  if (method.startsWith(QStringLiteral("swaptab.")) || method.startsWith(QStringLiteral("portfolio."))) return;
+
+  if (method.startsWith(QLatin1String("overview.miningrewards:"))) {
+    if (!walletSwitchInFlight_ && method == miningRewardsReplyAlias()) {
+      // The HTTP dispatcher normalizes a wallet_balance_not_current result to
+      // this JSON-RPC error without forwarding the handler's retryable fields.
+      if (code == -32603 && isWalletBalancePendingRefusal(message))
+        showMiningRewardsWaiting();
+      else showMiningRewardsUnavailable();
+    }
+    return;
+  }
+
+  // Older nodes (v8.1.12 and earlier) do not have this method; that is not an error.
+  if (method == "getconsensusinfo") return;
+
   if (method == "wallet.listunspent") {
     utxoRequestPending_ = false;
+    cachedUtxos_ = {};
+    cachedUtxoCount_ = 0;
+    if (btnConsolidate_) btnConsolidate_->setVisible(false);
+    if (isUtxoTabActive() && tblUTXOs_) {
+      const bool catchingUp = code == -32603 && isWalletBalancePendingRefusal(message);
+      tblUTXOs_->setRowCount(0);
+      tblUTXOs_->setRowCount(1);
+      auto* item = new QTableWidgetItem(catchingUp
+          ? "Wallet is catching up. UTXOs are temporarily unavailable."
+          : "UTXO data is unavailable. Refresh to try again.");
+      item->setForeground(QBrush(QColor(catchingUp ? "#fab005" : "#868e96")));
+      item->setTextAlignment(Qt::AlignCenter);
+      tblUTXOs_->setItem(0, 0, item);
+      tblUTXOs_->setSpan(0, 0, 1, 7);
+      if (lblUtxoPage_) lblUtxoPage_->setText(tr("UTXOs unavailable"));
+    }
+    if (code == -32603 && isWalletBalancePendingRefusal(message)) return;
+  }
+
+  if (code == -32603 && isWalletBalancePendingRefusal(message)) {
+    if (method == "wallet.listaddresses") {
+      if (lblAddressListStatus_) {
+        lblAddressListStatus_->setText(tr("Wallet is catching up. Addresses will refresh automatically."));
+        lblAddressListStatus_->setVisible(true);
+      }
+      return;
+    }
+    if (method == "wallet.listtransactions") {
+      if (lblTransactionListStatus_) {
+        lblTransactionListStatus_->setText(tr("Wallet is catching up. Transaction history will refresh automatically."));
+        lblTransactionListStatus_->setVisible(true);
+      }
+      return;
+    }
   }
 
   if (method == "network.setonionservice" || method == "network.setrelayservice" ||
@@ -8526,9 +9681,9 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
   qDebug() << "🔴 RPC Error:" << method << "Code:" << code << "Message:" << message;
 
   if (method == "mempool.getinfo" || method == "mempool.getrawmempool") {
-    if (lblMempool_) lblMempool_->setText("Mempool: unavailable");
-    if (lblMempoolSize_) lblMempoolSize_->setText("Unavailable");
-    if (lblMempoolBytes_) lblMempoolBytes_->setText("Local node did not answer");
+    if (lblMempool_) lblMempool_->setText(tr("Mempool: unavailable"));
+    if (lblMempoolSize_) lblMempoolSize_->setText(tr("Unavailable"));
+    if (lblMempoolBytes_) lblMempoolBytes_->setText(tr("Local node did not answer"));
     if (tblMempoolOverview_) {
       tblMempoolOverview_->setRowCount(1);
       auto* item = new QTableWidgetItem(message.isEmpty() ? "Mempool data unavailable" : message);
@@ -8565,13 +9720,56 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
     return;
   }
 
+  if (method == "wallet.getinfo" && code == -32603 && isNativeWalletUnsupportedRefusal(message)) {
+    walletRecoveryUnlockNeeded_ = false;
+    if (lblConnectionStatus_) {
+      lblConnectionStatus_->setText(tr("Wallet not supported on this node yet"));
+      lblConnectionStatus_->setStyleSheet(headerPillStyle());
+      lblConnectionStatus_->setToolTip(message);
+    }
+    showWalletBalanceUnavailable();
+    lblErrorMessage_->setText(QString("⚠️ %1").arg(message));
+    lblErrorMessage_->setVisible(true);
+    return;
+  }
+
+  if (method == "wallet.getinfo" && code == -32603 && isWalletBalancePendingRefusal(message)) {
+    // The selected wallet is known, but its balance is not current. The
+    // financial-state banner is more useful than a raw RPC exception here.
+    if (isWalletUnlockRequiredRefusal(message)) {
+      // The daemon says the wallet is locked. Never keep showing a stale
+      // "Unlocked" state from an earlier wallet or session (#939).
+      walletUnlocked_ = false;
+      walletRecoveryUnlockNeeded_ = true;
+      if (btnWalletLock_) btnWalletLock_->setText(tr("Locked | Unlock"));
+      if (lblConnectionStatus_) {
+        lblConnectionStatus_->setText(tr("Unlock wallet to finish setup"));
+        lblConnectionStatus_->setStyleSheet(headerPillStyle());
+        lblConnectionStatus_->setToolTip(message);
+      }
+      updateWalletSwitcherState();
+    }
+    showWalletBalanceUnavailable(!isWalletUnlockRequiredRefusal(message));
+    return;
+  }
+
+  if (method == "wallet.getbalance") {
+    showWalletBalanceUnavailable(code == -32603 &&
+                                 message == kWalletCatchingUpRefusal);
+    return;
+  }
+
   if (handleExplorerRpcError(method, code, message)) {
     return;
   }
 
-  // ALWAYS show error in dedicated error bar at bottom (doesn't overlap connection status)
+  // ALWAYS show error in dedicated error bar at bottom (doesn't overlap connection status).
+  // Remember which call produced it: the bar clears as soon as that same call
+  // succeeds, so a resolved condition never leaves a stale error behind.
   lblErrorMessage_->setText(QString("⚠️ Error: %1 failed - %2 (code: %3)").arg(method).arg(message).arg(code));
+  lblErrorMessage_->setToolTip(lblErrorMessage_->text());
   lblErrorMessage_->setVisible(true);
+  errorMessageMethod_ = method;
 
   // Keep send UI usable after RPC failures.
   if (method == "wallet.sendtoaddress" || method == "sendtoaddress" ||
@@ -8597,12 +9795,12 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
     pendingConsolidateParams_ = {};
     // Re-enable the consolidate button on error
     if (btnConsolidate_) {
-      btnConsolidate_->setEnabled(true);
+      btnConsolidate_->setEnabled(walletSendReady_ && !walletTransparentV3SendReady_);
       if (cachedUtxoCount_ > 50) {
         btnConsolidate_->setText(QString("\xF0\x9F\xA7\xB9 Consolidate (%1 UTXOs)").arg(cachedUtxoCount_));
       }
     }
-    QMessageBox::warning(this, "Consolidation Failed",
+    QMessageBox::warning(this, tr("Consolidation Failed"),
       QString("Could not consolidate UTXOs.\n\n%1").arg(message));
     return;
   }
@@ -8618,7 +9816,7 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
     if (methodMissing && !pendingWalletOpenName_.isEmpty()) {
       const QString walletName = pendingWalletOpenName_;
       qWarning() << "wallet.open unavailable, retrying wallet.load for" << walletName;
-      lblConnectionStatus_->setText("Retrying wallet load");
+      lblConnectionStatus_->setText(tr("Retrying wallet load"));
       lblConnectionStatus_->setStyleSheet(headerPillStyle());
       lblConnectionStatus_->setToolTip(QString("Retrying wallet: %1").arg(walletName));
       rpc_->callNamed("wallet.load", QJsonObject{{"name", walletName}});
@@ -8629,6 +9827,8 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
   if (method == "wallet.open" || method == "wallet.load") {
     walletSwitchInFlight_ = false;
     pendingWalletOpenName_.clear();
+    confirmedWalletOpenName_.clear();
+    confirmedWalletOpenUnlocked_ = false;
     updateWalletSwitcherState();
     if (!currentWalletName_.isEmpty()) {
       checkRescanStatus();
@@ -8637,7 +9837,7 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
       rpc_->call("wallet.listunspent", QJsonArray());
       loadTransactionHistory();
     }
-    QMessageBox::warning(this, "Wallet Load Failed",
+    QMessageBox::warning(this, tr("Wallet Load Failed"),
       QString("Could not load selected wallet.\n\n%1").arg(message));
     return;
   }
@@ -8665,7 +9865,7 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
        message.contains("Taproot", Qt::CaseInsensitive) ||
        message.contains("P2TR", Qt::CaseInsensitive) ||
        code == -5)) {
-    QMessageBox::warning(this, "Mining Address Not Eligible",
+    QMessageBox::warning(this, tr("Mining Address Not Eligible"),
       QString("<h3>Mining Requires a Taproot or P2MR Address</h3>"
               "<p>%1</p>"
               "<hr>"
@@ -8684,13 +9884,13 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
     if (btnStartMining_) btnStartMining_->setEnabled(true);
     if (btnStopMining_) btnStopMining_->setEnabled(false);
     if (btnStartMining_) {
-      btnStartMining_->setText("Start Mining");
-      btnStartMining_->setStyleSheet(headerButtonStyle());
-      btnStartMining_->setToolTip("Click to start mining");
+      btnStartMining_->setText(tr("Start Mining"));
+      btnStartMining_->setStyleSheet(miningButtonStyle());
+      btnStartMining_->setToolTip(tr("Click to start mining"));
     }
     if (lblMiningStatus_) {
       lblMiningStatus_->setText(miningStatusInactiveText() + " | Taproot address required");
-      lblMiningStatus_->setStyleSheet(chromePillStyle());
+      lblMiningStatus_->setStyleSheet(miningStatusStyle());
     }
     return;
   }
@@ -8715,9 +9915,9 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
 
     // Show friendly first-run dialog
     QMessageBox msgBox(this);
-    msgBox.setWindowTitle("Welcome to Dinero");
+    msgBox.setWindowTitle(tr("Welcome to Dinero"));
     msgBox.setIcon(QMessageBox::Information);
-    msgBox.setText("<h2>🚀 Welcome to Dinero!</h2>");
+    msgBox.setText(tr("<h2>🚀 Welcome to Dinero!</h2>"));
     msgBox.setInformativeText(
       "<p>The Dinero daemon (dinerod) is not running yet.</p>"
       "<p><b>Would you like to start it now?</b></p>"
@@ -8802,6 +10002,17 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
 
         qDebug() << "🗂️ Using datadir:" << datadir;
 
+        QString outputError;
+        if (!dinero::qt::configureDaemonOutput(daemonProcess_, datadir, &outputError)) {
+          qWarning() << "Cannot configure daemon output:" << outputError;
+          lblConnectionStatus_->setText(tr("Daemon start failed"));
+          lblConnectionStatus_->setStyleSheet(headerPillStyle());
+          delete daemonProcess_;
+          daemonProcess_ = nullptr;
+          showingDialog = false;
+          return;
+        }
+
         daemonProcess_->setProgram(daemonPath);
         daemonProcess_->setArguments(QStringList()
           << QString("--datadir=%1").arg(datadir)
@@ -8814,7 +10025,7 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
 
         connect(daemonProcess_, &QProcess::errorOccurred, [this](QProcess::ProcessError error) {
           qWarning() << "❌ Daemon process error:" << error;
-          lblConnectionStatus_->setText("Daemon start failed");
+          lblConnectionStatus_->setText(tr("Daemon start failed"));
           lblConnectionStatus_->setStyleSheet(headerPillStyle());
           // Don't show dialog - would create nested dialog crash
         });
@@ -8823,7 +10034,7 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
 
         if (!daemonProcess_->waitForStarted(5000)) {
           qWarning() << "❌ Daemon failed to start!";
-          lblConnectionStatus_->setText("Daemon start failed");
+          lblConnectionStatus_->setText(tr("Daemon start failed"));
           lblConnectionStatus_->setStyleSheet(headerPillStyle());
           // Don't show dialog - would create nested dialog crash
           // Error is visible in status bar and user can see terminal output
@@ -8833,7 +10044,7 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
 
         qDebug() << "✅ Daemon process started successfully, PID:" << daemonProcess_->processId();
 
-        lblConnectionStatus_->setText("Starting daemon...");
+        lblConnectionStatus_->setText(tr("Starting daemon..."));
         lblConnectionStatus_->setStyleSheet(headerPillStyle());
 
         // Give daemon time to start and write cookie, then try connecting
@@ -8841,22 +10052,22 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
           qDebug() << "⏰ Attempting to load cookie and connect...";
           rpc_->loadCookie();
           refresh();
-          lblConnectionStatus_->setText("Connecting...");
+          lblConnectionStatus_->setText(tr("Connecting..."));
         });
       } else {
         QString appDir = QCoreApplication::applicationDirPath();
-        QMessageBox::warning(this, "Daemon Not Found",
+        QMessageBox::warning(this, tr("Daemon Not Found"),
           QString("Could not find dinerod.\n\n"
                   "Searched locations:\n"
                   "• %1\n"
                   "• System PATH\n\n"
                   "Please start the daemon manually or install it to your system PATH.\n\n"
                   "You can set DINERO_DAEMON_PATH environment variable to specify the location.").arg(daemonPath));
-        lblConnectionStatus_->setText("Daemon not found");
+        lblConnectionStatus_->setText(tr("Daemon not found"));
         lblConnectionStatus_->setStyleSheet(headerPillStyle());
       }
     } else {
-      lblConnectionStatus_->setText("Daemon not running");
+      lblConnectionStatus_->setText(tr("Daemon not running"));
       lblConnectionStatus_->setStyleSheet(headerPillStyle());
     }
     showingDialog = false; // Reset flag before returning
@@ -8870,9 +10081,9 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
 }
 
 void MainWindow::updateStatus(const QJsonObject& info) {
-  lblConnectionStatus_->setText("Connected");
+  lblConnectionStatus_->setText(tr("Connected"));
   lblConnectionStatus_->setStyleSheet(headerPillStyle());
-  lblConnectionStatus_->setToolTip("Connected to local daemon.");
+  lblConnectionStatus_->setToolTip(tr("Connected to local daemon."));
 
   // Clear any previous error messages on successful update
   lblErrorMessage_->setVisible(false);
@@ -8921,7 +10132,7 @@ void MainWindow::updateStatus(const QJsonObject& info) {
         .arg(headers));
       lblSyncProgress_->setStyleSheet("QLabel { color: #d0d7df; font-weight: 600; background: #262b32; border: 1px solid #373d46; border-radius: 6px; padding: 5px; }");
     } else if (headers == blocks && blocks > 0) {
-      lblSyncProgress_->setText("✅ Fully synced!");
+      lblSyncProgress_->setText(fullySyncedBadgeText());
       lblSyncProgress_->setStyleSheet("QLabel { color: #e1e6ec; font-weight: 600; background: #2b3037; border: 1px solid #3a4048; border-radius: 6px; padding: 5px; }");
     }
   }
@@ -9005,7 +10216,7 @@ constexpr int kMiningRewardsPage = 1600;
 }
 
 void MainWindow::requestMiningRewards(bool force) {
-  if (!rpc_ || !lblRewardsHeadline_) return;
+  if (!rpc_ || !lblRewardsHeadline_ || walletSwitchInFlight_) return;
   const qint64 now = QDateTime::currentMSecsSinceEpoch();
   if (!force) {
     if (now - miningRewardsRequestedAtMs_ < 20 * 1000) return;  // at most every 20 s
@@ -9016,7 +10227,11 @@ void MainWindow::requestMiningRewards(bool force) {
   miningRewardsRequestedHeight_ = cachedHeight_;
   rpc_->callNamedAs("wallet.listtransactions",
                     QJsonObject{{"count", kMiningRewardsPage}, {"offset", 0}, {"type", "mined"}},
-                    QStringLiteral("overview.miningrewards"));
+                    miningRewardsReplyAlias());
+}
+
+QString MainWindow::miningRewardsReplyAlias() const {
+  return QStringLiteral("overview.miningrewards:%1").arg(miningRewardsScopeGeneration_);
 }
 
 void MainWindow::updateMiningRewards(const QJsonArray& rewards) {
@@ -9024,12 +10239,54 @@ void MainWindow::updateMiningRewards(const QJsonArray& rewards) {
   const MiningRewardsSummary summary =
       summarizeMiningRewards(rewards, QDateTime::currentSecsSinceEpoch(), kMiningRewardsPage);
   const MiningRewardsText text = miningRewardsText(summary, chainTiming_);
+  miningRewardsVerifiedAtMs_ = QDateTime::currentMSecsSinceEpoch();
+  miningRewardsVerifiedAny_ = summary.any;
+  miningRewardsVerifiedMaturing_ = text.maturing;
+  miningRewardsVerifiedLastFound_ = text.lastFound;
   lblRewardsHeadline_->setText(text.headline);
   lblRewardsPeriod_->setText(text.period);
   lblRewardsMaturing_->setText(text.maturing);
   lblRewardsMaturing_->setVisible(!text.maturing.isEmpty());
   lblRewardsLastFound_->setText(text.lastFound);
   lblRewardsLastFound_->setVisible(!text.lastFound.isEmpty());
+}
+
+void MainWindow::showMiningRewardsWaiting() {
+  if (!lblRewardsHeadline_) return;
+  if (miningRewardsVerifiedAtMs_ == 0) {
+    showMiningRewardsUnavailable();
+    lblRewardsPeriod_->setText(QStringLiteral("Waiting for current wallet history"));
+    return;
+  }
+  const QString verifiedAt = QDateTime::fromMSecsSinceEpoch(miningRewardsVerifiedAtMs_)
+                                 .toUTC().toString("yyyy-MM-dd HH:mm:ss 'UTC'");
+  lblRewardsPeriod_->setText(
+      QString(miningRewardsVerifiedAny_
+                  ? "Last 24 hours as of %1 · waiting for current wallet history"
+                  : "Wallet history as of %1 · waiting for current wallet history")
+          .arg(verifiedAt));
+  lblRewardsMaturing_->setText(miningRewardsVerifiedMaturing_.isEmpty()
+                                  ? QString()
+                                  : miningRewardsVerifiedMaturing_ + " (at last verification)");
+  lblRewardsMaturing_->setVisible(!miningRewardsVerifiedMaturing_.isEmpty());
+  lblRewardsLastFound_->setText(miningRewardsVerifiedLastFound_.isEmpty()
+                                   ? QString()
+                                   : miningRewardsVerifiedLastFound_ + " (at last verification)");
+  lblRewardsLastFound_->setVisible(!miningRewardsVerifiedLastFound_.isEmpty());
+}
+
+void MainWindow::showMiningRewardsUnavailable() {
+  if (!lblRewardsHeadline_) return;
+  miningRewardsVerifiedAtMs_ = 0;
+  miningRewardsVerifiedAny_ = false;
+  miningRewardsVerifiedMaturing_.clear();
+  miningRewardsVerifiedLastFound_.clear();
+  lblRewardsHeadline_->setText(QStringLiteral("Mining rewards unavailable"));
+  lblRewardsPeriod_->setText(QStringLiteral("Wallet history is not ready"));
+  lblRewardsMaturing_->clear();
+  lblRewardsMaturing_->setVisible(false);
+  lblRewardsLastFound_->clear();
+  lblRewardsLastFound_->setVisible(false);
 }
 
 void MainWindow::refreshTimingText() {
@@ -9058,9 +10315,12 @@ void MainWindow::updateEconomics(const QJsonObject& economics) {
       const qint64 epoch = economics["current_halving_epoch"].toInt();
       const qint64 nextHalving = (epoch + 1) * interval + 1;  // halvings = (height - 1) / interval
       const qint64 blocksLeft = nextHalving - qMax(0, cachedHeight_);
+      QString until = chainTiming_.approxDuration(blocksLeft);
+      until.replace(QStringLiteral(" years"), QStringLiteral(" Years"));
+      until.replace(QStringLiteral(" year"), QStringLiteral(" Year"));
       lblPhase_->setText(cachedHeight_ > 0 && blocksLeft > 0
-          ? QString("Next halving: block %1 · %2").arg(nextHalving).arg(chainTiming_.approxDuration(blocksLeft))
-          : QString("Next halving: block %1").arg(nextHalving));
+          ? QString("Next halving: Block %1 · %2").arg(nextHalving).arg(until)
+          : QString("Next halving: Block %1").arg(nextHalving));
     } else {
       lblPhase_->setVisible(false); // Hide if not available
     }
@@ -9155,19 +10415,19 @@ void MainWindow::updateBridgeTab(const QJsonObject& stats) {
 
   if (lblBridgeStatus_) {
     if (!active) {
-      lblBridgeStatus_->setText("Disabled");
+      lblBridgeStatus_->setText(tr("Disabled"));
       lblBridgeStatus_->setStyleSheet("QLabel { color: #868e96; font-size: 13px; font-weight: bold; }");
     } else if (backpressure) {
-      lblBridgeStatus_->setText("Enabled / Backpressure");
+      lblBridgeStatus_->setText(tr("Enabled / Backpressure"));
       lblBridgeStatus_->setStyleSheet("QLabel { color: #ff922b; font-size: 13px; font-weight: bold; }");
     } else if (busy) {
-      lblBridgeStatus_->setText("Enabled / Serving");
+      lblBridgeStatus_->setText(tr("Enabled / Serving"));
       lblBridgeStatus_->setStyleSheet("QLabel { color: #51cf66; font-size: 13px; font-weight: bold; }");
     } else if (hasTraffic) {
-      lblBridgeStatus_->setText("Enabled / Warm");
+      lblBridgeStatus_->setText(tr("Enabled / Warm"));
       lblBridgeStatus_->setStyleSheet("QLabel { color: #74c0fc; font-size: 13px; font-weight: bold; }");
     } else {
-      lblBridgeStatus_->setText("Enabled / Idle");
+      lblBridgeStatus_->setText(tr("Enabled / Idle"));
       lblBridgeStatus_->setStyleSheet("QLabel { color: #74c0fc; font-size: 13px; font-weight: bold; }");
     }
   }
@@ -9269,7 +10529,7 @@ void MainWindow::updateBridgeTab(const QJsonObject& stats) {
 
 void MainWindow::updateWallet(const QString& address) {
   edtAddress_->setText(address);
-  txtValidation_->setText("New address generated!");
+  txtValidation_->setText(tr("New address generated!"));
 }
 
 void MainWindow::setExplorerStatus(const QString& text, bool warning) {
@@ -9890,7 +11150,7 @@ void MainWindow::updateOverviewCpuTelemetry(const QJsonObject& cpuStats) {
     }
     lblCpuTemp_->setText(tempText);
   } else {
-    lblCpuTemp_->setText("Temp: unavailable");
+    lblCpuTemp_->setText(tr("Temp: unavailable"));
     lblCpuTemp_->setStyleSheet("QLabel { font-size: 11px; color: #868e96; }");
   }
 
@@ -9944,17 +11204,17 @@ void MainWindow::updateOverviewGpuTelemetry(const QJsonObject& gpuStats) {
         .arg(overviewGpuDeviceUtilization_, 0, 'f', 0)
         .arg(overviewGpuRendererUtilization_, 0, 'f', 0)
         .arg(overviewGpuTilerUtilization_, 0, 'f', 0));
-    lblGpuLoadOverview_->setToolTip("System-wide GPU telemetry. It may be active even when the selected miner is CPU.");
+    lblGpuLoadOverview_->setToolTip(tr("System-wide GPU telemetry. It may be active even when the selected miner is CPU."));
 
     QString memoryText = QString("GPU Mem: %1 in use").arg(formatBytesText(overviewGpuMemoryInUse_));
     if (overviewGpuMemoryAllocated_ > 0) {
       memoryText += QString(" / %1 alloc").arg(formatBytesText(overviewGpuMemoryAllocated_));
     }
     lblGpuMemoryOverview_->setText(memoryText);
-    lblGpuMemoryOverview_->setToolTip("System-wide GPU memory from macOS AGX PerformanceStatistics");
+    lblGpuMemoryOverview_->setToolTip(tr("System-wide GPU memory from macOS AGX PerformanceStatistics"));
   } else {
-    lblGpuLoadOverview_->setText("GPU Load: unavailable");
-    lblGpuMemoryOverview_->setText("GPU Mem: unavailable");
+    lblGpuLoadOverview_->setText(tr("GPU Load: unavailable"));
+    lblGpuMemoryOverview_->setText(tr("GPU Mem: unavailable"));
     const QString reason = gpuStats.value("reason").toString();
     lblGpuLoadOverview_->setToolTip(reason);
     lblGpuMemoryOverview_->setToolTip(reason);
@@ -9969,7 +11229,7 @@ void MainWindow::updateOverviewGpuTelemetry(const QJsonObject& gpuStats) {
       parts << QString("GPU Fan %1 RPM").arg(overviewGpuFanRpm_);
     }
     lblGpuThermalsOverview_->setText(parts.join(" • "));
-    lblGpuThermalsOverview_->setToolTip("GPU thermal telemetry");
+    lblGpuThermalsOverview_->setToolTip(tr("GPU thermal telemetry"));
   } else {
     QString thermalSummary = "GPU Temp/Fan: unavailable";
     if (overviewGpuThermalReason_.contains("not GPU temperature or fan RPM", Qt::CaseInsensitive) ||
@@ -10078,15 +11338,15 @@ void MainWindow::resetOverviewMiningTelemetry() {
   overviewGpuTelemetrySeen_ = false;
   setOverviewLocalHashrate(0.0, "Local miner/session hashrate");
   if (lblGpuLoadOverview_) {
-    lblGpuLoadOverview_->setText("GPU Load: --");
+    lblGpuLoadOverview_->setText(tr("GPU Load: --"));
     lblGpuLoadOverview_->setToolTip({});
   }
   if (lblGpuMemoryOverview_) {
-    lblGpuMemoryOverview_->setText("GPU Mem: --");
+    lblGpuMemoryOverview_->setText(tr("GPU Mem: --"));
     lblGpuMemoryOverview_->setToolTip({});
   }
   if (lblGpuThermalsOverview_) {
-    lblGpuThermalsOverview_->setText("GPU Temp/Fan: --");
+    lblGpuThermalsOverview_->setText(tr("GPU Temp/Fan: --"));
     lblGpuThermalsOverview_->setToolTip({});
   }
   updateOverviewHardwareTelemetry();
@@ -10150,28 +11410,28 @@ void MainWindow::updateMiningStats(const QJsonObject& miningInfo) {
   // Update status
   if (mining) {
     lblMiningStatus_->setText(miningStatusActiveText());
-    lblMiningStatus_->setStyleSheet(chromePillStyle());
+    lblMiningStatus_->setStyleSheet(miningStatusStyle());
     isMining_ = true;
     if (activeMinerType_ == "none") {
       activeMinerType_ = "daemon";
       setMiningModeControlsLocked(true);
     }
     if (btnStartMining_) {
-      btnStartMining_->setText("Stop Mining");
-      btnStartMining_->setStyleSheet(headerButtonStyle());
-      btnStartMining_->setToolTip("Click to stop mining");
+      btnStartMining_->setText(tr("Stop Mining"));
+      btnStartMining_->setStyleSheet(miningButtonStyle());
+      btnStartMining_->setToolTip(tr("Click to stop mining"));
     }
   } else {
     lblMiningStatus_->setText(miningStatusInactiveText());
-    lblMiningStatus_->setStyleSheet(chromePillStyle());
+    lblMiningStatus_->setStyleSheet(miningStatusStyle());
     if (activeMinerType_ != "external" && activeMinerType_ != "stratum_worker" && activeMinerType_ != "gpu") {
       isMining_ = false;
       activeMinerType_ = "none";
       setMiningModeControlsLocked(false);
       if (btnStartMining_) {
-        btnStartMining_->setText("Start Mining");
-        btnStartMining_->setStyleSheet(headerButtonStyle());
-        btnStartMining_->setToolTip("Click to start mining");
+        btnStartMining_->setText(tr("Start Mining"));
+        btnStartMining_->setStyleSheet(miningButtonStyle());
+        btnStartMining_->setToolTip(tr("Click to start mining"));
       }
     }
   }
@@ -10241,9 +11501,9 @@ void MainWindow::onSetMiningAddress() {
   // Check wallet state first
   if (!walletUnlocked_) {
     QMessageBox::StandardButton reply = QMessageBox::warning(this,
-      "Wallet Locked",
-      "Your wallet must be unlocked to use wallet addresses for mining.\n\n"
-      "Would you like to unlock your wallet now?",
+      tr("Wallet Locked"),
+      tr("Your wallet must be unlocked to use wallet addresses for mining.\n\n"
+      "Would you like to unlock your wallet now?"),
       QMessageBox::Yes | QMessageBox::No,
       QMessageBox::Yes);
 
@@ -10253,47 +11513,14 @@ void MainWindow::onSetMiningAddress() {
     return;
   }
 
-  // Use the latest address from the Receive tab
-  if (tblAddresses_->rowCount() > 0) {
-    int lastRow = tblAddresses_->rowCount() - 1;
-    QString address = tblAddresses_->item(lastRow, 1)->text();
-
-    // v7: mining accepts Taproot (din1p...) or P2MR (din1r...)
-    const bool isTaproot = address.startsWith("din1p") ||
-                           address.startsWith("tdin1p") ||
-                           address.startsWith("rdin1p");
-    const bool isP2mr    = address.startsWith("din1r") ||
-                           address.startsWith("tdin1r") ||
-                           address.startsWith("rdin1r");
-
-    if (!isTaproot && !isP2mr) {
-      QMessageBox::StandardButton reply = QMessageBox::warning(this,
-        "Address Not Eligible for Mining",
-        QString("The selected address is neither Taproot nor P2MR:\n\n%1\n\n"
-                "Mining requires a Taproot (din1p...) or P2MR (din1r...) address.\n\n"
-                "Would you like to generate a new eligible address?")
-                .arg(address),
-        QMessageBox::Yes | QMessageBox::No,
-        QMessageBox::Yes);
-
-      if (reply == QMessageBox::Yes) {
-        onDeriveNewAddress();
-        return;
-      }
-      return;
-    }
-
-    edtMiningAddress_->setText(address);
-    QMessageBox::information(this, "Mining Address Set",
-      "Taproot mining address set to:\n" + address);
-  } else {
-    QMessageBox::warning(this, "No Wallet Address",
-      "No addresses found in your wallet.\n\n"
-      "Please generate a new Taproot address first:\n"
-      "1. Go to Receive tab\n"
-      "2. Click 'New Transparent Address' to generate a Taproot address\n"
-      "3. Return here and click 'Use Wallet' again");
-  }
+  if (!rpc_ || miningWalletAddressPending_ || currentWalletName_.isEmpty()) return;
+  miningWalletAddressPending_ = true;
+  miningWalletAddressRequestWallet_ = currentWalletName_;
+  miningWalletAddressPriorText_ = edtMiningAddress_ ? edtMiningAddress_->text() : QString();
+  updateWalletUIState();
+  // The Receive table may be empty or filtered even when this wallet owns
+  // addresses. Ask the wallet directly and select its first Taproot receive row.
+  rpc_->callNamedAs("wallet.listaddresses", QJsonObject{}, "mining.use_wallet_address");
 }
 
 void MainWindow::onBrowseMinerBinary() {
@@ -10370,7 +11597,7 @@ void MainWindow::onBrowseMinerBinary() {
 
   if (!path.isEmpty()) {
     if (poolSv2 && !sv2PathMatchesBackend(path, sv2UseGpu)) {
-      QMessageBox::warning(this, "Wrong SV2 Miner",
+      QMessageBox::warning(this, tr("Wrong SV2 Miner"),
         QString("The selected file does not match the current backend.\n\n"
                 "Backend: %1\nExpected binary: %2\nSelected: %3")
           .arg(sv2UseGpu ? "GPU (Metal)" : "CPU",
@@ -10395,7 +11622,7 @@ void MainWindow::onBrowseMinerBinary() {
       if (lblMiningStatus_ && !isMining_) {
         lblMiningStatus_->setText(miningStatusInactiveText());
         lblMiningStatus_->setToolTip(profileText);
-        lblMiningStatus_->setStyleSheet(chromePillStyle());
+        lblMiningStatus_->setStyleSheet(miningStatusStyle());
       }
     } else if (!probeError.isEmpty() && txtMiningOutput_) {
       txtMiningOutput_->append(QString("[Miner Detection] Auto-detect uncertain: %1").arg(probeError));
@@ -10410,8 +11637,8 @@ void MainWindow::onToggleLocalStratumServer() {
   }
 
   if (!rpc_ || !rpc_->isConnected()) {
-    QMessageBox::warning(this, "Daemon Required",
-      "Start and connect the daemon before starting the local Stratum server.");
+    QMessageBox::warning(this, tr("Daemon Required"),
+      tr("Start and connect the daemon before starting the local Stratum server."));
     return;
   }
 
@@ -10423,8 +11650,8 @@ void MainWindow::onToggleLocalStratumServer() {
                       payoutAddress.startsWith("tdin1r") ||
                       payoutAddress.startsWith("rdin1r");
   if (!isTaproot && !isP2mr) {
-    QMessageBox::warning(this, "Mining Address Required",
-      "Set a Taproot or P2MR mining address before starting the local Stratum server.");
+    QMessageBox::warning(this, tr("Mining Address Required"),
+      tr("Set a Taproot or P2MR mining address before starting the local Stratum server."));
     return;
   }
 
@@ -10432,16 +11659,16 @@ void MainWindow::onToggleLocalStratumServer() {
   const QString dataDir = rpc_->datadir();
   const QString cookiePath = QDir(dataDir).filePath(".cookie");
   if (!QFile::exists(cookiePath)) {
-    QMessageBox::warning(this, "RPC Cookie Missing",
+    QMessageBox::warning(this, tr("RPC Cookie Missing"),
       "Could not find the daemon RPC cookie at:\n\n" + cookiePath);
     return;
   }
 
   const QString stratumPath = findLocalStratumServerBinary();
   if (stratumPath.isEmpty()) {
-    QMessageBox::critical(this, "Stratum Server Not Found",
-      "Could not find dinero-stratum.\n\n"
-      "Build the Stratum server or set DINERO_STRATUM_PATH.");
+    QMessageBox::critical(this, tr("Stratum Server Not Found"),
+      tr("Could not find dinero-stratum.\n\n"
+      "Build the Stratum server or set DINERO_STRATUM_PATH."));
     return;
   }
 
@@ -10463,16 +11690,16 @@ void MainWindow::onToggleLocalStratumServer() {
     connect(localStratumProcess_, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
             this, [this](int exitCode, QProcess::ExitStatus) {
       if (btnLocalStratum_) {
-        btnLocalStratum_->setText("Start Local");
-        btnLocalStratum_->setToolTip(
-          "Start a localhost dinero-stratum server and use it as this pool endpoint.");
+        btnLocalStratum_->setText(tr("Start Local"));
+        btnLocalStratum_->setToolTip(tr(
+          "Start a localhost dinero-stratum server and use it as this pool endpoint."));
       }
       if (txtMiningOutput_ && !shuttingDown_) {
         txtMiningOutput_->append(QString("[Local Stratum] stopped (exit=%1)").arg(exitCode));
       }
       if (lblMiningStatus_ && !isMining_ && currentMiningMode() == "pool") {
-        lblMiningStatus_->setText("Pool mode ready (Stratum stopped)");
-        lblMiningStatus_->setStyleSheet(chromePillStyle());
+        lblMiningStatus_->setText(tr("Pool mode ready (Stratum stopped)"));
+        lblMiningStatus_->setStyleSheet(miningStatusStyle());
       }
     });
 
@@ -10514,18 +11741,18 @@ void MainWindow::onToggleLocalStratumServer() {
 
   localStratumProcess_->start(stratumPath, args);
   if (!localStratumProcess_->waitForStarted(3000)) {
-    QMessageBox::critical(this, "Stratum Server Failed",
+    QMessageBox::critical(this, tr("Stratum Server Failed"),
       "Failed to start dinero-stratum:\n\n" + localStratumProcess_->errorString());
     return;
   }
 
   if (btnLocalStratum_) {
-    btnLocalStratum_->setText("Stop Local");
-    btnLocalStratum_->setToolTip("Stop the localhost Stratum server.");
+    btnLocalStratum_->setText(tr("Stop Local"));
+    btnLocalStratum_->setToolTip(tr("Stop the localhost Stratum server."));
   }
   if (lblMiningStatus_) {
-    lblMiningStatus_->setText("Local Stratum ready");
-    lblMiningStatus_->setStyleSheet(chromePillStyle());
+    lblMiningStatus_->setText(tr("Local Stratum ready"));
+    lblMiningStatus_->setStyleSheet(miningStatusStyle());
   }
   updateStratumIdentityLabel();
 }
@@ -10547,13 +11774,13 @@ void MainWindow::stopLocalStratumServer() {
   }
 
   if (btnLocalStratum_) {
-    btnLocalStratum_->setText("Start Local");
-    btnLocalStratum_->setToolTip(
-      "Start a localhost dinero-stratum server and use it as this pool endpoint.");
+    btnLocalStratum_->setText(tr("Start Local"));
+    btnLocalStratum_->setToolTip(tr(
+      "Start a localhost dinero-stratum server and use it as this pool endpoint."));
   }
   if (lblMiningStatus_ && !isMining_ && currentMiningMode() == "pool") {
-    lblMiningStatus_->setText("Pool mode ready (Stratum stopped)");
-    lblMiningStatus_->setStyleSheet(chromePillStyle());
+    lblMiningStatus_->setText(tr("Pool mode ready (Stratum stopped)"));
+    lblMiningStatus_->setStyleSheet(miningStatusStyle());
   }
 }
 
@@ -10574,6 +11801,17 @@ void MainWindow::onMiningModeChanged(int index) {
   const bool poolV1  = (mode == "pool");
   const bool poolSv2 = (mode == "sv2_pool");
   const bool anyPool = poolV1 || poolSv2;
+
+  if (lblBlocksCaption_) {
+    lblBlocksCaption_->setText(poolSv2 ? tr("Block candidates:") : tr("Blocks:"));
+    lblBlocksCaption_->setToolTip(poolSv2
+      ? tr("Local block-target submissions. Pool and node acceptance is not confirmed here.")
+      : QString());
+  }
+  if (lblBlocksFound_ && !isMining_) {
+    lblBlocksFound_->setText(QString::number(poolSv2
+      ? mining_stats_.sv2_candidates_submitted : mining_stats_.blocks_found));
+  }
 
   if (lblMinerType_) {
     lblMinerType_->setVisible(!anyPool);
@@ -10638,7 +11876,7 @@ void MainWindow::onMiningModeChanged(int index) {
     } else {
       lblMiningStatus_->setText(miningStatusInactiveText());
     }
-    lblMiningStatus_->setStyleSheet(chromePillStyle());
+    lblMiningStatus_->setStyleSheet(miningStatusStyle());
   }
 
   onMinerTypeChanged(cmbMinerType_ ? cmbMinerType_->currentIndex() : 0);
@@ -10775,7 +12013,7 @@ void MainWindow::applyMiningFocusDim(bool enabled) {
     anyTarget = true;
   }
   if (auto* effect = ensureEffect(miningControlsGroup_, miningControlsDimEffect_)) {
-    applyStrength(effect, 0.52);
+    applyStrength(effect, 0.12);
     anyTarget = true;
   }
   if (auto* effect = ensureEffect(lblMiningOutputSection_, miningOutputLabelDimEffect_)) {
@@ -10839,6 +12077,8 @@ void MainWindow::setMiningOutputCinematicEnabled(bool enabled) {
     updateMiningOutputCinematicFrame();
     return;
   }
+
+  miningHashSamples_.clear();
 
   // Once a hidden cinematic has been stopped and restored to its idle
   // palette, mining-status polls must not repaint that hidden viewport.
@@ -10915,13 +12155,20 @@ void MainWindow::updateMiningOutputCinematicFrame() {
     QString headerFields;
     if (minerCtrl_->sampleCandidate(nonce, hash, headerFields, height, difficultyBits) &&
         !hash.isEmpty()) {
+      // A sample can only come from newly published work after a find: the
+      // miner retires the solved template before submitting it. This also
+      // clears the temporary status if queued template/find signals arrive
+      // in the opposite order.
+      if (miningFoundPendingTemplate_) {
+        miningFoundPendingTemplate_ = false;
+        if (!miningSessionHeader_.isEmpty())
+          replaceMiningOutputFirstLine(txtMiningOutput_, miningSessionHeader_);
+      }
       if (miningHashSamples_.isEmpty() ||
           miningHashSamples_.constLast().nonce != nonce ||
           miningHashSamples_.constLast().hash != hash) {
         MiningHashSample liveSample;
         liveSample.nonce = nonce;
-        liveSample.startsNewBlock = dinero::qt::startsNewBlock(miningTipHeight_, height);
-        miningTipHeight_ = height;
         liveSample.hash = hash;
         liveSample.headerFields = headerFields;
         liveSample.renderedLine.setText(headerFields);
@@ -10956,14 +12203,38 @@ void MainWindow::updateMiningOutputCinematicFrame() {
     for (int visual = 0; visual < count; ++visual) {
       const int sampleIndex = count - 1 - visual;
       const MiningHashSample& sample = miningHashSamples_.at(sampleIndex);
-      // The first row of a new block is a lighter grey; your own finds stay orange.
-      const auto colour = dinero::qt::hashRowColor(sample.blockFound, sample.highlightUntilMs > nowMs,
-                                                   sample.startsNewBlock);
-      painter.setPen(QColor(colour.r, colour.g, colour.b, colour.a));
-      painter.drawStaticText(
-        QPointF(8,
-                frameSize.height() - 6 - visual * rowHeight - metrics.ascent()),
-        sample.renderedLine);
+      // The chosen session hue applies to regular rows and older finds.
+      // Only the current find is orange.
+      const qint64 remainingMs = sample.highlightUntilMs - nowMs;
+      const auto colour = dinero::qt::hashRowColor(
+        sample.blockFound, remainingMs > 0, miningHashColorRgb_);
+      QColor rowColor(colour.r, colour.g, colour.b, colour.a);
+      qreal brightness = 0;
+      if (sample.blockFound && remainingMs > 0 &&
+          remainingMs <= dinero::qt::kBlockFoundHighlightMs) {
+        // The winning row keeps glowing as new template samples move it up.
+        // Its orange light swells four times, fading fully between glows.
+        const qreal progress = 1.0 - static_cast<qreal>(remainingMs) /
+                                   dinero::qt::kBlockFoundHighlightMs;
+        constexpr qreal kPi = 3.14159265358979323846;
+        const qreal wave = std::sin(progress * 4.0 * kPi);
+        brightness = wave * wave;
+        rowColor.setGreen(qRound(176 + 44 * brightness));
+        rowColor.setBlue(qRound(48 + 48 * brightness));
+        rowColor.setAlpha(qRound(225 + 30 * brightness));
+      }
+      const qreal textTop = frameSize.height() - 6 - visual * rowHeight - metrics.ascent();
+      if (brightness > 0) {
+        // Four translucent copies give this one cached row a brief warm halo.
+        // No extra frame timer or moving text is needed.
+        painter.setPen(QColor(255, 128, 16, qRound(60 * brightness)));
+        painter.drawStaticText(QPointF(6.5, textTop), sample.renderedLine);
+        painter.drawStaticText(QPointF(9.5, textTop), sample.renderedLine);
+        painter.drawStaticText(QPointF(8, textTop - 1.5), sample.renderedLine);
+        painter.drawStaticText(QPointF(8, textTop + 1.5), sample.renderedLine);
+      }
+      painter.setPen(rowColor);
+      painter.drawStaticText(QPointF(8, textTop), sample.renderedLine);
     }
     if (miningHashOverlay_) {
       miningHashOverlay_->setGeometry(viewport->rect());
@@ -11038,8 +12309,11 @@ void MainWindow::updateMiningOutputCinematicFrame() {
     const int y = row * rowHeight - pixelOffset + hashMetrics.ascent();
     const QString line = lineForRow(rowIndex);
     const quint64 rowTintSeed = static_cast<quint64>(rowIndex) * 0xBF58476D1CE4E5B9ULL;
-    const int alpha = 74 + static_cast<int>((rowTintSeed >> 19) % 34ULL);
-    painter.setPen(QColor(174, 184, 194, qBound(60, alpha, 112)));
+    // Pool mode uses the same session color as the embedded miner.
+    const int alpha = 175 + static_cast<int>((rowTintSeed >> 19) % 25ULL);
+    QColor rowColor = QColor::fromRgb(miningHashColorRgb_);
+    rowColor.setAlpha(alpha);
+    painter.setPen(rowColor);
     painter.drawText(0, y, line);
   }
 
@@ -11327,7 +12601,7 @@ void MainWindow::updateMiningStats() {
     // Process stopped - update UI to reflect reality
     isMining_ = false;
     lblMiningStatus_->setText(miningStatusInactiveText());
-    lblMiningStatus_->setStyleSheet(chromePillStyle());
+    lblMiningStatus_->setStyleSheet(miningStatusStyle());
     setMiningOutputCinematicEnabled(false);
     return;
   }
@@ -11349,7 +12623,7 @@ void MainWindow::updateMiningRuntimeLabel() {
 
   if (mining_stats_.mining_started <= 0) {
     lblMiningUptime_->setText("-");
-    lblMiningUptime_->setStyleSheet("QLabel { color: #868e96; }");
+    lblMiningUptime_->setStyleSheet(miningStatStyle("#868e96"));
     return;
   }
 
@@ -11360,17 +12634,11 @@ void MainWindow::updateMiningRuntimeLabel() {
   const int minutes = (seconds % 3600) / 60;
   const int secs = seconds % 60;
 
-  QString runtime;
-  if (hours > 0) {
-    runtime = QString("%1h %2m %3s").arg(hours).arg(minutes).arg(secs);
-  } else if (minutes > 0) {
-    runtime = QString("%1m %2s").arg(minutes).arg(secs);
-  } else {
-    runtime = QString("%1s").arg(secs);
-  }
-
-  lblMiningUptime_->setText(runtime);
-  lblMiningUptime_->setStyleSheet("QLabel { color: #d6dde6; font-weight: bold; }");
+  lblMiningUptime_->setText(QString("%1:%2:%3")
+                                .arg(hours, 2, 10, QChar('0'))
+                                .arg(minutes, 2, 10, QChar('0'))
+                                .arg(secs, 2, 10, QChar('0')));
+  lblMiningUptime_->setStyleSheet(miningStatStyle("#bec8d0", true));
 }
 
 // Handle external miner stats response from daemon
@@ -11393,7 +12661,7 @@ void MainWindow::handleExternalMinerStats(const QJsonObject& stats) {
     statusText = QString("⛏️ External miner active | Templates: %1 | Last: %2s ago")
                    .arg(templates)
                    .arg(lastAgo);
-    lblHashrate_->setStyleSheet("QLabel { color: #d6dde6; font-weight: bold; }");
+    lblHashrate_->setStyleSheet("QLabel { color: #bec8d0; font-weight: bold; }");
   } else if (templates > 0) {
     statusText = QString("⏸️ External miner idle | Templates: %1 | Last: %2s ago")
                    .arg(templates)
@@ -11424,15 +12692,15 @@ void MainWindow::handleExternalMinerStats(const QJsonObject& stats) {
 
     // Color: green if accepted, red if rejections, neutral otherwise
     if (acceptedBlocks > 0 && rejectedBlocks == 0) {
-      lblBlocksFound_->setStyleSheet("QLabel { color: #d6dde6; font-weight: bold; }");
+      lblBlocksFound_->setStyleSheet(miningStatStyle("#bec8d0", true));
     } else if (rejectedBlocks > 0) {
-      lblBlocksFound_->setStyleSheet("QLabel { color: #b7c0ca; }");
+      lblBlocksFound_->setStyleSheet(miningStatStyle("#b7c0ca"));
     } else {
-      lblBlocksFound_->setStyleSheet("");
+      lblBlocksFound_->setStyleSheet(miningStatStyle());
     }
   } else {
-    lblBlocksFound_->setText("No block submissions yet");
-    lblBlocksFound_->setStyleSheet("QLabel { color: #868e96; font-style: italic; }");
+    lblBlocksFound_->setText(tr("No block submissions yet"));
+    lblBlocksFound_->setStyleSheet(miningStatStyle("#868e96", false, true));
   }
 
   // Build detailed tooltip with rejection reasons breakdown
@@ -11483,7 +12751,7 @@ void MainWindow::parseMiningOutput(const QString& line) {
 
     // Show visual feedback but make clear this is unconfirmed
     lblMiningStatus_->setText(miningStatusActiveText() + " | Candidate solved - verifying with consensus...");
-    lblMiningStatus_->setStyleSheet(chromePillStyle());
+    lblMiningStatus_->setStyleSheet(miningStatusStyle());
 
     // After 3 seconds, query daemon for actual chain state
     // The daemon is the ONLY authority on block acceptance
@@ -11491,7 +12759,7 @@ void MainWindow::parseMiningOutput(const QString& line) {
       rpc_->call("getblockchaininfo", QJsonArray{});
       // Result handled in onRpcResult - will update UI with real chain tip
       lblMiningStatus_->setText(miningStatusActiveText());
-      lblMiningStatus_->setStyleSheet(chromePillStyle());
+      lblMiningStatus_->setStyleSheet(miningStatusStyle());
     });
 
     // Reload transaction history to check for new coinbase rewards
@@ -11508,7 +12776,7 @@ void MainWindow::parseMiningOutput(const QString& line) {
     mining_stats_.current_hashrate = parseHashrateToHps(match.captured(1), match.captured(2));
     // Display miner-reported hashrate (clearly labeled as miner output)
     lblCurrentHash_->setText(hashStr);
-    lblCurrentHash_->setToolTip("Hashrate reported by external miner (self-reported)");
+    lblCurrentHash_->setToolTip(tr("Hashrate reported by external miner (self-reported)"));
     setOverviewLocalHashrate(mining_stats_.current_hashrate,
                              "Local hashrate reported by the active miner process");
   }
@@ -11571,6 +12839,12 @@ void MainWindow::parseMiningOutput(const QString& line) {
   }
 }
 
+void MainWindow::onOrchardBalanceChanged(bool known, quint64 confirmedUna, bool current, quint64 height) {
+  if (known) cachedOrchard_ = OrchardDisplay::KnownBalance{confirmedUna, height, true, current};
+  else cachedOrchard_.reset();
+  updateWalletBalanceDisplay();
+}
+
 void MainWindow::loadTransactionHistory() {
   QString txType = "all";
   if (cmbTxTypeFilter_) {
@@ -11585,11 +12859,15 @@ void MainWindow::loadTransactionHistory() {
   }
 
   QJsonObject params{
-    {"count", 200},
+    {"count", historyCount_},
     {"offset", 0},
     {"type", txType}
   };
 
+  if (lblTransactionFooter_) {  // what was asked for, for the footer and for tests
+    lblTransactionFooter_->setProperty("askedCount", historyCount_);
+    lblTransactionFooter_->setProperty("askedType", txType);
+  }
   qDebug() << "Loading transaction history with type filter:" << txType;
   rpc_->callNamed("wallet.listtransactions", params);
 }
@@ -11600,6 +12878,14 @@ void MainWindow::updateTransactionTable(const QJsonArray& transactions) {
   
   qDebug() << "Updating transaction table with" << transactions.size() << "transactions";
   const QString activeFilter = cmbTxTypeFilter_ ? cmbTxTypeFilter_->currentData().toString() : QStringLiteral("all");
+  if (lblTransactionFooter_) {
+    const int received = static_cast<int>(transactions.size());
+    const bool more = received >= historyCount_ && historyCount_ < 5000;
+    lblTransactionFooter_->setText(OrchardDisplay::historyFooter(
+        received, more ? received : received + 1,
+        cmbTxTypeFilter_ ? cmbTxTypeFilter_->currentText().section(" (", 0, 0) : QStringLiteral("All")));
+    if (btnShowOlderTxs_) btnShowOlderTxs_->setVisible(more);
+  }
   
   for (const QJsonValue& txVal : transactions) {
     if (!txVal.isObject()) continue;
@@ -11660,6 +12946,11 @@ void MainWindow::updateTransactionTable(const QJsonArray& transactions) {
       amountStr = QString("+%1").arg(qAbs(amount), 0, 'f', 8);
       amountColor = QColor("#339af0"); // Blue for mining
       uiTypeKey = "mined";
+    } else if (const QString privacyMove = dinero::qt::privacyMoveTypeLabel(type);
+               !privacyMove.isEmpty()) {
+      typeIcon = privacyMove;
+      amountStr = amountHidden && !displayAmount.isEmpty() ? displayAmount : QString::number(amount, 'f', 8);
+      amountColor = QColor("#b197fc"); // Violet for moves into/out of the private pool
     } else {
       typeIcon = "❓ " + type;
       amountStr = amountHidden && !displayAmount.isEmpty() ? displayAmount : QString::number(amount, 'f', 8);
@@ -11855,9 +13146,9 @@ void MainWindow::updateUTXOTable(const QJsonArray& utxos) {
         .arg(chainTiming_.approxDuration(maturityRemaining)));
     } else if (isCoinbase && isMature) {
       maturityItem->setForeground(QBrush(QColor("#51cf66"))); // Green for mature
-      maturityItem->setToolTip("Coinbase output is fully mature and spendable");
+      maturityItem->setToolTip(tr("Coinbase output is fully mature and spendable"));
     } else {
-      maturityItem->setToolTip("Regular transaction (not coinbase)");
+      maturityItem->setToolTip(tr("Regular transaction (not coinbase)"));
     }
     tblUTXOs->setItem(row, 4, maturityItem);
 
@@ -11880,7 +13171,8 @@ void MainWindow::updateUTXOTable(const QJsonArray& utxos) {
   // If no UTXOs, show helpful message
   if (page.total_rows == 0) {
     tblUTXOs->setRowCount(1);
-    auto *item = new QTableWidgetItem("No UTXOs found. Start mining or receive DIN to see unspent outputs!");
+    auto *item = new QTableWidgetItem(
+        "No mature UTXOs yet. Mined rewards appear here after 100 confirmations.");
     item->setForeground(QBrush(QColor("#868e96")));
     item->setTextAlignment(Qt::AlignCenter);
     tblUTXOs->setItem(0, 0, item);
@@ -11905,6 +13197,7 @@ void MainWindow::updateUTXOTable(const QJsonArray& utxos) {
       btnConsolidate_->setText(QString("\xF0\x9F\xA7\xB9 Consolidate (%1 UTXOs)").arg(cachedUtxoCount_));
       btnConsolidate_->setVisible(true);
       btnConsolidate_->setEnabled(
+        walletSendReady_ && !walletTransparentV3SendReady_ &&
         dinero::qt::shouldEnableConsolidation(cachedUtxoCount_, consolidationInFlight_));
     } else {
       btnConsolidate_->setVisible(false);
@@ -11944,10 +13237,10 @@ void MainWindow::updateContractsTable(const QJsonValue& txList) {
       tblContracts_->setItem(row, 3, new QTableWidgetItem(
         created > 0 ? QDateTime::fromSecsSinceEpoch(created).toString(Qt::ISODate) : "Unknown"));
       auto *status = new QTableWidgetItem("Tracked");
-      status->setToolTip("Recovery descriptor and watch script are persisted in the active wallet.");
+      status->setToolTip(tr("Recovery descriptor and watch script are persisted in the active wallet."));
       status->setForeground(QColor("#2ecc71"));
       tblContracts_->setItem(row, 4, status);
-      auto *inspect = new QPushButton("Inspect");
+      auto *inspect = new QPushButton(tr("Inspect"));
       inspect->setStyleSheet(chromeButtonStyle());
       const QString recovery = descriptor.value("recovery_descriptor").toString();
       connect(inspect, &QPushButton::clicked, this, [this, recovery]() {
@@ -12042,9 +13335,9 @@ void MainWindow::updateContractsTable(const QJsonValue& txList) {
 
     // Actions column — Withdraw button for active contracts
     if (status == "Active") {
-      auto *btnWithdraw = new QPushButton("Withdraw");
+      auto *btnWithdraw = new QPushButton(tr("Withdraw"));
       btnWithdraw->setStyleSheet(chromeButtonStyle());
-      btnWithdraw->setToolTip("Spend from this contract (requires satisfying the covenant conditions)");
+      btnWithdraw->setToolTip(tr("Spend from this contract (requires satisfying the covenant conditions)"));
       QString txid = tx.value("txid").toString();
       int txVersion = version;
       double contractAmount = qAbs(amount);
@@ -12059,7 +13352,7 @@ void MainWindow::updateContractsTable(const QJsonValue& txList) {
         if (!ok || dest.trimmed().isEmpty()) return;
 
         QMessageBox confirmBox(this);
-        confirmBox.setWindowTitle("Confirm Contract Spend");
+        confirmBox.setWindowTitle(tr("Confirm Contract Spend"));
         confirmBox.setText(QString(
           "<b>Spend Contract</b><br><br>"
           "<b>Contract UTXO:</b> %1:%2<br>"
@@ -12075,10 +13368,10 @@ void MainWindow::updateContractsTable(const QJsonValue& txList) {
         confirmBox.exec();
         if (confirmBox.clickedButton() != confirmBtn) return;
 
-        QMessageBox::warning(this, "Legacy Contract Record",
-          "This transaction-history record has no recovery descriptor. "
+        QMessageBox::warning(this, tr("Legacy Contract Record"),
+          tr("This transaction-history record has no recovery descriptor. "
           "The wallet will not guess its spending conditions. Import the "
-          "original descriptor before attempting a spend.");
+          "original descriptor before attempting a spend."));
       });
       tblContracts_->setCellWidget(row, 5, btnWithdraw);
 
@@ -12117,25 +13410,25 @@ void MainWindow::onStartMining() {
   // Local solo miners need the daemon RPC connection. Remote pool miners do
   // not, and should keep working through daemon reconnects or wallet changes.
   if (miningModeNeedsDaemon(mode) && (!connectionMgr_ || !connectionMgr_->isConnected())) {
-    QMessageBox::warning(this, "Daemon Not Connected",
-      "Cannot start mining - daemon is not connected!\n\n"
+    QMessageBox::warning(this, tr("Daemon Not Connected"),
+      tr("Cannot start mining - daemon is not connected!\n\n"
       "Please start the daemon first:\n"
       "1. Click 'Start Daemon' button\n"
       "2. Wait for connection to establish\n"
-      "3. Then try starting the miner again.");
+      "3. Then try starting the miner again."));
     return;
   }
 
   QString addr = edtMiningAddress_->text().trimmed();
   if (addr.isEmpty()) {
-    QMessageBox::warning(this, "No Mining Address",
-      "Please set a mining address first!\n\n"
+    QMessageBox::warning(this, tr("No Mining Address"),
+      tr("Please set a mining address first!\n\n"
       "Steps to set up mining:\n"
       "1. Go to the Receive tab\n"
       "2. Unlock your wallet (if encrypted)\n"
       "3. Click 'New Transparent Address' to generate a Taproot address\n"
       "4. Return here and click 'Use Wallet'\n\n"
-      "Mining rewards will be sent to your wallet's Taproot address.");
+      "Mining rewards will be sent to your wallet's Taproot address."));
     return;
   }
 
@@ -12155,7 +13448,7 @@ void MainWindow::onStartMining() {
       currentType = "P2PKH (Legacy)";
     }
 
-    QMessageBox::warning(this, "Address Not Eligible for Mining",
+    QMessageBox::warning(this, tr("Address Not Eligible for Mining"),
       QString("<h3>Mining Requires a Taproot or P2MR Address</h3>"
       "<p>v7 accepts Taproot (din1p...) or P2MR (din1r...) coinbase outputs.</p>"
       "<p><b>Your address:</b> %1</p>"
@@ -12229,7 +13522,7 @@ void MainWindow::startInternalMiner(bool useGpu) {
   mining_stats_.total_hashes = 0;
   mining_stats_.hashrate_samples.clear();
   if (lblBlocksFound_) lblBlocksFound_->setText("0");
-  if (lblCurrentHash_) lblCurrentHash_->setText("0.00 MH/s");
+  if (lblCurrentHash_) lblCurrentHash_->setText(tr("0.00 MH/s"));
   updateMiningRuntimeLabel();
 
   // Use MinerController (in-process mining via dinero-solo-miner library)
@@ -12254,7 +13547,7 @@ void MainWindow::startGPUMiner() {
   QString addr = edtMiningAddress_->text().trimmed();
 
   if (miningProcess_ && miningProcess_->state() == QProcess::Running) {
-    QMessageBox::information(this, "Already Mining", "GPU mining is already running!");
+    QMessageBox::information(this, tr("Already Mining"), tr("GPU mining is already running!"));
     return;
   }
 
@@ -12293,7 +13586,7 @@ void MainWindow::startGPUMiner() {
   }
 
   if (gpuMinerPath.isEmpty()) {
-    QMessageBox::critical(this, "GPU Miner Not Found",
+    QMessageBox::critical(this, tr("GPU Miner Not Found"),
 #if defined(Q_OS_WIN)
       "Could not find CUDA-capable dinero-miner.exe.\n\n"
       "Build it with:\n"
@@ -12317,9 +13610,9 @@ void MainWindow::startGPUMiner() {
   // Update UI
   lblBlocksFound_->setText("0");
   updateMiningRuntimeLabel();
-  lblCurrentHash_->setText("0.00 MH/s");
-  lblTotalHashes_->setText("0 hashes");
-  lblHashrate_->setText("⛏️ GPU Initializing...");
+  lblCurrentHash_->setText(tr("0.00 MH/s"));
+  lblTotalHashes_->setText(tr("0 hashes"));
+  lblHashrate_->setText(tr("⛏️ GPU Initializing..."));
 
   // Create process if needed (reuses same miningProcess_ as external miner)
   if (!miningProcess_) {
@@ -12365,11 +13658,11 @@ void MainWindow::startGPUMiner() {
       activeMinerType_ = "none";
       setMiningModeControlsLocked(false);
       setMiningOutputCinematicEnabled(false);
-      btnStartMining_->setText("Start Mining");
-      btnStartMining_->setStyleSheet(headerButtonStyle());
-      btnStartMining_->setToolTip("Click to start mining");
+      btnStartMining_->setText(tr("Start Mining"));
+      btnStartMining_->setStyleSheet(miningButtonStyle());
+      btnStartMining_->setToolTip(tr("Click to start mining"));
       lblMiningStatus_->setText(miningStatusInactiveText());
-      lblMiningStatus_->setStyleSheet(chromePillStyle());
+      lblMiningStatus_->setStyleSheet(miningStatusStyle());
       txtMiningOutput_->append("\n=== GPU Mining stopped ===\n");
       resetOverviewMiningTelemetry();
     });
@@ -12391,10 +13684,10 @@ void MainWindow::startGPUMiner() {
   }
 
   if (stratumEndpoint.isEmpty()) {
-    QMessageBox::warning(this, "Pool Endpoint Required",
-      "CUDA GPU mining on Windows uses the Stratum miner.\n\n"
+    QMessageBox::warning(this, tr("Pool Endpoint Required"),
+      tr("CUDA GPU mining on Windows uses the Stratum miner.\n\n"
       "Set the Pool Endpoint in the Mining tab, for example:\n"
-      "127.0.0.1:3333");
+      "127.0.0.1:3333"));
     return;
   }
 
@@ -12427,26 +13720,21 @@ void MainWindow::startGPUMiner() {
 
   miningProcess_->start(gpuMinerPath, args);
   if (!miningProcess_->waitForStarted(5000)) {
-    QMessageBox::critical(this, "GPU Miner Failed",
+    QMessageBox::critical(this, tr("GPU Miner Failed"),
       QString("Failed to start GPU miner:\n%1").arg(miningProcess_->errorString()));
     return;
   }
 
   isMining_ = true;
   activeMinerType_ = "gpu";
-  btnStartMining_->setText("Stop Mining");
-  btnStartMining_->setStyleSheet(
-    "QPushButton { background: #da3633; color: white; border: none; border-radius: 8px; "
-    "padding: 6px 16px; font-weight: bold; } "
-    "QPushButton:hover { background: #f85149; }");
+  btnStartMining_->setText(tr("Stop Mining"));
+  btnStartMining_->setStyleSheet(miningButtonStyle());
 #if defined(Q_OS_WIN)
-  lblMiningStatus_->setText("CUDA Mining Active");
+  lblMiningStatus_->setText(tr("CUDA Mining Active"));
 #else
-  lblMiningStatus_->setText("GPU Mining Active");
+  lblMiningStatus_->setText(tr("GPU Mining Active"));
 #endif
-  lblMiningStatus_->setStyleSheet(
-    "QLabel { background: #1f6feb; color: white; border-radius: 10px; "
-    "padding: 3px 10px; font-size: 11px; font-weight: bold; }");
+  lblMiningStatus_->setStyleSheet(miningStatusStyle());
   setMiningModeControlsLocked(true);
   setMiningOutputCinematicEnabled(true);
 
@@ -12466,7 +13754,7 @@ void MainWindow::startExternalMiner() {
 
   // External miner process (reactivated from preserved code)
   if (miningProcess_ && miningProcess_->state() == QProcess::Running) {
-    QMessageBox::information(this, "Already Mining", "Mining is already running!");
+    QMessageBox::information(this, tr("Already Mining"), tr("Mining is already running!"));
     return;
   }
 
@@ -12550,7 +13838,7 @@ void MainWindow::startExternalMiner() {
     notFoundMessage += QString("\nYou can also set %1 environment variable.\n\n").arg(envVar);
     notFoundMessage += QStringLiteral("To build the miner:\n");
     notFoundMessage += QString("cmake --build build --target %1").arg(displayName);
-    QMessageBox::critical(this, "Miner Not Found", notFoundMessage);
+    QMessageBox::critical(this, tr("Miner Not Found"), notFoundMessage);
     return;
   }
   
@@ -12564,9 +13852,9 @@ void MainWindow::startExternalMiner() {
   // Update UI
   lblBlocksFound_->setText("0");
   updateMiningRuntimeLabel();
-  lblCurrentHash_->setText("0.00 MH/s");
-  lblTotalHashes_->setText("0 hashes");
-  lblHashrate_->setText("⛏️ Initializing...");
+  lblCurrentHash_->setText(tr("0.00 MH/s"));
+  lblTotalHashes_->setText(tr("0 hashes"));
+  lblHashrate_->setText(tr("⛏️ Initializing..."));
   
   // Create process if needed
   if (!miningProcess_) {
@@ -12628,12 +13916,12 @@ void MainWindow::startExternalMiner() {
       activeMinerType_ = "none";
       setMiningModeControlsLocked(false);
       setMiningOutputCinematicEnabled(false);
-      btnStartMining_->setText("Start Mining");
-      btnStartMining_->setStyleSheet(headerButtonStyle());
-      btnStartMining_->setToolTip("Click to start mining");
+      btnStartMining_->setText(tr("Start Mining"));
+      btnStartMining_->setStyleSheet(miningButtonStyle());
+      btnStartMining_->setToolTip(tr("Click to start mining"));
 
       lblMiningStatus_->setText(miningStatusInactiveText());
-      lblMiningStatus_->setStyleSheet(chromePillStyle());
+      lblMiningStatus_->setStyleSheet(miningStatusStyle());
       resetOverviewMiningTelemetry();
       txtMiningOutput_->append("\n=== Mining stopped ===\n");
     });
@@ -12670,18 +13958,18 @@ void MainWindow::startExternalMiner() {
   }
 
   if (poolMode && stratumEndpoint.isEmpty()) {
-    QMessageBox::warning(this, "Pool Endpoint Required",
-      "Pool mode requires a Stratum endpoint.\n\n"
+    QMessageBox::warning(this, tr("Pool Endpoint Required"),
+      tr("Pool mode requires a Stratum endpoint.\n\n"
       "Set it in the Mining tab (Pool Endpoint), for example:\n"
-      "127.0.0.1:3333");
+      "127.0.0.1:3333"));
     setMiningModeControlsLocked(false);
     setMiningOutputCinematicEnabled(false);
     if (miningStatsTimer_) {
       miningStatsTimer_->stop();
     }
     if (lblMiningStatus_) {
-      lblMiningStatus_->setText("Pool mode ready (set endpoint)");
-      lblMiningStatus_->setStyleSheet(chromePillStyle());
+      lblMiningStatus_->setText(tr("Pool mode ready (set endpoint)"));
+      lblMiningStatus_->setStyleSheet(miningStatusStyle());
     }
     return;
   }
@@ -12803,12 +14091,12 @@ void MainWindow::startExternalMiner() {
 
     // v0.14.0.4: Set mining state and update toggle button
     isMining_ = true;
-    btnStartMining_->setText("Stop Mining");
-    btnStartMining_->setStyleSheet(headerButtonStyle());
-    btnStartMining_->setToolTip("Click to stop mining");
+    btnStartMining_->setText(tr("Stop Mining"));
+    btnStartMining_->setStyleSheet(miningButtonStyle());
+    btnStartMining_->setToolTip(tr("Click to stop mining"));
 
     lblMiningStatus_->setText(poolMode ? "Pool Mining Active" : miningStatusActiveText());
-    lblMiningStatus_->setStyleSheet(chromePillStyle());
+    lblMiningStatus_->setStyleSheet(miningStatusStyle());
     setMiningOutputCinematicEnabled(true);
     txtMiningOutput_->append("=== Mining started ===");
     txtMiningOutput_->append(QString("Mode: %1").arg(poolMode ? "Pool (Stratum)" : "Solo (RPC)"));
@@ -12841,7 +14129,7 @@ void MainWindow::startExternalMiner() {
       miningStatsTimer_->stop();
     }
     lblMiningStatus_->setText(miningStatusInactiveText());
-    lblMiningStatus_->setStyleSheet(chromePillStyle());
+    lblMiningStatus_->setStyleSheet(miningStatusStyle());
     resetOverviewMiningTelemetry();
 
     QString detail = attemptDiagnostics.join("\n");
@@ -12851,7 +14139,7 @@ void MainWindow::startExternalMiner() {
     if (!poolMode && detectedProfile == "stratum") {
       detail += "\n\nThis miner appears Stratum-oriented; switch to Pool mode for Stratum mining.";
     }
-    QMessageBox::critical(this, "Failed to Start",
+    QMessageBox::critical(this, tr("Failed to Start"),
       QString("Could not start external miner in %1 mode.\n\n")
         .arg(poolMode ? "Pool/Stratum" : "Solo/RPC") +
       "Details:\n" + detail);
@@ -12882,17 +14170,17 @@ void MainWindow::onStopMining() {
 void MainWindow::startSv2Miner() {
   const QString addr = edtMiningAddress_->text().trimmed();
   if (miningProcess_ && miningProcess_->state() == QProcess::Running) {
-    QMessageBox::information(this, "Already Mining", "Mining is already running!");
+    QMessageBox::information(this, tr("Already Mining"), tr("Mining is already running!"));
     return;
   }
 
   const QString payoutScript = addressToScriptPubKeyHex(addr);
   if (payoutScript.isEmpty()) {
-    QMessageBox::warning(this, "Address Not Decodable",
-      "Could not convert mining address to a scriptPubKey.\n\n"
+    QMessageBox::warning(this, tr("Address Not Decodable"),
+      tr("Could not convert mining address to a scriptPubKey.\n\n"
       "SV2 pool mining requires a Taproot (din1p…) or P2MR (din1r…) "
       "bech32m address. Generate one in the Receive tab, then click "
-      "'Use Wallet'.");
+      "'Use Wallet'."));
     return;
   }
 
@@ -12902,10 +14190,10 @@ void MainWindow::startSv2Miner() {
   if (rewardMode == QStringLiteral("shared") &&
       (payoutScript.size() != 68 ||
        !payoutScript.startsWith(QStringLiteral("5120"), Qt::CaseInsensitive))) {
-    QMessageBox::warning(this, "Taproot Address Required",
-      "Pool Shared credits its PPLNS ledger to a Taproot (din1p...) address.\n\n"
+    QMessageBox::warning(this, tr("Taproot Address Required"),
+      tr("Pool Shared credits its PPLNS ledger to a Taproot (din1p...) address.\n\n"
       "Select a Taproot mining address, or choose Pool Solo to keep using "
-      "this address.");
+      "this address."));
     return;
   }
 
@@ -13072,10 +14360,10 @@ void MainWindow::startSv2Miner() {
           obj.value("error").toString());
       } else if (event == "share_submitted") {
         if (obj.value("meets_block_target").toBool()) {
-          mining_stats_.blocks_found += 1;
-          if (lblBlocksFound_) lblBlocksFound_->setText(QString::number(mining_stats_.blocks_found));
-          appendSv2EventLine(txtMiningOutput_, "block",
-            QString("FOUND hash=%1 nonce=%2")
+          mining_stats_.sv2_candidates_submitted += 1;
+          if (lblBlocksFound_) lblBlocksFound_->setText(QString::number(mining_stats_.sv2_candidates_submitted));
+          appendSv2EventLine(txtMiningOutput_, "candidate",
+            QString("SUBMITTED hash=%1 nonce=%2 (node result unconfirmed)")
               .arg(obj.value("hash").toString())
               .arg(obj.value("nonce").toString()),
             "#f6c85f",
@@ -13181,9 +14469,9 @@ void MainWindow::startSv2Miner() {
     }
     if (lblMiningStatus_) {
       lblMiningStatus_->setText(miningStatusInactiveText());
-      lblMiningStatus_->setStyleSheet(chromePillStyle());
+      lblMiningStatus_->setStyleSheet(miningStatusStyle());
     }
-    if (btnStartMining_) btnStartMining_->setText("Start Mining");
+    if (btnStartMining_) btnStartMining_->setText(tr("Start Mining"));
   });
 
   if (txtMiningOutput_) {
@@ -13214,7 +14502,7 @@ void MainWindow::startSv2Miner() {
   externalMinerStopRequested_ = false;
   miningProcess_->start(minerPath, args);
   if (!miningProcess_->waitForStarted(5000)) {
-    QMessageBox::critical(this, "SV2 Miner Failed to Start",
+    QMessageBox::critical(this, tr("SV2 Miner Failed to Start"),
       QString("dinero-sv2-miner did not start:\n%1").arg(miningProcess_->errorString()));
     miningProcess_->deleteLater();
     miningProcess_ = nullptr;
@@ -13227,24 +14515,25 @@ void MainWindow::startSv2Miner() {
   mining_stats_.mining_started = QDateTime::currentMSecsSinceEpoch();
   mining_stats_.current_hashrate = 0.0;
   mining_stats_.sv2_shares_accepted = 0;
+  mining_stats_.sv2_candidates_submitted = 0;
   mining_stats_.sv2_hashrate_updates = 0;
   mining_stats_.sv2_window_bps = -1;
   mining_stats_.sv2_window_shares = 0;
   if (lblCurrentHash_) lblCurrentHash_->setText("0.00");
   if (lblBlocksFound_) lblBlocksFound_->setText("0");
   updateMiningRuntimeLabel();
-  if (lblSv2Shares_) lblSv2Shares_->setText("Shares: 0");
+  if (lblSv2Shares_) lblSv2Shares_->setText(tr("Shares: 0"));
   setMiningModeControlsLocked(true);
   updateMiningStats();
   if (miningStatsTimer_) {
     miningStatsTimer_->start(1000);
   }
-  if (btnStartMining_) btnStartMining_->setText("Stop Mining");
+  if (btnStartMining_) btnStartMining_->setText(tr("Stop Mining"));
   if (lblMiningStatus_) {
     lblMiningStatus_->setText(rewardMode == QStringLiteral("shared")
       ? "Mining (SV2 Pool Shared)"
       : "Mining (SV2 Pool Solo)");
-    lblMiningStatus_->setStyleSheet(chromePillStyle() + " color: #2cb84a;");
+    lblMiningStatus_->setStyleSheet(miningStatusStyle());
   }
   setMiningOutputCinematicEnabled(true);
 }
@@ -13292,7 +14581,7 @@ void MainWindow::stopExternalMiner() {
 
   if (miningProcess_ && miningProcess_->state() == QProcess::Running) {
     lblMiningStatus_->setText(miningStatusInactiveText() + " | Stopping miner...");
-    lblMiningStatus_->setStyleSheet(chromePillStyle());
+    lblMiningStatus_->setStyleSheet(miningStatusStyle());
 
     externalMinerStopRequested_ = true;
     miningProcess_->terminate();
@@ -13315,39 +14604,39 @@ void MainWindow::stopExternalMiner() {
   setMiningModeControlsLocked(false);
   setMiningOutputCinematicEnabled(false);
   resetOverviewMiningTelemetry();
-  btnStartMining_->setText("Start Mining");
-  btnStartMining_->setStyleSheet(headerButtonStyle());
-  btnStartMining_->setToolTip("Click to start mining");
+  btnStartMining_->setText(tr("Start Mining"));
+  btnStartMining_->setStyleSheet(miningButtonStyle());
+  btnStartMining_->setToolTip(tr("Click to start mining"));
 
   // Update status label
   lblMiningStatus_->setText(miningStatusInactiveText());
-  lblMiningStatus_->setStyleSheet(chromePillStyle());
+  lblMiningStatus_->setStyleSheet(miningStatusStyle());
   if (lblHashrate_) {
-    lblHashrate_->setText("0.00 MH/s");
+    lblHashrate_->setText(tr("0.00 MH/s"));
   }
   if (lblMiningUptime_) {
     lblMiningUptime_->setText("-");
-    lblMiningUptime_->setStyleSheet("QLabel { color: #868e96; }");
+    lblMiningUptime_->setStyleSheet(miningStatStyle("#868e96"));
   }
   resetOverviewMiningTelemetry();
 }
 
 void MainWindow::onCreateWallet() {
   if (walletSwitchInFlight_) {
-    QMessageBox::information(this, "Wallet Switch In Progress",
-      "Wait for the current wallet switch to finish before creating or restoring another wallet.");
+    QMessageBox::information(this, tr("Wallet Switch In Progress"),
+      tr("Wait for the current wallet switch to finish before creating or restoring another wallet."));
     return;
   }
 
   if (!activeReservationId_.isEmpty() || sendSubmissionPending_ || (privateCovenantWidget_ && privateCovenantWidget_->submissionPending())) {
-    QMessageBox::warning(this, "Send In Progress",
-      "A send is in progress. Wait for it to finish before creating or restoring another wallet.");
+    QMessageBox::warning(this, tr("Send In Progress"),
+      tr("A send is in progress. Wait for it to finish before creating or restoring another wallet."));
     return;
   }
 
   if (walletRescanning_) {
-    QMessageBox::warning(this, "Wallet Scan In Progress",
-      "Wait for the current wallet scan to finish before creating or restoring another wallet.");
+    QMessageBox::warning(this, tr("Wallet Scan In Progress"),
+      tr("Wait for the current wallet scan to finish before creating or restoring another wallet."));
     return;
   }
 
@@ -13389,12 +14678,14 @@ void MainWindow::onCreateWallet() {
 
     walletSwitchInFlight_ = true;
     pendingWalletOpenName_ = previousWallet;
+    confirmedWalletOpenName_.clear();
+    confirmedWalletOpenUnlocked_ = false;
     updateWalletSwitcherState();
     clearWalletScopedUiState();
     if (changeAddrMgr_) {
       changeAddrMgr_->setWalletIdentityKey(QString());
     }
-    lblConnectionStatus_->setText("Reloading previous wallet");
+    lblConnectionStatus_->setText(tr("Reloading previous wallet"));
     lblConnectionStatus_->setStyleSheet(headerPillStyle());
     lblConnectionStatus_->setToolTip(QString("Reloading wallet: %1").arg(previousWallet));
     rpc_->call("wallet.open", QJsonArray{previousWallet});
@@ -13407,8 +14698,8 @@ void MainWindow::onCreateWallet() {
 
 void MainWindow::startWalletRescan(const QString& statusText) {
   if (walletRescanning_) {
-    QMessageBox::information(this, "Rescan in Progress",
-      "Wallet blockchain scan is already running.");
+    QMessageBox::information(this, tr("Rescan in Progress"),
+      tr("Wallet blockchain scan is already running."));
     return;
   }
 
@@ -13425,17 +14716,17 @@ void MainWindow::startWalletRescan(const QString& statusText) {
 
 void MainWindow::onRescanWallet() {
   if (currentWalletName_.isEmpty()) {
-    QMessageBox::warning(this, "No Wallet Loaded",
-      "Load or create your wallet first, then run rescan.");
+    QMessageBox::warning(this, tr("No Wallet Loaded"),
+      tr("Load or create your wallet first, then run rescan."));
     return;
   }
 
   const auto reply = QMessageBox::question(
     this,
-    "Rescan Wallet",
-    "Rescan blockchain for wallet balances and transaction history?\n\n"
+    tr("Rescan Wallet"),
+    tr("Rescan blockchain for wallet balances and transaction history?\n\n"
     "Use this when balance/history appears missing.\n"
-    "This can take time and lock some wallet actions until complete.",
+    "This can take time and lock some wallet actions until complete."),
     QMessageBox::Yes | QMessageBox::Cancel,
     QMessageBox::Cancel);
   if (reply != QMessageBox::Yes) {
@@ -13519,7 +14810,7 @@ bool MainWindow::isInputUtxoMissingError(const QString& errorText) const {
 
 void MainWindow::handleSpendInputMissing(const QString& errorText) {
   if (lblSendStatus_) {
-    lblSendStatus_->setText("❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.");
+    lblSendStatus_->setText(tr("❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry."));
     lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; font-weight: 600; }");
   }
 
@@ -13534,9 +14825,9 @@ void MainWindow::handleSpendInputMissing(const QString& errorText) {
 
   const auto reply = QMessageBox::question(
     this,
-    "Wallet Out Of Sync",
-    "This send failed because selected inputs are not present in the node's current UTXO set.\n\n"
-    "Run wallet rescan now?",
+    tr("Wallet Out Of Sync"),
+    tr("This send failed because selected inputs are not present in the node's current UTXO set.\n\n"
+    "Run wallet rescan now?"),
     QMessageBox::Yes | QMessageBox::No,
     QMessageBox::Yes);
   if (reply == QMessageBox::Yes) {
@@ -13551,7 +14842,7 @@ void MainWindow::scheduleSafeModeRescanRetry(const QString& errorText) {
     clearSafeModeRescanRetry();
     walletRescanning_ = false;
     updateWalletUIState();
-    QMessageBox::warning(this, "Wallet Scan Deferred",
+    QMessageBox::warning(this, tr("Wallet Scan Deferred"),
       QString("Wallet restore succeeded, but scan is still blocked by node safe mode:\n\n%1\n\n"
               "Try Sync Recovery:\n"
               "1. Settings -> Sync Settings -> Reindex Chainstate\n"
@@ -13596,18 +14887,18 @@ void MainWindow::onExportSeed() {
   if (currentWalletName_.isEmpty()) {
     QMessageBox::information(
       this,
-      "Seed Backup",
-      "No wallet is loaded.\n\n"
-      "Create or restore a wallet first. The BIP39 seed phrase is shown during setup and should be written down offline.");
+      tr("Seed Backup"),
+      tr("No wallet is loaded.\n\n"
+      "Create or restore a wallet first. The BIP39 seed phrase is shown during setup and should be written down offline."));
     return;
   }
 
   if (walletUnlocked_ == false) {
     QMessageBox::information(
       this,
-      "Seed Backup",
-      "Wallet seed export, when supported by the daemon, requires the wallet to be unlocked first.\n\n"
-      "Unlock the wallet, then open Seed Backup / Mobile Restore again.");
+      tr("Seed Backup"),
+      tr("Wallet seed export, when supported by the daemon, requires the wallet to be unlocked first.\n\n"
+      "Unlock the wallet, then open Seed Backup / Mobile Restore again."));
     return;
   }
 
@@ -13616,7 +14907,7 @@ void MainWindow::onExportSeed() {
 
   auto showBackupUnavailable = [this](const QString& detail, const QString& suggestion) {
     QDialog* dialog = new QDialog(this);
-    dialog->setWindowTitle("Seed Backup / Mobile Restore");
+    dialog->setWindowTitle(tr("Seed Backup / Mobile Restore"));
     dialog->resize(620, 360);
     dialog->setStyleSheet(
       "QDialog { background: #1d2229; color: #dbe3ec; }"
@@ -13627,23 +14918,23 @@ void MainWindow::onExportSeed() {
     auto* layout = new QVBoxLayout(dialog);
     layout->setSpacing(10);
 
-    auto* title = new QLabel("Seed phrase re-export is not available for this wallet.");
+    auto* title = new QLabel(tr("Seed phrase re-export is not available for this wallet."));
     title->setStyleSheet("QLabel { font-size: 16px; font-weight: 700; color: #eef3f8; }");
     title->setWordWrap(true);
     layout->addWidget(title);
 
-    auto* body = new QLabel(
+    auto* body = new QLabel(tr(
       "Dinero can restore from the BIP39 phrase you wrote down during setup, but this wallet storage cannot reconstruct those words later. "
-      "The original phrase is converted into wallet seed material, and that conversion is one-way unless a future daemon explicitly stores an encrypted mnemonic backup.");
+      "The original phrase is converted into wallet seed material, and that conversion is one-way unless a future daemon explicitly stores an encrypted mnemonic backup."));
     body->setWordWrap(true);
     layout->addWidget(body);
 
-    auto* restoreGroup = new QGroupBox("Restore Paths");
+    auto* restoreGroup = new QGroupBox(tr("Restore Paths"));
     auto* restoreLayout = new QVBoxLayout(restoreGroup);
-    auto* restoreText = new QLabel(
+    auto* restoreText = new QLabel(tr(
       "Use the original paper seed backup for mobile restore.\n\n"
       "Taproot payments: m/86'/1448'/0'/0/i, din1p...\n"
-      "Quantum-safe P2MR: m/88'/1448'/0'/0/i, din1r...");
+      "Quantum-safe P2MR: m/88'/1448'/0'/0/i, din1r..."));
     restoreText->setWordWrap(true);
     restoreLayout->addWidget(restoreText);
     layout->addWidget(restoreGroup);
@@ -13666,7 +14957,7 @@ void MainWindow::onExportSeed() {
 
     auto* buttonRow = new QHBoxLayout;
     buttonRow->addStretch();
-    auto* btnClose = new QPushButton("OK");
+    auto* btnClose = new QPushButton(tr("OK"));
     btnClose->setStyleSheet(chromeButtonStyle());
     connect(btnClose, &QPushButton::clicked, dialog, &QDialog::accept);
     buttonRow->addWidget(btnClose);
@@ -13679,10 +14970,10 @@ void MainWindow::onExportSeed() {
   auto showSeedPhrase = [this](const QString& seedPhrase, const QJsonObject& obj) {
     QMessageBox::StandardButton reply = QMessageBox::warning(
       this,
-      "Critical Security Warning",
-      "You are about to view your seed phrase.\n\n"
+      tr("Critical Security Warning"),
+      tr("You are about to view your seed phrase.\n\n"
       "Anyone with this phrase can access your funds.\n\n"
-      "Write it down on paper, store it offline, and never share it.",
+      "Write it down on paper, store it offline, and never share it."),
       QMessageBox::Yes | QMessageBox::No,
       QMessageBox::No);
 
@@ -13693,21 +14984,21 @@ void MainWindow::onExportSeed() {
     QStringList words = seedPhrase.simplified().split(' ', Qt::SkipEmptyParts);
 
     QDialog* dialog = new QDialog(this);
-    dialog->setWindowTitle("Seed Phrase");
+    dialog->setWindowTitle(tr("Seed Phrase"));
     dialog->resize(640, 460);
 
     auto* layout = new QVBoxLayout(dialog);
 
-    auto* warningLabel = new QLabel(
+    auto* warningLabel = new QLabel(tr(
       "<b>Write this phrase down on paper.</b><br>"
-      "Do not screenshot it, upload it, paste it into chat, or store it in cloud notes.");
+      "Do not screenshot it, upload it, paste it into chat, or store it in cloud notes."));
     warningLabel->setWordWrap(true);
     warningLabel->setStyleSheet(
       "QLabel { background: #2c3036; color: #e6ecf2; padding: 10px; "
       "border: 1px solid #3d434d; border-radius: 6px; }");
     layout->addWidget(warningLabel);
 
-    auto* phraseGroup = new QGroupBox("BIP39 Recovery Phrase");
+    auto* phraseGroup = new QGroupBox(tr("BIP39 Recovery Phrase"));
     auto* phraseGrid = new QGridLayout(phraseGroup);
     phraseGrid->setHorizontalSpacing(16);
     phraseGrid->setVerticalSpacing(6);
@@ -13726,10 +15017,10 @@ void MainWindow::onExportSeed() {
     }
     layout->addWidget(phraseGroup);
 
-    auto* compat = new QLabel(
+    auto* compat = new QLabel(tr(
       "Restore path notes:\n"
       "• Taproot payments: m/86'/1448'/0'/0/i, din1p...\n"
-      "• Quantum-safe P2MR: m/88'/1448'/0'/0/i, din1r...\n");
+      "• Quantum-safe P2MR: m/88'/1448'/0'/0/i, din1r...\n"));
     compat->setWordWrap(true);
     layout->addWidget(compat);
 
@@ -13740,7 +15031,43 @@ void MainWindow::onExportSeed() {
       layout->addWidget(fp);
     }
 
-    auto* btnClose = new QPushButton("Close");
+    // The node checks the words against the wallet's own before recording
+    // confirmation. Keep this dialog open if that check fails.
+    if (obj.value("backup_required").toBool(false)) {
+      auto* btnConfirm = new QPushButton(RecoveryWordsPolicy::confirmButton(obj));
+      btnConfirm->setObjectName("seedBackupConfirm");
+      btnConfirm->setStyleSheet(chromeButtonStyle());
+      connect(btnConfirm, &QPushButton::clicked, dialog, [this, dialog, btnConfirm, seedPhrase, obj]() {
+        btnConfirm->setEnabled(false);
+        const QString walletName = currentWalletName_;
+        const QString replyAlias = QStringLiteral("wallet.backup-confirmation.%1")
+            .arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+        connect(rpc_, &RpcClient::rpcResult, dialog,
+                [this, dialog, btnConfirm, replyAlias, walletName](const QString& method, const QJsonValue& result) {
+          if (method != replyAlias) return;
+          const QJsonObject response = result.toObject();
+          if (!RecoveryWordsPolicy::confirmationRecorded(response, walletName)) {
+            btnConfirm->setEnabled(true);
+            QMessageBox::warning(dialog, tr("Recovery Words Not Confirmed"),
+                response.value("error").toString("The wallet did not record your backup. Please try again."));
+            return;
+          }
+          rpc_->call("wallet.getinfo", QJsonArray());
+          dialog->accept();
+        });
+        connect(rpc_, &RpcClient::rpcError, dialog,
+                [dialog, btnConfirm, replyAlias](const QString& method, int, const QString& message) {
+          if (method != replyAlias) return;
+          btnConfirm->setEnabled(true);
+          QMessageBox::warning(dialog, tr("Recovery Words Not Confirmed"), message);
+        });
+        rpc_->callAs("wallet.acknowledgeseedbackup",
+                     RecoveryWordsPolicy::confirmParams(seedPhrase, obj), replyAlias);
+      });
+      layout->addWidget(btnConfirm);
+    }
+
+    auto* btnClose = new QPushButton(tr("Close"));
     btnClose->setStyleSheet(chromeButtonStyle());
     connect(btnClose, &QPushButton::clicked, dialog, &QDialog::accept);
     layout->addWidget(btnClose);
@@ -13796,7 +15123,7 @@ void MainWindow::onExportSeed() {
     QObject::disconnect(*exportSeedResultConn);
     QObject::disconnect(*exportSeedErrorConn);
 
-    QMessageBox::critical(this, "Error",
+    QMessageBox::critical(this, tr("Error"),
       "Seed backup request failed:\n\n" + message + "\n\n"
       "If this daemon does not support encrypted mnemonic export, use the original paper seed backup from wallet setup.");
   });
@@ -13856,36 +15183,41 @@ void MainWindow::onStartupWatchdogTimeout() {
   }
   const QString logPath = daemonDiagnosticLogPath(datadir);
 
-  qWarning() << "Startup watchdog: no daemon RPC connection after 180s";
+  qWarning() << "Startup watchdog: no daemon RPC connection after 300s";
 
-  QMessageBox box(this);
-  box.setIcon(QMessageBox::Warning);
-  box.setWindowTitle("Still Waiting for Daemon");
-  box.setText("Dinero has been waiting 180 seconds for the daemon (dinerod) "
-              "and is still not connected — the daemon may have failed.");
-  box.setInformativeText(
-    "Common causes:\n"
-    "  • Port 20998 is held by another process (lsof -i :20998)\n"
-    "  • Another Dinero instance is using the same data directory\n\n"
-    "You can keep waiting, open the daemon log, or quit.");
-  box.setDetailedText(daemonDebugLogTail(datadir));
-  QPushButton* showLogBtn = box.addButton("Show Log", QMessageBox::ActionRole);
-  QPushButton* waitBtn = box.addButton("Keep Waiting", QMessageBox::AcceptRole);
-  box.addButton("Quit", QMessageBox::DestructiveRole);
-  box.setDefaultButton(waitBtn);
-  box.exec();
-
-  if (box.clickedButton() == showLogBtn) {
-    if (!logPath.isEmpty()) {
+  // The node can finish reopening its database while this notice is visible.
+  // Keep the wallet window active and dismiss the notice when RPC connects.
+  auto* box = new QMessageBox(this);
+  box->setAttribute(Qt::WA_DeleteOnClose);
+  box->setModal(false);
+  box->setIcon(QMessageBox::Information);
+  box->setWindowTitle(tr("Node Still Starting"));
+  box->setText(tr("Dinero has not connected to its local node after five minutes."));
+  box->setInformativeText(
+    "A large database may still be checking saved chain data. If the node "
+    "stopped or could not open its port, Show Log provides the cause. "
+    "Keep Waiting lets startup continue; Quit closes Dinero.");
+  box->setDetailedText(daemonDebugLogTail(datadir));
+  QPushButton* showLogBtn = box->addButton("Show Log", QMessageBox::ActionRole);
+  QPushButton* waitBtn = box->addButton("Keep Waiting", QMessageBox::AcceptRole);
+  QPushButton* quitBtn = box->addButton("Quit", QMessageBox::DestructiveRole);
+  box->setDefaultButton(waitBtn);
+  box->setEscapeButton(waitBtn);
+  connect(connectionMgr_, &ConnectionManager::connected, box, [box]() { box->close(); });
+  connect(box, &QMessageBox::finished, this, [this, box, showLogBtn, quitBtn, logPath](int) {
+    if (box->clickedButton() == quitBtn) {
+      close();
+      return;
+    }
+    if (shuttingDown_ || (connectionMgr_ && connectionMgr_->isConnected())) {
+      return;
+    }
+    if (box->clickedButton() == showLogBtn && !logPath.isEmpty()) {
       QDesktopServices::openUrl(QUrl::fromLocalFile(logPath));
     }
-    // Re-arm: the user is investigating, keep the watchdog alive.
-    QTimer::singleShot(180000, this, &MainWindow::onStartupWatchdogTimeout);
-  } else if (box.clickedButton() == waitBtn) {
-    QTimer::singleShot(180000, this, &MainWindow::onStartupWatchdogTimeout);
-  } else {
-    close();
-  }
+    QTimer::singleShot(kStartupWatchdogMs, this, &MainWindow::onStartupWatchdogTimeout);
+  });
+  box->show();
 }
 
 void MainWindow::maybeAutoStartDaemon() {
@@ -13909,38 +15241,8 @@ void MainWindow::maybeAutoStartDaemon() {
   }
 }
 
-bool MainWindow::maybeShowP2PNetworkNotice() {
-  QSettings settings;
-  if (settings.contains(p2pPortMapAllowedKey())) {
-    return settings.value(p2pPortMapAllowedKey(), true).toBool();
-  }
-
-  // rc8+: default-ON. The portmap subsystem runs on a worker thread with
-  // a bounded discovery deadline (default 45s), so a hostile router can
-  // no longer freeze startup. We still show a one-time non-blocking
-  // notice and offer a Disable button for users who don't want it.
-  settings.setValue(p2pAccessPromptAcceptedKey(), true);
-  settings.setValue(p2pPortMapAllowedKey(), true);
-
-  QMessageBox box(this);
-  box.setIcon(QMessageBox::Information);
-  box.setWindowTitle("Dinero P2P Networking");
-  box.setText(QStringLiteral("Dinero is enabling automatic router port mapping."));
-  box.setInformativeText(
-      QStringLiteral("Dinero will ask your home router (UPnP / NAT-PMP) to open TCP %1 so "
-                     "other Dinero nodes can connect inbound. Outbound sync works either way.\n\n"
-                     "You can toggle this later via the Network menu.")
-          .arg(kDineroMainnetP2PPort));
-  box.setStandardButtons(QMessageBox::Ok);
-  QPushButton* disableButton = box.addButton(QStringLiteral("Disable"), QMessageBox::RejectRole);
-  box.setDefaultButton(QMessageBox::Ok);
-  box.exec();
-
-  if (box.clickedButton() == disableButton) {
-    settings.setValue(p2pPortMapAllowedKey(), false);
-    return false;
-  }
-  return true;
+bool MainWindow::isP2PPortMappingEnabled() {
+  return PortMapPolicy::enabled(QSettings());
 }
 
 // Defined in main.cpp: sweep any orphaned dinerod/dinero-seeder squatting the
@@ -13951,7 +15253,7 @@ void killStaleDinerodByPort();
 bool MainWindow::startDaemonWithOptions(bool showFeedback, bool openLogWindow) {
   if (daemonProcess_ && daemonProcess_->state() == QProcess::Running) {
     if (showFeedback) {
-      QMessageBox::information(this, "Daemon Running", "Daemon is already running!");
+      QMessageBox::information(this, tr("Daemon Running"), tr("Daemon is already running!"));
     }
     return true;
   }
@@ -13967,7 +15269,7 @@ bool MainWindow::startDaemonWithOptions(bool showFeedback, bool openLogWindow) {
     if (QFile::exists(dinerodPath)) {
       qDebug() << "Using custom daemon path:" << dinerodPath;
     } else if (showFeedback) {
-      QMessageBox::critical(this, "Invalid Daemon Path",
+      QMessageBox::critical(this, tr("Invalid Daemon Path"),
         QString("Custom daemon path not found:\n%1\n\n"
                 "Please verify the path or use Browse button.").arg(dinerodPath));
       suppressErrorDialogs_ = false;
@@ -14027,7 +15329,7 @@ bool MainWindow::startDaemonWithOptions(bool showFeedback, bool openLogWindow) {
 
     if (dinerodPath.isEmpty()) {
       if (showFeedback) {
-        QMessageBox::critical(this, "Daemon Not Found",
+        QMessageBox::critical(this, tr("Daemon Not Found"),
           "Could not find dinerod binary.\n\n"
           "Please use the 'Browse...' button to locate dinerod.\n\n"
           "Searched in:\n" + searchPaths.join("\n"));
@@ -14050,9 +15352,9 @@ bool MainWindow::startDaemonWithOptions(bool showFeedback, bool openLogWindow) {
     if (portInUse && showFeedback) {
       QMessageBox box(this);
       box.setIcon(QMessageBox::Warning);
-      box.setWindowTitle("Port Already in Use");
-      box.setText("Port 20998 is already in use — another Dinero process "
-                  "may be running.");
+      box.setWindowTitle(tr("Port Already in Use"));
+      box.setText(tr("Port 20998 is already in use — another Dinero process "
+                  "may be running."));
       box.setInformativeText(
         "If an existing Dinero daemon is running, the wallet can connect to "
         "it directly instead of starting a new one. If the port is held by a "
@@ -14078,7 +15380,7 @@ bool MainWindow::startDaemonWithOptions(bool showFeedback, bool openLogWindow) {
     }
   }
 
-  const bool allowPortMapping = maybeShowP2PNetworkNotice();
+  const bool allowPortMapping = isP2PPortMappingEnabled();
 
   if (!daemonProcess_) {
     daemonProcess_ = new QProcess(this);
@@ -14117,7 +15419,7 @@ bool MainWindow::startDaemonWithOptions(bool showFeedback, bool openLogWindow) {
         // healthy daemon to adopt); clear it so the retry below can actually bind.
         killStaleDinerodByPort();
         if (lblConnectionStatus_) {
-          lblConnectionStatus_->setText("Starting daemon… (retry)");
+          lblConnectionStatus_->setText(tr("Starting daemon… (retry)"));
           lblConnectionStatus_->setStyleSheet(headerPillStyle());
         }
         QTimer::singleShot(2500, this, [this]() {
@@ -14139,13 +15441,13 @@ bool MainWindow::startDaemonWithOptions(bool showFeedback, bool openLogWindow) {
       // daemon once it is healthy. Interrupting the user with a modal here made
       // them force-quit mid-init, which only made things worse. Surface the
       // state quietly; a GENUINE, persistent failure is still reported by the
-      // (non-modal) startup watchdog after 180s.
+      // (non-modal) startup watchdog after five minutes.
       Q_UNUSED(dir);
       qWarning() << "Daemon exited before RPC came up, code:" << exitCode
                  << "(retries exhausted; ConnectionManager keeps trying, "
                     "watchdog will surface a persistent failure)";
       if (lblConnectionStatus_) {
-        lblConnectionStatus_->setText("Starting daemon…");
+        lblConnectionStatus_->setText(tr("Starting daemon…"));
         lblConnectionStatus_->setStyleSheet(headerPillStyle());
       }
       btnStartDaemon_->setVisible(true);
@@ -14164,6 +15466,9 @@ bool MainWindow::startDaemonWithOptions(bool showFeedback, bool openLogWindow) {
   if (allowPortMapping) {
     args << "--portmap=auto";
   }
+  // The Swap tab's "Enable swaps" switch.
+  args << SwapLaunchPolicy::daemonArgs(QSettings().value(SwapLaunchPolicy::enabledKey(), false).toBool(),
+                                        QSettings().value(SwapLaunchPolicy::bitcoinWalletKey(), false).toBool());
   args << "-addnode=173.249.200.59:20999";
   args << "-addnode=172.93.167.32:20999";
   args << "-addnode=92.118.190.62:20999";
@@ -14171,13 +15476,23 @@ bool MainWindow::startDaemonWithOptions(bool showFeedback, bool openLogWindow) {
   qDebug() << "Starting daemon:" << dinerodPath << args << "showFeedback=" << showFeedback
            << "openLogWindow=" << openLogWindow;
 
+  QString outputError;
+  if (!dinero::qt::configureDaemonOutput(daemonProcess_, datadir, &outputError)) {
+    suppressErrorDialogs_ = false;
+    qWarning() << "Cannot configure daemon output:" << outputError;
+    if (showFeedback) {
+      QMessageBox::critical(this, tr("Start Failed"), outputError);
+    }
+    return false;
+  }
+
   daemonProcess_->start(dinerodPath, args);
 
   if (!daemonProcess_->waitForStarted(3000)) {
     suppressErrorDialogs_ = false;
     qWarning() << "Failed to start daemon:" << daemonProcess_->errorString();
     if (showFeedback) {
-      QMessageBox::critical(this, "Start Failed",
+      QMessageBox::critical(this, tr("Start Failed"),
         "Failed to start daemon:\n\n" + daemonProcess_->errorString());
     }
     return false;
@@ -14185,16 +15500,16 @@ bool MainWindow::startDaemonWithOptions(bool showFeedback, bool openLogWindow) {
 
   btnStartDaemon_->setVisible(false);
   btnStopDaemon_->setVisible(true);
-  lblConnectionStatus_->setText("Starting daemon...");
+  lblConnectionStatus_->setText(tr("Starting daemon..."));
   lblConnectionStatus_->setStyleSheet(headerPillStyle());
 
   if (openLogWindow) {
     QString terminalCmd;
 #ifdef Q_OS_MAC
-    const QString debugLog = datadir + "/debug.log";
+    const QString debugLog = dinero::qt::daemonOutputLogPath(datadir);
     terminalCmd = QString("osascript -e 'tell application \"Terminal\" to do script \"echo \\\"Dinero Daemon Output\\\"; echo \\\"===================\\\"; tail -f %1\"'").arg(debugLog);
 #else
-    const QString debugLog = datadir + "/debug.log";
+    const QString debugLog = dinero::qt::daemonOutputLogPath(datadir);
     terminalCmd = QString("xterm -e 'tail -f %1' &").arg(debugLog);
 #endif
     QProcess::startDetached("/bin/sh", QStringList() << "-c" << terminalCmd);
@@ -14207,7 +15522,7 @@ bool MainWindow::startDaemonWithOptions(bool showFeedback, bool openLogWindow) {
                        "Waiting for RPC to become available...")
       : QStringLiteral("Dinerod daemon started successfully!\n\n"
                        "Waiting for RPC to become available...");
-    QMessageBox::information(this, "Daemon Started", startedMessage);
+    QMessageBox::information(this, tr("Daemon Started"), startedMessage);
   }
 
   // Wait longer for daemon to create cookie and start RPC server
@@ -14231,13 +15546,13 @@ bool MainWindow::startDaemonWithOptions(bool showFeedback, bool openLogWindow) {
     } else {
       qWarning() << "⚠️ Cookie file not created yet after 5 seconds";
       if (lblConnectionStatus_) {
-        lblConnectionStatus_->setText("Daemon started, waiting for RPC");
+        lblConnectionStatus_->setText(tr("Daemon started, waiting for RPC"));
         lblConnectionStatus_->setStyleSheet(headerPillStyle());
       }
       if (showFeedback) {
-        QMessageBox::warning(this, "Daemon Started",
-          "Daemon started but RPC not ready yet.\n\n"
-          "Wait a few more seconds and click 'Reconnect' if needed.");
+        QMessageBox::warning(this, tr("Daemon Started"),
+          tr("Daemon started but RPC not ready yet.\n\n"
+          "Wait a few more seconds and click 'Reconnect' if needed."));
       }
     }
 
@@ -14261,13 +15576,13 @@ void MainWindow::onStartDaemon() {
 }
 
 void MainWindow::onStopDaemon() {
-  auto reply = QMessageBox::question(this, "Stop Daemon",
-    "Are you sure you want to stop the daemon?\n\n"
+  auto reply = QMessageBox::question(this, tr("Stop Daemon"),
+    tr("Are you sure you want to stop the daemon?\n\n"
     "This will:\n"
     "• Request the local dinerod for this wallet datadir to stop\n"
     "• Unlock database files\n"
     "• Disconnect GUI from blockchain\n\n"
-    "Continue?",
+    "Continue?"),
     QMessageBox::Yes | QMessageBox::No);
 
   if (reply != QMessageBox::Yes) {
@@ -14337,13 +15652,13 @@ void MainWindow::onStopDaemon() {
   // Update GUI state
   btnStartDaemon_->setVisible(true);
   btnStopDaemon_->setVisible(false);
-  lblConnectionStatus_->setText("Daemon stopped");
+  lblConnectionStatus_->setText(tr("Daemon stopped"));
   lblConnectionStatus_->setStyleSheet(headerPillStyle());
 
-  QMessageBox::information(this, "Daemon Stopped", 
-    "✅ All daemon processes stopped\n\n"
+  QMessageBox::information(this, tr("Daemon Stopped"),
+    tr("✅ All daemon processes stopped\n\n"
     "Database files unlocked.\n"
-    "Click 'Start Daemon' when ready to restart.");
+    "Click 'Start Daemon' when ready to restart."));
 }
 
 void MainWindow::detectExistingDaemon() {
@@ -14398,13 +15713,13 @@ void MainWindow::detectExistingDaemon() {
       // Daemon is already running - show Stop button
       btnStartDaemon_->setVisible(false);
       btnStopDaemon_->setVisible(true);
-      lblConnectionStatus_->setText("Daemon running");
+      lblConnectionStatus_->setText(tr("Daemon running"));
       lblConnectionStatus_->setStyleSheet(headerPillStyle());
     } else {
       // Daemon is not running - show Start button
       btnStartDaemon_->setVisible(true);
       btnStopDaemon_->setVisible(false);
-      lblConnectionStatus_->setText("Daemon not running");
+      lblConnectionStatus_->setText(tr("Daemon not running"));
       lblConnectionStatus_->setStyleSheet(headerPillStyle());
     }
     
@@ -14461,7 +15776,7 @@ void MainWindow::onUnlockWallet() {
 
     // Show unlocking spinner state
     btnWalletLock_->setEnabled(false);
-    btnWalletLock_->setText("Unlocking...");
+    btnWalletLock_->setText(tr("Unlocking..."));
     btnWalletLock_->setStyleSheet(chromeButtonStyle());
 
     auto resultConn = std::make_shared<QMetaObject::Connection>();
@@ -14493,26 +15808,31 @@ void MainWindow::onUnlockWallet() {
             walletUnlocked_ = true;
             unlockSecondsRemaining_ = 0;
             unlockCountdownTimer_->stop();
-            btnWalletLock_->setText("Unlocked | Lock");
+            btnWalletLock_->setText(tr("Unlocked | Lock"));
             btnWalletLock_->setStyleSheet(chromeButtonStyle());
-            btnWalletLock_->setToolTip("Wallet is not encrypted. Encrypt wallet for stronger security.");
+            btnWalletLock_->setToolTip(tr("Wallet is not encrypted. Encrypt wallet for stronger security."));
             updateWalletUIState();
-            QMessageBox::information(this, "Wallet Unencrypted",
-              "ℹ️ Wallet is not encrypted.\n\n"
+            QMessageBox::information(this, tr("Wallet Unencrypted"),
+              tr("ℹ️ Wallet is not encrypted.\n\n"
               "No unlock is required.\n"
-              "Use Encrypt Wallet to protect private keys.");
+              "Use Encrypt Wallet to protect private keys."));
           } else {
-            QMessageBox::critical(this, "Unlock Failed", buildUnlockErrorMessage(error));
+            QMessageBox::critical(this, tr("Unlock Failed"), buildUnlockErrorMessage(error));
 
             // Reset to locked state UI
             walletUnlocked_ = false;
-            btnWalletLock_->setText("Locked | Unlock");
+            btnWalletLock_->setText(tr("Locked | Unlock"));
             btnWalletLock_->setStyleSheet(chromeButtonStyle());
           }
 
         } else {
           // SUCCESS: Wallet unlocked
           walletUnlocked_ = true;
+          const bool restoringHistory = walletRecoveryUnlockNeeded_;
+          if (restoringHistory) {
+            lblConnectionStatus_->setText(tr("Wallet selected; history recovering"));
+            showWalletBalanceUnavailable();
+          }
 
           // Use the same one-hour timeout as the daemon unlock request.
           unlockSecondsRemaining_ = kWalletUnlockTimeoutSeconds;
@@ -14525,16 +15845,17 @@ void MainWindow::onUnlockWallet() {
             .arg(mins, 2, 10, QChar('0'))
             .arg(secs, 2, 10, QChar('0')));
           btnWalletLock_->setStyleSheet(chromeButtonStyle());
-          btnWalletLock_->setToolTip("Wallet unlocked. Click to lock and secure private keys.");
+          btnWalletLock_->setToolTip(tr("Wallet unlocked. Click to lock and secure private keys."));
 
           // Update all wallet-dependent UI
           updateWalletUIState();
 
-          QMessageBox::information(this, "Success",
-            "✅ Wallet unlocked successfully!\n\n"
-            "• Taproot signing is now enabled\n"
-            "• Wallet will auto-lock in 1 hour\n"
-            "• You can now spend P2TR outputs and sign transactions");
+          QMessageBox::information(this, tr("Success"), restoringHistory
+            ? "Wallet unlocked. History recovery is continuing. Sending will resume when the balance is current."
+            : "✅ Wallet unlocked successfully!\n\n"
+              "• Taproot signing is now enabled\n"
+              "• Wallet will auto-lock in 1 hour\n"
+              "• You can now spend P2TR outputs and sign transactions");
         }
       });
 
@@ -14552,21 +15873,21 @@ void MainWindow::onUnlockWallet() {
           walletUnlocked_ = true;
           unlockSecondsRemaining_ = 0;
           unlockCountdownTimer_->stop();
-          btnWalletLock_->setText("Unlocked | Lock");
+          btnWalletLock_->setText(tr("Unlocked | Lock"));
           btnWalletLock_->setStyleSheet(chromeButtonStyle());
-          btnWalletLock_->setToolTip("Wallet is not encrypted. Encrypt wallet for stronger security.");
-          QMessageBox::information(this, "Wallet Unencrypted",
-            "ℹ️ Wallet is not encrypted.\n\n"
+          btnWalletLock_->setToolTip(tr("Wallet is not encrypted. Encrypt wallet for stronger security."));
+          QMessageBox::information(this, tr("Wallet Unencrypted"),
+            tr("ℹ️ Wallet is not encrypted.\n\n"
             "No unlock is required.\n"
-            "Use Encrypt Wallet to protect private keys.");
+            "Use Encrypt Wallet to protect private keys."));
         } else {
-          QMessageBox::critical(this, "Unlock Failed", buildUnlockErrorMessage(message));
+          QMessageBox::critical(this, tr("Unlock Failed"), buildUnlockErrorMessage(message));
 
           // Reset to locked state UI
           walletUnlocked_ = false;
-          btnWalletLock_->setText("Locked | Unlock");
+          btnWalletLock_->setText(tr("Locked | Unlock"));
           btnWalletLock_->setStyleSheet(chromeButtonStyle());
-          btnWalletLock_->setToolTip("Wallet locked. Click to unlock for Taproot signing.");
+          btnWalletLock_->setToolTip(tr("Wallet locked. Click to unlock for Taproot signing."));
         }
 
         updateWalletUIState();
@@ -14595,19 +15916,19 @@ void MainWindow::onLockWallet() {
   walletUnlocked_ = false;
 
   // Update button to show locked state
-  btnWalletLock_->setText("Locked | Unlock");
+  btnWalletLock_->setText(tr("Locked | Unlock"));
   btnWalletLock_->setStyleSheet(chromeButtonStyle());
-  btnWalletLock_->setToolTip("Wallet locked. Click to unlock for Taproot signing.");
+  btnWalletLock_->setToolTip(tr("Wallet locked. Click to unlock for Taproot signing."));
 
   // Update all wallet-dependent UI
   updateWalletUIState();
 
   QTimer::singleShot(0, this, [this]() {
-    QMessageBox::information(this, "Locked",
-      "🔒 Wallet locked successfully!\n\n"
+    QMessageBox::information(this, tr("Locked"),
+      tr("🔒 Wallet locked successfully!\n\n"
       "• Taproot signing is now disabled\n"
       "• Private keys are secured\n"
-      "• Unlock to spend or sign transactions");
+      "• Unlock to spend or sign transactions"));
   });
 }
 
@@ -14652,8 +15973,8 @@ void MainWindow::updateWalletSwitcherState() {
   if (walletSwitchInFlight_) {
     cmbWalletSelector_->setEnabled(false);
     btnLoadWallet_->setEnabled(false);
-    btnLoadWallet_->setText("Switching...");
-    btnLoadWallet_->setToolTip("Switching active wallet...");
+    btnLoadWallet_->setText(tr("Switching..."));
+    btnLoadWallet_->setToolTip(tr("Switching active wallet..."));
     return;
   }
 
@@ -14665,19 +15986,24 @@ void MainWindow::updateWalletSwitcherState() {
   btnLoadWallet_->setEnabled(hasSelection);
 
   if (!hasEntries) {
-    btnLoadWallet_->setText("Open Wallet");
-    btnLoadWallet_->setToolTip("No wallets found");
+    btnLoadWallet_->setText(tr("Open Wallet"));
+    btnLoadWallet_->setToolTip(tr("No wallets found"));
   } else if (!hasSelection) {
-    btnLoadWallet_->setText("Open Wallet");
-    btnLoadWallet_->setToolTip("Select a wallet to load");
+    btnLoadWallet_->setText(tr("Open Wallet"));
+    btnLoadWallet_->setToolTip(tr("Select a wallet to load"));
   } else if (!currentWalletName_.isEmpty() && selectedWallet == currentWalletName_) {
-    btnLoadWallet_->setText("Reload Wallet");
-    btnLoadWallet_->setToolTip(QString("Reload wallet '%1'").arg(selectedWallet));
+    // Re-opening the active wallet makes the daemon close it and open a new,
+    // LOCKED session, discarding the user's unlock (and restarting any v3
+    // enrollment that waits for it). Offer unlock/refresh instead.
+    btnLoadWallet_->setText(walletUnlocked_ ? "Refresh Wallet" : "Unlock Wallet");
+    btnLoadWallet_->setToolTip(walletUnlocked_
+      ? QString("Refresh wallet '%1'").arg(selectedWallet)
+      : QString("Unlock wallet '%1'").arg(selectedWallet));
   } else if (currentWalletName_.isEmpty()) {
-    btnLoadWallet_->setText("Open Wallet");
+    btnLoadWallet_->setText(tr("Open Wallet"));
     btnLoadWallet_->setToolTip(QString("Open wallet '%1'").arg(selectedWallet));
   } else {
-    btnLoadWallet_->setText("Switch Wallet");
+    btnLoadWallet_->setText(tr("Switch Wallet"));
     btnLoadWallet_->setToolTip(QString("Switch from '%1' to '%2'")
       .arg(currentWalletName_, selectedWallet));
   }
@@ -14691,8 +16017,7 @@ bool MainWindow::shouldIgnoreWalletScopedResult(const QString& method) const {
   static const QSet<QString> walletScopedMethods = {
     QStringLiteral("wallet.getbalance"),
     QStringLiteral("wallet.shieldedbalance"),
-    // wallet.listaddresses removed from polling — too expensive with 24K+ addresses
-    // Loaded on-demand when user opens receive tab instead
+    QStringLiteral("wallet.listaddresses"),
     QStringLiteral("wallet.listunspent"),
     QStringLiteral("wallet.listtransactions"),
     QStringLiteral("wallet.getsyncstatus"),
@@ -14732,6 +16057,21 @@ void MainWindow::bindWalletScopedState(const QString& walletName) {
 }
 
 void MainWindow::clearWalletScopedUiState() {
+  ++miningRewardsScopeGeneration_;
+  miningRewardsRequestedAtMs_ = 0;
+  miningRewardsRequestedHeight_ = -1;
+  showMiningRewardsUnavailable();
+  forgetWalletCatchUp(true);
+  walletBalanceAccepted_ = false;
+  walletBalanceUnavailable_ = false;
+  walletRecoveryUnlockNeeded_ = false;
+  walletBalanceVerifiedAtMs_ = 0;
+  walletSendReady_ = false;
+  walletTransparentV3SendReady_ = false;
+  legacyShieldedBalanceUnsupported_ = false;
+  walletSendUnavailableReason_ = "Waiting for the selected wallet balance";
+  if (recoveryReminder_) recoveryReminder_->setVisible(false);
+  if (btnSend_) btnSend_->setEnabled(false);
   if (privateCovenantWidget_) privateCovenantWidget_->setWalletScope({});
   paymentRecipientDraft_.clear(); paymentAmountDraft_.clear();
   covenantRecipientDraft_.clear(); covenantAmountDraft_.clear();
@@ -14740,9 +16080,11 @@ void MainWindow::clearWalletScopedUiState() {
   if (tblAddresses_) {
     tblAddresses_->setRowCount(0);
   }
+  if (lblAddressListStatus_) lblAddressListStatus_->setVisible(false);
   if (tblTransactions_) {
     tblTransactions_->setRowCount(0);
   }
+  if (lblTransactionListStatus_) lblTransactionListStatus_->setVisible(false);
   if (tblUTXOs_) tblUTXOs_->setRowCount(0);
   cachedUtxos_ = {};
   currentUtxoPage_ = 0;
@@ -14752,11 +16094,13 @@ void MainWindow::clearWalletScopedUiState() {
     btnConsolidate_->setVisible(false);
   }
   if (lblBalance_) {
-    lblBalance_->setText("Loading...");
+    lblBalance_->setText(tr("Loading..."));
   }
   cachedTransparentBalance_ = 0.0;
   cachedP2mrBalance_ = 0.0;
   cachedShieldedBalance_ = 0.0;
+  cachedOrchard_.reset();  // the previous wallet's Orchard money is never shown for this one
+  historyCount_ = 200;
   cachedPendingBalance_ = 0.0;
   cachedMiningBalance_ = 0.0;
   if (edtAddress_) {
@@ -14778,18 +16122,18 @@ void MainWindow::clearWalletScopedUiState() {
     txtSendResult_->clear();
   }
   if (lblTotalWalletBalance_) {
-    lblTotalWalletBalance_->setText("0.00000000 DIN");
+    lblTotalWalletBalance_->setText(tr("Loading..."));
   }
   updateWalletBalanceDisplay();
   if (lblSendStatus_) {
-    lblSendStatus_->setText("ℹ️ Select or unlock a wallet to send transactions");
+    lblSendStatus_->setText(tr("ℹ️ Select or unlock a wallet to send transactions"));
     lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
   }
   if (tblContracts_) {
     tblContracts_->setRowCount(0);
   }
   if (lblContractsSummary_) {
-    lblContractsSummary_->setText("Loading...");
+    lblContractsSummary_->setText(tr("Loading..."));
   }
   if (hardwareWalletWidget_) {
     hardwareWalletWidget_->clearWalletState();
@@ -14823,19 +16167,36 @@ void MainWindow::onLoadSelectedWallet() {
 
   // Block wallet switch while a send is in-flight (change reservation active)
   if (!activeReservationId_.isEmpty() || sendSubmissionPending_ || (privateCovenantWidget_ && privateCovenantWidget_->submissionPending())) {
-    QMessageBox::warning(this, "Wallet Switch Blocked",
-        "A send is in progress. Wait for it to complete before switching wallets.");
+    QMessageBox::warning(this, tr("Wallet Switch Blocked"),
+        tr("A send is in progress. Wait for it to complete before switching wallets."));
     return;
   }
 
   const QString walletName = cmbWalletSelector_->currentText().trimmed();
   if (walletName.isEmpty()) {
-    QMessageBox::warning(this, "Wallet Selection", "Select a wallet to load first.");
+    QMessageBox::warning(this, tr("Wallet Selection"), tr("Select a wallet to load first."));
+    return;
+  }
+
+  // Never wallet.open the wallet that is already active: the daemon closes
+  // it and reopens it locked in a new session (issue #939).
+  if (!currentWalletName_.isEmpty() && walletName == currentWalletName_) {
+    if (!walletUnlocked_) {
+      onUnlockWallet();
+      return;
+    }
+    checkRescanStatus();
+    rpc_->getBalance();
+    rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
+    rpc_->call("wallet.listunspent", QJsonArray());
+    loadTransactionHistory();
     return;
   }
 
   walletSwitchInFlight_ = true;
   pendingWalletOpenName_ = walletName;
+  confirmedWalletOpenName_.clear();
+  confirmedWalletOpenUnlocked_ = false;
   updateWalletSwitcherState();
   clearWalletScopedUiState();
   if (changeAddrMgr_) {
@@ -14854,6 +16215,53 @@ void MainWindow::onLoadSelectedWallet() {
   rpc_->call("wallet.open", QJsonArray{walletName});
 }
 
+void MainWindow::finishConfirmedWalletSwitchWithoutBalance(const QString& reason) {
+  // wallet.getinfo includes a financial read. It can refuse while a selected
+  // wallet is catching up, even though wallet.open already switched the
+  // daemon. Bind only from that named wallet.open success, never from a stale
+  // getinfo error or a locally selected combo-box value.
+  if (!walletSwitchInFlight_ || confirmedWalletOpenName_.isEmpty() ||
+      confirmedWalletOpenName_ != pendingWalletOpenName_) return;
+
+  const QString walletName = confirmedWalletOpenName_;
+  // The daemon's unlock-required refusal is authoritative over the open reply.
+  const bool unlocked = confirmedWalletOpenUnlocked_ && !isWalletUnlockRequiredRefusal(reason);
+  const bool unlockForRecovery = isWalletUnlockRequiredRefusal(reason) || (!unlocked &&
+      reason.contains("Legacy transparent wallet is catching up", Qt::CaseInsensitive));
+  walletSwitchInFlight_ = false;
+  pendingWalletOpenName_.clear();
+  confirmedWalletOpenName_.clear();
+  confirmedWalletOpenUnlocked_ = false;
+
+  currentWalletName_ = walletName;
+  lblWalletName_->setText(QString("Wallet: %1").arg(walletName));
+  lblWalletName_->setStyleSheet(headerPillStyle());
+  lblWalletName_->setToolTip(QString("Active wallet: %1").arg(walletName));
+  walletUnlocked_ = unlocked;
+  walletRescanning_ = false;
+  unlockSecondsRemaining_ = 0;
+  unlockCountdownTimer_->stop();
+  activeReservationId_.clear();
+  cachedPrimaryAddress_.clear();
+  btnWalletLock_->setEnabled(true);
+  btnWalletLock_->setText(unlocked ? "Unlocked | Lock" : "Locked | Unlock");
+  btnWalletLock_->setStyleSheet(chromeButtonStyle());
+
+  clearWalletScopedUiState();
+  bindWalletScopedState(walletName);
+  refreshWalletMiningAddress();
+  if (vaultPanel_) vaultPanel_->refresh();
+  if (shieldedWidget_) shieldedWidget_->refresh();
+  if (tblContracts_) refreshContractsList();
+  walletRecoveryUnlockNeeded_ = unlockForRecovery;
+  showWalletBalanceUnavailable();
+  lblConnectionStatus_->setText(unlockForRecovery
+      ? "Wallet selected; unlock to finish recovery"
+      : "Wallet selected; balance syncing");
+  lblConnectionStatus_->setStyleSheet(headerPillStyle());
+  lblConnectionStatus_->setToolTip(QString("Active wallet: %1. %2").arg(walletName, reason));
+}
+
 void MainWindow::checkRescanStatus() {
   // Query wallet info to check if rescan is in progress and get wallet name
   rpc_->call("wallet.getinfo", QJsonArray{});
@@ -14867,10 +16275,18 @@ void MainWindow::checkRescanStatus() {
       return;
     }
 
-    QObject::disconnect(*walletInfoResultConn);
-    QObject::disconnect(*walletInfoErrorConn);
-
       auto obj = result.toObject();
+      // Ignore a pre-switch wallet.getinfo response that arrived after the
+      // named wallet.open result. It cannot confirm the new selection.
+      if (!obj.contains("error") && walletSwitchInFlight_ &&
+          !pendingWalletOpenName_.isEmpty() &&
+          obj.value("wallet_name").toString() != pendingWalletOpenName_) return;
+      QObject::disconnect(*walletInfoResultConn);
+      QObject::disconnect(*walletInfoErrorConn);
+      if (obj.contains("error")) {
+        finishConfirmedWalletSwitchWithoutBalance(obj.value("error").toString());
+        return;
+      }
       const bool unlocked = walletUnlockedFromRpc(obj);
 
       // Update wallet name and detect wallet switch
@@ -14888,15 +16304,17 @@ void MainWindow::checkRescanStatus() {
         // Wallet unloaded
         walletSwitched = true;
         currentWalletName_.clear();
-        lblWalletName_->setText("Wallet: none");
+        lblWalletName_->setText(tr("Wallet: none"));
         lblWalletName_->setStyleSheet(headerPillStyle());
-        lblWalletName_->setToolTip("No wallet loaded. Create or restore a wallet to get started.");
+        lblWalletName_->setToolTip(tr("No wallet loaded. Create or restore a wallet to get started."));
       }
 
       if (!pendingWalletOpenName_.isEmpty() && walletName == pendingWalletOpenName_) {
         walletSwitchInFlight_ = false;
         pendingWalletOpenName_.clear();
-        lblConnectionStatus_->setText("Wallet loaded");
+        confirmedWalletOpenName_.clear();
+        confirmedWalletOpenUnlocked_ = false;
+        lblConnectionStatus_->setText(tr("Wallet loaded"));
         lblConnectionStatus_->setStyleSheet(headerPillStyle());
         lblConnectionStatus_->setToolTip(QString("Active wallet: %1").arg(walletName));
       }
@@ -14913,13 +16331,13 @@ void MainWindow::checkRescanStatus() {
 
         // Sync lock button with daemon-reported state for the newly active wallet.
         if (walletUnlocked_) {
-          btnWalletLock_->setText("Unlocked | Lock");
+          btnWalletLock_->setText(tr("Unlocked | Lock"));
           btnWalletLock_->setStyleSheet(chromeButtonStyle());
-          btnWalletLock_->setToolTip("Wallet unlocked. Click to lock and secure private keys.");
+          btnWalletLock_->setToolTip(tr("Wallet unlocked. Click to lock and secure private keys."));
         } else {
-          btnWalletLock_->setText("Locked | Unlock");
+          btnWalletLock_->setText(tr("Locked | Unlock"));
           btnWalletLock_->setStyleSheet(chromeButtonStyle());
-          btnWalletLock_->setToolTip("Wallet locked. Click to unlock for Taproot signing.");
+          btnWalletLock_->setToolTip(tr("Wallet locked. Click to unlock for Taproot signing."));
         }
 
         // Clear the old scope before binding the newly reported wallet.
@@ -14950,13 +16368,13 @@ void MainWindow::checkRescanStatus() {
         walletUnlocked_ = unlocked;
         btnWalletLock_->setEnabled(true);  // ensure button isn't stuck in disabled "Unlocking..." state
         if (walletUnlocked_) {
-          btnWalletLock_->setText("Unlocked | Lock");
+          btnWalletLock_->setText(tr("Unlocked | Lock"));
           btnWalletLock_->setStyleSheet(chromeButtonStyle());
-          btnWalletLock_->setToolTip("Wallet unlocked. Click to lock and secure private keys.");
+          btnWalletLock_->setToolTip(tr("Wallet unlocked. Click to lock and secure private keys."));
         } else {
-          btnWalletLock_->setText("Locked | Unlock");
+          btnWalletLock_->setText(tr("Locked | Unlock"));
           btnWalletLock_->setStyleSheet(chromeButtonStyle());
-          btnWalletLock_->setToolTip("Wallet locked. Click to unlock for Taproot signing.");
+          btnWalletLock_->setToolTip(tr("Wallet locked. Click to unlock for Taproot signing."));
         }
       }
 
@@ -14967,23 +16385,27 @@ void MainWindow::checkRescanStatus() {
       // Update button state based on rescan
       if (walletRescanning_) {
         btnWalletLock_->setEnabled(false);
-        btnWalletLock_->setToolTip("Wallet lock/unlock disabled during blockchain rescan");
+        btnWalletLock_->setToolTip(tr("Wallet lock/unlock disabled during blockchain rescan"));
       } else if (!wasRescanning || !walletRescanning_) {
         btnWalletLock_->setEnabled(true);
         // Restore appropriate tooltip
         if (walletUnlocked_) {
-          btnWalletLock_->setToolTip("Lock wallet to secure private keys");
+          btnWalletLock_->setToolTip(tr("Lock wallet to secure private keys"));
         } else {
-          btnWalletLock_->setToolTip("Unlock wallet to enable Taproot signing and transactions");
+          btnWalletLock_->setToolTip(tr("Unlock wallet to enable Taproot signing and transactions"));
         }
       }
 
       // Update all wallet-dependent UI
+      if (recoveryReminder_ && !walletSwitchInFlight_ &&
+          !walletName.isEmpty() && walletName == currentWalletName_) {
+        recoveryReminder_->setVisible(RecoveryWordsPolicy::reminderNeeded(obj));
+      }
       updateWalletUIState();
   });
 
   *walletInfoErrorConn = connect(rpc_, &RpcClient::rpcError, this,
-      [walletInfoResultConn, walletInfoErrorConn](const QString& method, int code, const QString& message) {
+      [this, walletInfoResultConn, walletInfoErrorConn](const QString& method, int code, const QString& message) {
     Q_UNUSED(code);
     if (method != "wallet.getinfo") {
       return;
@@ -14992,18 +16414,22 @@ void MainWindow::checkRescanStatus() {
     QObject::disconnect(*walletInfoResultConn);
     QObject::disconnect(*walletInfoErrorConn);
     qWarning() << "wallet.getinfo failed during rescan status check:" << message;
+    finishConfirmedWalletSwitchWithoutBalance(message);
   });
 }
 
 void MainWindow::updateWalletUIState() {
   bool hasWallet = !currentWalletName_.isEmpty();
-  bool canTransact = hasWallet && walletUnlocked_ && !walletRescanning_;
+  const bool canUseWalletAddress = hasWallet && walletUnlocked_ && !walletRescanning_;
+  bool canTransact = canUseWalletAddress && walletSendReady_;
   if (shieldedWidget_) {
-    shieldedWidget_->setWalletUnlocked(hasWallet && walletUnlocked_);
-#if defined(DIN_ENABLE_ORCHARD_UI) && DIN_ENABLE_ORCHARD_UI
-    if (orchardWidget_) orchardWidget_->setWalletUnlocked(hasWallet && walletUnlocked_);
-#endif
+    shieldedWidget_->setWalletUnlocked(canTransact && !walletTransparentV3SendReady_);
   }
+#if defined(DIN_ENABLE_ORCHARD_UI) && DIN_ENABLE_ORCHARD_UI
+  // Orchard has its own activation, account and source-readiness gates. The
+  // transparent-v3 send scope must not hide its account/address controls.
+  if (orchardWidget_) orchardWidget_->setWalletUnlocked(canUseWalletAddress);
+#endif
   const QString sendMode = currentSendMode();
   const bool standardSendMode = isSendModePublic(sendMode);
   updateWalletSwitcherState();
@@ -15011,12 +16437,16 @@ void MainWindow::updateWalletUIState() {
   if (btnRescanWallet_) {
     btnRescanWallet_->setEnabled(hasWallet && !walletRescanning_);
     if (!hasWallet) {
-      btnRescanWallet_->setToolTip("Create or load the default wallet first");
+      btnRescanWallet_->setToolTip(tr("Create or load the default wallet first"));
     } else if (walletRescanning_) {
-      btnRescanWallet_->setToolTip("Rescan already running");
+      btnRescanWallet_->setToolTip(tr("Rescan already running"));
     } else {
-      btnRescanWallet_->setToolTip("Rescan blockchain for wallet funds/history");
+      btnRescanWallet_->setToolTip(tr("Rescan blockchain for wallet funds/history"));
     }
+  }
+  if (btnConsolidate_) {
+    btnConsolidate_->setEnabled(walletSendReady_ && !walletTransparentV3SendReady_ &&
+        dinero::qt::shouldEnableConsolidation(cachedUtxoCount_, consolidationInFlight_));
   }
 
   // Send tab controls
@@ -15024,25 +16454,29 @@ void MainWindow::updateWalletUIState() {
     btnSend_->setEnabled(canTransact && !sendSubmissionPending_);
     updateCovenantReview();
     if (!hasWallet) {
-      btnSend_->setToolTip("Create or load a wallet first");
+      btnSend_->setToolTip(tr("Create or load a wallet first"));
     } else if (walletRescanning_) {
-      btnSend_->setToolTip("Wait for blockchain rescan to complete");
+      btnSend_->setToolTip(tr("Wait for blockchain rescan to complete"));
     } else if (!walletUnlocked_) {
-      btnSend_->setToolTip("Unlock wallet to send transactions");
+      btnSend_->setToolTip(tr("Unlock wallet to send transactions"));
+    } else if (!walletSendReady_) {
+      btnSend_->setToolTip(walletSendUnavailableReason_);
     } else {
-      btnSend_->setToolTip("Send DIN to another address");
+      btnSend_->setToolTip(tr("Send DIN to another address"));
     }
   }
   if (btnHardwareWalletSend_) {
-    btnHardwareWalletSend_->setEnabled(canTransact && standardSendMode);
+    btnHardwareWalletSend_->setEnabled(canTransact && standardSendMode && !walletTransparentV3SendReady_);
     if (!hasWallet) {
-      btnHardwareWalletSend_->setToolTip("Create or load a wallet first");
+      btnHardwareWalletSend_->setToolTip(tr("Create or load a wallet first"));
     } else if (walletRescanning_) {
-      btnHardwareWalletSend_->setToolTip("Wait for blockchain rescan to complete");
+      btnHardwareWalletSend_->setToolTip(tr("Wait for blockchain rescan to complete"));
     } else if (!walletUnlocked_) {
-      btnHardwareWalletSend_->setToolTip("Unlock wallet to prepare a hardware-wallet send");
+      btnHardwareWalletSend_->setToolTip(tr("Unlock wallet to prepare a hardware-wallet send"));
+    } else if (!walletSendReady_) {
+      btnHardwareWalletSend_->setToolTip(walletSendUnavailableReason_);
     } else if (!standardSendMode) {
-      btnHardwareWalletSend_->setToolTip("Hardware-wallet signing is currently wired only for public Taproot transfers");
+      btnHardwareWalletSend_->setToolTip(tr("Hardware-wallet signing is currently wired only for public Taproot transfers"));
     } else {
       btnHardwareWalletSend_->setToolTip(hardwareWalletPsbtTooltip());
     }
@@ -15052,7 +16486,9 @@ void MainWindow::updateWalletUIState() {
   if (edtRecipient_) {
     edtRecipient_->setEnabled(canTransact && sendMode != "shield");
     if (!canTransact) {
-      edtRecipient_->setPlaceholderText(hasWallet ? "Unlock wallet to send..." : "Load wallet first...");
+      edtRecipient_->setPlaceholderText(!hasWallet ? "Load wallet first..." :
+          !walletUnlocked_ ? "Unlock wallet to send..." :
+          "Sending unavailable for this wallet");
     }
   }
   if (edtAmount_) {
@@ -15063,11 +16499,11 @@ void MainWindow::updateWalletUIState() {
   }
 
   if (btnNewAddress_) {
-    btnNewAddress_->setEnabled(canTransact);
+    btnNewAddress_->setEnabled(canTransact && !walletTransparentV3SendReady_);
   }
   if (btnValidate_) {
     const QString wam = currentWalletAddressMode();
-    btnValidate_->setEnabled(canTransact && (wam == "standard" || wam == "p2mr"));
+    btnValidate_->setEnabled(canUseWalletAddress && (wam == "standard" || wam == "p2mr"));
   }
   if (btnCopy_) {
     btnCopy_->setEnabled(hasWallet && edtAddress_ && !edtAddress_->text().isEmpty());
@@ -15075,29 +16511,34 @@ void MainWindow::updateWalletUIState() {
 
   // Receive tab - New Address button
   if (btnDeriveAddress_) {
-    btnDeriveAddress_->setEnabled(canTransact);
+    btnDeriveAddress_->setEnabled(canTransact && !walletTransparentV3SendReady_);
     if (!hasWallet) {
-      btnDeriveAddress_->setToolTip("Create or load a wallet first");
+      btnDeriveAddress_->setToolTip(tr("Create or load a wallet first"));
     } else if (!walletUnlocked_) {
-      btnDeriveAddress_->setToolTip("Unlock wallet to generate new addresses");
+      btnDeriveAddress_->setToolTip(tr("Unlock wallet to generate new addresses"));
     } else if (currentReceiveMode() == "p2mr") {
-      btnDeriveAddress_->setToolTip("Generate a new quantum-safe P2MR receiving address (din1r...)");
+      btnDeriveAddress_->setToolTip(tr("Generate a new quantum-safe P2MR receiving address (din1r...)"));
     } else {
-      btnDeriveAddress_->setToolTip("Generate a new Taproot receiving address (din1p...)");
+      btnDeriveAddress_->setToolTip(tr("Generate a new Taproot receiving address (din1p...)"));
     }
   }
   // Update Send status label with helpful hint.
   if (lblSendStatus_) {
     if (!canTransact) {
       if (!hasWallet) {
-        lblSendStatus_->setText("ℹ️ Create or restore a wallet to send transactions");
+        lblSendStatus_->setText(tr("ℹ️ Create or restore a wallet to send transactions"));
         lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
       } else if (walletRescanning_) {
-        lblSendStatus_->setText("🔄 Blockchain rescan in progress... Please wait.");
+        lblSendStatus_->setText(tr("🔄 Blockchain rescan in progress... Please wait."));
         lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
       } else if (!walletUnlocked_) {
-        lblSendStatus_->setText("🔒 Wallet is locked. Unlock to send transactions.");
+        lblSendStatus_->setText(tr("🔒 Wallet is locked. Unlock to send transactions."));
         lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
+      } else if (!walletSendReady_) {
+        lblSendStatus_->setText(QString("%1 %2.")
+            .arg(walletBalanceAccepted_ ? "Wallet balance is viewable." : "Wallet balance is unavailable.",
+                 walletSendUnavailableReason_));
+        lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d4348; border-radius: 6px; }");
       }
     } else {
       const QString status = lblSendStatus_->text();
@@ -15105,9 +16546,11 @@ void MainWindow::updateWalletUIState() {
           status.isEmpty() ||
           status.startsWith("ℹ️ Create or restore a wallet") ||
           status.startsWith("🔄 Blockchain rescan in progress") ||
-          status.startsWith("🔒 Wallet is locked");
+          status.startsWith("🔒 Wallet is locked") ||
+          status.startsWith("Wallet balance is viewable.") ||
+          status.startsWith("Wallet balance is unavailable.");
       if (isStateHint) {
-        lblSendStatus_->setText("✅ Wallet unlocked. Ready to send transactions.");
+        lblSendStatus_->setText(tr("✅ Wallet unlocked. Ready to send transactions."));
         lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
       }
     }
@@ -15116,48 +16559,44 @@ void MainWindow::updateWalletUIState() {
   updateWalletAddressModeUi();
   updateReceiveModeUi();
   updateSendModeUi();
+  if (!walletSendReady_ && hasWallet) {
+    if (btnSend_) btnSend_->setToolTip(walletSendUnavailableReason_);
+    if (btnHardwareWalletSend_) btnHardwareWalletSend_->setToolTip(walletSendUnavailableReason_);
+  }
 
   // =========================================================================
   // Mining tab - "Use Wallet" button requires unlocked wallet for address derivation
   // Note: Manual address entry and mining still work without wallet (pool mining)
   // =========================================================================
   if (btnUseWalletAddr_) {
-    btnUseWalletAddr_->setEnabled(canTransact);
+    btnUseWalletAddr_->setEnabled(canUseWalletAddress && !miningWalletAddressPending_);
     if (!hasWallet) {
-      btnUseWalletAddr_->setToolTip("Create or load a wallet first");
-      btnUseWalletAddr_->setStyleSheet(headerButtonStyle());
+      btnUseWalletAddr_->setToolTip(tr("Create or load a wallet first"));
+      btnUseWalletAddr_->setStyleSheet(miningButtonStyle());
     } else if (walletRescanning_) {
-      btnUseWalletAddr_->setToolTip("Wait for blockchain rescan to complete");
-      btnUseWalletAddr_->setStyleSheet(headerButtonStyle());
+      btnUseWalletAddr_->setToolTip(tr("Wait for blockchain rescan to complete"));
+      btnUseWalletAddr_->setStyleSheet(miningButtonStyle());
     } else if (!walletUnlocked_) {
-      btnUseWalletAddr_->setToolTip("Unlock wallet to use your Taproot address");
-      btnUseWalletAddr_->setStyleSheet(headerButtonStyle());
+      btnUseWalletAddr_->setToolTip(tr("Unlock wallet to use your Taproot address"));
+      btnUseWalletAddr_->setStyleSheet(miningButtonStyle());
     } else {
-      btnUseWalletAddr_->setToolTip("Fill mining address from your wallet");
-      btnUseWalletAddr_->setStyleSheet(headerButtonStyle()); // Uniform mining control style
+      btnUseWalletAddr_->setToolTip(tr("Use your wallet's first Taproot receive address"));
+      btnUseWalletAddr_->setStyleSheet(miningButtonStyle()); // Uniform mining control style
     }
   }
 
-  // Mining status hint when wallet affects mining
-  if (lblMiningStatus_ && !canTransact && edtMiningAddress_ && edtMiningAddress_->text().isEmpty()) {
-    if (!hasWallet) {
-      lblMiningStatus_->setText(miningStatusInactiveText() + " | No wallet - enter address manually or create wallet");
-    } else if (!walletUnlocked_) {
-      lblMiningStatus_->setText(miningStatusInactiveText() + " | Unlock wallet to use 'Use Wallet' button");
-    }
-  }
 }
 
 void MainWindow::onEncryptWallet() {
   // Confirm action
   QMessageBox::StandardButton reply = QMessageBox::warning(this, 
-    "Encrypt Wallet",
-    "⚠️  You are about to encrypt your wallet.\n\n"
+    tr("Encrypt Wallet"),
+    tr("⚠️  You are about to encrypt your wallet.\n\n"
     "• You will need a password to unlock and spend coins\n"
     "• Your wallet will be locked after encryption\n"
     "• SAVE YOUR 12-WORD SEED PHRASE - it's the only backup!\n\n"
     "Make sure you have written down your seed phrase.\n\n"
-    "Do you want to continue?",
+    "Do you want to continue?"),
     QMessageBox::Yes | QMessageBox::No,
     QMessageBox::No);
   
@@ -15182,15 +16621,15 @@ void MainWindow::onEncryptWallet() {
     QLineEdit::Password, "", &ok);
   
   if (!ok || password != password2) {
-    QMessageBox::critical(this, "Error", "Passwords do not match!");
+    QMessageBox::critical(this, tr("Error"), tr("Passwords do not match!"));
     return;
   }
   
   // Check password strength
   if (password.length() < 8) {
-    QMessageBox::warning(this, "Weak Password",
-      "Password should be at least 8 characters for security.\n"
-      "Consider using a longer, stronger password.");
+    QMessageBox::warning(this, tr("Weak Password"),
+      tr("Password should be at least 8 characters for security.\n"
+      "Consider using a longer, stronger password."));
   }
   
   // Call encryptwallet RPC
@@ -15212,7 +16651,7 @@ void MainWindow::onEncryptWallet() {
     QObject::disconnect(*encryptErrorConn);
 
     if (result.isObject() && result.toObject().contains("error")) {
-      QMessageBox::critical(this, "Error",
+      QMessageBox::critical(this, tr("Error"),
         "Failed to encrypt wallet:\n" + result.toObject()["error"].toString());
     } else {
       // Hide encrypt button after successful encryption
@@ -15226,16 +16665,16 @@ void MainWindow::onEncryptWallet() {
       walletUnlocked_ = false;
 
       // Update button to show locked state
-      btnWalletLock_->setText("Encrypted | Unlock");
+      btnWalletLock_->setText(tr("Encrypted | Unlock"));
       btnWalletLock_->setStyleSheet(chromeButtonStyle());
-      btnWalletLock_->setToolTip("Wallet encrypted and locked. Click to unlock for Taproot signing.");
+      btnWalletLock_->setToolTip(tr("Wallet encrypted and locked. Click to unlock for Taproot signing."));
 
-      QMessageBox::information(this, "Success",
-        "✅ Wallet encrypted successfully!\n\n"
+      QMessageBox::information(this, tr("Success"),
+        tr("✅ Wallet encrypted successfully!\n\n"
         "• Your wallet is now locked and protected\n"
         "• Taproot signing requires password unlock\n"
         "• You will need your password to spend funds\n\n"
-        "🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!");
+        "🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!"));
     }
   });
 
@@ -15249,14 +16688,19 @@ void MainWindow::onEncryptWallet() {
     QObject::disconnect(*encryptResultConn);
     QObject::disconnect(*encryptErrorConn);
 
-    QMessageBox::critical(this, "Error", "Failed to encrypt wallet:\n" + message);
+    QMessageBox::critical(this, tr("Error"), "Failed to encrypt wallet:\n" + message);
   });
 }
 
 void MainWindow::onDeriveNewAddress() {
+  if (walletTransparentV3SendReady_) {
+    QMessageBox::information(this, tr("Address Derivation Unavailable"),
+      tr("This recovered wallet uses its existing addresses until Orchard enrollment is complete."));
+    return;
+  }
   if (!walletUnlocked_) {
-    QMessageBox::warning(this, "Wallet Locked",
-      "Please unlock your wallet first to derive new addresses.");
+    QMessageBox::warning(this, tr("Wallet Locked"),
+      tr("Please unlock your wallet first to derive new addresses."));
     onUnlockWallet();
     return;
   }
@@ -15295,15 +16739,15 @@ void MainWindow::onDeriveNewAddress() {
         } else {
           errorMsg = "❌ Failed to generate address:\n\n" + error;
         }
-        QMessageBox::critical(this, "Address Generation Failed", errorMsg);
+        QMessageBox::critical(this, tr("Address Generation Failed"), errorMsg);
         return;
       }
 
       const QString address = obj.value("address").toString();
       if (address.isEmpty()) {
-        QMessageBox::critical(this, "Address Generation Failed",
-          "❌ Address generation returned an empty address.\n\n"
-          "Please verify wallet state and try again.");
+        QMessageBox::critical(this, tr("Address Generation Failed"),
+          tr("❌ Address generation returned an empty address.\n\n"
+          "Please verify wallet state and try again."));
         return;
       }
 
@@ -15316,13 +16760,13 @@ void MainWindow::onDeriveNewAddress() {
       }
 
       if (p2mrMode) {
-        QMessageBox::information(this, "New Quantum-Safe Address",
+        QMessageBox::information(this, tr("New Quantum-Safe Address"),
           QString("New P2MR (ML-DSA-65) receive address generated:\n\n%1\n\n"
                   "This address is quantum-resistant. Funds sent here are "
                   "protected against future quantum computing threats.")
             .arg(address));
       } else {
-        QMessageBox::information(this, "New Taproot Address",
+        QMessageBox::information(this, tr("New Taproot Address"),
           QString("New transparent Taproot address generated:\n\n%1").arg(address));
       }
     }
@@ -15336,7 +16780,7 @@ void MainWindow::onDeriveNewAddress() {
     }
     QObject::disconnect(*deriveResultConn);
     QObject::disconnect(*deriveErrorConn);
-    QMessageBox::critical(this, "Address Generation Failed",
+    QMessageBox::critical(this, tr("Address Generation Failed"),
       "❌ Failed to generate address:\n\n" + message);
   });
 }
@@ -15354,7 +16798,7 @@ bool MainWindow::collectSendForm(QString& recipient,
 
   if (mode != "shield" && mode != "unshield" && mode != "shield_covenant" &&
       !isSendModeContract(mode) && recipient.isEmpty()) {
-    lblSendStatus_->setText("❌ Error: Recipient address is required");
+    lblSendStatus_->setText(tr("❌ Error: Recipient address is required"));
     lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
     return false;
   }
@@ -15363,12 +16807,12 @@ bool MainWindow::collectSendForm(QString& recipient,
       cmbContractTemplate_->currentData().toString() == "payroll";
   if (batch) { recipient.clear(); amountText.clear(); }
   if (mode == "public_contract" && !batch && recipient.isEmpty()) {
-    lblSendStatus_->setText("A public withdrawal destination is required for this covenant.");
+    lblSendStatus_->setText(tr("A public withdrawal destination is required for this covenant."));
     return false;
   }
   qint64 exactAmount = 0;
   if (!batch && !ShieldedTransferPolicy::parseDinToUna(amountText, &exactAmount)) {
-    lblSendStatus_->setText("❌ Error: Amount must be greater than 0");
+    lblSendStatus_->setText(tr("❌ Error: Amount must be greater than 0"));
     lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
     return false;
   }
@@ -15412,18 +16856,18 @@ bool MainWindow::collectSendForm(QString& recipient,
     }
   } else if (mode == "shield" && !recipient.isEmpty()) {
     if (!isConfidentialDineroAddress(recipient)) {
-      lblSendStatus_->setText("❌ Error: Shield destination must be a shielded dins1 address.\n"
-        "Leave recipient blank to shield to your own private lane.");
+      lblSendStatus_->setText(tr("❌ Error: Shield destination must be a shielded dins1 address.\n"
+        "Leave recipient blank to shield to your own private lane."));
       lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
       return false;
     }
   }
 
   if (requireUnlocked && !walletUnlocked_) {
-    lblSendStatus_->setText("❌ Error: Wallet is locked. Please unlock it first.");
+    lblSendStatus_->setText(tr("❌ Error: Wallet is locked. Please unlock it first."));
     lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
-    QMessageBox::warning(this, "Wallet Locked",
-      "Please unlock your wallet before sending transactions.");
+    QMessageBox::warning(this, tr("Wallet Locked"),
+      tr("Please unlock your wallet before sending transactions."));
     onUnlockWallet();
     return false;
   }
@@ -15459,7 +16903,7 @@ void MainWindow::startHardwareWalletSendFlow(const QString& recipient,
                                              const QString& amountText,
                                              double amount,
                                              double feeRate) {
-  lblSendStatus_->setText("🔄 Creating PSBT for hardware wallet...");
+  lblSendStatus_->setText(tr("🔄 Creating PSBT for hardware wallet..."));
   lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
   txtSendResult_->clear();
 
@@ -15504,7 +16948,7 @@ void MainWindow::startHardwareWalletSendFlow(const QString& recipient,
 
       if (psbt.isEmpty() || !hardwareWalletWidget_ || !mainTabs_) {
         clearPendingHardwareWalletSend();
-        lblSendStatus_->setText("❌ Error: Failed to prepare hardware-wallet signing flow");
+        lblSendStatus_->setText(tr("❌ Error: Failed to prepare hardware-wallet signing flow"));
         lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
         return;
       }
@@ -15525,7 +16969,7 @@ void MainWindow::startHardwareWalletSendFlow(const QString& recipient,
         const QString path = inputObj["path"].toString();
         if (path.startsWith("m/88'") || path.startsWith("88'")) {
           clearPendingHardwareWalletSend();
-          lblSendStatus_->setText("❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.");
+          lblSendStatus_->setText(tr("❌ Hardware-wallet PSBT cannot spend P2MR inputs yet."));
           lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
           if (txtSendResult_) {
             txtSendResult_->setHtml(
@@ -15545,7 +16989,7 @@ void MainWindow::startHardwareWalletSendFlow(const QString& recipient,
       hardwareWalletWidget_->loadPsbtForSigning(psbt, fileStatus);
       mainTabs_->setCurrentWidget(hardwareWalletWidget_);
 
-      lblSendStatus_->setText("✅ Hardware-wallet send prepared. Continue in the Hardware Wallet tab.");
+      lblSendStatus_->setText(tr("✅ Hardware-wallet send prepared. Continue in the Hardware Wallet tab."));
       lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
 
       if (txtSendResult_) {
@@ -15613,7 +17057,7 @@ void MainWindow::handleHardwareWalletBroadcast(const QString& txid, bool linkedS
     txTracker_->trackSend(tracked);
   }
 
-  lblSendStatus_->setText("✅ Hardware-wallet transaction sent successfully!");
+  lblSendStatus_->setText(tr("✅ Hardware-wallet transaction sent successfully!"));
   lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; font-weight: 600; }");
 
   if (txtSendResult_) {
@@ -15635,6 +17079,15 @@ void MainWindow::handleHardwareWalletBroadcast(const QString& txid, bool linkedS
 }
 
 void MainWindow::onSendTransaction() {
+  if (!walletSendReady_) {
+    if (lblSendStatus_) lblSendStatus_->setText(walletSendUnavailableReason_);
+    return;
+  }
+  if (walletTransparentV3SendReady_ && currentSendMode() != "public_transfer") {
+    if (lblSendStatus_) lblSendStatus_->setText(tr(
+        "This recovered wallet can send public transfers only."));
+    return;
+  }
   if (sendSubmissionPending_) return;
   if (currentSendMode() == "private_composer") {
     for (int i = 0; mainTabs_ && i < mainTabs_->count(); ++i) {
@@ -15646,7 +17099,7 @@ void MainWindow::onSendTransaction() {
     return;
   }
   if (currentSendMode() != "public_transfer" && currentSendMode() != "public_contract") {
-    lblSendStatus_->setText("Unsupported send mode. Select a public payment or open the Shielded composer.");
+    lblSendStatus_->setText(tr("Unsupported send mode. Select a public payment or open the Shielded composer."));
     return;
   }
   QString recipient;
@@ -15658,14 +17111,14 @@ void MainWindow::onSendTransaction() {
   }
   
   // Show processing status
-  lblSendStatus_->setText("🔄 Processing transaction...");
+  lblSendStatus_->setText(tr("🔄 Processing transaction..."));
   lblSendStatus_->setStyleSheet("QLabel { color: #d6dde6; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
   txtSendResult_->clear();
 
   btnSend_->setEnabled(false);
-  btnSend_->setText("Processing...");
+  btnSend_->setText(tr("Processing..."));
   if (lblSendStatus_) {
-    lblSendStatus_->setText("Sending transaction...");
+    lblSendStatus_->setText(tr("Sending transaction..."));
     lblSendStatus_->setStyleSheet("QLabel { color: #9fb3c8; padding: 10px; background: #2c3036; border: 1px solid #3d434d; border-radius: 6px; }");
   }
 
@@ -15673,7 +17126,8 @@ void MainWindow::onSendTransaction() {
 
   // Phase 6: Reserve change address before send
   QString changeAddress;
-  if (mode == "public_transfer" && changeAddrMgr_ && !changeAddrMgr_->walletIdentityKey().isEmpty()) {
+  if (mode == "public_transfer" && !walletTransparentV3SendReady_ &&
+      changeAddrMgr_ && !changeAddrMgr_->walletIdentityKey().isEmpty()) {
     auto reservation = changeAddrMgr_->reserve();
     activeReservationId_ = reservation.reservationId;
     // Derive the actual address via RPC synchronously is not possible;
@@ -15697,7 +17151,7 @@ void MainWindow::onSendTransaction() {
     if (templateKey == "vault") {
       templateLabel = "Simple Lock";
       if (fundingValueUna <= kContractSpendFeeUna) {
-        lblSendStatus_->setText("\xe2\x9d\x8c Contract amount is too small after the fixed spend fee.");
+        lblSendStatus_->setText(tr("\xe2\x9d\x8c Contract amount is too small after the fixed spend fee."));
         btnSend_->setEnabled(true); updateSendModeUi(); return;
       }
       covenantOutputs.append(QJsonObject{
@@ -15712,7 +17166,7 @@ void MainWindow::onSendTransaction() {
       auto* model = qobject_cast<QStandardItemModel*>(cmbContractTemplate_->model());
       auto* item = model ? model->item(cmbContractTemplate_->currentIndex()) : nullptr;
       if (!item || !item->isEnabled()) {
-        lblSendStatus_->setText("Timelock funding requires an upgraded node with contextual lock enforcement active.");
+        lblSendStatus_->setText(tr("Timelock funding requires an upgraded node with contextual lock enforcement active."));
         btnSend_->setEnabled(true); updateSendModeUi(); return;
       }
       templateLabel = "Timelock";
@@ -15720,12 +17174,12 @@ void MainWindow::onSendTransaction() {
       const QString unit = cmbTimelockUnit_ ? cmbTimelockUnit_->currentData().toString() : "blocks";
       delay = CovenantFormPolicy::delayBlocks(delay, unit, chainTiming_.blockSeconds);
       if (delay <= 0 || delay > 65535) {
-        lblSendStatus_->setText("\xe2\x9d\x8c Relative timelock must be between 1 and 65,535 blocks.");
+        lblSendStatus_->setText(tr("\xe2\x9d\x8c Relative timelock must be between 1 and 65,535 blocks."));
         btnSend_->setEnabled(true); updateSendModeUi(); return;
       }
       covenantSequence = static_cast<quint32>(delay);
       if (fundingValueUna <= kContractSpendFeeUna) {
-        lblSendStatus_->setText("\xe2\x9d\x8c Contract amount is too small after the fixed spend fee.");
+        lblSendStatus_->setText(tr("\xe2\x9d\x8c Contract amount is too small after the fixed spend fee."));
         btnSend_->setEnabled(true); updateSendModeUi(); return;
       }
       covenantOutputs.append(QJsonObject{
@@ -15768,7 +17222,7 @@ void MainWindow::onSendTransaction() {
         "\xE2\x9D\x8C Arbitrary scripts are disabled in the consumer wallet."));
       btnSend_->setEnabled(true); updateSendModeUi(); return;
     } else {
-      lblSendStatus_->setText("\xe2\x9d\x8c Unknown contract template; refusing to create a fallback script.");
+      lblSendStatus_->setText(tr("\xe2\x9d\x8c Unknown contract template; refusing to create a fallback script."));
       btnSend_->setEnabled(true); updateSendModeUi(); return;
     }
 
@@ -15787,7 +17241,7 @@ void MainWindow::onSendTransaction() {
     }
 
     QMessageBox reviewBox(this);
-    reviewBox.setWindowTitle("Review Public Contract");
+    reviewBox.setWindowTitle(tr("Review Public Contract"));
     reviewBox.setIcon(QMessageBox::Information);
     reviewBox.setText(QString("<b>Review Public Contract</b>"));
     reviewBox.setInformativeText(
@@ -15854,9 +17308,18 @@ void MainWindow::onSendTransaction() {
 }
 
 void MainWindow::onCreatePSBT() {
+  if (walletTransparentV3SendReady_) {
+    if (lblSendStatus_) lblSendStatus_->setText(tr(
+        "Hardware-wallet sends are unavailable for this recovered wallet."));
+    return;
+  }
+  if (!walletSendReady_) {
+    if (lblSendStatus_) lblSendStatus_->setText(walletSendUnavailableReason_);
+    return;
+  }
   if (currentSendMode() != "public_transfer") {
-    QMessageBox::information(this, "Hardware Wallet",
-      "Hardware-wallet signing is currently wired only for public Taproot transfers.");
+    QMessageBox::information(this, tr("Hardware Wallet"),
+      tr("Hardware-wallet signing is currently wired only for public Taproot transfers."));
     return;
   }
   QString recipient;
@@ -15868,9 +17331,9 @@ void MainWindow::onCreatePSBT() {
   }
 
   if (recipient.startsWith("din1r") || recipient.startsWith("tdin1r") || recipient.startsWith("rdin1r")) {
-    QMessageBox::information(this, "Hardware Wallet PSBT",
-      "P2MR is a Dinero quantum-safe address type. Current hardware-wallet PSBT signing is "
-      "Taproot/BIP86 only, so use the normal Send button for P2MR transfers.");
+    QMessageBox::information(this, tr("Hardware Wallet PSBT"),
+      tr("P2MR is a Dinero quantum-safe address type. Current hardware-wallet PSBT signing is "
+      "Taproot/BIP86 only, so use the normal Send button for P2MR transfers."));
     return;
   }
 
@@ -15878,15 +17341,24 @@ void MainWindow::onCreatePSBT() {
 }
 
 void MainWindow::onConsolidateUTXOs() {
+  if (walletTransparentV3SendReady_) {
+    if (lblSendStatus_) lblSendStatus_->setText(tr(
+        "Consolidation is unavailable for this recovered wallet."));
+    return;
+  }
+  if (!walletSendReady_) {
+    if (lblSendStatus_) lblSendStatus_->setText(walletSendUnavailableReason_);
+    return;
+  }
   if (consolidationInFlight_) {
     return;
   }
   // Check wallet unlock state
   if (!walletUnlocked_) {
     QMessageBox::StandardButton reply = QMessageBox::warning(this,
-      "Wallet Locked",
-      "Your wallet must be unlocked to consolidate UTXOs.\n\n"
-      "Would you like to unlock your wallet now?",
+      tr("Wallet Locked"),
+      tr("Your wallet must be unlocked to consolidate UTXOs.\n\n"
+      "Would you like to unlock your wallet now?"),
       QMessageBox::Yes | QMessageBox::No,
       QMessageBox::Yes);
 
@@ -15906,7 +17378,7 @@ void MainWindow::onConsolidateUTXOs() {
   // of coins and the exact fee are shown on the preview/confirm step that
   // follows (the daemon dry-runs first), so we do NOT invent estimates here.
   QMessageBox msgBox(this);
-  msgBox.setWindowTitle("Consolidate UTXOs");
+  msgBox.setWindowTitle(tr("Consolidate UTXOs"));
   msgBox.setIcon(QMessageBox::Question);
   msgBox.setText(QString("<b>Consolidate small coins</b>"));
   msgBox.setInformativeText(
@@ -15934,7 +17406,7 @@ void MainWindow::onConsolidateUTXOs() {
   // Disable button to prevent double-click
   if (btnConsolidate_) {
     btnConsolidate_->setEnabled(false);
-    btnConsolidate_->setText("Consolidating...");
+    btnConsolidate_->setText(tr("Consolidating..."));
   }
   consolidationInFlight_ = true;
 
@@ -15988,7 +17460,7 @@ void MainWindow::onFeePresetChanged(int index) {
   if (confTarget == -1) {
     // Custom fee - show the input field
     edtFee_->setVisible(true);
-    lblEstimatedFee_->setText("Enter custom fee in una/vB");
+    lblEstimatedFee_->setText(tr("Enter custom fee in una/vB"));
   } else {
     // Preset fee - hide input and fetch estimate
     edtFee_->setVisible(false);
@@ -16004,7 +17476,7 @@ void MainWindow::updateFeeEstimate() {
   if (confTarget <= 0) return;  // Don't estimate for custom
 
   // Update label to show we're fetching
-  lblEstimatedFee_->setText("Estimating...");
+  lblEstimatedFee_->setText(tr("Estimating..."));
 
   // Map preset to mode
   QString mode = (confTarget >= 12) ? "ECONOMICAL" : "CONSERVATIVE";
@@ -16037,7 +17509,7 @@ void MainWindow::onDisconnectPeer() {
 
   int row = tblPeers_->currentRow();
   if (row < 0) {
-    QMessageBox::warning(this, "No Peer Selected", "Please select a peer to disconnect.");
+    QMessageBox::warning(this, tr("No Peer Selected"), tr("Please select a peer to disconnect."));
     return;
   }
 
@@ -16046,7 +17518,7 @@ void MainWindow::onDisconnectPeer() {
   if (addr.isEmpty() && peerItem) addr = peerItem->text();
   const QString label = peerItem ? peerItem->text() : addr;
 
-  auto reply = QMessageBox::question(this, "Disconnect Peer",
+  auto reply = QMessageBox::question(this, tr("Disconnect Peer"),
     QString("Disconnect from %1?").arg(label),
     QMessageBox::Yes | QMessageBox::No);
 
@@ -16069,7 +17541,7 @@ void MainWindow::onBanPeer() {
 
   int row = tblPeers_->currentRow();
   if (row < 0) {
-    QMessageBox::warning(this, "No Peer Selected", "Please select a peer to manage.");
+    QMessageBox::warning(this, tr("No Peer Selected"), tr("Please select a peer to manage."));
     return;
   }
 
@@ -16079,7 +17551,7 @@ void MainWindow::onBanPeer() {
   const QString label = peerItem ? peerItem->text() : addr;
   const QString ip = peerHostFromEndpoint(addr);
   if (ip.isEmpty()) {
-    QMessageBox::warning(this, "Peer Address Missing", "The selected peer does not have a usable address.");
+    QMessageBox::warning(this, tr("Peer Address Missing"), tr("The selected peer does not have a usable address."));
     return;
   }
 
@@ -16104,7 +17576,7 @@ void MainWindow::onBanPeer() {
   const bool removing = chosen->data().toString() == QStringLiteral("remove");
 
   if (!removing && isDefaultBootstrapPeerHost(ip)) {
-    auto reply = QMessageBox::question(this, "Block Bootstrap Peer",
+    auto reply = QMessageBox::question(this, tr("Block Bootstrap Peer"),
       QString("%1 is one of Dinero's default bootstrap peers.\n\nBlocking it is allowed, but it can reduce your node's ability to find peers automatically. Continue?")
         .arg(label),
       QMessageBox::Yes | QMessageBox::No);
@@ -16114,7 +17586,7 @@ void MainWindow::onBanPeer() {
   }
 
   if (!removing) {
-    auto reply = QMessageBox::question(this, "Block Peer",
+    auto reply = QMessageBox::question(this, tr("Block Peer"),
       QString("%1\n\n%2 will disconnect this peer and prevent reconnection.")
         .arg(label, chosen->text()),
       QMessageBox::Yes | QMessageBox::No);
@@ -16154,7 +17626,7 @@ void MainWindow::onReconnectAllPeers() {
   }
 
   if (peerAddrs.isEmpty()) {
-    QMessageBox::information(this, "No Peers", "No peers connected to reconnect.");
+    QMessageBox::information(this, tr("No Peers"), tr("No peers connected to reconnect."));
     return;
   }
 
@@ -16186,7 +17658,7 @@ void MainWindow::onCopyNetworkDiagnostics() {
   QApplication::clipboard()->setText(networkDiagnosticsText());
   if (lblPeerSummary_) {
     const QString previous = lblPeerSummary_->text();
-    lblPeerSummary_->setText("Diagnostics copied to clipboard");
+    lblPeerSummary_->setText(tr("Diagnostics copied to clipboard"));
     QTimer::singleShot(1800, this, [this, previous]() {
       if (lblPeerSummary_) {
         lblPeerSummary_->setText(previous);
@@ -16202,18 +17674,18 @@ void MainWindow::onRefreshTemplate() {
 
   QString addr = edtMiningAddress_->text().trimmed();
   if (addr.isEmpty()) {
-    QMessageBox::warning(this, "Mining Address Required",
-      "To request a block template, enter a Taproot mining address first.\n\n"
-      "Tip: Wallet → Receive → New Transparent Address generates a Taproot (din1p/tdin1p/rdin1p) address by default.");
+    QMessageBox::warning(this, tr("Mining Address Required"),
+      tr("To request a block template, enter a Taproot mining address first.\n\n"
+      "Tip: Wallet → Receive → New Transparent Address generates a Taproot (din1p/tdin1p/rdin1p) address by default."));
     return;
   }
 
-  // v0.14: getblocktemplate REQUIRES an address param; calling with empty params fails.
+  // The inspector requests the same immutable work protocol as the embedded miner.
   QJsonArray params;
   QJsonObject req;
   req["address"] = addr;
   params.append(req);
-  rpc_->call("mining.getblocktemplate", params);
+  rpc_->call("mining.getjob", params);
 }
 
 // === QR Code Generator ===
@@ -16224,7 +17696,7 @@ void MainWindow::onGenerateQR() {
   QString address = edtQRAddress_->text().trimmed();
 
   if (address.isEmpty()) {
-    QMessageBox::warning(this, "Empty Address", "Please enter an address to generate QR code.");
+    QMessageBox::warning(this, tr("Empty Address"), tr("Please enter an address to generate QR code."));
     return;
   }
 
@@ -16232,8 +17704,8 @@ void MainWindow::onGenerateQR() {
   if (!address.startsWith("din1") && !address.startsWith("tdin1") &&
       !address.startsWith("rdin1") && !address.startsWith("dins1") &&
       !address.startsWith("tdins1") && !address.startsWith("rdins1")) {
-    QMessageBox::warning(this, "Invalid Address",
-      "Invalid Dinero address format.\n\nEnter a Dinero transparent or shielded address.");
+    QMessageBox::warning(this, tr("Invalid Address"),
+      tr("Invalid Dinero address format.\n\nEnter a Dinero transparent or shielded address."));
     return;
   }
 
@@ -16241,7 +17713,7 @@ void MainWindow::onGenerateQR() {
   QPixmap qrCode = QPixmap::fromImage(QrUtil::makeQr(address, 300, 4, /*ecLevel=*/3));
 
   if (qrCode.isNull()) {
-    QMessageBox::critical(this, "QR Generation Failed", "Failed to generate QR code.");
+    QMessageBox::critical(this, tr("QR Generation Failed"), tr("Failed to generate QR code."));
     return;
   }
 
@@ -16268,7 +17740,7 @@ void MainWindow::onGenerateQR() {
   lblQRCode_->setPixmap(withText.scaled(lblQRCode_->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
 
   // Show success message
-  QMessageBox::information(this, "QR Code Generated",
+  QMessageBox::information(this, tr("QR Code Generated"),
     QString("QR code generated successfully!\n\nAddress: %1\n\nScan this code with your mobile wallet to receive payments.").arg(address));
 }
 
@@ -16284,7 +17756,7 @@ void MainWindow::onImportAddresses() {
 
   QFile file(filename);
   if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-    QMessageBox::critical(this, "Error", "Failed to open file for reading.");
+    QMessageBox::critical(this, tr("Error"), tr("Failed to open file for reading."));
     return;
   }
 
@@ -16323,13 +17795,13 @@ void MainWindow::onImportAddresses() {
   file.close();
 
   if (validAddresses.isEmpty()) {
-    QMessageBox::warning(this, "No Valid Addresses",
-      "No valid Dinero addresses found in CSV file.\n\nExpected format:\nLabel,Address");
+    QMessageBox::warning(this, tr("No Valid Addresses"),
+      tr("No valid Dinero addresses found in CSV file.\n\nExpected format:\nLabel,Address"));
     return;
   }
 
   // Confirm import
-  auto reply = QMessageBox::question(this, "Confirm Import",
+  auto reply = QMessageBox::question(this, tr("Confirm Import"),
     QString("Found %1 valid addresses.\n\nImport as watch-only addresses?\n\n"
             "Watch-only addresses allow you to monitor balances and transactions "
             "without the ability to spend funds.")
@@ -16366,7 +17838,7 @@ void MainWindow::onImportAddresses() {
   }
 
   // Show completion message
-  QMessageBox::information(this, "Import Complete",
+  QMessageBox::information(this, tr("Import Complete"),
     QString("Imported %1 watch-only addresses.\n\n"
             "Note: Balances will update after blockchain rescan.\n"
             "Use 'rescanblockchain' RPC command if needed.")
@@ -16389,7 +17861,7 @@ void MainWindow::onExportAddresses() {
 
   QFile file(filename);
   if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-    QMessageBox::critical(this, "Error", "Failed to open file for writing.");
+    QMessageBox::critical(this, tr("Error"), tr("Failed to open file for writing."));
     return;
   }
 
@@ -16421,7 +17893,7 @@ void MainWindow::onExportAddresses() {
 
   file.close();
 
-  QMessageBox::information(this, "Export Complete",
+  QMessageBox::information(this, tr("Export Complete"),
     QString("Exported addresses to:\n%1").arg(filename));
 }
 
@@ -16482,9 +17954,9 @@ void MainWindow::onAddressLabelChanged(QTableWidgetItem* item) {
 
       // Update display style
       if (newLabel.isEmpty()) {
-        item->setText("(no label)");
+        item->setText(tr("(no label)"));
         item->setForeground(QBrush(QColor("#868e96")));
-        item->setToolTip("Double-click to add a label");
+        item->setToolTip(tr("Double-click to add a label"));
       } else {
         item->setForeground(QBrush(QColor("#c6ced8")));
         item->setToolTip("");
@@ -16505,7 +17977,7 @@ void MainWindow::onAddressLabelChanged(QTableWidgetItem* item) {
       tblAddresses_->setEditTriggers(QAbstractItemView::NoEditTriggers);
       labelEditInProgress_ = false;
 
-      QMessageBox::warning(this, "Label Error",
+      QMessageBox::warning(this, tr("Label Error"),
         QString("Failed to save label: %1").arg(error));
     }
   );
@@ -16516,7 +17988,7 @@ void MainWindow::onAddressLabelChanged(QTableWidgetItem* item) {
 void MainWindow::onWsConnected() {
   // WebSocket status label removed (WebSockets disabled in production)
   // if (lblWsStatus_) {
-  //   lblWsStatus_->setText("🟢 WebSocket: Connected");
+  //   lblWsStatus_->setText(tr("🟢 WebSocket: Connected"));
   //   lblWsStatus_->setStyleSheet("QLabel { color: #51cf66; font-weight: bold; }");
   // }
 }
@@ -16524,7 +17996,7 @@ void MainWindow::onWsConnected() {
 void MainWindow::onWsDisconnected() {
   // WebSocket status label removed (WebSockets disabled in production)
   // if (lblWsStatus_) {
-  //   lblWsStatus_->setText("🔴 WebSocket: Disconnected");
+  //   lblWsStatus_->setText(tr("🔴 WebSocket: Disconnected"));
   //   lblWsStatus_->setStyleSheet("QLabel { color: #ff6b6b; font-weight: bold; }");
   // }
 }
@@ -16661,7 +18133,7 @@ void MainWindow::updateNodeStatus(const QJsonObject& blockchainInfo, const QJson
   bool synced = (height >= headers - 1);
 
   if (synced) {
-    lblNodeSyncStatus_->setText("✅ Synced");
+    lblNodeSyncStatus_->setText(tr("✅ Synced"));
     lblNodeSyncStatus_->setStyleSheet("QLabel { color: #d6dde6; font-weight: 600; }");
   } else {
     double progress = (height * 100.0) / headers;
@@ -16703,10 +18175,10 @@ void MainWindow::updateNetworkInfo(const QJsonObject& networkInfo) {
   }
   if (lblPeersStatus_) {
     if (!networkActive) {
-      lblPeersStatus_->setText("P2P disabled");
+      lblPeersStatus_->setText(tr("P2P disabled"));
       lblPeersStatus_->setStyleSheet("QLabel { font-size: 11px; color: #a9b2bc; }");
     } else if (connections == 0) {
-      lblPeersStatus_->setText("No peers");
+      lblPeersStatus_->setText(tr("No peers"));
       lblPeersStatus_->setStyleSheet("QLabel { font-size: 11px; color: #a9b2bc; }");
     } else if (inboundObserved) {
       lblPeersStatus_->setText(QString("%1 outbound, %2 inbound").arg(outbound).arg(inbound));
@@ -16836,19 +18308,19 @@ void MainWindow::updateNetworkInfo(const QJsonObject& networkInfo) {
 void MainWindow::updateOverviewContribution() {
   if (lblOverviewReachability_) {
     if (!overviewNetworkActive_) {
-      lblOverviewReachability_->setText("P2P disabled");
+      lblOverviewReachability_->setText(tr("P2P disabled"));
       lblOverviewReachability_->setStyleSheet(
           "QLabel { color: #a9b2bc; font-size: 13px; font-weight: 600; border: none; background: transparent; }");
     } else if (overviewDirectReachable_) {
-      lblOverviewReachability_->setText("Direct inbound");
+      lblOverviewReachability_->setText(tr("Direct inbound"));
       lblOverviewReachability_->setStyleSheet(
           "QLabel { color: #80d39b; font-size: 13px; font-weight: 600; border: none; background: transparent; }");
     } else if (overviewTorActive_) {
-      lblOverviewReachability_->setText("Tor available");
+      lblOverviewReachability_->setText(tr("Tor available"));
       lblOverviewReachability_->setStyleSheet(
           "QLabel { color: #a9c5ff; font-size: 13px; font-weight: 600; border: none; background: transparent; }");
     } else {
-      lblOverviewReachability_->setText("Outbound only");
+      lblOverviewReachability_->setText(tr("Outbound only"));
       lblOverviewReachability_->setStyleSheet(
           "QLabel { color: #d8c08a; font-size: 13px; font-weight: 600; border: none; background: transparent; }");
     }
@@ -16885,7 +18357,8 @@ QString MainWindow::networkDiagnosticsText() const {
       peer["client"] = tblPeers_->item(row, 3) ? tblPeers_->item(row, 3)->text() : "";
       peer["blocks_seen"] = tblPeers_->item(row, 4) ? tblPeers_->item(row, 4)->text() : "";
       peer["headers_seen"] = tblPeers_->item(row, 5) ? tblPeers_->item(row, 5)->text() : "";
-      peer["direction"] = tblPeers_->item(row, 6) ? tblPeers_->item(row, 6)->text() : "";
+      peer["validated"] = tblPeers_->item(row, 6) ? tblPeers_->item(row, 6)->text() : "";
+      peer["direction"] = tblPeers_->item(row, 7) ? tblPeers_->item(row, 7)->text() : "";
       peers.append(peer);
     }
   }
@@ -16946,7 +18419,17 @@ void MainWindow::updatePeerTable(const QJsonArray& peers) {
       headersItem->setForeground(QColor("#d9b36a"));
     }
     tblPeers_->setItem(row, 5, headersItem);
-    tblPeers_->setItem(row, 6, new QTableWidgetItem(inbound ? "Inbound" : "Outbound"));
+    // Validated: the peer's self-reported validated height (extended ping).
+    const int validatedHeight = peer["validated_height"].toInt(-1);
+    auto* validatedItem = new QTableWidgetItem(
+        validatedHeight >= 0 ? QString::number(validatedHeight)
+                             : QStringLiteral("—"));
+    validatedItem->setToolTip(peerValidatedHeightTooltip(validatedHeight, cachedHeight_));
+    if (cachedHeight_ > 0 && validatedHeight >= 0 && validatedHeight + 2 < cachedHeight_) {
+      validatedItem->setForeground(QColor("#d9b36a"));
+    }
+    tblPeers_->setItem(row, 6, validatedItem);
+    tblPeers_->setItem(row, 7, new QTableWidgetItem(inbound ? "Inbound" : "Outbound"));
   }
 }
 
@@ -16966,13 +18449,15 @@ void MainWindow::updateBlockTemplate(const QJsonObject& blockTemplate) {
   }
 
   if (lblTemplateTxCount_) {
-    QJsonArray transactions = blockTemplate["transactions"].toArray();
-    lblTemplateTxCount_->setText(QString::number(transactions.size()));
+    const int count = blockTemplate.contains("transaction_count")
+        ? blockTemplate["transaction_count"].toInt() : blockTemplate["transactions"].toArray().size();
+    lblTemplateTxCount_->setText(QString::number(count));
   }
 
   if (lblTemplateFees_) {
     // totalfees is in una, convert to DIN
-    double feesUnas = blockTemplate["totalfees"].toDouble();
+    double feesUnas = blockTemplate.value(blockTemplate.contains("total_fees_una")
+        ? "total_fees_una" : "totalfees").toDouble();
     double feesDIN = feesUnas / 100000000.0;  // 1 DIN = 100,000,000 unas
     lblTemplateFees_->setText(QString::number(feesDIN, 'f', 8) + " DIN");
   }
@@ -17053,7 +18538,8 @@ void MainWindow::onExportMetrics() {
       peer["uptime"] = tblPeersOverview_->item(i, 2) ? tblPeersOverview_->item(i, 2)->text() : "";
       peer["blocks_seen"] = tblPeersOverview_->item(i, 3) ? tblPeersOverview_->item(i, 3)->text() : "";
       peer["headers_seen"] = tblPeersOverview_->item(i, 4) ? tblPeersOverview_->item(i, 4)->text() : "";
-      peer["client"] = tblPeersOverview_->item(i, 5) ? tblPeersOverview_->item(i, 5)->text() : "";
+      peer["validated"] = tblPeersOverview_->item(i, 5) ? tblPeersOverview_->item(i, 5)->text() : "";
+      peer["client"] = tblPeersOverview_->item(i, 6) ? tblPeersOverview_->item(i, 6)->text() : "";
       peers.append(peer);
     }
   }
@@ -17064,7 +18550,9 @@ void MainWindow::onExportMetrics() {
   QJsonObject blockchain;
   blockchain["height"] = lblHeight_ ? lblHeight_->text() : "-";
   blockchain["connections"] = lblConnections_ ? lblConnections_->text() : "-";
-  blockchain["sync_progress"] = lblSyncProgress_ ? lblSyncProgress_->text() : "-";
+  const QString syncStatus = lblSyncProgress_ ? lblSyncProgress_->text() : QStringLiteral("-");
+  blockchain["sync_progress"] = syncStatus == fullySyncedBadgeText()
+      ? QStringLiteral("Fully synced!") : syncStatus;
   metrics["blockchain"] = blockchain;
   
   // Alerts
@@ -17097,7 +18585,7 @@ void MainWindow::onExportMetrics() {
   
   QFile file(fileName);
   if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-    QMessageBox::warning(this, "Export Failed", "Could not open file for writing");
+    QMessageBox::warning(this, tr("Export Failed"), tr("Could not open file for writing"));
     return;
   }
   
@@ -17120,7 +18608,7 @@ void MainWindow::onExportMetrics() {
     
     // Add peers
     out << "\nPeers\n";
-    out << "Location,Endpoint,Activity,Uptime,Blocks Seen,Headers Seen,Client\n";
+    out << "Location,Endpoint,Activity,Uptime,Blocks Advertised,Headers Advertised,Validated,Client\n";
     for (const QJsonValue& peerVal : peers) {
       QJsonObject peer = peerVal.toObject();
       out << peer["location"].toString() << ","
@@ -17129,6 +18617,7 @@ void MainWindow::onExportMetrics() {
           << peer["uptime"].toString() << ","
           << peer["blocks_seen"].toString() << ","
           << peer["headers_seen"].toString() << ","
+          << peer["validated"].toString() << ","
           << peer["client"].toString() << "\n";
     }
     
@@ -17156,7 +18645,7 @@ void MainWindow::onExportMetrics() {
     txtAlerts_->append(alertMsg);
   }
   
-  QMessageBox::information(this, "Export Successful", 
+  QMessageBox::information(this, tr("Export Successful"),
     QString("Metrics exported to:\n%1").arg(fileName));
 }
 
@@ -17180,6 +18669,7 @@ void MainWindow::onToggleAiPanel() {
 
 void MainWindow::onDaemonConnected() {
   qDebug() << "MainWindow: Daemon connected ✅";
+  daemonEverConnected_ = true;
   daemonLaunchRetries_ = 0;  // connected — reset the launch-retry budget
   autoLoadDefaultAttempted_ = false;
   walletReorgInfoSupported_ = true;
@@ -17188,7 +18678,7 @@ void MainWindow::onDaemonConnected() {
   setEnabled(true);
 
   // Update status bar
-  lblConnectionStatus_->setText("Connected");
+  lblConnectionStatus_->setText(tr("Connected"));
   lblConnectionStatus_->setStyleSheet(headerPillStyle());
 
   // Always show Stop button when connected
@@ -17198,15 +18688,15 @@ void MainWindow::onDaemonConnected() {
   // CRITICAL FIX: Enable mining buttons when daemon connects
   if (btnStartMining_) {
     btnStartMining_->setEnabled(true);
-    btnStartMining_->setToolTip("Start mining to this address");
+    btnStartMining_->setToolTip(tr("Start mining to this address"));
     if (!isMining_) {
-      btnStartMining_->setText("Start Mining");
-      btnStartMining_->setStyleSheet(headerButtonStyle());
+      btnStartMining_->setText(tr("Start Mining"));
+      btnStartMining_->setStyleSheet(miningButtonStyle());
     }
   }
   if (lblMiningStatus_) {
     lblMiningStatus_->setText(miningStatusInactiveText());
-    lblMiningStatus_->setStyleSheet(chromePillStyle());
+    lblMiningStatus_->setStyleSheet(miningStatusStyle());
   }
   resetMiningReadinessDisplay("Readiness: waiting for daemon mining state",
                               "Daemon connected. Waiting for fresh mining.info.");
@@ -17244,15 +18734,15 @@ void MainWindow::onDaemonDisconnected() {
     changeAddrMgr_->setWalletIdentityKey(QString());
   }
   if (lblWalletName_) {
-    lblWalletName_->setText("Wallet: none");
+    lblWalletName_->setText(tr("Wallet: none"));
     lblWalletName_->setStyleSheet(headerPillStyle());
-    lblWalletName_->setToolTip("No wallet loaded. Create or restore a wallet to get started.");
+    lblWalletName_->setToolTip(tr("No wallet loaded. Create or restore a wallet to get started."));
   }
   clearWalletScopedUiState();
   updateWalletUIState();
 
   // Update status bar
-  lblConnectionStatus_->setText("Disconnected");
+  lblConnectionStatus_->setText(tr("Disconnected"));
   lblConnectionStatus_->setStyleSheet(headerPillStyle());
 
   // Always show Start button when disconnected
@@ -17274,14 +18764,14 @@ void MainWindow::onDaemonDisconnected() {
         ? "Start pool mining"
         : "Start daemon first to enable mining");
     btnStartMining_->setText(poolMinerActive ? "Stop Mining" : "Start Mining");
-    btnStartMining_->setStyleSheet(headerButtonStyle());
+    btnStartMining_->setStyleSheet(miningButtonStyle());
   }
   if (btnStopMining_) {
     btnStopMining_->setEnabled(poolMinerActive);
   }
   if (lblMiningStatus_) {
     lblMiningStatus_->setText(poolMinerActive ? "Mining (Pool)" : miningStatusInactiveText());
-    lblMiningStatus_->setStyleSheet(chromePillStyle());
+    lblMiningStatus_->setStyleSheet(miningStatusStyle());
   }
   resetMiningReadinessDisplay("Readiness: daemon unavailable",
                               "Daemon disconnected. Mining readiness cannot be evaluated.");
@@ -17352,12 +18842,12 @@ void MainWindow::updateConnectionStatus(ConnectionManager::ConnectionState state
           ? "Start pool mining"
           : "Start daemon first to enable mining");
       btnStartMining_->setText(poolActive ? "Stop Mining" : "Start Mining");
-      btnStartMining_->setStyleSheet(headerButtonStyle());
+      btnStartMining_->setStyleSheet(miningButtonStyle());
     }
     if (btnStopMining_) btnStopMining_->setEnabled(poolActive);
     if (lblMiningStatus_) {
       lblMiningStatus_->setText(poolActive ? "Mining (Pool)" : miningStatusInactiveText());
-      lblMiningStatus_->setStyleSheet(chromePillStyle());
+      lblMiningStatus_->setStyleSheet(miningStatusStyle());
     }
     resetMiningReadinessDisplay("Readiness: daemon unavailable",
                                 "Connection state is not connected. Mining readiness cannot be evaluated.");
@@ -17409,7 +18899,7 @@ void MainWindow::updateConnectionStatus(ConnectionManager::ConnectionState state
       lblMiningStatus_->setText(poolActive
         ? (activeMinerType_.startsWith("sv2_pool") ? "Mining (SV2 Pool)" : "Pool Mining Active")
         : miningStatusInactiveText());
-      lblMiningStatus_->setStyleSheet(chromePillStyle());
+      lblMiningStatus_->setStyleSheet(miningStatusStyle());
     }
     if (!poolActive) {
       resetMiningReadinessDisplay("Readiness: waiting for daemon mining state",
@@ -17419,7 +18909,7 @@ void MainWindow::updateConnectionStatus(ConnectionManager::ConnectionState state
 
   switch (state) {
     case ConnectionManager::Disconnected:
-      lblConnectionStatus_->setText("Disconnected");
+      lblConnectionStatus_->setText(tr("Disconnected"));
       lblConnectionStatus_->setStyleSheet(headerPillStyle());
       // Always show Start button when disconnected
       btnStartDaemon_->setVisible(true);
@@ -17429,7 +18919,7 @@ void MainWindow::updateConnectionStatus(ConnectionManager::ConnectionState state
       break;
 
     case ConnectionManager::Connecting:
-      lblConnectionStatus_->setText("Connecting...");
+      lblConnectionStatus_->setText(tr("Connecting..."));
       lblConnectionStatus_->setStyleSheet(headerPillStyle());
       // Show Stop button while connecting (will be connected soon)
       btnStartDaemon_->setVisible(false);
@@ -17441,7 +18931,7 @@ void MainWindow::updateConnectionStatus(ConnectionManager::ConnectionState state
       break;
 
     case ConnectionManager::Connected:
-      lblConnectionStatus_->setText("Connected");
+      lblConnectionStatus_->setText(tr("Connected"));
       lblConnectionStatus_->setStyleSheet(headerPillStyle());
       // Always show Stop button when connected (regardless of who started daemon)
       btnStartDaemon_->setVisible(false);
@@ -17463,7 +18953,7 @@ void MainWindow::updateConnectionStatus(ConnectionManager::ConnectionState state
       break;
 
     case ConnectionManager::Failed:
-      lblConnectionStatus_->setText("Connection failed");
+      lblConnectionStatus_->setText(tr("Node unavailable — retrying"));
       lblConnectionStatus_->setStyleSheet(headerPillStyle());
       // Always show Start button on failure
       btnStartDaemon_->setVisible(true);
@@ -17511,7 +19001,7 @@ void MainWindow::onBlockchainSyncUpdate(int blocks, int headers) {
         .arg(headers));
       lblSyncProgress_->setStyleSheet("QLabel { color: #d0d7df; font-weight: 600; background: #262b32; border: 1px solid #373d46; border-radius: 6px; padding: 5px; }");
     } else {
-      lblSyncProgress_->setText("✅ Fully synced!");
+      lblSyncProgress_->setText(fullySyncedBadgeText());
       lblSyncProgress_->setStyleSheet("QLabel { color: #e1e6ec; font-weight: 600; background: #2b3037; border: 1px solid #3a4048; border-radius: 6px; padding: 5px; }");
     }
   }

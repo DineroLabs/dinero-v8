@@ -25,8 +25,8 @@ param(
     [string]$SnapshotPath       = '',
     [string]$SnapshotManifestPath = '',
     [string]$SnapshotAssetName  = '',
-    [string]$SnapshotFileName   = 'dinero-assumeutxo-99677-v4.dat',
-    [string]$SnapshotReleaseTag = 'v8.1.2',
+    [string]$SnapshotFileName   = 'dinero-assumeutxo-169068-v6-full.dat',
+    [string]$SnapshotReleaseTag = 'v8.2.7',
     [switch]$SkipBuild,
     [switch]$CiOrchardQualification
 )
@@ -197,8 +197,8 @@ function Resolve-Snapshot {
     #   2. Cached copy at $DistDir\$SnapshotAssetName
     #   3. Download $SnapshotAssetName from the v8 release tagged by -SnapshotReleaseTag.
     #
-    # Default is the height-99677 v4 anchor published with v8.1.11. The daemon
-    # verifies the exact file sha256 and base hash against its compiled registry.
+    # Default is the height-169068 full-v6 snapshot. The daemon
+    # verifies its checksum, selected header-chain commitment and burial.
     # Existing installs keep their prior dinero.conf and datadir snapshot, so an
     # in-progress older lifecycle is not rewritten by an installer upgrade. When
     # a future cut publishes a new snapshot height, bump
@@ -264,6 +264,20 @@ function Resolve-SnapshotManifest([string]$SnapshotSourcePath) {
     throw "No adjacent manifest found for AssumeUTXO snapshot asset $SnapshotAssetName"
 }
 
+function Resolve-PrimaryPublisherAsset([string]$SnapshotSourcePath, [string]$AssetName) {
+    $adjacent = Join-Path (Split-Path -Parent $SnapshotSourcePath) $AssetName
+    if (Test-Path $adjacent) { return (Resolve-Path $adjacent).Path }
+    $cached = Join-Path $DistDir $AssetName
+    if (Test-Path $cached) { return $cached }
+    $url = "https://github.com/DineroLabs/dinero-v8/releases/download/$SnapshotReleaseTag/$AssetName"
+    try { Invoke-WebRequest $url -OutFile $cached -ErrorAction Stop }
+    catch {
+        if (Test-Path $cached) { Remove-Item $cached -Force }
+        throw "Required publisher provenance unavailable: $AssetName"
+    }
+    return $cached
+}
+
 function Assert-SnapshotManifest([string]$DataPath, [string]$ManifestPath) {
     $manifest = (Get-Content -Raw $ManifestPath | ConvertFrom-Json).snapshot
     if ($manifest.snapshot_file -ne $SnapshotFileName) {
@@ -278,6 +292,12 @@ function Assert-SnapshotManifest([string]$DataPath, [string]$ManifestPath) {
         throw "Snapshot length '$actualBytes' does not match manifest '$($manifest.bytes)'"
     }
     Write-Host "Verified AssumeUTXO manifest: $actualBytes bytes, sha256 $actualHash"
+    $freshnessArgs = @('--age-only')
+    if ($env:DINERO_SNAPSHOT_TIP_HEIGHT) {
+        $freshnessArgs = @('--tip-height', $env:DINERO_SNAPSHOT_TIP_HEIGHT)
+    }
+    & python (Join-Path $ProjectRoot 'scripts\ci\check_snapshot_freshness.py') --manifest $ManifestPath @freshnessArgs
+    if ($LASTEXITCODE -ne 0) { throw 'Primary server snapshot failed freshness admission' }
 }
 
 function Resolve-DaemonBinaryPath([string]$BinaryName) {
@@ -383,6 +403,15 @@ Copy-Item $snapshot (Join-Path $Stage $SnapshotFileName)
 Write-Host "  $SnapshotFileName"
 $snapshotManifest = Resolve-SnapshotManifest $snapshot
 Assert-SnapshotManifest $snapshot $snapshotManifest
+# Qualify any full-v6 primary by its profile suffix, then let the exact catalog
+# pin reject a stale or unexpected height. An exact-name guard can silently
+# skip verification when the primary is retargeted for the next release.
+if ($SnapshotFileName -match '-v6-full\.dat$') {
+    $publisherManifest = Resolve-PrimaryPublisherAsset $snapshot "$SnapshotFileName.publisher.manifest.json"
+    $publisherSignature = Resolve-PrimaryPublisherAsset $snapshot "$SnapshotFileName.publisher.manifest.sig"
+    & python (Join-Path $ProjectRoot 'packaging\snapshot\check_desktop_primary.py') --payload $snapshot --manifest $snapshotManifest --expected-name $SnapshotFileName --publisher-manifest $publisherManifest --publisher-signature $publisherSignature
+    if ($LASTEXITCODE -ne 0) { throw 'Primary server snapshot is not the pinned full-v6 input.' }
+}
 Copy-Item $snapshotManifest (Join-Path $Stage "$SnapshotFileName.manifest.json")
 Write-Host "  $SnapshotFileName.manifest.json"
 

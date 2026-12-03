@@ -30,18 +30,29 @@ on:
         description: 'Optional full reviewed commit SHA for signed artifact-only preparation (no tag/upload)'
         required: false
         type: string
+      snapshot_payload_url:
+        description: 'For artifact-only preparation: qualified full-v6 snapshot.dat HTTPS URL'
+        required: false
+        type: string
+      snapshot_manifest_url:
+        description: 'For artifact-only preparation: full-v6 manifest.json HTTPS URL; sibling .sig required'
+        required: false
+        type: string
 
 permissions:
   contents: write        # required to attach artifacts to the release
 
 env:
-  SV2_REF: 5f3054367646d4abc667d501e01669ff24979e14
+  SV2_REF: 4f3d0c64b903c521c1fedbd4b7f22ab9394f677f
 
 jobs:
   windows-release:
     name: Windows MSVC x86_64 — release installer
     runs-on: windows-2022
-    timeout-minutes: 120
+    # Cold builds and signing take over two hours. Allow the installed GUI
+    # another hour for header index creation, snapshot import and live sync,
+    # plus time for the installed restart and portable-wallet checks.
+    timeout-minutes: 260
     # `release` environment carries the Azure OIDC federation for Windows
     # code signing (subject repo:DineroLabs/dinero-v8:environment:release).
     environment: release
@@ -63,6 +74,13 @@ jobs:
       - name: Require current persisted-state readers
         shell: bash
         run: ./scripts/check_release_lineage.sh HEAD
+
+      - name: Check full-v6 snapshot wiring and profile admission
+        shell: bash
+        run: |
+          python -B scripts/ci/test_snapshot_wiring.py -v
+          python -B packaging/snapshot/test_desktop_primary_profile.py -v
+          python -B packaging/snapshot/test_wait_release_assets.py -v
 
       # Strip the leading "v" from the tag; fall back to the dispatch input,
       # else a dev marker so an unflagged run never embeds an empty version.
@@ -91,8 +109,21 @@ jobs:
             V="0.0.0-dev"
             TAG=""
           fi
-          echo "version=$V" >> "$GITHUB_OUTPUT"
-          echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
+          if [ -n "$TAG" ]; then
+            [[ "$TAG" =~ ^v(8\.[0-9]+\.[0-9]+)(-r[1-9][0-9]*)?$ ]] || {
+              echo "::error::Release tag must be v8.x.y or v8.x.y-rN (N > 0)"; exit 1;
+            }
+            V="${BASH_REMATCH[1]}"
+            SOURCE_VERSION=$(sed -nE 's/^project\(dinero VERSION ([0-9]+\.[0-9]+\.[0-9]+) LANGUAGES.*$/\1/p' CMakeLists.txt)
+            test "$V" = "$SOURCE_VERSION" || {
+              echo "::error::Release tag product version differs from CMake source version"; exit 1;
+            }
+          fi
+          {
+            echo "version=$V"
+            echo "release_tag=$TAG"
+            echo "source_sha=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
           echo "Building Windows release for version: $V"
 
       - name: Require Authenticode signing for a release cut
@@ -104,35 +135,92 @@ jobs:
             exit 1
           }
 
-      # Draft-release assets are intentionally unavailable through the public
-      # /releases/download/<tag>/ URL. Fetch them through authenticated GitHub
-      # access so the Windows installer can be built and tested before the
-      # release is published.
-      - name: Fetch snapshot assets from draft release
-        if: steps.ver.outputs.release_tag != ''
+      # Draft assets require authenticated GitHub access. Keep the published
+      # prior bases available for GUI recovery after an upgrade.
+      - name: Fetch full-v6 primary and exact recovery bases
         env:
           GH_TOKEN: ${{ github.token }}
+          SNAPSHOT_PAYLOAD_URL: ${{ inputs.snapshot_payload_url }}
+          SNAPSHOT_MANIFEST_URL: ${{ inputs.snapshot_manifest_url }}
         shell: bash
         run: |
           mkdir -p packaging/windows/dist
-          gh release download "${{ steps.ver.outputs.release_tag }}" \
-            --pattern 'dinero-assumeutxo-99677-v4.dat' \
-            --pattern 'dinero-assumeutxo-99677-v4.manifest.json' \
-            --dir packaging/windows/dist \
-            --clobber
-
-      - name: Fetch pinned previous snapshot for artifact-only candidate
-        if: inputs.candidate_source != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          mkdir -p packaging/windows/dist
+          PRIMARY_RELEASE="${{ steps.ver.outputs.release_tag }}"
+          if [ -n "$PRIMARY_RELEASE" ]; then
+            # Creating a draft release can also create its tag. A tag push may
+            # start this job before the four signed snapshot inputs finish
+            # uploading; wait for complete, nonempty assets before download.
+            python packaging/snapshot/wait_release_assets.py \
+              --tag "$PRIMARY_RELEASE" --repo DineroLabs/dinero-v8 \
+              --timeout-seconds 900 --poll-seconds 10
+            gh release download "$PRIMARY_RELEASE" --repo DineroLabs/dinero-v8 \
+              --pattern 'dinero-assumeutxo-169068-v6-full.dat' \
+              --pattern 'dinero-assumeutxo-169068-v6-full.dat.manifest.json' \
+              --pattern 'dinero-assumeutxo-169068-v6-full.dat.publisher.manifest.json' \
+              --pattern 'dinero-assumeutxo-169068-v6-full.dat.publisher.manifest.sig' \
+              --dir packaging/windows/dist --clobber
+            gh release download "$PRIMARY_RELEASE" --repo DineroLabs/dinero-v8 \
+              --pattern 'dinero-assumeutxo-167856-v6-full.dat*' \
+              --dir packaging/windows/dist --clobber
+            gh release download "$PRIMARY_RELEASE" --repo DineroLabs/dinero-v8 \
+              --pattern 'dinero-assumeutxo-163965-v6-full.dat*' \
+              --dir packaging/windows/dist --clobber
+            gh release download "$PRIMARY_RELEASE" --repo DineroLabs/dinero-v8 \
+              --pattern 'dinero-assumeutxo-155650-v6-full.dat*' \
+              --dir packaging/windows/dist --clobber
+            gh release download "$PRIMARY_RELEASE" --repo DineroLabs/dinero-v8 \
+              --pattern 'dinero-assumeutxo-153051-v6-full.dat' \
+              --pattern 'dinero-assumeutxo-153051-v6-full.dat.manifest.json' \
+              --pattern 'dinero-assumeutxo-153051-v6-full.dat.publisher.manifest.json' \
+              --pattern 'dinero-assumeutxo-153051-v6-full.dat.publisher.manifest.sig' \
+              --dir packaging/windows/dist --clobber
+          else
+            python packaging/snapshot/fetch_desktop_primary.py \
+              --payload-url "$SNAPSHOT_PAYLOAD_URL" \
+              --manifest-url "$SNAPSHOT_MANIFEST_URL" \
+              --destination packaging/windows/dist
+            python packaging/snapshot/fetch_desktop_primary.py \
+              --fallback-height 167856 \
+              --payload-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.6/dinero-assumeutxo-167856-v6-full.dat' \
+              --manifest-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.6/dinero-assumeutxo-167856-v6-full.dat.publisher.manifest.json' \
+              --destination packaging/windows/dist
+            python packaging/snapshot/fetch_desktop_primary.py \
+              --fallback-height 163965 \
+              --payload-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.5/dinero-assumeutxo-163965-v6-full.dat' \
+              --manifest-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.5/dinero-assumeutxo-163965-v6-full.dat.publisher.manifest.json' \
+              --destination packaging/windows/dist
+            python packaging/snapshot/fetch_desktop_primary.py \
+              --fallback-height 155650 \
+              --payload-url 'https://seed3.dinerolabs.org/v823-candidate/v824/h155650/snapshot.dat' \
+              --manifest-url 'https://seed3.dinerolabs.org/v823-candidate/v824/h155650/manifest.json' \
+              --destination packaging/windows/dist
+            python packaging/snapshot/fetch_desktop_primary.py \
+              --fallback-height 153051 \
+              --payload-url 'https://seed3.dinerolabs.org/v823-candidate/h153051-f7-05105aa3-20d87ae6/snapshot.dat' \
+              --manifest-url 'https://seed3.dinerolabs.org/v823-candidate/h153051-f7-05105aa3-20d87ae6/manifest.json' \
+              --destination packaging/windows/dist
+          fi
+          gh release download v8.2.3 --repo DineroLabs/dinero-v8 \
+            --pattern 'dinero-assumeutxo-153578-v6-full.dat*' \
+            --dir packaging/windows/dist --clobber
+          gh release download v8.2.2 --repo DineroLabs/dinero-v8 \
+            --pattern 'dinero-assumeutxo-148375-v5.dat' \
+            --pattern 'dinero-assumeutxo-148375-v5.dat.manifest.json' \
+            --dir packaging/windows/dist --clobber
           gh release download v8.1.11 --repo DineroLabs/dinero-v8 \
             --pattern 'dinero-assumeutxo-99677-v4.dat' \
             --pattern 'dinero-assumeutxo-99677-v4.manifest.json' \
             --dir packaging/windows/dist --clobber
-          echo 'd4b8d88c2fe765aa627ed0bc12205b2cfba6e4fa50aeb72fd9924990e83c29fd  packaging/windows/dist/dinero-assumeutxo-99677-v4.dat' | sha256sum --check
+          gh release download v8.0.17 --repo DineroLabs/dinero-v8 \
+            --pattern 'utxo-snapshot-65300.dat' \
+            --pattern 'utxo-snapshot-65300.dat.manifest.json' \
+            --dir packaging/windows/dist --clobber
+          python packaging/snapshot/check_desktop_primary.py \
+            --payload packaging/windows/dist/dinero-assumeutxo-169068-v6-full.dat \
+            --manifest packaging/windows/dist/dinero-assumeutxo-169068-v6-full.dat.manifest.json \
+            --publisher-manifest packaging/windows/dist/dinero-assumeutxo-169068-v6-full.dat.publisher.manifest.json \
+            --publisher-signature packaging/windows/dist/dinero-assumeutxo-169068-v6-full.dat.publisher.manifest.sig \
+            --expected-name dinero-assumeutxo-169068-v6-full.dat
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
@@ -293,7 +381,9 @@ jobs:
         run: |
           cmake -S . -B build-msvc-native -G 'Visual Studio 17 2022' -A x64 `
             -DDINERO_BUILD_QT=ON `
+            -DBUILD_TESTING=ON `
             -DDINERO_BUILD_ORCHARD_BACKEND=ON `
+            -DDINERO_SWAP_LIGHT_BTC=ON `
             -DDINERO_ORCHARD_WINDOWS_RELEASE=ON `
             -DDINERO_ORCHARD_WINDOWS_QUALIFICATION=OFF `
             -DDIN_ENABLE_ORCHARD_UI=ON `
@@ -332,6 +422,30 @@ jobs:
             throw 'dinero-qt.exe does not import the CUDA driver and NVRTC runtime'
           }
 
+      - name: Verify Qt wallet, legacy snapshot, header ancestor, and Orchard cache safety
+        shell: powershell
+        run: |
+          python -B tests/integration/test_cli_windows_gui_cookie.py build-msvc-native/Release/dinero-cli.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Windows CLI default GUI-cookie integration failed' }
+          cmake --build build-msvc-native --config Release --parallel 2 --target test_daemon_output test_i18n test_wallet_layout test_wallet_backup_lock test_header_skip_pointers test_legacy_snapshot_fixture test_assumeutxo_replay test_runtime_replay_spool
+          if ($LASTEXITCODE -ne 0) { throw 'Qt, header, or Orchard cache test build failed' }
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          ctest --test-dir build-msvc-native\qt -C Release -R '^(DaemonOutputBeforeEventLoop|QtI18nChain|QtSeedPhraseNeverTranslated|QtUniversalTermsUntranslated|WalletLayout|WalletBackupLock)$' --output-on-failure --no-tests=error
+          if ($LASTEXITCODE -ne 0) { throw 'Qt safety test failed' }
+          python -B tests/integration/test_legacy_snapshot_status_mainnet.py build-msvc-native/Release/dinerod.exe build-msvc-native/Release/test_legacy_snapshot_fixture.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Windows legacy snapshot wallet preflight failed' }
+          ctest --test-dir build-msvc-native -C Release -R '^HeaderSkipPointers$' --output-on-failure
+          if ($LASTEXITCODE -ne 0) { throw 'header ancestor parity test failed' }
+          $cacheTests = @(Get-ChildItem -Path 'build-msvc-native' -Filter 'test_assumeutxo_replay.exe' -Recurse -File)
+          if ($cacheTests.Count -ne 1) { throw 'expected one Orchard cache test executable' }
+          $cases = (& $cacheTests[0].FullName --gtest_list_tests) -join "`n"
+          if ($LASTEXITCODE -ne 0 -or $cases -notmatch 'OrchardHistoryCache\.' -or
+              $cases -notmatch 'WindowsRetainsExactPublicBytesAndRefusesReplacement') {
+            throw 'Windows Orchard cache test case is absent'
+          }
+          ctest --test-dir build-msvc-native -C Release -R '^(OrchardHistoryCache|RuntimeReplaySpool)$' --output-on-failure --no-tests=error
+          if ($LASTEXITCODE -ne 0) { throw 'Windows Orchard history or spool test failed' }
+
       - name: Build Windows server release and installer
         shell: powershell
         run: |
@@ -339,7 +453,9 @@ jobs:
             -Version '${{ steps.ver.outputs.version }}' `
             -BuildDir 'build-msvc-server' `
             -VcpkgRoot "$env:VCPKG_INSTALLATION_ROOT" `
-            -VcpkgBin "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin"
+            -VcpkgBin "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin" `
+            -SnapshotPath 'packaging\windows\dist\dinero-assumeutxo-169068-v6-full.dat' `
+            -SnapshotManifestPath 'packaging\windows\dist\dinero-assumeutxo-169068-v6-full.dat.manifest.json'
 
       - name: Stage GUI installer and portable operator archive
         shell: powershell
@@ -351,8 +467,25 @@ jobs:
             -QtBin "$env:QT_ROOT_DIR\bin" `
             -CudaBin "$env:CUDA_PATH\bin" `
             -Sv2BuildDir 'dinero-sv2\target\release' `
-            -SnapshotPath 'packaging\windows\dist\dinero-assumeutxo-99677-v4.dat' `
-            -SnapshotManifestPath 'packaging\windows\dist\dinero-assumeutxo-99677-v4.manifest.json'
+            -SnapshotPath 'packaging\windows\dist\dinero-assumeutxo-169068-v6-full.dat' `
+            -SnapshotManifestPath 'packaging\windows\dist\dinero-assumeutxo-169068-v6-full.dat.manifest.json' `
+            -SnapshotRecentFallbackPath 'packaging\windows\dist\dinero-assumeutxo-153051-v6-full.dat' `
+            -SnapshotRecentFallbackManifestPath 'packaging\windows\dist\dinero-assumeutxo-153051-v6-full.dat.manifest.json' `
+            -SnapshotFallbackPath 'packaging\windows\dist\dinero-assumeutxo-148375-v5.dat' `
+            -SnapshotFallbackManifestPath 'packaging\windows\dist\dinero-assumeutxo-148375-v5.dat.manifest.json' `
+            -SnapshotLegacyFallbackPath 'packaging\windows\dist\dinero-assumeutxo-99677-v4.dat' `
+            -SnapshotLegacyFallbackManifestPath 'packaging\windows\dist\dinero-assumeutxo-99677-v4.manifest.json' `
+            -SnapshotOldestFallbackPath 'packaging\windows\dist\utxo-snapshot-65300.dat' `
+            -SnapshotOldestFallbackManifestPath 'packaging\windows\dist\utxo-snapshot-65300.dat.manifest.json'
+
+      - name: Verify unsigned Windows miner build receipts
+        shell: powershell
+        run: |
+          python -B scripts/ci/check_windows_miner_payload.py `
+            --stage packaging/windows/dist/installer-stage `
+            --build-dir build-msvc-native `
+            --sv2-dir dinero-sv2/target/release
+          if ($LASTEXITCODE -ne 0) { throw 'Windows miner stage differs from qualified build outputs' }
 
       # Policy pin. A release that silently linked a different OpenSSL than the
       # one the Linux/macOS lanes assert would be a supply-chain divergence.
@@ -442,44 +575,49 @@ jobs:
           if (Test-Path packaging\windows\dist\vc_redist.server.exe) {
             Move-Item packaging\windows\dist\vc_redist.server.exe packaging\windows\dist\server-installer-stage\vc_redist.x64.exe -Force
           }
+          # Keep packaging tooling separate from the immutable candidate checkout.
+          # The helper includes both signed NVRTC DLLs required by the GUI daemon.
+          $helper = Join-Path $env:RUNNER_TEMP 'package_signed_operator.py'
+          $env:OPERATOR_PACKAGING_HELPER = $helper
+          @'
+          import os,pathlib,re,subprocess
+          revision=os.environ['GITHUB_SHA']
+          if not re.fullmatch('[0-9a-f]{40}',revision):raise RuntimeError('invalid tooling revision')
+          subprocess.run(['git','fetch','--depth=1','origin',revision],check=True)
+          data=subprocess.check_output(['git','show',revision+':packaging/windows/package_signed_operator.py'])
+          pathlib.Path(os.environ['OPERATOR_PACKAGING_HELPER']).write_bytes(data)
+          server_nsis=subprocess.check_output(['git','show',revision+':packaging/windows/dinero-server-installer.nsi'])
+          pathlib.Path('packaging/windows/dinero-server-installer.nsi').write_bytes(server_nsis)
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw 'Reviewed operator packaging helper unavailable' }
+
           $numericVersion = if ($version -match '^(\d+)\.(\d+)\.(\d+)') { "$($Matches[1]).$($Matches[2]).$($Matches[3]).0" } else { '0.0.0.0' }
           Push-Location packaging\windows
           try {
             & 'C:\Program Files (x86)\NSIS\makensis.exe' "/DVERSION=$version" "/DVERSION_NUMERIC=$numericVersion" dinero-installer.nsi
             if ($LASTEXITCODE -ne 0) { throw 'GUI NSIS rebuild failed' }
-            & 'C:\Program Files (x86)\NSIS\makensis.exe' "/DVERSION=$version" "/DVERSION_NUMERIC=$numericVersion" "/DSNAPSHOT_FILE=dinero-assumeutxo-99677-v4.dat" dinero-server-installer.nsi
+            & 'C:\Program Files (x86)\NSIS\makensis.exe' "/DVERSION=$version" "/DVERSION_NUMERIC=$numericVersion" "/DSNAPSHOT_FILE=dinero-assumeutxo-169068-v6-full.dat" dinero-server-installer.nsi
             if ($LASTEXITCODE -ne 0) { throw 'server NSIS rebuild failed' }
           } finally { Pop-Location }
 
-          $zipStage = "packaging\windows\dist\dinero-v$version-windows-x86_64-msvc"
-          if (Test-Path $zipStage) { Remove-Item $zipStage -Recurse -Force }
-          New-Item "$zipStage\bin" -ItemType Directory -Force | Out-Null
-          $operatorBinaries = @(
-            'dinerod.exe', 'dinero-cli.exe', 'dinero-miner.exe',
-            'dinero-stratum-worker.exe', 'dinero-gpu-miner.exe',
-            'dinero-wallet-cli.exe', 'dinero-seeder.exe',
-            'dinero-sv2-miner.exe', 'dinero-sv2-gpu-miner.exe'
-          )
-          foreach ($name in $operatorBinaries) {
-            $source = Join-Path 'packaging\windows\dist\installer-stage' $name
-            if (-not (Test-Path $source)) { throw "signed operator payload is missing $name" }
-            Copy-Item $source "$zipStage\bin"
-          }
-          Copy-Item LICENSE $zipStage
-          'Dinero signed Windows operator archive' | Out-File "$zipStage\README.txt" -Encoding ascii
-          Push-Location $zipStage
-          try {
-            Get-ChildItem -Recurse -File | Where-Object Name -ne 'SHA256SUMS.txt' | Sort-Object FullName | ForEach-Object {
-              $relative = Resolve-Path -Relative $_.FullName
-              $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-              "$hash  $($relative.TrimStart('.\\') -replace '\\','/')"
-            } | Out-File SHA256SUMS.txt -Encoding ascii
-          } finally { Pop-Location }
-          Compress-Archive -Path "$zipStage\*" -DestinationPath "packaging\windows\dist\dinero-v$version-windows-x86_64-msvc.zip" -Force
+          $operatorZip = "packaging\windows\dist\dinero-v$version-windows-x86_64-msvc.zip"
+          if (Test-Path $operatorZip) { Remove-Item $operatorZip -Force }
+          python $helper --stage packaging\windows\dist\installer-stage --license LICENSE --output $operatorZip --version $version
+          if ($LASTEXITCODE -ne 0) { throw 'Signed operator archive assembly failed' }
           $orchardZipCheck = Join-Path $env:RUNNER_TEMP 'orchard-operator-zip'
           Expand-Archive -Path "packaging\windows\dist\dinero-v$version-windows-x86_64-msvc.zip" -DestinationPath $orchardZipCheck
           & python scripts/verify-orchard-package.py --daemon (Join-Path $orchardZipCheck 'bin\dinerod.exe')
           if ($LASTEXITCODE -ne 0) { throw 'Operator ZIP Orchard capability check failed' }
+          # The CUDA toolkit installed on the builder must not hide omitted DLLs.
+          $savedPath = $env:PATH
+          try {
+            $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+            $portableDaemon = Join-Path $orchardZipCheck 'bin\dinerod.exe'
+            $portableVersion = & $portableDaemon --version
+            if ($LASTEXITCODE -ne 0) { throw 'Portable daemon failed without the CUDA toolkit on PATH' }
+            Write-Host $portableVersion
+          } finally { $env:PATH = $savedPath }
+
 
       - name: Sign final installers
         if: ${{ vars.WINDOWS_SIGNING_READY == 'true' }}
@@ -504,23 +642,44 @@ jobs:
           if ($bad) { $bad.FullName | Write-Error; throw 'unsigned or invalid Windows release payload' }
           Write-Host "Verified $($targets.Count) Authenticode-signed PE files"
 
+      # All binaries and installers are built and signed from a clean tag.
+      # Replace only the installed-wallet test immediately before it runs.
+      - name: Use reviewed Windows gate for release recovery
+        if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$(git rev-list -n 1 '${{ inputs.release_tag }}')"
+          git diff --quiet HEAD --
+          git show "$GITHUB_SHA:scripts/ci/check_windows_installed_snapshot.ps1" > scripts/ci/check_windows_installed_snapshot.ps1
+          test "$(git diff --name-only)" = 'scripts/ci/check_windows_installed_snapshot.ps1'
+          git diff --check
+
       # Prove both final installers install their signed payloads and uninstall.
       - name: Silent GUI and server installer smoke
         shell: powershell
         run: |
           $version = '${{ steps.ver.outputs.version }}'
           foreach ($case in @(
-            @{ Installer = "packaging\windows\dist\Dinero-$version-windows-x86_64-Setup.exe"; Dir = (Join-Path $env:ProgramFiles 'Dinero'); Required = @('dinero-qt.exe','dinerod.exe','Uninstall.exe'); Gui = $true },
+            @{ Installer = "packaging\windows\dist\Dinero-$version-windows-x86_64-Setup.exe"; Dir = (Join-Path $env:ProgramFiles 'Dinero'); Required = @('dinero-qt.exe','dinerod.exe','dinero-cli.exe','Uninstall.exe'); Gui = $true },
             @{ Installer = "packaging\windows\dist\Dinero-Server-$version-windows-x86_64-Setup.exe"; Dir = (Join-Path $env:ProgramFiles 'Dinero-Server'); Required = @('dinerod.exe','dinero-cli.exe','Uninstall.exe') }
           )) {
             $install = Start-Process -FilePath (Resolve-Path $case.Installer) -ArgumentList '/S' -Wait -PassThru
             if ($install.ExitCode -ne 0) { throw "installer failed: $($case.Installer)" }
             foreach ($name in $case.Required) { if (-not (Test-Path (Join-Path $case.Dir $name))) { throw "missing installed $name" } }
+            if ($case.Gui) {
+              python -B scripts/ci/check_windows_miner_payload.py `
+                --stage packaging/windows/dist/installer-stage `
+                --installed-dir $case.Dir
+              if ($LASTEXITCODE -ne 0) { throw 'Installed miners differ from signed GUI stage' }
+            }
             $orchardArgs = @('scripts/verify-orchard-package.py', '--daemon', (Join-Path $case.Dir 'dinerod.exe'))
             if ($case.Gui) { $orchardArgs += @('--qt', (Join-Path $case.Dir 'dinero-qt.exe')) }
             & python @orchardArgs
             if ($LASTEXITCODE -ne 0) { throw 'Installed Orchard capability check failed' }
             if ($case.Gui) {
+              .\scripts\ci\check_windows_legacy_gui_upgrade.ps1 `
+                -InstallDir $case.Dir `
+                -Fixture (Resolve-Path 'build-msvc-native\Release\test_legacy_snapshot_fixture.exe').Path
               # Regression gate for #673: the first tab change used to dereference the
               # mining output widget before construction, shortly after the embedded
               # daemon connected. Keep the installed GUI alive through that path and
@@ -541,16 +700,26 @@ jobs:
                   $daemonSeen = $daemonSeen -or ($null -ne (Get-Process dinerod -ErrorAction SilentlyContinue))
                 } while ((Get-Date) -lt $deadline)
                 if (-not $daemonSeen) { throw 'dinero-qt stayed open but its embedded dinerod never started' }
+                $catalog = Get-Content -Raw packaging/snapshot/desktop-inputs-candidate.json | ConvertFrom-Json
+                $manifest = Join-Path $case.Dir "$($catalog.primary.filename).manifest.json"
+                .\scripts\ci\check_windows_installed_snapshot.ps1 -InstallDir $case.Dir -DataDir $dataDir -Manifest $manifest -InitialQt $qt
               } catch {
+                Write-Host "Installer smoke failed: $($_.Exception.Message)"
                 $qt.Refresh()
                 Write-Host "GUI window title: $($qt.MainWindowTitle)"
                 Get-NetTCPConnection -LocalPort 20998 -ErrorAction SilentlyContinue | Format-Table State,OwningProcess
-                Add-Type -AssemblyName UIAutomationClient
-                $window = [System.Windows.Automation.AutomationElement]::FromHandle($qt.MainWindowHandle)
-                if ($window) {
-                  $elements = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
-                  @($elements | Select-Object -First 100 | ForEach-Object { $_.Current.Name }) | Out-File "$dataDir\window-text.txt"
-                  Get-Content "$dataDir\window-text.txt"
+                if ($qt.MainWindowHandle) {
+                  try {
+                    Add-Type -AssemblyName UIAutomationClient
+                    $window = [System.Windows.Automation.AutomationElement]::FromHandle($qt.MainWindowHandle)
+                    if ($window) {
+                      $elements = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+                      @($elements | Select-Object -First 100 | ForEach-Object { $_.Current.Name }) | Out-File "$dataDir\window-text.txt"
+                      Get-Content "$dataDir\window-text.txt"
+                    }
+                  } catch {
+                    Write-Host "Window diagnostics unavailable: $($_.Exception.Message)"
+                  }
                 }
                 Get-ChildItem $dataDir -Filter '*.log' -File | ForEach-Object { Write-Host $_.Name; Get-Content $_.FullName -Tail 60 }
                 throw
@@ -559,9 +728,53 @@ jobs:
                 if (-not $qt.HasExited) { Stop-Process -Id $qt.Id -Force }
               }
             }
+            if (-not $case.Gui) {
+              # Static build-info checks do not prove that a newly installed
+              # mainnet service survives its scheduled-Orchard consumer gate.
+              $serverData = Join-Path $env:ProgramData 'Dinero'
+              $deadline = (Get-Date).AddSeconds(180)
+              $ready = $false
+              do {
+                Start-Sleep -Seconds 2
+                $service = Get-CimInstance Win32_Service -Filter "Name='Dinerod'"
+                if ($service.State -eq 'Running' -and $service.ProcessId -gt 0) {
+                  # Windows PowerShell promotes native stderr to a terminating
+                  # NativeCommandError under the workflow's Stop preference.
+                  # A warm-up refusal is expected until this bounded poll ends.
+                  $priorPreference = $ErrorActionPreference
+                  try {
+                    $ErrorActionPreference = 'Continue'
+                    $chain = & (Join-Path $case.Dir 'dinero-cli.exe') "-datadir=$serverData" getblockchaininfo 2> "$serverData\readiness-rpc.stderr.log"
+                    $cliExit = $LASTEXITCODE
+                  } finally {
+                    $ErrorActionPreference = $priorPreference
+                  }
+                  if ($cliExit -eq 0) {
+                    $info = $chain | ConvertFrom-Json
+                    if ($info.chain -eq 'mainnet') { $ready = $true; break }
+                  }
+                }
+              } while ((Get-Date) -lt $deadline)
+              if (-not $ready) {
+                Get-Content "$serverData\readiness-rpc.stderr.log" -ErrorAction SilentlyContinue
+                throw 'Fresh installed mainnet server never reached RPC readiness'
+              }
+              $stablePid = $service.ProcessId
+              Start-Sleep -Seconds 15
+              $service = Get-CimInstance Win32_Service -Filter "Name='Dinerod'"
+              if ($service.State -ne 'Running' -or $service.ProcessId -ne $stablePid) { throw 'Fresh mainnet service restarted after readiness' }
+              Write-Host "Fresh mainnet server ready and stable at height $($info.blocks)"
+            }
             $uninstall = Start-Process -FilePath (Join-Path $case.Dir 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
             if ($uninstall.ExitCode -ne 0) { throw "uninstall failed: $($case.Installer)" }
           }
+
+      - name: Restore clean tag after Windows gate
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.release_tag != '' }}
+        shell: bash
+        run: |
+          git restore -- scripts/ci/check_windows_installed_snapshot.ps1
+          git diff --quiet HEAD --
 
       - name: Preserve failed installer diagnostics and signed candidates
         if: failure()
@@ -571,9 +784,57 @@ jobs:
           path: |
             ${{ runner.temp }}/dinero-qt-startup-smoke/*.log
             ${{ runner.temp }}/dinero-qt-startup-smoke/window-text.txt
+            ${{ runner.temp }}/dinero-legacy-gui-smoke/*.log
+            ${{ runner.temp }}/dinero-legacy-gui-smoke/Roaming/Dinero-current-*/embedded-daemon.log
             packaging/windows/dist/Dinero-*-Setup.exe
+            packaging/windows/dist/dinero-v*-windows-x86_64-msvc.zip
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Qualify the shipped portable wallet recovery paths
+        shell: powershell
+        timeout-minutes: 15
+        env:
+          EXPECTED_CORE_SOURCE: ${{ steps.ver.outputs.source_sha }}
+        run: |
+          @'
+          import hashlib,json,os,pathlib,re,subprocess,sys
+          if not re.fullmatch('[0-9a-f]{40}',os.environ['EXPECTED_CORE_SOURCE']):raise RuntimeError('full product source pin missing')
+          revision='77cd515ba72819bf4804e9e4231311ec6a5fc26b'
+          subprocess.run(['git','fetch','--depth=1','origin',revision],check=True)
+          harnesses={
+              'owned':('.github/qualification/wallet_reorg_owned_replacement.py','91d84c9bed99e6afd9dee720810400706aff83f7100547432bfc3ef12fa77856'),
+              'mid':('.github/qualification/wallet_reorg_midtransition.py','0b61911713f95dee77104e5df3d70b05fa3c9fe116c5fcff90bfda82d320a697')}
+          for key,(name,pin) in list(harnesses.items()):
+              data=subprocess.check_output(['git','show',revision+':'+name])
+              if hashlib.sha256(data).hexdigest()!=pin:raise RuntimeError('qualified harness differs')
+              path=pathlib.Path(os.environ['RUNNER_TEMP'])/pathlib.Path(name).name
+              path.write_bytes(data);harnesses[key]=str(path)
+          daemon=pathlib.Path(os.environ['RUNNER_TEMP'])/'orchard-operator-zip/bin/dinerod.exe'
+          clean=dict(os.environ,PATH=os.environ['SystemRoot']+'\\System32;'+os.environ['SystemRoot'],DINEROD=str(daemon))
+          version=subprocess.check_output([str(daemon),'--version'],env=clean,text=True)
+          if os.environ['EXPECTED_CORE_SOURCE'] not in version:raise RuntimeError('shipped source differs')
+          for label,key,args in [('normal','owned',[]),('pending-restart','owned',['--crash-pending-connect']),('midtransition','mid',[])]:
+              result=subprocess.run([sys.executable,harnesses[key],*args],env=clean,capture_output=True,timeout=360)
+              log=result.stdout+result.stderr;pathlib.Path('shipped-wallet-'+label+'.log').write_bytes(log)
+              print(log.decode('utf-8',errors='replace'))
+              if result.returncode:raise RuntimeError('shipped wallet regression failed: '+label)
+          receipt={'status':'PASS','source_sha':os.environ['EXPECTED_CORE_SOURCE'],'tooling_commit':os.environ['GITHUB_SHA'],'cases':3,'clean_PATH':True}
+          pathlib.Path('shipped-wallet-result.json').write_text(json.dumps(receipt,indent=2))
+          print(json.dumps(receipt))
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw 'Shipped wallet recovery qualification failed' }
+
+      - name: Upload shipped-wallet qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shipped-windows-wallet-qualification
+          path: |
+            installed-windows-snapshot-result.json
+            shipped-wallet-*.log
+            shipped-wallet-result.json
+          if-no-files-found: warn
 
       - name: Checksum final Windows matrix
         id: sums
@@ -603,6 +864,7 @@ jobs:
           path: |
             ${{ steps.sums.outputs.artifacts }}
             ${{ steps.sums.outputs.sumfile }}
+            packaging/windows/dist/*publisher.*
           if-no-files-found: error
 
       - name: Attach to release

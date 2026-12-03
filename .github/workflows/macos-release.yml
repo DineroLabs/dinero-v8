@@ -13,7 +13,7 @@
 #   Builds the HEADLESS macOS operator stack (dinerod + dinero-cli) NATIVELY
 #   on both architectures:
 #     • macos-26-intel → Intel x86_64 (fills the Intel-Mac lineup gap)
-#     • macos-14       → Apple Silicon arm64
+#     • macos-15       → Apple Silicon arm64
 #   Because each slice is built on its own native runner, every vendored dep
 #   (OpenSSL, the Rust bulletproofs FFI, RocksDB, depends/ miniupnpc+libnatpmp)
 #   compiles for the right arch automatically — no cross-compile juggling, and
@@ -68,7 +68,7 @@ jobs:
           - arch: x86_64
             runner: macos-26-intel # standard Intel image; macos-13 retired 2025-12-04
           - arch: arm64
-            runner: macos-14   # Apple Silicon
+            runner: macos-15   # Apple Silicon; macos-14 retired 2026-11-02
 
     steps:
       - name: Checkout
@@ -85,7 +85,7 @@ jobs:
         run: ./scripts/check_release_lineage.sh HEAD
 
       # Native Rust toolchain for the runner's arch (bulletproofs-ffi is Rust).
-      # No --target needed: macos-13 builds x86_64, macos-14 builds arm64.
+      # No --target needed: the Intel runner builds x86_64, macos-15 builds arm64.
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
@@ -135,12 +135,22 @@ jobs:
           else
             V="8.0.0-dev"
           fi
-          echo "version=$V" >> "$GITHUB_OUTPUT"
           if [ "${{ github.ref_type }}" = "tag" ]; then
             TAG="${GITHUB_REF_NAME}"
           else
             TAG="${{ inputs.release_tag }}"
           fi
+          if [ -n "$TAG" ]; then
+            [[ "$TAG" =~ ^v(8\.[0-9]+\.[0-9]+)(-r[1-9][0-9]*)?$ ]] || {
+              echo "::error::Release tag must be v8.x.y or v8.x.y-rN (N > 0)"; exit 1;
+            }
+            V="${BASH_REMATCH[1]}"
+            SOURCE_VERSION=$(sed -nE 's/^project\(dinero VERSION ([0-9]+\.[0-9]+\.[0-9]+) LANGUAGES.*$/\1/p' CMakeLists.txt)
+            test "$V" = "$SOURCE_VERSION" || {
+              echo "::error::Release tag product version differs from CMake source version"; exit 1;
+            }
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "Building macOS ${{ matrix.arch }} for version: $V"
 
@@ -161,6 +171,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DDINERO_USE_VENDORED_DEPS=ON \
             -DDINERO_BUILD_ORCHARD_BACKEND=ON \
+            -DDINERO_SWAP_LIGHT_BTC=ON \
             -DDINERO_BUILD_QT=OFF \
             -DENABLE_GPU_MINING=OFF \
             -DENABLE_GRPC=OFF \
@@ -208,7 +219,9 @@ jobs:
           mkdir -p "$ROOT/bin"
           cp "$(find build -maxdepth 3 -type f -name dinerod -perm +111 | head -1)"    "$ROOT/bin/dinerod"
           cp "$(find build -maxdepth 3 -type f -name dinero-cli -perm +111 | head -1)" "$ROOT/bin/dinero-cli"
-          cmake --install build --component swap-tower --prefix "$PWD/$ROOT"
+          # Copy only the tower: the swap-tower install component also lists
+          # dinero-swap-tower-intake, which this job does not build (v8.2.5 tag run 45132255664).
+          cp "$(find build -maxdepth 3 -type f -name dinero-swap-tower -perm +111 | head -1)" "$ROOT/bin/dinero-swap-tower"
           python3 scripts/verify-swap-tower-binary.py "$ROOT/bin/dinero-swap-tower"
           python3 scripts/verify-orchard-package.py --daemon "$ROOT/bin/dinerod"
           TOWER_ARCH=$(lipo -archs "$ROOT/bin/dinero-swap-tower")

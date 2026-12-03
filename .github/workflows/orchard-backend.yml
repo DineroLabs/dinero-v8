@@ -5,6 +5,8 @@ on:
     paths:
       - 'rust/orchard_backend/**'
       - '.github/workflows/orchard-backend.yml'
+      - 'scripts/ci/check_orchard_unpatched.py'
+      - 'scripts/ci/test_check_orchard_unpatched.py'
       - 'CMakeLists.txt'
       - 'include/**'
       - 'src/**'
@@ -19,6 +21,8 @@ on:
     paths:
       - 'rust/orchard_backend/**'
       - '.github/workflows/orchard-backend.yml'
+      - 'scripts/ci/check_orchard_unpatched.py'
+      - 'scripts/ci/test_check_orchard_unpatched.py'
       - 'CMakeLists.txt'
       - 'include/**'
       - 'src/**'
@@ -44,6 +48,13 @@ jobs:
       CARGO_BUILD_JOBS: '2'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Orchard is the unmodified crates.io crate, with no local copy
+        # No pipe: without `shell: bash` a step runs `bash -e` with no
+        # pipefail, and a pipe into tee would report tee's success for a
+        # failed check.
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/ci -p test_check_orchard_unpatched.py
+          python3 scripts/ci/check_orchard_unpatched.py
       - name: Read pinned compiler
         id: rust-pin
         run: |
@@ -167,10 +178,11 @@ jobs:
   root-linux:
     name: Orchard through root build
     runs-on: ubuntu-24.04
-    # Recorded selections total about 97 minutes of tests, before the ~30
-    # minute root build and evidence upload. Allow the complete inventory;
-    # individual CTest deadlines and all execution-count checks stay intact.
-    timeout-minutes: 180
+    # Recorded selections total about 97 minutes of tests. A cold native
+    # build can exceed 100 minutes (30721e5), rather than the earlier 30-minute
+    # estimate. Allow the full inventory and evidence upload; individual
+    # CTest deadlines and all execution-count checks stay intact.
+    timeout-minutes: 300
     env:
       CARGO_BUILD_JOBS: '2'
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
@@ -221,13 +233,72 @@ jobs:
         run: |
           cmake --build build-orchard-root --target nodecore_runtime_driver test_reindex_deep_chain test_mempool_retained_load test_mempool_typed_package test_wallet_sync_integration dinerod test_daemon_service_release test_mempool_service_owner test_pool_tip_consumers test_bridge_cache_owner test_bridge_forest_read_lock test_chainstate_commit_batch_interval test_mempool_callback_owner test_mempool_replacement_policy test_mempool_package_bounds test_mempool_maintenance_owner test_mempool_admission_owner test_mempool_policy_owner test_mempool_block_owner test_mempool_refresh_owner test_mempool_prepared_refresh test_relay_refresh_owner test_tx_relay_g3 test_csn_proof_refresh test_header_sync_p2p_integration test_rocksdb_checksum test_wallet_historical_rpc test_rpc_handler_drain test_wallet_pq_rpc_owner test_wallet_mainnet_readiness test_mining_height2 test_wallet_height2_coinbase test_pruning test_header_status_bits test_template_maturity test_wallet_input_coins test_header_metadata_recovery v7_p2mr_key_read_test v7_p2mr_inventory_test test_assumeutxo_replay test_wallet_rescan_utxoset test_orchard_account_delivery test_orchard_index_delivery test_wallet_database_lease test_wallet_block_disconnect test_wallet_revert_atomic test_mempool_proof_staleness test_utxo_publication test_orchard_state_commitment test_orchard_state_root test_orchard_legacy_accounting test_orchard_runtime_reader test_orchard_service_startup test_shielded_state_startup test_legacy_retirement test_state_commitment_canonical test_state_commitment_encoding test_state_commitment_external_vectors test_state_commitment_transitions test_orchard_backend test_orchard_wallet test_orchard_wallet_shield test_orchard_wallet_spend test_orchard_wallet_storage test_orchard_wallet_scan test_orchard_operation_queue test_orchard_proof_jobs test_orchard_wallet_account test_orchard_chain_restore test_orchard_operation_archive test_orchard_transaction_reader test_orchard_coin_snapshot test_orchard_transparent test_orchard_authorization test_orchard_state_transition test_orchard_block_reader test_orchard_block_coins test_orchard_resources test_orchard_block_filter test_orchard_header test_orchard_forest_transition test_orchard_block_staging test_orchard_state_storage test_orchard_legacy_boundary test_block_storage_roundtrip test_archival_block_reader --parallel 2 -- -k 0
           ./build-orchard-root/dinerod --version
+      - name: Verify native snapshot burial and busy shutdown regressions
+        run: |
+          cmake --build build-orchard-root --target test_assumeutxo_replay test_notify_drain_worker --parallel 2
+          ctest --test-dir build-orchard-root -R '^(OrchardSnapshotRuntime|NotifyDrainWorker)$' --verbose --no-tests=error --output-log snapshot-shutdown-execution.log
+          python3 - <<'PYSNAPSHOT'
+          import re
+          log=open('snapshot-shutdown-execution.log').read()
+          assert sorted(re.findall(r'Test\s+#\d+:\s+(\S+)\s+\.+\s+Passed',log))==['NotifyDrainWorker','OrchardSnapshotRuntime']
+          for suite,cases in {
+              'OrchardSnapshotRuntime': ['FullNodeRejectsBadDnorst02WithCompactBootstrapOff','RealRegtestActivationFullAndCompactImportReopenAndFloor','DeferredV5WaitsForBurialBeforeLoaderAttempt','StoredCompetitorAtOrBelowTheTipHeightDoesNotRefuseStartup','CompactPreloadedHeadersDeferImportUntilStart','ActualServiceBootstrapExportAndRestartBothProfiles','ImportedPrebirthKeyCannotUseFreshSnapshotOrigin','IndependentLaterRegtestGatePreservesRoot1ThenExportsRoot2','DormantCoinbaseProfileV6FileImportsUnderH1Schedule','QueuedDownloadedHeaderIsRevalidatedWithoutSelectedPublication','UnmarkedEmptyReadyStoreCannotSelfInitializeGenesis'],
+              'NotifyDrainWorker': ['NotifierNeverBlocksOnSlowDrain','DrainRunsOnWorkerThread','NotifyDuringDrainIsNotLost','DrainsAllQueuedWorkWithoutFurtherNotifies','StopInterruptsContinuousProgress','StopJoinsPromptly'],
+          }.items():
+              assert sorted(re.findall(r'\[       OK \] '+suite+r'\.(\w+)',log))==sorted(cases),suite
+          PYSNAPSHOT
+      - name: Verify selected Orchard history survives a shallow reorganization
+        run: |
+          ctest --test-dir build-orchard-root -R '^OrchardPhoneHistory$' --verbose --no-tests=error --output-log orchard-phone-history-execution.log
+          python3 - <<'PYPHONE'
+          import re
+          log=open('orchard-phone-history-execution.log').read()
+          expected=['ReorgAboveVerifiedPrefixKeepsReplayAndReplacesRequest',
+                    'RestartWithEveryBodyCachedRequestsNothing',
+                    'RefusedCacheFromAnotherRootFetchesFromPeers',
+                    'ReplacedCacheRootFailsClosedWithoutPeerRefetch',
+                    'ExtensionSeenAtCreationRecheckPreservesInitialization',
+                    'ExtensionSeenMidIterationPreservesVerifiedPrefix',
+                    'SequentialBodiesExtendWithoutSkippingAndReadyDataIsNotState',
+                    'ABlockAfterVerificationKeepsTheCheckpointAndAReorganisationWithdrawsIt',
+                    'CorruptFirstBodyNeverPublishesAndStopDiscardsFlight',
+                    'PipelinedWindowAppendsInOrderAndFailsOverAsAWhole',
+                    'VerifierStartsForATargetTheTipHasAlreadyPassed']
+          ran=re.findall(r'\[ RUN\s+\] OrchardPhoneHistory\.(\w+)',log)
+          passed=re.findall(r'\[       OK \] OrchardPhoneHistory\.(\w+)',log)
+          assert sorted(ran)==sorted(expected) and sorted(passed)==sorted(expected)
+          PYPHONE
       - name: Preflight compiled workflow case inventories
         run: |
+          cmake --build build-orchard-root --target test_rpc_request_framing --parallel 2
           python3 -m unittest discover -s scripts/ci -p test_check_workflow_gtest_cases.py
           python3 scripts/ci/check_workflow_gtest_cases.py --build-dir build-orchard-root --workflow .github/workflows/orchard-backend.yml
+      - name: Recover legacy spent wallet rows from proved v3 replay
+        run: |
+          ctest --test-dir build-orchard-root -R '^WalletV3LegacySpentMetadata$' \
+            --verbose --no-tests=error --output-log wallet-v3-legacy-spent-execution.log
+      - name: Recover proved pre-origin wallet spend without inventing local intent
+        run: |
+          ctest --test-dir build-orchard-root -R '^WalletV3ProvedHistoricalSpend$' \
+            --verbose --no-tests=error --output-log wallet-v3-proved-historical-spend-execution.log
       - name: Exercise real Orchard-enabled SDK runtime
         run: |
           ctest --test-dir build-orchard-root -R '^(NodeCoreRuntimeLifecycle|NodeCoreStorageReadiness|OrchardActivationRuntime|OrchardMigrationDatadirAlias)$' --verbose --no-tests=error --output-log orchard-sdk-runtime-execution.log
+      - name: Exercise assumed-mobile SDK wallet restore and recovery cohort
+        run: |
+          # This whole label runs here because no other lane can see it: the
+          # registrations exist only with the Orchard backend enabled, so the
+          # OFF-build execution accounting never models them. 23 of these 25
+          # tests sat red from 0ef3cd011's restore-preflight contract change
+          # until 2026-11-07 with no lane running them.
+          cmake --build build-orchard-root --target nodecore_activation_driver test_assumeutxo_replay --parallel 2
+          ctest --test-dir build-orchard-root -L '^assumedmobile$' -j1 --output-on-failure --no-tests=error --output-log assumedmobile-cohort-execution.log
+          python3 - <<'PYTEST'
+          import re
+          log=open('assumedmobile-cohort-execution.log').read()
+          passed=re.findall(r'Test\s+#\d+:\s+(\S+)\s+\.+\s+Passed',log)
+          assert len(passed)>=25,('assumedmobile cohort shrank below its 2026-11 inventory',sorted(passed))
+          PYTEST
       - name: Input-proof wire codec and exact-session download
         run: |
           # Catch compiler-dependent wire reads before the long consumer suite.
@@ -237,13 +308,13 @@ jobs:
           import re
           log=open('orchard-input-proof-execution.log').read()
           assert re.findall(r'Test\s+#\d+:\s+(\S+)\s+\.+\s+Passed',log)==['WalletFundingDownload']
-          cases=['NewInputProofCodecBounds','InputRequestOutpointUsesWireFieldOrder','NewInputRequestCapacityAndStop','CurrentSourceChangeCancelsBlockedInputFlight','BoundedRequestsAndStoppedOwner','CurrentFullSourceInputProofAndExactSessionDownload','ActualCreationMetadataAndMerkleComparison','ExactSessionAndBodyDataOnly']
+          cases=['NewInputProofCodecBounds','InputRequestOutpointUsesWireFieldOrder','NewInputRequestCapacityAndStop','CurrentSourceChangeCancelsBlockedInputFlight','BoundedRequestsAndStoppedOwner','CurrentFullSourceInputProofAndExactSessionDownload','ActualCreationMetadataAndMerkleComparison','ExactSessionAndBodyDataOnly','IdleHistoryWorkersWaitAndRequestsWakeImmediately','IdleOrchardHistoryWorkersWait']
           assert sorted(re.findall(r'\[       OK \] WalletFundingDownload\.(\w+)',log))==sorted(cases)
           PYINPUT
-      - name: Exercise phone migration, rollback cleanup and CSN reconnect
+      - name: Exercise phone migration, rollback cleanup, CSN reconnect and pruned header reconsider
         run: |
           cmake --build build-orchard-root --target test_orchard_wallet_cycle_daemon migrate_shielded_datadir --parallel 2
-          for t in PhoneStorageRollbackLifecycle PhoneRollbackWarning PhoneCsnCoinbaseReconnect; do
+          for t in PhoneStorageRollbackLifecycle PhoneRollbackWarning PhoneCsnCoinbaseReconnect PrunedFailedChildReconsider; do
             ctest --test-dir build-orchard-root --verbose --no-tests=error -R "^${t}$" --output-log "orchard-${t}-execution.log"
           done
       - name: Require and execute Orchard release profile and peer capabilities
@@ -309,7 +380,7 @@ jobs:
           python3 - <<'PYTEST'
           import re
           log = open('orchard-storage-test-link-execution.log').read()
-          if log.count('Header status bits: 12/12 properties hold') != 1 or log.count('ALL TESTS PASSED ✓') != 1:
+          if log.count('Header status bits: 16/16 properties hold') != 1 or log.count('ALL TESTS PASSED ✓') != 1:
               raise SystemExit('Storage fixtures did not complete exactly once')
           if sorted(re.findall(r'\[Test ([1-5])\] ✓ PASS:', log)) != ['1', '2', '3', '4', '5']:
               raise SystemExit('Pruning cases missing or duplicated')
@@ -348,12 +419,27 @@ jobs:
           PYTEST
       - name: Build and execute real mempool runtime test consumers
         run: |
+          python3 - <<'PYTEST'
+          from pathlib import Path
+          import re
+          source = Path('tests/CMakeLists.txt').read_text()
+          lists = re.findall(r'(?ms)^\s*set\(_real_mempool_fixture_targets\s*\n(.*?)^\s*\)', source)
+          if len(lists) != 1:
+              raise SystemExit('Real mempool fixture declaration missing or duplicated')
+          expected = re.findall(r'\btest_[A-Za-z0-9_]+\b', lists[0])
+          if len(expected) < 31 or len(expected) != len(set(expected)):
+              raise SystemExit('Real mempool fixture declaration is incomplete or duplicated')
+          cache = Path('build-orchard-root/CMakeCache.txt').read_text()
+          qt = re.findall(r'^DINERO_TEST_ORCHARD_QT_CONTRACT:BOOL=(ON|OFF)$', cache, re.M)
+          if len(qt) != 1:
+              raise SystemExit('Orchard Qt contract option missing or duplicated')
+          if qt[0] == 'OFF':
+              expected.remove('test_rpc_orchard_error_envelope')
+          actual = Path('build-orchard-root/real-mempool-fixture-targets.txt').read_text().splitlines()
+          if sorted(actual) != sorted(expected):
+              raise SystemExit(f'Real mempool fixture targets drifted: missing={sorted(set(expected)-set(actual))}, extra={sorted(set(actual)-set(expected))}')
+          PYTEST
           mapfile -t targets < build-orchard-root/real-mempool-fixture-targets.txt
-          if test "${#targets[@]}" -ne 31; then
-            printf 'Expected 31 real mempool fixture targets; found %s\n' "${#targets[@]}" >&2
-            printf '%s\n' "${targets[@]}" >&2
-            exit 1
-          fi
           cmake --build build-orchard-root --parallel 4 --target "${targets[@]}" -- -k 0
           ctest --test-dir build-orchard-root --show-only=json-v1 > orchard-real-mempool-all-inventory.json
           python3 - <<'PYTEST'
@@ -519,7 +605,7 @@ jobs:
           from pathlib import Path
           import re
           log=Path('orchard-rpc-request-framing-execution.log').read_text()
-          expected=['SegmentedHeadersAndBodyReachHandlerExactlyOnce','CapturedRateRefusalConsumesOneFrameWithoutDispatch','AuthenticationStillGatesCompleteRequests','UnifiedHandlerRetainsWalletAndAlias','ReturnedAndThrownFailuresReleaseWallet','ClosedWalletRefusesBeforeUnifiedHandler','VaultAttachmentRequiresAdminAccess','VaultCreationRequiresAdminAccess']
+          expected=['SegmentedHeadersAndBodyReachHandlerExactlyOnce','RuntimeRecoveryWaitsForInitialAddressIssuance','CapturedRateRefusalConsumesOneFrameWithoutDispatch','AuthenticationStillGatesCompleteRequests','RestoreTakesTheExclusiveCreationOwner','ExportAliasWaitsForEncryptedCreationOwner','UnifiedHandlerRetainsWalletAndAlias','ReturnedAndThrownFailuresReleaseWallet','ClosedWalletRefusesBeforeUnifiedHandler','VaultAttachmentRequiresAdminAccess','VaultCreationRequiresAdminAccess']
           assert sorted(re.findall(r'\[       OK \] RpcRequestFraming\.(\w+)',log))==sorted(expected)
           assert '100% tests passed, 0 tests failed out of 1' in log
           PYFRAME
@@ -1039,6 +1125,26 @@ jobs:
           assert '100% tests passed, 0 tests failed out of 1' in log
           PYTEST
 
+      - name: Legacy full-node selected accumulator reads remain authenticated
+        run: |
+          cmake --build build-orchard-root --target test_assumeutxo_replay --parallel 4 -- -k 0
+          ctest --test-dir build-orchard-root -R '^WalletProofSnapshot$' --show-only=json-v1 > orchard-legacy-accumulator-inventory.json
+          python3 - <<'PYTEST'
+          import json
+          tests=json.load(open('orchard-legacy-accumulator-inventory.json'))['tests']
+          assert [t['name'] for t in tests]==['WalletProofSnapshot']
+          props={p['name']:p['value'] for p in tests[0].get('properties',[])}
+          assert not props.get('DISABLED') and props['TIMEOUT']==180
+          PYTEST
+          ctest --test-dir build-orchard-root -R '^WalletProofSnapshot$' --verbose --no-tests=error --output-log orchard-legacy-accumulator-execution.log
+          python3 - <<'PYTEST'
+          from pathlib import Path
+          log=Path('orchard-legacy-accumulator-execution.log').read_text()
+          for case in ['LegacyFullForestMarkerWithoutValidatedTipIsReadOnly', 'LegacyAbsenceNeverIgnoresConflictingOrCorruptValidatedTip', 'LegacyAbsenceRequiresExactForestMarkerAndCanonicalSelection', 'LegacyAbsenceCannotAdmitAssumedPromotedOrOrchardState', 'LegacyAbsenceCannotUseFrozenCoinMarkersOrAnUnmatchedForest']:
+              assert log.count('[       OK ] WalletProofSnapshot.'+case+' (')==1,case
+          assert '100% tests passed, 0 tests failed out of 1' in log
+          PYTEST
+
       - name: Selected parent pool proof context
         run: |
           cmake --build build-orchard-root --target test_mempool_typed_package --parallel 4 -- -k 0
@@ -1294,7 +1400,7 @@ jobs:
           import re
           from pathlib import Path
           log=Path('wallet-script-reconciliation-execution.log').read_text()
-          expected=['ExpandedScriptDomainPreservesPendingAndAccountOwners', 'PreparationCommitRefusalLeavesBothStoresUnchanged', 'OrdinaryCommitRefusalRetainsIndexPrefixForRetry', 'UnknownCoinAndUnavailableKeyInventoryRefuseBeforeIndex', 'NormalRecoveryReconcilesNewScriptAndPreservesReadyHistory', 'ProvedDisconnectAndReinclusionPreserveLocalHistory', 'MissingOriginatedHistoryRefusesWithoutChangingEitherStore', 'CurrentOrchardReservationRequiresProvedSourceCoin', 'FreshSourceRefusalBeforeIndexCommitLeavesBothOwnersUnchanged', 'FreshSourceRefusalBeforeOrdinaryCommitRetainsOnlyGenuineIndexPrefix']
+          expected=['ExpandedScriptDomainPreservesPendingAndAccountOwners', 'PreparationCommitRefusalLeavesBothStoresUnchanged', 'OrdinaryCommitRefusalRetainsIndexPrefixForRetry', 'UnknownCoinAndUnavailableKeyInventoryRefuseBeforeIndex', 'NormalRecoveryReconcilesNewScriptAndPreservesReadyHistory', 'ProvedDisconnectAndReinclusionPreserveLocalHistory', 'MissingOriginatedHistoryRefusesWithoutChangingEitherStore', 'CurrentOrchardReservationRequiresProvedSourceCoin', 'FreshSourceRefusalBeforeIndexCommitLeavesBothOwnersUnchanged', 'FreshSourceRefusalBeforeOrdinaryCommitRetainsOnlyGenuineIndexPrefix', 'CoverageMaterialLimitStopsEnrolledRecoveryAsResourceLimit']
           actual=re.findall(r'\[       OK \] WalletScriptReconciliation\.(\w+) \(',log)
           assert sorted(actual)==sorted(expected)
           assert '100% tests passed, 0 tests failed out of 1' in log
@@ -1340,7 +1446,7 @@ jobs:
           import re
           from pathlib import Path
           log=Path('wallet-shield-rpc-execution.log').read_text()
-          expected=['MalformedIntentRefusesBeforeServices', 'RegistryAndBackendPolicyRemainExplicit', 'AutomaticSelectionRetryReadyAdmissionMiningAndRecovery', 'SharedReservationsManualLocksAndInsufficientFundsDoNotIssueChange', 'CandidateReadAndBindingErrorsLeaveNoPartialSelection', 'ReadyFailureRetainsOwnedProofAndPreventsSubmission', 'LowFeeRefusalRetainsExactReadyAcrossReopenAndRetry']
+          expected=['MalformedIntentRefusesBeforeServices', 'RegistryAndBackendPolicyRemainExplicit', 'AutomaticSelectionRetryReadyAdmissionMiningAndRecovery', 'SubmissionRecordIsCrashSafeAndNeverForgetsAnAdmission', 'ASignedShieldIsNotCancelledAsASignedPayment', 'SharedReservationsManualLocksAndInsufficientFundsDoNotIssueChange', 'CandidateReadAndBindingErrorsLeaveNoPartialSelection', 'ReadyFailureRetainsOwnedProofAndPreventsSubmission', 'LowFeeRefusalRetainsExactReadyAcrossReopenAndRetry']
           actual=re.findall(r'\[       OK \] WalletShieldRpc\.(\w+) \(',log)
           assert sorted(actual)==sorted(expected)
           assert '100% tests passed, 0 tests failed out of 1' in log
@@ -1633,7 +1739,7 @@ jobs:
           python3 - <<'PYCODE'
           from pathlib import Path
           log=Path('orchard-operation-status-execution.log').read_text()
-          for case in ['MalformedRequestsRefuseBeforeServices', 'RegistryAndBackendOrServiceAbsenceRefuse', 'ReservedSignedAndReopenPreserveDurableBytes', 'ActualConfirmationLagUndoAndReinclusionRemainReadOnly', 'ActualConflictingInclusionRetainsReservationAndRewindsObservation', 'IncompleteCatalogAndSqlReadRefuseWithoutPrefix', 'CatalogSqlFailureIsNotRetried', 'WalletBindingLockUnknownCatalogAndCapturedLag']:
+          for case in ['MalformedRequestsRefuseBeforeServices', 'RegistryAndBackendOrServiceAbsenceRefuse', 'SavedPlanVersionIsReadFromThePlanItself', 'ReservedSignedAndReopenPreserveDurableBytes', 'ActualConfirmationLagUndoAndReinclusionRemainReadOnly', 'ActualConflictingInclusionRetainsReservationAndRewindsObservation', 'IncompleteCatalogAndSqlReadRefuseWithoutPrefix', 'CatalogSqlFailureIsNotRetried', 'WalletBindingLockUnknownCatalogAndCapturedLag']:
               assert log.count('[       OK ] OrchardOperationStatus.'+case+' (')==1,case
           assert '100% tests passed, 0 tests failed out of 1' in log
           PYCODE
@@ -1893,7 +1999,7 @@ jobs:
           python3 - <<'PYCODE'
           from pathlib import Path
           log=Path('orchard-account-creation-execution.log').read_text()
-          for case in ['MalformedRequestsRefuseBeforeServices', 'RegistryAndBackendOrServiceAbsenceRefuse', 'ActualRpcAllocatesNonconsecutiveOwnersAtOriginAndReopens', 'RequiredWritesCommitAndBorrowedOwnerPreserveCatalogAndRows', 'DeletedDeclaredForeignAndCorruptRetainedOwnersNeverRecreate', 'UnknownRecoveryMissingCatalogAndUntrackedRowsNeverInitialize', 'CreatedOwnerReplaysRealShieldAndUndoWithoutCatalogReset']:
+          for case in ['MalformedRequestsRefuseBeforeServices', 'RegistryAndBackendOrServiceAbsenceRefuse', 'ActualRpcAllocatesNonconsecutiveOwnersAtOriginAndReopens', 'RequiredWritesCommitAndBorrowedOwnerPreserveCatalogAndRows', 'DeletedDeclaredForeignAndCorruptRetainedOwnersNeverRecreate', 'UnknownRecoveryMissingCatalogAndUntrackedRowsNeverInitialize', 'CreatedOwnerReplaysRealShieldAndUndoWithoutCatalogReset', 'ViewingKeyIsExportedOnlyWhenAskedPlainlyAndWritesNothing']:
               assert log.count('[       OK ] OrchardAccountCreation.'+case+' (')==1,case
           assert '100% tests passed, 0 tests failed out of 1' in log
           PYCODE
@@ -1932,7 +2038,7 @@ jobs:
           python3 - <<'PYTEST'
           from pathlib import Path
           log=Path('wallet-canonical-recovery-execution.log').read_text()
-          for case in ['MissingOwnersAndConfiguredUnavailableSourceDefer', 'UnsetProfileAndBorrowedLeasePreserveHistoricalWallet', 'EarnedPrefixAndEncryptedUnlockRestoreActualNote', 'ActualStartupResumesLaggingStoresWithoutHeightReset', 'MissingBaselineNeverEnrollsOrUsesLegacySnapshotPath', 'RequiredWriteFailureRetainsPrefixForRetry']:
+          for case in ['MissingOwnersAndConfiguredUnavailableSourceDefer', 'UnsetProfileAndBorrowedLeasePreserveHistoricalWallet', 'LegacyTransparentWalletEarnsActualCoinbaseWithoutCatalog', 'V3IndexWritesOnlySelectedWalletAndPreservesForeignSameOutpoint', 'WalletSwitchNeverClaimsAnotherWalletIndexReceipt', 'EmptyPreactivationHistoryRecoversTwoRealCoinbasesAndRestart', 'EncryptedLegacyTransparentWalletWaitsForActualUnlock', 'EncryptedUnlockReportsSourceGapWithoutPublishingBalance', 'CompletedTransparentWalletRefusesStaleSelectedTipBalances', 'MissingHistoricalBodyNeverEnrollsLegacyMigration', 'EarnedPrefixAndEncryptedUnlockRestoreActualNote', 'ActualStartupResumesLaggingStoresWithoutHeightReset', 'MissingBaselineNeverEnrollsOrUsesLegacySnapshotPath', 'RequiredWriteFailureRetainsPrefixForRetry', 'F9AbsentFullArchiveV2LegacyWalletRefusesAutomaticMigration', 'F9PendingFullArchiveV2LegacyWalletStaysPendingWithoutCapture', 'F9CatalogWalletOnFullArchiveV2IsNotUpgradeRequired']:
               assert log.count('[       OK ] WalletCanonicalRecovery.'+case+' (')==1
           assert '100% tests passed, 0 tests failed out of 1' in log
           PYTEST
@@ -2264,7 +2370,7 @@ jobs:
           python3 - <<'PYCODE'
           from pathlib import Path
           log=Path('runtime-delivery-worker-execution.log').read_text()
-          for case in ['RequiredOwnersLimitsAndActualUnavailableSource', 'HistoricalWalletNoLogAndStoppedOwnerRemainDistinct', 'StartupAndRestartRecoverEncryptedEarnedWalletPrefix', 'MissingBaselineRemainsDeferredWithoutEnrollment', 'BoundedSlicesDrainRetainedPlansWithoutCallbackAndRestartFromOrigin', 'LaterCommittedPrefixIsRevisitedAfterWake']:
+          for case in ['RequiredOwnersLimitsAndActualUnavailableSource', 'HistoricalWalletNoLogAndStoppedOwnerRemainDistinct', 'StartupAndRestartRecoverEncryptedEarnedWalletPrefix', 'MissingBaselineRemainsDeferredWithoutEnrollment', 'FullArchiveV2LegacyWalletRefusesWithoutOriginReplay', 'BoundedSlicesDrainRetainedPlansWithoutCallbackAndRestartFromOrigin', 'LaterCommittedPrefixIsRevisitedAfterWake']:
               assert log.count('[       OK ] RuntimeDeliveryWorker.'+case+' (')==1
           PYCODE
       - name: Authenticate immutable vault creation anchor
@@ -2638,7 +2744,7 @@ jobs:
           python3 - <<'PYTEST'
           from pathlib import Path
           log=Path('orchard-mining-rpc-execution.log').read_text()
-          for case in ['ActualGetJobAndSolvedSubmitRetainTypedBody','MissingProviderAndWrongOwnerRefuseThenRetry','InvalidTimeAndHighHashPreserveStoredJob','CanonicalParentChangeRejectsOldJob']:
+          for case in ['AKeptBlockIsAnsweredAsRetainedNotRejected','ActualGetJobAndSolvedSubmitRetainTypedBody','MissingProviderAndWrongOwnerRefuseThenRetry','InvalidTimeAndHighHashPreserveStoredJob','CanonicalParentChangeRejectsOldJob']:
               assert log.count('[       OK ] OrchardMiningRpc.'+case+' (')==1
           assert '100% tests passed, 0 tests failed out of 1' in log
           PYTEST
@@ -3109,7 +3215,7 @@ jobs:
           if owned != ['SelectedWalletHistory.ValidatesBeforeEffectsAndUsesOwnedBodies']:
               raise SystemExit('Selected wallet history service case did not execute exactly once')
           projection = re.findall(r'\[ RUN\s+\] (RuntimeOriginProjection\.\S+)', open('orchard-history-replay-execution.log').read())
-          if sorted(projection) != ['RuntimeOriginProjection.BindsCapturedWalletAndScriptDomain', 'RuntimeOriginProjection.KeepsSpentCoinsAndExactTransactionHistory']:
+          if sorted(projection) != ['RuntimeOriginProjection.ArchivalBudgetRequiresExplicitBoundedSelection', 'RuntimeOriginProjection.BindsCapturedWalletAndScriptDomain', 'RuntimeOriginProjection.KeepsSpentCoinsAndExactTransactionHistory', 'RuntimeOriginProjection.PhoneRecoveryMaterialBoundIs128MiB', 'RuntimeOriginProjection.SnapshotBaseOriginAcceptsOnlyTheBaseSuccessor']:
               raise SystemExit('Origin projection case did not execute exactly once')
           PYTEST
       - name: Require and execute wallet recovery key ownership
@@ -3399,7 +3505,11 @@ jobs:
           python3 - <<'PYTEST'
           import re
           log=open('orchard-reservation-balance-execution.log').read()
-          expected=['AuthenticatedReservationMaturityAndReopen','LockedRpcAmountsAreExplicitlyUnavailable','UntrackedAndIncompleteReadsNeverClaimAuthentication']
+          expected=['AuthenticatedReservationMaturityAndReopen','LockedRpcAmountsAreExplicitlyUnavailable','UntrackedAndIncompleteReadsNeverClaimAuthentication',
+                    'PendingLegacyMigrationBalanceIsUnavailableAndNamed','PendingMigrationRefusesRawWalletRelayAndShieldedSpends',
+                    'MarkedWalletCannotIssueUntrackedAddressesDirectly','HistoryQueryFailureCannotLookLikeEmptyHistory',
+                    'MiningWalletShortcutCannotChangePendingScriptDomain','PendingLegacyMigrationCannotPublishHistoryCsv',
+                    'DpiInvoiceCannotIssueAddressDuringLegacyMigration','CovenantOwnerCannotIssueAddressInAnotherLegacyWallet']
           if sorted(re.findall(r'\[       OK \] WalletReservationBalance\.(\w+)',log))!=sorted(expected):
               raise SystemExit('Reservation balance cases did not complete exactly once')
           PYTEST
@@ -3966,7 +4076,7 @@ jobs:
           ctest --test-dir build-orchard-root -R '^WalletPqRpcOwner$' --verbose --no-tests=error --output-log orchard-pq-rpc-owner-execution.log
           python3 - <<'PYTEST'
           import re
-          expected=['ActualAdaptersRoundTripAndSelection','SessionPinnedAcrossEveryAdapter','BorrowedTransactionAndMissingStoreRefuse']
+          expected=['ActualAdaptersRoundTripAndSelection','SessionPinnedAcrossEveryAdapter','BorrowedTransactionAndMissingStoreRefuse','InvalidHrpCannotStrandAnIssuanceIntent','ExistingInitialAddressCanTakeAnExplicitLabel','InterruptedIssuanceIsHiddenThenRepairedOnUnlock']
           actual=re.findall(r'\[       OK \] PqRpcOwner\.(\w+)',open('orchard-pq-rpc-owner-execution.log').read())
           if sorted(actual)!=sorted(expected):
               raise SystemExit('PQ JSON ownership cases missing, duplicated or unexpected')
@@ -4489,6 +4599,8 @@ jobs:
             orchard-ranked-rpc-execution.log
             orchard-typed-bridge-proof-owner-inventory.json
             orchard-typed-bridge-proof-owner-execution.log
+            orchard-legacy-accumulator-inventory.json
+            orchard-legacy-accumulator-execution.log
             orchard-typed-utreexo-receive-inventory.json
             orchard-pool-parent-root-inventory.json
             orchard-typed-acceptance-owner-inventory.json

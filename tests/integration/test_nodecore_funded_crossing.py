@@ -41,6 +41,8 @@ mixed_balance_refusal=bool(os.environ.get('DINERO_SDK_MIXED_BALANCE_REFUSAL'))
 if mixed_balance_refusal:assert post_base_shield and not post_base_discovery_only
 mixed_baseline=bool(os.environ.get('DINERO_SDK_MIXED_BASELINE'))
 if mixed_baseline:assert post_base_shield and not post_base_discovery_only and not mixed_balance_refusal
+mixed_resource_limit=bool(os.environ.get('DINERO_SDK_MIXED_RESOURCE_LIMIT'))
+if mixed_resource_limit:assert mixed_baseline and not os.environ.get('DINERO_SDK_MIXED_BALANCE_READ')
 mixed_balance_read=bool(os.environ.get('DINERO_SDK_MIXED_BALANCE_READ'))
 if mixed_balance_read:assert mixed_baseline
 mixed_forward=bool(os.environ.get('DINERO_SDK_MIXED_FORWARD'))
@@ -273,21 +275,49 @@ try:
         assert original['assumeutxo_active']=='true' and original['assumeutxo_base_height']=='101',original
         assert original['assumeutxo_base_block']==fixture['parent'] and original.get('assumeutxo_fully_validated')!='true',original
     assert rpc('getblockcount',[])==101
-    restored=rpc('wallet.restore',dict(name='wire-named-owner',mnemonic='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about',rescan=assumed))
+    mnemonic='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
+    refused=None
+    if assumed:
+        # A requested legacy restore/rescan checks source availability BEFORE
+        # changing the active wallet or seed: a snapshot-backed source refuses
+        # with recovery_required and no wallet effects. The genuine imported
+        # selected parent is101 while the independent/durable tip is0; a scan
+        # of genesis must never be reported as a102-block history scan.
+        # A missing walletname (no active wallet) must stay missing: record
+        # the full shape, not .get() defaults that let two absences pass.
+        info_before=call('rpc',method='wallet.getwalletinfo',params=[])
+        active_before=('walletname' in info_before,info_before.get('walletname'))
+        refused=call('rpc',method='wallet.restore',params=dict(name='wire-named-owner',mnemonic=mnemonic,rescan=True))
+        assert refused.get('recovery_required') is True,refused
+        assert 'Snapshot-aware wallet recovery is required' in refused.get('error',''),refused
+        assert 'rescan' not in refused and 'rescan_success' not in refused,'refused restore published a scan result'
+        assert original_lifecycle()==original,'restore refusal changed original assumed lifecycle'
+        assert not list(datadir.rglob('wallet_wire-named-owner.db')),'refused restore created the wallet'
+        info_after=call('rpc',method='wallet.getwalletinfo',params=[])
+        assert ('walletname' in info_after,info_after.get('walletname'))==active_before,(info_before,info_after)
+        assert active_before[1]!='wire-named-owner','refused restore activated the requested wallet'
+        (root/'restore-refusal.json').write_text(json.dumps(refused,indent=2)+'\n')
+    restored=rpc('wallet.restore',dict(name='wire-named-owner',mnemonic=mnemonic,rescan=False))
     assert restored['success'] is True
     (root/'restored.json').write_text(json.dumps(restored,indent=2)+'\n')
     if os.environ.get('DINERO_SDK_ASSUMED_RESCAN_FENCE'):
-        # A separate fail-closed gate, NOT the funded crossing. The genuine
-        # imported selected parent is101 while independent/durable tip is0.
-        # A scan of genesis must never be reported as a102-block history scan.
-        assert assumed and restored.get('rescan_success') is False,restored
-        assert 'Historical rescan source is not the selected active tip' in restored.get('rescan_error',''),restored
-        assert 'rescan' not in restored,'refused scan published a completion result'
-        assert original_lifecycle()==original,'rescan refusal changed original assumed lifecycle'
+        # A separate fail-closed gate, NOT the funded crossing. The refusal
+        # above IS the fence: it now fires before any wallet effect. The
+        # explicit rescan=false key import stays available but publishes no
+        # scan result and discovers no funding.
+        assert assumed
+        assert 'rescan' not in restored and 'rescan_success' not in restored,'key import published a scan result'
+        # The explicit scanner keeps its own fence: a direct historical rescan
+        # against the durable genesis tip refuses before cleanup or wallet
+        # progress writes instead of reporting a 102-block history scan.
+        scan=call('rpc',method='wallet.rescanblockchain',params=[0,101])
+        assert 'Historical rescan source is not the selected active tip' in scan.get('error',''),scan
+        assert 'scanned_blocks' not in scan,'refused scan published a completion result'
+        assert original_lifecycle()==original,'key import changed original assumed lifecycle'
         assert rpc('wallet.listunspent',[])==[],'refused scan invented funding'
         (root/'receipt.json').write_text(json.dumps(dict(original_assumed_mobile=True,
-            original_lifecycle=original,restore=restored,false_completion_refused=True,
-            funded_crossing=False,scope='Actual normal imported SDK named restore refuses historical scan beyond its durable source. No funding discovery, queue, handoff, app/device or release acceptance.'),indent=2)+'\n')
+            original_lifecycle=original,restore_refusal=refused,key_import=restored,false_completion_refused=True,
+            funded_crossing=False,scope='Actual normal imported SDK named restore refuses the whole legacy restore/rescan before wallet effects; explicit key import publishes no scan completion. No funding discovery, queue, handoff, app/device or release acceptance.'),indent=2)+'\n')
         assert call('stop')==0;success=True
         print('PASS actual imported SDK refuses false historical rescan completion without assumed lifecycle changes',flush=True)
         sys.exit(0)
@@ -967,6 +997,41 @@ try:
                     baseline_result=dict(result=baseline_reply,repeated=repeated_baseline,history_probe=probe,replies=baseline_replies,receipts=receipts,
                         ordinary_live=ordinary_live,index_live=index_live,balance_refusal=refused_balance,
                         scope='Genuine independent genesis-to-parent replay of public legacy body DATA plus actual canonical102..106 events, original audited coverage writer/index-first and FULL ordinary commits. Original imported cohort/anchor/lifecycle and encrypted owners unchanged. Captured two-store baseline only; NO live history promotion, general coin view, whole-wallet balance-read readiness or app/device/release qualification.')
+                    if mixed_resource_limit:
+                        # The real imported mixed source has earned both
+                        # receipts. A one-byte test budget makes its retained
+                        # history deterministically too large. Later periodic
+                        # passes must not replay that origin or earn a fallback.
+                        # The worker applies the mixed prefix on roughly its
+                        # 35th periodic slice after the baseline; hosted
+                        # runners can need more than 15 seconds for that
+                        # cadence, so the readiness bound is wall-clock 60s.
+                        deadline=time.monotonic()+60
+                        while time.monotonic()<deadline:
+                            ready_worker=call('sdk_activation_state').get('delivery_worker',{})
+                            if ready_worker.get('mixed_prefix'):break
+                            time.sleep(.05)
+                        assert ready_worker.get('mixed_prefix') and not ready_worker.get('orchard_only_prefix'),ready_worker
+                        before_rows=wallet_rows();before_receipts=mixed_runtime_receipts()
+                        assert call('sdk_activation_recovery_budget',bytes=1) is True
+                        deadline=time.monotonic()+20
+                        while time.monotonic()<deadline:
+                            first=call('sdk_activation_state').get('delivery_worker',{})
+                            if first.get('resource_limited') and first.get('slices',0)>0:break
+                            time.sleep(.02)
+                        assert first.get('resource_limited') and first.get('recovery_attempts')==1,first
+                        deadline=time.monotonic()+5
+                        while time.monotonic()<deadline:
+                            periodic=call('sdk_activation_state').get('delivery_worker',{})
+                            if periodic.get('slices',0)>=first['slices']+3:break
+                            time.sleep(.02)
+                        assert periodic.get('slices',0)>=first['slices']+3,periodic
+                        assert periodic['resource_limited'] and periodic['recovery_attempts']==1,periodic
+                        assert not periodic['orchard_only_prefix'] and not periodic['mixed_prefix'],periodic
+                        assert wallet_rows()==before_rows and mixed_runtime_receipts()==before_receipts
+                        assert original_lifecycle()==original
+                        (root/'mixed-resource-limit.json').write_text(json.dumps(dict(first=first,
+                            periodic=periodic,receipts=before_receipts),indent=2)+'\n')
                 mixed_balance=None
                 if mixed_balance_refusal:
                     # Genuine Orchard confirmation is NOT both transparent

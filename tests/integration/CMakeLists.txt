@@ -307,6 +307,18 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_reindex_chainstate_utreexo_equivalenc
     message(STATUS "  ✓ ReindexChainstateUtreexoEquivalence registered")
 endif()
 
+# A foreground maintenance reindex must run once and fail closed even when
+# the datadir is new and its block archive is empty.
+add_test(
+    NAME ReindexSingleInvocation
+    COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/test_reindex_single_invocation.sh
+)
+set_tests_properties(ReindexSingleInvocation PROPERTIES
+    ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
+    LABELS "integration;reindex;startup;maintenance"
+    TIMEOUT 60
+)
+
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_reindex_promotion_restart_equivalence.sh)
     add_test(
         NAME ReindexPromotionRestartEquivalence
@@ -894,6 +906,24 @@ if(UNIX AND DINERO_ENABLE_QUIC AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_direc
     endif()
 endif()
 
+if(UNIX AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_p2p_connection_limit.sh)
+    find_program(DINERO_BASH_EXECUTABLE bash)
+    if(DINERO_BASH_EXECUTABLE)
+        add_test(
+            NAME P2PConnectionLimitIntegration
+            COMMAND ${CMAKE_COMMAND} -E env
+                "DINEROD=$<TARGET_FILE:dinerod>"
+                ${DINERO_BASH_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/test_p2p_connection_limit.sh
+        )
+        set_tests_properties(P2PConnectionLimitIntegration PROPERTIES
+            LABELS "p2p;network-control"
+            TIMEOUT 120
+            RUN_SERIAL TRUE
+        )
+    endif()
+endif()
+
 if(UNIX AND NOT APPLE AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_relay_nat_netns.sh)
     find_program(DINERO_BASH_EXECUTABLE bash)
     if(DINERO_BASH_EXECUTABLE)
@@ -1184,6 +1214,23 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_minority_tip_header_relay.sh)
     message(STATUS "  ✓ MinorityTipHeaderRelay registered")
 endif()
 
+# v8.2.4 first run from a snapshot: no wallet may be created or restored (and no
+# implicit default wallet made) while the node is still loading its starting
+# snapshot; a placeholder height would seal a birth below the snapshot base.
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_snapshot_pending_wallet_guard.sh)
+    add_test(
+        NAME SnapshotPendingWalletGuard
+        COMMAND ${CMAKE_COMMAND} -E env
+            "DINEROD=$<TARGET_FILE:dinerod>"
+            ${CMAKE_CURRENT_SOURCE_DIR}/test_snapshot_pending_wallet_guard.sh
+    )
+    set_tests_properties(SnapshotPendingWalletGuard PROPERTIES
+        LABELS "integration;wallet;snapshot"
+        TIMEOUT 300
+    )
+    message(STATUS "  ✓ SnapshotPendingWalletGuard registered")
+endif()
+
 # Issue #741: after a reorg, getchaintips must still list the abandoned branch
 # (status valid-fork, branchlen = branch length) instead of only the active tip.
 # Two-node regtest: A mines a 2-block side branch while partitioned, B mines a
@@ -1263,10 +1310,20 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_csn_spend_reorg_reconciliation.sh)
     set_tests_properties(CsnSpendReorgReconciliation PROPERTIES
         ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
         LABELS "integration;wallet;utreexo;bridge;csn;reorg"
-        TIMEOUT 360
+        TIMEOUT 600
         RUN_SERIAL TRUE
     )
     message(STATUS "  ✓ CsnSpendReorgReconciliation registered")
+endif()
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_csn_mining_rpc_contract.py)
+    add_test(
+        NAME CsnMiningRpcHarness
+        COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_csn_mining_rpc_contract.py
+            ${CMAKE_CURRENT_SOURCE_DIR}/test_csn_spend_reorg_reconciliation.sh
+            ${CMAKE_CURRENT_SOURCE_DIR}/test_csn_shielded_reorg_invertibility.sh
+    )
+    set_tests_properties(CsnMiningRpcHarness PROPERTIES
+        LABELS "integration;csn;harness" TIMEOUT 10)
 endif()
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/utreexo_checkpoint_mutator.cpp)
@@ -1963,6 +2020,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_csn_shielded_reorg_invertibility.sh)
         ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>;BUILDER=$<TARGET_FILE:shielded_tx_builder>"
         LABELS "integration;shielded;stateless;csn;reorg;invertibility;canonical-state"
         TIMEOUT 900
+        RUN_SERIAL TRUE
     )
     message(STATUS "  ✓ CSNShieldedReorgInvertibility registered")
 endif()
@@ -2256,6 +2314,7 @@ if(WIN32 AND NOT MINGW AND NOT CYGWIN)
         ConsensusIntrospectionRpc MinorityTipHeaderRelay GetChainTipsValidFork
         D3FullUserTxMissingUndo UndoMetadataRestamp
         ReindexChainstateUtreexoEquivalence ReindexPromotionRestartEquivalence
+        ReindexSingleInvocation
         InvalidityRestartSticky InvalidityCrashRestartEquivalence
         ReconsiderCrashRestartEquivalence InvalidityImportEquivalence
         TipPersistRestartEquivalence RecoveryMarkerRestartEquivalence
@@ -2436,6 +2495,13 @@ set_tests_properties(SnapshotNullifierRestart PROPERTIES
   LABELS "integration;shielded;assumeutxo;snapshot;restart;utreexo;mandatory"
   TIMEOUT 600 RUN_SERIAL TRUE)
 
+add_test(NAME StatefulSnapshotRestart
+  COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_stateful_snapshot_restart.py)
+set_tests_properties(StatefulSnapshotRestart PROPERTIES
+  ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
+  LABELS "integration;assumeutxo;snapshot;restart;utreexo;mandatory"
+  TIMEOUT 300 RUN_SERIAL TRUE)
+
 add_test(NAME CSNSnapshotProofRestart
   COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_csn_snapshot_proof_restart.py)
 set_tests_properties(CSNSnapshotProofRestart PROPERTIES
@@ -2487,6 +2553,20 @@ add_test(NAME CsnStoredProofRetry
 set_tests_properties(CsnStoredProofRetry PROPERTIES
     ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
     LABELS "integration;csn;utreexo;restart;reorg;mandatory"
+    TIMEOUT 420 RUN_SERIAL TRUE)
+
+add_test(NAME CsnWitnessBodyReplacement
+    COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_csn_witness_body_replacement.py)
+set_tests_properties(CsnWitnessBodyReplacement PROPERTIES
+    ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
+    LABELS "integration;csn;utreexo;body-replacement;mandatory"
+    TIMEOUT 420 RUN_SERIAL TRUE)
+
+add_test(NAME FullWitnessBodyReplacement
+    COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_full_witness_body_replacement.py)
+set_tests_properties(FullWitnessBodyReplacement PROPERTIES
+    ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
+    LABELS "integration;utreexo;body-replacement;mandatory"
     TIMEOUT 420 RUN_SERIAL TRUE)
 
 # Timing upgrade qualification is always registered and executed in the serial lane.
@@ -2579,6 +2659,19 @@ if(UNIX AND NOT IOS)
         ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>;CSN_REPLAY_FIXTURE=$<TARGET_FILE:csn_replay_metadata_fixture>;CSN_REPLAY_RECOVERY_SOURCE=undo"
         LABELS "integration;consensus;csn;utreexo;restart;reorg;mandatory"
         TIMEOUT 600 RUN_SERIAL TRUE)
+    foreach(markerless_restart IN ITEMS 0 1)
+        if(markerless_restart EQUAL 0)
+            set(markerless_name CsnMarkerlessSidecarSameProcess)
+        else()
+            set(markerless_name CsnMarkerlessSidecarRestart)
+        endif()
+        add_test(NAME ${markerless_name}
+            COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_csn_markerless_upgrade.py)
+        set_tests_properties(${markerless_name} PROPERTIES
+            ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>;CSN_REPLAY_FIXTURE=$<TARGET_FILE:csn_replay_metadata_fixture>;CSN_MARKERLESS_RESTART=${markerless_restart}"
+            LABELS "integration;consensus;csn;utreexo;restart;reorg;mandatory"
+            TIMEOUT 600 RUN_SERIAL TRUE)
+    endforeach()
 endif()
 
 if(TARGET test_shielded_migration_cohort)

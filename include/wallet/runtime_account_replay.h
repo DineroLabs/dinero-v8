@@ -3,13 +3,12 @@
 #include "daemon/runtime_block_outbox.h"
 
 namespace dinero {
-class ChainstateService;
 namespace consensus {class ValidatedOrchardBlock;}
 // Immutable branch views assembled by the selected service before wallet
 // ownership. Revalidates Orchard authorizations/state from retained canonical
 // replay material; does not independently certify historical consensus/baseline.
 // Ordinary retained-only capture refuses missing pre-origin history/frames.
-// A separate private factory can prepend genuinely revalidated activation
+// A separate factory can prepend genuinely revalidated activation
 // bodies without creating or renumbering any canonical delivery event.
 class RuntimeAccountReplay {
 public:
@@ -48,11 +47,13 @@ public:
     wallet::OrchardAccountDelivery::RestorePoint ActivationOrigin() const;
     wallet::OrchardAccountDelivery::RestorePoint UnappliedPrefixPoint(uint32_t,const uint256&) const;
     ActivationPrefixStep PrefixStep(uint32_t) const;
-private:
-    friend class ChainstateService;
-    friend struct RuntimeAccountReplayTestAccess;
+    // Factories. Restriction is by evidence, not caller identity: ReadSource
+    // revalidates every page it captures, BuildWithActivationPrefix accepts
+    // only steps carrying a revalidated block, and the activation-prefix base
+    // comes from the captured material itself. Data stays opaque (defined in
+    // the .cpp) and the constructor stays private, so no view exists without
+    // that validation.
     using Source=std::function<RuntimeOutboxPage(RuntimeOutboxCursor,size_t)>;
-    static std::shared_ptr<const RuntimeAccountReplay> Capture(const Source&);
     struct Data;
     static std::shared_ptr<Data> ReadSource(const Source&);
     static std::shared_ptr<const RuntimeAccountReplay> Build(std::shared_ptr<Data>);
@@ -65,7 +66,26 @@ private:
     };
     static std::shared_ptr<const RuntimeAccountReplay> BuildWithActivationPrefix(
         std::shared_ptr<Data>,const std::function<VerifiedPrefixStep(uint32_t)>&);
-    static std::shared_ptr<const RuntimeAccountReplay> BuildTail(std::shared_ptr<Data>);
+    // Appends the source's events after this view's head and verifies ONLY
+    // those, exactly as a full build would. Consumes the view: returns null
+    // (view untouched) unless the caller held the only reference; any
+    // continuity or validation failure throws and the material is discarded.
+    static std::shared_ptr<const RuntimeAccountReplay> ExtendTail(
+        std::shared_ptr<const RuntimeAccountReplay>&&,const Source&);
+    // Would ExtendTail take this view now? It takes it only from its sole
+    // owner, of the view AND of its data (restore points and prepared plans
+    // hold the data without holding the view).
+    static bool SoleOwner(const std::shared_ptr<const RuntimeAccountReplay>& view) {
+        return view&&view.use_count()==1&&view->data_.use_count()==1;
+    }
+    // SQL statements the replay's private store has prepared so far.
+    uint64_t SpoolStatementsPrepared() const;
+    // Process-wide count of block nodes read from replay stores (tests).
+    static uint64_t NodeReads() noexcept;
+private:
+    friend struct RuntimeAccountReplayTestAccess;
+    static std::shared_ptr<const RuntimeAccountReplay> Capture(const Source&);
+    static std::shared_ptr<const RuntimeAccountReplay> BuildTail(std::shared_ptr<Data>,uint64_t first=1);
     wallet::OrchardAccountDelivery::RestorePoint PointAt(const uint256&) const;
     explicit RuntimeAccountReplay(std::shared_ptr<const Data> data):data_(std::move(data)){}
     std::shared_ptr<const Data> data_;

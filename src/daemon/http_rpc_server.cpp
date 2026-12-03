@@ -50,7 +50,7 @@ thread_local const HttpRpcServer* rpc_connection_owner = nullptr;
 // These are rejected when the server runs in read-only mode (--rpc-readonly).
 static const std::unordered_set<std::string> ADMIN_METHODS = {
     "stop",
-    // DIN <-> BTC swaps: lock and move funds from this wallet.
+    // DIN <-> BTC / ZEC swaps: lock and move funds from this wallet.
     "swap.offer",
     "swap.accept",
     "swap.cancel",
@@ -62,6 +62,14 @@ static const std::unordered_set<std::string> ADMIN_METHODS = {
     "wallet.orchard.finishshield",
     "wallet.orchard.queuespend",
     "wallet.orchard.finishspend",
+    "wallet.orchard.cancelreserved",
+    "swap.deposit",  // allocates a swap and its deposit address
+    "swap.recoverdeposits",  // sends BTC left on deposit addresses to an address of the user's
+    "btc.start",             // starts the node's Bitcoin client for the built-in wallet
+    "btc.enable",            // stores the Bitcoin wallet's account (its addresses become readable)
+    "btc.getnewaddress",     // hands out and records the next Bitcoin receive address
+    "btc.send",              // signs and broadcasts a Bitcoin payment from this wallet
+    "btc.bumpfee",           // re-sends a Bitcoin payment with a higher fee
     "wallet.importprivkey",
     "wallet.importmnemonic",
     "wallet.exportmnemonic",
@@ -808,6 +816,24 @@ Json::Value HttpRpcServer::process_admitted_rpc_call(const Json::Value& request)
                 "Method '" + method + "' is admin-only (server running in read-only mode)");
         }
 
+        // The create handler takes the wallet service's exclusive owner across
+        // its temporary unlock and all first-address issuance. Other RPCs take
+        // a shared owner on that same service, including flat/legacy handlers.
+        // Skip the reader for create itself to avoid recursive locking.
+        const std::string rpc_source = readonly_source();
+        // wallet.restore takes the same exclusive owner across its file
+        // creation and gap-limit derivation (a v3 worker must not enroll a
+        // half-restored wallet).
+        const bool creating_wallet = rpc_source == "wallet.createhd" ||
+            admin_check_method == "wallet.createhd" || method == "createhd" ||
+            rpc_source == "wallet.restore" || admin_check_method == "wallet.restore";
+        std::shared_ptr<dinero::WalletService> wallet_service;
+        std::shared_lock<std::shared_mutex> ordinary_owner;
+        if (!creating_wallet && daemon_context_ && daemon_context_->wallet) {
+            wallet_service = std::dynamic_pointer_cast<dinero::WalletService>(daemon_context_->wallet);
+            if (wallet_service) ordinary_owner = wallet_service->AcquireCreationReader();
+        }
+
         // Reserve core daemon control/introspection builtins so auto-flat RPC
         // aliases such as mining.stop never shadow daemon stop.
         if (method == "stop" || method == "help" || method == "getinfo" ||
@@ -1000,7 +1026,27 @@ Json::Value HttpRpcServer::process_admitted_rpc_call(const Json::Value& request)
                             detail["error_code"] = result["error_code"];
                             if (token(result["proof_state"], 32)) detail["proof_state"] = result["proof_state"];
                             if (result["reservation_retained"].isBool()) detail["reservation_retained"] = result["reservation_retained"];
+                            // A fee refusal names the fee that would be admitted:
+                            // two sizes, no payment material.
+                            if (result["error_code"].asString() == "fee_below_minimum") {
+                                for (const char* field : {"required_fee_una", "virtual_size"})
+                                    if (result[field].isUInt64()) detail[field] = result[field];
+                            }
                             normalized["data"]["orchard"] = detail;
+                        }
+                        // A new-wallet refusal is also a normal result of a
+                        // first-run snapshot or Orchard history catch-up.
+                        // Preserve its typed retry decision across the HTTP
+                        // envelope; callers must not infer it from English
+                        // wording or retry an unrelated creation failure.
+                        const bool wallet_creation = admin_check_method == "wallet.createhd" ||
+                            dispatch_method == "wallet.createhd" || method == "createhd";
+                        if (wallet_creation && raw.isString() &&
+                            token(result["error_code"], 64) && result["retryable"].isBool()) {
+                            Json::Value detail(Json::objectValue);
+                            detail["error_code"] = result["error_code"];
+                            detail["retryable"] = result["retryable"];
+                            normalized["data"]["wallet_creation"] = detail;
                         }
                         response["error"] = normalized;
                     }

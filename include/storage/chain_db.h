@@ -17,6 +17,7 @@
 #include <atomic>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <functional>
 #include <map>
 #include <vector>
@@ -116,6 +117,7 @@ using CfUPtr = std::unique_ptr<rocksdb::ColumnFamilyHandle, CfDeleter>;
  */
 class ChainDB {
     friend class ChainDBTransactionReadTestPeer;
+    friend struct HeaderMetadataStrictScanTestPeer;
 public:
     ChainDB() = default;
     ~ChainDB() { close(); }
@@ -136,6 +138,10 @@ public:
     // Initialization (no write token needed)
     // ═══════════════════════════════════════════════════════════════════════
     Status init(const std::filesystem::path& dir);
+    // Offline wallet-index maintenance only: inspect an existing canonical
+    // full store without creating, repairing or upgrading ChainDB. Refuses
+    // selected/interrupted Orchard handoff controls.
+    Status initReadOnlyForWalletIndexMaintenance(const std::filesystem::path& dir);
     void close();
 
     // Test-only seam (#371): inject a rocksdb::Env (e.g. FaultInjectionTestEnv)
@@ -184,8 +190,25 @@ private:
     Status initReadOnlyForHandoff(const std::filesystem::path& dir);
     std::filesystem::path dir_;  // Remembered for lock recovery
     uint64_t open_generation_=0;
+    std::atomic<uint64_t> historical_revision_{0};
+    std::mutex historical_write_mutex_;
+    void invalidateHistoricalReadCache() {
+        auto previous=historical_revision_.load();
+        while(previous!=UINT64_MAX &&
+              !historical_revision_.compare_exchange_weak(previous,previous+1)) {}
+    }
 
 public:
+
+    // Identity of existing historical inputs. Overwrites, deletes, canonical
+    // height-index changes and reopen invalidate it. New hash-addressed inputs
+    // cannot change a completed prefix; their later overwrite still invalidates
+    // at commit. Selected coin/forest/shielded checks remain mandatory.
+    std::optional<std::pair<uint64_t,uint64_t>> readRevision() const;
+    // Process-local fence for an already authenticated startup read. The
+    // generation rejects a closed/reopened engine and the RocksDB sequence
+    // rejects any intervening write in any column family.
+    std::optional<std::pair<uint64_t,uint64_t>> startupWriteFence() const;
 
     // ═══════════════════════════════════════════════════════════════════════
     // Write Operations (REQUIRE ChainWriteToken - BlockAcceptor only)
@@ -442,6 +465,13 @@ public:
     StatusOr<std::optional<storage::OrchardStoredState>> getOrchardUndoParent(
         const storage::OrchardStoredState& expected_tip) const;
     StatusOr<uint256> getOrchardNullifierOwner(const uint256& nullifier) const;
+    // Orchard state, nullifier and anchor sets after fork block `fork_hash`,
+    // read from ONE snapshot: the undo chain must start at the live state with
+    // outgoing[0] and step through each outgoing block (tip first) to the fork.
+    // Every removed nullifier must be owned by the block whose undo lists it.
+    // Corruption when the chain does not match; Invalid below activation.
+    StatusOr<storage::OrchardForkState> readOrchardStateAtFork(
+        const std::vector<uint256>& outgoing, const uint256& fork_hash) const;
     StatusOr<uint64_t> getOrchardAnchorReferences(const uint256& anchor) const;
     // Ordered, checked logical membership export; caller owns the selected
     // writer across the complete scan. Visitor refusal is not a successful scan.
@@ -736,10 +766,23 @@ public:
     // Checked row decoding and terminal iterator status; malformed records
     // refuse rather than disappear. Visitor exceptions propagate. A false
     // visitor result still deliberately stops early (not a complete inventory).
-    Status forEachUTXO(std::function<bool(const uint256& txid, uint32_t vout, const Coin& coin)> callback) const;
+    // NewIterator owns a consistent RocksDB read view. snapshot_ready runs
+    // after that view is captured and before scanning, so a caller can release
+    // its selected-chain lock without mixing rows from different commits.
+    Status forEachUTXO(std::function<bool(const uint256& txid, uint32_t vout, const Coin& coin)> callback,
+                       std::function<void()> snapshot_ready = {}) const;
 
     // Phase H.3: Iterate all header metadata (restart recovery - rebuild header tree)
     Status forEachHeaderMetadata(std::function<bool(const uint256& hash, const PersistedHeaderMetadata& metadata)> callback) const;
+    // Strict startup scan for consensus-invalidity hydration. Unlike the
+    // legacy enumerator, malformed metadata or iterator errors refuse the
+    // scan; canonical header-only legacy rows remain valid omissions.
+    Status forEachHeaderMetadataStrict(
+        std::function<bool(const uint256& hash, const PersistedHeaderMetadata& metadata)> callback) const;
+    // Enumerate durable failed-status descendants through metadata parent
+    // links, including header-only rows absent from the in-memory block index.
+    // Reconsider uses this before its one-batch status clear.
+    StatusOr<std::vector<uint256>> getFailedHeaderDescendants(const uint256& root) const;
 
     // Schema and metadata
     Status getSchemaVersion(int& version) const;
@@ -805,6 +848,7 @@ private:
     friend class OrchardReindexOwner;
     // Unit-store seeding only; no selected-owner or ancestry authority.
     friend struct OrchardCatalogFixtureTestAccess;
+    friend struct OrchardForkBranchCorruptionTestAccess;
     Status stageOrchardCatalogState(const ChainWriteToken&,const uint256&,
         const std::string&,rocksdb::WriteBatch&);
     Status stageHistoricalCompactCatalogState(const ChainWriteToken&,const uint256&,

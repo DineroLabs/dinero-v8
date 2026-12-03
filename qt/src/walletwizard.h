@@ -11,6 +11,7 @@
 #include <QGridLayout>
 #include <QButtonGroup>
 #include <QTimer>
+#include <QProgressBar>
 
 class RpcClient;
 class ConnectionManager;
@@ -46,26 +47,45 @@ class CreateSeedPage : public QWizardPage {
 public:
   explicit CreateSeedPage(ConnectionManager* connMgr, QWidget* parent = nullptr);
   void initializePage() override;
+  void cleanupPage() override;
   bool validatePage() override;
   int nextId() const override;
   
   QString getSeedPhrase() const { return seedPhrase_; }
+  bool createRequestInFlight() const { return rpcPending_; }
+  // The user has just proved they hold the words (ConfirmSeedPage): the node
+  // records it, and the Wallet page's "recovery words are not confirmed"
+  // reminder does not appear for this wallet. If the request is lost, the
+  // reminder appears and the user confirms there.
+  void recordBackupConfirmed();
   
 private Q_SLOTS:
   void onGenerateSeed();
+  void onManualRetry();
   void onRevealClicked();
+  void refreshHistoryProgress();
   
 private:
   QString formatSeedPhrase(const QString& seed) const;
   void setSeedVisible(bool visible);
+  void showCreationRefusal(const QString& code, bool retryable,
+                           const QString& error, bool confirmedNoWallet);
   ConnectionManager* connMgr_;
   QString seedPhrase_;
+  QLabel* warningBanner_;
   QLabel* lblSeed_;
+  QLabel* lblHistoryProgress_;
+  QProgressBar* historyProgress_;
   QPushButton* btnReveal_;
+  QPushButton* btnRetry_;
   QCheckBox* chkCopied_;
   QTimer* rpcTimeout_;
+  QTimer* creationRetryTimer_;
+  QTimer* historyProgressTimer_;
   bool seedGenerated_;
   bool seedVisible_;
+  bool rpcPending_;
+  bool historyRequestPending_;
 };
 
 // ============================================================================
@@ -150,6 +170,10 @@ private:
   QLabel* lblWalletName_;
   QLabel* lblFingerprint_;
   QLabel* lblFirstAddress_;
+  QLabel* lblP2mrAddress_ = nullptr;
+  QLabel* lblOrchardAddress_ = nullptr;
+  QLabel* lblP2mrCaption_ = nullptr;
+  QLabel* lblOrchardCaption_ = nullptr;
   QLabel* lblStatus_;
 };
 

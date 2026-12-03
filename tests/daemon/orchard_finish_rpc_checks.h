@@ -107,7 +107,14 @@ TEST(OrchardFinishRpc, ReadyWriteAndCommitRefusalRetainProofWithoutSubmission){
 }
 TEST(OrchardFinishRpc, RejectedAdmissionRetainsReadyForExactReopenRetry){
     OrchardFinishRpcFixture f;const auto params=f.RequestJson();ASSERT_FALSE(f.CallSpend(params).isMember("error"));f.CompleteProof();
-    f.f.ingress->mempool().setMinFeeRate(1000000.0);const auto refused=f.Finish(params);
+    f.f.ingress->mempool().setMinFeeRate(1000000.0);
+    // v8.2.7: not yet signed, it is refused before signing and stays reserved.
+    {const auto reserved=f.Snapshot();const auto early=f.Finish(params);
+     EXPECT_EQ(early["error_code"].asString(),"fee_below_minimum")<<early.toStyledString();
+     EXPECT_EQ(f.Snapshot(),reserved);f.ExpectUnsubmitted();}
+    // Signed by a node before v8.2.7 (no floor): the resend keeps the exact Ready bytes.
+    (void)f.FinishSpend({},100000);
+    const auto refused=f.Finish(params);
     ASSERT_FALSE(refused.isMember("error"))<<refused["error"].asString();EXPECT_FALSE(refused["admitted"].asBool());EXPECT_EQ(refused["durable_state"].asString(),"signed");
     EXPECT_EQ(refused["submission_code"].asString(),TxRejectCodeToString(TxRejectCode::INSUFFICIENT_FEE));f.ExpectUnsubmitted();
     const auto before=f.Snapshot();const auto bytes=f.Account(3).account.Operations().Entries().at(f.Operation(1)).transaction;
@@ -178,13 +185,13 @@ TEST(OrchardOperationStatus, StoredSpendCompletionMethodSurvivesReadyAndReopen) 
         ASSERT_FALSE(reserved.isMember("error"))<<reserved.toStyledString();ASSERT_EQ(reserved["operations"].size(),1u);
         const auto& row=reserved["operations"][0];EXPECT_EQ(row["operation_id"],original["request_id"]);
         EXPECT_EQ(row["completion_method"].asString(),"wallet.orchard.finishspend");
-        EXPECT_EQ(row["durable_state"].asString(),"reserved");EXPECT_EQ(row.size(),4u);
+        EXPECT_EQ(row["durable_state"].asString(),"reserved");EXPECT_EQ(row["saved_plan_version"].asUInt(),2u);EXPECT_EQ(row.size(),5u);
         EXPECT_EQ(f.Snapshot(),before);f.ExpectUnsubmitted();
         din::Json id;id["account"]=original["account"];id["request_id"]=row["operation_id"];
         const auto finished=f.Finish(id);ASSERT_FALSE(finished.isMember("error"))<<finished.toStyledString();
         const auto ready=f.Snapshot();const auto signed_list=list();ASSERT_FALSE(signed_list.isMember("error"));
         EXPECT_EQ(signed_list["operations"][0]["completion_method"],row["completion_method"]);
-        EXPECT_EQ(signed_list["operations"][0]["txid"],finished["txid"]);EXPECT_EQ(signed_list["operations"][0].size(),5u);EXPECT_EQ(f.Snapshot(),ready);
+        EXPECT_EQ(signed_list["operations"][0]["txid"],finished["txid"]);EXPECT_EQ(signed_list["operations"][0]["saved_plan_version"].asUInt(),2u);EXPECT_TRUE(signed_list["operations"][0].isMember("may_have_left"));EXPECT_EQ(signed_list["operations"][0].size(),7u);EXPECT_EQ(f.Snapshot(),ready);
         {auto use=WalletService::AcquireWalletUse(f.wallet);use->Wallet().open("canonical-recovery");use->Wallet().unlockWallet("canonical-fixture-pass",0);}
         ASSERT_TRUE(f.wallet->EnsureRuntimeWalletBindings());EXPECT_EQ(list(),signed_list);EXPECT_EQ(f.Snapshot(),ready);
         const auto again=f.Finish(id);ASSERT_FALSE(again.isMember("error"));EXPECT_TRUE(again["already_in_mempool"].asBool());

@@ -2,6 +2,37 @@
 
 ## Overview
 
+### Desktop bootstrap snapshot admission
+
+Fresh-install snapshots are release inputs. The primary must be generated
+within seven days and be between 288 and 1,000 blocks behind an independently
+observed, fully synced chain tip at release admission. A successful build or
+an unchanged snapshot checksum does not establish freshness.
+
+The Windows desktop/server, macOS Qt and Linux desktop staging scripts reject
+an old or undated primary automatically. Set `DINERO_SNAPSHOT_TIP_HEIGHT` to
+the independently observed current height to additionally enforce burial and
+distance to tip. Without that value, the packaging check is explicitly
+age-only and is insufficient for final release admission. Run the full check
+again immediately before publishing, retaining the observed tip and output:
+
+```sh
+python3 scripts/ci/check_snapshot_freshness.py \
+  --manifest /path/to/primary.manifest.json --tip-height CURRENT_VERIFIED_HEIGHT
+```
+
+Qualify the exact payload/manifest with the native selected-chain loader, then
+test a clean Windows installation through foreground catch-up and a restart.
+Record its base, target, peer count, progress and elapsed time. Background
+historical validation remains required; a recent snapshot does not remove it.
+Preserve exact older snapshot payloads and manifests needed by interrupted
+existing lifecycles. The freshness limit applies only to the fresh-install
+primary, not those recovery fallbacks. The permanent H149999 v5 capture and
+the distinct Orchard full/compact publication profiles remain separate gates.
+
+Ship changed primary snapshot inputs in a new qualified release. Do not
+silently replace existing signed v8.2.1 installers or their checksums.
+
 Dinero supports two build modes:
 
 | Mode | Purpose | Dependencies | gRPC | Binary Type |
@@ -352,3 +383,25 @@ a stale CI-only tree cannot become a production package by changing its version.
 
 This build mode permits producing candidates; it does not replace native tests,
 actual packaged-application checks, signing verification or final release review.
+
+## Artifact-only Mac desktop candidates
+
+`macos-desktop-candidate.yml` accepts a full Core commit SHA without creating a
+release tag. It builds on native Apple Silicon and Intel runners, with separate
+Qt 6.9.1 standard and Qt 6.5.3 Intel Ventura stages. Each stage includes the
+in-tree solo/CPU/GPU tools and the source-pinned SV2 pool miners, verified Tor,
+source/tooling/miner provenance, and the existing bootstrap pair for preparation.
+The bootstrap selection still needs final release review.
+
+The lane checks every bundled Mach-O's requested architecture and deployment
+minimum, including frameworks and nested helpers, then starts the actual Qt app
+and requires its bundled daemon child. The Ventura lane runs on a newer native
+Intel host: a successful build and macOS 13 load-command audit are not a physical
+Ventura runtime pass. All stages are unsigned workflow artifacts for local
+Developer ID signing/notarization with `dinero-notarytool`; no publishing step
+runs. Keep the standard and Ventura stages separate through final signing and
+checksums. Run `packaging/mac/sign-notarize-release.sh` from an isolated
+checkout for each stage; pass `--variant ventura-qt6.5` only for the Intel
+Ventura stage. The finalizer checks that stage's Qt 6.5.3 provenance and emits
+distinct Ventura ZIP, DMG, operator archive, and checksum filenames directly.
+Mobile applications and their SDK publication are outside this lane.

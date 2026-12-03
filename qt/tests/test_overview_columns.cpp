@@ -2,12 +2,14 @@
 #include <QGroupBox>
 #include <QTabWidget>
 #include <QImage>
+#include <QPixmap>
 #include <QPainter>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTcpServer>
 #include "mainwindow.h"
 #include "rpcclient.h"
+#include "connection_manager.h"
 #include "inforow.h"
 #include <QMap>
 #include <QLabel>
@@ -21,6 +23,9 @@
 #include <QTabBar>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QNetworkProxy>
+#include <QFile>
+#include <QDir>
 
 // The Overview tab must never start or clean up daemon processes.
 void killStaleDinerodByPort() { qFatal("Unexpected daemon cleanup in overview layout test"); }
@@ -28,6 +33,29 @@ void killStaleDinerodByPort() { qFatal("Unexpected daemon cleanup in overview la
 class OverviewColumnsTest : public QObject {
     Q_OBJECT
 private Q_SLOTS:
+    void cleanup() {
+        QNetworkProxy::setApplicationProxy(QNetworkProxy::NoProxy);
+    }
+    void connectionHealthChecksUseTheSelectedRpcEndpoint() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QTcpServer endpoint, sink;
+        QVERIFY(endpoint.listen(QHostAddress::LocalHost));
+        QVERIFY(sink.listen(QHostAddress::LocalHost));
+        const QUrl isolated(QString("http://127.0.0.1:%1/").arg(endpoint.serverPort()));
+        qputenv("DINERO_RPC_URL", isolated.toString().toUtf8());
+        // The sink is a process-local proxy. Any accidental request to the
+        // default RPC port is trapped here instead of reaching a live node.
+        QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::HttpProxy,
+            QStringLiteral("127.0.0.1"), sink.serverPort()));
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        auto* rpc = window.findChild<RpcClient*>();
+        auto* health = window.findChild<ConnectionManager*>();
+        QVERIFY(rpc && health);
+        QCOMPARE(rpc->currentServer(), isolated.toString());
+        QCOMPARE(QUrl(health->daemonUrl()), isolated);
+    }
     void rightColumnPanelsShareOneEdgeAndWidth() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
@@ -45,14 +73,17 @@ private Q_SLOTS:
             rpc->setDatadir(dir.path());
             rpc->setEndpoint(QUrl(QString("http://127.0.0.1:%1/").arg(endpoint.serverPort())));
         }
+        QVERIFY(!QPixmap(":/ui-icons/sync-ready.png").isNull());
+        window.onBlockchainSyncUpdate(100, 100);
+        QVERIFY(window.lblSyncProgress_->text().contains(":/ui-icons/sync-ready.png"));
 
         auto box = [&](const QString& title) -> QGroupBox* {
             for (auto* g : window.findChildren<QGroupBox*>())
-                if (g->title() == title) return g;
+                if (g->title().compare(title, Qt::CaseInsensitive) == 0) return g;
             return nullptr;
         };
         QGroupBox* consensus = box("v7 Consensus Health");
-        QGroupBox* mempool = box("📦 Mempool");
+        QGroupBox* mempool = window.findChild<QGroupBox*>("overviewMempoolCard");
         QGroupBox* resources = box("Resources & mining");
         QGroupBox* info = box("Network Info");
         QGroupBox* blocks = box("Latest Blocks");
@@ -74,12 +105,14 @@ private Q_SLOTS:
             QVERIFY2(qAbs(left(resources) - left(consensus)) <= 1, qPrintable("resources left edge" + at));
             QVERIFY2(qAbs(mempool->width() - consensus->width()) <= 1, qPrintable("mempool width" + at));
             QVERIFY2(qAbs(resources->width() - consensus->width()) <= 1, qPrintable("resources width" + at));
-            // My mining rewards sits under Resources in the same column and
+            // My mining rewards sits under Mempool in the same column and
             // ends level with Node operation.
             auto top = [&](QWidget* w) { return w->mapTo(&window, QPoint(0, 0)).y(); };
             QVERIFY2(qAbs(left(rewards) - left(consensus)) <= 1, qPrintable("rewards left edge" + at));
             QVERIFY2(qAbs(rewards->width() - consensus->width()) <= 1, qPrintable("rewards width" + at));
-            QVERIFY2(top(rewards) > top(resources) + resources->height(), qPrintable("rewards below resources" + at));
+            QVERIFY2(top(rewards) > top(mempool) + mempool->height(), qPrintable("rewards below mempool" + at));
+            // Row order: Node operation sits above Latest Blocks.
+            QVERIFY2(top(node) < top(blocks), qPrintable("node operation above latest blocks" + at));
             QVERIFY2(qAbs((top(rewards) + rewards->height()) - (top(node) + node->height())) <= 2,
                      qPrintable(QString("rewards bottom %1 vs node bottom %2").arg(top(rewards) + rewards->height())
                                     .arg(top(node) + node->height()) + at));
@@ -109,21 +142,215 @@ private Q_SLOTS:
         auto* rpc = window.findChild<RpcClient*>();
         QVERIFY(rpc);
         auto* headline = window.findChild<QLabel*>("miningRewardsHeadline");
+        auto* period = window.findChild<QLabel*>("miningRewardsPeriod");
         auto* maturing = window.findChild<QLabel*>("miningRewardsMaturing");
-        QVERIFY(headline && maturing);
+        QVERIFY(headline && period && maturing);
 
         const double now = double(QDateTime::currentSecsSinceEpoch());
         const QJsonArray rewards{
             QJsonObject{{"type", "mined"}, {"category", "immature"}, {"amount", 100.0}, {"confirmations", 5}, {"time", now - 600}},
             QJsonObject{{"type", "mined"}, {"category", "immature"}, {"amount", 100.0}, {"confirmations", 97}, {"time", now - 3600}},
         };
-        Q_EMIT rpc->rpcResult("overview.miningrewards", rewards);
+        const QString priorAlias = window.miningRewardsReplyAlias();
+        Q_EMIT rpc->rpcResult(priorAlias, rewards);
         QCOMPARE(headline->text(), QString("2 blocks · 200 DIN"));
         QVERIFY2(maturing->text().startsWith("Maturing: 200 DIN · next unlock in 3 blocks"), qPrintable(maturing->text()));
 
-        // The Transactions tab must not be touched by this reply.
-        Q_EMIT rpc->rpcError("overview.miningrewards", -1, "No wallet loaded");
+        // A wallet history refusal is a valid RPC result object. It must
+        // replace the prior reward numbers, not leave them looking current.
+        Q_EMIT rpc->rpcResult(priorAlias,
+                             QJsonObject{{"error", "Legacy transparent wallet migration pending"}});
         QCOMPARE(headline->text(), QString("Mining rewards unavailable"));
+        QCOMPARE(period->text(), QString("Wallet history is not ready"));
+        QVERIFY(maturing->text().isEmpty());
+
+        // The Transactions tab must not be touched by this reply.
+        Q_EMIT rpc->rpcError(priorAlias, -1, "No wallet loaded");
+        QCOMPARE(headline->text(), QString("Mining rewards unavailable"));
+
+        Q_EMIT rpc->rpcResult(priorAlias, rewards);
+        QCOMPARE(headline->text(), QString("2 blocks · 200 DIN"));
+        window.miningRewardsRequestedAtMs_ = 1234;
+        window.miningRewardsRequestedHeight_ = 42;
+        window.clearWalletScopedUiState();
+        QCOMPARE(headline->text(), QString("Mining rewards unavailable"));
+        QCOMPARE(window.miningRewardsRequestedAtMs_, qint64(0));
+        QCOMPARE(window.miningRewardsRequestedHeight_, -1);
+        const QString nextAlias = window.miningRewardsReplyAlias();
+        QVERIFY(priorAlias != nextAlias);
+        // An old in-flight response must not repaint the prior wallet after a switch.
+        Q_EMIT rpc->rpcResult(priorAlias, rewards);
+        QCOMPARE(headline->text(), QString("Mining rewards unavailable"));
+        Q_EMIT rpc->rpcError(priorAlias, -1, "old wallet timeout");
+        QCOMPARE(headline->text(), QString("Mining rewards unavailable"));
+        Q_EMIT rpc->rpcResult(nextAlias, rewards);
+        QCOMPARE(headline->text(), QString("2 blocks · 200 DIN"));
+        QVERIFY(maturing->text().startsWith("Maturing: 200 DIN"));
+    }
+    void retryableRewardHistoryRefusalKeepsLastVerifiedWalletSnapshot() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QTcpServer endpoint;
+        QVERIFY(endpoint.listen(QHostAddress::LocalHost));
+        qputenv("DINERO_RPC_URL", QString("http://127.0.0.1:%1/").arg(endpoint.serverPort()).toUtf8());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        auto* rpc = window.findChild<RpcClient*>();
+        auto* headline = window.findChild<QLabel*>("miningRewardsHeadline");
+        auto* period = window.findChild<QLabel*>("miningRewardsPeriod");
+        auto* maturing = window.findChild<QLabel*>("miningRewardsMaturing");
+        QVERIFY(rpc && headline && period && maturing && window.lblRewardsLastFound_);
+        const QString alias = window.miningRewardsReplyAlias();
+        const QString pending = "Legacy transparent wallet is catching up to the selected chain";
+
+        // A fresh window has no verified reward amount to retain.
+        Q_EMIT rpc->rpcError(alias, -32603, pending);
+        QCOMPARE(headline->text(), QString("Mining rewards unavailable"));
+        QCOMPARE(period->text(), QString("Waiting for current wallet history"));
+        QVERIFY(maturing->text().isEmpty());
+
+        const double now = double(QDateTime::currentSecsSinceEpoch());
+        const QJsonArray rewards{
+            QJsonObject{{"type", "mined"}, {"category", "immature"}, {"amount", 100.0},
+                        {"confirmations", 97}, {"time", now - 180}},
+        };
+        Q_EMIT rpc->rpcResult(alias, rewards);
+        const QString verifiedHeadline = headline->text();
+        const QString verifiedMaturing = maturing->text();
+        const QString verifiedLastFound = window.lblRewardsLastFound_->text();
+        QCOMPARE(verifiedHeadline, QString("1 block · 100 DIN"));
+        QVERIFY(!verifiedLastFound.isEmpty());
+
+        // The live HTTP RPC promotes the retryable wallet refusal to an RPC
+        // error. The old amounts remain visible only as an explicitly dated
+        // last verification, including its maturity and last-found estimates.
+        Q_EMIT rpc->rpcError(alias, -32603, pending);
+        QCOMPARE(headline->text(), verifiedHeadline);
+        QVERIFY(period->text().startsWith("Last 24 hours as of "));
+        QVERIFY(period->text().contains("waiting for current wallet history"));
+        QCOMPARE(maturing->text(), verifiedMaturing + " (at last verification)");
+        QCOMPARE(window.lblRewardsLastFound_->text(), verifiedLastFound + " (at last verification)");
+        Q_EMIT rpc->rpcError(alias, -32603, pending);
+        QCOMPARE(maturing->text(), verifiedMaturing + " (at last verification)");
+
+        // A fresh verified reply removes the stale annotation.
+        Q_EMIT rpc->rpcResult(alias, rewards);
+        QCOMPARE(period->text(), QString("found in the last 24 hours"));
+        QCOMPARE(maturing->text(), verifiedMaturing);
+        QCOMPARE(window.lblRewardsLastFound_->text(), verifiedLastFound);
+
+        // A verified empty history is also a snapshot, with its own wording.
+        Q_EMIT rpc->rpcResult(alias, QJsonArray{});
+        QCOMPARE(headline->text(), QString("No mining rewards yet"));
+        Q_EMIT rpc->rpcError(alias, -32603, pending);
+        QCOMPARE(headline->text(), QString("No mining rewards yet"));
+        QVERIFY(period->text().startsWith("Wallet history as of "));
+        QVERIFY(maturing->text().isEmpty());
+
+        // A wallet switch discards the old snapshot and rejects its late reply.
+        window.clearWalletScopedUiState();
+        const QString nextAlias = window.miningRewardsReplyAlias();
+        QVERIFY(nextAlias != alias);
+        Q_EMIT rpc->rpcError(alias, -32603, pending);
+        Q_EMIT rpc->rpcResult(alias, rewards);
+        QCOMPARE(headline->text(), QString("Mining rewards unavailable"));
+        Q_EMIT rpc->rpcError(nextAlias, -32603, pending);
+        QCOMPARE(headline->text(), QString("Mining rewards unavailable"));
+        QCOMPARE(period->text(), QString("Waiting for current wallet history"));
+    }
+    void realDaemonMinedHistoryFeedsRewardsPanel() {
+        if (qEnvironmentVariable("DINERO_QT_REWARDS_REGTEST") != "1")
+            QSKIP("Requires the isolated mining-rewards regtest fixture");
+        const QString datadir = qEnvironmentVariable("DINERO_QT_REWARDS_DATADIR");
+        const QUrl endpoint(qEnvironmentVariable("DINERO_RPC_URL"));
+        QCOMPARE(endpoint.scheme(), QString("http"));
+        QCOMPARE(endpoint.host(), QString("127.0.0.1"));
+        QVERIFY(endpoint.port() >= 32768 && endpoint.port() != 20998);
+        QFile marker(QDir(datadir).filePath("owner.marker"));
+        QVERIFY(marker.open(QIODevice::ReadOnly));
+        QCOMPARE(marker.readAll(), QByteArray("qt-mining-rewards-regtest-v1\n"));
+        QString sourceCookie = QDir(datadir).filePath(".cookie");
+        if (!QFile::exists(sourceCookie)) sourceCookie = QDir(datadir).filePath("regtest/.cookie");
+        QVERIFY(QFile::exists(sourceCookie));
+#if defined(Q_OS_MAC)
+        const QString fakeWalletDir = QDir::home().filePath("Library/Application Support/Dinero");
+#elif defined(Q_OS_WIN)
+        const QString fakeWalletDir = QDir::home().filePath("Dinero");
+#else
+        const QString fakeWalletDir = QDir::home().filePath(".dinero");
+#endif
+        QVERIFY(QDir().mkpath(fakeWalletDir));
+        QVERIFY(QFile::copy(sourceCookie, QDir(fakeWalletDir).filePath(".cookie")));
+
+        QTemporaryDir settings;
+        QVERIFY(settings.isValid());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settings.path());
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        auto* rpc = window.findChild<RpcClient*>();
+        auto* health = window.findChild<ConnectionManager*>();
+        auto* headline = window.findChild<QLabel*>("miningRewardsHeadline");
+        auto* period = window.findChild<QLabel*>("miningRewardsPeriod");
+        auto* maturing = window.findChild<QLabel*>("miningRewardsMaturing");
+        QVERIFY(rpc && health && headline && period && maturing);
+        QCOMPARE(rpc->currentServer(), endpoint.toString());
+        QCOMPARE(QUrl(health->daemonUrl()), endpoint);
+        QVERIFY(rpc->loadCookie());
+        QTRY_VERIFY_WITH_TIMEOUT(health->isConnected(), 15000);
+        window.checkRescanStatus();
+        QTRY_COMPARE_WITH_TIMEOUT(window.currentWalletName_, QString("reward-first"), 15000);
+
+        const QString firstAlias = window.miningRewardsReplyAlias();
+        QSignalSpy replies(rpc, &RpcClient::rpcResult);
+        window.requestMiningRewards(true);
+        QTRY_VERIFY_WITH_TIMEOUT(headline->text().startsWith("2 blocks · "), 15000);
+        QJsonArray firstRows;
+        for (const auto& args : replies)
+            if (args.at(0).toString() == firstAlias) firstRows = args.at(1).toJsonValue().toArray();
+        QCOMPARE(firstRows.size(), 2);
+        QVERIFY(maturing->text().startsWith("Maturing: "));
+        QCOMPARE(period->text(), QString("found in the last 24 hours"));
+
+        // Switch through the real UI route. The request and response must now
+        // belong to the second named wallet; a late first-wallet reply is stale.
+        auto* selector = window.cmbWalletSelector_;
+        QVERIFY(selector);
+        QTRY_VERIFY_WITH_TIMEOUT(selector->findText("reward-second") >= 0, 15000);
+        selector->setCurrentIndex(selector->findText("reward-second"));
+        window.onLoadSelectedWallet();
+        QTRY_COMPARE_WITH_TIMEOUT(window.currentWalletName_, QString("reward-second"), 15000);
+        QTRY_VERIFY_WITH_TIMEOUT(!window.walletSwitchInFlight_, 15000);
+        const QString secondAlias = window.miningRewardsReplyAlias();
+        QVERIFY(firstAlias != secondAlias);
+        Q_EMIT rpc->rpcResult(firstAlias, firstRows);
+        QCOMPARE(headline->text(), QString("Mining rewards unavailable"));
+        replies.clear();
+        window.requestMiningRewards(true);
+        QTRY_VERIFY_WITH_TIMEOUT(headline->text().startsWith("1 block · "), 15000);
+        QJsonArray secondRows;
+        for (const auto& args : replies)
+            if (args.at(0).toString() == secondAlias) secondRows = args.at(1).toJsonValue().toArray();
+        QCOMPARE(secondRows.size(), 1);
+        QVERIFY(firstRows.at(0).toObject().value("txid") !=
+                secondRows.at(0).toObject().value("txid"));
+
+        // The real daemon refuses history without an active wallet. Qt must
+        // show unavailable, not the last successful reward from wallet two.
+        rpc->callNamed("wallet.unload", QJsonObject{{"name", "reward-second"}});
+        QTRY_VERIFY_WITH_TIMEOUT(window.currentWalletName_.isEmpty(), 15000);
+        const QString refusalAlias = window.miningRewardsReplyAlias();
+        QSignalSpy failures(rpc, &RpcClient::rpcError);
+        replies.clear();
+        window.requestMiningRewards(true);
+        const auto refused = [&] {
+            for (const auto& args : replies)
+                if (args.at(0).toString() == refusalAlias && !args.at(1).toJsonValue().isArray()) return true;
+            for (const auto& args : failures)
+                if (args.at(0).toString() == refusalAlias) return true;
+            return false;
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(refused(), 15000);
+        QCOMPARE(headline->text(), QString("Mining rewards unavailable"));
+        QCOMPARE(period->text(), QString("Wallet history is not ready"));
     }
     void poolIconShowsACrowdOfFour() {
         QTemporaryDir dir;
@@ -198,6 +425,106 @@ private Q_SLOTS:
         QSKIP("built without the Swap tab");
 #endif
     }
+    // The other coins a wallet can hold live on the Wallet page, as a section:
+    // most users hold only DIN, and the main menu has no room to spare.
+    // A wallet whose recovery words were never confirmed says so on the
+    // Wallet page, with the way to see them; the node's answers switch it.
+    void unconfirmedRecoveryWordsAreSaidOnTheWalletPage() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QTcpServer endpoint;
+        QVERIFY(endpoint.listen(QHostAddress::LocalHost));
+        qputenv("DINERO_RPC_URL", QString("http://127.0.0.1:%1/").arg(endpoint.serverPort()).toUtf8());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        auto* rpc = window.findChild<RpcClient*>();
+        auto* reminder = window.findChild<QFrame*>("walletRecoveryReminder");
+        auto* show = window.findChild<QPushButton*>("walletShowRecoveryWords");
+        QVERIFY(rpc && reminder && show);
+        QCOMPARE(show->text(), QString("Show my recovery words"));
+        QVERIFY2(reminder->isHidden(), "nothing is said before the node has answered");
+
+        window.currentWalletName_ = "w";
+        const QJsonObject unconfirmed{{"hd_enabled", true}, {"wallet_name", "w"}, {"mnemonic_backup_available", true},
+                                      {"backup_required", true}, {"backup_acknowledged", false}};
+        Q_EMIT rpc->rpcResult("wallet.getinfo", unconfirmed);
+        QVERIFY2(!reminder->isHidden(), "an unconfirmed wallet is reminded");
+        // A refusal while the wallet catches up says nothing about the backup: the reminder stays.
+        Q_EMIT rpc->rpcResult("wallet.getinfo", QJsonObject{{"error", "wallet balance is not current"}});
+        QVERIFY(!reminder->isHidden());
+        QJsonObject confirmed = unconfirmed;
+        confirmed["backup_required"] = false;
+        confirmed["backup_acknowledged"] = true;
+        Q_EMIT rpc->rpcResult("wallet.getinfo", confirmed);
+        QVERIFY2(reminder->isHidden(), "confirmed: the reminder goes");
+
+        // A wallet switch hides the previous warning at once. Neither a
+        // late reply from the old wallet nor a result received during the
+        // switch may attach that warning to the new selection.
+        Q_EMIT rpc->rpcResult("wallet.getinfo", unconfirmed);
+        QVERIFY(!reminder->isHidden());
+        window.walletSwitchInFlight_ = true;
+        window.pendingWalletOpenName_ = "buyer";
+        window.clearWalletScopedUiState();
+        QVERIFY(reminder->isHidden());
+        Q_EMIT rpc->rpcResult("wallet.getinfo", unconfirmed);
+        QVERIFY(reminder->isHidden());
+
+        window.checkRescanStatus();
+        QJsonObject buyer = unconfirmed;
+        buyer["wallet_name"] = "buyer";
+        Q_EMIT rpc->rpcResult("wallet.getinfo", buyer);
+        QCOMPARE(window.currentWalletName_, QString("buyer"));
+        QVERIFY(!window.walletSwitchInFlight_);
+        QVERIFY(!reminder->isHidden());
+        Q_EMIT rpc->rpcResult("wallet.getinfo", confirmed);
+        QVERIFY2(!reminder->isHidden(), "a late old-wallet reply cannot hide the new wallet's reminder");
+        buyer["backup_required"] = false;
+        buyer["backup_acknowledged"] = true;
+        Q_EMIT rpc->rpcResult("wallet.getinfo", buyer);
+        QVERIFY(reminder->isHidden());
+    }
+
+    void otherCoinsAreASectionOfTheWalletPageNotAMenuEntry() {
+#if defined(DIN_ENABLE_SWAP_UI) && DIN_ENABLE_SWAP_UI
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        QTabWidget* tabs = nullptr;
+        int wallet = -1;
+        for (auto* t : window.findChildren<QTabWidget*>())
+            for (int i = 0; i < t->count(); ++i) {
+                const QString name = t->tabToolTip(i).isEmpty() ? t->tabText(i) : t->tabToolTip(i);
+                QVERIFY2(name != "Portfolio" && t->tabText(i) != "Portfolio", "no Portfolio entry in the main menu");
+                if (name == "Wallet" || t->tabText(i) == "Wallet") { tabs = t; wallet = i; }
+            }
+        QVERIFY(tabs && wallet >= 0);
+        auto* section = tabs->widget(wallet)->findChild<QGroupBox*>("portfolioCoins");
+        QVERIFY2(section, "the Wallet page has no section for other coins");
+        QCOMPARE(section->title(), QString("Other coins in this wallet"));
+        // Exactly one such section in the whole window.
+        QCOMPARE(window.findChildren<QGroupBox*>("portfolioCoins").size(), 1);
+        // It lists the other coins, not DIN again (the page shows that balance above).
+        auto* coins = section->findChild<QTableWidget*>("coinsTable");
+        QVERIFY(coins);
+        for (int row = 0; row < coins->rowCount(); ++row) {
+            QVERIFY2(!coins->item(row, 0)->text().contains("Dinero"), "DIN is listed twice on the Wallet page");
+        }
+        QCOMPARE(coins->item(0, 0)->text(), QString("Bitcoin (BTC)"));
+        const QString snapshotDir = qEnvironmentVariable("OVERVIEW_SNAPSHOT_DIR");
+        if (!snapshotDir.isEmpty()) {
+            window.resize(1440, 1500);
+            window.show();
+            tabs->setCurrentIndex(wallet);
+            QVERIFY(QTest::qWaitForWindowExposed(&window));
+            QTest::qWait(300);
+            window.grab().save(snapshotDir + "/wallet-other-coins.png");
+        }
+#else
+        QSKIP("built without the Swap tab");
+#endif
+    }
     void miningIconIsAPickaxe() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
@@ -229,14 +556,14 @@ private Q_SLOTS:
         // Not a cross: nothing past the end of the handle.
         QVERIFY2(!ink(4, 35), "handle extends into a cross bar");
     }
-    void miningThreadsStartAtFour() {
+    void miningThreadsStartAtTwo() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
         MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
         auto* threads = window.findChild<QLineEdit*>("miningThreads");
         QVERIFY(threads);
-        QCOMPARE(threads->text(), QString("4"));
+        QCOMPARE(threads->text(), QString("2"));
     }
     void recentAlertsStayCompactUntilThereAreAlerts() {
         QTemporaryDir dir;
@@ -258,7 +585,10 @@ private Q_SLOTS:
         QVERIFY(!alerts->isHidden());
         QVERIFY2(alerts->height() >= 3 * alerts->fontMetrics().lineSpacing(),
                  qPrintable(QString("alerts list %1 px for 3 lines").arg(alerts->height())));
-        QVERIFY2(box->height() <= 220, qPrintable(QString("alerts box grew to %1 px").arg(box->height())));
+        // Showing the editor schedules a layout pass. Windows may report the
+        // old expanded geometry once before the compact fixed height settles.
+        QTRY_VERIFY2_WITH_TIMEOUT(box->height() <= 220,
+                                  qPrintable(QString("alerts box grew to %1 px").arg(box->height())), 2000);
     }
     void networkInfoReadsAsAList() {
         QTemporaryDir dir;
@@ -268,7 +598,7 @@ private Q_SLOTS:
         auto* rpc = window.findChild<RpcClient*>();
         QVERIFY(rpc);
         QGroupBox* info = nullptr;
-        for (auto* g : window.findChildren<QGroupBox*>()) if (g->title() == "Network Info") info = g;
+        for (auto* g : window.findChildren<QGroupBox*>()) if (g->title().compare("Network Info", Qt::CaseInsensitive) == 0) info = g;
         QVERIFY(info);
         Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{{"blocks", 121208}, {"headers", 121208}, {"chain", "main"}});
         Q_EMIT rpc->rpcResult("economics.getinfo", QJsonObject{{"current_halving_epoch", 0}, {"halving_interval", 1314000},
@@ -279,10 +609,68 @@ private Q_SLOTS:
         QVERIFY2(rows.contains("Height"), "Height row");
         QCOMPARE(rows["Height"]->valueText(), QString("121,208"));
         QVERIFY2(rows.contains("Next halving"), "Next halving row");
-        QCOMPARE(rows["Next halving"]->valueText(), QString("block 1,314,001 · ~4.5 years"));
+        QCOMPARE(rows["Next halving"]->valueText(), QString("Block 1,314,001 · ~4.5 Years"));
         // The Mempool card already shows mempool size; no duplicate row here.
         for (auto* r : info->findChildren<InfoRow*>())
             QVERIFY2(r->nameText() != "Mempool" || r->isHidden(), "duplicate Mempool row is visible");
+    }
+    void errorBarClearsWhenTheFailedCallSucceeds() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        auto* bar = window.findChild<QLabel*>("walletGlobalError");
+        QVERIFY(bar);
+        window.onRpcError("wallet.listunspent", -32603, "node busy");
+        QVERIFY(!bar->isHidden());
+        QVERIFY(bar->text().contains("wallet.listunspent"));
+        // An unrelated success leaves it; the same call succeeding clears it.
+        window.onRpcResult("getblockcount", QJsonValue(5));
+        QVERIFY(!bar->isHidden());
+        window.onRpcResult("wallet.listunspent", QJsonArray{});
+        QVERIFY2(bar->isHidden(), "resolved error stayed on screen");
+        QVERIFY(bar->text().isEmpty());
+    }
+    void utxoTabDistinguishesCatchUpFromImmatureRewards() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        auto* table = window.findChild<QTableWidget*>("tblUTXOs");
+        QVERIFY(table);
+        QTabWidget* tabs = nullptr;
+        for (auto* candidate : window.findChildren<QTabWidget*>()) {
+            for (int index = 0; index < candidate->count(); ++index) {
+                if (candidate->tabText(index) == "UTXOs") {
+                    tabs = candidate;
+                    candidate->setCurrentIndex(index);
+                    break;
+                }
+            }
+        }
+        QVERIFY(tabs);
+        window.onRpcError("wallet.listunspent", -32603,
+                          "Legacy transparent wallet is catching up to the selected chain");
+        QVERIFY(table->item(0, 0));
+        QVERIFY(table->item(0, 0)->text().contains("catching up"));
+        window.onRpcResult("wallet.listunspent", QJsonArray{});
+        QVERIFY(table->item(0, 0));
+        QVERIFY(table->item(0, 0)->text().contains("100 confirmations"));
+    }
+    void backgroundPollErrorsStayOutOfTheErrorBar() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        auto* bar = window.findChild<QLabel*>("walletGlobalError");
+        QVERIFY(bar);
+        for (const char* method : {"orchardtab|accounts|6465|3", "wallet.getshieldedaddress",
+                                   "wallet.listshielded", "wallet.shieldedbalance",
+                                   "orchard.getactivationstatus"}) {
+            window.onRpcError(method, -32603, "Legacy transparent wallet is catching up to the selected chain");
+            QVERIFY2(bar->isHidden() || !bar->text().contains(method),
+                     qPrintable(QString("%1 reached the global error bar").arg(method)));
+        }
     }
     void mempoolColumnsAreNotCramped() {
         QTemporaryDir dir;
@@ -300,6 +688,38 @@ private Q_SLOTS:
                      qPrintable(QString("%1 column is %2 px").arg(table->horizontalHeaderItem(c)->text())
                                     .arg(table->columnWidth(c))));
         QVERIFY(table->columnWidth(0) > table->columnWidth(1));
+    }
+    void mainNavigationRowIsCentered() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QTcpServer endpoint;
+        QVERIFY(endpoint.listen(QHostAddress::LocalHost));
+        qputenv("DINERO_RPC_URL", QString("http://127.0.0.1:%1/").arg(endpoint.serverPort()).toUtf8());
+        QCoreApplication::setOrganizationName("DineroOverviewColumnsTest");
+        QCoreApplication::setApplicationName("IsolatedOverviewNavigation");
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        QSettings().setValue("updates/check_enabled", false);
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        if (auto* rpc = window.findChild<RpcClient*>()) {
+            rpc->setDatadir(dir.path());
+            rpc->setEndpoint(QUrl(QString("http://127.0.0.1:%1/").arg(endpoint.serverPort())));
+        }
+        auto* tabs = window.findChild<QTabWidget*>("mainNavigationTabs");
+        QVERIFY(tabs);
+        window.resize(1920, 1000);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QCoreApplication::processEvents();
+
+        QTabBar* bar = tabs->tabBar();
+        const int leftSpace = bar->x();
+        const int rightSpace = tabs->width() - (bar->x() + bar->width());
+        QVERIFY2(leftSpace + rightSpace >= 80,
+                 qPrintable(QString("main tabs have no spare width: %1 px").arg(tabs->width())));
+        QVERIFY2(qAbs(leftSpace - rightSpace) <= 6,
+                 qPrintable(QString("main navigation is off-center: left %1 px, right %2 px")
+                                .arg(leftSpace).arg(rightSpace)));
     }
     void windowShrinksPastTheTabNames() {
         QTemporaryDir dir;
@@ -350,9 +770,13 @@ private Q_SLOTS:
             // macOS sizes tabs without the stylesheet padding, leaving no slack; a label
             // that is allowed to elide then shows as "Colle…". Labels must never be cut.
             QCOMPARE(bar->elideMode(), Qt::ElideNone);
-            for (int i = 0; i < t->count(); ++i)
+            for (int i = 0; i < t->count(); ++i) {
+                // A deliberately hidden sub-tab (the retired shielded pool for a
+                // wallet without old notes) has no width to check.
+                if (!t->isTabVisible(i)) continue;
                 QVERIFY2(bar->tabRect(i).width() >= bar->fontMetrics().horizontalAdvance(t->tabText(i)),
                          qPrintable(QString("sub-tab '%1' narrower than its name").arg(t->tabText(i))));
+            }
         }
     }
     void tabNamesFitAtCommonWidths() {
@@ -483,5 +907,17 @@ private Q_SLOTS:
         QVERIFY(explorer->isVisible());
     }
 };
-QTEST_MAIN(OverviewColumnsTest)
+int main(int argc, char** argv) {
+    // Keep every Overview test out of the user's real daemon discovery,
+    // cookie and settings paths, even when run on a workstation with a node.
+    QTemporaryDir home;
+    if (!home.isValid()) return 1;
+    qputenv("HOME", home.path().toUtf8());
+    qputenv("USERPROFILE", home.path().toUtf8());
+    qputenv("APPDATA", home.path().toUtf8());
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QApplication app(argc, argv);
+    OverviewColumnsTest test;
+    return QTest::qExec(&test, argc, argv);
+}
 #include "test_overview_columns.moc"

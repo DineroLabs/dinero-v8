@@ -34,12 +34,7 @@ permissions:
 jobs:
   linux-full-build-ctest:
     name: Linux x86_64 — full build + ctest
-    # Pinned to Ubuntu 24.04 (GCC 13): on ubuntu-latest (26.04, GCC 15) test
-    # executables can fail to link because dinero_wallet uses ChainDB/UTXOIndex/
-    # BlockStorage/open_sqlite and dinero::Mempool without declaring them, and
-    # which tests pull wallet_manager.cpp.o depends on archive-member order.
-    # Unpin once the wallet/node separation removes those dependencies.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     # The broad suite and serial daemon lanes can exceed two hours together
     # (run 35474007537 reached the final durability lane with no test failures).
     # Keep individual CTest deadlines unchanged and allow the complete gate,
@@ -66,7 +61,10 @@ jobs:
             perl \
             libcurl4-openssl-dev \
             libudev-dev \
-            libusb-1.0-0-dev
+            libusb-1.0-0-dev \
+            qt6-base-dev
+          # qt6-base-dev: QtCore/QtNetwork for the Orchard error envelope test
+          # (the desktop's RPC reply parser against the node's HTTP dispatcher).
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@1.75.0
@@ -110,6 +108,7 @@ jobs:
             -DENABLE_GRPC=OFF \
             -DBUILD_NODECORE=ON \
             -DDINERO_NODECORE_MAINTENANCE_QUALIFICATION=ON \
+            -DDINERO_TEST_ORCHARD_ERROR_ENVELOPE=ON \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
@@ -126,6 +125,28 @@ jobs:
         # Collect all independent link failures; Ninja still exits nonzero on failure.
         run: cmake --build build-tests -j -- -k 0
 
+      - name: Orchard error envelope reaches the desktop parser
+        # The node's HTTP dispatcher forwards only listed Orchard error fields
+        # to the desktop; the desktop acts on them (a fee refusal carries the
+        # fee it needs). Every case must run exactly once and pass.
+        run: |
+          set -euo pipefail
+          mkdir -p build-tests/Testing
+          ctest --test-dir build-tests -R '^RpcOrchardErrorEnvelope$' --verbose --no-tests=error \
+            --output-log build-tests/Testing/orchard-error-envelope.log
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          log = Path('build-tests/Testing/orchard-error-envelope.log').read_text()
+          for case in ['TypedFailureCrossesDispatcherAndQtParserForAliases',
+                       'ActualBindingRefusalRetainsMachineCodeWithoutWalletAccess',
+                       'MalformedDetailsNeverInventProofProgress',
+                       'FeeBelowMinimumCarriesRequiredFeeAndSize',
+                       'WalletCreationRefusalKeepsOnlyTypedRetryState',
+                       'ExistingStructuredErrorsAndNullSuccessRemainCompatible']:
+              assert log.count('[       OK ] RpcOrchardErrorEnvelope.' + case + ' (') == 1, case
+          assert '[  PASSED  ] 6 tests.' in log
+          PYCODE
+
       - name: Verify default-backend replay and origin refusal
         run: |
           set -euo pipefail
@@ -133,11 +154,14 @@ jobs:
           ctest --test-dir build-tests -R '^AssumeUtxoReplay$' --verbose --no-tests=error \
             | tee build-tests/Testing/orchard-backend-off-replay.log
           python3 - <<'PYCODE'
+          import re
           from pathlib import Path
           log = Path('build-tests/Testing/orchard-backend-off-replay.log').read_text()
           assert log.count('[ RUN      ] RuntimeOriginProjection.UnavailableWithoutBackend') == 1
           assert log.count('[       OK ] RuntimeOriginProjection.UnavailableWithoutBackend') == 1
-          assert '100% tests passed, 0 tests failed out of 1' in log
+          # CMake < 4 prints "100% tests passed, 0 tests failed out of 1";
+          # CMake >= 4 drops the ", 0 tests failed" clause.
+          assert re.search(r'100% tests passed(, 0 tests failed)? out of 1\b', log)
           PYCODE
 
       # CI integrity gate: every test registered with CTest in THIS build
@@ -189,7 +213,7 @@ jobs:
         run: |
           failed=0
           mkdir -p build-tests/Testing/nodecore-runtime
-          for t in NodeCoreBackendOffActivationRefusal NodeCoreRuntimeLifecycle NodeCoreSnapshotConsumers NodeCoreMaintenanceGate NodeCoreMaintenanceOwnership NodeCoreJournalFaults NodeCoreSdkPendingReopen NodeCoreDatadirLock NodeCoreReopenFences NodeCoreReopenRpcPause CoreOrderlyReopen CorePendingReopen CorePreparedReadmission; do
+          for t in NodeCoreBackendOffActivationRefusal NodeCoreRuntimeLifecycle LegacyRelayWalletReadiness NodeCoreSnapshotConsumers NodeCoreMaintenanceGate NodeCoreMaintenanceOwnership NodeCoreJournalFaults NodeCoreSdkPendingReopen NodeCoreDatadirLock NodeCoreReopenFences NodeCoreReopenRpcPause CoreOrderlyReopen CorePendingReopen CorePreparedReadmission; do
             ctest --test-dir build-tests --no-tests=error --output-on-failure \
               --output-log "build-tests/Testing/nodecore-runtime/${t}.ctest.log" \
               -R "^${t}$" || failed=1
@@ -232,6 +256,30 @@ jobs:
             .github/workflows/tests.yml \
             .github/workflows/core-heavy.yml \
             --baseline scripts/ci/unexecuted_tests_baseline.txt
+
+      # The CLI timeout test uses a real local HTTP socket and has the
+      # integration label, so the broad sweep excludes it.
+      - name: Run CLI RPC timeout regression
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          ctest --test-dir build-tests --output-on-failure --no-tests=error \
+            -R '^CliRpcTimeout$'
+
+      # These tests carry the integration label and are excluded from the
+      # broad ctest sweep. Run each by exact name in this backend-off build;
+      # the separate Orchard workflow uses a different configuration and
+      # cannot qualify these registrations. Keep daemon-spawning tests serial.
+      # PrunedFailedChildReconsider needs the real Orchard backend and runs
+      # in orchard-backend.yml instead.
+      - name: Run CSN sidecar and body replacement regressions
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          failed=0
+          for t in CsnMarkerlessSidecarRestart CsnMarkerlessSidecarSameProcess CsnMiningRpcHarness CsnWitnessBodyReplacement FullWitnessBodyReplacement; do
+            echo "=== $t ==="
+            ctest --test-dir build-tests --output-on-failure --no-tests=error -j1 -R "^${t}$" || failed=1
+          done
+          exit "$failed"
 
       # This storage test is registered even with the optional Orchard backend
       # disabled. Its integration-staging label excludes it from the broad
@@ -382,6 +430,8 @@ jobs:
       # AssumeUtxoPrebaseMempoolResolution turned the whole lane into a no-op,
       # and the only surface signal was a red X naming an unrelated test.
       # Coverage must not depend on every other test passing first.
+      # SnapshotPendingWalletGuard also starts isolated nodes, so run it here
+      # rather than losing its integration-labelled coverage in the broad sweep.
       - name: Run serial e2e tests (daemon-spawning)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
@@ -407,7 +457,7 @@ jobs:
           set +e
           failed=""
           ran=0
-          for t in CompactDefaultActivation PowEnforcedRegtest CheckpointForkAcceptance BlockAcceptorFeeLifecycle CsnCpfpDisconnect CsnReplayMetadataRecovery CsnReplayMetadataLocalUndo SixtySecondActivation SixtySecondShieldedLifecycle DaemonServiceRelease RPCListenerStartup VaultExplicitStartup OrchardCapabilityAdvertisement CsnManualInvalidation CsnStoredProofRetry ColdStartConsensus MiningPolicyE2E CovenantWalletMultinodeLifecycle ContextualLocksLifecycle ParallelBlockDownloadTargeted CrossSeedRestartReorgParity CrossSeedTeardownLifecycle UtreexoLiveReorgStateRestoration SnapshotFormatPolicyRuntime SnapshotBindingMutations SnapshotNullifierRestart CSNSnapshotProofRestart CSNSnapshotHistory StateCommitmentMining CsnEpochResetCrashAtomicity ShieldedNullifierCrashBoundary ShieldedPromotionBoundary ShieldedOutgoingRecoveryLifecycle ShieldedAuthRelayLifecycle UtreexoBatchProofCanonicalCoins PrivateCovenantLifecycle ReconsiderRestartBoundary InvalidityRestartSticky CSNShieldedReorgInvertibility AssumeUtxoCorruptCheckpointRecovery ConsensusIntrospectionRpc ConnectTipRestartEquivalence RecoveryMarkerRestartEquivalence ShieldedRootMultinodeDeepReorg DeferredBaseChildForgedRoot MinorityTipHeaderRelay GetChainTipsValidFork; do
+          for t in CompactDefaultActivation PowEnforcedRegtest CheckpointForkAcceptance BlockAcceptorFeeLifecycle CsnCpfpDisconnect CsnReplayMetadataRecovery CsnReplayMetadataLocalUndo SixtySecondActivation SixtySecondShieldedLifecycle DaemonServiceRelease RPCListenerStartup VaultExplicitStartup OrchardCapabilityAdvertisement CsnManualInvalidation CsnStoredProofRetry ColdStartConsensus MiningPolicyE2E CovenantWalletMultinodeLifecycle ContextualLocksLifecycle ParallelBlockDownloadTargeted CrossSeedRestartReorgParity CrossSeedTeardownLifecycle UtreexoLiveReorgStateRestoration SnapshotFormatPolicyRuntime SnapshotBindingMutations SnapshotNullifierRestart SnapshotPendingWalletGuard StatefulSnapshotRestart CSNSnapshotProofRestart CSNSnapshotHistory StateCommitmentMining CsnEpochResetCrashAtomicity ShieldedNullifierCrashBoundary ShieldedPromotionBoundary ShieldedOutgoingRecoveryLifecycle ShieldedAuthRelayLifecycle UtreexoBatchProofCanonicalCoins PrivateCovenantLifecycle ReconsiderRestartBoundary InvalidityRestartSticky CSNShieldedReorgInvertibility AssumeUtxoCorruptCheckpointRecovery ConsensusIntrospectionRpc ConnectTipRestartEquivalence RecoveryMarkerRestartEquivalence ShieldedRootMultinodeDeepReorg DeferredBaseChildForgedRoot MinorityTipHeaderRelay GetChainTipsValidFork WalletReorgDelivery WalletReorgPendingRestart WalletIndexV3StartupRefusal WalletIndexV3Status; do
             echo "=== $t ==="
             ctest --test-dir build-tests \
               --output-on-failure \
@@ -612,6 +662,15 @@ jobs:
             --no-tests=error \
             -j1 \
             -R '^AssumeUtxoLateWalletImport$'
+
+          # --reindex is a daemon-spawning maintenance regression. Its
+          # integration label excludes it from the broad ctest invocation.
+          echo "=== ReindexSingleInvocation ==="
+          ctest --test-dir build-tests \
+            --output-on-failure \
+            --no-tests=error \
+            -j1 \
+            -R '^ReindexSingleInvocation$'
 
       # Daemon logs are printed by the harnesses on failure, so
       # --output-on-failure above captures them. Keep the ctest logs as an
@@ -875,12 +934,7 @@ jobs:
   # ───────────────────────────────────────────────────────────────────────
   linux-quic-full-build-ctest:
     name: Linux x86_64 — QUIC-enabled build + p2p/quic ctest
-    # Pinned to Ubuntu 24.04 (GCC 13): on ubuntu-latest (26.04, GCC 15) test
-    # executables can fail to link because dinero_wallet uses ChainDB/UTXOIndex/
-    # BlockStorage/open_sqlite and dinero::Mempool without declaring them, and
-    # which tests pull wallet_manager.cpp.o depends on archive-member order.
-    # Unpin once the wallet/node separation removes those dependencies.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 120
 
     steps:
@@ -905,6 +959,37 @@ jobs:
             libudev-dev \
             libusb-1.0-0-dev \
             iproute2 iptables curl jq tcpdump
+
+      - name: Prove reconnect fence preserves established TCP teardown
+        run: |
+          sudo unshare --net python3 -B scripts/ci/test_relay_reconnect_filter.py \
+            --harness tests/integration/test_relay_nat_netns.sh
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          source = Path('tests/integration/test_relay_nat_netns.sh').read_text()
+          fixed = '-p tcp --syn --dport "${RELAY_P2P}" -j REJECT ||'
+          if source.count(fixed) != 2:
+              raise SystemExit('actual insert/delete reconnect rules differ')
+          old = Path(os.environ['RUNNER_TEMP']) / 'relay-reconnect-old-rule.sh'
+          old.write_text(source.replace(fixed, fixed.replace(' --syn', '')))
+          PY
+          # The parent shell intentionally owns this CI diagnostic log.
+          # shellcheck disable=SC2024
+          if sudo unshare --net python3 -B scripts/ci/test_relay_reconnect_filter.py \
+            --harness "$RUNNER_TEMP/relay-reconnect-old-rule.sh" \
+            > "$RUNNER_TEMP/relay-reconnect-old-rule.log" 2>&1; then
+            echo '::error::old reconnect rule unexpectedly allowed established teardown'
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          log = (Path(os.environ['RUNNER_TEMP']) / 'relay-reconnect-old-rule.log').read_text()
+          if 'reconnect hold blocks established TCP teardown' not in log:
+              raise SystemExit('old rule failed for an unrelated reason: ' + log)
+          print('PASS negative control: old rule blocks established teardown')
+          PY
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -1022,6 +1107,7 @@ jobs:
       - name: Qualify real relay and hole-punch network paths
         timeout-minutes: 60
         run: |
+          python3 -B scripts/ci/test_collect_relay_netns_evidence.py
           sudo bash scripts/ci/run_relay_reachability_netns.sh \
             "$PWD/build-tests-quic/dinerod" "$PWD/build-tests-quic/relay-netns-evidence"
 
@@ -1040,6 +1126,14 @@ jobs:
             ctest --test-dir build-quic-tsan --output-on-failure --no-tests=error \
             -R '^(QuicSession|QuicSessionStress)$'
 
+      - name: Collect readable relay evidence without exposing node datadirs
+        if: always()
+        run: |
+          sudo python3 -B scripts/ci/collect_relay_netns_evidence.py \
+            "$PWD/build-tests-quic/relay-netns-evidence" \
+            "$PWD/build-tests-quic/relay-upload-evidence" \
+            --uid "$(id -u)" --gid "$(id -g)"
+
       - name: Preserve QUIC test and sanitizer logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -1048,8 +1142,6 @@ jobs:
           path: |
             build-tests-quic/Testing/Temporary/
             build-tests-quic/direct-quic-sync.log
-            build-tests-quic/relay-netns-evidence/**/*.log
-            build-tests-quic/relay-netns-evidence/summary.txt
-            build-tests-quic/relay-netns-evidence/source-sha.txt
+            build-tests-quic/relay-upload-evidence/
             build-tests-quic/dinerod
             build-quic-tsan/Testing/Temporary/

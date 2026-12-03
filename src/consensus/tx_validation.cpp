@@ -1,5 +1,5 @@
 #include "consensus/tx_validation.h"
-#include "consensus/coins_db.h"
+#include "consensus/chain_state_view.h"
 #include "consensus/covenant_activation.h"
 #include "consensus/covenants.h"
 #include "consensus/script_interpreter.h"
@@ -71,7 +71,7 @@ TxValidationResult validateOutputs(const Transaction& tx, AmountUna& total_out) 
 
 TxValidationResult validateInputs(
     const Transaction& tx,
-    CoinsViewCache& view,
+    const ChainStateView& view,
     const TxValidationContext& ctx,
     AmountUna& total_in
 ) {
@@ -148,6 +148,11 @@ TxValidationResult validateInputs(
             all_input_commitments.push_back(utxo.commitment);
         }
 
+        if (ctx.params == nullptr) {
+            // sep3 stage D: fail closed, like a missing MTP lookup — script
+            // activation rules need the caller's chain parameters.
+            return TxValidationResult::SCRIPT_VERIFY_FAILED;
+        }
         const PrecomputedTransactionData
             covenant_precomputed(tx, input_utxos);
         for (size_t i = 0; i < tx.vin.size(); ++i) {
@@ -165,6 +170,7 @@ TxValidationResult validateInputs(
                 all_input_confidential_flags,
                 all_input_commitments,
                 ctx.block_height,
+                *ctx.params,
                 &covenant_precomputed
             );
 
@@ -186,7 +192,7 @@ constexpr uint32_t SEQUENCE_LOCKTIME_GRANULARITY  = 512;         // Time units i
 
 bool checkSequenceLocks(
     const Transaction& tx,
-    CoinsViewCache& view,
+    const ChainStateView& view,
     const TxValidationContext& ctx
 ) {
     // Phase 23.3: BIP 68 relative locktime validation
@@ -279,6 +285,7 @@ bool verifyScript(
     const std::vector<uint8_t>& all_input_confidential_flags,
     const std::vector<std::vector<uint8_t>>& all_input_commitments,
     uint32_t block_height,
+    const ChainParams& params,
     const PrecomputedTransactionData* covenant_precomputed
 ) {
     // ========================================================================
@@ -296,7 +303,7 @@ bool verifyScript(
     Script pubkey_script(scriptPubKey);
 
     const uint32_t flags = CovenantActivationParams::StandardFlags(
-        block_height, dinero::Params());
+        block_height, params);
 
     // Route Taproot through the verifier that authenticates the control block
     // and output-key tweak. The generic legacy interpreter's historical v1
@@ -318,7 +325,7 @@ bool verifyScript(
         }
         if (effective_items != 1 &&
             !CovenantActivationParams::IsScriptPathActive(
-                block_height, dinero::Params())) {
+                block_height, params)) {
             return false;
         }
 
@@ -448,7 +455,7 @@ TxValidationOutput validateCoinbase(
 
 TxValidationOutput validateTransaction(
     const Transaction& tx,
-    CoinsViewCache& view,
+    const ChainStateView& view,
     const TxValidationContext& ctx,
     bool is_coinbase
 ) {

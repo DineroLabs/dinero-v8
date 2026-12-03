@@ -27,6 +27,8 @@ struct PortMappingConfig {
     // forever in ReadNatPmpResponse or re-entering NAT-PMP after a stalled
     // UPnP attempt.
     std::function<bool()> should_abort{};
+    // NAT-PMP gateway, IPv4 in network byte order; 0 uses the default gateway.
+    uint32_t natpmp_gateway{0};
 
     bool enabled() const {
         return mode != PortMappingMode::Disabled && internal_port != 0 && external_port != 0;
@@ -83,6 +85,9 @@ private:
     uint16_t internal_port_{0};
     uint16_t external_port_{0};
     std::string protocol_;
+    std::string upnp_control_url_;
+    std::string upnp_service_type_;
+    uint32_t natpmp_gateway_{0};
 };
 
 }  // namespace dinero::network

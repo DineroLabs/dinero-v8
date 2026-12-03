@@ -39,8 +39,17 @@ public:
   [[nodiscard]] static OrchardAccountState
   Begin(orchard::SigningDomain, const orchard::FullViewingKeyBytes &,
         uint32_t activation, const uint256 &parent);
+  // Only for a newly generated wallet with an authenticated selected-source
+  // checkpoint. Never substitute this for restoring an existing seed.
+  [[nodiscard]] static OrchardAccountState
+  BeginFreshAtCheckpoint(orchard::SigningDomain,
+      const orchard::FullViewingKeyBytes &,uint32_t activation,
+      const storage::OrchardStoredState &checkpoint);
   [[nodiscard]] std::pair<OrchardAccountState, orchard::WalletReceiver>
       IssueReceiver(orchard::WalletScope) const;
+  // The first receiver was issued when the account was created. Reconstruct
+  // it from authenticated account state without issuing another address.
+  [[nodiscard]] std::optional<orchard::WalletReceiver> FirstIssuedExternalReceiver() const;
   [[nodiscard]] OrchardAccountState
   Advance(const consensus::OrchardBlockContext &, const OrchardBlockCandidate &,
           const consensus::PreparedOrchardState &,
@@ -56,6 +65,8 @@ public:
   SetReady(const orchard::Hash &,
            const consensus::VerifiedOrchardAuthorizations &) const;
   [[nodiscard]] OrchardAccountState CancelReserved(const orchard::Hash &) const;
+  // A signed spend the chain has not observed. See the queue's method.
+  [[nodiscard]] OrchardAccountState CancelUnsentSpend(const orchard::Hash &) const;
   const OrchardWalletScanState &Scan() const noexcept;
   const OrchardOperationQueue &Operations() const noexcept;
   // Derived selected-chain observations, not permission to delete signed

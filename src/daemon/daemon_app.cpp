@@ -1,3 +1,4 @@
+#include "daemon/prebase_marker_refusal.h"
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
 #include "daemon/orchard_reindex.h"
 #include "daemon/orchard_snapshot_store.h"
@@ -78,6 +79,7 @@
 #include "consensus/chainstate_guard.h"  // Phase 6B: Thread-safe UTXO access
 #include "consensus/reindexer.h"  // Blockchain reindex functionality
 #include "wallet/utxo_index.h"    // For clearing stale reorg_in_progress marker after reindex
+#include "wallet/wallet_index_v3_schema.h"
 #include "consensus/parallel_block_validator.h"  // Phase 6B: Parallel validation
 #include "consensus/validation_queue.h"  // Phase 6B: ValidationQueue wiring
 #include "consensus/cpu_budget_monitor.h"  // Phase E.2.d / E.3.1: CPU budget monitoring
@@ -149,6 +151,68 @@ namespace dinero {
 // ============================================================================
 
 namespace {
+
+std::filesystem::path ReindexPromotionJournalPath(const std::filesystem::path& data_dir_path);
+
+void RequireUnlinkedWalletV3StartupPath(const std::filesystem::path& path,
+                                        bool directory, bool optional = false) {
+    std::error_code error;
+    const auto status = std::filesystem::symlink_status(path, error);
+    if (optional && (error == std::errc::no_such_file_or_directory ||
+                     (!error && status.type() == std::filesystem::file_type::not_found)))
+        return;
+    if (error || std::filesystem::is_symlink(status) ||
+        (directory ? !std::filesystem::is_directory(status) :
+                     !std::filesystem::is_regular_file(status)))
+        throw std::runtime_error("Wallet index v3 startup refuses missing or linked path: " + path.string());
+    if (!directory) {
+        const auto links = std::filesystem::hard_link_count(path, error);
+        if (error || links != 1)
+            throw std::runtime_error("Wallet index v3 startup refuses hardlinked file: " + path.string());
+    }
+}
+
+// The datadir lock pins the root, not its descendants. Check the actual v3
+// paths and chain source before ordinary startup opens either database for
+// writes. This mirrors the offline v2-to-v3 upgrade's source preflight, but
+// never upgrades or repairs a source during normal startup.
+void RequireFullArchiveWalletV3StartupSource(const std::filesystem::path& datadir,
+                                             const std::filesystem::path& chain_path,
+                                             const std::filesystem::path& index_path) {
+    const auto blockchain = chain_path.parent_path();
+    RequireUnlinkedWalletV3StartupPath(blockchain, true);
+    RequireUnlinkedWalletV3StartupPath(chain_path, true);
+    RequireUnlinkedWalletV3StartupPath(index_path, false);
+    for (const auto* suffix : {"-wal", "-shm", "-journal"}) {
+        auto sidecar = index_path;
+        sidecar += suffix;
+        RequireUnlinkedWalletV3StartupPath(sidecar, false, true);
+    }
+    if (!storage::OrchardHandoffControlsAbsent(blockchain))
+        throw std::runtime_error("Wallet index v3 startup refuses an activation handoff");
+    if (std::filesystem::exists(ReindexPromotionJournalPath(datadir)))
+        throw std::runtime_error("Wallet index v3 startup refuses interrupted reindex promotion");
+
+    ChainDB source;
+    const auto opened = source.initReadOnlyForWalletIndexMaintenance(chain_path);
+    if (opened != Status::Ok)
+        throw std::runtime_error(std::string("Wallet index v3 startup requires existing full ChainDB: ") +
+                                 StatusToString(opened));
+    const auto genesis = source.getBlockHashByHeight(0);
+    if (!genesis.ok() || genesis.value() != uint256::FromHexUnsafe(Params().genesis_hash))
+        throw std::runtime_error("Wallet index v3 startup chain genesis does not match selected network");
+    storage::RequireFullOrchardStorage(source);
+    if (storage::ReadOrchardSnapshotBase(source))
+        throw std::runtime_error("Wallet index v3 startup refuses a snapshot source");
+    if (const auto refusal = PreBaseMarkerRefusal(source.getPreBaseCoinSetBase(), "startup"))
+        throw std::runtime_error(*refusal);
+    const auto prune_height = source.getPruneHeight();
+    if (!prune_height.ok() || prune_height.value() != 0)
+        throw std::runtime_error("Wallet index v3 startup requires unpruned block storage");
+    if (WalletIndexHasImportedSnapshotMarkerReadOnly(index_path))
+        throw std::runtime_error("Wallet index v3 startup refuses imported wallet snapshot state");
+    (void)RequireFullArchiveWalletIndexV3(index_path);
+}
 
 // Helper: Convert bytes to hex string
 std::string BytesToHex(const std::vector<uint8_t>& bytes) {
@@ -1014,12 +1078,6 @@ bool DaemonApp::Init(int argc, char** argv) {
         }
     };
 
-    ConfigurePoolAccountingRuntime();
-
-    if (pool_manager_runtime_) {
-        pool_manager_runtime_->setPaymentBackend(pool::MakeWalletPoolPaymentBackend(ctx_));
-    }
-
     // Phase 2: Data layer (depends on logger + config)
     auto chainstate = std::make_shared<ChainstateService>();
     std::cout << "[DaemonApp] Phase 2: Data layer" << std::endl;
@@ -1033,6 +1091,7 @@ bool DaemonApp::Init(int argc, char** argv) {
     // the retained snapshot proof, selected ancestry and current catalog.
     bool compact_snapshot_reopen = false;
     bool compact_activation_reopen = false;
+    bool full_archive_v3_preflight = false;
     std::unique_ptr<BlockStorage> startup_block_storage;
 
     try {
@@ -1056,6 +1115,48 @@ bool DaemonApp::Init(int argc, char** argv) {
 
         data_dir_path = datadir_str;
         chain_db_path = data_dir_path / "blockchain" / "chaindb";
+
+        // Detect v3 before handoff/reindex recovery, storage upgrade, or a
+        // read-write ChainDB open. A v3 index is metadata-only and must never
+        // enter a legacy repair or compact startup route. The explicit offline
+        // upgrade remains the only way to convert an ordinary v2 installation.
+        const auto startup_index_path = chain_db_path.parent_path() / "utxo";
+        const auto startup_index_version = ReadWalletIndexSchemaVersionReadOnly(startup_index_path);
+        if ((!startup_index_version || *startup_index_version != 3) &&
+            WalletIndexHasFullArchiveV3FootprintReadOnly(startup_index_path))
+            throw std::runtime_error("Wallet index v3 footprint remains; refusing legacy startup");
+        if (fresh_store_bootstrap_only_ && startup_index_version && *startup_index_version == 3) {
+            // The preliminary pass only creates a genuinely new store. An
+            // existing v3 source belongs to the real locked pass below;
+            // return before this pass can run handoff or reindex recovery.
+            fresh_store_created_ = false;
+            return true;
+        }
+        if (startup_index_version && *startup_index_version == 3) {
+            if (!locked_datadir_guard_ || !locked_datadir_guard_->IsHeld())
+                throw std::runtime_error("Wallet index v3 startup requires a locked datadir");
+            if (GetConfig().sync_profile != "mac_fullblock" ||
+                GetConfig().utreexo_stateless ||
+                ctx_.config->GetBool("utreexo-stateless", false) ||
+                !ctx_.config->GetBool("storage.archival", true) ||
+                !ctx_.config->GetString("storage.prune_target", "").empty())
+                throw std::runtime_error("Wallet index v3 startup requires full archival profile without pruning");
+            if (!ctx_.config->GetString("assumeutxo_snapshot", "").empty() ||
+                !ctx_.config->GetString("assumeutxo-snapshot", "").empty() ||
+                !ctx_.config->GetString("assumeutxo_snapshot_fallbacks", "").empty() ||
+                !ctx_.config->GetString("assumeutxo-snapshot-fallbacks", "").empty() ||
+                GetConfig().assumeutxo_forward_connect)
+                throw std::runtime_error("Wallet index v3 startup refuses configured snapshot bootstrap");
+            for (int i = 1; argv && i < argc; ++i) {
+                const std::string arg = argv[i];
+                if (arg.starts_with("--reindex") || arg.starts_with("--repair-") ||
+                    arg.starts_with("--recover-") || arg.starts_with("--rebuild-"))
+                    throw std::runtime_error("Wallet index v3 startup refuses legacy maintenance options");
+            }
+            RequireFullArchiveWalletV3StartupSource(data_dir_path, chain_db_path,
+                                                   startup_index_path);
+            full_archive_v3_preflight = true;
+        }
 
         // Never create/repair/open over a selected or interrupted activation
         // swap. This is routing refusal, not an owner factory. The dedicated
@@ -1177,6 +1278,7 @@ bool DaemonApp::Init(int argc, char** argv) {
             }
         }
         if (automatic_storage_upgrade_ && !fresh_store_bootstrap_only_ && !compact_activation_reopen &&
+            !full_archive_v3_preflight &&
             Params().orchard_activation_height != UINT32_MAX) {
             // A refusal keeps the legacy store: the node runs until Orchard
             // activation and retries on every start (see the header).
@@ -1248,11 +1350,35 @@ bool DaemonApp::Init(int argc, char** argv) {
             // misconfigured, unknown or malformed compact store.
             storage::RequireFullOrchardStorage(*chain_db_);
         }
+        // The full-archive v3 index is a separately authenticated wallet
+        // source. Until the service graph routes its per-wallet receipts and
+        // observations, never let either normal or v6-full startup pass it to
+        // UTXOIndex::Initialize(), which is the legacy read-write initializer.
+        // This probe runs under the main executable's DatadirGuard and makes
+        // no index/schema changes. Compact v2 still takes its existing path.
+        const auto wallet_index_path=chain_db_path.parent_path()/"utxo";
+        const auto wallet_index_version=ReadWalletIndexSchemaVersionReadOnly(wallet_index_path);
+        if(wallet_index_version && (*wallet_index_version<0 || *wallet_index_version>3))
+            throw std::runtime_error("Wallet index schema version unsupported at startup");
+        if(wallet_index_version && *wallet_index_version==3) {
+            if (!full_archive_v3_preflight || compact_snapshot_reopen)
+                throw std::runtime_error("Wallet index v3 startup route changed after source preflight");
+            // The first read-only preflight already checked the expensive
+            // backup and quarantined-row digests under this datadir lock.
+            std::cout << "[DaemonApp] Wallet index v3 full-archive metadata-only route" << std::endl;
+        }
         std::cout << "[DaemonApp] ✅ ChainDB constructed and initialized (ONE DB)" << std::endl;
     } catch (const std::exception& e) {
         std::cerr << "[DaemonApp] ❌ Exception constructing ChainDB: " << e.what() << std::endl;
         return false;
     }
+
+    // Pool accounting creates its directory and SQLite database. Defer it
+    // until a v3 source has passed the read-only full-archive preflight, so a
+    // rejected launch cannot publish pool state beside an invalid index.
+    ConfigurePoolAccountingRuntime();
+    if (pool_manager_runtime_)
+        pool_manager_runtime_->setPaymentBackend(pool::MakeWalletPoolPaymentBackend(ctx_));
 
     // ChainDB is owned by DaemonApp; services use non-owning pointers.
     ChainDB* chain_db_ptr = chain_db_.get();
@@ -1621,8 +1747,14 @@ bool DaemonApp::Init(int argc, char** argv) {
             const auto retained = chain_db_->getRaw("runtime_orchard_outbox:v1:head", head);
             if (retained != Status::Ok && retained != Status::NotFound) return retained;
             const auto old_tip = chain_db_->getTip();
-            if (!old_tip.ok()) return old_tip.status();
-            if (retained == Status::Ok || (old_tip->height >= 0 &&
+            if (!old_tip.ok()) {
+                if (old_tip.status() != Status::NotFound || retained == Status::Ok) {
+                    return old_tip.status();
+                }
+                // A raw-block-only datadir has no chainstate tip yet; the
+                // ordinary reindexer must be allowed to reconstruct it.
+            }
+            if (retained == Status::Ok || (old_tip.ok() && old_tip->height >= 0 &&
                 uint64_t(old_tip->height) >= Params().orchard_activation_height)) {
                 ChainWriteToken reindex_token;
                 return OrchardReindexOwner::Run(*chain_db_, *rebuilt_chain_db, reindex_token,
@@ -2355,8 +2487,27 @@ bool DaemonApp::Init(int argc, char** argv) {
     ctx_.header_store = header_store;
     std::cout << "[DaemonApp] ✅ HeaderStore initialized (" << datadir << "/headers)" << std::endl;
 
+    // ChainDB invalidity is authoritative. Load it before HeaderStore's
+    // retention trim, otherwise the lower-work valid sibling could be
+    // discarded while the failed max-work branch survives a restart.
+    std::vector<uint256> failed_header_roots;
+    if (chain_db_ptr) {
+        const auto status = chain_db_ptr->forEachHeaderMetadataStrict(
+            [&](const uint256& hash, const ChainDB::PersistedHeaderMetadata& metadata) {
+                if (metadata.status_flags & (BLOCK_FAILED_VALID | BLOCK_FAILED_CHILD)) {
+                    failed_header_roots.push_back(hash);
+                }
+                return true;
+            });
+        if (status != Status::Ok) {
+            std::cerr << "[DaemonApp] Failed to read persisted invalid header status" << std::endl;
+            return false;
+        }
+    }
+
     // Initialize HeaderChainSelector (consensus logic)
-    auto header_chain = std::make_shared<dinero::consensus::HeaderChainSelector>(header_store.get());
+    auto header_chain = std::make_shared<dinero::consensus::HeaderChainSelector>(
+        header_store.get(), failed_header_roots);
     ctx_.header_chain = header_chain;
     std::cout << "[DaemonApp] ✅ HeaderChainSelector initialized" << std::endl;
 
@@ -2410,7 +2561,8 @@ bool DaemonApp::Init(int argc, char** argv) {
         }
         ctx_.header_store = header_store;
 
-        header_chain = std::make_shared<dinero::consensus::HeaderChainSelector>(header_store.get());
+        header_chain = std::make_shared<dinero::consensus::HeaderChainSelector>(
+            header_store.get(), failed_header_roots);
         ctx_.header_chain = header_chain;
         std::cout << "[DaemonApp] ✅ Clean HeaderStore reinitialized (" << headers_path
                   << ")" << std::endl;
@@ -2897,9 +3049,10 @@ bool DaemonApp::Init(int argc, char** argv) {
             }
 
             // Explicitly disabled means no client construction or socket probe.
-            // Default true preserves the existing optional legacy integration.
+            // The optional legacy integration requires explicit opt-in. An
+            // older config with no setting must use the Orchard-safe default.
             const auto oracle_config=std::dynamic_pointer_cast<ConfigService>(ctx_.config);
-            const bool legacy_oracles_enabled=!oracle_config || oracle_config->GetBool("lightning.oracles.enable",true);
+            const bool legacy_oracles_enabled=!oracle_config || oracle_config->GetBool("lightning.oracles.enable",false);
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
             if (Params().orchard_activation_height!=UINT32_MAX && legacy_oracles_enabled) {
                 // A configured consumer remains configured even while disconnected.
@@ -4669,6 +4822,10 @@ bool DaemonApp::Init(int argc, char** argv) {
                                             MakeUtreexoDeltaUndoKey(
                                                 pending.proof_msg.block_hash),
                                             delta_blob);
+                                        batch.Put(
+                                            consensus::CsnSpeculativeProofMarkerKey(
+                                                pending.proof_msg.block_hash),
+                                            consensus::CSN_SPECULATIVE_PROOF_MARKER_VALUE);
                                     }
                                     if (replay_status != Status::Ok ||
                                         cdb->writeBatch(token, std::move(batch), true) != Status::Ok) {
@@ -4851,6 +5008,8 @@ bool DaemonApp::Init(int argc, char** argv) {
                             }
                             return true;
                         }
+                        const uint256 proof_parent_hash = proof_tip->hash;
+                        const int proof_parent_height = proof_tip->height;
 
                         uint64_t peer_id = GetPeerID(pending.peer_addr);
                             const bool use_transition_proof = csn_should_use_transition_proof(pending);
@@ -4860,6 +5019,41 @@ bool DaemonApp::Init(int argc, char** argv) {
                                     : pending.proof_msg.proof_data.spend_proof.targets;
                             consensus::UtreexoDelta utreexo_delta;
                             std::string delta_error;
+                            auto* forest_owner = chainstate_service->GetConsensusUTXOSet();
+                            if (!forest_owner) {
+                                g_logger.error("[CSN] Consensus forest unavailable at height " +
+                                               std::to_string(h));
+                                return false;
+                            }
+                            // Proof verification advances the live CSN forest before
+                            // chainstate accepts/connects this body. Keep an exact
+                            // pre-proof state so any later failure leaves the forest
+                            // and proof cursor at the active parent.
+                            auto forest_before_proof = [&] {
+                                auto forest_lock = forest_owner->LockForestShared();
+                                return forest_owner->GetForest().clone();
+                            }();
+                            const uint32_t sync_height_before_proof =
+                                stateless_node->GetSyncHeight();
+                            auto restore_unconnected_proof = [&] {
+                                forest_owner->ReplaceForestGuarded(forest_before_proof.clone());
+                                stateless_node->SyncToForestState(sync_height_before_proof);
+                            };
+                            auto restore_if_parent_unchanged = [&] {
+                                const auto* active = chainstate_service->GetActiveTip();
+                                if (active && active->height == proof_parent_height &&
+                                    active->hash == proof_parent_hash) {
+                                    restore_unconnected_proof();
+                                }
+                            };
+                            // Also restore on exceptional exits before ingress commits.
+                            // Dismiss immediately when the active tip changes: copying
+                            // the old forest over a connected descendant is unsafe.
+                            struct ProofRestoreGuard {
+                                std::function<void()> restore;
+                                ~ProofRestoreGuard() { if (restore) restore(); }
+                                void dismiss() { restore = {}; }
+                            } proof_guard{restore_if_parent_unchanged};
                             auto* forest_before = stateless_node->GetForest();
                             bool valid = forest_before && BuildStatelessUtreexoDelta(
                                 *forest_before, pending.block, h, replay_targets,
@@ -4951,7 +5145,59 @@ bool DaemonApp::Init(int argc, char** argv) {
                                     snprintf(buf, sizeof(buf), "%02x", byte);
                                     blockHex += buf;
                                 }
-                                chainstate_service->ProcessIncomingBlockHex(blockHex, pending.peer_addr);
+                                const bool accepted = chainstate_service->ProcessIncomingBlockHex(
+                                    blockHex, pending.peer_addr);
+                                const CBlockIndex* connected_tip = chainstate_service->GetActiveTip();
+                                const bool pending_is_tip = accepted && connected_tip &&
+                                    connected_tip->height == static_cast<int>(h) &&
+                                    connected_tip->hash == pending.proof_msg.block_hash;
+                                if (!pending_is_tip) {
+                                    const bool still_at_parent = connected_tip &&
+                                        connected_tip->height == proof_parent_height &&
+                                        connected_tip->hash == proof_parent_hash;
+                                    if (still_at_parent) {
+                                        restore_unconnected_proof();
+                                        proof_guard.dismiss();
+                                        chainstate_service->ForgetCompletedBlockForRetry(
+                                            pending.proof_msg.block_hash);
+                                    } else {
+                                        proof_guard.dismiss();
+                                        // ProcessIncoming may recursively connect an
+                                        // orphan descendant before returning. Never
+                                        // roll its committed forest back to this h-1
+                                        // snapshot or write an h checkpoint from it.
+                                        const CBlockIndex* ancestor = connected_tip;
+                                        while (ancestor && ancestor->height > static_cast<int>(h)) {
+                                            ancestor = ancestor->pprev;
+                                        }
+                                        if (accepted && ancestor &&
+                                            ancestor->height == static_cast<int>(h) &&
+                                            ancestor->hash == pending.proof_msg.block_hash) {
+                                            stateless_node->SyncToForestState(connected_tip->height);
+                                            activation_lock.unlock();
+                                            chainstate_service->DispatchQueuedCsnBodyRefetches();
+                                            {
+                                                std::lock_guard<std::mutex> rl(*buffer_mutex);
+                                                *next_validate_height = std::max(
+                                                    *next_validate_height,
+                                                    static_cast<uint32_t>(connected_tip->height) + 1);
+                                            }
+                                            if (block_download_for_csn) block_download_for_csn->Tick();
+                                            return true;
+                                        }
+                                    }
+                                    g_logger.warning("[CSN] Proof-valid body did not connect at height " +
+                                                     std::to_string(h) + "; retaining active-parent cursor");
+                                    activation_lock.unlock();
+                                    chainstate_service->DispatchQueuedCsnBodyRefetches();
+                                    if (still_at_parent && block_download_for_csn) {
+                                        block_download_for_csn->ReRequestBlock(
+                                            pending.proof_msg.block_hash);
+                                        block_download_for_csn->Tick();
+                                    }
+                                    return false;
+                                }
+                                proof_guard.dismiss();
                                 if (block_download_for_csn) {
                                     block_download_for_csn->MarkBlockConnected(
                                         pending.proof_msg.block_hash
@@ -4993,9 +5239,13 @@ bool DaemonApp::Init(int argc, char** argv) {
                                         g_logger.warning("[CSN] Failed preparing post-connect checkpoint batch");
                                     }
                                 }
-
                             }
+                        if (!valid) {
+                            restore_unconnected_proof();
+                            proof_guard.dismiss();
+                        }
                         activation_lock.unlock();
+                        chainstate_service->DispatchQueuedCsnBodyRefetches();
                         if (valid) {
                             csn_request_frontier_headers(pending.peer_addr, h);
                             {
@@ -5346,8 +5596,12 @@ bool DaemonApp::Init(int argc, char** argv) {
                         }
 
                         // Notify scheduler: download completed (frees in-flight slot)
-                        if (block_download_for_csn) {
-                            block_download_for_csn->OnBlockReceived(block);
+                        if (block_download_for_csn &&
+                            !block_download_for_csn->OnBlockReceived(block)) {
+                            g_logger.warning("[CSN] Rejected unbound body before proof buffering at height " +
+                                             std::to_string(block_height));
+                            block_download_for_csn->ReRequestBlock(block_hash);
+                            return;
                         }
                         if (parallel_download_for_csn) {
                             parallel_download_for_csn->notifyBlockReceived(block_hash);
@@ -6094,6 +6348,8 @@ bool DaemonApp::Init(int argc, char** argv) {
                     if (peer_address.empty()) {
                         uint32_t local_tip_height = 0;
                         if (chainstate) {
+                            // Copy selected state before any peer/network work.
+                            auto selected = chainstate->AcquireBlockIngressActivationLock();
                             if (const auto* tip = chainstate->GetActiveTip()) {
                                 local_tip_height = static_cast<uint32_t>(tip->height);
                             }
@@ -6258,6 +6514,11 @@ bool DaemonApp::Init(int argc, char** argv) {
                     ) -> bool {
                         try {
                             std::cout << "[BlockRelay-Retrieve] Looking for block: " << block_hash.GetHex() << std::endl;
+
+                            // Relay runs outside block-ingress ownership. Pin the
+                            // selected database only while copying the body;
+                            // this guard ends before the external send callback.
+                            auto selected = chainstate->AcquireBlockIngressActivationLock();
 
                             // Retrieve block from ChainDB
                             ChainDB* chain_db = chainstate->GetChainDB();
@@ -6688,6 +6949,33 @@ bool DaemonApp::Init(int argc, char** argv) {
                     }
                 }
 
+                // An archival bridge can have the requested body despite a
+                // stale height announcement. If every height-capable peer has
+                // already timed out or returned NOTFOUND, probe such bridges
+                // before retrying the same unavailable peers. Keep CSN's
+                // bridge-specific filtering and ordinary height filtering as-is.
+                if (sched && !csn_mode && !skip_below_height.empty()) {
+                    std::vector<dinero::daemon::BlockBodyPeerAvailability>
+                        availability;
+                    availability.reserve(peers.size());
+                    for (const auto& peer : peers) {
+                        const auto key = peer.to_string();
+                        const bool archival_bridge =
+                            p2p_service->get().peer_has_service_flags(
+                                key, ServiceFlags::NODE_NETWORK) &&
+                            p2p_service->get().peer_has_service_flags(
+                                key, ServiceFlags::NODE_UTREEXO_BRIDGE);
+                        availability.push_back({key, peer_advertised_height(peer),
+                                                archival_bridge});
+                    }
+                    for (const auto& key :
+                            dinero::daemon::LaggingArchivalBridgeFallback(
+                                availability, block_height,
+                                sched->CurrentRequestSkipPeers())) {
+                        skip_below_height.erase(key);
+                    }
+                }
+
                 // Also skip peers the scheduler has marked body-incapable at or
                 // below this height (issue #241). AssumeUTXO/snapshot peers
                 // advertise the full chain height but lack pre-snapshot block
@@ -6793,7 +7081,7 @@ bool DaemonApp::Init(int argc, char** argv) {
                     send_one_rotating(eligible_peers);
                 }
                 g_logger.info("[Phase N] Sent getdata(" +
-                             std::string((csn_mode && !for_backfill) ? "MSG_UTREEXO_BLOCK" : "MSG_BLOCK") +
+                             std::string(BlockRequestInventoryName(*request_type)) +
                              ") for block " + block_hash.GetHex() +
                              " to " + std::to_string(sent) + "/" +
                              std::to_string(eligible) + " eligible peers");
@@ -6840,8 +7128,8 @@ bool DaemonApp::Init(int argc, char** argv) {
                         using Result = dinero::consensus::ConnectBlockResult;
                         auto ingress=typed_ingress_owner.lock();
                         const auto received=SubmitDownloadedOrchardBlock(chainstate_for_drain,ingress,parallel,bytes,hash,height);
-                        if (received==OrchardNetworkDisposition::Stored) return Result::ACCEPTED_NOT_ACTIVE;
-                        if (received!=OrchardNetworkDisposition::Connected) return Result::TEMPORARY_FAIL;
+                        const auto drained=DrainResultForOrchardDisposition(received);
+                        if (drained!=Result::CONNECTED) return drained;
                         if (prune_for_drain) {
                             try { prune_for_drain->triggerPruneIfNeeded(); } catch (...) {}
                         }
@@ -6858,9 +7146,8 @@ bool DaemonApp::Init(int argc, char** argv) {
                             using Result = dinero::consensus::ConnectBlockResult;
                             const auto received=SubmitDownloadedCompactOrchardBlock(
                                 chainstate_for_drain,typed_ingress_owner.lock(),parallel,bytes,hash,height);
-                            // Stored may mean the queue has not started yet.
-                            // Keep it retryable; never mark it side-accepted.
-                            if (received!=OrchardNetworkDisposition::Connected) return Result::TEMPORARY_FAIL;
+                            const auto drained=DrainResultForOrchardDisposition(received);
+                            if (drained!=Result::CONNECTED) return drained;
                             if (prune_for_drain) {
                                 try { prune_for_drain->triggerPruneIfNeeded(); } catch (...) {}
                             }
@@ -6872,8 +7159,10 @@ bool DaemonApp::Init(int argc, char** argv) {
                 block_download->SetGetTipHeightCallback(
                     [chainstate_for_drain]() -> uint32_t {
                         if (!chainstate_for_drain) return 0;
-                        auto* tip = chainstate_for_drain->GetActiveTip();
-                        return tip ? tip->height : 0;
+                        // The scheduler can refresh on every tick. Read the
+                        // published value snapshot, never the bare tip pointer.
+                        const auto published = chainstate_for_drain->GetPublishedTipHeight();
+                        return published ? *published : 0;
                     }
                 );
 
@@ -6886,11 +7175,8 @@ bool DaemonApp::Init(int argc, char** argv) {
                 block_download->SetGetBlockHashAtHeightCallback(
                     [chainstate_for_drain](uint32_t height, uint256& out_hash) -> bool {
                         if (!chainstate_for_drain) return false;
-                        return consensus::GetActiveChainHashAtHeight(
-                            chainstate_for_drain->GetActiveTip(),
-                            height,
-                            out_hash
-                        );
+                        return chainstate_for_drain->GetPublishedActiveHashAtHeight(
+                            height, out_hash);
                     }
                 );
             }
@@ -7137,7 +7423,7 @@ bool DaemonApp::Start() {
                 const auto config=std::dynamic_pointer_cast<ConfigService>(ctx_.config);
                 if (!config || !ctx_.chainstate)
                     throw std::runtime_error("Runtime notification configuration unavailable");
-                if (config->GetBool("lightning.oracles.enable",true))
+                if (config->GetBool("lightning.oracles.enable",false))
                     throw std::runtime_error("Configured legacy oracles have no typed notification adapter");
             const bool expects_pool=config->GetBool("pool.accounting.enable",false) && GetConfig().allow_pool_mining;
                 if (expects_pool!=static_cast<bool>(pool_manager_runtime_))
@@ -7250,6 +7536,9 @@ bool DaemonApp::Start() {
     // Wire BlockAssembler to Mempool (deferred from InitializeServices)
     // MUST happen after services Init() because Mempool is created in Init()
     // ═══════════════════════════════════════════════════════════════════
+    if (ctx_.block_assembler) {
+        ctx_.block_assembler->SetHeaderChainSelector(ctx_.header_chain);
+    }
     if (ctx_.block_assembler && ctx_.mempool && ctx_.mempool->isInitialized()) {
         std::weak_ptr<ChainstateService> weak_chain = ctx_.chainstate;
         ctx_.block_assembler->SetChainstateReadGuardFactory([weak_chain]()
@@ -7857,6 +8146,20 @@ void DaemonApp::Stop() {
 
     const auto shutdown_start = ShutdownClock::now();
     LogShutdownPhase("interrupting", shutdown_start, "DaemonApp::Stop entered");
+
+    // Requests to public Bitcoin servers (the swap code's) are given up now:
+    // one in flight in a request handler or in the swap thread would
+    // otherwise hold the stop for as long as a quiet server lets it.
+    SwapService::InterruptForShutdown();
+
+    // A replay may hold activation_mutex_ while walking old headers. Signal
+    // its cancellation BEFORE detaching notifications, which needs that same
+    // mutex; the later Stop() joins after the provider has been detached.
+    if (runtime_delivery_worker_) {
+        runtime_delivery_worker_->RequestStop();
+        LogShutdownPhase("runtime_delivery_cancel_requested", shutdown_start,
+                         "wallet replay cancellation signaled before selected ownership");
+    }
 
     // Remove the daemon-owned handoff before joining either worker. These
     // tokens own only wake mailboxes, so removal cannot join under selected

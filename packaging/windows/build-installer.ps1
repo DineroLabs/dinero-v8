@@ -64,11 +64,23 @@ param(
     [string]$SnapshotFileName   = '',
     [string]$SnapshotPath       = '',
     [string]$SnapshotManifestPath = '',
-    [string]$SnapshotReleaseTag = 'v8.1.2',
+    [string]$SnapshotReleaseTag = 'v8.2.7',
+    [string]$SnapshotRecentFallbackFileName = '',
+    [string]$SnapshotRecentFallbackPath = '',
+    [string]$SnapshotRecentFallbackManifestPath = '',
+    [string]$SnapshotRecentFallbackReleaseTag = 'v8.2.3',
     [string]$SnapshotFallbackFileName   = '',
     [string]$SnapshotFallbackPath       = '',
     [string]$SnapshotFallbackManifestPath = '',
-    [string]$SnapshotFallbackReleaseTag = 'v8.0.17',
+    [string]$SnapshotFallbackReleaseTag = 'v8.2.2',
+    [string]$SnapshotLegacyFallbackFileName = '',
+    [string]$SnapshotLegacyFallbackPath = '',
+    [string]$SnapshotLegacyFallbackManifestPath = '',
+    [string]$SnapshotLegacyFallbackReleaseTag = 'v8.1.11',
+    [string]$SnapshotOldestFallbackFileName = '',
+    [string]$SnapshotOldestFallbackPath = '',
+    [string]$SnapshotOldestFallbackManifestPath = '',
+    [string]$SnapshotOldestFallbackReleaseTag = 'v8.0.17',
     [switch]$NoSnapshot
 )
 
@@ -93,19 +105,31 @@ if (-not $QtRepoDir) {
 $Stage   = Join-Path $ScriptDir 'dist\installer-stage'
 $DistDir = Join-Path $ScriptDir 'dist'
 
-# Derive both installed filenames from the GUI's compiled-in constants.
-if ((-not $SnapshotFileName -or -not $SnapshotFallbackFileName) -and -not $NoSnapshot) {
+# Derive all installed filenames from the GUI's compiled-in constants.
+if ((-not $SnapshotFileName -or -not $SnapshotRecentFallbackFileName -or -not $SnapshotFallbackFileName -or -not $SnapshotLegacyFallbackFileName -or -not $SnapshotOldestFallbackFileName) -and -not $NoSnapshot) {
     $qtMain = Join-Path $ProjectRoot 'qt\src\main.cpp'
     if (Test-Path $qtMain) {
         if (-not $SnapshotFileName) {
             $m = Select-String -Path $qtMain -Pattern 'kBundledSnapshotPrimary\[\]\s*=\s*"([^"]+)"' | Select-Object -First 1
             if ($m) { $SnapshotFileName = $m.Matches[0].Groups[1].Value }
         }
+        if (-not $SnapshotRecentFallbackFileName) {
+            $m = Select-String -Path $qtMain -Pattern 'kBundledSnapshotRecentFallback\[\]\s*=\s*"([^"]+)"' | Select-Object -First 1
+            if ($m) { $SnapshotRecentFallbackFileName = $m.Matches[0].Groups[1].Value }
+        }
         if (-not $SnapshotFallbackFileName) {
             $m = Select-String -Path $qtMain -Pattern 'kBundledSnapshotFallback\[\]\s*=\s*"([^"]+)"' | Select-Object -First 1
             if ($m) { $SnapshotFallbackFileName = $m.Matches[0].Groups[1].Value }
         }
-        Write-Host "Bundled snapshot names (from qt/src/main.cpp): primary=$SnapshotFileName fallback=$SnapshotFallbackFileName"
+        if (-not $SnapshotLegacyFallbackFileName) {
+            $m = Select-String -Path $qtMain -Pattern 'kBundledSnapshotLegacyFallback\[\]\s*=\s*"([^"]+)"' | Select-Object -First 1
+            if ($m) { $SnapshotLegacyFallbackFileName = $m.Matches[0].Groups[1].Value }
+        }
+        if (-not $SnapshotOldestFallbackFileName) {
+            $m = Select-String -Path $qtMain -Pattern 'kBundledSnapshotOldestFallback\[\]\s*=\s*"([^"]+)"' | Select-Object -First 1
+            if ($m) { $SnapshotOldestFallbackFileName = $m.Matches[0].Groups[1].Value }
+        }
+        Write-Host "Bundled snapshot names: primary=$SnapshotFileName fallbacks=H167856,H163965,H155650,H153578,$SnapshotRecentFallbackFileName,$SnapshotFallbackFileName,$SnapshotLegacyFallbackFileName,$SnapshotOldestFallbackFileName"
     }
 }
 
@@ -203,6 +227,31 @@ function Assert-SnapshotManifest {
         throw "$Role snapshot length '$actualBytes' does not match manifest '$($manifest.bytes)'"
     }
     Write-Host "Verified $Role snapshot manifest: $actualBytes bytes, sha256 $actualHash"
+    if ($Role -eq 'primary') {
+        $freshnessArgs = @('--age-only')
+        if ($env:DINERO_SNAPSHOT_TIP_HEIGHT) {
+            $freshnessArgs = @('--tip-height', $env:DINERO_SNAPSHOT_TIP_HEIGHT)
+        }
+        & python (Join-Path $ProjectRoot 'scripts\ci\check_snapshot_freshness.py') --manifest $ManifestPath @freshnessArgs
+        if ($LASTEXITCODE -ne 0) { throw 'Primary desktop snapshot failed freshness admission' }
+    }
+}
+
+function Resolve-PrimaryPublisherAsset {
+    param([string]$SnapshotSourcePath, [string]$AssetName, [string]$ReleaseTag)
+    $adjacent = Join-Path (Split-Path -Parent $SnapshotSourcePath) $AssetName
+    if (Test-Path $adjacent) { return (Resolve-Path $adjacent).Path }
+    if (-not $ReleaseTag) { throw "Required publisher provenance missing: $AssetName" }
+    if (-not (Test-Path $DistDir)) { New-Item $DistDir -ItemType Directory | Out-Null }
+    $cached = Join-Path $DistDir $AssetName
+    if (Test-Path $cached) { return $cached }
+    $url = "https://github.com/DineroLabs/dinero-v8/releases/download/$ReleaseTag/$AssetName"
+    try { Invoke-WebRequest $url -OutFile $cached -ErrorAction Stop }
+    catch {
+        if (Test-Path $cached) { Remove-Item $cached -Force }
+        throw "Required publisher provenance unavailable: $AssetName"
+    }
+    return $cached
 }
 
 Write-Host '----------------------------------------------------------'
@@ -363,9 +412,8 @@ try {
     $ErrorActionPreference = $oldEAP
 }
 
-# Bundle the newest primary and the previous desktop anchor. The latter is not
-# chosen on a fresh install; it exists only so an interrupted older lifecycle can
-# restart after an installer upgrade replaces Program Files.
+# Bundle the full-v6 primary and eight prior exact lifecycle bases. The old
+# files allow interrupted imports to restart after Program Files is replaced.
 $snap = Resolve-BundledSnapshot $SnapshotFileName $SnapshotPath $SnapshotReleaseTag 'primary'
 if ($snap) {
     Copy-Item $snap (Join-Path $Stage $SnapshotFileName)
@@ -373,13 +421,99 @@ if ($snap) {
     $manifest = Resolve-BundledSnapshotManifest $SnapshotFileName $snap $SnapshotManifestPath $SnapshotReleaseTag 'primary'
     if ($manifest) {
         Assert-SnapshotManifest $snap $manifest $SnapshotFileName 'primary'
+        $publisherManifest = Resolve-PrimaryPublisherAsset $snap "$SnapshotFileName.publisher.manifest.json" $SnapshotReleaseTag
+        $publisherSignature = Resolve-PrimaryPublisherAsset $snap "$SnapshotFileName.publisher.manifest.sig" $SnapshotReleaseTag
+        & python (Join-Path $ProjectRoot 'packaging\snapshot\check_desktop_primary.py') --payload $snap --manifest $manifest --expected-name $SnapshotFileName --publisher-manifest $publisherManifest --publisher-signature $publisherSignature
+        if ($LASTEXITCODE -ne 0) { throw 'Primary desktop snapshot is not the pinned full-v6 input.' }
         Copy-Item $manifest (Join-Path $Stage "$SnapshotFileName.manifest.json")
         Write-Host "Bundled AssumeUTXO primary manifest"
     } else {
         throw 'Primary snapshot has no adjacent manifest; refusing to produce the installer.'
     }
-} else {
-    Write-Host "No AssumeUTXO snapshot bundled - fresh GUI users will sync from genesis." -ForegroundColor Yellow
+} elseif (-not $NoSnapshot) {
+    throw 'Required primary snapshot missing; refusing to produce an installer that silently syncs from genesis.'
+}
+$previousReleaseName = 'dinero-assumeutxo-167856-v6-full.dat'
+$previousReleaseTag = 'v8.2.6'
+$previousReleaseRole = 'H167856 fallback'
+$previousReleaseSnap = Resolve-BundledSnapshot $previousReleaseName '' $previousReleaseTag $previousReleaseRole
+if ($previousReleaseSnap) {
+    $previousReleaseManifest = Resolve-BundledSnapshotManifest $previousReleaseName $previousReleaseSnap '' $previousReleaseTag $previousReleaseRole
+    if (-not $previousReleaseManifest) { throw 'Required H167856 snapshot fallback manifest missing.' }
+    Assert-SnapshotManifest $previousReleaseSnap $previousReleaseManifest $previousReleaseName $previousReleaseRole
+    $previousReleasePublisherManifest = Resolve-PrimaryPublisherAsset $previousReleaseSnap "$previousReleaseName.publisher.manifest.json" $previousReleaseTag
+    $previousReleasePublisherSignature = Resolve-PrimaryPublisherAsset $previousReleaseSnap "$previousReleaseName.publisher.manifest.sig" $previousReleaseTag
+    & python (Join-Path $ProjectRoot 'packaging\snapshot\check_desktop_primary.py') --recent-fallback --payload $previousReleaseSnap --manifest $previousReleaseManifest --expected-name $previousReleaseName --publisher-manifest $previousReleasePublisherManifest --publisher-signature $previousReleasePublisherSignature
+    if ($LASTEXITCODE -ne 0) { throw 'H167856 fallback is not the signed pinned full-v6 input.' }
+    Copy-Item $previousReleaseSnap (Join-Path $Stage $previousReleaseName)
+    Copy-Item $previousReleaseManifest (Join-Path $Stage "$previousReleaseName.manifest.json")
+} elseif (-not $NoSnapshot) {
+    throw 'Required H167856 exact-lifecycle snapshot fallback missing.'
+}
+$immediateName = 'dinero-assumeutxo-163965-v6-full.dat'
+$immediateRelease = 'v8.2.5'
+$immediateRole = 'H163965 fallback'
+$immediateSnap = Resolve-BundledSnapshot $immediateName '' $immediateRelease $immediateRole
+if ($immediateSnap) {
+    $immediateManifest = Resolve-BundledSnapshotManifest $immediateName $immediateSnap '' $immediateRelease $immediateRole
+    if (-not $immediateManifest) { throw 'Required H163965 snapshot fallback manifest missing.' }
+    Assert-SnapshotManifest $immediateSnap $immediateManifest $immediateName $immediateRole
+    $immediatePublisherManifest = Resolve-PrimaryPublisherAsset $immediateSnap "$immediateName.publisher.manifest.json" $immediateRelease
+    $immediatePublisherSignature = Resolve-PrimaryPublisherAsset $immediateSnap "$immediateName.publisher.manifest.sig" $immediateRelease
+    & python (Join-Path $ProjectRoot 'packaging\snapshot\check_desktop_primary.py') --recent-fallback --payload $immediateSnap --manifest $immediateManifest --expected-name $immediateName --publisher-manifest $immediatePublisherManifest --publisher-signature $immediatePublisherSignature
+    if ($LASTEXITCODE -ne 0) { throw 'H163965 fallback is not the signed pinned full-v6 input.' }
+    Copy-Item $immediateSnap (Join-Path $Stage $immediateName)
+    Copy-Item $immediateManifest (Join-Path $Stage "$immediateName.manifest.json")
+} elseif (-not $NoSnapshot) {
+    throw 'Required H163965 exact-lifecycle snapshot fallback missing.'
+}
+$previousName = 'dinero-assumeutxo-155650-v6-full.dat'
+$previousRelease = 'v8.2.4'
+$previousRole = 'H155650 fallback'
+$previousSnap = Resolve-BundledSnapshot $previousName '' $previousRelease $previousRole
+if ($previousSnap) {
+    $previousManifest = Resolve-BundledSnapshotManifest $previousName $previousSnap '' $previousRelease $previousRole
+    if (-not $previousManifest) { throw 'Required H155650 snapshot fallback manifest missing.' }
+    Assert-SnapshotManifest $previousSnap $previousManifest $previousName $previousRole
+    $previousPublisherManifest = Resolve-PrimaryPublisherAsset $previousSnap "$previousName.publisher.manifest.json" $previousRelease
+    $previousPublisherSignature = Resolve-PrimaryPublisherAsset $previousSnap "$previousName.publisher.manifest.sig" $previousRelease
+    & python (Join-Path $ProjectRoot 'packaging\snapshot\check_desktop_primary.py') --recent-fallback --payload $previousSnap --manifest $previousManifest --expected-name $previousName --publisher-manifest $previousPublisherManifest --publisher-signature $previousPublisherSignature
+    if ($LASTEXITCODE -ne 0) { throw 'H155650 fallback is not the signed pinned full-v6 input.' }
+    Copy-Item $previousSnap (Join-Path $Stage $previousName)
+    Copy-Item $previousManifest (Join-Path $Stage "$previousName.manifest.json")
+} elseif (-not $NoSnapshot) {
+    throw 'Required H155650 exact-lifecycle snapshot fallback missing.'
+}
+$priorName = 'dinero-assumeutxo-153578-v6-full.dat'
+$priorRelease = 'v8.2.3'
+$priorRole = 'H153578 fallback'
+$priorSnap = Resolve-BundledSnapshot $priorName '' $priorRelease $priorRole
+if ($priorSnap) {
+    $priorManifest = Resolve-BundledSnapshotManifest $priorName $priorSnap '' $priorRelease $priorRole
+    if (-not $priorManifest) { throw 'Required H153578 snapshot fallback manifest missing.' }
+    Assert-SnapshotManifest $priorSnap $priorManifest $priorName $priorRole
+    $priorPublisherManifest = Resolve-PrimaryPublisherAsset $priorSnap "$priorName.publisher.manifest.json" $priorRelease
+    $priorPublisherSignature = Resolve-PrimaryPublisherAsset $priorSnap "$priorName.publisher.manifest.sig" $priorRelease
+    & python (Join-Path $ProjectRoot 'packaging\snapshot\check_desktop_primary.py') --recent-fallback --payload $priorSnap --manifest $priorManifest --expected-name $priorName --publisher-manifest $priorPublisherManifest --publisher-signature $priorPublisherSignature
+    if ($LASTEXITCODE -ne 0) { throw 'H153578 fallback is not the signed pinned full-v6 input.' }
+    Copy-Item $priorSnap (Join-Path $Stage $priorName)
+    Copy-Item $priorManifest (Join-Path $Stage "$priorName.manifest.json")
+} elseif (-not $NoSnapshot) {
+    throw 'Required H153578 exact-lifecycle snapshot fallback missing.'
+}
+$recentSnap = Resolve-BundledSnapshot $SnapshotRecentFallbackFileName $SnapshotRecentFallbackPath $SnapshotRecentFallbackReleaseTag 'H153051 fallback'
+if ($recentSnap) {
+    $recentManifest = Resolve-BundledSnapshotManifest $SnapshotRecentFallbackFileName $recentSnap $SnapshotRecentFallbackManifestPath $SnapshotRecentFallbackReleaseTag 'H153051 fallback'
+    if (-not $recentManifest) { throw 'Required H153051 snapshot fallback manifest missing.' }
+    Assert-SnapshotManifest $recentSnap $recentManifest $SnapshotRecentFallbackFileName 'H153051 fallback'
+    $recentPublisherManifest = Resolve-PrimaryPublisherAsset $recentSnap "$SnapshotRecentFallbackFileName.publisher.manifest.json" $SnapshotRecentFallbackReleaseTag
+    $recentPublisherSignature = Resolve-PrimaryPublisherAsset $recentSnap "$SnapshotRecentFallbackFileName.publisher.manifest.sig" $SnapshotRecentFallbackReleaseTag
+    & python (Join-Path $ProjectRoot 'packaging\snapshot\check_desktop_primary.py') --recent-fallback --payload $recentSnap --manifest $recentManifest --expected-name $SnapshotRecentFallbackFileName --publisher-manifest $recentPublisherManifest --publisher-signature $recentPublisherSignature
+    if ($LASTEXITCODE -ne 0) { throw 'H153051 fallback is not the signed pinned full-v6 input.' }
+    Copy-Item $recentSnap (Join-Path $Stage $SnapshotRecentFallbackFileName)
+    Copy-Item $recentManifest (Join-Path $Stage "$SnapshotRecentFallbackFileName.manifest.json")
+} elseif (-not $NoSnapshot) {
+    throw 'Required H153051 exact-lifecycle snapshot fallback missing.'
 }
 $fallbackSnap = Resolve-BundledSnapshot $SnapshotFallbackFileName $SnapshotFallbackPath $SnapshotFallbackReleaseTag 'fallback'
 if ($fallbackSnap) {
@@ -394,7 +528,27 @@ if ($fallbackSnap) {
         throw 'Fallback snapshot has no adjacent manifest; refusing to produce the installer.'
     }
 } elseif (-not $NoSnapshot) {
-    Write-Host "WARN: no exact-lifecycle fallback bundled - interrupted older desktop syncs cannot rehydrate after upgrade." -ForegroundColor Yellow
+    throw 'Required exact-lifecycle snapshot fallback missing.'
+}
+$legacySnap = Resolve-BundledSnapshot $SnapshotLegacyFallbackFileName $SnapshotLegacyFallbackPath $SnapshotLegacyFallbackReleaseTag 'older fallback'
+if ($legacySnap) {
+    $legacyManifest = Resolve-BundledSnapshotManifest $SnapshotLegacyFallbackFileName $legacySnap $SnapshotLegacyFallbackManifestPath $SnapshotLegacyFallbackReleaseTag 'older fallback'
+    if (-not $legacyManifest) { throw 'Required older snapshot fallback manifest missing.' }
+    Assert-SnapshotManifest $legacySnap $legacyManifest $SnapshotLegacyFallbackFileName 'older fallback'
+    Copy-Item $legacySnap (Join-Path $Stage $SnapshotLegacyFallbackFileName)
+    Copy-Item $legacyManifest (Join-Path $Stage "$SnapshotLegacyFallbackFileName.manifest.json")
+} elseif (-not $NoSnapshot) {
+    throw 'Required older exact-lifecycle snapshot fallback missing.'
+}
+$oldestSnap = Resolve-BundledSnapshot $SnapshotOldestFallbackFileName $SnapshotOldestFallbackPath $SnapshotOldestFallbackReleaseTag 'oldest fallback'
+if ($oldestSnap) {
+    $oldestManifest = Resolve-BundledSnapshotManifest $SnapshotOldestFallbackFileName $oldestSnap $SnapshotOldestFallbackManifestPath $SnapshotOldestFallbackReleaseTag 'oldest fallback'
+    if (-not $oldestManifest) { throw 'Required oldest snapshot fallback manifest missing.' }
+    Assert-SnapshotManifest $oldestSnap $oldestManifest $SnapshotOldestFallbackFileName 'oldest fallback'
+    Copy-Item $oldestSnap (Join-Path $Stage $SnapshotOldestFallbackFileName)
+    Copy-Item $oldestManifest (Join-Path $Stage "$SnapshotOldestFallbackFileName.manifest.json")
+} elseif (-not $NoSnapshot) {
+    throw 'Required oldest exact-lifecycle snapshot fallback missing.'
 }
 
 $totalSize = (Get-ChildItem $Stage -Recurse | Measure-Object Length -Sum).Sum

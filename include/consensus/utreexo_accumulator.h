@@ -673,8 +673,14 @@ public:
      * @brief Serialize accumulator state to bytes
      *
      * Format: numLeaves (8 bytes) || root1 (32 bytes) || root2 || ...
+     *
+     * inject_legacy_v2 (test-only, default off): emit the pre-a72053a9a v2
+     * layout so fixtures can synthesize the LA 2026-04-28 audit failure
+     * shape. Explicit argument replaces the former
+     * DINERO_FOREST_SERIALIZE_LEGACY_V2 env knob (sep3 stage C: the kernel
+     * reads no ambient state). Production callers never pass true.
      */
-    std::vector<uint8_t> serialize() const;
+    std::vector<uint8_t> serialize(bool inject_legacy_v2 = false) const;
 
     /**
      * @brief Deserialize accumulator state from bytes
@@ -775,6 +781,11 @@ public:
     void rebuildRoots();
 
 private:
+    // removeLastNLeaves(): rebuildRoots() for a forest truncated from
+    // `leaves_before` leaves whose roots were `roots_before`. Trees unchanged
+    // by the truncation keep their root; the rest are hashed.
+    void rebuildRootsAfterTruncation(uint64_t leaves_before,
+                                     const std::vector<std::optional<UtreexoHash>>& roots_before);
     struct State {
         // Current forest roots (ordered by tree height, ascending)
         // ARCHITECTURE NOTE: We use std::optional<UtreexoHash> to explicitly

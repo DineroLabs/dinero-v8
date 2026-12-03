@@ -87,6 +87,11 @@ int32_t dinero_orchard_wallet_receiver_v1(const uint8_t fvk[96], uint8_t scope,
                                         const uint8_t index[11], uint8_t output[43]);
 int32_t dinero_orchard_address_encode_v1(const uint8_t receiver[43], uint8_t network, DineroOrchardAddressText*);
 int32_t dinero_orchard_address_decode_v1(const uint8_t*, size_t, uint8_t network, uint8_t receiver[43]);
+/* Text form of a full viewing key (own prefix per network). The text shows the
+ * account's whole payment history and cannot spend. Output unchanged on failure. */
+typedef struct { uint32_t length; uint8_t text[192]; } DineroOrchardViewingKeyText;
+int32_t dinero_orchard_viewing_key_encode_v1(const uint8_t fvk[96], uint8_t network, DineroOrchardViewingKeyText*);
+int32_t dinero_orchard_viewing_key_decode_v1(const uint8_t*, size_t, uint8_t network, uint8_t fvk[96]);
 int32_t dinero_orchard_wallet_free_v1(DineroOrchardWalletKeys*);
 uint32_t dinero_orchard_wallet_coin_type_v1(void);
 

@@ -6,14 +6,18 @@
 
 #include "rpc/v7_pq_handlers.h"
 #include "wallet/v7_p2mr_store.h"
+#include "wallet/p2mr_address.h"
 #include "wallet/wallet_manager.h"
 #include "wallet/retired_coin_type_guard.h"
+#include "address/addr_codec.h"
 #include "util/hex.h"
 
 #include "daemon/daemon_context.h"
 #include "daemon/services/wallet_service.h"
+#include "daemon/services/chainstate_service.h"
 #include "dinero/daemon/execution_context.h"
 #include "rpc/rpc_registry.h"
+#include "rpc/legacy_transparent_freshness.h"
 
 // Phase 6 Commit 2: debug.computesighash uses the consensus BIP-341
 // sighash implementation (same one ValidateTaprootSpend/ValidateP2MRSpend
@@ -25,6 +29,8 @@
 #include <chrono>
 #include <cstring>
 #include <optional>
+#include <set>
+#include <sqlite3.h>
 #include <string>
 
 #include <openssl/crypto.h>
@@ -120,6 +126,16 @@ std::unique_ptr<WalletCallOwner> AcquireUnlockedWallet(const ExecutionContext& c
     }
 }
 
+bool RequireCommittedP2MRInventory(WalletCallOwner& owner,din::Json& result) {
+    try {
+        owner.lease->AuthenticateP2MRInventory(*owner.seed);
+        return true;
+    } catch (const std::exception&) {
+        result["error"] = "p2mr_inventory_incomplete";
+        return false;
+    }
+}
+
 /**
  * Copy an AeadKey out of WalletManager. Logs nothing. Caller MUST scrub
  * the returned key after use.
@@ -152,6 +168,104 @@ std::string HexOfArray(const std::array<uint8_t, N>& a) {
 din::Json rpc_wallet_getnewp2mraddress(const ExecutionContext& ctx,
                                        const din::Json&        params) {
     din::Json result;
+    // v8.2.4 (#939): a native wallet enrolled on a full-archive v3 node
+    // issues P2MR only from its sealed pool (m/88'/1448'/0'/0/idx, leaf 0).
+    // Deriving any other script would invalidate its receipts, so explicit
+    // derivation parameters are refused there.
+    if (ctx.daemon && ctx.daemon->wallet && ctx.daemon->wallet->hasActiveWallet()) {
+        const auto source = ctx.daemon->chainstate
+            ? std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate) : nullptr;
+        auto service = std::dynamic_pointer_cast<dinero::WalletService>(ctx.daemon->wallet);
+        if (source && service && source->HasFullArchiveWalletIndexV3()) {
+            try {
+                auto use = dinero::WalletService::AcquireWalletUse(service);
+                bool native = false;
+                {
+                    auto lease = use->Wallet().AcquireDatabaseLease();
+                    if (!ctx.walletName.empty() && lease->WalletName() != ctx.walletName) {
+                        result["error"] = "wallet_selection_changed";
+                        return result;
+                    }
+                    native = lease->LegacyTransparentState() ==
+                            dinero::WalletManager::LegacyTransparentState::Absent &&
+                        lease->NativeV3TransparentState() != dinero::WalletManager::NativeV3State::Absent;
+                }
+                if (native) {
+                    const auto refuse_pool_only = [&] {
+                        result["error"] = "This wallet issues P2MR addresses from its pool on this node; "
+                                          "only the pool's own derivation is accepted";
+                        result["error_code"] = "wallet_native_p2mr_pool_only";
+                        result["retryable"] = false;
+                        return result;
+                    };
+                    // Parameters naming the pool's own derivation are accepted.
+                    for (const char* key : {"account", "change", "leaf_index"}) {
+                        if (!params.isMember(key)) continue;
+                        const auto& v = params[key];
+                        if (!(v.is<int>() && v.as<int>() == 0) && !(v.is<int64_t>() && v.as<int64_t>() == 0))
+                            return refuse_pool_only();
+                    }
+                    if (params.isMember("hrp") && (!params["hrp"].is<std::string>() ||
+                            params["hrp"].as<std::string>() != dinero::HrpForActiveNetworkRef()))
+                        return refuse_pool_only();
+                    auto store = OpenWalletStore(use->Wallet(), true);
+                    const auto shape = [&](const dinero::wallet::P2MRStoredAddress& row) {
+                        result["address"]         = row.address;
+                        result["merkle_root_hex"] = HexOfArray(row.merkle_root);
+                        result["pubkey_hex"]      = HexOfArray(row.pubkey);
+                        result["derivation_path"] = row.derivation_path;
+                        result["leaf_index"]      = static_cast<int64_t>(row.leaf_index);
+                        return result;
+                    };
+                    // An explicit index returns only an already-issued pooled
+                    // address at that index (idempotent); it never derives.
+                    if (params.isMember("address_index")) {
+                        const auto& v = params["address_index"];
+                        const int64_t index = v.is<int>() ? v.as<int>() : v.is<int64_t>() ? v.as<int64_t>() : -1;
+                        if (index < 0 || !store) return refuse_pool_only();
+                        const std::string path = "m/88'/1448'/0'/0/" + std::to_string(index);
+                        for (const auto& row : store->ListByWallet(1)) {
+                            if (row.derivation_path != path || row.leaf_index != 0) continue;
+                            bool issued = false;
+                            {
+                                auto lease = use->Wallet().AcquireDatabaseLease();
+                                sqlite3_stmt* q = nullptr;
+                                if (sqlite3_prepare_v2(lease->Database(),
+                                        "SELECT 1 FROM native_v3_p2mr_pool WHERE address=? AND issued=1",
+                                        -1, &q, nullptr) == SQLITE_OK &&
+                                    sqlite3_bind_text(q, 1, row.address.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK)
+                                    issued = sqlite3_step(q) == SQLITE_ROW;
+                                sqlite3_finalize(q);
+                            }
+                            if (issued) return shape(row);
+                        }
+                        return refuse_pool_only();
+                    }
+                    const std::string label = params.isMember("label") && params["label"].is<std::string>()
+                        ? params["label"].as<std::string>() : std::string();
+                    const auto issued = use->Wallet().issueNativeP2MRPoolAddress(label);
+                    if (issued.address.empty()) {
+                        result["error"] = issued.error;
+                        result["error_code"] = issued.error_code;
+                        result["retryable"] = issued.retryable;
+                        return result;
+                    }
+                    if (!store) store = OpenWalletStore(use->Wallet(), true);
+                    const auto row = store ? store->GetByAddress(1, issued.address) : std::nullopt;
+                    if (!row) {
+                        result["error"] = "p2mr_inventory_incomplete";
+                        return result;
+                    }
+                    return shape(*row);
+                }
+            } catch (const std::exception&) {
+                result["error"] = "wallet_ownership_unavailable";
+                return result;
+            }
+        }
+    }
+    if (ctx.daemon && ctx.daemon->wallet && ctx.daemon->wallet->hasActiveWallet() &&
+        RefuseIfLegacyTransparentAddressMutation(ctx, ctx.daemon->wallet, result)) return result;
     auto owner = AcquireUnlockedWallet(ctx, result);
     if (!owner) return result;
     auto* wm = owner->wallet;
@@ -175,7 +289,7 @@ din::Json rpc_wallet_getnewp2mraddress(const ExecutionContext& ctx,
     ClearBuffer clear_bip32_priv(p.bip32_priv);
     ClearBuffer clear_bip32_chain(p.bip32_chain);
     p.wallet_id     = /*single-wallet today*/ 1;
-    p.hrp           = get_str("hrp", "din");
+    p.hrp           = get_str("hrp", dinero::HrpForActiveNetworkRef());
     p.account       = get_int("account", 0);
     p.change        = get_int("change", 0);
     p.address_index = get_int("address_index", 0);
@@ -183,6 +297,19 @@ din::Json rpc_wallet_getnewp2mraddress(const ExecutionContext& ctx,
     p.label         = get_str("label", "");
     p.now_unix      = std::chrono::duration_cast<std::chrono::seconds>(
                         std::chrono::system_clock::now().time_since_epoch()).count();
+    if (p.account < 0 || p.change < 0 || p.change > 1 || p.address_index < 0 ||
+        (params.isMember("leaf_index") && get_int("leaf_index",0) < 0)) {
+        result["error"] = "invalid_p2mr_derivation";
+        return result;
+    }
+    // Reject malformed HRPs before committing the cross-store issuance
+    // intent. Otherwise a parameter typo would strand an intent with no key
+    // row to authenticate during recovery.
+    if (wlt::EncodeP2MRAddress(p.hrp,std::array<uint8_t,32>{}).empty()) {
+        result["error"] = "invalid_params";
+        result["error_message"] = "invalid hrp; address encoding failed";
+        return result;
+    }
 
     // Source BIP-32 material + master key from the unlocked wallet manager.
     auto bip32 = wm->DeriveV7Bip32Material(p.account, p.change, p.address_index);
@@ -202,6 +329,15 @@ din::Json rpc_wallet_getnewp2mraddress(const ExecutionContext& ctx,
         return result;
     }
 
+    const std::string expected_path = "m/88'/1448'/" + std::to_string(p.account) +
+        "'/" + std::to_string(p.change) + "/" + std::to_string(p.address_index);
+    try {
+        owner->lease->BeginP2MRIssuance(*owner->seed,expected_path,p.leaf_index);
+    } catch (const std::exception& e) {
+        result["error"] = "p2mr_issuance_owner_unavailable";
+        result["error_message"] = e.what();
+        return result;
+    }
     auto store_ptr = OpenWalletStore(*wm);
     if (!store_ptr) {
         result["error"] = "v7_store_open_failed";
@@ -214,7 +350,8 @@ din::Json rpc_wallet_getnewp2mraddress(const ExecutionContext& ctx,
     auto r = v7rpc::GetNewP2MRAddress(*store_ptr, p);
     // Both the by-value handler copy and our caller buffers have scoped cleanup.
 
-    if (r.status != v7rpc::HandlerStatus::Ok) {
+    if (r.status != v7rpc::HandlerStatus::Ok &&
+        r.status != v7rpc::HandlerStatus::UniqueConflict) {
         result["error"]         = StatusString(r.status);
         result["error_message"] = r.error_message;
         return result;
@@ -232,7 +369,32 @@ din::Json rpc_wallet_getnewp2mraddress(const ExecutionContext& ctx,
     p2mr_spk.push_back(0x53);  // OP_3 (witness v3)
     p2mr_spk.push_back(0x20);  // PUSH 32 bytes
     p2mr_spk.insert(p2mr_spk.end(), r.merkle_root.begin(), r.merkle_root.end());
-    wm->registerP2MRAddress(p2mr_spk, r.derivation_path);
+    try {
+        if (r.derivation_path != expected_path || r.leaf_index != p.leaf_index)
+            throw std::runtime_error("P2MR derivation changed before issuance commit");
+        owner->lease->CompleteP2MRIssuance(*owner->seed,expected_path,p.leaf_index,p2mr_spk);
+    } catch (const std::exception& e) {
+        result["error"] = "p2mr_issuance_incomplete";
+        result["error_message"] = e.what();
+        return result;
+    }
+
+    if (r.status == v7rpc::HandlerStatus::UniqueConflict) {
+        // Creation may already have issued this path. A second explicit
+        // request may supply a label, but it must refer to that exact key and
+        // network address. Completion above clears the durable intent first.
+        const auto existing=store_ptr->GetByAddress(p.wallet_id,r.address);
+        if (!existing || existing->merkle_root!=r.merkle_root ||
+            existing->pubkey!=r.pubkey ||
+            existing->derivation_path!=expected_path ||
+            existing->leaf_index!=p.leaf_index ||
+            (!p.label.empty() && !store_ptr->UpdateLabelIfExact(
+                p.wallet_id,r.address,r.merkle_root,r.pubkey,expected_path,
+                p.leaf_index,p.label))) {
+            result["error"] = "p2mr_issuance_conflict";
+            return result;
+        }
+    }
 
     result["address"]         = r.address;
     result["merkle_root_hex"] = HexOfArray(r.merkle_root);
@@ -256,6 +418,7 @@ din::Json rpc_wallet_listp2mraddresses(const ExecutionContext& ctx,
     din::Json result;
     auto owner = AcquireUnlockedWallet(ctx, result);
     if (!owner) return result;
+    if (!RequireCommittedP2MRInventory(*owner,result)) return result;
     auto* wm = owner->wallet;
 
     auto store_ptr = OpenWalletStore(*wm, true);
@@ -274,8 +437,23 @@ din::Json rpc_wallet_listp2mraddresses(const ExecutionContext& ctx,
         return result;
     }
 
+    // v8.2.4 (#939): a native v3 wallet's P2MR pool scripts are not the
+    // user's to receive on until issued; list them only once issued.
+    std::set<std::string> unissued;
+    {
+        sqlite3* db = owner->lease->Database();
+        sqlite3_stmt* q = nullptr;
+        if (sqlite3_prepare_v2(db, "SELECT address FROM native_v3_p2mr_pool WHERE issued=0",
+                               -1, &q, nullptr) == SQLITE_OK) {
+            while (sqlite3_step(q) == SQLITE_ROW)
+                if (const auto* text = sqlite3_column_text(q, 0))
+                    unissued.emplace(reinterpret_cast<const char*>(text));
+        }
+        sqlite3_finalize(q);  // no table (no pool): nothing hidden
+    }
     din::Json arr = din::Json(Json::arrayValue);
     for (const auto& e : r.entries) {
+        if (unissued.contains(e.address)) continue;
         din::Json row;
         row["address"]         = e.address;
         row["merkle_root_hex"] = HexOfArray(e.merkle_root);
@@ -299,8 +477,11 @@ din::Json rpc_wallet_listp2mraddresses(const ExecutionContext& ctx,
 din::Json rpc_wallet_signp2mr(const ExecutionContext& ctx,
                               const din::Json&        params) {
     din::Json result;
+    if (ctx.daemon && ctx.daemon->wallet && ctx.daemon->wallet->hasActiveWallet() &&
+        RefuseIfLegacyTransparentSpendUnavailable(ctx, ctx.daemon->wallet, result)) return result;
     auto owner = AcquireUnlockedWallet(ctx, result);
     if (!owner) return result;
+    if (!RequireCommittedP2MRInventory(*owner,result)) return result;
     auto* wm = owner->wallet;
 
     if (!params.isMember("address") || !params["address"].is<std::string>()) {
@@ -386,6 +567,7 @@ din::Json rpc_wallet_exportp2mrseed(const ExecutionContext& ctx,
     din::Json result;
     auto owner = AcquireUnlockedWallet(ctx, result);
     if (!owner) return result;
+    if (!RequireCommittedP2MRInventory(*owner,result)) return result;
     auto* wm = owner->wallet;
 
     if (!params.isMember("address") || !params["address"].is<std::string>()) {
@@ -459,6 +641,8 @@ din::Json rpc_wallet_exportp2mrseed(const ExecutionContext& ctx,
 din::Json rpc_wallet_importp2mrseed(const ExecutionContext& ctx,
                                     const din::Json&        params) {
     din::Json result;
+    if (ctx.daemon && ctx.daemon->wallet && ctx.daemon->wallet->hasActiveWallet() &&
+        RefuseIfLegacyTransparentAddressMutation(ctx, ctx.daemon->wallet, result)) return result;
     auto owner = AcquireUnlockedWallet(ctx, result);
     if (!owner) return result;
     auto* wm = owner->wallet;

@@ -1,6 +1,8 @@
 #pragma once
 #include "daemon/runtime_outbox_cursor.h"
+#include "wallet/runtime_recovery_limits.h"
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
@@ -23,7 +25,9 @@ namespace vault {class VaultService;}
 class RuntimeDeliveryWorker final {
     struct WakeState;
 public:
-    enum class WalletOutcome { Deferred, ExplicitlyAbsent, NoActiveWallet, NoLog, AppliedPrefix,
+    enum class WalletOutcome { Deferred, ResourceLimited, ExplicitlyAbsent, NoActiveWallet, NoLog,
+        AdvancedPending, // Durable bounded progress; captured wallet prefix remains incomplete.
+        AppliedPrefix,
         AppliedOrchardPrefix, // No transparent/index receipt or mixed readiness.
         AppliedImportedMixedPrefix }; // Captured BOTH-store/catalog prefix ONLY.
     enum class VaultOutcome { Deferred, NoAttachedRuntime, ObservedTip, UnchangedSinceObservation };
@@ -32,6 +36,9 @@ public:
         bool running = false;
         bool source_deferred = true;
         WalletOutcome wallet = WalletOutcome::Deferred;
+        // Process-local diagnostic: actual canonical wallet recovery calls.
+        // Repeated resource-limited wakes must leave this count unchanged.
+        uint64_t wallet_recovery_attempts = 0;
         std::optional<RuntimeOutboxCursor> wallet_head;
         std::optional<RuntimeOutboxCursor> reorg_head;
         RuntimeOutboxCursor after_intent;
@@ -49,6 +56,7 @@ public:
     struct Limits {
         size_t intents_per_slice = 32;
         std::chrono::milliseconds retry_interval{1000};
+        size_t legacy_material_limit_bytes = kWalletRecoveryMaterialLimitBytes;
     };
     explicit RuntimeDeliveryWorker(std::shared_ptr<ChainstateService>,
                                    std::shared_ptr<WalletService>);
@@ -73,12 +81,18 @@ public:
     // Start always schedules a scan from the beginning, including after Stop.
     // Call lifecycle methods outside wallet, chain and runtime ownership.
     void Start();
+    // Signal cancellation before the daemon acquires selected ownership to
+    // detach notifications. Stop() still owns and joins the thread afterward.
+    void RequestStop();
     void Stop();
     // Suitable for a preallocated post-commit handoff. No source read or work
     // runs here; repeated requests coalesce and never acknowledge delivery.
     void RequestReplay() noexcept;
     [[nodiscard]] Report Snapshot() const;
 private:
+    enum class Stage { Idle, WalletPreflight, WalletMixed, WalletOrchard,
+        WalletRecovery, RetiredNotes, Vault, Reorg };
+    friend struct RuntimeDeliveryWorkerCreationTestAccess;
     void Run() noexcept;
     bool Stopping() const;
     struct VaultObservationCache {
@@ -87,9 +101,11 @@ private:
         std::array<uint8_t,32> tip{};
     };
     void ObserveVault(Report&,VaultObservationCache&) const;
-    void RecoverWallet(Report&) const;
+    void RecoverWallet(Report&,std::optional<uint64_t>& resource_blocked_session,
+        uint64_t& recovery_attempts) const;
     void RestoreRetiredLegacyPendingNotes() const;
     bool ReconcileSlice(Report&) const;
+    void SignalStop() noexcept;
     std::shared_ptr<ChainstateService> source_;
     // Null is an explicit absence supplied by the composition owner.
     std::shared_ptr<WalletService> wallet_;
@@ -102,6 +118,7 @@ private:
         Report report;
     };
     const std::shared_ptr<WakeState> state_=std::make_shared<WakeState>();
+    mutable std::atomic<Stage> stage_{Stage::Idle};
     std::thread thread_;
 };
 } // namespace dinero

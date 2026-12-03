@@ -2488,7 +2488,7 @@ bool UtreexoForest::validateLeafIndexConsistency() const {
     return true;
 }
 
-std::vector<uint8_t> UtreexoForest::serialize() const {
+std::vector<uint8_t> UtreexoForest::serialize(bool inject_legacy_v2) const {
     std::vector<uint8_t> data;
 
     // Version 3: option-aware serialization + canonical_empty_roots_ flag.
@@ -2506,22 +2506,12 @@ std::vector<uint8_t> UtreexoForest::serialize() const {
     // remain readable (flag defaults to false, which is the pre-fork
     // mode they were written under).
     //
-    // Audit gap #10 — debug-only injection knob. With the env var
-    //   DINERO_FOREST_SERIALIZE_LEGACY_V2=1
-    // set at the moment of this call, the function emits the v2
-    // layout (no flag byte) so a regtest fixture or unit test
-    // can synthesize the exact pre-a72053a9a failure shape from
-    // the LA 2026-04-28 audit. Test-only; production daemons
-    // never set this var.
-    //
-    // Read per call (not cached as a static) so unit tests that
-    // setenv()/unsetenv() mid-test can flip the knob between
-    // serialize() calls in the same process. Cost: one getenv()
-    // per per-block forest checkpoint write — negligible at
-    // mainnet block cadence.
-    const char* legacy_env = std::getenv("DINERO_FOREST_SERIALIZE_LEGACY_V2");
-    const bool inject_legacy_v2 =
-        legacy_env != nullptr && *legacy_env != '\0' && *legacy_env != '0';
+    // Audit gap #10 — debug-only injection knob, now an explicit argument
+    // (sep3 stage C; formerly the DINERO_FOREST_SERIALIZE_LEGACY_V2 env
+    // var). When true, emit the v2 layout (no flag byte) so a regtest
+    // fixture or unit test can synthesize the exact pre-a72053a9a failure
+    // shape from the LA 2026-04-28 audit. Test-only; production callers
+    // never pass true.
     if (inject_legacy_v2) {
         data.push_back(2);  // Force the pre-fix v2 layout.
     } else {
@@ -3347,6 +3337,8 @@ bool UtreexoForest::removeLastNLeaves(uint64_t count) {
 
     std::cout << "🔄 [Utreexo Remove] Removing last " << count << " leaves" << std::endl;
     std::cout << "   numLeaves before: " << state_->numLeaves_ << std::endl;
+    const uint64_t leaves_before = state_->numLeaves_;
+    const auto roots_before = state_->roots_;
 
     // Track active leaves removed (for logging)
     uint64_t active_removed = 0;
@@ -3423,10 +3415,18 @@ bool UtreexoForest::removeLastNLeaves(uint64_t count) {
         return position >= state_->numLeaves_;
     });
 
-    // Recompute roots based on new numLeaves
-    // The roots_ array represents the binary decomposition of numLeaves
-    // We need to rebuild it based on the new count
-    rebuildRoots();
+    // Recompute roots based on new numLeaves. A tree of the new decomposition
+    // with the same start and height as a tree of the old one holds exactly
+    // the same leaves and tombstones (only positions >= the new numLeaves
+    // changed), so its root is the old root. Only the trees past the first
+    // differing bit are hashed. A full rebuildRoots() hashed the whole forest
+    // here; the Orchard tip audit stages this undo several times per block
+    // under the chain lock (~4 s each on mainnet, owner's Mac 2026-11-24).
+    // Pre-canonical forests keep the full rebuild, which also re-canonicalizes.
+    if (state_->canonical_empty_roots_)
+        rebuildRootsAfterTruncation(leaves_before, roots_before);
+    else
+        rebuildRoots();
 
 #ifdef ENABLE_UTREEXO_INVARIANT_CHECKS
     if (!validateLeafIndexConsistency()) {
@@ -3441,6 +3441,36 @@ bool UtreexoForest::removeLastNLeaves(uint64_t count) {
     std::cout << "   numRoots after: " << getNumRoots() << std::endl;
 
     return true;
+}
+
+void UtreexoForest::rebuildRootsAfterTruncation(
+    uint64_t leaves_before, const std::vector<std::optional<UtreexoHash>>& roots_before) {
+    EnsureUniqueState();
+    // Same output as rebuildRoots(): one slot per height up to the largest
+    // tree, each tree's root at its height, empty heights nullopt.
+    std::vector<std::pair<uint8_t, uint64_t>> old_trees;
+    for (uint64_t h = 64, start = 0; h-- > 0;) {
+        if ((leaves_before >> h) & 1) { old_trees.push_back({uint8_t(h), start}); start += (1ULL << h); }
+    }
+    state_->roots_.clear();
+    uint64_t position = 0;
+    for (int h = 63; h >= 0; h--) {
+        if (!((state_->numLeaves_ >> h) & 1)) continue;
+        const uint64_t tree_size = (1ULL << h);
+        std::optional<UtreexoHash> root;
+        bool reused = false;
+        for (const auto& [old_height, old_start] : old_trees) {
+            if (old_height == h && old_start == position && size_t(h) < roots_before.size()) {
+                root = roots_before[size_t(h)];
+                reused = true;
+                break;
+            }
+        }
+        if (!reused) root = computeSubtreeHash(position, tree_size);
+        while (state_->roots_.size() <= size_t(h)) state_->roots_.push_back(std::nullopt);
+        state_->roots_[size_t(h)] = root;
+        position += tree_size;
+    }
 }
 
 void UtreexoForest::rebuildRoots() {

@@ -11,6 +11,7 @@
 //   - All public functions use mutex for thread safety
 
 #include "nodecore/nodecore_ffi.h"
+#include "storage/chain_db_wallet_view.h"
 #include "daemon/daemon_app.h"
 #include "daemon/datadir_guard.h"
 #include "daemon/config.h"
@@ -531,6 +532,7 @@ int32_t nodecore_start(const char* datadir, const char* config_json) {
     std::string sync_profile = dinero::nodecore::DefaultSyncProfile();
     std::string wallet_schema_path;
     std::string assumeutxo_snapshot_path;
+    std::string wallet_recovery_v5_source_path;
     std::vector<std::string> assumeutxo_snapshot_fallback_paths;
     std::string assumeutxo_manifest_path;
     bool assumeutxo_require_manifest = false;
@@ -597,6 +599,16 @@ int32_t nodecore_start(const char* datadir, const char* config_json) {
                     return NODECORE_ERROR_INVALID_ARGS;
                 }
                 assumeutxo_snapshot_path = config["assumeutxo_snapshot"].asString();
+            }
+            if (config.isMember("wallet_recovery_v5_source")) {
+                // Native v6 wallet recovery (stage C): the preserved V5
+                // activation-parent container the composed recovery reads.
+                // Deliberately separate from assumeutxo_snapshot: it is a
+                // wallet recovery source, never a bootstrap selection.
+                if (!config["wallet_recovery_v5_source"].isString()) {
+                    return NODECORE_ERROR_INVALID_ARGS;
+                }
+                wallet_recovery_v5_source_path = config["wallet_recovery_v5_source"].asString();
             }
             if (config.isMember("assumeutxo_snapshot_fallbacks")) {
                 const auto& fallbacks = config["assumeutxo_snapshot_fallbacks"];
@@ -704,6 +716,9 @@ int32_t nodecore_start(const char* datadir, const char* config_json) {
     if (!assumeutxo_snapshot_path.empty()) {
         args_storage.push_back("--assumeutxo_snapshot=" + assumeutxo_snapshot_path);
     }
+    if (!wallet_recovery_v5_source_path.empty()) {
+        args_storage.push_back("--wallet_recovery_v5_source=" + wallet_recovery_v5_source_path);
+    }
     if (!assumeutxo_snapshot_fallback_paths.empty()) {
         std::ostringstream encoded;
         for (size_t i = 0; i < assumeutxo_snapshot_fallback_paths.size(); ++i) {
@@ -734,7 +749,6 @@ int32_t nodecore_start(const char* datadir, const char* config_json) {
     // worker owns argv AND every receipt through closed-store selection and
     // replacement teardown. The root guard stays in State until joined.
     struct Startup {
-        std::atomic<bool> initialized{false},started{false};
         std::atomic<int32_t> result{std::numeric_limits<int32_t>::max()};
     };
     auto startup=std::make_shared<Startup>();
@@ -783,10 +797,10 @@ int32_t nodecore_start(const char* datadir, const char* config_json) {
             if(cancelled())throw std::runtime_error("SDK initialization cancelled by public Stop");
             std::vector<char*> argv;for(auto& a:args)argv.push_back(a.data());
             if(!s.app->Init(int(argv.size()),argv.data()))throw std::runtime_error("SDK App Init refused");
-            ConfigureEmbeddedRuntime(*s.app);startup->initialized=true;failure=NODECORE_ERROR_START_FAILED;
+            ConfigureEmbeddedRuntime(*s.app);failure=NODECORE_ERROR_START_FAILED;
             if(cancelled())throw std::runtime_error("SDK start cancelled by public Stop");
             if(!s.app->Start())throw std::runtime_error("SDK App Start refused");
-            startup->started=true;ConfigureEmbeddedNotifier(*s.app);
+            ConfigureEmbeddedNotifier(*s.app);
             if(pending)s.app->PrepareReadmissionAfterInternalReopen(*s.datadir_guard,*pending);
             if(cancelled())throw std::runtime_error("SDK readmission cancelled by public Stop");
             // Initial App is already in State and the startup caller holds the
@@ -814,7 +828,6 @@ int32_t nodecore_start(const char* datadir, const char* config_json) {
             if(s.app)s.app->Stop();
             int32_t expected=std::numeric_limits<int32_t>::max();
             startup->result.compare_exchange_strong(expected,failure);
-            startup->initialized=true;
             Json::Value event;event["reason"]="node_thread_exception";event["error"]=error.what();
             fprintf(stderr,"[nodecore_ffi] worker stopped: %s\n",error.what());
             emit_event_json(NODECORE_EVENT_SHUTDOWN,event);
@@ -822,24 +835,18 @@ int32_t nodecore_start(const char* datadir, const char* config_json) {
             s.running=false;s.shutdown_requested=true;
             if(s.app)s.app->Stop();
             int32_t expected=std::numeric_limits<int32_t>::max();
-            startup->result.compare_exchange_strong(expected,failure);startup->initialized=true;
+            startup->result.compare_exchange_strong(expected,failure);
             emit_event(NODECORE_EVENT_SHUTDOWN,"{\"reason\":\"node_thread_exception\",\"error\":\"unknown\"}");
         }
     });
 
-    // Init was previously synchronous/unbounded; it now runs on its receipt's
-    // owning worker. Preserve the existing 30s App Start confirmation window.
-    // New journal/readmission work is separate from that window; explicit Stop
-    // cancels it, and existing per-record/corpus bounds remain unchanged.
+    // Cold v6 Start authenticates the retained catalog and selected undo proof;
+    // that real mainnet work can exceed thirty seconds. A wall-clock deadline
+    // must not impersonate public Stop or cancel a valid audit. Only the worker's
+    // final result can publish success, after every audit/readmission check.
+    // Explicit public Stop still cancels through the same epoch/flag and the
+    // failure path below joins the owner before releasing its datadir guard.
     const auto begin=std::chrono::steady_clock::now();
-    while(!startup->initialized.load()&&startup->result.load()==std::numeric_limits<int32_t>::max()&&
-          !Cancelled(s,stop_epoch))std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    const auto start_begin=std::chrono::steady_clock::now();
-    while(!startup->started.load()&&startup->result.load()==std::numeric_limits<int32_t>::max()&&
-          !Cancelled(s,stop_epoch)){
-        if(std::chrono::steady_clock::now()-start_begin>std::chrono::seconds(30)){s.shutdown_requested=true;break;}
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    }
     while(startup->result.load()==std::numeric_limits<int32_t>::max()&&!Cancelled(s,stop_epoch))
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
     const auto result=startup->result.load();
@@ -984,6 +991,9 @@ char* nodecore_get_status_json(void) {
         Json::Value busy;
         busy["running"] = false;
         busy["starting"] = true;
+        // Hosts check the Core identity on every status reply; the version is
+        // a compile-time constant, so report it here too (no lock needed).
+        busy["version"] = DINERO_VERSION_STRING;
         Json::StreamWriterBuilder busy_writer;
         busy_writer["indentation"] = "";
         return strdup_c(Json::writeString(busy_writer, busy));
@@ -1345,11 +1355,12 @@ int32_t nodecore_rescan(uint64_t from_height) {
                     chain_db = cs->GetChainDB();
                 }
             }
+            std::optional<dinero::storage::ChainDbWalletView> chain_view;
+            if (chain_db) chain_view.emplace(*chain_db, ctx.block_storage.get());
             ws->get().rescanBlockchain(
                 static_cast<int>(from_height),
                 20,
-                chain_db,
-                ctx.block_storage.get()
+                chain_view ? &*chain_view : nullptr
             );
         }
     }
@@ -1781,6 +1792,20 @@ char* nodecore_rpc_call(const char* method, const char* params_json) {
 
     try {
         auto& daemon_ctx = s.app->GetContext();
+
+        // NodeCore dispatches handlers directly, bypassing HttpRpcServer. Use
+        // the same wallet owner so an embedded RPC cannot observe the short
+        // encrypted-wallet unlock performed by wallet.createhd.
+        const std::string source = g_rpcRegistry.handlerSource(method_name);
+        const bool creating_wallet = method_name == "wallet.createhd" ||
+            method_name == "createhd" || source == "wallet.createhd" ||
+            method_name == "wallet.restore" || source == "wallet.restore";
+        std::shared_ptr<dinero::WalletService> wallet_service;
+        std::shared_lock<std::shared_mutex> creation_reader;
+        if (!creating_wallet && daemon_ctx.wallet) {
+            wallet_service = std::dynamic_pointer_cast<dinero::WalletService>(daemon_ctx.wallet);
+            if (wallet_service) creation_reader = wallet_service->AcquireCreationReader();
+        }
 
         Json::Value params(Json::arrayValue);
         if (params_json && params_json[0] != '\0') {

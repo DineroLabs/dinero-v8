@@ -33,6 +33,7 @@
 #include <set>
 #include <exception>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <ctime>
 #ifndef _WIN32
@@ -593,11 +594,21 @@ void OrchardSnapshotStore::CheckCompletedActivationRoot(const daemon::DatadirGua
 }
 std::shared_ptr<consensus::HeaderChainSelector> OrchardSnapshotStore::CompletedActivationHeaders(
     const ChainDB& db,consensus::HeaderStore& store){
-    auto retained=std::make_shared<consensus::HeaderChainSelector>();SeedRetainedHeaders(db,*retained);
+    std::vector<uint256> failed_roots;
+    Need(db.forEachHeaderMetadataStrict([&](const uint256& hash,
+            const ChainDB::PersistedHeaderMetadata& metadata) {
+        if (metadata.status_flags & (BLOCK_FAILED_VALID | BLOCK_FAILED_CHILD))
+            failed_roots.push_back(hash);
+        return true;
+    }));
+    auto retained=std::make_shared<consensus::HeaderChainSelector>();
+    retained->ReplaceFailedHeaderHashes(failed_roots);
+    SeedRetainedHeaders(db,*retained,&store);
     const auto best=retained->GetBestHeaderValue();Require(best.has_value());
     std::vector<consensus::HeaderIndexEntry> ancestry;ancestry.reserve(uint64_t(best->height)+1);
     for(uint64_t h=0;h<=best->height;++h){consensus::HeaderIndexEntry value;Require(retained->GetHeaderAtHeightCopy(uint32_t(h),value));ancestry.push_back(value);}
-    return consensus::HeaderChainSelector::RestorePreservingBranches(store,ancestry);
+    return consensus::HeaderChainSelector::RestorePreservingBranches(
+        store, ancestry, failed_roots);
 }
 std::unique_ptr<OrchardCompactStartup> OrchardSnapshotStore::OpenCompletedActivationRoot(
     const daemon::DatadirGuard& guard,AnnotatedRecursiveMutex& mutex,const ChainWriteToken& token,const BlockStorage& files,
@@ -1510,13 +1521,102 @@ void OrchardSnapshotStore::CreateFreshStore(const std::filesystem::path& destina
         if(owned){std::error_code ignored;fs::remove_all(temporary,ignored);}throw;
     }
 }
-void OrchardSnapshotStore::SeedRetainedHeaders(const ChainDB& db,consensus::HeaderChainSelector& headers) {
-    std::vector<std::pair<int32_t,uint256>> ordered;
+void OrchardSnapshotStore::SeedRetainedHeaders(const ChainDB& db,consensus::HeaderChainSelector& headers,
+    consensus::HeaderStore* pending_headers) {
+    struct RetainedHeader {
+        int32_t height;
+        uint256 hash;
+        uint32_t status_flags;
+        bool has_locator;
+    };
+    std::vector<RetainedHeader> ordered;
     Need(db.forEachHeaderMetadata([&](const auto& hash,const ChainDB::PersistedHeaderMetadata& metadata){
-        ordered.emplace_back(metadata.height,hash);return true;
-    }));std::sort(ordered.begin(),ordered.end());
-    for(const auto& [height,hash]:ordered) {
-        const auto header=Need(db.getHeader(hash));
+        ordered.push_back({metadata.height,hash,metadata.status_flags,
+            metadata.file_number!=0 || metadata.data_pos!=0 || metadata.data_size!=0 ||
+            metadata.undo_file!=0 || metadata.undo_pos!=0 || metadata.undo_size!=0});
+        return true;
+    }));
+    std::sort(ordered.begin(),ordered.end(),[](const auto& a,const auto& b){
+        return std::tie(a.height,a.hash)<std::tie(b.height,b.hash);
+    });
+    const auto selected_tip=db.getTip();
+    // Not connected: above the selected tip, or a competitor of the selected
+    // block at its height (the other side of a reorganisation that has not
+    // been carried out yet). A height the selected index cannot answer for is
+    // never treated as unconnected.
+    const auto unconnected=[&](int64_t height,const uint256& hash) {
+        if(!selected_tip.ok()||height<=0)return false;
+        if(height>selected_tip->height)return true;
+        const auto chosen=db.getBlockHashByHeight(int(height));
+        return chosen.ok()&&*chosen!=hash;
+    };
+    for(const auto& row:ordered) {
+        const auto stored=db.getHeader(row.hash);
+        if (!stored.ok()) {
+            // Bounded retention can remove an invalidated header-only branch
+            // from HeaderStore while ChainDB keeps its operator status. Such a
+            // row cannot be seeded, but reconsider must remain possible after
+            // startup. Never skip a missing selected or body-backed header.
+            const bool pruned_failed_header_only = stored.status()==Status::NotFound &&
+                row.height>0 &&
+                (row.status_flags & (BLOCK_FAILED_VALID|BLOCK_FAILED_CHILD)) &&
+                (row.status_flags & BLOCK_VALID_MASK)==BLOCK_VALID_HEADER &&
+                !(row.status_flags & (BLOCK_HAVE_DATA|BLOCK_HAVE_UNDO)) &&
+                !row.has_locator;
+            if (pruned_failed_header_only) continue;
+            // Ordinary P2P download can persist a body/metadata before connect
+            // writes its raw ChainDB header: a future block, or a competitor of
+            // a selected block when the chain is about to reorganise (it then
+            // sits at or below the tip's height). HeaderStore already owns
+            // that header. Revalidate it with this selector, matching every
+            // identity/work field, without accepting the queued body or moving
+            // selected state. Missing selected/executed/undo rows still refuse.
+            const bool queued_header = stored.status()==Status::NotFound && pending_headers &&
+                unconnected(row.height,row.hash) &&
+                (row.status_flags&BLOCK_VALID_HEADER) &&
+                !(row.status_flags&(BLOCK_VALID_TREE|BLOCK_VALID_TRANSACTIONS|BLOCK_VALID_SCRIPTS)) &&
+                !(row.status_flags&(BLOCK_FAILED_VALID|BLOCK_FAILED_CHILD|BLOCK_HAVE_UNDO));
+            if (queued_header) {
+                consensus::HeaderIndexEntry pending;
+                const auto metadata=Need(db.getHeaderMetadata(row.hash));
+                Require(pending_headers->LoadHeader(row.hash,pending));
+                Require(pending.hash==row.hash && pending.header.GetHash()==row.hash &&
+                    pending.height==uint32_t(row.height) && pending.height==uint32_t(metadata.height) &&
+                    pending.prev_hash==metadata.parent_hash && pending.header.prev_block_hash==metadata.parent_hash &&
+                    pending.chainwork==metadata.chainwork);
+                // Bodies can arrive out of order: intervening future headers
+                // may exist only in HeaderStore, without any ChainDB metadata
+                // yet. Complete that header-only closure above the durable tip.
+                // Never use it to rescue missing selected/executed ancestry.
+                std::vector<consensus::HeaderIndexEntry> closure;
+                for(auto entry=pending;!headers.ContainsHeader(entry.hash);) {
+                    Require(unconnected(int64_t(entry.height),entry.hash)&&
+                        entry.hash==entry.header.GetHash()&&entry.prev_hash==entry.header.prev_block_hash);
+                    const auto claim=db.getHeaderMetadata(entry.hash);
+                    if(claim.ok()) {
+                        Require(claim->height==int32_t(entry.height)&&claim->parent_hash==entry.prev_hash&&
+                            claim->chainwork==entry.chainwork&&(claim->status_flags&BLOCK_VALID_HEADER)&&
+                            !(claim->status_flags&(BLOCK_VALID_TREE|BLOCK_VALID_TRANSACTIONS|BLOCK_VALID_SCRIPTS|
+                                BLOCK_FAILED_VALID|BLOCK_FAILED_CHILD|BLOCK_HAVE_UNDO)));
+                    } else Require(claim.status()==Status::NotFound);
+                    closure.push_back(entry);
+                    if(headers.ContainsHeader(entry.prev_hash))break;
+                    consensus::HeaderIndexEntry parent;Require(pending_headers->LoadHeader(entry.prev_hash,parent));
+                    Require(parent.hash==entry.prev_hash&&uint64_t(parent.height)+1==entry.height);entry=std::move(parent);
+                }
+                for(auto it=closure.rbegin();it!=closure.rend();++it) {
+                    Require(headers.AddHeader(it->header));const auto checked=headers.GetHeaderValue(it->hash);
+                    Require(checked&&checked->height==it->height&&checked->chainwork==it->chainwork);
+                }
+                const auto checked=headers.GetHeaderValue(row.hash);
+                Require(checked&&checked->height==pending.height&&checked->chainwork==pending.chainwork);
+                continue;
+            }
+            throw std::runtime_error("Retained Orchard header unavailable at height "+
+                std::to_string(row.height)+" hash="+row.hash.GetHex()+
+                " status="+std::to_string(static_cast<int>(stored.status())));
+        }
+        const auto header=Need(std::move(stored));
         // Only genuinely validated headers enter the selector. Invalid or
         // orphaned side records cannot rescue a missing selected ancestry.
         (void)headers.AddHeader(header);
@@ -1524,6 +1624,11 @@ void OrchardSnapshotStore::SeedRetainedHeaders(const ChainDB& db,consensus::Head
 }
 consensus::OrchardSnapshotSection OrchardSnapshotStore::Capture(const ChainDB& db,
     consensus::OrchardSnapshotProfile profile,const std::vector<uint8_t>& accumulator) {
+    return Capture(db,profile,accumulator,{});
+}
+consensus::OrchardSnapshotSection OrchardSnapshotStore::Capture(const ChainDB& db,
+    consensus::OrchardSnapshotProfile profile,const std::vector<uint8_t>& accumulator,
+    std::shared_ptr<const consensus::OrchardSnapshotCatalog> retained,bool project) {
     using namespace consensus;OrchardSnapshotSection s;s.profile=profile;s.accumulator=accumulator;
     s.state=Need(db.getOrchardState());s.retirement=Need(db.getLegacyRetirementState());
     s.base_catalog=storage::catalog::State::Decode(Need(db.getOrchardCatalogState(s.state.block_hash)));
@@ -1538,6 +1643,24 @@ consensus::OrchardSnapshotSection OrchardSnapshotStore::Capture(const ChainDB& d
         s.state.height>=Params().witness_commitment_enforcement_height).WireBytes();
     Need(db.forEachOrchardNullifier([&](const auto& nf,const auto& owner){s.nullifiers.push_back(nf);return true;}));
     Need(db.forEachOrchardAnchor([&](const auto& anchor,uint64_t refs){s.anchors.push_back({anchor,refs});return true;}));
+    if(retained) {
+        if(project)retained=OrchardSnapshotCatalog::Project(std::move(retained),s.parent_catalog,s.base_catalog,
+            [&](const uint256& id){return Need(db.getOrchardCatalogNode(id));});
+        // Reuse only the immutable decoded scratch bytes. The live store is
+        // freshly checked in key order, with no node-sized random-I/O copy and
+        // no authority from a cached existence/absence result. Missing, changed
+        // or unreadable source records still refuse before enrollment.
+        rocksdb::ReadOptions reads;reads.verify_checksums=true;reads.fill_cache=false;
+        std::unique_ptr<rocksdb::Iterator> it(db.db_->NewIterator(reads,db.cf_[db.idx_utreexo_].get()));
+        const std::string prefix="Morchard_catalog_v1/node/";it->Seek(prefix);
+        retained->ForEach([&](const uint256& id,const std::string& bytes) {
+            auto key=prefix;key.append(reinterpret_cast<const char*>(id.data),32);
+            while(it->Valid()&&it->key().compare(rocksdb::Slice(key))<0)it->Next();
+            Require(it->Valid()&&it->key()==rocksdb::Slice(key)&&it->value()==rocksdb::Slice(bytes));
+        });
+        Require(it->status().ok());s.disk_nodes=std::move(retained);
+        ValidateOrchardSnapshotSection(s);return s;
+    }
     const auto read=[&](const auto& id){return Need(db.getOrchardCatalogNode(id));};
     auto inventory=std::make_shared<OrchardSnapshotCatalog>(std::filesystem::path(db.db_->GetName()).parent_path());
     for(const auto* state:{&s.parent_catalog,&s.base_catalog}) {
@@ -1924,7 +2047,11 @@ OrchardSnapshotStore::Publication OrchardSnapshotStore::Install(AnnotatedRecursi
 }
 std::unique_ptr<OrchardBranchReplay> OrchardSnapshotStore::ReplayFromBaseline(const ChainDB& db,
     const consensus::HeaderChainSelector& headers,uint32_t height,const uint256& hash,const arith_uint256& work) {
-    const auto baseline=ReadBaseline(db);(void)Authenticate(baseline,headers,Params().state_commitment_burial_depth);
+    // The baseline was installed only after full burial and is now authenticated
+    // by its durable proof digest. A later rollback may leave it at the selected
+    // tip; recheck its selected ancestry and complete proof without requiring
+    // the historical descendants to remain selected.
+    const auto baseline=ReadBaseline(db);(void)Authenticate(baseline,headers,0);
     std::vector<BlockHeader> history(size_t(baseline.state.height)+1);auto previous=baseline.state.block_hash;
     for(size_t remaining=history.size();remaining;--remaining) {
         const auto row=headers.GetHeaderValue(previous);Require(row&&row->height==remaining-1);
@@ -1959,7 +2086,7 @@ bool OrchardSnapshotStore::RecoverBaseMarkers(AnnotatedRecursiveMutex& mutex,Cha
     using namespace consensus;mutex.AssertHeld("recover authenticated v6 base markers");
     const auto floor=storage::ReadOrchardSnapshotBase(db);Require(bool(floor));const auto tip=Need(db.getTip());
     if(tip.height>=int(floor->height))return false;
-    const auto baseline=ReadBaseline(db);const auto context=Authenticate(baseline,headers,Params().state_commitment_burial_depth);
+    const auto baseline=ReadBaseline(db);const auto context=Authenticate(baseline,headers,0);
     const auto consistent=Need(db.getValidatedTip());
     Require(tip.height>=0&&consistent.hash==tip.hash&&consistent.height==tip.height);
     uint256 old_ancestor;uint32_t base_height=0;
@@ -1988,17 +2115,32 @@ bool OrchardSnapshotStore::RecoverBaseMarkers(AnnotatedRecursiveMutex& mutex,Cha
     Need(db.setValidatedTip(token,floor->block,int(floor->height),&batch));
     StageOrchardSnapshotJournal(context,header,baseline.base_catalog.work,baseline.state,
         UtreexoStump::deserialize(baseline.base_catalog.stump),batch);
-    (void)Authenticate(baseline,headers,Params().state_commitment_burial_depth);
+    (void)Authenticate(baseline,headers,0);
     std::unique_lock<std::mutex> selection(headers.mutex_);const auto* best=headers.best_header_;
     const auto* selected_base=best?best->GetAncestor(floor->height):nullptr;
-    Require(selected_base&&selected_base->hash==floor->block&&
-        uint64_t(best->height)>=uint64_t(floor->height)+Params().state_commitment_burial_depth);
+    Require(selected_base&&selected_base->hash==floor->block);
     Need(db.writeBatch(token,std::move(batch),true));return true;
 }
 OrchardSnapshotStore::Publication OrchardSnapshotStore::Restore(AnnotatedRecursiveMutex& mutex,const ChainDB& db,
     const consensus::HeaderChainSelector& headers) {
+    return Restore(mutex,db,headers,StartupReads{});
+}
+OrchardSnapshotStore::Publication OrchardSnapshotStore::Restore(AnnotatedRecursiveMutex& mutex,const ChainDB& db,
+    const consensus::HeaderChainSelector& headers,const StartupReads& retained) {
     using namespace consensus;mutex.AssertHeld("restore authenticated Orchard snapshot");
-    const auto base=ReadBaseline(db);(void)Authenticate(base,headers,Params().state_commitment_burial_depth);
+    const auto descriptor=storage::ReadOrchardSnapshotBase(db);Require(bool(descriptor));
+    auto baseline=retained.baseline;
+    if(baseline) {
+        Require(retained.base&&*retained.base==*descriptor);
+        crypto::CSHA256 hash;uint64_t loaded=0,part=0;
+        while(loaded<descriptor->proof_bytes) {
+            std::string bytes;Need(db.getRaw(storage::OrchardSnapshotProofKey(descriptor->proof_digest,part++),bytes));
+            Require(bytes.size()==std::min<uint64_t>(storage::OrchardSnapshotProofChunkBytes,descriptor->proof_bytes-loaded));
+            hash.Write(bytes);loaded+=bytes.size();
+        }
+        uint256 digest;hash.Finalize(digest.data);Require(digest==descriptor->proof_digest);
+    } else baseline=std::make_shared<const OrchardSnapshotSection>(ReadBaseline(db));
+    const auto& base=*baseline;(void)Authenticate(base,headers,0);
     const auto tip=Need(db.getTip()),consistent=Need(db.getValidatedTip());
     Require(tip.height>=int(base.state.height)&&tip.hash==consistent.hash&&tip.height==consistent.height);
     const auto selected=storage::catalog::State::Decode(Need(db.getOrchardCatalogState(tip.hash)));
@@ -2011,7 +2153,9 @@ OrchardSnapshotStore::Publication OrchardSnapshotStore::Restore(AnnotatedRecursi
             return headers.GetAncestorHashByHash(tip.hash,height,hash,selected_height)&&selected_height==uint32_t(tip.height);
         }));accumulator=restored.serializeCanonicalLeaves(ORCHARD_SNAPSHOT_MAX_SECTION_BYTES);
     }
-    const auto current=Capture(db,base.profile,accumulator);(void)Authenticate(current,headers,0,false);
+    const auto current=Capture(db,base.profile,accumulator,
+        retained.selected_nodes?retained.selected_nodes:base.disk_nodes,!retained.selected_nodes);
+    (void)Authenticate(current,headers,0,false);
     uint256 base_ancestor;uint32_t selected_height=0;
     Require(headers.GetAncestorHashByHash(tip.hash,base.state.height,base_ancestor,selected_height)&&
         selected_height==uint32_t(tip.height)&&base_ancestor==base.state.block_hash);
@@ -2023,6 +2167,7 @@ OrchardSnapshotStore::Publication OrchardSnapshotStore::Restore(AnnotatedRecursi
         legacy.height==tip.height&&legacy.block_hash==tip.hash&&legacy.shielded_root==current.retirement.record.tree_root&&
         legacy.tree_size==current.retirement.record.tree_size&&legacy.nullifier_count==current.retirement.record.nullifier_count);
     Publication publication;
+    publication.reads={descriptor,std::move(baseline),current.disk_nodes};
     if(compact) {
         Require(ReadCoins(db).empty()&&storage::ReadOrchardCompactStorageBinding(db)==
             storage::EncodeOrchardCompactStorageBinding(selected));

@@ -8,7 +8,7 @@
 #include "wallet/orchard_account_catalog.h"
 #include "wallet/orchard_proof_jobs.h"
 #include "wallet/runtime_funding_candidates.h"
-namespace dinero { class ChainstateService; class RuntimeOrdinaryDelivery; class RuntimeWalletRecovery; struct RuntimeOutboxCursor; class WalletManager; class RuntimeAccountReplay; struct WalletSigningIdentity; struct UnsignedTransaction; struct PendingPaymentIntent; struct SignResult; }
+namespace dinero { class RuntimeOrdinaryDelivery; class RuntimeWalletRecovery; struct RuntimeOutboxCursor; class WalletManager; class RuntimeAccountReplay; struct WalletSigningIdentity; struct UnsignedTransaction; struct PendingPaymentIntent; struct SignResult; }
 namespace dinero::wallet {
 class AuthenticatedShieldInputs;
 // Narrow request classification after authenticated catalog restoration.
@@ -23,6 +23,79 @@ public:
 private:
     Code code_;
 };
+// An unsigned operation whose saved plan was made by the first Orchard
+// builds. This build cannot rebuild that plan, so the operation can never be
+// finished. It was cancelled when it was asked for: nothing was sent, what it
+// had set aside is free, and the payment has to be made again.
+class OrchardSavedPlanRetired final : public std::runtime_error {
+public:
+    OrchardSavedPlanRetired() : std::runtime_error(
+        "This saved request was made by an older version and can no longer be finished. It has been cancelled; nothing was sent. Make the payment again.") {}
+};
+// A request that names an Orchard account this wallet does not have.
+class OrchardAccountNotFound final : public std::runtime_error {
+public:
+    OrchardAccountNotFound() : std::runtime_error("No such Orchard account in this wallet") {}
+};
+// A cancel request for an operation that is not a Reserved entry of this account.
+class OrchardOperationNotCancellable final : public std::runtime_error {
+public:
+    enum class Code { NotFound, Signed, NotSigned, Shield, MayHaveLeft, InMempool, Observed, Cancelled };
+    explicit OrchardOperationNotCancellable(Code code)
+        : std::runtime_error(Text(code)), code_(code) {}
+    Code Reason() const noexcept { return code_; }
+private:
+    static const char* Text(Code code) noexcept {
+        switch(code){
+            case Code::Signed: return "The operation is already signed and cannot be cancelled";
+            case Code::NotSigned: return "The operation is not signed yet; cancel it as a saved request";
+            case Code::Shield: return "A signed shield cannot be cancelled";
+            case Code::MayHaveLeft: return "The payment was handed to the network, or may have been; it cannot be cancelled";
+            case Code::InMempool: return "The payment is waiting to be confirmed; it cannot be cancelled";
+            case Code::Observed: return "The chain has already seen this payment; it cannot be cancelled";
+            case Code::Cancelled: return "The operation was cancelled; it is not sent";
+            default: return "No such Orchard operation in this account";
+        }
+    }
+    Code code_;
+};
+// A spend whose fee cannot meet the mempool's minimum rate at its exact size.
+// Thrown before anything is reserved, proved or stored: nothing to undo.
+class OrchardFeeBelowMinimum final : public std::runtime_error {
+public:
+    OrchardFeeBelowMinimum(uint64_t required_fee_una,uint64_t virtual_size)
+        : std::runtime_error("Network fee is below the minimum for this payment's size"),
+          required_fee_una_(required_fee_una),virtual_size_(virtual_size) {}
+    uint64_t RequiredFeeUna() const noexcept { return required_fee_una_; }
+    uint64_t VirtualSize() const noexcept { return virtual_size_; }
+private:
+    uint64_t required_fee_una_,virtual_size_;
+};
+// A fee estimate found that the account cannot pay the amounts plus the fee
+// they need, at any fee (OrchardAccountDelivery::EstimateSpendFee).
+class OrchardInsufficientForFee final : public std::runtime_error {
+public:
+    OrchardInsufficientForFee():std::runtime_error("Insufficient Orchard funds for this payment and its fee"){}
+};
+// Throws OrchardFeeBelowMinimum, naming the smallest admissible fee, when
+// fee/vsize is below min_fee_rate, with the mempool's comparison exactly.
+// A rate of 0 checks nothing (no mempool).
+void RequireOrchardFeeRate(uint64_t fee,uint64_t vsize,double min_fee_rate);
+// The largest virtual size a shield spending these coins can have once it is
+// signed. A taproot coin's signature has one size, so for those the bound is
+// the exact size; a witness-v0 key-hash coin's signature varies by a few
+// bytes and its largest size is used. No value when a coin is of a kind the
+// shield signer does not sign: its size is then not known here.
+std::optional<uint64_t> ShieldVirtualSizeBound(std::span<const orchard::ResolvedInput> inputs,
+    std::span<const orchard::TransparentOutput> outputs,size_t payments,uint64_t fee);
+// The same check for a shield whose coins are chosen and whose change address
+// is not issued yet, so that a refusal uses up no address. Change, when there
+// is any, goes to a taproot address: its size does not depend on which one.
+void RequireShieldFeeRateBeforeChange(std::span<const orchard::ResolvedInput> inputs,bool has_change,
+    size_t payments,uint64_t fee,double min_fee_rate);
+// The mempool's virtual size of an Orchard transaction: weight is three times
+// the txid preimage plus the canonical bytes (orchard_mempool_transaction.cpp).
+uint64_t OrchardVirtualSize(const orchard::TransactionEnvelope&);
 // An unforgeable, process-local capture of authenticated account bytes restored
 // against one retained immutable replay. This carries no durable authority:
 // the writer must authenticate the complete capture again in its transaction.
@@ -163,6 +236,63 @@ public:
     static IssuedReceiver IssueCatalogReceiverForReplay(WalletManager&,uint64_t session,
         const Profile&,const RuntimeAccountReplay&,orchard::WalletScope);
 
+    // Whether a signed operation's transaction may have left this node. Kept
+    // in its own table, outside every sealed Orchard snapshot, so a binary
+    // that predates it opens the wallet unchanged and ignores it.
+    //
+    // A row is written in the transaction that makes an operation signed:
+    // signed here, handed to nothing. RecordSubmissionAttempt is committed
+    // BEFORE the transaction is handed to the mempool (which relays at once),
+    // and RecordSubmissionOutcome after. A crash in between leaves an attempt
+    // counted, which reads as "may have left". An admission is never undone.
+    // Attempts in flight are counted, so overlapping calls cannot clear each
+    // other. Needs neither the seed nor an unlocked wallet.
+    //
+    // Unknown never reads as safe: an operation with no row (signed by an
+    // earlier binary) may have left, and its first attempt records it as sent.
+    static void RecordSubmissionAttempt(WalletManager&,uint64_t session,const orchard::Hash& operation);
+    static void RecordSubmissionOutcome(WalletManager&,uint64_t session,const orchard::Hash& operation,bool may_have_left);
+    [[nodiscard]] static bool SubmissionMayHaveLeft(WalletManager&,uint64_t session,const orchard::Hash& operation);
+
+    // Remove one SIGNED spend whose transaction is known not to have left
+    // this node, and release its notes. Refuses with
+    // OrchardOperationNotCancellable unless all hold: the entry is a signed
+    // spend (not a shield); the account has no chain observation of it; the
+    // submission record says it was signed here, never admitted, and has no
+    // attempt in flight; and in_mempool, called with the signed bytes before
+    // the write and with no wallet owner held, says it is not waiting there.
+    // The removal and a "cancelled" mark in the submission record commit
+    // together; RecordSubmissionAttempt refuses a cancelled operation, so a
+    // finish that read the entry earlier cannot send it afterwards.
+    // What this cannot know: whether a copy of this wallet elsewhere sent it.
+    // The caller must say so to the user.
+    static uint64_t CancelSignedSpendForReplay(WalletManager&,uint64_t session,
+        const Profile&,const RuntimeAccountReplay&,const orchard::Hash& operation_id,
+        const std::function<bool(const std::vector<uint8_t>& transaction)>& in_mempool);
+private:
+    static uint64_t CancelOperationForReplay(WalletManager&,uint64_t session,
+        const Profile&,const RuntimeAccountReplay&,const orchard::Hash& operation_id,OrchardProofJobs*,
+        const std::function<bool(const std::vector<uint8_t>&)>* signed_in_mempool);
+public:
+
+    // Text form of an existing account's full viewing key, for an auditor.
+    // Whoever holds it sees every payment the account received and made, and
+    // cannot spend. Needs the unlocked wallet (the key is derived from its
+    // seed and is not stored). Reads only: no account, address or state is
+    // written. An account the wallet does not have refuses with
+    // OrchardAccountNotFound.
+    static std::string ExportViewingKeyText(WalletManager&,uint64_t session,uint32_t account);
+
+    // Remove one Reserved (not yet signed) operation and release what it held:
+    // its notes, or a shield's transparent inputs, live only in that entry.
+    // Same capture/recheck/FULL-transaction discipline as issuance. A signed
+    // (Ready) or unknown operation refuses with OrchardOperationNotCancellable
+    // and nothing changes. After COMMIT, the in-memory proof job for this ID,
+    // if any, is cancelled or its unused result discarded; a running proof
+    // finishes and is discarded. Returns the new account revision.
+    static uint64_t CancelReservedForReplay(WalletManager&,uint64_t session,
+        const Profile&,const RuntimeAccountReplay&,const orchard::Hash& operation_id,OrchardProofJobs*);
+
     // A pure Orchard-input spend. The randomized plan escapes only after its
     // nullifiers and any internal change receiver are retained and committed.
     // Caller must prove outside the wallet lease, persist Ready through the
@@ -235,7 +365,10 @@ public:
         WalletManager&,uint64_t session,const Profile&,uint64_t expected_revision,
         const RuntimeAccountReplay&,const orchard::Hash& request_id,
         std::span<const orchard::WalletPayment>,std::span<const orchard::TransparentOutput>,
-        uint64_t fee_una,OrchardProofJobs&);
+        uint64_t fee_una,OrchardProofJobs&,
+        // >0: refuse, before reserving, a fee below this rate (una per vbyte,
+        // compared exactly as mempool admission does) at the spend's exact size.
+        double min_fee_rate=0.0);
     struct OwnedProof {
         uint64_t revision;
         std::optional<OrchardProofJobs::State> state;
@@ -332,6 +465,23 @@ public:
         OrchardAccountCatalog::Snapshot catalog;
         std::vector<Enrolled> accounts;
     };
+    // What a spend or unshield of this intent would cost, without reserving
+    // or changing anything. It runs the SAME note selection and sizing as the
+    // queue path (one function, SizeSpendForIntent in the .cpp) and repeats
+    // it until the fee covers the size that fee itself produces: a higher fee
+    // can take one more note, or add or drop the change output, and that
+    // changes the action count. The figure is advice for the caller's fee
+    // field; the queue-time check remains the authority and may still refuse
+    // (an account that moved, a reconciled operation).
+    struct SpendFeeEstimate {
+        uint64_t required_fee_una=0;
+        uint64_t virtual_size=0;
+        uint32_t actions=0;
+        uint64_t account_revision=0;
+    };
+    static SpendFeeEstimate EstimateSpendFee(const CatalogEnrolled& inventory,uint32_t account,
+        std::span<const orchard::WalletPayment> payments,std::span<const orchard::TransparentOutput> outputs,
+        double min_fee_rate);
     // Capture the complete authenticated declared inventory in one transaction,
     // restore owned current/parent payloads after releasing this API's owners,
     // then authenticate/recheck the full capture before return. A caller's outer
@@ -340,6 +490,40 @@ public:
     // This as-of observation is not authority to commit later wallet effects.
     static CatalogEnrolled ReadCatalogForReplay(
         WalletManager&,uint64_t session,const RuntimeAccountReplay&);
+    // The same as-of observation for callers that only report it (the
+    // wallet.orchard.* read RPCs). Restoring a catalog is the expensive part
+    // of a read, and its result depends only on the wallet's captured bytes:
+    // while those are unchanged, the catalog restored for them is returned
+    // again. Capture and comparison run under the wallet lease; restoration
+    // never does, so a reader cannot keep delivery waiting for it. The result
+    // is immutable and shared; it is not authority for any wallet effect.
+    static std::shared_ptr<const CatalogEnrolled> ObserveCatalogForReplay(
+        WalletManager&,uint64_t session,const RuntimeAccountReplay&);
+    // Drops the remembered observation (wallet closed or locked; tests).
+    static void ForgetObservedCatalog();
+    // How many observations restored a catalog instead of reusing one.
+    static uint64_t ObservedCatalogRestores();
+    // Delivery carries its catalog from one event to the next. Every catalog
+    // recovery plan restores the wallet's captured bytes; that restore (the
+    // whole current+retained inventory, ~12 s per event on a mainnet wallet)
+    // is skipped when the fresh capture Rechecks equal to the bytes the last
+    // restore or delivery commit produced and every account's delivery point
+    // still resolves to its checkpoint in the caller's view. After a delivery
+    // pass, RememberCatalogRecovery records the committed catalog against a
+    // fresh capture, and publishes it to readers (ObserveCatalogForReplay).
+    // Any other byte change (a send, shield, restore, foreign write) misses
+    // and restores exactly as before. Cleared on lock and session change.
+    static void RememberCatalogRecovery(WalletManager&,uint64_t session,
+        const RuntimeAccountReplay&,const CatalogEnrolled&);
+    static void ForgetCatalogRecovery();
+    // Recovery plans that restored a catalog instead of reusing one.
+    static uint64_t CatalogRecoveryRestores();
+    // Moves on every ForgetCatalogRecovery (lock, auto-lock, session change).
+    static uint64_t CatalogRecoveryGeneration();
+    // Complete catalog captures taken by any path, since start.
+    static uint64_t CatalogCaptures() noexcept;
+    // Tests: on every reuse, also restore and require an identical catalog.
+    static void VerifyCatalogRecoveryReuseForTest(bool);
     // Same complete catalog/current/reached/retained validation inside the
     // caller's active wallet lease and SQLite transaction. Read-only: never
     // starts, commits or rolls back that transaction, including on refusal.
@@ -354,6 +538,47 @@ public:
     // effects in the SAME account transaction. Missing ancestry/capacity refuses.
     static Applied ApplyForReplay(WalletManager&,uint64_t session,const Profile&,
         uint64_t expected_revision,const RuntimeAccountReplay&,uint64_t sequence);
+    // v8.2.4 active retention bound. Retaining delivery adds one row per
+    // account per event and OrchardOwnershipInventory refuses a wallet past
+    // kMaxRows, so unbounded history made every Orchard wallet unusable after
+    // ~65k events. For each catalog account whose retained rows exceed
+    // kRetainedWindow+kRetainedSlack, keep the kRetainedWindow linked parents
+    // of its current revision, authenticate them, delete the rest, and cut the
+    // oldest kept parent link to zero (the shape recovery adoption already
+    // installs). Its own transaction; call only after every account of a
+    // delivery step has committed, never inside a catalog plan. Returns rows
+    // deleted. A later rewind past the window refuses (kRewindBeyondWindow).
+    // Retained rows share OrchardOwnershipInventory::kMaxRows (65,536) across
+    // ALL accounts. kRetainedBudget (75%) is split evenly over the catalog's
+    // accounts: each gets share=budget/accounts rows = window + slack, with
+    // window capped at kRetainedWindow (256) and slack at kRetainedSlack (64).
+    // A larger catalog shrinks both, so n*(window+slack) <= budget for every
+    // catalog the format allows (<=1,024 accounts: window 24, slack 24).
+    // New accounts stop at kMaxRetainedAccounts (128) so every wallet created
+    // by this release keeps the full documented 256-parent rewind window:
+    // 128*(256+64) = 40,960 <= 49,152. Only pre-cap catalogs (129-1,024
+    // accounts) get a smaller window, and a deeper rewind refuses with
+    // kRewindBeyondWindow. Archive identities never retain rows
+    // (OrchardOperationArchive uses non-retaining StageReplace only).
+    static constexpr size_t kRetainedWindow=256,kRetainedSlack=64;
+    static constexpr size_t kRetainedBudget=49152,kMaxRetainedAccounts=128;
+    static size_t RetainedShareFor(size_t accounts) noexcept {
+        return accounts?kRetainedBudget/accounts:kRetainedBudget;
+    }
+    static size_t RetainedSlackFor(size_t accounts) noexcept {
+        const size_t half=RetainedShareFor(accounts)/2;
+        return half<kRetainedSlack?half:kRetainedSlack;
+    }
+    static size_t RetainedWindowFor(size_t accounts) noexcept {
+        const size_t window=RetainedShareFor(accounts)-RetainedSlackFor(accounts);
+        return window>kRetainedWindow?kRetainedWindow:window;
+    }
+    static constexpr const char* kRewindBeyondWindow=
+        "Orchard rewind is deeper than the retained history window";
+    // window_for_test!=0 (tests only) prunes every account to that window
+    // with no slack, so a test can drive the prune transaction directly.
+    static size_t BoundRetainedHistory(WalletManager&,uint64_t session,const RuntimeAccountReplay&,
+        size_t window_for_test=0);
     static Applied ReconcileForReplay(WalletManager&,uint64_t session,const Profile&,
         uint64_t expected_revision,const RuntimeAccountReplay&);
     static Applied Connect(WalletManager&, uint64_t session, const Profile&,
@@ -368,12 +593,18 @@ public:
         const OrchardBlockCandidate&, const RestorePoint& parent);
     static Applied Historical(WalletManager&, uint64_t session, const Profile&,
         uint64_t expected_revision, const RestorePoint&, const RuntimeOutboxEvent&);
-private:
-    friend class dinero::ChainstateService;
+    // ── Producer replay surface ──────────────────────────────────────────
+    // Formerly reachable only through a ChainstateService friend grant. None
+    // of the entry points below trust their caller: each authenticates the
+    // session and lease, the catalog, and the supplied immutable replay in
+    // its own transaction (or the caller's, where the name says
+    // InTransaction), and refuses on any divergence. Restriction is by that
+    // evidence, never by caller identity.
     static std::unique_ptr<OrchardAccount0RecoveryPlan> PrepareRecoveredAccount0(
         WalletManager&,uint64_t,const RuntimeAccountReplay&,bool restart);
     static void CommitRecoveredAccount0(WalletManager&,uint64_t,
         std::unique_ptr<OrchardAccount0RecoveryPlan>);
+private:
     friend struct OrchardDetachedShieldSigningTestAccess;
     static std::unique_ptr<orchard::TransactionEnvelope> SignShieldWithRestorePoints(
         WalletManager&,uint64_t,const Profile&,const RuntimeAccountReplay&,const orchard::Hash&,
@@ -388,12 +619,14 @@ private:
         std::span<const orchard::ResolvedInput>,std::span<const orchard::WalletPayment>,
         std::span<const orchard::TransparentOutput>,uint64_t,
         const std::function<RestorePoint(RuntimeOutboxCursor)>&);
-    // Never acquires a source owner. The selected service retains its real
-    // validated owner; an optional lexical callback rechecks that held source
+public:
+    // Never acquires a source owner. The producer retains its real validated
+    // owner; an optional lexical callback rechecks that held source
     // immediately before this checked Ready/history COMMIT.
     static FinalizedProof CommitCatalogFinalization(WalletManager&,uint64_t,
         std::unique_ptr<OrchardCatalogFinalizationPlan>,const consensus::VerifiedOrchardAuthorizations&,
         const std::function<void()>& current_source={});
+private:
     friend struct OrchardDetachedIssuanceTestAccess;
     friend struct OrchardDetachedProofReadTestAccess;
     enum class CatalogProofRequest { Any, Spend, Shield, StoredSpend, StoredShield };
@@ -410,16 +643,20 @@ private:
     friend class OrchardCatalogRecoveryPlan;
     friend class dinero::RuntimeWalletRecovery;
     friend struct OrchardDetachedRecoveryTestAccess;
+public:
     enum class CatalogRecoveryAction { Observe, Apply, Reconcile };
     static std::unique_ptr<OrchardCatalogRecoveryPlan> PrepareCatalogRecovery(
         WalletManager&,uint64_t,const RuntimeAccountReplay&,CatalogRecoveryAction,uint64_t=0);
+private:
     static std::unique_ptr<OrchardCatalogRecoveryPlan> PrepareCatalogRecoveryWithPoints(
         WalletManager&,uint64_t,const RuntimeAccountReplay&,CatalogRecoveryAction,uint64_t,
         const std::function<RestorePoint(RuntimeOutboxCursor)>&);
     static void CompleteCatalogRecoveryWithPoints(OrchardCatalogRecoveryPlan&,CatalogRecoveryAction,uint64_t,
         const std::function<RestorePoint(RuntimeOutboxCursor)>&);
+public:
     static const CatalogEnrolled& CatalogRecoveryBefore(const OrchardCatalogRecoveryPlan&);
     static void RecheckCatalogRecoveryInTransaction(WalletManager&,uint64_t,const OrchardCatalogRecoveryPlan&);
+private:
     static Applied CommitCatalogRecoveryAccount(WalletManager&,uint64_t,OrchardCatalogRecoveryPlan&,size_t,
         const std::function<void()>& current_source={});
 
@@ -440,17 +677,26 @@ private:
     // callers always obtain every point from the supplied validated view.
     static CatalogEnrolled ReadCatalogWithRestorePoints(WalletManager&,uint64_t,
         const RuntimeAccountReplay&,const std::function<RestorePoint(RuntimeOutboxCursor)>&);
-    friend class dinero::ChainstateService;
     friend struct OrchardDetachedOrdinaryPaymentTestAccess;
+public:
     static std::unique_ptr<OrchardCatalogRecoveryPlan> PrepareOrdinaryPaymentForReplay(
         WalletManager&,const WalletSigningIdentity&,const RuntimeAccountReplay&);
+private:
     static std::unique_ptr<OrchardCatalogRecoveryPlan> PrepareOrdinaryPaymentWithPoints(
         WalletManager&,const WalletSigningIdentity&,const RuntimeAccountReplay&,
         const std::function<RestorePoint(RuntimeOutboxCursor)>&);
+public:
     static SignResult CommitOrdinaryPaymentForReplay(WalletManager&,const WalletSigningIdentity&,
         std::unique_ptr<OrchardCatalogRecoveryPlan>,const UnsignedTransaction&,const PendingPaymentIntent&);
-    // Only the actual selected source service can request signatures and Ready
-    // promotion. It must keep signed intermediate bytes private until commit.
+    // The caller has already fenced a native v3 wallet's selected coins and
+    // both transparent receipts. Authenticate every Orchard owner and exclude
+    // its current input reservations in the same FULL transaction that signs
+    // and stages an ordinary payment. No Orchard reservation is released.
+    static SignResult SignNativeV3OrdinaryPayment(WalletManager&,const WalletSigningIdentity&,
+        const UnsignedTransaction&,const PendingPaymentIntent&);
+    static bool NativeV3OrdinaryPaymentInventoryReady(WalletManager&,const std::string& wallet_name);
+    // The producer must keep signed intermediate bytes private until commit;
+    // the signing path reauthenticates the catalog against the replay itself.
     static std::unique_ptr<orchard::TransactionEnvelope> SignShieldProofForReplay(
         WalletManager&,uint64_t,const Profile&,const RuntimeAccountReplay&,const orchard::Hash&,
         std::span<const orchard::ResolvedInput>,std::span<const orchard::WalletPayment>,
@@ -459,29 +705,34 @@ private:
         WalletManager&,uint64_t,const Profile&,const RuntimeAccountReplay&,const orchard::Hash&,
         std::span<const orchard::ResolvedInput>,std::span<const orchard::WalletPayment>,
         std::span<const orchard::TransparentOutput>,uint64_t,OrchardProofJobs&);
+private:
     struct SpendResult { std::unique_ptr<PreparedSpend> direct; std::unique_ptr<QueuedSpend> queued; };
     static SpendResult ReserveSpendForReplay(WalletManager&,uint64_t,const Profile&,uint64_t,
         const RuntimeAccountReplay&,const orchard::Hash&,std::span<const orchard::WalletPayment>,
-        std::span<const orchard::TransparentOutput>,uint64_t,OrchardProofJobs*,bool bind_request=false);
+        std::span<const orchard::TransparentOutput>,uint64_t,OrchardProofJobs*,bool bind_request=false,
+        double min_fee_rate=0.0);
 
     friend struct OrchardDetachedSpendReservationTestAccess;
     static SpendResult ReserveSpendWithRestorePoints(WalletManager&,uint64_t,const Profile&,uint64_t,
         const RuntimeAccountReplay&,const orchard::Hash&,std::span<const orchard::WalletPayment>,
         std::span<const orchard::TransparentOutput>,uint64_t,OrchardProofJobs*,bool,
-        const std::function<RestorePoint(RuntimeOutboxCursor)>&);
+        const std::function<RestorePoint(RuntimeOutboxCursor)>&,double min_fee_rate=0.0);
 
-    struct ShieldResult { std::unique_ptr<PreparedSpend> direct; OrchardShieldRequest queued; };
     friend struct OrchardDetachedShieldReservationTestAccess;
+public:
+    struct ShieldResult { std::unique_ptr<PreparedSpend> direct; OrchardShieldRequest queued; };
     enum class ShieldRequestMode { Unbound, Exact, Stored };
     static std::unique_ptr<OrchardCatalogRecoveryPlan> PrepareShieldReservationForReplay(
         WalletManager&,uint64_t,const Profile&,uint64_t,const RuntimeAccountReplay&,const orchard::Hash&,
         std::span<const orchard::ResolvedInput>,std::span<const orchard::WalletPayment>,
         std::span<const orchard::TransparentOutput>,uint64_t,ShieldRequestMode,bool existing_only=false);
+private:
     static std::unique_ptr<OrchardCatalogRecoveryPlan> PrepareShieldReservationWithPoints(
         WalletManager&,uint64_t,const Profile&,uint64_t,const RuntimeAccountReplay&,const orchard::Hash&,
         std::span<const orchard::ResolvedInput>,std::span<const orchard::WalletPayment>,
         std::span<const orchard::TransparentOutput>,uint64_t,ShieldRequestMode,bool,
         const std::function<RestorePoint(RuntimeOutboxCursor)>&);
+public:
     static std::unique_ptr<QueuedSpend> TakePreparedShieldRetry(WalletManager&,uint64_t,OrchardCatalogRecoveryPlan&);
     static std::vector<orchard::ResolvedInput> ReadPreparedShieldCandidates(
         WalletManager&,uint64_t,const Profile&,uint64_t,const OrchardCatalogRecoveryPlan&);
@@ -496,7 +747,8 @@ private:
     static bool PreparedShieldNeedsInputSelection(const OrchardCatalogRecoveryPlan&);
     static ShieldResult CommitShieldReservation(WalletManager&,uint64_t,std::unique_ptr<OrchardCatalogRecoveryPlan>,
         std::span<const orchard::ResolvedInput>,std::span<const orchard::TransparentOutput>,OrchardProofJobs*,
-        const AuthenticatedShieldInputs* = nullptr);
+        const AuthenticatedShieldInputs* = nullptr,double min_fee_rate=0.0);
+private:
     static ShieldResult ReserveShieldForReplay(WalletManager&,uint64_t,const Profile&,uint64_t,
         const RuntimeAccountReplay&,const orchard::Hash&,std::span<const orchard::ResolvedInput>,
         std::span<const orchard::WalletPayment>,std::span<const orchard::TransparentOutput>,uint64_t,OrchardProofJobs*,bool existing_only=false);

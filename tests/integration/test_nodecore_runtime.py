@@ -182,7 +182,58 @@ def status_during_start(node):
     check("start under status polling succeeds", probe["start_result"] == 0, probe)
     check("status reports starting while a start runs", probe["saw_starting"], probe)
     check("status answers at once during start", probe["slowest_status_ms_during_start"] < 200, probe)
+    # Hosts compare the reported Core identity to the one they were built
+    # with; a busy reply without a version was misread as a mismatch.
+    running = probe.get("running_version")
+    check("running status reports a version", isinstance(running, str) and running, probe)
+    check("every busy starting reply reports the running version",
+          probe.get("starting_versions") == [running], probe)
     check("status-during-start stop", node.call("stop") == 0)
+
+
+def legacy_relay_readiness(node):
+    # Only the transport callback is held. Admission, proof checks, activation,
+    # wallet delivery and both concurrent HTTP dispatches are real production code.
+    import contextlib
+    import io
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mining"))
+    from dinero_cpu_miner import BlockTemplate, DineroCoinMiner
+
+    path = datadir("blocked-legacy-relay")
+    check("legacy fixture starts", node.start(path) == 0)
+    restored = node.rpc("wallet.restore", {
+        "name": "relay-owner", "mnemonic":
+        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+        "rescan": False})
+    check("isolated wallet restored", restored.get("success") is True, restored)
+    address = node.rpc("wallet.listaddresses")[0]["address"]
+    raw = node.rpc("getblocktemplate", [{"rules": ["segwit"], "address": address}])
+    job = BlockTemplate(
+        version=raw["version"], height=raw["height"], previous_block_hash=raw["previousblockhash"],
+        bits="207fffff", curtime=node.rpc("getconsensusinfo")["genesis_time"] + 120,
+        mintime=raw.get("mintime", raw["curtime"]), maxtime=raw.get("maxtime", raw["curtime"] + 7200),
+        coinbase_value=raw["coinbasevalue"], transactions=raw["transactions"],
+        coinbase_tx_hex=raw["coinbasetxn"]["data"], coinbase_txid=raw["coinbasetxn"]["txid"],
+        utreexo_commitment=raw.get("utreexo", {}).get("commitment", raw.get("utreexocommitment", "")))
+    check("fixture targets first legacy block", job.height == 1, job.height)
+    miner = DineroCoinMiner("http://127.0.0.1:1", mining_address=address)
+    with contextlib.redirect_stdout(io.StringIO()):
+        solved = miner.mine_block(job, max_nonce=10000)
+    check("real proof of work solved", solved is not None)
+    result = node.call("legacy_relay_readiness", block_hex=solved[0].hex())
+    check("real compact relay copied the stored block", "cmpctblock" in result["relay_commands"], result)
+    check("real relay callback was blocked", result["relay_entered"] and result["acceptance_waits_for_relay"], result)
+    check("balance completes while relay remains blocked", result["balance_finished_during_relay"], result)
+    check("commitment completes while relay remains blocked", result["commitment_finished_during_relay"], result)
+    check("valid legacy block remains accepted", result["accepted"] and result["selected_height"] == 1
+          and not result["relay_timed_out"], result)
+    for name in ("balance", "commitment"):
+        reply = result[name]
+        check(name + " read has no error", not reply.get("error") and not reply["result"].get("error"), reply)
+    check("read sees the activated block", result["commitment"]["result"]["verified_height"] == 1, result)
+    check("read sees the real wallet reward", result["balance"]["result"]["total"] > 0, result)
+    check("legacy fixture stops cleanly", node.call("stop") == 0)
 
 
 def lifecycle(node):
@@ -308,12 +359,19 @@ def storage_readiness(node):
     original_seeds = seeds(linked)
     (linked/"blockchain").rename(linked/"private-blockchain")
     (linked/"blockchain").symlink_to(linked/"private-blockchain", target_is_directory=True)
-    check("preactivation refusal can still report its status", node.start(linked, network="mainnet", sync_profile="ios_utreexo") == 0)
-    report = node.rpc("orchard.getactivationstatus")
-    check("inner-symlink migration guard still refuses", report["storage_upgrade_refused"] is True, report)
+    private_source = linked / "private-blockchain"
+    def source_digests():
+        return {str(path.relative_to(private_source)): hashlib.sha256(path.read_bytes()).hexdigest()
+                for path in private_source.rglob("*") if path.is_file()}
+    original_source = source_digests()
+    started = node.start(linked, network="mainnet", sync_profile="ios_utreexo")
+    check("linked blockchain refuses before embedded services start", started != 0, started)
+    report = node.call("status")
+    # The C ABI returns no status JSON when startup refused before services
+    # become queryable; the driver serializes that nullptr as JSON null.
+    check("linked blockchain leaves embedded node stopped", report is None, report)
     check("refusal does not publish separated layout", not layout(linked) and not (linked/"blockchain"/"chaindb.legacy-v1").exists())
-    check("refusal keeps canonical genesis", state(node) == before)
-    check("refused store closes", node.call("stop") == 0)
+    check("refusal keeps canonical source", source_digests() == original_source)
     check("refusal keeps wallet seed", seeds(linked) == original_seeds)
 
 
@@ -570,6 +628,12 @@ def snapshot(node):
     check("import preserves source roots and tip", state(node) == expected, state(node))
     check("legacy assumed-base read does not invent a root-only owner",
           node.rpc("blockchain.getutreexocommitment")["retains_full_state"] is True)
+    # Snapshot bootstrap may return before any default wallet can be created.
+    # Create an unrelated wallet once the base is loaded before asking for its
+    # UTXOs, so this tests ownership rather than the absence of a wallet.
+    unrelated = node.rpc("wallet.createhd", ["consumer", 12, "", ""])
+    check("consumer wallet is created after snapshot import",
+          unrelated.get("success") is True, unrelated)
     check("unrelated consumer wallet owns no fixture coins", len(node.rpc("wallet.listunspent", [0])) == 0)
 
     # The consumer has already returned from nodecore_start. Publish another
@@ -580,7 +644,7 @@ def snapshot(node):
     check("another complete generation is published", newer.is_file()
           and Path(str(newer) + ".manifest.json").is_file())
     check("later generation has different bytes", hashlib.sha256(newer.read_bytes()).hexdigest() != digest)
-    # Establish the recovered seed without replacing the consumer's default
+    # Establish the recovered seed without replacing the unrelated consumer
     # wallet or scanning. The unchanged import below must still read generation A.
     restored = node.rpc("wallet.restore", {
         "name": "snapshot-recovered", "mnemonic": mnemonic, "rescan": False})
@@ -746,7 +810,7 @@ node = Embedded()
 success = False
 try:
     try:
-        {"lifecycle": lifecycle, "datadir_lock": datadir_lock, "storage_readiness": storage_readiness,
+        {"lifecycle": lifecycle, "legacy_relay_readiness":legacy_relay_readiness, "datadir_lock": datadir_lock, "storage_readiness": storage_readiness,
          "reopen_fences": reopen_fences,
          "reopen_rpc_pause": reopen_rpc_pause,
          "app_reopen": app_reopen,

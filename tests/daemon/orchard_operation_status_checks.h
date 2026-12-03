@@ -128,6 +128,25 @@ TEST(OrchardOperationStatus, AccountListUsesWholeCatalogAndReopensWithoutMutatio
     auto wrong=f.RequestContext();wrong.walletName="another-wallet";const auto mismatch=rpc_context_wallet_orchard_listaccounts(wrong,params);
     EXPECT_TRUE(mismatch.isMember("error"));EXPECT_FALSE(mismatch.isMember("accounts"));EXPECT_EQ(f.Snapshot(),before);
 }
+// The saved plan of an operation says which construction it replays. Version
+// 1 can be rebuilt only by the locally patched Orchard library, so a wallet
+// must be able to say whether it still holds one.
+TEST(OrchardOperationStatus, SavedPlanVersionIsReadFromThePlanItself) {
+    using Queue=wallet::OrchardOperationQueue;
+    const auto with=[](const std::string& text){
+        Queue::Entry entry;
+        entry.recovery=std::make_shared<const orchard::WalletStateBytes>(
+            std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(text.data()),text.size()));
+        return Queue::SavedPlanVersion(entry);
+    };
+    EXPECT_EQ(Queue::SavedPlanVersion(Queue::Entry{}),std::nullopt);
+    EXPECT_EQ(with("DNOPLN01 the rest of a plan"),std::optional<unsigned>(1));
+    EXPECT_EQ(with("DNOPLN02 the rest of a plan"),std::optional<unsigned>(2));
+    EXPECT_EQ(with("DNOPLN01"),std::optional<unsigned>(1));
+    EXPECT_EQ(with("DNOPLN03 a later plan"),std::optional<unsigned>(0));
+    EXPECT_EQ(with("DNOPLN0"),std::optional<unsigned>(0));
+    EXPECT_EQ(with("XNOPLN01 not a plan"),std::optional<unsigned>(0));
+}
 TEST(OrchardOperationStatus, ReservedSignedAndReopenPreserveDurableBytes) {
     OrchardOperationStatusFixture f;const auto empty_bytes=f.Snapshot();const auto empty=f.List();
     ASSERT_FALSE(empty.isMember("error"))<<empty["error"].asString();ASSERT_TRUE(empty["operations"].isArray());EXPECT_TRUE(empty["operations"].empty());EXPECT_EQ(f.Snapshot(),empty_bytes);
@@ -136,11 +155,12 @@ TEST(OrchardOperationStatus, ReservedSignedAndReopenPreserveDurableBytes) {
     EXPECT_EQ(reserved["operations"][0]["operation_id"].asString(),std::string("01")+std::string(62,'0'));
     EXPECT_EQ(reserved["operations"][0]["durable_state"].asString(),"reserved");EXPECT_EQ(reserved["account_revision"].asUInt64(),request.revision);
     EXPECT_FALSE(reserved["operations"][0].isMember("completion_method"));
+    EXPECT_EQ(reserved["unsigned_version_1_plans"].asUInt64(),0u);EXPECT_TRUE(reserved.isMember("unsigned_version_1_plans"));
     EXPECT_EQ(reserved["operations"][0].size(),3u);EXPECT_TRUE(reserved["operations"][0]["chain_observation"].isNull());EXPECT_FALSE(reserved["operations"][0].isMember("txid"));EXPECT_EQ(f.Snapshot(),reserved_bytes);
     const auto authorization=f.Prove(request);const auto ready=f.Ready(1,request.revision,authorization);const auto signed_bytes=f.Snapshot();
     const auto signed_state=f.List();ASSERT_FALSE(signed_state.isMember("error"));EXPECT_EQ(signed_state["operations"][0]["durable_state"].asString(),"signed");
     EXPECT_FALSE(signed_state["operations"][0].isMember("completion_method"));
-    EXPECT_EQ(signed_state["account_revision"].asUInt64(),ready.revision);EXPECT_EQ(signed_state["operations"][0].size(),4u);EXPECT_TRUE(signed_state["operations"][0]["chain_observation"].isNull());EXPECT_EQ(signed_state["operations"][0]["txid"].asString(),MempoolTransaction::FromOrchard(authorization.Transaction()).GetTxid().AsUint256().GetHex());EXPECT_EQ(f.Snapshot(),signed_bytes);
+    EXPECT_EQ(signed_state["account_revision"].asUInt64(),ready.revision);ASSERT_TRUE(signed_state["operations"][0].isMember("may_have_left"));EXPECT_FALSE(signed_state["operations"][0]["may_have_left"].asBool());EXPECT_EQ(signed_state["operations"][0].size(),5u);EXPECT_TRUE(signed_state["operations"][0]["chain_observation"].isNull());EXPECT_EQ(signed_state["operations"][0]["txid"].asString(),MempoolTransaction::FromOrchard(authorization.Transaction()).GetTxid().AsUint256().GetHex());EXPECT_EQ(f.Snapshot(),signed_bytes);
     const auto other=f.List(17);ASSERT_FALSE(other.isMember("error"));EXPECT_TRUE(other["operations"].empty());EXPECT_EQ(f.Snapshot(),signed_bytes);
     {auto use=WalletService::AcquireWalletUse(f.wallet);use->Wallet().open("canonical-recovery");}
     EXPECT_TRUE(f.List().isMember("error"));EXPECT_EQ(f.Snapshot(),signed_bytes);
@@ -289,6 +309,39 @@ void ExpectOrchardAmounts(const din::Json& result,uint64_t confirmed,uint64_t re
     EXPECT_EQ(result["unreserved_confirmed_una"].asUInt64(),confirmed-reserved);
     EXPECT_FALSE(result.isMember("spendable"));EXPECT_FALSE(result.isMember("pending_incoming_una"));
 }
+}
+// Mainnet pilot, 2026-11-24: with delivery holding the retained account
+// replay for the seconds one event takes, a balance read that arrived after a
+// new block waited 250 ms and then rebuilt the whole replay itself (14-23 s,
+// with the replay lock held, so delivery stalled behind it). A read is asked
+// again anyway: it is refused while the replay is held, and answered by a
+// tail extension once it is free. No full rebuild either time.
+TEST(OrchardBalance, AReadDoesNotRebuildTheReplayThatDeliveryIsHolding) {
+    OrchardBalanceFixture f;
+    ExpectOrchardAmounts(f.Balance(),500000,0);
+    auto held=f.f.service->getRuntimeAccountReplay();   // delivery, mid-event
+    ASSERT_TRUE(held.ok());
+    const auto before=f.f.service->FullReplayCaptureCounts();
+    (void)f.MineEmpty();
+    const auto refused=f.Balance();
+    ASSERT_TRUE(refused.isMember("error"))<<refused.toStyledString();
+    EXPECT_EQ(f.f.service->FullReplayCaptureCounts().first,before.first)<<"the read rebuilt the replay from the origin";
+    EXPECT_EQ(f.f.service->FullReplayCaptureCounts().second,before.second);
+    // Reads have their own allowance: a polling page does not use up the
+    // delivery worker's passes (which would end in the worker rebuilding).
+    ASSERT_TRUE(f.Balance().isMember("error"));
+    EXPECT_EQ(f.f.service->FullReplayHeldRefusals(),(std::pair<uint32_t,uint32_t>{0,2}));
+    {
+        const ChainstateService::PreferReplayRetryScope worker_pass;
+        EXPECT_FALSE(f.f.service->getRuntimeAccountReplay().ok());
+    }
+    EXPECT_EQ(f.f.service->FullReplayHeldRefusals(),(std::pair<uint32_t,uint32_t>{1,2}));
+    EXPECT_EQ(f.f.service->FullReplayCaptureCounts(),before);
+    held=Status::Invalid;                                // delivery lets go
+    ExpectOrchardAmounts(f.Balance(),500000,0);
+    EXPECT_EQ(f.f.service->FullReplayCaptureCounts().first,before.first);
+    EXPECT_EQ(f.f.service->FullReplayCaptureCounts().second,before.second+1);
+    EXPECT_EQ(f.f.service->FullReplayHeldRefusals(),(std::pair<uint32_t,uint32_t>{0,0}));
 }
 TEST(OrchardBalance, ReservationSignedAndReopenPreserveAmountsAndBytes) {
     OrchardBalanceFixture f;const auto initial_bytes=f.Snapshot();const auto initial=f.Balance();

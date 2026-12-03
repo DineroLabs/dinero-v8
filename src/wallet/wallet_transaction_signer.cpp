@@ -13,6 +13,7 @@
 namespace dinero {
 namespace {
 void RequireExpectedDatabase(const WalletManager::DatabaseLease& lease, const WalletSigningIdentity& identity) {
+    lease.RequireLegacyTransparentFinancialReady();
     if (identity.database_id && lease.ReadDeliveryIdentity() != *identity.database_id)
         throw std::runtime_error("Payment payer database identity changed");
 }
@@ -23,6 +24,10 @@ WalletSigningIdentity CaptureWalletSigningIdentity(WalletManager& wallet,const s
        (!requested_name.empty() && requested_name!=lease->WalletName()))
         throw std::runtime_error("Selected wallet does not match signing request");
     return {lease->WalletName(),lease->Session()};
+}
+SignResult SignWalletPaymentBeforeActivation(WalletManager& manager,
+        const WalletSigningIdentity& identity,const UnsignedTransaction& input,const PendingPaymentIntent& payment){
+    return WalletTransactionOwner::SignBeforeActivation(manager,identity,input,payment);
 }
 SignResult WalletTransactionOwner::SignBeforeActivation(WalletManager& manager,
         const WalletSigningIdentity& identity,const UnsignedTransaction& input,const PendingPaymentIntent& payment){

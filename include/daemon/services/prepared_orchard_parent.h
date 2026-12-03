@@ -10,7 +10,9 @@ class PreparedHistoricalCatalogRange;
 // The actual service captures real storage owners and validates outside the
 // selected lock. This opaque owner has the same public type in ON/OFF builds;
 // backend-specific state is constructed only by an enabled service. Thread
-// affinity is enforced by the replay owner. No result authorizes activation.
+// affinity applies to request lifetimes and unfinished replay. Completed
+// immutable proof material may be shared by the service cache. No result
+// authorizes activation without the selected owner's full state comparison.
 class PreparedOrchardParent final {
 public:
     ~PreparedOrchardParent();
@@ -28,6 +30,8 @@ private:
     friend class ChainstateService;
     struct State;
     explicit PreparedOrchardParent(std::unique_ptr<State> state);
-    const std::unique_ptr<State> state_;
+    // Replaced only by ChainstateService while completing an unexposed
+    // preparation, to adopt already-completed activation-parent material.
+    std::unique_ptr<State> state_;
 };
 }

@@ -30,6 +30,7 @@
 #include "common/logger.h"
 #include "common/serialization.h"
 #include "consensus/chainparams.h"
+#include "consensus/coinbase_structure.h"
 #include "consensus/pow.h"
 #include "consensus/pow.hpp"
 #include <chrono>
@@ -393,6 +394,22 @@ uint32_t Fnv1aChecksum(const uint8_t* data, size_t len) {
 
 // Testable: declared in consensus/reindexer_detail.h. See #708.
 namespace reindex_detail {
+
+bool CheckReindexHeaderWork(const BlockHeader& header, uint64_t height,
+                             bool use_assumevalid, uint32_t expected_bits) {
+    if (use_assumevalid && height <= 100000) return true;
+    // Retain the original policy for other networks and for mainnet blocks
+    // below the assumevalid boundary when the caller requests full checks.
+    if (dinero::Params().name != "mainnet" || height <= 100000) {
+        return CheckProofOfWork(header, /*require_standard=*/true) &&
+               CheckDifficultyBits(header.difficulty);
+    }
+    // Mainnet's historical ASERT targets exceed CheckDifficultyBits' fixed
+    // MAX_BITS floor (H100001 is 0x1e008001). Compare against the exact
+    // contextual target instead, using the same calculation as live headers.
+    if (!CheckProofOfWork(header, /*require_standard=*/false)) return false;
+    return expected_bits != 0 && header.difficulty == expected_bits;
+}
 
 StatusOr<std::vector<DiskBlockRecord>> ReadDiskBlocks(
     const std::vector<std::filesystem::path>& block_files,
@@ -2213,6 +2230,15 @@ Status BlockReindexer::processBlock(const Block& block, const FilePosition& pos,
     // Cleared per block: only applyBlockToForest's root-mismatch path may set
     // it, and the Step 5 recovery branch reads it for THIS block only.
     last_failure_was_forest_root_mismatch_ = false;
+    // Replay must apply the same first-transaction validity boundary as live
+    // admission and connection before chainwork or state is changed. Older
+    // blocks remain under their historical rules.
+    if (IsCoinbaseStructureActive(height, Params().coinbase_structure_activation_height) &&
+        (block.vtx.empty() || !block.vtx.front().IsCoinbase())) {
+        g_logger.error("[reindex] Invalid coinbase prevout structure at height " +
+                       std::to_string(height));
+        return Status::Invalid;
+    }
     std::string resource_error;
     if (!shielded::CheckAuthBlockResources(block.vtx, height,
             Params().shielded_spend_auth_activation_height, resource_error,
@@ -2238,23 +2264,26 @@ Status BlockReindexer::processBlock(const Block& block, const FilePosition& pos,
         if (height > 0) {
             const auto expected = GetNextWorkRequiredWithChainDB(
                 static_cast<int32_t>(height), static_cast<int64_t>(block.header.timestamp),
-                GetConsensusForCurrentNetwork(), chain_db_);
+                GetConsensusForNetwork(dinero::Params()), chain_db_);
             if (expected == 0 || block.header.difficulty != expected) {
                 g_logger.error("[reindex] bad-diffbits in PoW profile at height " + std::to_string(height));
                 return Status::Invalid;
             }
         }
-    } else if (!config_.use_assumevalid || height > 100000) {  // Always validate recent blocks
-        if (!CheckProofOfWork(block.header, true)) {
-            g_logger.error("Block at height " + std::to_string(height) + " failed PoW validation");
+    } else {
+        uint32_t expected_bits = 0;
+        if (Params().name == "mainnet" && height > 100000) {
+            if (height > INT32_MAX) return Status::Invalid;
+            expected_bits = GetNextWorkRequiredWithChainDB(
+                static_cast<int32_t>(height), static_cast<int64_t>(block.header.timestamp),
+                GetConsensusForNetwork(dinero::Params()), chain_db_);
+        }
+        if (!reindex_detail::CheckReindexHeaderWork(
+                block.header, height, config_.use_assumevalid, expected_bits)) {
+            g_logger.error("Block at height " + std::to_string(height) +
+                           " failed PoW or difficulty-bits validation");
             return Status::Invalid;
         }
-    }
-
-    if (!Params().regtest_enforce_pow && (!config_.use_assumevalid || height > 100000) &&
-        !CheckDifficultyBits(block.header.difficulty)) {
-        g_logger.error("Block at height " + std::to_string(height) + " has invalid difficulty bits");
-        return Status::Invalid;
     }
 
     // ═══════════════════════════════════════════════════════════════════
