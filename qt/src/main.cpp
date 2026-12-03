@@ -1311,19 +1311,27 @@ static std::optional<QString> selectLegacySnapshotDataDir(const QString& origina
     QObject::connect(acknowledge, &QCheckBox::toggled, start, &QPushButton::setEnabled);
   }
   auto updateWording = [&]() {
-    choice.setWindowTitle(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Update Dinero wallet data"), "Posodobitev podatkov denarnice Dinero"));
-    choice.setText(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
-        "This computer has older Dinero data. A new wallet here might miss coins."),
-        "V računalniku so starejši podatki Dinera. Nova denarnica tukaj morda ne bi prikazala kovancev."));
+    choice.setWindowTitle(hasWallets
+        ? wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Existing Dinero wallets found"), "Najdene so obstoječe denarnice Dinero")
+        : wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Update Dinero wallet data"), "Posodobitev podatkov denarnice Dinero"));
+    choice.setText(hasWallets
+        ? wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+            "Existing wallet files found. New wallets cannot be safely created in this older data folder."),
+            "Najdene so datoteke obstoječih denarnic. V tej starejši podatkovni mapi ni mogoče varno ustvariti novih denarnic.")
+        : wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+            "This computer has older Dinero data. A new wallet here might miss coins."),
+            "V računalniku so starejši podatki Dinera. Nova denarnica tukaj morda ne bi prikazala kovancev."));
     if (hasWallets) {
       choice.setInformativeText(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
-          "Dinero found existing wallet files. A separate new wallet can use current "
-          "blockchain data, but it will NOT show or transfer coins from those existing wallets. "
-          "Keep their recovery words and the old data folder.\n\n"
+          "Open existing wallet data to keep using those wallet files. Their displayed balances "
+          "may be incomplete until their full history is verified. To create a new wallet, start "
+          "a separate data folder with current blockchain data. That new profile will NOT show "
+          "or transfer coins from existing wallets. Keep their recovery words and the old data folder.\n\n"
           "Old data folder:\n%1"),
-          "Dinero je našel datoteke obstoječih denarnic. Ločena nova denarnica lahko uporablja "
-          "novejše podatke verige blokov, vendar NE bo prikazala ali prenesla kovancev iz obstoječih "
-          "denarnic. Ohranite njihove obnovitvene besede in staro podatkovno mapo.\n\n"
+          "Odprite obstoječe podatke denarnic, če želite uporabljati te datoteke. Prikazano stanje "
+          "je lahko nepopolno, dokler ni preverjena celotna zgodovina. Za novo denarnico ustvarite "
+          "ločeno podatkovno mapo z novejšimi podatki verige blokov. Novi profil NE bo prikazal "
+          "ali prenesel kovancev iz obstoječih denarnic. Ohranite obnovitvene besede in staro mapo.\n\n"
           "Stara podatkovna mapa:\n%1")
           .arg(QDir::toNativeSeparators(original)));
     } else {
@@ -1341,13 +1349,15 @@ static std::optional<QString> selectLegacySnapshotDataDir(const QString& origina
     start->setText(hasWallets
         ? wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Start a separate new wallet"), "Začni z ločeno novo denarnico")
         : wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Start with current data"), "Začni z novejšimi podatki"));
-    later->setText(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Keep old data for now"), "Za zdaj obdrži stare podatke"));
+    later->setText(hasWallets
+        ? wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Open existing wallet data"), "Odpri podatke obstoječih denarnic")
+        : wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Keep old data for now"), "Za zdaj obdrži stare podatke"));
     QString nativeLanguage = QStringLiteral("English");
     for (const auto& language : dinero::qt::i18n::AvailableLanguages()) {
       if (language.code == languageCode) { nativeLanguage = language.nativeName; break; }
     }
     switchLanguage->setText(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Language"), "Jezik") + QStringLiteral(": ") + nativeLanguage);
-    if (helpButton) helpButton->setText(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Recover existing wallets"), "Obnovi obstoječe denarnice"));
+    if (helpButton) helpButton->setText(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Read recovery guidance"), "Preberi navodila za obnovitev"));
     if (acknowledge) acknowledge->setText(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
         "I understand this does not move my existing wallets or coins"),
         "Razumem, da to ne prenese mojih obstoječih denarnic ali kovancev"));
@@ -1375,16 +1385,18 @@ static std::optional<QString> selectLegacySnapshotDataDir(const QString& origina
     updateWording();
   }
   if (helpButton && choice.clickedButton() == helpButton) {
-    QMessageBox::information(nullptr, wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Recover an existing wallet"), "Obnova obstoječe denarnice"),
-        wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Your wallet files are still in:\n%1\n\n"
-                "Do not delete this folder. A wallet with coins from before the current "
-                "snapshot needs its full history checked before its balance can be trusted. "
-                "Keep your recovery words and ask Dinero support to help recover the existing wallet. "
-                "You can reopen the app later to create a separate new wallet."),
-                "Datoteke vaše denarnice so še vedno v mapi:\n%1\n\n"
-                "Te mape ne izbrišite. Preden lahko zaupate stanju denarnice s kovanci iz časa "
-                "pred novejšim snapshotom, je treba preveriti njeno celotno zgodovino. "
-                "Ohranite obnovitvene besede in se za pomoč pri obnovi obrnite na podporo Dinero. "
+    QMessageBox::information(nullptr, wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Recovery guidance"), "Navodila za obnovitev"),
+        wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "This button shows guidance only; it does not restore or rescan a wallet.\n\n"
+                "Your existing wallet files are still in:\n%1\n\n"
+                "Do not delete this folder or share your recovery words. A wallet with coins from before "
+                "the current snapshot needs its full history checked before its balance can be trusted. "
+                "Ask Dinero support for help recovering that history. You can reopen the app later "
+                "to create a separate new wallet."),
+                "Ta gumb prikaže le navodila; denarnice ne obnovi ali ponovno pregleda.\n\n"
+                "Datoteke obstoječih denarnic so še vedno v mapi:\n%1\n\n"
+                "Te mape ne izbrišite in ne delite obnovitvenih besed. Preden lahko zaupate stanju "
+                "denarnice s kovanci iz časa pred novejšim snapshotom, je treba preveriti njeno "
+                "celotno zgodovino. Za pomoč pri obnovitvi zgodovine se obrnite na podporo Dinero. "
                 "Aplikacijo lahko pozneje znova odprete in ustvarite ločeno novo denarnico.")
             .arg(QDir::toNativeSeparators(original)));
     return std::nullopt;

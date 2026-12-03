@@ -555,6 +555,18 @@ Brez te kopije denarnice ne boste mogli obnoviti, če izgubite ali poškodujete 
             <source>Press Retry when the node is ready.</source>
             <translation>Ko bo vozlišče pripravljeno, pritisnite »Ponovi«.</translation>
         </message>
+        <message>
+            <source>No wallet was created. This data folder started from an older snapshot and cannot safely serve a new wallet. Existing wallet files in this folder are unchanged. To create a new wallet, use a separate data folder with current blockchain data. If the startup choice appears, select Start a separate new wallet. If a separate folder already exists, select it under Settings &gt; Wallet data folders and restart. A separate profile will not show or move coins from the old wallets.</source>
+            <translation>Denarnica ni bila ustvarjena. Ta podatkovna mapa uporablja starejši posnetek stanja in ne more varno uporabljati nove denarnice. Obstoječe datoteke denarnic v tej mapi so nespremenjene. Za ustvarjanje nove denarnice uporabite ločeno podatkovno mapo z novejšimi podatki verige blokov. Če se prikaže izbira ob zagonu, izberite »Začni z ločeno novo denarnico«. Če ločena mapa že obstaja, jo izberite v Settings &gt; Wallet data folders in znova zaženite aplikacijo. Ločen profil ne bo prikazal ali prenesel kovancev iz starih denarnic.</translation>
+        </message>
+        <message>
+            <source>Wallet not created</source>
+            <translation>Denarnica ni bila ustvarjena</translation>
+        </message>
+        <message>
+            <source>Your existing wallet files remain in their original data folder.</source>
+            <translation>Datoteke vaših obstoječih denarnic ostanejo v prvotni podatkovni mapi.</translation>
+        </message>
     </context>
     <context>
         <name>DpiWidget</name>
