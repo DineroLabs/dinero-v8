@@ -115,7 +115,18 @@ function Invoke-InstalledWalletRpc {
         throw "Installed $Method RPC transport failed ($($_.Exception.GetType().Name))"
     }
     if ($response.error) {
-        throw "Installed $Method RPC refused (code=$($response.error.code), reason=$($response.error.data.error_code))"
+        $message = [string]$response.error.message
+        if ($message.Length -gt 300) { $message = $message.Substring(0, 300) }
+        $reason = [string]$response.error.data.orchard.error_code
+        # A verified history download can precede the wallet replay. The
+        # replay is retained after a moving-tip refusal, so a later request
+        # can use it without another activation-prefix scan.
+        if ($Method -eq 'wallet.orchard.createaccount' -and
+            $response.error.code -eq -32603 -and
+            $message -eq 'Authenticated Orchard replay source unavailable') {
+            return [PSCustomObject]@{ replay_pending = $true }
+        }
+        throw "Installed $Method RPC refused (code=$($response.error.code), reason=$reason, message=$message)"
     }
     if ($response.result.error) {
         throw "Installed $Method refused (reason=$($response.result.error_code))"
@@ -288,9 +299,23 @@ try {
             $binding.wallet_binding -notmatch '^[0-9a-f]{64}$') {
             throw 'Created wallet has no valid Orchard binding after history verification'
         }
-        # The binding was verified above; createaccount takes only account and binds the active wallet itself.
-        $orchard = Invoke-InstalledWalletRpc -Method 'wallet.orchard.createaccount' `
-            -Params @{ account = 0 } -TimeoutSeconds 1200
+        # The public registry requires the current wallet binding, then removes
+        # it before passing the account-only payload to the implementation.
+        $accountDeadline = (Get-Date).AddMinutes(20)
+        $nextAccountReport = Get-Date
+        do {
+            $orchard = Invoke-InstalledWalletRpc -Method 'wallet.orchard.createaccount' `
+                -Params @{ account = 0; wallet_binding = $binding.wallet_binding } -TimeoutSeconds 1200
+            if ($orchard.replay_pending -ne $true) { break }
+            if ((Get-Date) -ge $nextAccountReport) {
+                Write-Host 'Installed Orchard account waits for the verified wallet replay to be adopted'
+                $nextAccountReport = (Get-Date).AddMinutes(1)
+            }
+            Start-Sleep -Seconds 10
+        } while ((Get-Date) -lt $accountDeadline)
+        if ($orchard.replay_pending -eq $true) {
+            throw 'Verified Orchard wallet replay was not adopted within 20 minutes'
+        }
         if ($orchard.account -ne 0 -or -not $orchard.address) {
             throw 'Deferred Orchard account 0 did not issue a receive address'
         }
