@@ -649,7 +649,7 @@ jobs:
         shell: bash
         run: |
           test "$(git rev-parse HEAD)" = "$(git rev-list -n 1 '${{ inputs.release_tag }}')"
-          test -z "$(git status --porcelain --untracked-files=no)"
+          git diff --quiet HEAD --
           git show "$GITHUB_SHA:scripts/ci/check_windows_installed_snapshot.ps1" > scripts/ci/check_windows_installed_snapshot.ps1
           test "$(git diff --name-only)" = 'scripts/ci/check_windows_installed_snapshot.ps1'
           git diff --check
@@ -774,7 +774,7 @@ jobs:
         shell: bash
         run: |
           git restore -- scripts/ci/check_windows_installed_snapshot.ps1
-          test -z "$(git status --porcelain --untracked-files=no)"
+          git diff --quiet HEAD --
 
       - name: Preserve failed installer diagnostics and signed candidates
         if: failure()
