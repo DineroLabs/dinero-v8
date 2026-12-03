@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           test "$(git rev-list -n 1 v8.2.8)" = 4f1f85ead799bda987e006bcdaee0e570ac243bd
-          git cat-file -p v8.2.8 | grep -q 'BEGIN PGP SIGNATURE'
+          git cat-file -p v8.2.8 | grep -q 'BEGIN SSH SIGNATURE'
 
       - uses: actions/download-artifact@v4
         with:
