@@ -478,6 +478,15 @@ jobs:
             -SnapshotOldestFallbackPath 'packaging\windows\dist\utxo-snapshot-65300.dat' `
             -SnapshotOldestFallbackManifestPath 'packaging\windows\dist\utxo-snapshot-65300.dat.manifest.json'
 
+      - name: Verify unsigned Windows miner build receipts
+        shell: powershell
+        run: |
+          python -B scripts/ci/check_windows_miner_payload.py `
+            --stage packaging/windows/dist/installer-stage `
+            --build-dir build-msvc-native `
+            --sv2-dir dinero-sv2/target/release
+          if ($LASTEXITCODE -ne 0) { throw 'Windows miner stage differs from qualified build outputs' }
+
       # Policy pin. A release that silently linked a different OpenSSL than the
       # one the Linux/macOS lanes assert would be a supply-chain divergence.
       - name: Assert the linked OpenSSL version
@@ -645,6 +654,12 @@ jobs:
             $install = Start-Process -FilePath (Resolve-Path $case.Installer) -ArgumentList '/S' -Wait -PassThru
             if ($install.ExitCode -ne 0) { throw "installer failed: $($case.Installer)" }
             foreach ($name in $case.Required) { if (-not (Test-Path (Join-Path $case.Dir $name))) { throw "missing installed $name" } }
+            if ($case.Gui) {
+              python -B scripts/ci/check_windows_miner_payload.py `
+                --stage packaging/windows/dist/installer-stage `
+                --installed-dir $case.Dir
+              if ($LASTEXITCODE -ne 0) { throw 'Installed miners differ from signed GUI stage' }
+            }
             $orchardArgs = @('scripts/verify-orchard-package.py', '--daemon', (Join-Path $case.Dir 'dinerod.exe'))
             if ($case.Gui) { $orchardArgs += @('--qt', (Join-Path $case.Dir 'dinero-qt.exe')) }
             & python @orchardArgs

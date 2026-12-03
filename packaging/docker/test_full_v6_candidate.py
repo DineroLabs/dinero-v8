@@ -220,20 +220,27 @@ class FullV6DockerCandidateTest(unittest.TestCase):
     def test_manual_candidate_requires_exact_source_hashes_and_dry_run(self):
         workflow = (ROOT / '.github/workflows/docker-publish.yml').read_text()
         script = workflow_run_script(workflow, 'Resolve version')
+        version_match = re.search(
+            r'^project\(dinero VERSION (8\.\d+\.\d+) LANGUAGES',
+            (ROOT / 'CMakeLists.txt').read_text(), re.MULTILINE)
+        self.assertIsNotNone(version_match)
+        version = version_match.group(1)
+        major, minor, patch = map(int, version.split('.'))
+        different_version = f'{major}.{minor}.{patch + 1}'
         source_sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT,
                                              text=True).strip()
         output = self.root / 'github-output'
         base = os.environ | {
             'GITHUB_OUTPUT': str(output), 'GITHUB_EVENT_NAME': 'workflow_dispatch',
             'GITHUB_REF_NAME': 'codex/v823-desktop-full-v6-packaging',
-            'INPUT_VERSION': '8.2.7', 'INPUT_CANDIDATE_SOURCE': source_sha,
+            'INPUT_VERSION': version, 'INPUT_CANDIDATE_SOURCE': source_sha,
             'INPUT_PUBLISH_LATEST': 'false', 'INPUT_DRY_RUN': 'true',
             'RELEASE_PRERELEASE': 'false', 'RELEASE_DRAFT': 'false',
             'INPUT_SNAPSHOT_PAYLOAD_URL': 'https://example.org/snapshot.dat',
             'INPUT_SNAPSHOT_MANIFEST_URL': 'https://example.org/manifest.json',
             'INPUT_SNAPSHOT_SIGNATURE_URL': 'https://example.org/manifest.sig',
-            'INPUT_BINARY_TARBALL_URL': 'https://example.org/dinero-linux-x86_64-8.2.7.tar.gz',
-            'INPUT_BINARY_SUMS_URL': 'https://example.org/SHA256SUMS-linux-x86_64-8.2.7',
+            'INPUT_BINARY_TARBALL_URL': f'https://example.org/dinero-linux-x86_64-{version}.tar.gz',
+            'INPUT_BINARY_SUMS_URL': f'https://example.org/SHA256SUMS-linux-x86_64-{version}',
             'INPUT_BINARY_TARBALL_SHA256': 'a' * 64,
             'INPUT_BINARY_SUMS_SHA256': 'b' * 64,
         }
@@ -256,23 +263,23 @@ class FullV6DockerCandidateTest(unittest.TestCase):
         ):
             with self.subTest(changes=changes):
                 self.assertNotEqual(run_case(**changes).returncode, 0)
-        release = run_case(GITHUB_EVENT_NAME='release', GITHUB_REF_NAME='v8.2.7',
+        release = run_case(GITHUB_EVENT_NAME='release', GITHUB_REF_NAME=f'v{version}',
                            INPUT_CANDIDATE_SOURCE='', INPUT_SNAPSHOT_PAYLOAD_URL='',
                            INPUT_SNAPSHOT_MANIFEST_URL='', INPUT_SNAPSHOT_SIGNATURE_URL='',
                            INPUT_BINARY_TARBALL_URL='', INPUT_BINARY_SUMS_URL='',
                            INPUT_BINARY_TARBALL_SHA256='', INPUT_BINARY_SUMS_SHA256='',
                            INPUT_VERSION='', INPUT_DRY_RUN='')
         self.assertEqual(release.returncode, 0, release.stderr)
-        revision = run_case(GITHUB_EVENT_NAME='release', GITHUB_REF_NAME='v8.2.7-r1',
+        revision = run_case(GITHUB_EVENT_NAME='release', GITHUB_REF_NAME=f'v{version}-r1',
                             INPUT_CANDIDATE_SOURCE='', INPUT_SNAPSHOT_PAYLOAD_URL='',
                             INPUT_SNAPSHOT_MANIFEST_URL='', INPUT_SNAPSHOT_SIGNATURE_URL='',
                             INPUT_BINARY_TARBALL_URL='', INPUT_BINARY_SUMS_URL='',
                             INPUT_BINARY_TARBALL_SHA256='', INPUT_BINARY_SUMS_SHA256='',
                             INPUT_VERSION='', INPUT_DRY_RUN='')
         self.assertEqual(revision.returncode, 0, revision.stderr)
-        self.assertIn('version=8.2.7\n', output.read_text())
+        self.assertIn(f'version={version}\n', output.read_text())
         invalid_revision = run_case(GITHUB_EVENT_NAME='release',
-                                    GITHUB_REF_NAME='v8.2.7-r1-extra',
+                                    GITHUB_REF_NAME=f'v{version}-r1-extra',
                                     INPUT_CANDIDATE_SOURCE='', INPUT_VERSION='',
                                     INPUT_SNAPSHOT_PAYLOAD_URL='', INPUT_SNAPSHOT_MANIFEST_URL='',
                                     INPUT_SNAPSHOT_SIGNATURE_URL='', INPUT_BINARY_TARBALL_URL='',
@@ -293,9 +300,9 @@ class FullV6DockerCandidateTest(unittest.TestCase):
             'INPUT_DRY_RUN': 'false', 'INPUT_PUBLISH_LATEST': 'true',
             'PATH': str(self.root) + os.pathsep + os.environ['PATH'],
         }
-        accepted_latest = run_case(**manual_release, FAKE_LATEST_TAG='v8.2.7-r1')
+        accepted_latest = run_case(**manual_release, FAKE_LATEST_TAG=f'v{version}-r1')
         self.assertEqual(accepted_latest.returncode, 0, accepted_latest.stderr)
-        wrong_latest = run_case(**manual_release, FAKE_LATEST_TAG='v8.2.8')
+        wrong_latest = run_case(**manual_release, FAKE_LATEST_TAG=f'v{different_version}')
         self.assertNotEqual(wrong_latest.returncode, 0)
 
     def test_fresh_volume_smoke_restarts_same_volume_and_requires_armed_snapshot(self):
