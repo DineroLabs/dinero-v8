@@ -41,7 +41,8 @@
  *           inputs a verifier is presented with. That property is enforced
  *           elsewhere, by the Spartan verifier reconstructing the public-input
  *           contribution from its own known values rather than trusting the
- *           prover's commitment (see r1cs_spartan.cpp, gated on
+ *           prover's commitment (bind_public_inputs in r1cs_spartan.cpp;
+ *           shielded_validation.cpp enables it from
  *           shielded_input_binding_activation_height and
  *           shielded_cv_binding_activation_height). Do not rely on this gadget
  *           for witness binding.
