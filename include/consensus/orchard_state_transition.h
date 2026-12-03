@@ -35,8 +35,8 @@ struct OrchardTransactionContext {
 // it only bundles with spends enabled are checked (a spends-disabled bundle
 // cannot draw value from old notes, so the field is unconstrained there).
 // Keyed by the signing domain's network code, so no ambient chain state is
-// read: mainnet/testnet stay UINT32_MAX until an activation height is chosen;
-// regtest enforces from Orchard activation. Unknown networks are refused.
+// read: mainnet has an explicit activation height, testnet remains disabled,
+// and regtest enforces from Orchard activation. Unknown networks are refused.
 [[nodiscard]] uint32_t OrchardAnchorRuleHeight(uint8_t network_code);
 // Relay and mining policy, stricter than consensus before that height: refuse
 // a transaction whose anchor is neither the empty root nor an active root,
