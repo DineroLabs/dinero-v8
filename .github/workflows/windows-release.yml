@@ -71,6 +71,18 @@ jobs:
           # Release-lineage validation needs the ancestry of the immutable tag.
           fetch-depth: 0
 
+      # A recovery dispatch builds the immutable tag but may carry a newer
+      # test-only gate. Keep the product source at the tag and pin the gate to
+      # the workflow revision selected for this dispatch.
+      - name: Use reviewed Windows gate for release recovery
+        if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$(git rev-list -n 1 '${{ inputs.release_tag }}')"
+          git show "$GITHUB_SHA:scripts/ci/check_windows_installed_snapshot.ps1" > scripts/ci/check_windows_installed_snapshot.ps1
+          test "$(git diff --name-only)" = 'scripts/ci/check_windows_installed_snapshot.ps1'
+          git diff --check
+
       - name: Require current persisted-state readers
         shell: bash
         run: ./scripts/check_release_lineage.sh HEAD
