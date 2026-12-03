@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.20)
 # repository name (DineroLabs/dinero). The daemon,
 # CLI, Qt GUI, and solo miner all derive their version from this
 # declaration; in-tree subprojects consume DINERO_MONOREPO_VERSION below.
-project(dinero VERSION 8.2.7 LANGUAGES C CXX)
+project(dinero VERSION 8.2.8 LANGUAGES C CXX)
 # In-tree subprojects consume this value instead of each independently deciding
 # the version of binaries shipped in the same release bundle. Standalone builds
 # retain a local fallback in their own CMakeLists.txt.
@@ -1263,6 +1263,9 @@ if(NOT MSVC)
   target_compile_options(dinero_core PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-mismatched-tags)
 else()
   target_compile_options(dinero_core PRIVATE /W3)
+  # chainstate_service.cpp instantiates the header-only Orchard replay types
+  # and exceeds the default COFF section limit (fatal error C1128).
+  target_compile_options(dinero_core PRIVATE /bigobj)
 endif()
 
 # RuntimeBlockBody and the unavailable capture entry share protocol value types.

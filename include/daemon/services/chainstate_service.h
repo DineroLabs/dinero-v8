@@ -1930,10 +1930,20 @@ private:
     bool CheckCompactStartupDeliveryUnderLock(PreparedCompactStartupAudit&,bool capture) const;
     friend struct CompactStartupAuditTestAccess;
     bool CompleteActivationParentPlan(ActivationParentPlan&);
+    bool CompleteActivationParentPlanBody(ActivationParentPlan&);
     void ActivateBestChainPass(const ActivationParentPlan*,std::unique_ptr<ActivationParentPlan>&,bool,
         PreparedOrchardInverse* = nullptr);
     bool CompletePreparedOrchardParent(PreparedOrchardParent&,bool prepare_catalog=true,bool audit_canonical=false);
     bool CompletePreparedOrchardBranch(PreparedOrchardParent&,size_t historical_bytes);
+    bool CompleteOrchardForkBranch(PreparedOrchardParent&);
+    static bool PlanUsesForkBase(const ActivationParentPlan&);
+    // Fork plans refused because of the node's own data, keyed by (fork,
+    // best, active tip): the next plan for the same switch takes the
+    // activation-parent path instead of retrying the same refusal.
+    bool ForkPathRefused(const uint256& fork,const uint256& best,const uint256& active) const;
+    void RecordForkPathRefusal(const uint256& fork,const uint256& best,const uint256& active);
+    mutable std::mutex fork_path_refusals_mutex_;
+    std::set<std::tuple<uint256,uint256,uint256>> fork_path_refusals_;
     bool BindActivationParentUnderLock(CBlockIndex*,CBlockIndex*,const std::vector<CBlockIndex*>&,
         const std::vector<CBlockIndex*>&,const ActivationParentPlan*,std::unique_ptr<ActivationParentPlan>&,
         bool,std::unique_ptr<ParentPreparationScope>&);
