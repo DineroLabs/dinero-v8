@@ -13,11 +13,13 @@
 #include <QLockFile>
 #include <iostream>
 #include <memory>
+#include <functional>
 #include <optional>
 #include <string>
 #include "bundledsnapshotpolicy.h"
 #include "daemonstartuppolicy.h"
 #include "daemonoutput.h"
+#include "walletrecoverypolicy.h"
 #include <QMessageBox>
 #include <QPushButton>
 #include <QCheckBox>
@@ -25,6 +27,8 @@
 #include <QMenu>
 #include <QTranslator>
 #include <QProgressDialog>
+#include <QFileDialog>
+#include <QLocale>
 #include <QEventLoop>
 #include <QTimer>
 #include <QMutex>
@@ -1227,14 +1231,277 @@ static WalletIndexMaintenanceResult runWalletIndexMaintenance(
   return result;
 }
 
+// Which data folder the app opens after the old-snapshot dialog.
+constexpr char kActiveDirAfterLegacySnapshotKey[] = "data/active_dir_after_legacy_snapshot_v1";
+constexpr char kUsePreservedLegacyDirKey[] = "data/use_preserved_legacy_dir_v1";
+
+// English source text plus its Slovenian wording; other languages come from
+// the LegacySnapshotDialog catalog and fall back to English.
+using RecoveryWording = std::function<QString(const char*, const char*)>;
+
+// Reads <datadir>/wallet_recovery_target_v1. The marker dinerod writes is the
+// source of truth for "this folder is a wallet recovery"; app settings only
+// remember which folder to reopen.
+static std::optional<dinero::qt::RecoveryMarker> readWalletRecoveryMarker(const QString& datadir) {
+  QFile file(QDir(datadir).filePath(QString::fromLatin1(dinero::qt::kWalletRecoveryTargetMarker)));
+  if (!file.exists()) return std::nullopt;
+  QByteArray contents;
+  if (file.open(QIODevice::ReadOnly)) contents = file.read(64 * 1024);
+  // An unreadable marker still marks the folder; it reads as unfinished.
+  return dinero::qt::ParseRecoveryMarker(std::string_view(contents.constData(),
+                                                          static_cast<size_t>(contents.size())));
+}
+
+static bool daemonSupportsWalletAdoption(const QString& daemonPath) {
+  // Older dinerod builds may ignore unknown switches and start a node in the
+  // target folder. Only a build that advertises the command may be asked.
+  const auto help = runWalletIndexMaintenance(daemonPath, {QStringLiteral("--help")}, 10000);
+  return help.completed && help.exitCode == 0 &&
+         help.output.contains(QStringLiteral("--adopt-wallets-status"));
+}
+
+static std::optional<dinero::qt::AdoptWalletsStatus> runWalletAdoption(
+    const QString& daemonPath, bool copy, const QString& source, const QString& target,
+    const QString& progressText = {}) {
+  const auto run = runWalletIndexMaintenance(daemonPath,
+      {copy ? QStringLiteral("--adopt-wallets") : QStringLiteral("--adopt-wallets-status"),
+       QStringLiteral("--from"), source, QStringLiteral("--datadir"), target},
+      copy ? 30 * 60 * 1000 : 120000, progressText);
+  if (!run.completed) return std::nullopt;
+  const QByteArray utf8 = run.output.toUtf8();
+  auto status = dinero::qt::ParseAdoptWalletsStatus(
+      std::string_view(utf8.constData(), static_cast<size_t>(utf8.size())));
+  // Exit 0 means possible or done, 1 means refused; anything else is doubt.
+  if (status && (run.exitCode == 0) != (status->result != dinero::qt::AdoptWalletsResult::Refused))
+    return std::nullopt;
+  return status;
+}
+
+static QString recoverySizeText(quint64 bytes) {
+  return QLocale().formattedDataSize(static_cast<qint64>(bytes), 0);
+}
+
+static QString walletRecoveryRefusalText(const dinero::qt::AdoptWalletsStatus& status,
+                                         const RecoveryWording& wording) {
+  const QString reason = QString::fromStdString(status.reason);
+  const QString detail = QString::fromStdString(status.detail);
+  if (reason == QLatin1String("target_insufficient_space"))
+    return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+        "There is not enough free space there. Wallet recovery needs %1 free; %2 is free. "
+        "Choose a folder on a drive with more space."),
+        "Tam ni dovolj prostora. Obnova denarnic potrebuje %1 prostora; prostega je %2. "
+        "Izberite mapo na disku z več prostora.")
+        .arg(recoverySizeText(status.requiredFreeBytes), recoverySizeText(status.targetFreeBytes));
+  if (reason == QLatin1String("source_in_use") || reason == QLatin1String("target_in_use"))
+    return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+        "A Dinero node is using one of these folders. Close every Dinero window and node, then try again."),
+        "Eno od teh map uporablja vozlišče Dinero. Zaprite vsa okna in vozlišča Dinero ter poskusite znova.");
+  if (reason == QLatin1String("source_unregistered_wallet_file"))
+    return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+        "The old folder contains a wallet file Dinero does not recognise:\n%1\n\n"
+        "Nothing was copied. Do not delete or move that file. Keep your recovery words and contact Dinero support."),
+        "Stara mapa vsebuje datoteko denarnice, ki je Dinero ne prepozna:\n%1\n\n"
+        "Nič ni bilo kopirano. Te datoteke ne izbrišite in ne premikajte. Ohranite obnovitvene besede "
+        "in se obrnite na podporo Dinero.")
+        .arg(detail);
+  if (dinero::qt::NextRecoveryStep(status) == dinero::qt::RecoveryNextStep::ChooseAnotherFolder)
+    return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+        "This location cannot be used for wallet recovery. Choose another folder.\n\nCode: %1"),
+        "Te lokacije ni mogoče uporabiti za obnovo denarnic. Izberite drugo mapo.\n\nKoda: %1")
+        .arg(reason);
+  return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+      "Dinero could not recover the wallets automatically. Nothing in the old folder was changed. "
+      "Keep your recovery words and contact Dinero support.\n\nCode: %1"),
+      "Dinero denarnic ni mogel samodejno obnoviti. V stari mapi ni bilo nič spremenjeno. "
+      "Ohranite obnovitvene besede in se obrnite na podporo Dinero.\n\nKoda: %1")
+      .arg(detail.isEmpty() ? reason : reason + QStringLiteral(" (") + detail + QStringLiteral(")"));
+}
+
+static QString newRecoveryFolder(const QDir& parent) {
+  const QString stem = QStringLiteral("Dinero-recovered-%1")
+      .arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmss")));
+  for (int attempt = 0; attempt < 100; ++attempt) {
+    const QString name = attempt == 0 ? stem : stem + QStringLiteral("-%1").arg(attempt);
+    const QFileInfo info(parent.filePath(name));
+    if (!info.exists() && !info.isSymbolicLink()) return info.absoluteFilePath();
+  }
+  return {};
+}
+
+// "Recover existing wallets": copy the old folder's wallets into a new folder
+// that checks the whole chain from the first block. dinerod does the copy and
+// every safety check; the old folder is only read. Returns the new folder to
+// open, or nullopt when the app should close (cancelled, refused or failed).
+// Called before any daemon is started.
+static std::optional<QString> recoverWalletsIntoFullHistoryFolder(
+    const QString& original, const QString& daemonPath, const RecoveryWording& wording) {
+  using dinero::qt::RecoveryNextStep;
+  const QString title = wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Recover existing wallets"),
+                                "Obnovi obstoječe denarnice");
+  QString target = newRecoveryFolder(QFileInfo(original).dir());
+  while (true) {
+    if (target.isEmpty()) {
+      QMessageBox::critical(nullptr, title, wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+          "Dinero could not create a separate data folder. The old data is untouched."),
+          "Dinero ni mogel ustvariti ločene podatkovne mape. Stari podatki so nedotaknjeni."));
+      return std::nullopt;
+    }
+    const auto status = runWalletAdoption(daemonPath, false, original, target);
+    if (!status) {
+      QMessageBox::critical(nullptr, title, wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+          "Dinero could not check the old wallets. Nothing was changed. "
+          "Keep your recovery words and contact Dinero support."),
+          "Dinero ni mogel preveriti starih denarnic. Nič ni bilo spremenjeno. "
+          "Ohranite obnovitvene besede in se obrnite na podporo Dinero."));
+      return std::nullopt;
+    }
+    const RecoveryNextStep step = dinero::qt::NextRecoveryStep(*status);
+    if (step == RecoveryNextStep::Done) break;
+
+    QMessageBox box;
+    box.setWindowTitle(title);
+    QPushButton* copy = nullptr;
+    QPushButton* other = nullptr;
+    if (step == RecoveryNextStep::Proceed) {
+      box.setIcon(QMessageBox::Question);
+      QStringList names;
+      for (const auto& wallet : status->wallets) {
+        QString line = QStringLiteral("• ") + QString::fromStdString(wallet.name);
+        if (wallet.locked)
+          line += QStringLiteral(" — ") + wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+              "its password is needed later"), "pozneje bo potrebno njeno geslo");
+        names << line;
+      }
+      box.setText(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+          "Dinero will copy these wallets into a new folder that checks the whole blockchain "
+          "from the first block. The old folder is only read and stays as it is.\n\n%1"),
+          "Dinero bo te denarnice kopiral v novo mapo, ki preveri celotno verigo blokov od prvega "
+          "bloka. Stara mapa se samo bere in ostane nespremenjena.\n\n%1")
+          .arg(names.join(QLatin1Char('\n'))));
+      box.setInformativeText(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+          "New folder:\n%1\n\nSpace needed: %2 (free there: %3)\n\n"
+          "The first sync can take a long time. Balances appear when each wallet's history is checked."),
+          "Nova mapa:\n%1\n\nPotreben prostor: %2 (tam prostega: %3)\n\n"
+          "Prva sinhronizacija lahko traja dolgo. Stanja se prikažejo, ko je preverjena zgodovina vsake denarnice.")
+          .arg(QDir::toNativeSeparators(target), recoverySizeText(status->requiredFreeBytes),
+               recoverySizeText(status->targetFreeBytes)));
+      copy = box.addButton(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Copy wallets"),
+                                   "Kopiraj denarnice"), QMessageBox::AcceptRole);
+    } else {
+      box.setIcon(QMessageBox::Warning);
+      box.setText(walletRecoveryRefusalText(*status, wording));
+      if (step == RecoveryNextStep::ChooseAnotherFolder)
+        box.setInformativeText(QDir::toNativeSeparators(target));
+    }
+    if (step != RecoveryNextStep::Stop)
+      other = box.addButton(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Choose another folder…"),
+                                    "Izberi drugo mapo …"), QMessageBox::ActionRole);
+    auto* cancel = box.addButton(step == RecoveryNextStep::Stop
+        ? wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Close"), "Zapri")
+        : wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Cancel"), "Prekliči"),
+        QMessageBox::RejectRole);
+    box.setDefaultButton(cancel);
+    box.setEscapeButton(cancel);
+    box.exec();
+
+    if (other && box.clickedButton() == other) {
+      const QString parent = QFileDialog::getExistingDirectory(nullptr,
+          wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Choose where to put the recovered wallets"),
+                  "Izberite, kam shraniti obnovljene denarnice"),
+          QFileInfo(target).dir().absolutePath());
+      if (!parent.isEmpty()) target = newRecoveryFolder(QDir(parent));
+      continue;
+    }
+    if (!copy || box.clickedButton() != copy) return std::nullopt;
+
+    if (isDaemonRunning(300)) {
+      QMessageBox::warning(nullptr, title, walletRecoveryRefusalText(
+          dinero::qt::AdoptWalletsStatus{dinero::qt::AdoptWalletsResult::Refused, "source_in_use"}, wording));
+      return std::nullopt;
+    }
+    const auto copied = runWalletAdoption(daemonPath, true, original, target,
+        wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Copying wallets…"), "Kopiranje denarnic …"));
+    if (!copied) {
+      QMessageBox::critical(nullptr, title, wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+          "The wallet copy did not finish. The old folder was not changed. "
+          "Reopen Dinero to try again, or contact Dinero support."),
+          "Kopiranje denarnic se ni končalo. Stara mapa ni bila spremenjena. "
+          "Znova odprite Dinero in poskusite ponovno ali se obrnite na podporo Dinero."));
+      return std::nullopt;
+    }
+    if (dinero::qt::NextRecoveryStep(*copied) == RecoveryNextStep::Done) break;
+    // A refusal at copy time (for example space used up meanwhile) is shown
+    // the same way as at check time.
+    QMessageBox::warning(nullptr, title, walletRecoveryRefusalText(*copied, wording));
+    if (dinero::qt::NextRecoveryStep(*copied) == RecoveryNextStep::Stop) return std::nullopt;
+  }
+
+  QSettings settings;
+  // The marker in the new folder records the old one; settings only reopen it.
+  settings.setValue(QString::fromLatin1(kActiveDirAfterLegacySnapshotKey), target);
+  settings.setValue(QString::fromLatin1(kUsePreservedLegacyDirKey), false);
+  settings.sync();
+  if (settings.status() != QSettings::NoError) {
+    QMessageBox::critical(nullptr, title, wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+        "The wallets were copied to:\n%1\n\nbut Dinero could not save that location. "
+        "The old data is untouched. Contact Dinero support."),
+        "Denarnice so bile kopirane v:\n%1\n\nvendar Dinero te lokacije ni mogel shraniti. "
+        "Stari podatki so nedotaknjeni. Obrnite se na podporo Dinero.")
+        .arg(QDir::toNativeSeparators(target)));
+    return std::nullopt;
+  }
+  return target;
+}
+
+// A recovery folder whose copy did not finish cannot start a node. Offer to
+// finish it from the old folder named in the marker, before any daemon start.
+static bool finishUnfinishedWalletRecovery(const QString& datadir,
+                                           const dinero::qt::RecoveryMarker& marker) {
+  const QString title = QStringLiteral("Recover existing wallets");
+  const QString source = QString::fromStdString(marker.source);
+  const QString daemonPath = defaultDaemonPath();
+  if (source.isEmpty() || !QFileInfo(daemonPath).isExecutable() ||
+      !daemonSupportsWalletAdoption(daemonPath)) {
+    QMessageBox::critical(nullptr, title,
+        QStringLiteral("The wallet copy into this folder did not finish, and this version of Dinero "
+                       "cannot finish it:\n%1\n\nThe old wallet folder was not changed. Contact Dinero support.")
+            .arg(QDir::toNativeSeparators(datadir)));
+    return false;
+  }
+  QMessageBox ask;
+  ask.setWindowTitle(title);
+  ask.setIcon(QMessageBox::Warning);
+  ask.setText(QStringLiteral("The wallet copy into this folder did not finish. Finish it now?"));
+  ask.setInformativeText(QStringLiteral("New folder:\n%1\n\nOld folder (only read):\n%2")
+      .arg(QDir::toNativeSeparators(datadir), QDir::toNativeSeparators(source)));
+  auto* finish = ask.addButton(QStringLiteral("Finish copy"), QMessageBox::AcceptRole);
+  auto* quit = ask.addButton(QStringLiteral("Quit"), QMessageBox::RejectRole);
+  ask.setDefaultButton(finish);
+  ask.setEscapeButton(quit);
+  ask.exec();
+  if (ask.clickedButton() != finish) return false;
+  if (isDaemonRunning(300)) {
+    QMessageBox::warning(nullptr, title,
+        QStringLiteral("A Dinero node is running. Close every Dinero window and node, then try again."));
+    return false;
+  }
+  const auto copied = runWalletAdoption(daemonPath, true, source, datadir, QStringLiteral("Copying wallets…"));
+  if (copied && dinero::qt::NextRecoveryStep(*copied) == dinero::qt::RecoveryNextStep::Done) return true;
+  QMessageBox::critical(nullptr, title,
+      QStringLiteral("The wallet copy could not be finished. The old folder was not changed. "
+                     "Contact Dinero support.\n\nCode: %1")
+          .arg(copied ? QString::fromStdString(copied->reason) : QStringLiteral("no_status")));
+  return false;
+}
+
 // An old pre-Orchard snapshot cannot serve a newly created wallet. Offer a
 // separate datadir with the current bundled snapshot before launching the
 // daemon. The original directory is never renamed or deleted. A user with
 // existing wallet material must explicitly acknowledge that the new profile
 // does not transfer those wallets or their coins.
 static std::optional<QString> selectLegacySnapshotDataDir(const QString& original) {
-  constexpr auto kActiveDirKey = "data/active_dir_after_legacy_snapshot_v1";
-  constexpr auto kUseOldDirKey = "data/use_preserved_legacy_dir_v1";
+  constexpr auto kActiveDirKey = kActiveDirAfterLegacySnapshotKey;
+  constexpr auto kUseOldDirKey = kUsePreservedLegacyDirKey;
   QSettings settings;
   QString languageCode = dinero::qt::i18n::CurrentLanguageCode();
   QTranslator catalog;
@@ -1375,6 +1642,8 @@ static std::optional<QString> selectLegacySnapshotDataDir(const QString& origina
     updateWording();
   }
   if (helpButton && choice.clickedButton() == helpButton) {
+    if (!isDaemonRunning(300) && daemonSupportsWalletAdoption(daemonPath))
+      return recoverWalletsIntoFullHistoryFolder(original, daemonPath, wording);
     QMessageBox::information(nullptr, wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Recover an existing wallet"), "Obnova obstoječe denarnice"),
         wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Your wallet files are still in:\n%1\n\n"
                 "Do not delete this folder. A wallet with coins from before the current "
@@ -1688,8 +1957,16 @@ int main(int argc, char** argv) {
   // An already verified v3 source needs a snapshot-free daemon launch. An
   // eligible v2 full-archive source offers a user-confirmed offline upgrade.
   // A healthy externally managed daemon is adopted without changing its data.
-  const auto walletIndexMode = offerFullArchiveWalletIndexUpgrade(datadir);
-  if (!walletIndexMode) return 1;
+  // A wallet recovery folder (marked by dinerod) checks the chain from the
+  // first block: finish an interrupted copy first, and never arm a snapshot.
+  const auto recoveryMarker = readWalletRecoveryMarker(datadir);
+  if (recoveryMarker && recoveryMarker->state == dinero::qt::RecoveryMarkerState::Unfinished &&
+      !finishUnfinishedWalletRecovery(datadir, *recoveryMarker))
+    return 1;
+  const auto detectedWalletIndexMode = offerFullArchiveWalletIndexUpgrade(datadir);
+  if (!detectedWalletIndexMode) return 1;
+  const std::optional<dinero::qt::WalletIndexStartupMode> walletIndexMode =
+      dinero::qt::WithRecoveryTarget(*detectedWalletIndexMode, recoveryMarker.has_value());
 
   // Auto-launch daemon if not already running
   QProcess* daemonProcess = ensureDaemonRunning(datadir, nullptr, *walletIndexMode);
@@ -1699,7 +1976,7 @@ int main(int argc, char** argv) {
       daemonProcess->state() == QProcess::NotRunning &&
       daemonProcess->exitCode() == GENESIS_MISMATCH_EXIT_CODE) {
 
-    if (*walletIndexMode == dinero::qt::WalletIndexStartupMode::FullArchiveV3) {
+    if (!dinero::qt::ShouldOfferChainWipe(*walletIndexMode)) {
       QMessageBox::critical(nullptr, "Incompatible Chain Data",
         "The authenticated wallet history index belongs to this chain. "
         "Dinero will not wipe chain data while it is active. "

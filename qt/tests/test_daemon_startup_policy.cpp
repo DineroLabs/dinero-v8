@@ -8,6 +8,8 @@ using dinero::qt::ShouldArmBundledSnapshot;
 using dinero::qt::ShouldOfferWalletIndexV3Upgrade;
 using dinero::qt::WalletIndexUpgradeChoice;
 using dinero::qt::ShouldLaunchDaemonAfterWalletIndexChoice;
+using dinero::qt::WithRecoveryTarget;
+using dinero::qt::ShouldOfferChainWipe;
 
 static_assert(kProductionDaemonBootstrapOwner == DaemonBootstrapOwner::ApplicationMain,
               "production startup must retain a single daemon-bootstrap owner");
@@ -19,6 +21,23 @@ static_assert(ShouldArmBundledSnapshot(WalletIndexStartupMode::LegacyOrUnavailab
               "fresh and legacy installs still need bundled snapshot recovery");
 static_assert(!ShouldArmBundledSnapshot(WalletIndexStartupMode::FullArchiveV3),
               "a verified full-archive v3 source must not receive snapshot flags");
+static_assert(!ShouldArmBundledSnapshot(WalletIndexStartupMode::RecoveryFromGenesis),
+              "a wallet recovery folder rebuilds history from the first block");
+static_assert(WithRecoveryTarget(WalletIndexStartupMode::LegacyOrUnavailable, true) ==
+                  WalletIndexStartupMode::RecoveryFromGenesis,
+              "a recovery marker in an empty or legacy-looking folder suppresses the snapshot");
+static_assert(WithRecoveryTarget(WalletIndexStartupMode::FullArchiveV3, true) ==
+                  WalletIndexStartupMode::FullArchiveV3,
+              "a recovery folder whose v3 index is ready keeps the verified v3 path");
+static_assert(WithRecoveryTarget(WalletIndexStartupMode::LegacyOrUnavailable, false) ==
+                  WalletIndexStartupMode::LegacyOrUnavailable,
+              "without a marker, fresh installs keep the bundled snapshot");
+static_assert(ShouldOfferChainWipe(WalletIndexStartupMode::LegacyOrUnavailable),
+              "a legacy folder on the wrong chain may still be wiped after a backup");
+static_assert(!ShouldOfferChainWipe(WalletIndexStartupMode::FullArchiveV3),
+              "a verified v3 folder is never wiped");
+static_assert(!ShouldOfferChainWipe(WalletIndexStartupMode::RecoveryFromGenesis),
+              "a wallet recovery folder is never wiped");
 static_assert(!ShouldOfferWalletIndexV3Upgrade(false),
               "an ineligible source must not be offered the offline upgrade");
 static_assert(ShouldOfferWalletIndexV3Upgrade(true),
@@ -33,6 +52,10 @@ int main() {
             ShouldScheduleWindowDaemonStart(DaemonBootstrapOwner::MainWindow) &&
             ShouldArmBundledSnapshot(WalletIndexStartupMode::LegacyOrUnavailable) &&
             !ShouldArmBundledSnapshot(WalletIndexStartupMode::FullArchiveV3) &&
+            !ShouldArmBundledSnapshot(WalletIndexStartupMode::RecoveryFromGenesis) &&
+            !ShouldOfferChainWipe(WalletIndexStartupMode::RecoveryFromGenesis) &&
+            WithRecoveryTarget(WalletIndexStartupMode::LegacyOrUnavailable, true) ==
+                WalletIndexStartupMode::RecoveryFromGenesis &&
             !ShouldOfferWalletIndexV3Upgrade(false) &&
             ShouldOfferWalletIndexV3Upgrade(true) &&
             !ShouldLaunchDaemonAfterWalletIndexChoice(WalletIndexUpgradeChoice::NotNow) &&

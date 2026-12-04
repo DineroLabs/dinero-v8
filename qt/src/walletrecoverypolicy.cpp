@@ -1,0 +1,159 @@
+#include "walletrecoverypolicy.h"
+
+#include <charconv>
+
+namespace dinero::qt {
+namespace {
+
+std::string_view TrimLineEnd(std::string_view line) {
+    // Only the Windows line ending: a wallet name or folder may end in a space.
+    if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+    return line;
+}
+
+bool StartsWith(std::string_view text, std::string_view prefix) {
+    return text.substr(0, prefix.size()) == prefix;
+}
+
+bool ParseUnsigned(std::string_view text, std::uint64_t& out) {
+    if (text.empty()) return false;
+    const auto* end = text.data() + text.size();
+    const auto parsed = std::from_chars(text.data(), end, out);
+    return parsed.ec == std::errc() && parsed.ptr == end;
+}
+
+bool ParseFlag(std::string_view text, bool& out) {
+    if (text == "0") { out = false; return true; }
+    if (text == "1") { out = true; return true; }
+    return false;
+}
+
+// "wallet=<id> locked=0|1 p2mr=0|1 bytes=<n> name=<rest of line>"
+std::optional<AdoptWalletEntry> ParseWalletLine(std::string_view rest) {
+    const auto namePos = rest.find(" name=");
+    if (namePos == std::string_view::npos) return std::nullopt;
+    AdoptWalletEntry wallet;
+    wallet.name = std::string(rest.substr(namePos + 6));
+    if (wallet.name.empty()) return std::nullopt;
+
+    std::string_view fields = rest.substr(0, namePos);
+    bool haveLocked = false, haveP2mr = false, haveBytes = false;
+    const auto idEnd = fields.find(' ');
+    wallet.id = std::string(fields.substr(0, idEnd));
+    if (wallet.id.empty()) return std::nullopt;
+    fields = idEnd == std::string_view::npos ? std::string_view{} : fields.substr(idEnd + 1);
+    while (!fields.empty()) {
+        const auto end = fields.find(' ');
+        const auto field = fields.substr(0, end);
+        fields = end == std::string_view::npos ? std::string_view{} : fields.substr(end + 1);
+        if (StartsWith(field, "locked=")) {
+            if (!ParseFlag(field.substr(7), wallet.locked)) return std::nullopt;
+            haveLocked = true;
+        } else if (StartsWith(field, "p2mr=")) {
+            if (!ParseFlag(field.substr(5), wallet.p2mr)) return std::nullopt;
+            haveP2mr = true;
+        } else if (StartsWith(field, "bytes=")) {
+            if (!ParseUnsigned(field.substr(6), wallet.bytes)) return std::nullopt;
+            haveBytes = true;
+        }
+    }
+    if (!haveLocked || !haveP2mr || !haveBytes) return std::nullopt;
+    return wallet;
+}
+
+}  // namespace
+
+std::optional<AdoptWalletsStatus> ParseAdoptWalletsStatus(std::string_view output) {
+    AdoptWalletsStatus status;
+    bool versioned = false;
+    bool haveResult = false;
+    std::optional<std::uint64_t> walletCount;
+
+    while (!output.empty()) {
+        const auto end = output.find('\n');
+        const auto line = TrimLineEnd(output.substr(0, end));
+        output = end == std::string_view::npos ? std::string_view{} : output.substr(end + 1);
+
+        if (StartsWith(line, "adopt_wallets_status_version=")) {
+            if (line != kAdoptWalletsStatusVersionLine || versioned) return std::nullopt;
+            versioned = true;
+            continue;
+        }
+        // Everything before the version line is someone else's output.
+        if (!versioned) continue;
+
+        if (StartsWith(line, "result=")) {
+            const auto value = line.substr(7);
+            if (value == "ready") status.result = AdoptWalletsResult::Ready;
+            else if (value == "adopted") status.result = AdoptWalletsResult::Adopted;
+            else if (value == "already_adopted") status.result = AdoptWalletsResult::AlreadyAdopted;
+            else if (value == "refused") status.result = AdoptWalletsResult::Refused;
+            else return std::nullopt;
+            haveResult = true;
+        } else if (StartsWith(line, "reason=")) {
+            status.reason = std::string(line.substr(7));
+        } else if (StartsWith(line, "detail=")) {
+            status.detail = std::string(line.substr(7));
+        } else if (StartsWith(line, "recovery_target=")) {
+            if (!ParseFlag(line.substr(16), status.recoveryTarget)) return std::nullopt;
+        } else if (StartsWith(line, "target_has_chain=")) {
+            if (!ParseFlag(line.substr(17), status.targetHasChain)) return std::nullopt;
+        } else if (StartsWith(line, "required_free_bytes=")) {
+            if (!ParseUnsigned(line.substr(20), status.requiredFreeBytes)) return std::nullopt;
+        } else if (StartsWith(line, "target_free_bytes=")) {
+            if (!ParseUnsigned(line.substr(18), status.targetFreeBytes)) return std::nullopt;
+        } else if (StartsWith(line, "wallet_count=")) {
+            std::uint64_t count = 0;
+            if (!ParseUnsigned(line.substr(13), count)) return std::nullopt;
+            walletCount = count;
+        } else if (StartsWith(line, "wallet=")) {
+            auto wallet = ParseWalletLine(line.substr(7));
+            if (!wallet) return std::nullopt;
+            status.wallets.push_back(std::move(*wallet));
+        }
+    }
+
+    if (!versioned || !haveResult || !walletCount) return std::nullopt;
+    if (*walletCount != status.wallets.size()) return std::nullopt;
+    if (status.result == AdoptWalletsResult::Refused && status.reason.empty()) return std::nullopt;
+    if (status.result != AdoptWalletsResult::Refused && !status.reason.empty()) return std::nullopt;
+    return status;
+}
+
+RecoveryNextStep NextRecoveryStep(const AdoptWalletsStatus& status) {
+    switch (status.result) {
+    case AdoptWalletsResult::Adopted:
+    case AdoptWalletsResult::AlreadyAdopted:
+        return RecoveryNextStep::Done;
+    case AdoptWalletsResult::Ready:
+        return status.targetFreeBytes >= status.requiredFreeBytes ? RecoveryNextStep::Proceed
+                                                                  : RecoveryNextStep::ChooseAnotherFolder;
+    case AdoptWalletsResult::Refused:
+        break;
+    }
+    // A different target folder can fix these; anything about the old folder,
+    // a running node, a failed copy, or a reason this app does not know stops.
+    const std::string_view reason = status.reason;
+    if (reason == "target_insufficient_space" || reason == "target_has_wallets" ||
+        reason == "target_other_source" || reason == "target_not_writable" ||
+        reason == "target_linked_path" || reason == "target_is_snapshot")
+        return RecoveryNextStep::ChooseAnotherFolder;
+    return RecoveryNextStep::Stop;
+}
+
+RecoveryMarker ParseRecoveryMarker(std::string_view contents) {
+    RecoveryMarker marker;
+    while (!contents.empty()) {
+        const auto end = contents.find('\n');
+        const auto line = TrimLineEnd(contents.substr(0, end));
+        contents = end == std::string_view::npos ? std::string_view{} : contents.substr(end + 1);
+        if (StartsWith(line, "state="))
+            marker.state = line.substr(6) == "complete" ? RecoveryMarkerState::Complete
+                                                        : RecoveryMarkerState::Unfinished;
+        else if (StartsWith(line, "source="))
+            marker.source = std::string(line.substr(7));
+    }
+    return marker;
+}
+
+}  // namespace dinero::qt

@@ -15,13 +15,34 @@ enum class DaemonBootstrapOwner {
 // A verified full-archive v3 index has a complete local chain source.
 // Bundled AssumeUTXO flags belong only to the legacy/fresh-install path;
 // passing them to v3 startup changes the source profile and is refused.
+// A wallet recovery folder (marked by dinerod's --adopt-wallets) rebuilds
+// wallet history from the first block, so it must never receive a snapshot;
+// dinerod refuses to start if it does.
 enum class WalletIndexStartupMode {
     LegacyOrUnavailable,
     FullArchiveV3,
+    RecoveryFromGenesis,
 };
 
 constexpr bool ShouldArmBundledSnapshot(WalletIndexStartupMode mode) noexcept {
-    return mode != WalletIndexStartupMode::FullArchiveV3;
+    return mode == WalletIndexStartupMode::LegacyOrUnavailable;
+}
+
+// The recovery marker in the data folder is the source of truth, not app
+// settings. Once that folder's v3 index is ready the verified v3 path applies,
+// which already starts without a snapshot.
+constexpr WalletIndexStartupMode WithRecoveryTarget(WalletIndexStartupMode detected,
+                                                    bool recoveryTargetMarker) noexcept {
+    return recoveryTargetMarker && detected == WalletIndexStartupMode::LegacyOrUnavailable
+               ? WalletIndexStartupMode::RecoveryFromGenesis
+               : detected;
+}
+
+// After a genesis mismatch the app may offer to back up the wallet and wipe
+// chain data. A verified v3 folder and a wallet recovery folder are never
+// offered that: the user is told to restore matching data instead.
+constexpr bool ShouldOfferChainWipe(WalletIndexStartupMode mode) noexcept {
+    return mode == WalletIndexStartupMode::LegacyOrUnavailable;
 }
 
 // The offline daemon status check has already verified that this is an

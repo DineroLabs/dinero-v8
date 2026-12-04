@@ -578,6 +578,7 @@ set(GUI_SOURCES
   src/privatecovenantwidget.h
   src/main.cpp
   src/daemonoutput.cpp
+  src/walletrecoverypolicy.cpp
   src/daemonoutput.h
   src/rpcclient.cpp
   src/rpcclient.h
