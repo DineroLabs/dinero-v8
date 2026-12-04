@@ -642,7 +642,7 @@ jobs:
           import re
           log=open('orchard-mining-rpc-result-execution.log').read()
           assert re.findall(r'Test\s+#\d+:\s+(\S+)\s+\.+\s+Passed',log)==['MiningRpcResult']
-          for marker in ['PASS actual RPC returns accepted body and exact transaction fees','PASS exclusion and actual mining.getjob preserve the admitted pool','PASS returned RPC template accepted and later response has no stale fees']:
+          for marker in ['PASS mempool entry time is a wall-clock Unix timestamp','PASS actual RPC returns accepted body and exact transaction fees','PASS exclusion and actual mining.getjob preserve the admitted pool','PASS returned RPC template accepted and later response has no stale fees']:
               assert marker in log
           PYINNER
       - name: Full-node mining of foreign-wallet inputs
