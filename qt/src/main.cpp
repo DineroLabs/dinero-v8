@@ -1750,7 +1750,7 @@ static bool runningDaemonMatchesDataDir(const QString& datadir) {
 }
 
 static std::optional<dinero::qt::WalletIndexStartupMode>
-offerFullArchiveWalletIndexUpgrade(const QString& datadir) {
+offerFullArchiveWalletIndexUpgrade(const QString& datadir, bool recoveryTarget) {
   using dinero::qt::WalletIndexStartupMode;
   const QString index = QDir(datadir).filePath(QStringLiteral("blockchain/utxo"));
   if (!QFileInfo(index).isFile() || isDaemonRunning(300))
@@ -1783,26 +1783,28 @@ offerFullArchiveWalletIndexUpgrade(const QString& datadir) {
   if (!dinero::qt::ShouldOfferWalletIndexV3Upgrade(available))
     return WalletIndexStartupMode::LegacyOrUnavailable;
 
-  QMessageBox choice;
-  choice.setIcon(QMessageBox::Information);
-  choice.setWindowTitle(QStringLiteral("Update wallet history"));
-  choice.setText(QStringLiteral("Update full-node wallet history"));
-  choice.setInformativeText(QStringLiteral(
-      "This existing full-node data needs an offline wallet-index update before "
-      "the desktop app can open it. Dinero will verify the source and make a "
-      "separate rollback copy before changing the index. Your wallet keys are "
-      "not changed. The node starts after the update.\n\n"
-      "If you choose Not now, Dinero quits without starting the node and your "
-      "data stays unchanged. You can update the next time you open Dinero."));
-  auto* upgrade = choice.addButton(QStringLiteral("Update history"), QMessageBox::AcceptRole);
-  auto* later = choice.addButton(QStringLiteral("Not now"), QMessageBox::RejectRole);
-  choice.setDefaultButton(later);
-  choice.setEscapeButton(later);
-  choice.exec();
-  if (!dinero::qt::ShouldLaunchDaemonAfterWalletIndexChoice(
-          choice.clickedButton() == upgrade ? dinero::qt::WalletIndexUpgradeChoice::Update
-                                            : dinero::qt::WalletIndexUpgradeChoice::NotNow))
-    return std::nullopt;
+  if (dinero::qt::ShouldAskBeforeWalletIndexV3Upgrade(recoveryTarget)) {
+    QMessageBox choice;
+    choice.setIcon(QMessageBox::Information);
+    choice.setWindowTitle(QStringLiteral("Update wallet history"));
+    choice.setText(QStringLiteral("Update full-node wallet history"));
+    choice.setInformativeText(QStringLiteral(
+        "This existing full-node data needs an offline wallet-index update before "
+        "the desktop app can open it. Dinero will verify the source and make a "
+        "separate rollback copy before changing the index. Your wallet keys are "
+        "not changed. The node starts after the update.\n\n"
+        "If you choose Not now, Dinero quits without starting the node and your "
+        "data stays unchanged. You can update the next time you open Dinero."));
+    auto* upgrade = choice.addButton(QStringLiteral("Update history"), QMessageBox::AcceptRole);
+    auto* later = choice.addButton(QStringLiteral("Not now"), QMessageBox::RejectRole);
+    choice.setDefaultButton(later);
+    choice.setEscapeButton(later);
+    choice.exec();
+    if (!dinero::qt::ShouldLaunchDaemonAfterWalletIndexChoice(
+            choice.clickedButton() == upgrade ? dinero::qt::WalletIndexUpgradeChoice::Update
+                                              : dinero::qt::WalletIndexUpgradeChoice::NotNow))
+      return std::nullopt;
+  }
 
   const auto updated = runWalletIndexMaintenance(
       daemonPath, QStringList{QStringLiteral("--upgrade-wallet-index-v3")} + rootArgs,
@@ -1963,7 +1965,8 @@ int main(int argc, char** argv) {
   if (recoveryMarker && recoveryMarker->state == dinero::qt::RecoveryMarkerState::Unfinished &&
       !finishUnfinishedWalletRecovery(datadir, *recoveryMarker))
     return 1;
-  const auto detectedWalletIndexMode = offerFullArchiveWalletIndexUpgrade(datadir);
+  const auto detectedWalletIndexMode =
+      offerFullArchiveWalletIndexUpgrade(datadir, recoveryMarker.has_value());
   if (!detectedWalletIndexMode) return 1;
   const std::optional<dinero::qt::WalletIndexStartupMode> walletIndexMode =
       dinero::qt::WithRecoveryTarget(*detectedWalletIndexMode, recoveryMarker.has_value());

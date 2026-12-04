@@ -10,6 +10,7 @@ using dinero::qt::WalletIndexUpgradeChoice;
 using dinero::qt::ShouldLaunchDaemonAfterWalletIndexChoice;
 using dinero::qt::WithRecoveryTarget;
 using dinero::qt::ShouldOfferChainWipe;
+using dinero::qt::ShouldAskBeforeWalletIndexV3Upgrade;
 
 static_assert(kProductionDaemonBootstrapOwner == DaemonBootstrapOwner::ApplicationMain,
               "production startup must retain a single daemon-bootstrap owner");
@@ -38,6 +39,10 @@ static_assert(!ShouldOfferChainWipe(WalletIndexStartupMode::FullArchiveV3),
               "a verified v3 folder is never wiped");
 static_assert(!ShouldOfferChainWipe(WalletIndexStartupMode::RecoveryFromGenesis),
               "a wallet recovery folder is never wiped");
+static_assert(ShouldAskBeforeWalletIndexV3Upgrade(false),
+              "existing full-node data is upgraded only after the user agrees");
+static_assert(!ShouldAskBeforeWalletIndexV3Upgrade(true),
+              "a wallet recovery folder is upgraded without a dialog whose Not now would quit");
 static_assert(!ShouldOfferWalletIndexV3Upgrade(false),
               "an ineligible source must not be offered the offline upgrade");
 static_assert(ShouldOfferWalletIndexV3Upgrade(true),
@@ -54,6 +59,8 @@ int main() {
             !ShouldArmBundledSnapshot(WalletIndexStartupMode::FullArchiveV3) &&
             !ShouldArmBundledSnapshot(WalletIndexStartupMode::RecoveryFromGenesis) &&
             !ShouldOfferChainWipe(WalletIndexStartupMode::RecoveryFromGenesis) &&
+            ShouldAskBeforeWalletIndexV3Upgrade(false) &&
+            !ShouldAskBeforeWalletIndexV3Upgrade(true) &&
             WithRecoveryTarget(WalletIndexStartupMode::LegacyOrUnavailable, true) ==
                 WalletIndexStartupMode::RecoveryFromGenesis &&
             !ShouldOfferWalletIndexV3Upgrade(false) &&

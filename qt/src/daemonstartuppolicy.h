@@ -53,6 +53,14 @@ constexpr bool ShouldOfferWalletIndexV3Upgrade(bool eligibleV2) noexcept {
     return eligibleV2;
 }
 
+// A wallet recovery folder must be a v3 full archive before its copied wallets
+// can replay, and a brand-new node creates a v2 index. There is no data of the
+// user's to protect by asking, and "Not now" would only quit, so the upgrade
+// runs without the dialog; a failed upgrade still stops before the node starts.
+constexpr bool ShouldAskBeforeWalletIndexV3Upgrade(bool recoveryTarget) noexcept {
+    return !recoveryTarget;
+}
+
 // The desktop app never opens existing full-archive v2 data without the
 // offline update: Core refuses automatic v2 wallet migration, so a declined
 // update quits before dinerod is spawned instead of starting a node whose
