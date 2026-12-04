@@ -453,6 +453,50 @@ protected:
 };
 
 /**
+ * @test Regression: a node starts while the ports the old allocator would
+ * have picked are already in use.
+ *
+ * The old allocator derived ports from the process ID
+ * (30000 + (pid % 1000) * 10, then +1, +2, ...) without checking that they
+ * were free, so a busy port on a shared CI runner made a node fail to bind.
+ * Holding that whole run of ports here makes the old scheme fail every time;
+ * kernel-selected ports avoid them. Declared first so it runs before any other
+ * test in this binary has started a node.
+ */
+TEST_F(ColdStartTest, StartsWhileOldPidDerivedPortsAreBusy) {
+    const int old_base = 30000 + (getpid() % 1000) * 10;
+    std::vector<int> held;
+    for (int port = old_base; port < old_base + 10; ++port) {
+        const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+        ASSERT_GE(fd, 0);
+        sockaddr_in address{};
+        address.sin_family = AF_INET;
+        address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        address.sin_port = htons(static_cast<uint16_t>(port));
+        // Bound, not listening: a daemon cannot bind the port, and a client
+        // probing it is refused at once instead of waiting on a silent peer.
+        if (::bind(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0) {
+            held.push_back(fd);
+        } else {
+            ::close(fd);  // already in use by something else: busy either way
+        }
+    }
+    std::cout << "  holding " << held.size() << " of the old ports "
+              << old_base << "-" << (old_base + 9) << std::endl;
+
+    MultiNodeDaemon node("busyports");
+    const bool started = node.start();
+    if (started) {
+        EXPECT_TRUE(node.getRpcPort() < old_base || node.getRpcPort() > old_base + 9);
+        EXPECT_TRUE(node.getP2pPort() < old_base || node.getP2pPort() > old_base + 9);
+        node.stop();
+    }
+    for (int fd : held) ::close(fd);
+    ASSERT_TRUE(started) << "node failed to start while the old pid-derived ports were busy";
+    std::cout << "  ✓ node started on ports outside the busy run" << std::endl;
+}
+
+/**
  * @test Full cold-start simulation
  *
  * Steps:

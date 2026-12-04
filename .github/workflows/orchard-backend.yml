@@ -1084,6 +1084,7 @@ jobs:
               assert log.count('[       OK ] MempoolTypedPackage.'+case+' ')==1
           assert '100% tests passed, 0 tests failed out of 2' in log
           assert 'PREBASE_MEMPOOL_MODE ASSERTIONS PASSED' in log
+          assert '[hold_ports] holding' in log  # ran with the old fixed ports held busy
           assert 'C (NO ADMISSION): both refused transaction identities are absent' in log
           PYTEST
 
