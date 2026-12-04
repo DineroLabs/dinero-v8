@@ -1577,6 +1577,43 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
             bootstrap.Stop();
         }
     }
+    // A recovery target must run on the v3 wallet index: that is the only
+    // route that rebuilds a copied wallet's history from the chain. A new
+    // folder is created with a v2 index (by the bootstrap above on its first
+    // start), so convert it here, before any service starts. It is the same
+    // checked offline upgrade as --upgrade-wallet-index-v3. If it cannot be
+    // done the node does not start: running this folder on v2 would sync for
+    // days and then refuse every copied wallet.
+    if (!startup_datadir.empty() && !do_reindex && !do_reindex_chainstate &&
+        dinero::daemon::RecoveryTargetState(startup_datadir) == "complete") {
+        const auto index_path = std::filesystem::path(startup_datadir) / "blockchain" / "utxo";
+        std::optional<int> index_version;
+        try { index_version = dinero::ReadWalletIndexSchemaVersionReadOnly(index_path); }
+        catch (const std::exception& error) {
+            std::cerr << "[FATAL] Wallet recovery folder: wallet index cannot be read: " << error.what() << "\n";
+            return 1;
+        }
+        if (!index_version) {
+            std::cerr << "[FATAL] Wallet recovery folder has no wallet index after initialisation; not starting.\n";
+            return 1;
+        }
+        if (*index_version == 2) {
+            std::string datadir_arg = startup_datadir;
+            std::vector<std::string> owned = {"dinerod", "--upgrade-wallet-index-v3", "--datadir", datadir_arg};
+            if (use_regtest) owned.push_back("--regtest");
+            if (use_testnet) owned.push_back("--testnet");
+            std::vector<char*> upgrade_argv;
+            for (auto& item : owned) upgrade_argv.push_back(item.data());
+            std::cout << "[WalletRecovery] Preparing this folder to rebuild wallet history (wallet index v3)...\n";
+            if (RunOfflineWalletIndexV3Upgrade(datadir_guard, int(upgrade_argv.size()), upgrade_argv.data(), false) != 0) {
+                std::cerr << "[FATAL] Wallet recovery folder could not be prepared (wallet index v3); not starting.\n";
+                return 1;
+            }
+        } else if (*index_version != 3) {
+            std::cerr << "[FATAL] Wallet recovery folder has an unknown wallet index version; not starting.\n";
+            return 1;
+        }
+    }
     dinero::DaemonApp app;
     if (datadir_guard.IsHeld()) app.SetLockedDatadir(datadir_guard);
     app.SetAutomaticStorageUpgrade(true);  // legacy store -> separated shielded-state layout before Orchard
