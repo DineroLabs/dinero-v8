@@ -149,6 +149,17 @@ int main() {
     Check("a Windows marker is complete",
           ParseRecoveryMarker("state=complete\r\nsource=C:\\Dinero\r\n").state == RecoveryMarkerState::Complete);
 
+    std::printf("-- daemon fatal line --\n");
+    Check("the first fatal line is found",
+          FirstDaemonFatalLine("[INFO] starting\n[FATAL] Wallet recovery folder: index unreadable; not starting\n"
+                               "[FATAL] second\n") ==
+              "Wallet recovery folder: index unreadable; not starting");
+    Check("a Windows fatal line loses its carriage return",
+          FirstDaemonFatalLine("[FATAL] Port in use\r\n") == "Port in use");
+    Check("no fatal line gives nothing", FirstDaemonFatalLine("[INFO] ok\n[WARN] slow\n").empty());
+    Check("a fatal word inside a line is not a fatal line",
+          FirstDaemonFatalLine("[INFO] previous run ended with [FATAL] text\n").empty());
+
     if (g_failures) {
         std::printf("FAILED: %d wallet recovery policy check(s)\n", g_failures);
         return 1;

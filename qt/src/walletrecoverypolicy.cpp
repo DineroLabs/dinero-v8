@@ -156,4 +156,15 @@ RecoveryMarker ParseRecoveryMarker(std::string_view contents) {
     return marker;
 }
 
+std::string FirstDaemonFatalLine(std::string_view log) {
+    constexpr std::string_view kPrefix = "[FATAL] ";
+    while (!log.empty()) {
+        const auto end = log.find('\n');
+        const auto line = TrimLineEnd(log.substr(0, end));
+        log = end == std::string_view::npos ? std::string_view{} : log.substr(end + 1);
+        if (StartsWith(line, kPrefix)) return std::string(line.substr(kPrefix.size()));
+    }
+    return {};
+}
+
 }  // namespace dinero::qt

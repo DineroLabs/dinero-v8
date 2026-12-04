@@ -2070,11 +2070,19 @@ int main(int argc, char** argv) {
     box.setWindowTitle("Daemon Failed to Start");
     box.setText(QString("The Dinero daemon (dinerod) exited during startup "
                         "with exit code %1.").arg(exitCode));
-    box.setInformativeText(
-      "Common causes:\n"
-      "  • Port 20998 is already in use by another process\n"
-      "  • Another Dinero instance is using the same data directory\n\n"
-      "See the daemon log below for details (Show Details).");
+    // A node that refuses to start says why on a "[FATAL]" line (for example
+    // a wallet recovery folder it cannot prepare). Show that reason itself
+    // rather than generic guesses about ports.
+    const QByteArray tail = daemonLogTail(datadir, 200).toUtf8();
+    const QString fatal = QString::fromStdString(dinero::qt::FirstDaemonFatalLine(
+        std::string_view(tail.constData(), static_cast<size_t>(tail.size()))));
+    box.setInformativeText(fatal.isEmpty()
+      ? QStringLiteral(
+          "Common causes:\n"
+          "  • Port 20998 is already in use by another process\n"
+          "  • Another Dinero instance is using the same data directory\n\n"
+          "See the daemon log below for details (Show Details).")
+      : fatal + QStringLiteral("\n\nSee the daemon log below for details (Show Details)."));
     box.setDetailedText(daemonFailureDetails(daemonProcess, datadir));
     QPushButton* continueBtn =
         box.addButton("Continue Anyway", QMessageBox::AcceptRole);

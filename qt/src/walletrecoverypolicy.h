@@ -69,4 +69,9 @@ struct RecoveryMarker {
 };
 RecoveryMarker ParseRecoveryMarker(std::string_view contents);
 
+// The text of the first line dinerod's log starts with "[FATAL] ", without
+// that prefix; empty when there is none. A node that refuses to start (for
+// example a recovery folder it cannot prepare) says why on such a line.
+std::string FirstDaemonFatalLine(std::string_view log);
+
 }  // namespace dinero::qt
