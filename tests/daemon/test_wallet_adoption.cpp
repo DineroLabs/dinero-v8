@@ -1,0 +1,257 @@
+// Wallet adoption for old-snapshot recovery: file-level rules.
+// Exits non-zero on the first failed check; no assert().
+#include "daemon/wallet_adoption.h"
+
+#include <sqlite3.h>
+
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <sstream>
+#include <string>
+
+namespace fs = std::filesystem;
+using namespace dinero::daemon;
+
+namespace {
+int g_checks = 0;
+#define CHECK(condition) do { ++g_checks; if (!(condition)) { \
+    std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #condition); std::exit(1); } } while (0)
+#define CHECK_EQ(a, b) do { ++g_checks; if (!((a) == (b))) { \
+    std::cerr << "FAIL " << __FILE__ << ":" << __LINE__ << ": " #a " == " #b " (" << (a) << " vs " << (b) << ")\n"; \
+    std::exit(1); } } while (0)
+
+constexpr uint64_t kSmallChain = 1 << 20;   // stands in for the full-chain requirement
+
+void Sql(const fs::path& file, const std::string& statements) {
+    sqlite3* db = nullptr;
+    CHECK(sqlite3_open(file.string().c_str(), &db) == SQLITE_OK);
+    char* error = nullptr;
+    if (sqlite3_exec(db, statements.c_str(), nullptr, nullptr, &error) != SQLITE_OK) {
+        std::cerr << "fixture sql failed: " << (error ? error : "?") << "\n"; std::exit(1);
+    }
+    CHECK(sqlite3_close(db) == SQLITE_OK);
+}
+std::string Query(const fs::path& file, const std::string& query) {
+    sqlite3* db = nullptr;
+    CHECK(sqlite3_open_v2(file.string().c_str(), &db, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK);
+    sqlite3_stmt* statement = nullptr;
+    CHECK(sqlite3_prepare_v2(db, query.c_str(), -1, &statement, nullptr) == SQLITE_OK);
+    std::string out;
+    while (sqlite3_step(statement) == SQLITE_ROW) {
+        for (int i = 0; i < sqlite3_column_count(statement); ++i) {
+            const auto* text = sqlite3_column_text(statement, i);
+            out += text ? reinterpret_cast<const char*>(text) : "NULL";
+            out += '|';
+        }
+        out += '\n';
+    }
+    sqlite3_finalize(statement);
+    sqlite3_close(db);
+    return out;
+}
+// Every file under a folder with its exact bytes: the "source unchanged" proof.
+std::map<std::string, std::string> Snapshot(const fs::path& root) {
+    std::map<std::string, std::string> files;
+    for (const auto& entry : fs::recursive_directory_iterator(root)) {
+        if (!entry.is_regular_file()) { files[entry.path().lexically_relative(root).string()] = "<dir-or-link>"; continue; }
+        std::ifstream in(entry.path(), std::ios::binary);
+        std::ostringstream bytes; bytes << in.rdbuf();
+        files[entry.path().lexically_relative(root).string()] = bytes.str();
+    }
+    return files;
+}
+struct Folder {
+    fs::path path;
+    explicit Folder(const std::string& label) {
+        path = fs::temp_directory_path() / ("dinero-adoption-test-" + label + "-" + std::to_string(std::rand()));
+        fs::remove_all(path);
+        fs::create_directories(path);
+    }
+    ~Folder() { std::error_code error; fs::remove_all(path, error); }
+};
+// An old data folder with two wallets. The registry is left in write-ahead-log
+// mode with an un-checkpointed change, as a stopped node leaves it.
+void MakeSource(const fs::path& root, bool second_wallet = true) {
+    fs::create_directories(root / "wallets");
+    fs::create_directories(root / "blockchain");
+    std::ofstream(root / "blockchain" / "utxo") << "old index";
+    const auto path = [&](const std::string& name) { return (root / "wallets" / ("wallet_" + name + ".db")).string(); };
+    std::string rows = "INSERT INTO wallets(id,name,path,encrypted) VALUES(3,'Savings','" + path("Savings") + "',1);";
+    if (second_wallet) rows += "INSERT INTO wallets(id,name,path,encrypted) VALUES(7,'mining wallet','" + path("mining wallet") + "',0);";
+    Sql(root / "wallet_registry.db",
+        "PRAGMA journal_mode=WAL;"
+        "CREATE TABLE wallets(id INTEGER PRIMARY KEY,name TEXT NOT NULL UNIQUE,path TEXT NOT NULL UNIQUE,"
+        "network TEXT NOT NULL DEFAULT 'mainnet',encrypted INTEGER NOT NULL DEFAULT 0,fingerprint BLOB,"
+        "created_at INTEGER NOT NULL DEFAULT 0,last_opened INTEGER);"
+        "CREATE TABLE wallet_selection(singleton INTEGER PRIMARY KEY CHECK(singleton=1),wallet_id INTEGER NOT NULL);" +
+        rows + "INSERT INTO wallet_selection VALUES(1,3);");
+    Sql(root / "wallets" / "wallet_Savings.db", "CREATE TABLE keys(k TEXT);INSERT INTO keys VALUES('savings-seed');");
+    Sql(root / "wallets" / "v7_p2mr_Savings.sqlite", "CREATE TABLE p2mr(a TEXT);INSERT INTO p2mr VALUES('pq-key');");
+    if (second_wallet)
+        Sql(root / "wallets" / "wallet_mining wallet.db",
+            "PRAGMA journal_mode=WAL;CREATE TABLE keys(k TEXT);INSERT INTO keys VALUES('mining-seed');");
+}
+std::string Printed(const AdoptionReport& report, bool adopted) {
+    std::ostringstream out; PrintAdoptionReport(out, report, adopted); return out.str();
+}
+
+void InspectChangesNothingAndListsWallets() {
+    Folder old_data("src"), parent("dst");
+    MakeSource(old_data.path);
+    const auto target = parent.path / "Dinero-full";
+    const auto before = Snapshot(old_data.path);
+    const auto report = InspectWalletAdoption(old_data.path, target, kSmallChain);
+    CHECK_EQ(report.reason, std::string());
+    CHECK_EQ(report.wallets.size(), size_t(2));
+    CHECK_EQ(report.wallets[0].name, std::string("Savings"));
+    CHECK(report.wallets[0].encrypted); CHECK(report.wallets[0].has_p2mr_store);
+    CHECK_EQ(report.wallets[1].name, std::string("mining wallet"));
+    CHECK(!report.wallets[1].encrypted); CHECK(!report.wallets[1].has_p2mr_store);
+    CHECK(!report.target_has_chain); CHECK(!report.recovery_target); CHECK(!report.already_adopted);
+    CHECK(report.required_free_bytes > kSmallChain);
+    CHECK(report.target_free_bytes > 0);          // measured on the nearest existing parent
+    CHECK(!fs::exists(target));                   // inspection creates nothing
+    CHECK(Snapshot(old_data.path) == before);     // and the old folder is untouched
+    const auto text = Printed(report, false);
+    CHECK_EQ(text.substr(0, text.find('\n')), std::string("adopt_wallets_status_version=1"));
+    CHECK(text.find("result=ready\n") != std::string::npos);
+    CHECK(text.find("wallet=7 locked=0 p2mr=0 ") != std::string::npos);
+    CHECK(text.find(" name=mining wallet\n") != std::string::npos);
+}
+
+void AdoptCopiesRewritesPathsAndLeavesTheOldFolderAlone() {
+    Folder old_data("src"), parent("dst");
+    MakeSource(old_data.path);
+    const auto target = parent.path / "Dinero-full";
+    const auto before = Snapshot(old_data.path);
+    const auto report = AdoptWallets(old_data.path, target, kSmallChain);
+    CHECK_EQ(report.reason, std::string());
+    CHECK(report.recovery_target);
+    CHECK(Snapshot(old_data.path) == before);
+    CHECK_EQ(RecoveryTargetState(target), std::string("complete"));
+    CHECK(!fs::exists(target / ".wallet-adoption-staging"));
+    // Wallet contents arrived, including what was still in a write-ahead log.
+    CHECK_EQ(Query(target / "wallets" / "wallet_Savings.db", "SELECT k FROM keys"), std::string("savings-seed|\n"));
+    CHECK_EQ(Query(target / "wallets" / "wallet_mining wallet.db", "SELECT k FROM keys"), std::string("mining-seed|\n"));
+    CHECK_EQ(Query(target / "wallets" / "v7_p2mr_Savings.sqlite", "SELECT a FROM p2mr"), std::string("pq-key|\n"));
+    // Row ids, lock flags and the selection are kept; every path now names the copy.
+    const auto savings = (fs::absolute(target).lexically_normal() / "wallets" / "wallet_Savings.db").string();
+    const auto mining = (fs::absolute(target).lexically_normal() / "wallets" / "wallet_mining wallet.db").string();
+    CHECK_EQ(Query(target / "wallet_registry.db", "SELECT id,name,path,encrypted FROM wallets ORDER BY id"),
+             "3|Savings|" + savings + "|1|\n7|mining wallet|" + mining + "|0|\n");
+    CHECK_EQ(Query(target / "wallet_registry.db", "SELECT wallet_id FROM wallet_selection"), std::string("3|\n"));
+    CHECK(Query(target / "wallet_registry.db", "SELECT path FROM wallets").find(old_data.path.string()) == std::string::npos);
+    CHECK(Printed(report, true).find("result=adopted\n") != std::string::npos);
+
+    // Again: nothing is copied twice, and another old folder is refused.
+    const auto adopted = Snapshot(target);
+    const auto again = AdoptWallets(old_data.path, target, kSmallChain);
+    CHECK_EQ(again.reason, std::string()); CHECK(again.already_adopted);
+    CHECK(Snapshot(target) == adopted);
+    CHECK(Printed(again, true).find("result=already_adopted\n") != std::string::npos);
+    Folder other("other"); MakeSource(other.path);
+    CHECK_EQ(AdoptWallets(other.path, target, kSmallChain).reason, std::string("target_other_source"));
+    CHECK(Snapshot(target) == adopted);
+}
+
+void AnInterruptedCopyIsRedoneAndNeverLooksFinished() {
+    Folder old_data("src"), parent("dst");
+    MakeSource(old_data.path);
+    const auto target = parent.path / "Dinero-full";
+    // What a copy that died half way leaves: the unfinished marker, a stray
+    // staging folder and a partial wallet file.
+    fs::create_directories(target / "wallets");
+    fs::create_directories(target / ".wallet-adoption-staging" / "wallets");
+    std::ofstream(target / "wallets" / "wallet_Savings.db") << "half a file";
+    std::ofstream(target / kRecoveryTargetMarker)
+        << "wallet_recovery_target_version=1\nstate=unfinished\nsource="
+        << fs::absolute(old_data.path).lexically_normal().string() << "\n";
+    CHECK_EQ(RecoveryTargetState(target), std::string("unfinished"));
+    const auto inspected = InspectWalletAdoption(old_data.path, target, kSmallChain);
+    CHECK_EQ(inspected.reason, std::string()); CHECK(inspected.recovery_target); CHECK(!inspected.already_adopted);
+    const auto report = AdoptWallets(old_data.path, target, kSmallChain);
+    CHECK_EQ(report.reason, std::string());
+    CHECK_EQ(RecoveryTargetState(target), std::string("complete"));
+    CHECK_EQ(Query(target / "wallets" / "wallet_Savings.db", "SELECT k FROM keys"), std::string("savings-seed|\n"));
+    // A marker file that cannot be read is treated as unfinished, never as absent.
+    Folder torn("torn"); std::ofstream(torn.path / kRecoveryTargetMarker) << "garbage";
+    CHECK_EQ(RecoveryTargetState(torn.path), std::string("unfinished"));
+    Folder plain("plain"); CHECK_EQ(RecoveryTargetState(plain.path), std::string());
+}
+
+void RefusalsHappenBeforeAnythingIsWritten() {
+    const auto refused = [](const fs::path& source, const fs::path& target, const char* reason) {
+        const bool target_existed = fs::exists(target);
+        const auto before = target_existed ? Snapshot(target) : std::map<std::string, std::string>{};
+        const auto source_before = fs::exists(source) ? Snapshot(source) : std::map<std::string, std::string>{};
+        CHECK_EQ(InspectWalletAdoption(source, target, kSmallChain).reason, std::string(reason));
+        const auto report = AdoptWallets(source, target, kSmallChain);
+        CHECK_EQ(report.reason, std::string(reason));
+        CHECK_EQ(fs::exists(target), target_existed);
+        if (target_existed) CHECK(Snapshot(target) == before);
+        if (fs::exists(source)) CHECK(Snapshot(source) == source_before);
+        CHECK(Printed(report, true).find(std::string("result=refused\nreason=") + reason + "\n") != std::string::npos);
+    };
+    Folder parent("dst");
+    const auto target = parent.path / "Dinero-full";
+    { Folder s("src"); refused(s.path / "absent", target, "source_missing"); }
+    { Folder s("src"); MakeSource(s.path); refused(s.path, s.path, "source_is_target"); }
+    { Folder s("src"); fs::create_directories(s.path / "wallets"); refused(s.path, target, "source_registry_missing"); }
+    { Folder s("src"); MakeSource(s.path); Sql(s.path / "wallet_registry.db", "DELETE FROM wallets;");
+      fs::remove(s.path / "wallets" / "wallet_Savings.db"); fs::remove(s.path / "wallets" / "v7_p2mr_Savings.sqlite");
+      for (const char* x : {"wallet_mining wallet.db", "wallet_mining wallet.db-wal", "wallet_mining wallet.db-shm"})
+          fs::remove(s.path / "wallets" / x);
+      refused(s.path, target, "source_no_wallets"); }
+    { Folder s("src"); MakeSource(s.path); Sql(s.path / "wallet_registry.db", "DROP TABLE wallets;");
+      refused(s.path, target, "source_registry_unknown"); }
+    { Folder s("src"); MakeSource(s.path); std::ofstream(s.path / "wallet_registry.db", std::ios::trunc) << "not a database";
+      fs::remove(s.path / "wallet_registry.db-wal"); fs::remove(s.path / "wallet_registry.db-shm");
+      refused(s.path, target, "source_registry_unreadable"); }
+    { Folder s("src"); MakeSource(s.path); fs::remove(s.path / "wallets" / "wallet_Savings.db");
+      refused(s.path, target, "source_wallet_file_missing"); }
+    { Folder s("src"); MakeSource(s.path); std::ofstream(s.path / "wallets" / "wallet_Forgotten.db") << "keys?";
+      refused(s.path, target, "source_unregistered_wallet_file"); }
+    { Folder s("src"); MakeSource(s.path);
+      Sql(s.path / "wallet_registry.db", "UPDATE wallets SET name='../escape' WHERE id=3;");
+      refused(s.path, target, "source_wallet_name_unsafe"); }
+    { Folder s("src"), t("dst2"); MakeSource(s.path); fs::create_directories(t.path / "wallets");
+      std::ofstream(t.path / "wallets" / "wallet_Mine.db") << "someone's wallet";
+      refused(s.path, t.path, "target_has_wallets"); }
+    { Folder s("src"), t("dst2"); MakeSource(s.path); std::ofstream(t.path / "wallet_registry.db") << "x";
+      refused(s.path, t.path, "target_has_wallets"); }
+#ifndef _WIN32
+    { Folder s("src"); MakeSource(s.path);
+      const auto real = s.path / "elsewhere.db"; fs::rename(s.path / "wallets" / "wallet_Savings.db", real);
+      fs::create_symlink(real, s.path / "wallets" / "wallet_Savings.db");
+      // The moved file is outside wallets/, so only the link is seen there.
+      CHECK_EQ(InspectWalletAdoption(s.path, target, kSmallChain).reason, std::string("source_linked_path"));
+      CHECK_EQ(AdoptWallets(s.path, target, kSmallChain).reason, std::string("source_linked_path"));
+      CHECK(!fs::exists(target)); }
+#endif
+    // Not enough room for the chain: refused, and the two numbers are reported.
+    { Folder s("src"); MakeSource(s.path);
+      const uint64_t impossible = ~0ull >> 2;
+      const auto report = AdoptWallets(s.path, target, impossible);
+      CHECK_EQ(report.reason, std::string("target_insufficient_space"));
+      CHECK(report.required_free_bytes > impossible); CHECK(report.target_free_bytes > 0);
+      CHECK(report.target_free_bytes < report.required_free_bytes);
+      CHECK(!fs::exists(target));
+      // With the chain already present only the wallet copies need room.
+      Folder synced("synced"); fs::create_directories(synced.path / "blockchain" / "chaindb");
+      const auto ready = InspectWalletAdoption(s.path, synced.path, impossible);
+      CHECK_EQ(ready.reason, std::string()); CHECK(ready.target_has_chain);
+      CHECK(ready.required_free_bytes < (1ull << 30)); }
+}
+} // namespace
+
+int main() {
+    InspectChangesNothingAndListsWallets();
+    AdoptCopiesRewritesPathsAndLeavesTheOldFolderAlone();
+    AnInterruptedCopyIsRedoneAndNeverLooksFinished();
+    RefusalsHappenBeforeAnythingIsWritten();
+    std::printf("wallet adoption: all %d checks passed\n", g_checks);
+    return 0;
+}

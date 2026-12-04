@@ -10981,6 +10981,14 @@ target_include_directories(test_orchard_storage_upgrade_notice PRIVATE ${CMAKE_S
 add_test(NAME OrchardStorageUpgradeNotice COMMAND test_orchard_storage_upgrade_notice)
 set_tests_properties(OrchardStorageUpgradeNotice PROPERTIES LABELS "orchard;storage;smoke" TIMEOUT 30)
 
+# Carrying wallets from an old-snapshot data folder into a full-history one
+# (file-level rules; links only SQLite).
+add_executable(test_wallet_adoption tests/daemon/test_wallet_adoption.cpp src/daemon/wallet_adoption.cpp)
+target_include_directories(test_wallet_adoption PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(test_wallet_adoption PRIVATE sqlite3)
+add_test(NAME WalletAdoption COMMAND test_wallet_adoption)
+set_tests_properties(WalletAdoption PROPERTIES LABELS "daemon;wallet;mandatory" TIMEOUT 60)
+
 # Generated offline-copy qualification only. Not installed or linked into
 # dinerod/NodeCore: whole-datadir eligibility and cutover remain separate gates.
 if(UNIX AND NOT IOS)

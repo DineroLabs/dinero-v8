@@ -1,0 +1,414 @@
+#include "daemon/wallet_adoption.h"
+
+#include <sqlite3.h>
+
+#include <algorithm>
+#include <fstream>
+#include <memory>
+#include <ostream>
+#include <set>
+#include <stdexcept>
+#include <system_error>
+
+namespace dinero::daemon {
+namespace {
+namespace fs = std::filesystem;
+
+struct Refusal {
+    std::string reason, detail;
+};
+[[noreturn]] void Refuse(std::string reason, std::string detail = {}) {
+    throw Refusal{std::move(reason), std::move(detail)};
+}
+
+const char* const kSidecars[] = {"", "-wal", "-shm", "-journal"};
+const char* const kStaging = ".wallet-adoption-staging";
+
+bool Exists(const fs::path& path) {
+    std::error_code error;
+    const auto status = fs::symlink_status(path, error);
+    return !error && status.type() != fs::file_type::not_found;
+}
+bool IsLink(const fs::path& path) {
+    std::error_code error;
+    return fs::is_symlink(fs::symlink_status(path, error)) && !error;
+}
+// Wallet names become file names. Accept only what the wallet itself writes.
+bool SafeName(const std::string& name) {
+    if (name.empty() || name.size() > 128 || name == "." || name == "..") return false;
+    return std::all_of(name.begin(), name.end(), [](unsigned char c) {
+        return c >= 0x20 && c != '/' && c != '\\' && c != ':' && c != 0x7f;
+    });
+}
+uint64_t FileBytes(const fs::path& path) {
+    std::error_code error;
+    const auto size = fs::file_size(path, error);
+    return error ? 0 : uint64_t(size);
+}
+uint64_t FamilyBytes(const fs::path& db) {
+    uint64_t total = 0;
+    for (const auto* suffix : kSidecars) {
+        auto file = db; file += suffix;
+        if (Exists(file)) total += FileBytes(file);
+    }
+    return total;
+}
+fs::path NearestExisting(fs::path path) {
+    path = fs::absolute(path).lexically_normal();
+    while (!path.empty() && !Exists(path)) {
+        const auto parent = path.parent_path();
+        if (parent == path) break;
+        path = parent;
+    }
+    return path;
+}
+uint64_t FreeBytes(const fs::path& path) {
+    std::error_code error;
+    const auto space = fs::space(NearestExisting(path), error);
+    return error ? 0 : uint64_t(space.available);
+}
+
+struct Db {
+    sqlite3* raw = nullptr;
+    ~Db() { if (raw) sqlite3_close(raw); }
+};
+struct Statement {
+    sqlite3_stmt* raw = nullptr;
+    ~Statement() { if (raw) sqlite3_finalize(raw); }
+};
+
+struct RegistryRow {
+    int64_t id = 0;
+    std::string name, path;
+    bool encrypted = false;
+};
+
+// Reads the wallet list from a registry database the caller owns (a copy, or
+// a file opened read-only with no sidecars to replay).
+std::vector<RegistryRow> ReadRegistry(sqlite3* db) {
+    Statement table;
+    if (sqlite3_prepare_v2(db, "SELECT id,name,path,encrypted FROM wallets ORDER BY id", -1,
+                           &table.raw, nullptr) != SQLITE_OK)
+        Refuse("source_registry_unknown");
+    std::vector<RegistryRow> rows;
+    for (;;) {
+        const int step = sqlite3_step(table.raw);
+        if (step == SQLITE_DONE) break;
+        if (step != SQLITE_ROW) Refuse("source_registry_unreadable");
+        RegistryRow row;
+        row.id = sqlite3_column_int64(table.raw, 0);
+        const auto* name = sqlite3_column_text(table.raw, 1);
+        const auto* path = sqlite3_column_text(table.raw, 2);
+        if (!name || !path) Refuse("source_registry_unknown");
+        row.name = reinterpret_cast<const char*>(name);
+        row.path = reinterpret_cast<const char*>(path);
+        row.encrypted = sqlite3_column_int(table.raw, 3) != 0;
+        rows.push_back(std::move(row));
+    }
+    return rows;
+}
+
+void CopyExact(const fs::path& from, const fs::path& to) {
+    std::error_code error;
+    fs::copy_file(from, to, fs::copy_options::none, error);
+    if (error) Refuse("copy_failed", from.filename().string());
+}
+// Copies a database and whichever sidecars exist, then proves each copy is
+// byte-identical to its source.
+void CopyFamily(const fs::path& from_db, const fs::path& to_db) {
+    for (const auto* suffix : kSidecars) {
+        auto from = from_db, to = to_db; from += suffix; to += suffix;
+        if (!Exists(from)) continue;
+        if (IsLink(from)) Refuse("source_linked_path", from.filename().string());
+        CopyExact(from, to);
+        std::ifstream a(from, std::ios::binary), b(to, std::ios::binary);
+        if (!a || !b) Refuse("verify_failed", from.filename().string());
+        std::vector<char> x(1 << 16), y(1 << 16);
+        for (;;) {
+            a.read(x.data(), std::streamsize(x.size()));
+            b.read(y.data(), std::streamsize(y.size()));
+            if (a.gcount() != b.gcount() ||
+                !std::equal(x.begin(), x.begin() + a.gcount(), y.begin()))
+                Refuse("verify_failed", from.filename().string());
+            if (a.gcount() == 0) break;
+        }
+    }
+}
+// Folds a copied database's write-ahead log into the copy and checks it.
+void SettleCopy(const fs::path& db_path, sqlite3** keep = nullptr) {
+    Db db;
+    if (sqlite3_open_v2(db_path.string().c_str(), &db.raw, SQLITE_OPEN_READWRITE, nullptr) != SQLITE_OK)
+        Refuse("verify_failed", db_path.filename().string());
+    Statement check;
+    if (sqlite3_exec(db.raw, "PRAGMA wal_checkpoint(TRUNCATE)", nullptr, nullptr, nullptr) != SQLITE_OK ||
+        sqlite3_prepare_v2(db.raw, "PRAGMA quick_check", -1, &check.raw, nullptr) != SQLITE_OK ||
+        sqlite3_step(check.raw) != SQLITE_ROW)
+        Refuse("verify_failed", db_path.filename().string());
+    const auto* verdict = sqlite3_column_text(check.raw, 0);
+    if (!verdict || std::string(reinterpret_cast<const char*>(verdict)) != "ok")
+        Refuse("verify_failed", db_path.filename().string());
+    if (keep) { *keep = db.raw; db.raw = nullptr; }
+}
+
+fs::path WalletFile(const fs::path& datadir, const std::string& name) {
+    return datadir / "wallets" / ("wallet_" + name + ".db");
+}
+fs::path P2mrFile(const fs::path& datadir, const std::string& name) {
+    return datadir / "wallets" / ("v7_p2mr_" + name + ".sqlite");
+}
+fs::path MarkerFile(const fs::path& datadir) { return datadir / kRecoveryTargetMarker; }
+
+struct Marker {
+    std::string state, source;
+};
+Marker ReadMarker(const fs::path& datadir) {
+    Marker marker;
+    std::ifstream in(MarkerFile(datadir));
+    std::string line;
+    while (std::getline(in, line)) {
+        if (line.rfind("state=", 0) == 0) marker.state = line.substr(6);
+        if (line.rfind("source=", 0) == 0) marker.source = line.substr(7);
+    }
+    return marker;
+}
+void WriteMarker(const fs::path& datadir, const std::string& state, const fs::path& source) {
+    const auto temp = datadir / (std::string(kRecoveryTargetMarker) + ".tmp");
+    {
+        std::ofstream out(temp, std::ios::trunc);
+        out << "wallet_recovery_target_version=1\nstate=" << state << "\nsource=" << source.string() << '\n';
+        out.flush();
+        if (!out) Refuse("target_not_writable", kRecoveryTargetMarker);
+    }
+    std::error_code error;
+    fs::rename(temp, MarkerFile(datadir), error);
+    if (error) Refuse("target_not_writable", kRecoveryTargetMarker);
+}
+
+bool HasWalletMaterial(const fs::path& datadir) {
+    for (const auto* suffix : kSidecars) {
+        auto registry = datadir / "wallet_registry.db"; registry += suffix;
+        if (Exists(registry)) return true;
+    }
+    std::error_code error;
+    const auto wallets = datadir / "wallets";
+    if (!fs::is_directory(wallets, error) || error) return Exists(wallets);
+    return fs::directory_iterator(wallets, error) != fs::directory_iterator() || bool(error);
+}
+
+struct Plan {
+    fs::path source, target;
+    std::vector<RegistryRow> rows;
+    AdoptionReport report;
+};
+
+// Everything that can be decided without writing. `staging` is where a private
+// copy of the registry may be read when the source registry has a write-ahead
+// log; null for a pure inspection, which then reads the registry in place only
+// when it has no sidecars (opening it otherwise could create files beside it).
+void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, uint64_t full_history_bytes) {
+    plan.source = fs::absolute(source_in).lexically_normal();
+    plan.target = fs::absolute(target_in).lexically_normal();
+    auto& report = plan.report;
+    report.target_free_bytes = FreeBytes(plan.target);
+
+    std::error_code error;
+    if (!fs::is_directory(plan.source, error) || error) Refuse("source_missing");
+    if (IsLink(plan.source)) Refuse("source_linked_path");
+    if (Exists(plan.target)) {
+        if (IsLink(plan.target)) Refuse("target_linked_path");
+        if (fs::equivalent(plan.source, plan.target, error) && !error) Refuse("source_is_target");
+    }
+    if (plan.source == plan.target) Refuse("source_is_target");
+
+    const auto registry = plan.source / "wallet_registry.db";
+    if (!Exists(registry)) Refuse("source_registry_missing");
+    if (IsLink(registry) || IsLink(plan.source / "wallets")) Refuse("source_linked_path");
+
+    // Read the wallet list from a private copy of the registry, so the source
+    // registry is never opened by SQLite (which may create or change sidecars).
+    const auto scratch = fs::temp_directory_path(error) /
+        ("dinero-adopt-" + std::to_string(uint64_t(std::hash<std::string>{}(plan.source.string()))) + "-" +
+         std::to_string(uint64_t(FileBytes(registry))));
+    if (error) Refuse("source_registry_unreadable");
+    fs::remove_all(scratch, error);
+    fs::create_directories(scratch, error);
+    if (error) Refuse("source_registry_unreadable");
+    struct Cleanup { fs::path dir; ~Cleanup() { std::error_code e; fs::remove_all(dir, e); } } cleanup{scratch};
+    const auto copy = scratch / "wallet_registry.db";
+    try { CopyFamily(registry, copy); }
+    catch (const Refusal& refusal) {
+        if (refusal.reason == "source_linked_path") throw;
+        Refuse("source_registry_unreadable");
+    }
+    {
+        Db db;
+        try { SettleCopy(copy, &db.raw); }
+        catch (const Refusal&) { Refuse("source_registry_unreadable"); }
+        plan.rows = ReadRegistry(db.raw);
+    }
+    if (plan.rows.empty()) Refuse("source_no_wallets");
+
+    std::set<fs::path> expected;
+    for (const auto& row : plan.rows) {
+        if (!SafeName(row.name)) Refuse("source_wallet_name_unsafe", row.name);
+        const auto file = WalletFile(plan.source, row.name);
+        if (!Exists(file)) Refuse("source_wallet_file_missing", row.name);
+        const auto p2mr = P2mrFile(plan.source, row.name);
+        for (const auto& db : {file, p2mr})
+            for (const auto* suffix : kSidecars) {
+                auto part = db; part += suffix;
+                if (Exists(part) && IsLink(part)) Refuse("source_linked_path", part.filename().string());
+                expected.insert(part);
+            }
+        AdoptionWallet wallet;
+        wallet.id = row.id; wallet.name = row.name; wallet.encrypted = row.encrypted;
+        wallet.has_p2mr_store = Exists(p2mr);
+        wallet.bytes = FamilyBytes(file) + FamilyBytes(p2mr);
+        report.wallets.push_back(std::move(wallet));
+    }
+    // A wallet file the registry does not list may hold money nobody would be
+    // told about. Refuse instead of leaving it behind silently.
+    for (const auto& entry : fs::directory_iterator(plan.source / "wallets", error)) {
+        if (!expected.count(entry.path())) Refuse("source_unregistered_wallet_file", entry.path().filename().string());
+    }
+    if (error) Refuse("source_registry_unreadable", "wallets");
+
+    report.target_has_chain = Exists(plan.target / "blockchain" / "chaindb");
+    const auto marker = ReadMarker(plan.target);
+    report.recovery_target = !marker.state.empty();
+    uint64_t wallet_bytes = FamilyBytes(registry);
+    for (const auto& wallet : report.wallets) wallet_bytes += wallet.bytes;
+    // Twice the wallet bytes: the staged copies and the settled files.
+    report.required_free_bytes = wallet_bytes * 2 + (report.target_has_chain ? 0 : full_history_bytes);
+
+    if (marker.state == "complete") {
+        if (marker.source != plan.source.string()) Refuse("target_other_source");
+        report.already_adopted = true;
+        return;
+    }
+    if (marker.state.empty() && HasWalletMaterial(plan.target)) Refuse("target_has_wallets");
+    if (!marker.state.empty() && marker.source != plan.source.string()) Refuse("target_other_source");
+    if (report.target_free_bytes < report.required_free_bytes) Refuse("target_insufficient_space");
+}
+
+AdoptionReport Fail(Plan* plan, const Refusal& refusal, const fs::path& target) {
+    AdoptionReport report = plan ? plan->report : AdoptionReport{};
+    report.reason = refusal.reason;
+    report.detail = refusal.detail;
+    if (!report.target_free_bytes) report.target_free_bytes = FreeBytes(target);
+    return report;
+}
+} // namespace
+
+AdoptionReport InspectWalletAdoption(const fs::path& source, const fs::path& target, uint64_t full_history_bytes) {
+    Plan plan;
+    try { Prepare(plan, source, target, full_history_bytes); return plan.report; }
+    catch (const Refusal& refusal) { return Fail(&plan, refusal, target); }
+    catch (const std::exception&) { return Fail(&plan, Refusal{"source_registry_unreadable", {}}, target); }
+}
+
+AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint64_t full_history_bytes) {
+    Plan plan;
+    try {
+        Prepare(plan, source, target, full_history_bytes);
+        if (plan.report.already_adopted) return plan.report;
+        std::error_code error;
+        fs::create_directories(plan.target, error);
+        if (error) Refuse("target_not_writable");
+        // From here until "complete" the folder is unfinished: a node must not
+        // start in it, and a second run starts over.
+        WriteMarker(plan.target, "unfinished", plan.source);
+        const auto staging = plan.target / kStaging;
+        fs::remove_all(staging, error);
+        for (const auto* suffix : kSidecars) {
+            auto registry = plan.target / "wallet_registry.db"; registry += suffix;
+            fs::remove(registry, error);
+        }
+        // Only ever our own unfinished copies: the marker was absent or ours.
+        fs::remove_all(plan.target / "wallets", error);
+        fs::create_directories(staging / "wallets", error);
+        if (error) Refuse("target_not_writable");
+
+        CopyFamily(plan.source / "wallet_registry.db", staging / "wallet_registry.db");
+        for (const auto& row : plan.rows) {
+            CopyFamily(WalletFile(plan.source, row.name), WalletFile(staging, row.name));
+            if (Exists(P2mrFile(plan.source, row.name)))
+                CopyFamily(P2mrFile(plan.source, row.name), P2mrFile(staging, row.name));
+        }
+        // Settle the copies (never the sources) and point the copied registry
+        // at the copied wallet files.
+        for (const auto& row : plan.rows) {
+            SettleCopy(WalletFile(staging, row.name));
+            if (Exists(P2mrFile(staging, row.name))) SettleCopy(P2mrFile(staging, row.name));
+        }
+        {
+            Db registry;
+            SettleCopy(staging / "wallet_registry.db", &registry.raw);
+            if (sqlite3_exec(registry.raw, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) != SQLITE_OK)
+                Refuse("copy_failed", "wallet_registry.db");
+            for (const auto& row : plan.rows) {
+                Statement update;
+                const auto path = WalletFile(plan.target, row.name).string();
+                if (sqlite3_prepare_v2(registry.raw, "UPDATE wallets SET path=? WHERE id=? AND name=?", -1,
+                                       &update.raw, nullptr) != SQLITE_OK ||
+                    sqlite3_bind_text(update.raw, 1, path.c_str(), -1, SQLITE_TRANSIENT) != SQLITE_OK ||
+                    sqlite3_bind_int64(update.raw, 2, row.id) != SQLITE_OK ||
+                    sqlite3_bind_text(update.raw, 3, row.name.c_str(), -1, SQLITE_TRANSIENT) != SQLITE_OK ||
+                    sqlite3_step(update.raw) != SQLITE_DONE || sqlite3_changes(registry.raw) != 1)
+                    Refuse("copy_failed", "wallet_registry.db");
+            }
+            if (sqlite3_exec(registry.raw, "COMMIT", nullptr, nullptr, nullptr) != SQLITE_OK ||
+                sqlite3_exec(registry.raw, "PRAGMA wal_checkpoint(TRUNCATE)", nullptr, nullptr, nullptr) != SQLITE_OK)
+                Refuse("copy_failed", "wallet_registry.db");
+            // No copied registry row may still name a file outside the target.
+            for (const auto& row : ReadRegistry(registry.raw))
+                if (fs::path(row.path).lexically_normal() != WalletFile(plan.target, row.name).lexically_normal())
+                    Refuse("verify_failed", row.name);
+        }
+        // Publish: same volume, so each rename is atomic.
+        fs::rename(staging / "wallets", plan.target / "wallets", error);
+        if (error) Refuse("copy_failed", "wallets");
+        for (const auto* suffix : kSidecars) {
+            auto from = staging / "wallet_registry.db", to = plan.target / "wallet_registry.db";
+            from += suffix; to += suffix;
+            if (!Exists(from)) continue;
+            fs::rename(from, to, error);
+            if (error) Refuse("copy_failed", "wallet_registry.db");
+        }
+        fs::remove_all(staging, error);
+        WriteMarker(plan.target, "complete", plan.source);
+        plan.report.recovery_target = true;
+        return plan.report;
+    } catch (const Refusal& refusal) {
+        return Fail(&plan, refusal, target);
+    } catch (const std::exception&) {
+        return Fail(&plan, Refusal{"copy_failed", {}}, target);
+    }
+}
+
+std::string RecoveryTargetState(const fs::path& datadir) {
+    const auto marker = ReadMarker(datadir);
+    if (marker.state.empty()) return Exists(MarkerFile(datadir)) ? "unfinished" : "";
+    return marker.state == "complete" ? "complete" : "unfinished";
+}
+
+void PrintAdoptionReport(std::ostream& out, const AdoptionReport& report, bool adopted) {
+    out << "adopt_wallets_status_version=1\n";
+    out << "result=" << (!report.Ok() ? "refused" : report.already_adopted ? "already_adopted"
+                         : adopted ? "adopted" : "ready") << '\n';
+    if (!report.Ok()) {
+        out << "reason=" << report.reason << '\n';
+        if (!report.detail.empty()) out << "detail=" << report.detail << '\n';
+    }
+    out << "recovery_target=" << (report.recovery_target ? 1 : 0) << '\n';
+    out << "target_has_chain=" << (report.target_has_chain ? 1 : 0) << '\n';
+    out << "required_free_bytes=" << report.required_free_bytes << '\n';
+    out << "target_free_bytes=" << report.target_free_bytes << '\n';
+    out << "wallet_count=" << report.wallets.size() << '\n';
+    for (const auto& wallet : report.wallets)
+        out << "wallet=" << wallet.id << " locked=" << (wallet.encrypted ? 1 : 0)
+            << " p2mr=" << (wallet.has_p2mr_store ? 1 : 0) << " bytes=" << wallet.bytes
+            << " name=" << wallet.name << '\n';
+}
+
+} // namespace dinero::daemon
