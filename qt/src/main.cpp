@@ -1064,6 +1064,18 @@ static QProcess* ensureDaemonRunning(const QString& datadir, dinero::DebugConsol
             return daemonProc;
         }
 
+        // A wallet recovery folder that dinerod refused to prepare is reported
+        // now: the refusal happens before any port is opened, and repeating
+        // the preparation is not shown to be safe.
+        if (daemonProc) {
+            const bool recoveryFolder = QFileInfo::exists(QDir(datadir).filePath(
+                QString::fromLatin1(dinero::qt::kWalletRecoveryTargetMarker)));
+            const QByteArray tail = daemonLogTail(datadir, 200).toUtf8();
+            const bool fatal = !dinero::qt::FirstDaemonFatalLine(
+                std::string_view(tail.constData(), static_cast<size_t>(tail.size()))).empty();
+            if (!dinero::qt::ShouldRetryDaemonSpawn(recoveryFolder, fatal)) return daemonProc;
+        }
+
         if (attempt < kMaxSpawnAttempts) {
             const int code = daemonProc ? daemonProc->exitCode() : -1;
             qWarning() << "Daemon spawn attempt" << attempt << "of" << kMaxSpawnAttempts

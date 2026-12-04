@@ -45,6 +45,14 @@ constexpr bool ShouldOfferChainWipe(WalletIndexStartupMode mode) noexcept {
     return mode == WalletIndexStartupMode::LegacyOrUnavailable;
 }
 
+// The launcher retries a failed start a few times because a previous daemon
+// may still hold the port. In a wallet recovery folder dinerod prepares the
+// wallet index before opening any port, and a refusal there ("[FATAL] ...")
+// is not shown to be safe to repeat, so it is reported at once instead.
+constexpr bool ShouldRetryDaemonSpawn(bool recoveryFolder, bool daemonPrintedFatal) noexcept {
+    return !(recoveryFolder && daemonPrintedFatal);
+}
+
 // The offline daemon status check has already verified that this is an
 // upgradeable full-archive v2 index. The user still chooses whether to run the
 // upgrade in the startup dialog; a development-only environment flag must not

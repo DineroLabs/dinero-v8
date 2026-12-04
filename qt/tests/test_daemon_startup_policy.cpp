@@ -11,6 +11,7 @@ using dinero::qt::ShouldLaunchDaemonAfterWalletIndexChoice;
 using dinero::qt::WithRecoveryTarget;
 using dinero::qt::ShouldOfferChainWipe;
 using dinero::qt::ShouldAskBeforeWalletIndexV3Upgrade;
+using dinero::qt::ShouldRetryDaemonSpawn;
 
 static_assert(kProductionDaemonBootstrapOwner == DaemonBootstrapOwner::ApplicationMain,
               "production startup must retain a single daemon-bootstrap owner");
@@ -43,6 +44,12 @@ static_assert(ShouldAskBeforeWalletIndexV3Upgrade(false),
               "existing full-node data is upgraded only after the user agrees");
 static_assert(!ShouldAskBeforeWalletIndexV3Upgrade(true),
               "a wallet recovery folder is upgraded without a dialog whose Not now would quit");
+static_assert(!ShouldRetryDaemonSpawn(true, true),
+              "a recovery folder the daemon refused to prepare is not converted again in a loop");
+static_assert(ShouldRetryDaemonSpawn(true, false),
+              "a recovery folder still retries a start that failed without a stated reason");
+static_assert(ShouldRetryDaemonSpawn(false, true),
+              "ordinary folders keep the existing bounded retry");
 static_assert(!ShouldOfferWalletIndexV3Upgrade(false),
               "an ineligible source must not be offered the offline upgrade");
 static_assert(ShouldOfferWalletIndexV3Upgrade(true),
@@ -61,6 +68,7 @@ int main() {
             !ShouldOfferChainWipe(WalletIndexStartupMode::RecoveryFromGenesis) &&
             ShouldAskBeforeWalletIndexV3Upgrade(false) &&
             !ShouldAskBeforeWalletIndexV3Upgrade(true) &&
+            !ShouldRetryDaemonSpawn(true, true) &&
             WithRecoveryTarget(WalletIndexStartupMode::LegacyOrUnavailable, true) ==
                 WalletIndexStartupMode::RecoveryFromGenesis &&
             !ShouldOfferWalletIndexV3Upgrade(false) &&
