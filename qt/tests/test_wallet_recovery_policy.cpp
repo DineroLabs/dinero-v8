@@ -25,6 +25,8 @@ const char* kReady =
     "target_has_chain=0\n"
     "required_free_bytes=236223201280\n"
     "target_free_bytes=300000000000\n"
+    "hd_seed=1\n"
+    "descriptor_files=0\n"
     "wallet_count=2\n"
     "wallet=1 locked=1 p2mr=0 notes=1 bytes=40960 name=Main wallet\n"
     "wallet=7 locked=0 p2mr=1 bytes=8192 name=Štednja za dom\n";
@@ -122,6 +124,8 @@ int main() {
     Check("a failed copy stops", refused("copy_failed") == RecoveryNextStep::Stop);
     Check("an unreadable wallet in the old folder stops",
           refused("source_wallet_unreadable") == RecoveryNextStep::Stop);
+    Check("an old folder with swap files stops",
+          refused("source_has_swaps") == RecoveryNextStep::Stop);
     Check("an unknown reason stops", refused("something_new") == RecoveryNextStep::Stop);
     {
         std::string tight(kReady);
