@@ -138,6 +138,13 @@ try:
     # This established context RPC expresses base fees in DIN.
     expected_fee = round(entry["fees"]["base"] * 100000000)
     require(expected_fee > 0, "fixture must pay a positive fee")
+    # Entry "time" is a Unix timestamp (wallets show "now - time" as the age),
+    # not a monotonic-clock reading such as seconds since host boot.
+    wall_now = time.time()
+    verbose_pool = node.call("getrawmempool", [True])
+    for label, stamp in (("getmempoolentry", entry["time"]), ("getrawmempool", verbose_pool[txid]["time"])):
+        require(abs(wall_now - stamp) < 600, f"{label} time {stamp} is not wall-clock (now {int(wall_now)})")
+    print("PASS mempool entry time is a wall-clock Unix timestamp", flush=True)
     original = template(node, address)
     require(txids(original) == {txid}, "admitted transaction absent from template")
     require(original["transactions"][0]["fee"] == expected_fee, "template fee differs from admitted fee")
