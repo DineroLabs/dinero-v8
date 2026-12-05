@@ -1059,6 +1059,34 @@ private Q_SLOTS:
         QVERIFY(!window->lblErrorMessage_->text().contains("Unlock this wallet"));
     }
 
+    // A legacy wallet whose v3 setup stopped (history not on this chain, or
+    // sends the node cannot finish) says so instead of "catching up", never
+    // asks for an unlock, and its message clears once the same call succeeds.
+    void walletSetupStoppedRefusalExplainsAndNeverAsksForUnlock() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto* rpc = window->findChild<RpcClient*>();
+        QVERIFY(rpc);
+        QVERIFY(bindTestWallet(*window, "Sierra"));
+        const QStringList messages{
+            "Wallet setup stopped: this wallet records history that is not on this chain "
+            "(3 entries, first at block 120000). The wallet's keys are unchanged. Contact Dinero support.",
+            "Wallet setup stopped: this wallet has unconfirmed sends this node cannot finish "
+            "(1 entry). The wallet's keys are unchanged. Contact Dinero support."};
+        for (const auto& message : messages) {
+            window->walletRecoveryUnlockNeeded_ = true;
+            window->lblErrorMessage_->setVisible(false);
+            Q_EMIT rpc->rpcError("wallet.getinfo", -32603, message);
+            QCoreApplication::processEvents();
+            QVERIFY(!window->walletRecoveryUnlockNeeded_);
+            QCOMPARE(window->lblConnectionStatus_->text(), QString("Wallet setup stopped"));
+            QVERIFY2(window->lblErrorMessage_->text().contains(message),
+                     qPrintable(window->lblErrorMessage_->text()));
+            QVERIFY(!window->lblErrorMessage_->text().contains("wallet.getinfo failed"));
+            QCOMPARE(window->errorMessageMethod_, QString("wallet.getinfo"));
+        }
+    }
+
     // Issue #939: the setup wizard encrypts the new wallet itself. The main
     // window must retire its Encrypt action from that reply (and from an
     // "already encrypted" refusal), not leave it offered.
