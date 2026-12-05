@@ -50,8 +50,7 @@ struct AdoptionReport {
     //   source_missing, source_is_target, source_linked_path,
     //   source_registry_missing, source_registry_unreadable,
     //   source_registry_unknown, source_no_wallets, source_wallet_name_unsafe,
-    //   source_wallet_file_missing, source_wallet_unreadable,
-    //   source_unregistered_wallet_file,
+    //   source_wallet_file_missing, source_unregistered_wallet_file,
     //   target_linked_path, target_has_wallets, target_other_source,
     //   target_not_writable, target_insufficient_space,
     //   copy_failed, verify_failed

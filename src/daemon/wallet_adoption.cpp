@@ -111,6 +111,27 @@ bool WalletFileEncrypted(sqlite3* db) {
     return encrypted;
 }
 
+// Opens a database for reading without touching it or its folder.
+std::string ImmutableUri(const fs::path& file) {
+    const auto generic = fs::absolute(file).lexically_normal().generic_u8string();
+    std::string uri = "file:";
+    if (generic.size() >= 2 && generic[1] == u8':') uri += "///";   // Windows drive letter
+    for (const unsigned char c : generic) {
+        const bool plain = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+            c == '/' || c == '-' || c == '_' || c == '.' || c == '~' || c == ':';
+        if (plain) { uri.push_back(char(c)); continue; }
+        char escaped[4]; std::snprintf(escaped, sizeof escaped, "%%%02X", unsigned(c));
+        uri += escaped;
+    }
+    return uri + "?mode=ro&immutable=1";
+}
+bool WalletFileEncryptedInPlace(const fs::path& file) {
+    Db db;
+    if (sqlite3_open_v2(ImmutableUri(file).c_str(), &db.raw, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nullptr) != SQLITE_OK)
+        return false;   // the registry's flag stands; the copy is checked for readability when adopting
+    return WalletFileEncrypted(db.raw);
+}
+
 struct RegistryRow {
     int64_t id = 0;
     std::string name, path;
@@ -301,21 +322,11 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
         AdoptionWallet wallet;
         wallet.id = row.id; wallet.name = row.name;
         // The registry's flag can be stale (seen on a real folder: registry 0,
-        // wallet encrypted). The wallet file is the authority; read it from a
-        // private copy that is removed at once, since it holds key material.
-        {
-            const auto probe = scratch / ("probe-" + std::to_string(row.id) + ".db");
-            struct Remove { fs::path db; ~Remove() { std::error_code e; for (const auto* x : kSidecars) { auto f = db; f += x; fs::remove(f, e); } } } remove{probe};
-            try { CopyFamily(file, probe); }
-            catch (const Refusal& refusal) {
-                if (refusal.reason == "source_linked_path") throw;
-                Refuse("source_wallet_unreadable", row.name);
-            }
-            Db db;
-            try { SettleCopy(probe, &db.raw); }
-            catch (const Refusal&) { Refuse("source_wallet_unreadable", row.name); }
-            wallet.encrypted = row.encrypted || WalletFileEncrypted(db.raw);
-        }
+        // wallet encrypted). The wallet file is the authority. It is read in
+        // place through SQLite's immutable mode: no lock, no sidecar file, no
+        // write, and no copy of key material anywhere (a copy in the temporary
+        // folder could be left behind if this process were killed).
+        wallet.encrypted = row.encrypted || WalletFileEncryptedInPlace(file);
         wallet.has_p2mr_store = Exists(p2mr);
         wallet.has_notes_store = Exists(notes);
         wallet.bytes = FamilyBytes(file) + FamilyBytes(p2mr) + FamilyBytes(notes);
