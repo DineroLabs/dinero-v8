@@ -109,9 +109,12 @@ private Q_SLOTS:
         const QString why = "This node cannot show money in a new wallet: its data was started from an older snapshot. "
                             "No wallet was created.";
         const auto never = WalletCreateRefusal::shown("native_wallet_unservable", why, QString());
-        QCOMPARE(never.text, why);
+        QVERIFY(never.text.contains("No wallet was created"));
+        QVERIFY(never.text.contains("Start a separate new wallet"));
+        QVERIFY(never.text.contains("Existing wallet files"));
         QVERIFY(!never.retry);
         QVERIFY(never.calm);
+        QVERIFY(never.oldSnapshotBlock);
         QVERIFY(!never.text.contains("Error generating seed"));
         const auto later = WalletCreateRefusal::shown("snapshot_bootstrap_pending", "x", QString());
         QVERIFY(later.retry && later.calm);
@@ -126,9 +129,77 @@ private Q_SLOTS:
         const auto transport = WalletCreateRefusal::shownFromTransportError(
             "This node cannot show money in a new wallet: its data was started from an older snapshot. "
             "No wallet was created.", QString());
-        QCOMPARE(transport.text, why);
+        QCOMPARE(transport.text, never.text);
         QVERIFY(transport.calm && !transport.retry);
+        QVERIFY(transport.oldSnapshotBlock);
         QVERIFY(!transport.text.contains("ensure daemon is running", Qt::CaseInsensitive));
+    }
+    void oldSnapshotRefusalDoesNotShowSeedOrProgress() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QFile cookie(directory.filePath(".cookie"));
+        QVERIFY(cookie.open(QIODevice::WriteOnly));
+        cookie.write("test:owned-fixture");
+        cookie.close();
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        int walletRequests = 0;
+        connect(&server, &QTcpServer::newConnection, &server, [&]() {
+            while (auto* socket = server.nextPendingConnection()) {
+                auto bytes = std::make_shared<QByteArray>();
+                connect(socket, &QTcpSocket::readyRead, socket, [&, socket, bytes]() {
+                    bytes->append(socket->readAll());
+                    const int split = bytes->indexOf("\r\n\r\n");
+                    if (split < 0) return;
+                    int length = 0;
+                    for (const auto& line : bytes->left(split).split('\n')) {
+                        if (line.trimmed().toLower().startsWith("content-length:"))
+                            length = line.mid(line.indexOf(':') + 1).trimmed().toInt();
+                    }
+                    if (bytes->size() < split + 4 + length) return;
+                    const auto request = QJsonDocument::fromJson(bytes->mid(split + 4, length)).object();
+                    const bool wallet = request.value("method").toString() == "wallet.createhd";
+                    if (wallet) ++walletRequests;
+                    const QByteArray body = request.value("method").toString() == "blockchain.getsnapshotbootstrapstatus"
+                        ? R"({"result":{"orchard_history":{"activation_height":150000,"verified_height":150042,"target_height":150100,"requested":true,"ready":false}},"error":null})"
+                        : wallet
+                        ? R"({"result":null,"error":{"code":-32603,"message":"This node cannot show money in a new wallet: its data was started from an older snapshot. No wallet was created.","data":{"wallet_creation":{"error_code":"native_wallet_unservable","retryable":false}}}})"
+                        : R"({"result":142767,"error":null})";
+                    socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                                  + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                    socket->disconnectFromHost();
+                });
+                connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            }
+        });
+        ConnectionManager manager;
+        manager.setCookiePath(cookie.fileName());
+        manager.setDaemonUrl(QString("http://127.0.0.1:%1").arg(server.serverPort()));
+        manager.setHealthCheckInterval(30000);
+        manager.connectToDaemon();
+        QTRY_COMPARE_WITH_TIMEOUT(manager.state(), ConnectionManager::Connected, 3000);
+        WalletWizard wizard(&manager, nullptr);
+        wizard.setStartId(WalletWizard::Page_CreateSeed);
+        wizard.setField("walletName", "BlockedFixtureWallet");
+        wizard.show();
+        auto* page = qobject_cast<CreateSeedPage*>(wizard.page(WalletWizard::Page_CreateSeed));
+        QVERIFY(page);
+        QTRY_COMPARE_WITH_TIMEOUT(page->title(), QString("Wallet not created"), 3000);
+        QCOMPARE(walletRequests, 1);
+        auto* progress = page->findChild<QProgressBar*>("orchardHistoryProgress");
+        QVERIFY(progress);
+        QVERIFY(!progress->isVisible());
+        auto* retry = page->findChild<QTimer*>("walletCreationPendingRetry");
+        QVERIFY(retry);
+        QVERIFY(!retry->isActive());
+        for (auto* button : page->findChildren<QPushButton*>()) {
+            if (button->text().contains("Reveal Seed")) QVERIFY(!button->isVisible());
+        }
+        for (auto* group : page->findChildren<QGroupBox*>()) {
+            if (group->title().contains("Seed & Address")) QVERIFY(!group->isVisible());
+        }
+        wizard.reject();
+        manager.disconnectFromDaemon();
     }
     void wizardRetriesOnlyWhilePendingAndOpen() {
         QTemporaryDir directory;
