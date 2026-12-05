@@ -101,8 +101,10 @@ void RequireUnlinkedMaintenancePath(const std::filesystem::path& path,
 }
 
 // Explicit, offline index maintenance. This runs with the native datadir
-// guard held and before either DaemonApp (including its bootstrap pass) is
-// constructed. No wallet, pool, RPC or network service can start here.
+// guard held and while no DaemonApp exists: before either is constructed for
+// the command-line form, and after the bootstrap pass has been destroyed when
+// start-up converts a wallet recovery folder. No wallet, pool, RPC or network
+// service can start here.
 int RunOfflineWalletIndexV3Upgrade(const dinero::daemon::DatadirGuard& guard,
                                    int argc, char* argv[], bool status_only = false) {
     try {
@@ -1237,6 +1239,13 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
                          "Run --adopt-wallets again before starting a node here.\n";
             return 1;
         }
+        // A reindex start skips the conversion below, and would leave this
+        // folder running on the v2 index that refuses every copied wallet.
+        if (!recovery.empty() && (do_reindex || do_reindex_chainstate)) {
+            std::cerr << "[FATAL] This data folder is rebuilding wallet history; "
+                         "it cannot be started with a reindex option.\n";
+            return 1;
+        }
         if (!recovery.empty()) {
             for (int i = 1; i < argc; ++i) {
                 const std::string arg = argv[i];
@@ -1572,9 +1581,18 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
         if (datadir_guard.IsHeld()) bootstrap.SetLockedDatadir(datadir_guard);
         bootstrap.SetAutomaticStorageUpgrade(true);
         bootstrap.SetFreshStoreBootstrapOnly(true);
-        if (bootstrap.Init(argc, argv) && bootstrap.FreshStoreCreated()) {
+        const bool bootstrap_ready = bootstrap.Init(argc, argv);
+        if (bootstrap_ready && bootstrap.FreshStoreCreated()) {
             if (bootstrap.Start()) (void)bootstrap.PersistFreshStoreGenesisRecords();
             bootstrap.Stop();
+        }
+        // On a wallet recovery folder a refused initialisation (for example
+        // snapshot settings in its configuration) ends the start here, before
+        // the conversion below can change anything in the folder.
+        if (!bootstrap_ready && !startup_datadir.empty() &&
+            !dinero::daemon::RecoveryTargetState(startup_datadir).empty()) {
+            std::cerr << "[FATAL] Failed to initialize daemon\n";
+            return 1;
         }
     }
     // A recovery target must run on the v3 wallet index: that is the only
@@ -1584,7 +1602,7 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
     // checked offline upgrade as --upgrade-wallet-index-v3. If it cannot be
     // done the node does not start: running this folder on v2 would sync for
     // days and then refuse every copied wallet.
-    if (!startup_datadir.empty() && !do_reindex && !do_reindex_chainstate &&
+    if (!startup_datadir.empty() &&
         dinero::daemon::RecoveryTargetState(startup_datadir) == "complete") {
         const auto index_path = std::filesystem::path(startup_datadir) / "blockchain" / "utxo";
         std::optional<int> index_version;
@@ -1602,6 +1620,17 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
             std::vector<std::string> owned = {"dinerod", "--upgrade-wallet-index-v3", "--datadir", datadir_arg};
             if (use_regtest) owned.push_back("--regtest");
             if (use_testnet) owned.push_back("--testnet");
+            // The upgrade checks the node's profile; it must read the same
+            // configuration file this start was given.
+            for (int i = 1; i < argc; ++i) {
+                const std::string arg = argv[i];
+                if ((arg == "--conf" || arg == "-conf") && i + 1 < argc) {
+                    owned.push_back("--conf"); owned.push_back(argv[i + 1]); break;
+                }
+                if (arg.rfind("--conf=", 0) == 0 || arg.rfind("-conf=", 0) == 0) {
+                    owned.push_back("--conf"); owned.push_back(arg.substr(arg.find('=') + 1)); break;
+                }
+            }
             std::vector<char*> upgrade_argv;
             for (auto& item : owned) upgrade_argv.push_back(item.data());
             std::cout << "[WalletRecovery] Preparing this folder to rebuild wallet history (wallet index v3)...\n";

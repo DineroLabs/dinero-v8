@@ -126,6 +126,41 @@ start_and_stop "$T/plain" "$T/plain.log"
 [ "$(grep -a -c '\[WalletRecovery\]' "$T/plain.log")" -eq 0 ] || fail "ordinary folder was treated as a recovery folder"; ok
 "$D" --wallet-index-v3-status --datadir "$T/plain" 2>/dev/null | grep -q '^wallet_index_v3_status=upgrade_available$' || fail "ordinary folder was converted"; ok
 
+# 7. Wallets adopted into a folder that already has a chain on the v2 index
+#    (not a fresh folder): the next start converts it and runs the v3 route.
+#    A started folder has its own default wallet and seed, so adoption
+#    refuses it as it stands; the chain is what gets reused.
+"$D" --adopt-wallets-status --from "$T/old" --datadir "$T/plain" 2>/dev/null | grep -q '^reason=target_has_wallets$' || fail "a folder with its own wallet was not refused"; ok
+strip_wallets() { rm -rf "$1/wallets" "$1/hd_wallet"; rm -f "$1"/wallet_registry.db* "$1/wallet.log"; }
+strip_wallets "$T/plain"
+"$D" --adopt-wallets --from "$T/old" --datadir "$T/plain" > "$T/adopt2.out" 2>&1 || { cat "$T/adopt2.out"; fail "adopt into a folder with a chain refused"; }
+grep -q '^result=adopted$' "$T/adopt2.out" || fail "adopt into a folder with a chain did not report adopted"; ok
+grep -q '^target_has_chain=1$' "$T/adopt2.out" || fail "existing chain not reported"; ok
+start_and_stop "$T/plain" "$T/plain2.log"
+[ "$(grep -a -c '\[WalletRecovery\] Preparing' "$T/plain2.log")" -eq 1 ] || fail "existing v2 folder was not converted exactly once"; ok
+grep -a -q "Wallet index v3 full-archive metadata-only route" "$T/plain2.log" || fail "existing folder did not run the v3 route"; ok
+"$D" --wallet-index-v3-status --datadir "$T/plain" 2>/dev/null | grep -q '^wallet_index_v3_status=ready$' || fail "existing folder is not v3 after its start"; ok
+
+# 8. A reindex option on a recovery folder is refused, and converts nothing.
+adopt_into "$T/old" "$T/reindex"
+must_exit "$T/reindex" "$T/reindex.log" --reindex-chainstate
+[ $? -ne 0 ] || fail "reindex on a recovery folder: exit status 0"; ok
+expect_refusal "$T/reindex.log" "cannot be started with a reindex option"
+[ ! -e "$T/reindex/blockchain" ] || fail "reindex on a recovery folder: a chain was created"; ok
+
+# 9. A snapshot setting in the configuration of a folder that already has a
+#    v2 chain is refused BEFORE the conversion: the index stays v2.
+mkdir "$T/plain3"; start_and_stop "$T/plain3" "$T/plain3.log"
+strip_wallets "$T/plain3"
+"$D" --adopt-wallets --from "$T/old" --datadir "$T/plain3" > /dev/null 2>&1 || fail "second adopt into a folder with a chain refused"
+printf 'assumeutxo_snapshot=%s\n' "$T/none.dat" > "$T/plain3/dinero.conf"
+must_exit "$T/plain3" "$T/plain3b.log"
+[ $? -ne 0 ] || fail "snapshot in configuration (existing chain): exit status 0"; ok
+expect_refusal "$T/plain3b.log" "snapshot settings found in its configuration"
+[ "$(grep -a -c '\[WalletRecovery\] Preparing' "$T/plain3b.log")" -eq 0 ] || fail "folder was converted although its start was refused"; ok
+rm "$T/plain3/dinero.conf"
+"$D" --wallet-index-v3-status --datadir "$T/plain3" 2>/dev/null | grep -q '^wallet_index_v3_status=upgrade_available$' || fail "refused start changed the index"; ok
+
 # The old folder still holds exactly what it held (plus the node's lock file).
 [ "$(ls "$T/old" | sort | tr '\n' ' ')" = "dinerod.lock wallet_registry.db wallets " ] || fail "old folder changed: $(ls "$T/old" | tr '\n' ' ')"; ok
 echo "wallet recovery folder start-up: all $checks checks passed"
