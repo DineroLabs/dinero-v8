@@ -70,8 +70,13 @@ an adaptive 150 ms convergence loop, retries the activation frontier after a
 750 ms deadline with peer rotation, and replaces the continuity job as soon as
 ordered activation advances the active tip. `Unknown` remains a hard stop.
 
-This rule remains in force for a prolonged mismatch: recovery/watchdog logs
-escalate, while mining stays rooted at the same validated active tip. Consensus
+Continuity is bounded: it covers a one-block header race only. When the best
+known chain (peer heights or the best local header) is more than
+`mining.readiness.max_continuity_lag` blocks (default 1) ahead of the
+validated active tip, mining pauses with `behind_during_continuity` until the
+node catches up. Work rooted at a tip that far behind can only produce orphan
+blocks at the same height over and over. Recovery/watchdog logs still
+escalate during a prolonged mismatch. Consensus
 serialization, validation, chain selection, and the single active chain are
 unchanged.
 
