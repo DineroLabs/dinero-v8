@@ -165,9 +165,8 @@ bool WalletService::Start() {
     logger_interface_->info("[WalletService] Starting wallet service...");
 
     try {
-        // Run health check on wallet database
-        logger_interface_->info("[WalletService] Running wallet database health check...");
-        wallet_mgr_->runHealthCheck();
+        // No wallet database is bound yet. WalletManager::open() performs the
+        // health check after binding and initializing that wallet's database.
 
         // Get the real blockchain height first. The wallet scan watermark must
         // not be read until the active wallet has been opened below: before
