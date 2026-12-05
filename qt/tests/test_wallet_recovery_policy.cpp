@@ -26,7 +26,7 @@ const char* kReady =
     "required_free_bytes=236223201280\n"
     "target_free_bytes=300000000000\n"
     "wallet_count=2\n"
-    "wallet=1 locked=1 p2mr=0 bytes=40960 name=Main wallet\n"
+    "wallet=1 locked=1 p2mr=0 notes=1 bytes=40960 name=Main wallet\n"
     "wallet=7 locked=0 p2mr=1 bytes=8192 name=Štednja za dom\n";
 
 }  // namespace
@@ -47,6 +47,8 @@ int main() {
                 Check("UTF-8 wallet name survives", status->wallets[1].name == "Štednja za dom");
                 Check("p2mr flag parsed", status->wallets[1].p2mr && !status->wallets[0].p2mr);
                 Check("wallet id parsed", status->wallets[1].id == "7");
+                Check("a notes= field does not shift the fields after it",
+                      status->wallets[0].bytes == 40960 && status->wallets[1].bytes == 8192);
             }
             Check("ready with room proceeds", NextRecoveryStep(*status) == RecoveryNextStep::Proceed);
         }
@@ -118,6 +120,8 @@ int main() {
     Check("an unlisted wallet file stops",
           refused("source_unregistered_wallet_file") == RecoveryNextStep::Stop);
     Check("a failed copy stops", refused("copy_failed") == RecoveryNextStep::Stop);
+    Check("an unreadable wallet in the old folder stops",
+          refused("source_wallet_unreadable") == RecoveryNextStep::Stop);
     Check("an unknown reason stops", refused("something_new") == RecoveryNextStep::Stop);
     {
         std::string tight(kReady);
