@@ -3517,6 +3517,119 @@ din::Json rpc_context_getblockfilters(const ExecutionContext& ctx, const din::Js
  * Blocks with zero shielded outputs AND zero shielded spends are
  * omitted from the `blocks` array.
  */
+// ── Light v2 (docs/design/light-v2-orchard-2026-11-30.md) ──
+// Read-only material for phone light clients. The phone verifies everything
+// against headers; nothing here is trusted. Block hashes use the display order
+// of getblockhash; branch siblings, roots and byte strings are raw (internal)
+// byte order hex.
+namespace {
+din::Json LightError(const char* code, const std::string& message) {
+    din::Json result;
+    result["error"]["code"] = -32000;
+    result["error"]["message"] = message;
+    result["error"]["data"]["light_error"] = code;
+    return result;
+}
+din::Json LightStatusError(dinero::Status status) {
+    if (status == dinero::Status::NotFound)
+        return LightError("chain_mismatch", "block not on this node's active Orchard chain or outside stored Orchard history");
+    if (status == dinero::Status::Invalid)
+        return LightError("invalid_request", "invalid height or cursor");
+    if (status == dinero::Status::Internal)
+        return LightError("unavailable", "Orchard reads are not available on this node");
+    return LightError("statepoint_unavailable", std::string("Orchard state could not be served: ") +
+        dinero::StatusToString(status));
+}
+din::Json LightBranch(const std::vector<uint256>& branch) {
+    din::Json out = din::arr();
+    for (const auto& h : branch) out.append(UtreexoRootRawHex(h));
+    return out;
+}
+din::Json LightStatePointJson(const dinero::OrchardStatePoint& p) {
+    din::Json out;
+    out["height"] = static_cast<Json::UInt64>(p.height);
+    out["block_hash"] = p.block_hash.GetHex();
+    out["coinbase_hex"] = BytesToHex(p.coinbase);
+    out["coinbase_branch"] = LightBranch(p.coinbase_branch);
+    out["preimage_hex"] = BytesToHex(p.preimage);
+    out["root"] = UtreexoRootRawHex(p.root);
+    return out;
+}
+std::shared_ptr<dinero::ChainstateService> LightChainstate(const ExecutionContext& ctx) {
+    if (!ctx.daemon || !ctx.daemon->chainstate) return nullptr;
+    return std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
+}
+std::optional<uint256> LightHash(const din::Json& value) {
+    if (!value.isString()) return std::nullopt;
+    const auto text = value.asString();
+    if (text.size() != 64 || !std::all_of(text.begin(), text.end(), [](unsigned char c) {
+            return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+        })) return std::nullopt;
+    return uint256::FromHexUnsafe(text);
+}
+std::optional<uint32_t> LightU32(const din::Json& value) {
+    if (!value.isIntegral()) return std::nullopt;
+    const auto n = value.asInt64();
+    if (n < 0 || n > int64_t(INT32_MAX)) return std::nullopt;
+    return uint32_t(n);
+}
+} // namespace
+
+// blockchain.orchard.statepoint {height} -> coinbase, branch, DNRS preimage.
+static din::Json rpc_context_orchard_statepoint(const ExecutionContext& ctx, const din::Json& params) {
+    const auto chainstate = LightChainstate(ctx);
+    if (!chainstate) return LightError("unavailable", "Chainstate service not available");
+    const din::Json value = params.isArray() ? (params.size() > 0 ? params[0] : din::Json()) :
+        params.isObject() && params.isMember("height") ? params["height"] : din::Json();
+    const auto height = LightU32(value);
+    if (!height) return LightError("invalid_request", "height (non-negative integer) is required");
+    const auto point = chainstate->getOrchardStatePoint(*height);
+    if (!point.ok()) return LightStatusError(point.status());
+    return LightStatePointJson(*point);
+}
+
+// blockchain.orchard.range {to_hash, cursor:{height, block_hash, position}}
+// -> one page of Orchard transactions on the chain ending at to_hash; `next`
+// when the page was cut, `statepoint` (state at to_hash) on the last page.
+static din::Json rpc_context_orchard_range(const ExecutionContext& ctx, const din::Json& params) {
+    const auto chainstate = LightChainstate(ctx);
+    if (!chainstate) return LightError("unavailable", "Chainstate service not available");
+    if (!params.isObject() || !params.isMember("to_hash") || !params.isMember("cursor") ||
+        !params["cursor"].isObject())
+        return LightError("invalid_request", "expected {to_hash, cursor:{height, block_hash, position}}");
+    const auto to_hash = LightHash(params["to_hash"]);
+    const auto& c = params["cursor"];
+    const auto height = c.isMember("height") ? LightU32(c["height"]) : std::nullopt;
+    const auto block_hash = c.isMember("block_hash") ? LightHash(c["block_hash"]) : std::nullopt;
+    const auto position = c.isMember("position") ? LightU32(c["position"]) : std::nullopt;
+    if (!to_hash || !height || !block_hash || !position)
+        return LightError("invalid_request", "expected {to_hash, cursor:{height, block_hash, position}}");
+    const auto page = chainstate->getOrchardRangePage(*to_hash, {*height, *block_hash, *position});
+    if (!page.ok()) return LightStatusError(page.status());
+    din::Json out;
+    out["to_hash"] = to_hash->GetHex();
+    din::Json txs = din::arr();
+    for (const auto& tx : page->transactions) {
+        din::Json t;
+        t["height"] = static_cast<Json::UInt64>(tx.height);
+        t["block_hash"] = tx.block_hash.GetHex();
+        t["position"] = static_cast<Json::UInt64>(tx.position);
+        t["tx_hex"] = BytesToHex(tx.raw);
+        t["branch"] = LightBranch(tx.branch);
+        txs.append(t);
+    }
+    out["transactions"] = txs;
+    if (page->next) {
+        out["next"]["height"] = static_cast<Json::UInt64>(page->next->height);
+        out["next"]["block_hash"] = page->next->block_hash.GetHex();
+        out["next"]["position"] = static_cast<Json::UInt64>(page->next->position);
+    } else {
+        out["next"] = din::Json();
+    }
+    if (page->end) out["statepoint"] = LightStatePointJson(*page->end);
+    return out;
+}
+
 static din::Json rpc_context_shieldedoutputs(const ExecutionContext& ctx, const din::Json& params) {
     din::Json result;
 
@@ -4117,6 +4230,16 @@ void registerBlockchainMethodsContext() {
                                  RegisterMode::Overwrite,
                                  "context-aware");
     g_rpcRegistry.registerAlias("shieldedwitnessbyindex", "shielded.witness.by_index");
+
+    // Light v2: read-only, verifiable Orchard history for phone light clients.
+    g_rpcRegistry.registerHandler("blockchain.orchard.statepoint",
+                                 rpc_context_orchard_statepoint,
+                                 RegisterMode::Overwrite,
+                                 "context-aware");
+    g_rpcRegistry.registerHandler("blockchain.orchard.range",
+                                 rpc_context_orchard_range,
+                                 RegisterMode::Overwrite,
+                                 "context-aware");
 
     // gettxout: query single UTXO by txid + vout
     g_rpcRegistry.registerHandler("blockchain.gettxout",

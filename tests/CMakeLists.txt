@@ -6326,6 +6326,10 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
     # Six full send/restore cases (about 90 s on a fast Mac); the Linux runner
     # is several times slower, as for WalletV3NativeOrchard above.
     set_tests_properties(WalletV3NativeOrchardSpend PROPERTIES TIMEOUT 900)
+    add_test(NAME LightV2OrchardReads COMMAND test_assumeutxo_replay
+      --gtest_filter=LightV2OrchardReads.*)
+    set_tests_properties(LightV2OrchardReads PROPERTIES TIMEOUT 300
+      LABELS "daemon;orchard;rpc;light-v2;mandatory")
   endif()
   add_test(NAME VaultCanonicalObservation COMMAND test_assumeutxo_replay --gtest_filter=VaultCanonicalObservation.*)
   set_tests_properties(VaultCanonicalObservation PROPERTIES TIMEOUT 120 LABELS "daemon;vault;mandatory")
