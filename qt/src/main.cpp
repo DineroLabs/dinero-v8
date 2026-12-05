@@ -1322,6 +1322,12 @@ static QString walletRecoveryRefusalText(const dinero::qt::AdoptWalletsStatus& s
         "folder was changed. Finish or cancel those swaps in the old folder first, or contact Dinero support."),
         "Stara mapa vsebuje datoteke menjav, katerih skrivnosti ni mogoče samodejno prenesti. V stari mapi ni bilo "
         "nič spremenjeno. Te menjave najprej dokončajte ali prekličite v stari mapi ali se obrnite na podporo Dinero.");
+  if (reason == QLatin1String("source_has_pool_ledger"))
+    return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+        "The old folder holds a mining pool's payout ledger, which cannot be moved automatically. "
+        "Nothing in the old folder was changed. Contact Dinero support."),
+        "Stara mapa vsebuje knjigo izplačil rudarskega bazena, ki je ni mogoče samodejno prenesti. "
+        "V stari mapi ni bilo nič spremenjeno. Obrnite se na podporo Dinero.");
   if (dinero::qt::NextRecoveryStep(status) == dinero::qt::RecoveryNextStep::ChooseAnotherFolder)
     return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
         "This location cannot be used for wallet recovery. Choose another folder.\n\nCode: %1"),

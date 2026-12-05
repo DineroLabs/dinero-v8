@@ -126,6 +126,8 @@ int main() {
           refused("source_wallet_unreadable") == RecoveryNextStep::Stop);
     Check("an old folder with swap files stops",
           refused("source_has_swaps") == RecoveryNextStep::Stop);
+    Check("an old folder with a pool payout ledger stops",
+          refused("source_has_pool_ledger") == RecoveryNextStep::Stop);
     Check("an unknown reason stops", refused("something_new") == RecoveryNextStep::Stop);
     {
         std::string tight(kReady);
