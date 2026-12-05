@@ -2,6 +2,7 @@
 #include "daemon/runtime_block_outbox.h"
 #include "wallet/runtime_recovery_limits.h"
 #include <optional>
+#include <stdexcept>
 #include <memory>
 #include <string>
 #include <functional>
@@ -81,6 +82,17 @@ private:
 // a coordinator must reconcile every store before declaring wallet readiness.
 // Acquire the selected checked source before this call. Initial adoption does
 // not certify the pre-origin baseline or key ownership.
+// Thrown only by ReconcileLegacyTransparentCoverageV3 when the checked tip
+// proves the wallet's rows can never reconcile (see
+// WalletManager::LegacyReconcileRefusal). Every other reconcile failure stays
+// a plain std::runtime_error and remains retryable.
+class LegacyReconcileRefused final : public std::runtime_error {
+public:
+    explicit LegacyReconcileRefused(WalletManager::LegacyReconcileRefusal value)
+        : std::runtime_error(value.Message()), refusal(std::move(value)) {}
+    WalletManager::LegacyReconcileRefusal refusal;
+};
+
 class RuntimeOrdinaryDelivery {
     friend struct RuntimeOriginProjectionTestAccess;
     static WalletManager::BalanceSummary ReadCoverageBalance(WalletManager&,UTXOIndex&,
