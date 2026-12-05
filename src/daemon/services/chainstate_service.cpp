@@ -7813,8 +7813,19 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
                 };
                 if(native)RuntimeOrdinaryDelivery::ReconcileNativeTransparentCoverageV3(
                     wallet,metadata_index,source,fenced);
-                else RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(
-                    wallet,metadata_index,source,fenced);
+                else {
+                    try {
+                        RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(
+                            wallet,metadata_index,source,fenced);
+                    } catch(const LegacyReconcileRefused& refused) {
+                        // Logged once per wallet session, so a support log
+                        // shows the cause even though nothing is stored.
+                        if(wallet.NoteLegacyReconcileRefusal(session,refused.refusal) && logger_)
+                            logger_->warning(std::string("[WalletRecovery] ")+refused.what());
+                        return Status::Invalid;
+                    }
+                    wallet.ClearLegacyReconcileRefusal(session);
+                }
             }
             applied_at.emplace(RuntimeIndexProgress{source.Head(),source.Origin().OriginHash(),
                 source.TipHash(),source.Origin().OriginHeight(),source.TipHeight()});
