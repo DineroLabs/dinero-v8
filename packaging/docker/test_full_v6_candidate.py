@@ -161,7 +161,7 @@ class FullV6DockerCandidateTest(unittest.TestCase):
     def test_release_revision_and_swap_runtime_are_present(self):
         source = (ROOT / "Dockerfile").read_text()
         self.assertIn('ARG PRIMARY_SNAPSHOT_RELEASE=v8.2.7', source)
-        self.assertIn('BASE="${PRIMARY}"', source)
+        self.assertIn('BASE="https://github.com/DineroLabs/dinero-v8/releases/download/v${DINERO_VERSION}"', source)
         self.assertIn('libcurl4t64 ca-certificates', source)
         workflow = (ROOT / ".github/workflows/linux-release.yml").read_text()
         self.assertIn('libcurl.so.4', workflow)
