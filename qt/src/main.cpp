@@ -1392,9 +1392,14 @@ static std::optional<QString> recoverWalletsIntoFullHistoryFolder(
           .arg(names.join(QLatin1Char('\n'))));
       box.setInformativeText(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
           "New folder:\n%1\n\nSpace needed: %2 (free there: %3)\n\n"
-          "The first sync can take a long time. Balances appear when each wallet's history is checked."),
+          "The first sync checks every block and can take days, and much longer if this folder "
+          "is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero "
+          "during the sync; it carries on where it stopped. Balances appear when each wallet's "
+          "history is checked."),
           "Nova mapa:\n%1\n\nPotreben prostor: %2 (tam prostega: %3)\n\n"
-          "Prva sinhronizacija lahko traja dolgo. Stanja se prikažejo, ko je preverjena zgodovina vsake denarnice.")
+          "Prva sinhronizacija preveri vsak blok in lahko traja več dni, precej dlje pa, če je ta "
+          "mapa na trdem disku namesto na SSD. Ko so denarnice kopirane, lahko Dinero med "
+          "sinhronizacijo zaprete; nadaljuje tam, kjer je ostal. Stanja se prikažejo, ko je preverjena zgodovina vsake denarnice.")
           .arg(QDir::toNativeSeparators(target), recoverySizeText(status->requiredFreeBytes),
                recoverySizeText(status->targetFreeBytes)));
       copy = box.addButton(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Copy wallets"),
