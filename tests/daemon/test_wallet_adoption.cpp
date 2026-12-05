@@ -90,9 +90,14 @@ void MakeSource(const fs::path& root, bool second_wallet = true) {
         rows + "INSERT INTO wallet_selection VALUES(1,3);");
     Sql(root / "wallets" / "wallet_Savings.db", "CREATE TABLE keys(k TEXT);INSERT INTO keys VALUES('savings-seed');");
     Sql(root / "wallets" / "v7_p2mr_Savings.sqlite", "CREATE TABLE p2mr(a TEXT);INSERT INTO p2mr VALUES('pq-key');");
+    // Older wallets also carry the retired shielded pool's note store.
+    Sql(root / "wallets" / "shielded_notes_Savings.sqlite", "CREATE TABLE notes(n TEXT);INSERT INTO notes VALUES('old-note');");
     if (second_wallet)
         Sql(root / "wallets" / "wallet_mining wallet.db",
-            "PRAGMA journal_mode=WAL;CREATE TABLE keys(k TEXT);INSERT INTO keys VALUES('mining-seed');");
+            "PRAGMA journal_mode=WAL;CREATE TABLE keys(k TEXT);INSERT INTO keys VALUES('mining-seed');"
+            // The registry row above says encrypted=0; the wallet file says 1.
+            "CREATE TABLE encryption_metadata(id INTEGER PRIMARY KEY,encrypted INTEGER);"
+            "INSERT INTO encryption_metadata VALUES(1,1);");
 }
 std::string Printed(const AdoptionReport& report, bool adopted) {
     std::ostringstream out; PrintAdoptionReport(out, report, adopted); return out.str();
@@ -107,9 +112,10 @@ void InspectChangesNothingAndListsWallets() {
     CHECK_EQ(report.reason, std::string());
     CHECK_EQ(report.wallets.size(), size_t(2));
     CHECK_EQ(report.wallets[0].name, std::string("Savings"));
-    CHECK(report.wallets[0].encrypted); CHECK(report.wallets[0].has_p2mr_store);
+    CHECK(report.wallets[0].encrypted); CHECK(report.wallets[0].has_p2mr_store); CHECK(report.wallets[0].has_notes_store);
     CHECK_EQ(report.wallets[1].name, std::string("mining wallet"));
-    CHECK(!report.wallets[1].encrypted); CHECK(!report.wallets[1].has_p2mr_store);
+    // Locked, although its registry row says 0: the wallet file decides.
+    CHECK(report.wallets[1].encrypted); CHECK(!report.wallets[1].has_p2mr_store); CHECK(!report.wallets[1].has_notes_store);
     CHECK(!report.target_has_chain); CHECK(!report.recovery_target); CHECK(!report.already_adopted);
     CHECK(report.required_free_bytes > kSmallChain);
     CHECK(report.target_free_bytes > 0);          // measured on the nearest existing parent
@@ -118,7 +124,8 @@ void InspectChangesNothingAndListsWallets() {
     const auto text = Printed(report, false);
     CHECK_EQ(text.substr(0, text.find('\n')), std::string("adopt_wallets_status_version=1"));
     CHECK(text.find("result=ready\n") != std::string::npos);
-    CHECK(text.find("wallet=7 locked=0 p2mr=0 ") != std::string::npos);
+    CHECK(text.find("wallet=7 locked=1 p2mr=0 notes=0 ") != std::string::npos);
+    CHECK(text.find("wallet=3 locked=1 p2mr=1 notes=1 ") != std::string::npos);
     CHECK(text.find(" name=mining wallet\n") != std::string::npos);
 }
 
@@ -137,9 +144,11 @@ void AdoptCopiesRewritesPathsAndLeavesTheOldFolderAlone() {
     CHECK_EQ(Query(target / "wallets" / "wallet_Savings.db", "SELECT k FROM keys"), std::string("savings-seed|\n"));
     CHECK_EQ(Query(target / "wallets" / "wallet_mining wallet.db", "SELECT k FROM keys"), std::string("mining-seed|\n"));
     CHECK_EQ(Query(target / "wallets" / "v7_p2mr_Savings.sqlite", "SELECT a FROM p2mr"), std::string("pq-key|\n"));
+    CHECK_EQ(Query(target / "wallets" / "shielded_notes_Savings.sqlite", "SELECT n FROM notes"), std::string("old-note|\n"));
     // Row ids, lock flags and the selection are kept; every path now names the copy.
     const auto savings = (fs::absolute(target).lexically_normal() / "wallets" / "wallet_Savings.db").string();
     const auto mining = (fs::absolute(target).lexically_normal() / "wallets" / "wallet_mining wallet.db").string();
+    // The copied registry is left as it was apart from the paths.
     CHECK_EQ(Query(target / "wallet_registry.db", "SELECT id,name,path,encrypted FROM wallets ORDER BY id"),
              "3|Savings|" + savings + "|1|\n7|mining wallet|" + mining + "|0|\n");
     CHECK_EQ(Query(target / "wallet_registry.db", "SELECT wallet_id FROM wallet_selection"), std::string("3|\n"));
@@ -202,6 +211,7 @@ void RefusalsHappenBeforeAnythingIsWritten() {
     { Folder s("src"); fs::create_directories(s.path / "wallets"); refused(s.path, target, "source_registry_missing"); }
     { Folder s("src"); MakeSource(s.path); Sql(s.path / "wallet_registry.db", "DELETE FROM wallets;");
       fs::remove(s.path / "wallets" / "wallet_Savings.db"); fs::remove(s.path / "wallets" / "v7_p2mr_Savings.sqlite");
+      fs::remove(s.path / "wallets" / "shielded_notes_Savings.sqlite");
       for (const char* x : {"wallet_mining wallet.db", "wallet_mining wallet.db-wal", "wallet_mining wallet.db-shm"})
           fs::remove(s.path / "wallets" / x);
       refused(s.path, target, "source_no_wallets"); }
@@ -247,11 +257,21 @@ void RefusalsHappenBeforeAnythingIsWritten() {
 }
 } // namespace
 
+size_t ScratchFolders() {
+    size_t n = 0;
+    for (const auto& entry : fs::directory_iterator(fs::temp_directory_path()))
+        if (entry.path().filename().string().rfind("dinero-adopt-", 0) == 0) ++n;
+    return n;
+}
+
 int main() {
+    const auto scratch_before = ScratchFolders();
     InspectChangesNothingAndListsWallets();
     AdoptCopiesRewritesPathsAndLeavesTheOldFolderAlone();
     AnInterruptedCopyIsRedoneAndNeverLooksFinished();
     RefusalsHappenBeforeAnythingIsWritten();
+    // Private copies of the registry and wallets were made to read them; none may remain.
+    CHECK_EQ(ScratchFolders(), scratch_before);
     std::printf("wallet adoption: all %d checks passed\n", g_checks);
     return 0;
 }

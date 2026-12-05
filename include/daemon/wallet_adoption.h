@@ -39,8 +39,9 @@ inline constexpr const char* kRecoveryTargetMarker = "wallet_recovery_target_v1"
 struct AdoptionWallet {
     int64_t id = 0;
     std::string name;
-    bool encrypted = false;       // needs one unlock on the new node
+    bool encrypted = false;       // needs one unlock on the new node (read from the wallet file)
     bool has_p2mr_store = false;
+    bool has_notes_store = false;   // retired shielded pool notes (older wallets)
     uint64_t bytes = 0;
 };
 
@@ -49,7 +50,8 @@ struct AdoptionReport {
     //   source_missing, source_is_target, source_linked_path,
     //   source_registry_missing, source_registry_unreadable,
     //   source_registry_unknown, source_no_wallets, source_wallet_name_unsafe,
-    //   source_wallet_file_missing, source_unregistered_wallet_file,
+    //   source_wallet_file_missing, source_wallet_unreadable,
+    //   source_unregistered_wallet_file,
     //   target_linked_path, target_has_wallets, target_other_source,
     //   target_not_writable, target_insufficient_space,
     //   copy_failed, verify_failed

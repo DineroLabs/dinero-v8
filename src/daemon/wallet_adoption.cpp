@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <fstream>
 #include <memory>
+#include <cstdio>
 #include <ostream>
+#include <random>
 #include <set>
 #include <stdexcept>
 #include <system_error>
@@ -76,6 +78,38 @@ struct Statement {
     sqlite3_stmt* raw = nullptr;
     ~Statement() { if (raw) sqlite3_finalize(raw); }
 };
+
+// A new folder only this user can enter, with a name nobody can predict.
+fs::path PrivateScratch() {
+    std::error_code error;
+    const auto base = fs::temp_directory_path(error);
+    if (error) Refuse("source_registry_unreadable");
+    std::random_device entropy;
+    for (int attempt = 0; attempt < 16; ++attempt) {
+        std::string name = "dinero-adopt-";
+        for (int i = 0; i < 4; ++i) {
+            char part[9]; std::snprintf(part, sizeof part, "%08x", unsigned(entropy()));
+            name += part;
+        }
+        const auto dir = base / name;
+        if (!fs::create_directory(dir, error) || error) { error.clear(); continue; }  // exists: never reuse
+        fs::permissions(dir, fs::perms::owner_all, fs::perm_options::replace, error);
+        if (error) { fs::remove_all(dir, error); Refuse("source_registry_unreadable"); }
+        return dir;
+    }
+    Refuse("source_registry_unreadable");
+}
+
+// Same question the wallet itself asks when it is opened.
+bool WalletFileEncrypted(sqlite3* db) {
+    sqlite3_stmt* raw = nullptr;
+    bool encrypted = false;
+    if (sqlite3_prepare_v2(db, "SELECT encrypted FROM encryption_metadata WHERE id = 1 LIMIT 1", -1, &raw, nullptr) == SQLITE_OK) {
+        if (sqlite3_step(raw) == SQLITE_ROW) encrypted = sqlite3_column_int(raw, 0) == 1;
+    }
+    if (raw) sqlite3_finalize(raw);
+    return encrypted;
+}
 
 struct RegistryRow {
     int64_t id = 0;
@@ -156,6 +190,15 @@ fs::path WalletFile(const fs::path& datadir, const std::string& name) {
 fs::path P2mrFile(const fs::path& datadir, const std::string& name) {
     return datadir / "wallets" / ("v7_p2mr_" + name + ".sqlite");
 }
+// The retired shielded pool's per-wallet note store. Wallets created before
+// Orchard have one beside the wallet database.
+fs::path NotesFile(const fs::path& datadir, const std::string& name) {
+    return datadir / "wallets" / ("shielded_notes_" + name + ".sqlite");
+}
+// A wallet's optional side stores, copied with it when present.
+std::vector<fs::path> SideStores(const fs::path& datadir, const std::string& name) {
+    return {P2mrFile(datadir, name), NotesFile(datadir, name)};
+}
 fs::path MarkerFile(const fs::path& datadir) { return datadir / kRecoveryTargetMarker; }
 
 struct Marker {
@@ -226,13 +269,7 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
 
     // Read the wallet list from a private copy of the registry, so the source
     // registry is never opened by SQLite (which may create or change sidecars).
-    const auto scratch = fs::temp_directory_path(error) /
-        ("dinero-adopt-" + std::to_string(uint64_t(std::hash<std::string>{}(plan.source.string()))) + "-" +
-         std::to_string(uint64_t(FileBytes(registry))));
-    if (error) Refuse("source_registry_unreadable");
-    fs::remove_all(scratch, error);
-    fs::create_directories(scratch, error);
-    if (error) Refuse("source_registry_unreadable");
+    const auto scratch = PrivateScratch();
     struct Cleanup { fs::path dir; ~Cleanup() { std::error_code e; fs::remove_all(dir, e); } } cleanup{scratch};
     const auto copy = scratch / "wallet_registry.db";
     try { CopyFamily(registry, copy); }
@@ -254,16 +291,34 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
         const auto file = WalletFile(plan.source, row.name);
         if (!Exists(file)) Refuse("source_wallet_file_missing", row.name);
         const auto p2mr = P2mrFile(plan.source, row.name);
-        for (const auto& db : {file, p2mr})
+        const auto notes = NotesFile(plan.source, row.name);
+        for (const auto& db : {file, p2mr, notes})
             for (const auto* suffix : kSidecars) {
                 auto part = db; part += suffix;
                 if (Exists(part) && IsLink(part)) Refuse("source_linked_path", part.filename().string());
                 expected.insert(part);
             }
         AdoptionWallet wallet;
-        wallet.id = row.id; wallet.name = row.name; wallet.encrypted = row.encrypted;
+        wallet.id = row.id; wallet.name = row.name;
+        // The registry's flag can be stale (seen on a real folder: registry 0,
+        // wallet encrypted). The wallet file is the authority; read it from a
+        // private copy that is removed at once, since it holds key material.
+        {
+            const auto probe = scratch / ("probe-" + std::to_string(row.id) + ".db");
+            struct Remove { fs::path db; ~Remove() { std::error_code e; for (const auto* x : kSidecars) { auto f = db; f += x; fs::remove(f, e); } } } remove{probe};
+            try { CopyFamily(file, probe); }
+            catch (const Refusal& refusal) {
+                if (refusal.reason == "source_linked_path") throw;
+                Refuse("source_wallet_unreadable", row.name);
+            }
+            Db db;
+            try { SettleCopy(probe, &db.raw); }
+            catch (const Refusal&) { Refuse("source_wallet_unreadable", row.name); }
+            wallet.encrypted = row.encrypted || WalletFileEncrypted(db.raw);
+        }
         wallet.has_p2mr_store = Exists(p2mr);
-        wallet.bytes = FamilyBytes(file) + FamilyBytes(p2mr);
+        wallet.has_notes_store = Exists(notes);
+        wallet.bytes = FamilyBytes(file) + FamilyBytes(p2mr) + FamilyBytes(notes);
         report.wallets.push_back(std::move(wallet));
     }
     // A wallet file the registry does not list may hold money nobody would be
@@ -332,14 +387,16 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
         CopyFamily(plan.source / "wallet_registry.db", staging / "wallet_registry.db");
         for (const auto& row : plan.rows) {
             CopyFamily(WalletFile(plan.source, row.name), WalletFile(staging, row.name));
-            if (Exists(P2mrFile(plan.source, row.name)))
-                CopyFamily(P2mrFile(plan.source, row.name), P2mrFile(staging, row.name));
+            const auto from = SideStores(plan.source, row.name), to = SideStores(staging, row.name);
+            for (size_t i = 0; i < from.size(); ++i)
+                if (Exists(from[i])) CopyFamily(from[i], to[i]);
         }
         // Settle the copies (never the sources) and point the copied registry
         // at the copied wallet files.
         for (const auto& row : plan.rows) {
             SettleCopy(WalletFile(staging, row.name));
-            if (Exists(P2mrFile(staging, row.name))) SettleCopy(P2mrFile(staging, row.name));
+            for (const auto& store : SideStores(staging, row.name))
+                if (Exists(store)) SettleCopy(store);
         }
         {
             Db registry;
@@ -407,7 +464,8 @@ void PrintAdoptionReport(std::ostream& out, const AdoptionReport& report, bool a
     out << "wallet_count=" << report.wallets.size() << '\n';
     for (const auto& wallet : report.wallets)
         out << "wallet=" << wallet.id << " locked=" << (wallet.encrypted ? 1 : 0)
-            << " p2mr=" << (wallet.has_p2mr_store ? 1 : 0) << " bytes=" << wallet.bytes
+            << " p2mr=" << (wallet.has_p2mr_store ? 1 : 0) << " notes=" << (wallet.has_notes_store ? 1 : 0)
+            << " bytes=" << wallet.bytes
             << " name=" << wallet.name << '\n';
 }
 
