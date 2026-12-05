@@ -253,5 +253,31 @@ TEST(OrchardBranchReplay, ForkSeededReplayRefusesWrongUtreexoProof) {
     EXPECT_THROW(replay->Append(bad,103,work,NowSeconds()),std::exception);
     EXPECT_THROW(replay->Finish(),std::runtime_error);
 }
+// Compact and snapshot-started nodes take history from the header selector
+// (as the snapshot replay does), not from stored headers back to genesis.
+TEST(OrchardForkBaseline, SelectorHistoryMatchesStoredHeaders) {
+    CatalogCommitmentFromActivation catalog;CanonicalPoolFixture f;
+    f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+    ASSERT_NO_FATAL_FAILURE(BranchReplayHistory(f));
+    const auto chain=BuildSelected(f,106);
+    consensus::HeaderChainSelector headers;
+    for(uint32_t h=0;h<=106;++h) {
+        const auto hash=f.f.db.getBlockHashByHeight(int(h));ASSERT_TRUE(hash.ok());
+        const auto header=f.f.db.getHeader(*hash);ASSERT_TRUE(header.ok());ASSERT_TRUE(headers.AddHeader(*header));
+    }
+    const auto* fork=At(chain,104);const auto outgoing=Outgoing(chain,104);
+    std::vector<uint256> hashes;for(const auto* n:outgoing)hashes.push_back(n->hash);
+    const auto stored=CaptureOrchardForkBaseline(f.f.db,outgoing,*fork);ASSERT_TRUE(stored.ok());
+    const auto selected=CaptureOrchardForkBaseline(f.f.db,hashes,fork->height,fork->hash,
+        ChainworkFromHex(fork->chainwork),&headers);
+    ASSERT_TRUE(selected.ok());ASSERT_EQ(selected->history.size(),stored->history.size());
+    for(size_t i=0;i<stored->history.size();++i)
+        EXPECT_EQ(selected->history[i].GetHash(),stored->history[i].GetHash())<<i;
+    EXPECT_EQ(selected->nullifiers,stored->nullifiers);EXPECT_EQ(selected->state,stored->state);
+    // Missing ancestry in the selector refuses.
+    consensus::HeaderChainSelector partial;
+    EXPECT_FALSE(CaptureOrchardForkBaseline(f.f.db,hashes,fork->height,fork->hash,
+        ChainworkFromHex(fork->chainwork),&partial).ok());
+}
 #endif
 } // namespace dinero
