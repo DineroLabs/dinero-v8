@@ -92,6 +92,10 @@ void MakeSource(const fs::path& root, bool second_wallet = true) {
     Sql(root / "wallets" / "v7_p2mr_Savings.sqlite", "CREATE TABLE p2mr(a TEXT);INSERT INTO p2mr VALUES('pq-key');");
     // Older wallets also carry the retired shielded pool's note store.
     Sql(root / "wallets" / "shielded_notes_Savings.sqlite", "CREATE TABLE notes(n TEXT);INSERT INTO notes VALUES('old-note');");
+    // The data-folder-wide seed store, and an imported descriptor wallet.
+    fs::create_directories(root / "hd_wallet");
+    std::ofstream(root / "hd_wallet" / "wallet_state.db", std::ios::binary) << "encrypted-folder-seed";
+    std::ofstream(root / "wallets" / "descriptor_Imported.db", std::ios::binary) << "descriptor-wallet";
     if (second_wallet)
         Sql(root / "wallets" / "wallet_mining wallet.db",
             "PRAGMA journal_mode=WAL;CREATE TABLE keys(k TEXT);INSERT INTO keys VALUES('mining-seed');"
@@ -117,6 +121,7 @@ void InspectChangesNothingAndListsWallets() {
     // Locked, although its registry row says 0: the wallet file decides.
     CHECK(report.wallets[1].encrypted); CHECK(!report.wallets[1].has_p2mr_store); CHECK(!report.wallets[1].has_notes_store);
     CHECK(!report.target_has_chain); CHECK(!report.recovery_target); CHECK(!report.already_adopted);
+    CHECK(report.has_hd_seed); CHECK_EQ(report.descriptor_files, size_t(1));
     CHECK(report.required_free_bytes > kSmallChain);
     CHECK(report.target_free_bytes > 0);          // measured on the nearest existing parent
     CHECK(!fs::exists(target));                   // inspection creates nothing
@@ -124,6 +129,8 @@ void InspectChangesNothingAndListsWallets() {
     const auto text = Printed(report, false);
     CHECK_EQ(text.substr(0, text.find('\n')), std::string("adopt_wallets_status_version=1"));
     CHECK(text.find("result=ready\n") != std::string::npos);
+    CHECK(text.find("\nhd_seed=1\n") != std::string::npos);
+    CHECK(text.find("\ndescriptor_files=1\n") != std::string::npos);
     CHECK(text.find("wallet=7 locked=1 p2mr=0 notes=0 ") != std::string::npos);
     CHECK(text.find("wallet=3 locked=1 p2mr=1 notes=1 ") != std::string::npos);
     CHECK(text.find(" name=mining wallet\n") != std::string::npos);
@@ -145,6 +152,10 @@ void AdoptCopiesRewritesPathsAndLeavesTheOldFolderAlone() {
     CHECK_EQ(Query(target / "wallets" / "wallet_mining wallet.db", "SELECT k FROM keys"), std::string("mining-seed|\n"));
     CHECK_EQ(Query(target / "wallets" / "v7_p2mr_Savings.sqlite", "SELECT a FROM p2mr"), std::string("pq-key|\n"));
     CHECK_EQ(Query(target / "wallets" / "shielded_notes_Savings.sqlite", "SELECT n FROM notes"), std::string("old-note|\n"));
+    // The folder-wide seed and the descriptor wallet arrive byte for byte.
+    const auto bytes = [](const fs::path& file) { std::ifstream in(file, std::ios::binary); std::ostringstream o; o << in.rdbuf(); return o.str(); };
+    CHECK_EQ(bytes(target / "hd_wallet" / "wallet_state.db"), std::string("encrypted-folder-seed"));
+    CHECK_EQ(bytes(target / "wallets" / "descriptor_Imported.db"), std::string("descriptor-wallet"));
     // Row ids, lock flags and the selection are kept; every path now names the copy.
     const auto savings = (fs::absolute(target).lexically_normal() / "wallets" / "wallet_Savings.db").string();
     const auto mining = (fs::absolute(target).lexically_normal() / "wallets" / "wallet_mining wallet.db").string();
@@ -175,6 +186,8 @@ void AnInterruptedCopyIsRedoneAndNeverLooksFinished() {
     fs::create_directories(target / "wallets");
     fs::create_directories(target / ".wallet-adoption-staging" / "wallets");
     std::ofstream(target / "wallets" / "wallet_Savings.db") << "half a file";
+    fs::create_directories(target / "hd_wallet");
+    std::ofstream(target / "hd_wallet" / "wallet_state.db") << "half a seed";
     std::ofstream(target / kRecoveryTargetMarker)
         << "wallet_recovery_target_version=1\nstate=unfinished\nsource="
         << fs::absolute(old_data.path).lexically_normal().string() << "\n";
@@ -185,6 +198,8 @@ void AnInterruptedCopyIsRedoneAndNeverLooksFinished() {
     CHECK_EQ(report.reason, std::string());
     CHECK_EQ(RecoveryTargetState(target), std::string("complete"));
     CHECK_EQ(Query(target / "wallets" / "wallet_Savings.db", "SELECT k FROM keys"), std::string("savings-seed|\n"));
+    { std::ifstream in(target / "hd_wallet" / "wallet_state.db", std::ios::binary); std::ostringstream o; o << in.rdbuf();
+      CHECK_EQ(o.str(), std::string("encrypted-folder-seed")); }
     // A marker file that cannot be read is treated as unfinished, never as absent.
     Folder torn("torn"); std::ofstream(torn.path / kRecoveryTargetMarker) << "garbage";
     CHECK_EQ(RecoveryTargetState(torn.path), std::string("unfinished"));
@@ -232,6 +247,20 @@ void RefusalsHappenBeforeAnythingIsWritten() {
       refused(s.path, t.path, "target_has_wallets"); }
     { Folder s("src"), t("dst2"); MakeSource(s.path); std::ofstream(t.path / "wallet_registry.db") << "x";
       refused(s.path, t.path, "target_has_wallets"); }
+    // A destination that only has its own seed store is still somebody's wallet material.
+    { Folder s("src"), t("dst2"); MakeSource(s.path); fs::create_directories(t.path / "hd_wallet");
+      std::ofstream(t.path / "hd_wallet" / "wallet_state.db") << "another seed";
+      refused(s.path, t.path, "target_has_wallets"); }
+    // Swap files hold secrets that cannot be re-derived: such a folder is not moved.
+    { Folder s("src"); MakeSource(s.path); fs::create_directories(s.path / "swaps");
+      std::ofstream(s.path / "swaps" / "offer-1.json") << "{}";
+      refused(s.path, target, "source_has_swaps"); }
+    // An empty swaps folder is nothing to lose.
+    { Folder s("src"); MakeSource(s.path); fs::create_directories(s.path / "swaps");
+      CHECK_EQ(InspectWalletAdoption(s.path, target, kSmallChain).reason, std::string()); }
+    // Something unexpected inside the seed folder is refused, not skipped.
+    { Folder s("src"); MakeSource(s.path); fs::create_directories(s.path / "hd_wallet" / "nested");
+      refused(s.path, target, "source_unregistered_wallet_file"); }
 #ifndef _WIN32
     { Folder s("src"); MakeSource(s.path);
       const auto real = s.path / "elsewhere.db"; fs::rename(s.path / "wallets" / "wallet_Savings.db", real);

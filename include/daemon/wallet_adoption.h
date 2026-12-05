@@ -51,6 +51,7 @@ struct AdoptionReport {
     //   source_registry_missing, source_registry_unreadable,
     //   source_registry_unknown, source_no_wallets, source_wallet_name_unsafe,
     //   source_wallet_file_missing, source_unregistered_wallet_file,
+    //   source_has_swaps,
     //   target_linked_path, target_has_wallets, target_other_source,
     //   target_not_writable, target_insufficient_space,
     //   copy_failed, verify_failed
@@ -62,6 +63,8 @@ struct AdoptionReport {
     bool target_has_chain = false;     // a chain database already exists there
     bool recovery_target = false;      // marked as a recovery target
     bool already_adopted = false;      // a finished adoption from this same source
+    bool has_hd_seed = false;          // the data-folder-wide seed store is carried too
+    size_t descriptor_files = 0;       // imported descriptor wallet files carried too
     uint64_t required_free_bytes = 0;
     uint64_t target_free_bytes = 0;
     bool Ok() const { return reason.empty(); }

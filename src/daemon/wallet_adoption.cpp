@@ -12,6 +12,14 @@
 #include <stdexcept>
 #include <system_error>
 
+#ifdef _WIN32
+#include <io.h>
+#include <fcntl.h>
+#else
+#include <fcntl.h>
+#include <unistd.h>
+#endif
+
 namespace dinero::daemon {
 namespace {
 namespace fs = std::filesystem;
@@ -163,6 +171,39 @@ std::vector<RegistryRow> ReadRegistry(sqlite3* db) {
     return rows;
 }
 
+// Forces a file's bytes, or a folder's list of names, to the disk. Without
+// this a power cut shortly after "complete" could leave short or empty
+// copies behind a marker that says the copy finished.
+void SyncFile(const fs::path& file) {
+#ifdef _WIN32
+    const int fd = ::_wopen(file.c_str(), _O_RDWR | _O_BINARY);
+    if (fd < 0 || ::_commit(fd) != 0) { if (fd >= 0) ::_close(fd); Refuse("copy_failed", file.filename().string()); }
+    ::_close(fd);
+#else
+    const int fd = ::open(file.c_str(), O_RDONLY);
+    if (fd < 0 || ::fsync(fd) != 0) { if (fd >= 0) ::close(fd); Refuse("copy_failed", file.filename().string()); }
+    ::close(fd);
+#endif
+}
+void SyncDir(const fs::path& dir) {
+#ifndef _WIN32   // Windows has no handle-based folder flush; NTFS journals renames
+    const int fd = ::open(dir.c_str(), O_RDONLY);
+    if (fd < 0 || ::fsync(fd) != 0) { if (fd >= 0) ::close(fd); Refuse("copy_failed", dir.filename().string()); }
+    ::close(fd);
+#else
+    (void)dir;
+#endif
+}
+void SyncTree(const fs::path& root) {
+    std::error_code error;
+    for (const auto& entry : fs::recursive_directory_iterator(root, error)) {
+        if (entry.is_regular_file()) SyncFile(entry.path());
+        else if (entry.is_directory()) SyncDir(entry.path());
+    }
+    if (error) Refuse("copy_failed", root.filename().string());
+    SyncDir(root);
+}
+
 void CopyExact(const fs::path& from, const fs::path& to) {
     std::error_code error;
     fs::copy_file(from, to, fs::copy_options::none, error);
@@ -243,9 +284,11 @@ void WriteMarker(const fs::path& datadir, const std::string& state, const fs::pa
         out.flush();
         if (!out) Refuse("target_not_writable", kRecoveryTargetMarker);
     }
+    SyncFile(temp);
     std::error_code error;
     fs::rename(temp, MarkerFile(datadir), error);
     if (error) Refuse("target_not_writable", kRecoveryTargetMarker);
+    SyncDir(datadir);
 }
 
 bool HasWalletMaterial(const fs::path& datadir) {
@@ -254,14 +297,43 @@ bool HasWalletMaterial(const fs::path& datadir) {
         if (Exists(registry)) return true;
     }
     std::error_code error;
-    const auto wallets = datadir / "wallets";
-    if (!fs::is_directory(wallets, error) || error) return Exists(wallets);
-    return fs::directory_iterator(wallets, error) != fs::directory_iterator() || bool(error);
+    for (const char* name : {"wallets", "hd_wallet"}) {
+        const auto dir = datadir / name;
+        if (!fs::is_directory(dir, error) || error) { if (Exists(dir)) return true; error.clear(); continue; }
+        if (fs::directory_iterator(dir, error) != fs::directory_iterator() || error) return true;
+    }
+    return false;
+}
+// Files directly inside a folder (the data-folder-wide seed store has no subfolders).
+std::vector<fs::path> PlainFiles(const fs::path& dir) {
+    std::vector<fs::path> files;
+    std::error_code error;
+    if (!fs::is_directory(dir, error) || error) return files;
+    for (const auto& entry : fs::directory_iterator(dir, error)) {
+        if (IsLink(entry.path())) Refuse("source_linked_path", entry.path().filename().string());
+        if (!entry.is_regular_file()) Refuse("source_unregistered_wallet_file", (dir.filename() / entry.path().filename()).string());
+        files.push_back(entry.path());
+    }
+    if (error) Refuse("source_registry_unreadable", dir.filename().string());
+    std::sort(files.begin(), files.end());
+    return files;
+}
+// Imported descriptor wallets keep their own database beside the others.
+bool IsDescriptorStore(const fs::path& file) {
+    const auto name = file.filename().string();
+    for (const auto* suffix : kSidecars) {
+        const std::string tail = std::string(".db") + suffix;
+        if (name.rfind("descriptor_", 0) == 0 && name.size() > 11 + tail.size() &&
+            name.compare(name.size() - tail.size(), tail.size(), tail) == 0) return true;
+    }
+    return false;
 }
 
 struct Plan {
     fs::path source, target;
     std::vector<RegistryRow> rows;
+    std::vector<fs::path> seed_files;        // source/hd_wallet/*
+    std::vector<fs::path> descriptor_files;  // source/wallets/descriptor_*.db and sidecars
     AdoptionReport report;
 };
 
@@ -335,15 +407,42 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
     // A wallet file the registry does not list may hold money nobody would be
     // told about. Refuse instead of leaving it behind silently.
     for (const auto& entry : fs::directory_iterator(plan.source / "wallets", error)) {
-        if (!expected.count(entry.path())) Refuse("source_unregistered_wallet_file", entry.path().filename().string());
+        if (expected.count(entry.path())) continue;
+        if (IsDescriptorStore(entry.path())) {
+            if (IsLink(entry.path())) Refuse("source_linked_path", entry.path().filename().string());
+            plan.descriptor_files.push_back(entry.path());
+            continue;
+        }
+        Refuse("source_unregistered_wallet_file", entry.path().filename().string());
     }
     if (error) Refuse("source_registry_unreadable", "wallets");
+    std::sort(plan.descriptor_files.begin(), plan.descriptor_files.end());
+    report.descriptor_files = plan.descriptor_files.size();
+
+    // The data-folder-wide seed (hd_wallet/). A new folder without it would
+    // silently be given a brand-new seed, so it travels with the wallets.
+    if (IsLink(plan.source / "hd_wallet")) Refuse("source_linked_path", "hd_wallet");
+    plan.seed_files = PlainFiles(plan.source / "hd_wallet");
+    report.has_hd_seed = !plan.seed_files.empty();
+
+    // Swap secrets live only in their own files and cannot be re-derived. A
+    // swap in flight could not be claimed or refunded from the new folder, so
+    // a folder with swap files is not moved by this command.
+    {
+        std::error_code swaps_error;
+        const auto swaps = plan.source / "swaps";
+        if (Exists(swaps) && (!fs::is_directory(swaps, swaps_error) || swaps_error ||
+                              fs::directory_iterator(swaps, swaps_error) != fs::directory_iterator() || swaps_error))
+            Refuse("source_has_swaps");
+    }
 
     report.target_has_chain = Exists(plan.target / "blockchain" / "chaindb");
     const auto marker = ReadMarker(plan.target);
     report.recovery_target = !marker.state.empty();
     uint64_t wallet_bytes = FamilyBytes(registry);
     for (const auto& wallet : report.wallets) wallet_bytes += wallet.bytes;
+    for (const auto& file : plan.seed_files) wallet_bytes += FileBytes(file);
+    for (const auto& file : plan.descriptor_files) wallet_bytes += FileBytes(file);
     // Twice the wallet bytes: the staged copies and the settled files.
     report.required_free_bytes = wallet_bytes * 2 + (report.target_has_chain ? 0 : full_history_bytes);
 
@@ -392,6 +491,7 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
         }
         // Only ever our own unfinished copies: the marker was absent or ours.
         fs::remove_all(plan.target / "wallets", error);
+        fs::remove_all(plan.target / "hd_wallet", error);
         fs::create_directories(staging / "wallets", error);
         if (error) Refuse("target_not_writable");
 
@@ -401,6 +501,22 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
             const auto from = SideStores(plan.source, row.name), to = SideStores(staging, row.name);
             for (size_t i = 0; i < from.size(); ++i)
                 if (Exists(from[i])) CopyFamily(from[i], to[i]);
+        }
+        // Stores copied byte for byte and never opened here: the seed store and
+        // imported descriptor wallets.
+        const auto copy_plain = [](const fs::path& from, const fs::path& to) {
+            CopyExact(from, to);
+            if (FileBytes(from) != FileBytes(to)) Refuse("verify_failed", from.filename().string());
+            std::ifstream a(from, std::ios::binary), b(to, std::ios::binary);
+            if (!a || !b || !std::equal(std::istreambuf_iterator<char>(a), std::istreambuf_iterator<char>(),
+                                        std::istreambuf_iterator<char>(b)))
+                Refuse("verify_failed", from.filename().string());
+        };
+        for (const auto& file : plan.descriptor_files) copy_plain(file, staging / "wallets" / file.filename());
+        if (!plan.seed_files.empty()) {
+            fs::create_directories(staging / "hd_wallet", error);
+            if (error) Refuse("target_not_writable");
+            for (const auto& file : plan.seed_files) copy_plain(file, staging / "hd_wallet" / file.filename());
         }
         // Settle the copies (never the sources) and point the copied registry
         // at the copied wallet files.
@@ -433,9 +549,15 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
                 if (fs::path(row.path).lexically_normal() != WalletFile(plan.target, row.name).lexically_normal())
                     Refuse("verify_failed", row.name);
         }
+        // Everything staged is forced to disk before any of it is published.
+        SyncTree(staging);
         // Publish: same volume, so each rename is atomic.
         fs::rename(staging / "wallets", plan.target / "wallets", error);
         if (error) Refuse("copy_failed", "wallets");
+        if (Exists(staging / "hd_wallet")) {
+            fs::rename(staging / "hd_wallet", plan.target / "hd_wallet", error);
+            if (error) Refuse("copy_failed", "hd_wallet");
+        }
         for (const auto* suffix : kSidecars) {
             auto from = staging / "wallet_registry.db", to = plan.target / "wallet_registry.db";
             from += suffix; to += suffix;
@@ -444,6 +566,7 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
             if (error) Refuse("copy_failed", "wallet_registry.db");
         }
         fs::remove_all(staging, error);
+        SyncDir(plan.target);
         WriteMarker(plan.target, "complete", plan.source);
         plan.report.recovery_target = true;
         return plan.report;
@@ -472,6 +595,8 @@ void PrintAdoptionReport(std::ostream& out, const AdoptionReport& report, bool a
     out << "target_has_chain=" << (report.target_has_chain ? 1 : 0) << '\n';
     out << "required_free_bytes=" << report.required_free_bytes << '\n';
     out << "target_free_bytes=" << report.target_free_bytes << '\n';
+    out << "hd_seed=" << (report.has_hd_seed ? 1 : 0) << '\n';
+    out << "descriptor_files=" << report.descriptor_files << '\n';
     out << "wallet_count=" << report.wallets.size() << '\n';
     for (const auto& wallet : report.wallets)
         out << "wallet=" << wallet.id << " locked=" << (wallet.encrypted ? 1 : 0)
