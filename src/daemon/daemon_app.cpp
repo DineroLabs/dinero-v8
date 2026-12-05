@@ -7,6 +7,7 @@
 #include "util/hex.h"
 #include "daemon/orchard_network_block.h"
 #include "daemon/datadir_guard.h"
+#include "daemon/wallet_adoption.h"
 #include "daemon/utreexo_tx_reader.h"
 #include "daemon/utreexo_tx_payload.h"
 #include "daemon/utreexo_block_payload.h"
@@ -1030,6 +1031,25 @@ bool DaemonApp::Init(int argc, char** argv) {
     };
 
     ApplySyncProfilePolicy();
+
+    // A wallet recovery folder rebuilds history from the first block. A
+    // snapshot from ANY source (command line or configuration file) must
+    // be refused before the fresh-store bootstrap can load it: once
+    // loaded, the folder is the kind being recovered from, for good.
+    {
+        const std::string recovery_datadir = config->GetString("datadir", "");
+        if (!recovery_datadir.empty() &&
+            !daemon::RecoveryTargetState(recovery_datadir).empty() &&
+            (!config->GetString("assumeutxo_snapshot", "").empty() ||
+             !config->GetString("assumeutxo-snapshot", "").empty() ||
+             !config->GetString("assumeutxo_snapshot_fallbacks", "").empty() ||
+             !config->GetString("assumeutxo-snapshot-fallbacks", "").empty() ||
+             GetConfig().assumeutxo_forward_connect)) {
+            std::cerr << "[FATAL] This data folder is rebuilding wallet history from the first block; "
+                         "it cannot start from a snapshot (snapshot settings found in its configuration).\n";
+            return false;
+        }
+    }
 
     auto ConfigurePoolAccountingRuntime = [&]() {
         const bool pool_requested = config->GetBool("pool.accounting.enable", false);

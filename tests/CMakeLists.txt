@@ -10988,6 +10988,15 @@ target_include_directories(test_wallet_adoption PRIVATE ${CMAKE_SOURCE_DIR}/incl
 target_link_libraries(test_wallet_adoption PRIVATE sqlite3)
 add_test(NAME WalletAdoption COMMAND test_wallet_adoption)
 set_tests_properties(WalletAdoption PROPERTIES LABELS "daemon;wallet;mandatory" TIMEOUT 60)
+# The same folder through the real dinerod: start-up refusals and the
+# first-start conversion to wallet index v3. Starts offline nodes on
+# throwaway folders; needs bash, python3 and a POSIX shell environment.
+if(UNIX AND NOT IOS AND TARGET dinerod)
+  add_test(NAME WalletRecoveryFolderStartup
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_recovery_folder_startup.sh $<TARGET_FILE:dinerod>)
+  set_tests_properties(WalletRecoveryFolderStartup PROPERTIES
+    LABELS "daemon;wallet;mandatory" TIMEOUT 600 RUN_SERIAL TRUE)
+endif()
 
 # Generated offline-copy qualification only. Not installed or linked into
 # dinerod/NodeCore: whole-datadir eligibility and cutover remain separate gates.
