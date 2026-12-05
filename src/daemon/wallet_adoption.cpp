@@ -435,6 +435,10 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
                               fs::directory_iterator(swaps, swaps_error) != fs::directory_iterator() || swaps_error))
             Refuse("source_has_swaps");
     }
+    // A pool operator's ledger records payouts still owed to miners. That is
+    // money state this command does not understand, so it does not move it
+    // and does not leave it behind silently either.
+    if (Exists(plan.source / "pool" / "pool_accounting.sqlite")) Refuse("source_has_pool_ledger");
 
     report.target_has_chain = Exists(plan.target / "blockchain" / "chaindb");
     const auto marker = ReadMarker(plan.target);

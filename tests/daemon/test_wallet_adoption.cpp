@@ -255,6 +255,10 @@ void RefusalsHappenBeforeAnythingIsWritten() {
     { Folder s("src"); MakeSource(s.path); fs::create_directories(s.path / "swaps");
       std::ofstream(s.path / "swaps" / "offer-1.json") << "{}";
       refused(s.path, target, "source_has_swaps"); }
+    // A pool operator's ledger (payouts owed) is not moved and not dropped.
+    { Folder s("src"); MakeSource(s.path); fs::create_directories(s.path / "pool");
+      std::ofstream(s.path / "pool" / "pool_accounting.sqlite") << "ledger";
+      refused(s.path, target, "source_has_pool_ledger"); }
     // An empty swaps folder is nothing to lose.
     { Folder s("src"); MakeSource(s.path); fs::create_directories(s.path / "swaps");
       CHECK_EQ(InspectWalletAdoption(s.path, target, kSmallChain).reason, std::string()); }
