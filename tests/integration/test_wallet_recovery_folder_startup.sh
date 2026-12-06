@@ -168,6 +168,20 @@ expect_refusal "$T/plain3b.log" "snapshot settings found in its configuration"
 rm "$T/plain3/dinero.conf"
 "$D" --wallet-index-v3-status --datadir "$T/plain3" 2>/dev/null | grep -q '^wallet_index_v3_status=upgrade_available$' || fail "refused start changed the index"; ok
 
+# 10. If the chain storage cannot be put on the layout Orchard needs, the
+#     start ends there with the reason, and the index is not converted: the
+#     folder must not sync for days towards a block it can never pass.
+mkdir "$T/plain4"; start_and_stop "$T/plain4" "$T/plain4.log"
+strip_wallets "$T/plain4"
+"$D" --adopt-wallets --from "$T/old" --datadir "$T/plain4" > /dev/null 2>&1 || fail "third adopt into a folder with a chain refused"
+rm -rf "$T/plain4/blockchain/chaindb.legacy-v1"                 # as if never upgraded…
+printf 'bogus' > "$T/plain4/blockchain/chaindb.upgrade-state"   # …and with an upgrade journal nobody understands
+must_exit "$T/plain4" "$T/plain4b.log"
+[ $? -ne 0 ] || fail "refused storage upgrade: exit status 0"; ok
+expect_refusal "$T/plain4b.log" "chain storage could not be prepared for private payments (unknown storage-upgrade journal state)"
+[ "$(grep -a -c '\[WalletRecovery\] Preparing' "$T/plain4b.log")" -eq 0 ] || fail "index was converted although the storage step refused"; ok
+"$D" --wallet-index-v3-status --datadir "$T/plain4" 2>/dev/null | grep -q '^wallet_index_v3_status=upgrade_available$' || fail "refused storage step changed the index"; ok
+
 # The old folder still holds exactly what it held (plus the node's lock file).
 [ "$(ls "$T/old" | sort | tr '\n' ' ')" = "dinerod.lock wallet_registry.db wallets " ] || fail "old folder changed: $(ls "$T/old" | tr '\n' ' ')"; ok
 echo "wallet recovery folder start-up: all $checks checks passed"
