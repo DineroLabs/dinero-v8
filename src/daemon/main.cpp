@@ -1625,7 +1625,7 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
                       << " (" << storage_detail << ")\n";
         }
         const auto index_path = std::filesystem::path(startup_datadir) / "blockchain" / "utxo";
-        std::optional<int> index_version;
+        std::optional<int64_t> index_version;
         try { index_version = dinero::ReadWalletIndexSchemaVersionReadOnly(index_path); }
         catch (const std::exception& error) {
             std::cerr << "[FATAL] Wallet recovery folder: wallet index cannot be read: " << error.what() << "\n";

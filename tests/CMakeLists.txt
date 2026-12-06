@@ -10998,7 +10998,8 @@ set_tests_properties(WalletAdoption PROPERTIES LABELS "daemon;wallet;mandatory" 
 # throwaway folders; needs bash, python3 and a POSIX shell environment.
 if(UNIX AND NOT IOS AND TARGET dinerod)
   add_test(NAME WalletRecoveryFolderStartup
-    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_recovery_folder_startup.sh $<TARGET_FILE:dinerod>)
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_recovery_folder_startup.sh $<TARGET_FILE:dinerod>
+            $<IF:$<BOOL:${DINERO_BUILD_ORCHARD_BACKEND}>,orchard,no-orchard>)
   set_tests_properties(WalletRecoveryFolderStartup PROPERTIES
     LABELS "daemon;wallet;mandatory" TIMEOUT 600 RUN_SERIAL TRUE)
   # The copy killed at random moments: always safe, always completed by a rerun.

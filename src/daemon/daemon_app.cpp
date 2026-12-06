@@ -690,8 +690,11 @@ DaemonApp::RecoveryStorage DaemonApp::PrepareRecoveryFolderStorage(
         return RecoveryStorage::Refused;
     }
 #else
-    (void)datadir; detail = "no Orchard backend in this build";
-    return RecoveryStorage::NotNeeded;
+    // Without the private-payments backend there is no first-start store
+    // set-up and no way to follow the chain past activation, so a recovery
+    // folder cannot be served by this build at all.
+    (void)datadir; detail = "this build has no private payments support";
+    return RecoveryStorage::Refused;
 #endif
 }
 

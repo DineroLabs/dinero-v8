@@ -2,10 +2,12 @@
 # A wallet recovery folder, driven through the real dinerod binary:
 # adoption, the start-up refusals, and the first-start conversion to wallet
 # index v3. Usage: test_wallet_recovery_folder_startup.sh <path to dinerod>
+# [orchard|no-orchard]   (how that dinerod was built; default orchard)
 # Exits non-zero on the first failed check.
 set -u
 D="$1"
 [ -x "$D" ] || { echo "FAIL: dinerod not found at $D"; exit 1; }
+BACKEND="${2:-orchard}"
 T="$(mktemp -d "${TMPDIR:-/tmp}/dinero-recovery-startup.XXXXXX")"
 NODE_PID=""
 cleanup() { [ -n "$NODE_PID" ] && kill -KILL "$NODE_PID" 2>/dev/null; rm -rf "$T"; }
@@ -102,6 +104,16 @@ grep -a -q "ignoring unreadable candidate" "$T/conf.log" && fail "snapshot in co
 # The refusal came before anything was loaded: with the setting removed the
 # same folder starts, converts and is not a snapshot folder.
 rm "$T/conf/dinero.conf"
+if [ "$BACKEND" = "no-orchard" ]; then
+    # A build without private payments cannot follow the chain past their
+    # activation: it must refuse a recovery folder outright, in one line.
+    must_exit "$T/conf" "$T/conf2.log"
+    [ $? -ne 0 ] || fail "build without private payments: exit status 0"; ok
+    expect_refusal "$T/conf2.log" "this build has no private payments support"
+    [ ! -e "$T/conf/blockchain/utxo" ] || fail "build without private payments: wallet index created"; ok
+    echo "PASS: $checks checks (build without private payments: refusal only)"
+    exit 0
+fi
 start_and_stop "$T/conf" "$T/conf2.log"
 grep -a -q "Wallet index v3 full-archive metadata-only route" "$T/conf2.log" || fail "folder unusable after a refused snapshot setting"; ok
 "$D" --legacy-snapshot-status --datadir "$T/conf" 2>/dev/null | grep -q '^legacy_snapshot_status=current_or_full$' || fail "folder looks snapshot-started after a refused snapshot setting"; ok
