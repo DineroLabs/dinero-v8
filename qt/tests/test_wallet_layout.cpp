@@ -1071,7 +1071,7 @@ private Q_SLOTS:
         const QStringList messages{
             "Wallet setup stopped: this wallet records history that is not on this chain "
             "(3 entries, first at block 120000). The wallet's keys are unchanged. Contact Dinero support.",
-            "Wallet setup stopped: this wallet has unconfirmed sends this node cannot finish "
+            "Wallet setup stopped: this wallet has unconfirmed transactions this node cannot finish "
             "(1 entry). The wallet's keys are unchanged. Contact Dinero support."};
         for (const auto& message : messages) {
             window->walletRecoveryUnlockNeeded_ = true;

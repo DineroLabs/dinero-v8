@@ -869,7 +869,7 @@ bool isNativeWalletUnsupportedRefusal(const QString& message) {
 const QLatin1String kWalletHistoryNotOnChainRefusalPrefix(
     "Wallet setup stopped: this wallet records history that is not on this chain");
 const QLatin1String kWalletUnconfirmedSendsRefusalPrefix(
-    "Wallet setup stopped: this wallet has unconfirmed sends this node cannot finish");
+    "Wallet setup stopped: this wallet has unconfirmed transactions this node cannot finish");
 
 bool isWalletSetupStoppedRefusal(const QString& message) {
   return message.startsWith(kWalletHistoryNotOnChainRefusalPrefix) ||
