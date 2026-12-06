@@ -82,6 +82,13 @@ public:
     // the storage upgrade needs. The caller then Start()s/Stop()s this
     // instance and starts the real one, which upgrades the store at genesis.
     void SetFreshStoreBootstrapOnly(bool enabled) { fresh_store_bootstrap_only_ = enabled; }
+    // Wallet recovery folders only (daemon/wallet_adoption.h): put the chain
+    // store on the separated shielded-state layout before the wallet index is
+    // converted to v3, because a v3 start never runs the storage upgrade.
+    // Call while no DaemonApp holds the store. NotNeeded when there is no
+    // store yet, it is already separated, or this build has no Orchard backend.
+    enum class RecoveryStorage { NotNeeded, Upgraded, Refused };
+    static RecoveryStorage PrepareRecoveryFolderStorage(const std::filesystem::path& datadir, std::string& detail);
     // True when this bootstrap run created the store (it must Start() and Stop()).
     bool FreshStoreCreated() const { return fresh_store_bootstrap_only_ && fresh_store_created_; }
     // After Start(): persist the genesis records; true when the store can now be upgraded.

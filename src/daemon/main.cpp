@@ -1604,6 +1604,26 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
     // days and then refuse every copied wallet.
     if (!startup_datadir.empty() &&
         dinero::daemon::RecoveryTargetState(startup_datadir) == "complete") {
+        // The chain store must be on the separated shielded-state layout
+        // before Orchard activation, or the node stops at the activation
+        // parent. An ordinary folder gets that upgrade from its first real
+        // start; a wallet index v3 start skips it, because a v3 folder is
+        // normally made from a full archive that already has it. A recovery
+        // folder is v3 from its first start, so the upgrade is done here,
+        // before the index is converted. (Found by a full sync: without this a
+        // recovery folder stopped at the block before activation.)
+        {
+            std::string storage_detail;
+            const auto storage = dinero::DaemonApp::PrepareRecoveryFolderStorage(startup_datadir, storage_detail);
+            if (storage == dinero::DaemonApp::RecoveryStorage::Refused) {
+                std::cerr << "[FATAL] Wallet recovery folder: chain storage could not be prepared for "
+                             "private payments (" << storage_detail << "); not starting.\n";
+                return 1;
+            }
+            std::cout << "[WalletRecovery] Chain storage for private payments: "
+                      << (storage == dinero::DaemonApp::RecoveryStorage::Upgraded ? "upgraded" : "no change")
+                      << " (" << storage_detail << ")\n";
+        }
         const auto index_path = std::filesystem::path(startup_datadir) / "blockchain" / "utxo";
         std::optional<int> index_version;
         try { index_version = dinero::ReadWalletIndexSchemaVersionReadOnly(index_path); }

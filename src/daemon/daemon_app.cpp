@@ -675,6 +675,26 @@ DaemonApp::~DaemonApp() {
     #endif
 }
 
+DaemonApp::RecoveryStorage DaemonApp::PrepareRecoveryFolderStorage(
+        const std::filesystem::path& datadir, std::string& detail) {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    if (Params().orchard_activation_height == UINT32_MAX) { detail = "Orchard is not scheduled on this network"; return RecoveryStorage::NotNeeded; }
+    try {
+        const auto report = daemon::EnsureSeparatedShieldedLayout(datadir, datadir / "blockchain" / "chaindb");
+        detail = report.detail;
+        return report.outcome == daemon::StorageUpgradeOutcome::Upgraded ? RecoveryStorage::Upgraded
+             : report.outcome == daemon::StorageUpgradeOutcome::Refused ? RecoveryStorage::Refused
+                                                                        : RecoveryStorage::NotNeeded;
+    } catch (const std::exception& error) {
+        detail = error.what();
+        return RecoveryStorage::Refused;
+    }
+#else
+    (void)datadir; detail = "no Orchard backend in this build";
+    return RecoveryStorage::NotNeeded;
+#endif
+}
+
 bool DaemonApp::Init(int argc, char** argv) {
     std::cout << "[DaemonApp] Initializing services..." << std::endl;
 

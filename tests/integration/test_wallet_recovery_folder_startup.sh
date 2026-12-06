@@ -110,6 +110,12 @@ grep -a -q "Wallet index v3 full-archive metadata-only route" "$T/conf2.log" || 
 # 4. First start converts to wallet index v3 and runs; the wallet is there.
 adopt_into "$T/old" "$T/good"
 start_and_stop "$T/good" "$T/good1.log"
+# The chain store is put on the layout Orchard needs BEFORE the index is
+# converted: a v3 start never does it, and without it the node stops one
+# block before Orchard activation (seen on a full sync from the first block).
+grep -a -q '^\[WalletRecovery\] Chain storage for private payments: upgraded' "$T/good1.log" || fail "first start did not upgrade the chain storage layout"; ok
+[ "$(grep -a -n 'Chain storage for private payments: upgraded' "$T/good1.log" | head -1 | cut -d: -f1)" -lt "$(grep -a -n '\[WalletRecovery\] Preparing' "$T/good1.log" | head -1 | cut -d: -f1)" ] || fail "storage layout was upgraded after the index conversion"; ok
+[ -d "$T/good/blockchain/chaindb.legacy-v1" ] || fail "no rollback copy of the legacy chain store"; ok
 [ "$(grep -a -c '\[WalletRecovery\] Preparing' "$T/good1.log")" -eq 1 ] || fail "first start did not convert exactly once"; ok
 grep -a -q "Wallet index v3 offline upgrade verified" "$T/good1.log" || fail "conversion was not verified"; ok
 grep -a -q "Wallet index v3 full-archive metadata-only route" "$T/good1.log" || fail "node did not run the v3 route"; ok
@@ -118,6 +124,7 @@ grep -a -q "Wallet index v3 full-archive metadata-only route" "$T/good1.log" || 
 # 5. A second start does not convert again.
 start_and_stop "$T/good" "$T/good2.log"
 [ "$(grep -a -c '\[WalletRecovery\] Preparing' "$T/good2.log")" -eq 0 ] || fail "second start converted again"; ok
+grep -a -q '^\[WalletRecovery\] Chain storage for private payments: no change (already separated)' "$T/good2.log" || fail "second start did not find the storage already upgraded"; ok
 grep -a -q "Wallet index v3 full-archive metadata-only route" "$T/good2.log" || fail "second start left the v3 route"; ok
 
 # 6. An ordinary new folder is left alone.
