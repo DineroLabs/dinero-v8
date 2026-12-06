@@ -1,0 +1,187 @@
+#!/bin/bash
+# A wallet recovery folder, driven through the real dinerod binary:
+# adoption, the start-up refusals, and the first-start conversion to wallet
+# index v3. Usage: test_wallet_recovery_folder_startup.sh <path to dinerod>
+# Exits non-zero on the first failed check.
+set -u
+D="$1"
+[ -x "$D" ] || { echo "FAIL: dinerod not found at $D"; exit 1; }
+T="$(mktemp -d "${TMPDIR:-/tmp}/dinero-recovery-startup.XXXXXX")"
+NODE_PID=""
+cleanup() { [ -n "$NODE_PID" ] && kill -KILL "$NODE_PID" 2>/dev/null; rm -rf "$T"; }
+trap cleanup EXIT
+fail() { echo "FAIL: $*"; exit 1; }
+checks=0
+ok() { checks=$((checks+1)); }
+# Ports nobody else in a parallel test run is likely to hold; the node is offline.
+RPC=$((20000 + RANDOM % 20000)); P2P=$((RPC + 1))
+RUN="--rpc --rpcport $RPC --p2pport $P2P --p2p.offline=1 --portmap=0 --lightning.oracles.enable=0"
+
+make_old() {  # an old data folder with one wallet
+    mkdir -p "$1/wallets"
+    python3 - "$1" <<'PY' || fail "could not build the fixture"
+import sqlite3, sys
+old = sys.argv[1]
+r = sqlite3.connect(old + "/wallet_registry.db")
+r.execute("CREATE TABLE wallets(id INTEGER PRIMARY KEY,name TEXT NOT NULL UNIQUE,path TEXT NOT NULL UNIQUE,"
+          "network TEXT NOT NULL DEFAULT 'mainnet',encrypted INTEGER NOT NULL DEFAULT 0,fingerprint BLOB,"
+          "created_at INTEGER NOT NULL DEFAULT 0,last_opened INTEGER)")
+r.execute("INSERT INTO wallets(id,name,path) VALUES(9,'Carried',?)", (old + "/wallets/wallet_Carried.db",))
+w = sqlite3.connect(old + "/wallets/wallet_Carried.db")
+w.execute("CREATE TABLE k(v)"); w.commit(); w.close(); r.commit(); r.close()
+PY
+}
+adopt_into() {  # $1 old, $2 new. The chain-size requirement cannot be met on a
+    # test machine, so the folder briefly looks like it already has a chain.
+    mkdir -p "$2/blockchain/chaindb"
+    "$D" --adopt-wallets --from "$1" --datadir "$2" > "$T/adopt.out" 2>&1 || { cat "$T/adopt.out"; fail "adopt refused"; }
+    grep -q '^result=adopted$' "$T/adopt.out" || fail "adopt did not report adopted"
+    rmdir "$2/blockchain/chaindb" "$2/blockchain" || fail "fixture chain folder not empty"
+}
+start_and_stop() {  # $1 datadir, $2 log; waits until the node says it is running
+    "$D" --datadir "$1" $RUN > "$2" 2>&1 &
+    NODE_PID=$!
+    for _ in $(seq 1 180); do
+        grep -a -q "Dinero daemon is running" "$2" && break
+        kill -0 "$NODE_PID" 2>/dev/null || break
+        sleep 1
+    done
+    grep -a -q "Dinero daemon is running" "$2" || { tail -20 "$2"; fail "node did not start in $1"; }
+    kill -INT "$NODE_PID"
+    for _ in $(seq 1 90); do kill -0 "$NODE_PID" 2>/dev/null || break; sleep 1; done
+    kill -0 "$NODE_PID" 2>/dev/null && fail "node did not stop"
+    NODE_PID=""
+}
+must_exit() {  # $1 datadir, $2 log, rest: extra arguments. A node that has to
+    # refuse exits by itself within seconds; one that keeps running is a failure.
+    local dir="$1" log="$2"; shift 2
+    "$D" --datadir "$dir" "$@" $RUN > "$log" 2>&1 &
+    NODE_PID=$!
+    for _ in $(seq 1 60); do kill -0 "$NODE_PID" 2>/dev/null || break; sleep 1; done
+    if kill -0 "$NODE_PID" 2>/dev/null; then
+        kill -KILL "$NODE_PID"; wait "$NODE_PID" 2>/dev/null; NODE_PID=""
+        fail "node kept running in $dir although it had to refuse"
+    fi
+    wait "$NODE_PID"; local status=$?; NODE_PID=""
+    return $status
+}
+expect_refusal() {  # $1 log, $2 text that must be on the single [FATAL] line
+    [ "$(grep -a -c '^\[FATAL\] ' "$1")" -ge 1 ] || { tail -5 "$1"; fail "no [FATAL] line"; }
+    grep -a '^\[FATAL\] ' "$1" | head -1 | grep -q "$2" || { grep -a '^\[FATAL\] ' "$1"; fail "refusal does not say: $2"; }
+    grep -a -q "Dinero daemon is running" "$1" && fail "node started although it had to refuse"
+    ok
+}
+
+make_old "$T/old"
+
+# 1. An unfinished copy: the node must not start there.
+adopt_into "$T/old" "$T/unfinished"
+sed 's/^state=complete$/state=unfinished/' "$T/unfinished/wallet_recovery_target_v1" > "$T/m" && mv "$T/m" "$T/unfinished/wallet_recovery_target_v1"
+must_exit "$T/unfinished" "$T/unfinished.log"
+[ $? -ne 0 ] || fail "unfinished folder: exit status 0"; ok
+expect_refusal "$T/unfinished.log" "unfinished wallet copy"
+[ ! -e "$T/unfinished/blockchain" ] || fail "unfinished folder: a chain was created"; ok
+
+# 2. A snapshot on the command line is refused, and nothing is created.
+adopt_into "$T/old" "$T/arg"
+must_exit "$T/arg" "$T/arg.log" --assumeutxo_snapshot="$T/none.dat"
+[ $? -ne 0 ] || fail "snapshot argument: exit status 0"; ok
+# Refused by the command-line rule itself, before any configuration is read:
+# its message names the option.
+expect_refusal "$T/arg.log" "cannot start from a snapshot (--assumeutxo_snapshot)"
+[ ! -e "$T/arg/blockchain" ] || fail "snapshot argument: a chain was created"; ok
+
+# 3. The same from the folder's configuration file.
+adopt_into "$T/old" "$T/conf"
+printf 'assumeutxo_snapshot=%s\n' "$T/none.dat" > "$T/conf/dinero.conf"
+must_exit "$T/conf" "$T/conf.log"
+[ $? -ne 0 ] || fail "snapshot in configuration: exit status 0"; ok
+expect_refusal "$T/conf.log" "snapshot settings found in its configuration"
+# The node must not get as far as looking for the snapshot.
+grep -a -q "ignoring unreadable candidate" "$T/conf.log" && fail "snapshot in configuration: the node went on to look for the snapshot"; ok
+# The refusal came before anything was loaded: with the setting removed the
+# same folder starts, converts and is not a snapshot folder.
+rm "$T/conf/dinero.conf"
+start_and_stop "$T/conf" "$T/conf2.log"
+grep -a -q "Wallet index v3 full-archive metadata-only route" "$T/conf2.log" || fail "folder unusable after a refused snapshot setting"; ok
+"$D" --legacy-snapshot-status --datadir "$T/conf" 2>/dev/null | grep -q '^legacy_snapshot_status=current_or_full$' || fail "folder looks snapshot-started after a refused snapshot setting"; ok
+"$D" --wallet-index-v3-status --datadir "$T/conf" 2>/dev/null | grep -q '^wallet_index_v3_status=ready$' || fail "folder not v3 after a refused snapshot setting"; ok
+
+# 4. First start converts to wallet index v3 and runs; the wallet is there.
+adopt_into "$T/old" "$T/good"
+start_and_stop "$T/good" "$T/good1.log"
+# The chain store is put on the layout Orchard needs BEFORE the index is
+# converted: a v3 start never does it, and without it the node stops one
+# block before Orchard activation (seen on a full sync from the first block).
+grep -a -q '^\[WalletRecovery\] Chain storage for private payments: upgraded' "$T/good1.log" || fail "first start did not upgrade the chain storage layout"; ok
+[ "$(grep -a -n 'Chain storage for private payments: upgraded' "$T/good1.log" | head -1 | cut -d: -f1)" -lt "$(grep -a -n '\[WalletRecovery\] Preparing' "$T/good1.log" | head -1 | cut -d: -f1)" ] || fail "storage layout was upgraded after the index conversion"; ok
+[ -d "$T/good/blockchain/chaindb.legacy-v1" ] || fail "no rollback copy of the legacy chain store"; ok
+[ "$(grep -a -c '\[WalletRecovery\] Preparing' "$T/good1.log")" -eq 1 ] || fail "first start did not convert exactly once"; ok
+grep -a -q "Wallet index v3 offline upgrade verified" "$T/good1.log" || fail "conversion was not verified"; ok
+grep -a -q "Wallet index v3 full-archive metadata-only route" "$T/good1.log" || fail "node did not run the v3 route"; ok
+"$D" --wallet-index-v3-status --datadir "$T/good" 2>/dev/null | grep -q '^wallet_index_v3_status=ready$' || fail "folder is not v3 after its first start"; ok
+[ -f "$T/good/wallets/wallet_Carried.db" ] || fail "adopted wallet file is gone"; ok
+# 5. A second start does not convert again.
+start_and_stop "$T/good" "$T/good2.log"
+[ "$(grep -a -c '\[WalletRecovery\] Preparing' "$T/good2.log")" -eq 0 ] || fail "second start converted again"; ok
+grep -a -q '^\[WalletRecovery\] Chain storage for private payments: no change (already separated)' "$T/good2.log" || fail "second start did not find the storage already upgraded"; ok
+grep -a -q "Wallet index v3 full-archive metadata-only route" "$T/good2.log" || fail "second start left the v3 route"; ok
+
+# 6. An ordinary new folder is left alone.
+mkdir "$T/plain"
+start_and_stop "$T/plain" "$T/plain.log"
+[ "$(grep -a -c '\[WalletRecovery\]' "$T/plain.log")" -eq 0 ] || fail "ordinary folder was treated as a recovery folder"; ok
+"$D" --wallet-index-v3-status --datadir "$T/plain" 2>/dev/null | grep -q '^wallet_index_v3_status=upgrade_available$' || fail "ordinary folder was converted"; ok
+
+# 7. Wallets adopted into a folder that already has a chain on the v2 index
+#    (not a fresh folder): the next start converts it and runs the v3 route.
+#    A started folder has its own default wallet and seed, so adoption
+#    refuses it as it stands; the chain is what gets reused.
+"$D" --adopt-wallets-status --from "$T/old" --datadir "$T/plain" 2>/dev/null | grep -q '^reason=target_has_wallets$' || fail "a folder with its own wallet was not refused"; ok
+strip_wallets() { rm -rf "$1/wallets" "$1/hd_wallet"; rm -f "$1"/wallet_registry.db* "$1/wallet.log"; }
+strip_wallets "$T/plain"
+"$D" --adopt-wallets --from "$T/old" --datadir "$T/plain" > "$T/adopt2.out" 2>&1 || { cat "$T/adopt2.out"; fail "adopt into a folder with a chain refused"; }
+grep -q '^result=adopted$' "$T/adopt2.out" || fail "adopt into a folder with a chain did not report adopted"; ok
+grep -q '^target_has_chain=1$' "$T/adopt2.out" || fail "existing chain not reported"; ok
+start_and_stop "$T/plain" "$T/plain2.log"
+[ "$(grep -a -c '\[WalletRecovery\] Preparing' "$T/plain2.log")" -eq 1 ] || fail "existing v2 folder was not converted exactly once"; ok
+grep -a -q "Wallet index v3 full-archive metadata-only route" "$T/plain2.log" || fail "existing folder did not run the v3 route"; ok
+"$D" --wallet-index-v3-status --datadir "$T/plain" 2>/dev/null | grep -q '^wallet_index_v3_status=ready$' || fail "existing folder is not v3 after its start"; ok
+
+# 8. A reindex option on a recovery folder is refused, and converts nothing.
+adopt_into "$T/old" "$T/reindex"
+must_exit "$T/reindex" "$T/reindex.log" --reindex-chainstate
+[ $? -ne 0 ] || fail "reindex on a recovery folder: exit status 0"; ok
+expect_refusal "$T/reindex.log" "cannot be started with a reindex option"
+[ ! -e "$T/reindex/blockchain" ] || fail "reindex on a recovery folder: a chain was created"; ok
+
+# 9. A snapshot setting in the configuration of a folder that already has a
+#    v2 chain is refused BEFORE the conversion: the index stays v2.
+mkdir "$T/plain3"; start_and_stop "$T/plain3" "$T/plain3.log"
+strip_wallets "$T/plain3"
+"$D" --adopt-wallets --from "$T/old" --datadir "$T/plain3" > /dev/null 2>&1 || fail "second adopt into a folder with a chain refused"
+printf 'assumeutxo_snapshot=%s\n' "$T/none.dat" > "$T/plain3/dinero.conf"
+must_exit "$T/plain3" "$T/plain3b.log"
+[ $? -ne 0 ] || fail "snapshot in configuration (existing chain): exit status 0"; ok
+expect_refusal "$T/plain3b.log" "snapshot settings found in its configuration"
+[ "$(grep -a -c '\[WalletRecovery\] Preparing' "$T/plain3b.log")" -eq 0 ] || fail "folder was converted although its start was refused"; ok
+rm "$T/plain3/dinero.conf"
+"$D" --wallet-index-v3-status --datadir "$T/plain3" 2>/dev/null | grep -q '^wallet_index_v3_status=upgrade_available$' || fail "refused start changed the index"; ok
+
+# 10. If the chain storage cannot be put on the layout Orchard needs, the
+#     start ends there with the reason, and the index is not converted: the
+#     folder must not sync for days towards a block it can never pass.
+mkdir "$T/plain4"; start_and_stop "$T/plain4" "$T/plain4.log"
+strip_wallets "$T/plain4"
+"$D" --adopt-wallets --from "$T/old" --datadir "$T/plain4" > /dev/null 2>&1 || fail "third adopt into a folder with a chain refused"
+rm -rf "$T/plain4/blockchain/chaindb.legacy-v1"                 # as if never upgraded…
+printf 'bogus' > "$T/plain4/blockchain/chaindb.upgrade-state"   # …and with an upgrade journal nobody understands
+must_exit "$T/plain4" "$T/plain4b.log"
+[ $? -ne 0 ] || fail "refused storage upgrade: exit status 0"; ok
+expect_refusal "$T/plain4b.log" "chain storage could not be prepared for private payments (unknown storage-upgrade journal state)"
+[ "$(grep -a -c '\[WalletRecovery\] Preparing' "$T/plain4b.log")" -eq 0 ] || fail "index was converted although the storage step refused"; ok
+"$D" --wallet-index-v3-status --datadir "$T/plain4" 2>/dev/null | grep -q '^wallet_index_v3_status=upgrade_available$' || fail "refused storage step changed the index"; ok
+
+# The old folder still holds exactly what it held (plus the node's lock file).
+[ "$(ls "$T/old" | sort | tr '\n' ' ')" = "dinerod.lock wallet_registry.db wallets " ] || fail "old folder changed: $(ls "$T/old" | tr '\n' ' ')"; ok
+echo "wallet recovery folder start-up: all $checks checks passed"

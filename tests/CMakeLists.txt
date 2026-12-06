@@ -6310,6 +6310,11 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
     add_test(NAME WalletV3UnlockRequired COMMAND test_assumeutxo_replay
       --gtest_filter=WalletV3RecoveryRoute.LockedUnenrolledWalletReportsUnlockRequired)
     set_tests_properties(WalletV3UnlockRequired PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    # Typed reconcile refusal: history not on this chain / unconfirmed transactions,
+    # rows above the checked tip keep catching up, a no-coins wallet reconciles.
+    add_test(NAME WalletV3ReconcileRefusal COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3RecoveryRoute.HistoryNotOnChainStopsWithTypedRefusalAndWorkerWaitsForANewBlock:WalletV3RecoveryRoute.LegacyRowsAboveTheCheckedTipKeepCatchingUp:WalletV3RecoveryRoute.UnconfirmedLegacySendsStopWithTypedRefusal:WalletV3RecoveryRoute.LegacyWalletWithHistoryButNoCoinRowsGetsTheChainBalance)
+    set_tests_properties(WalletV3ReconcileRefusal PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
     # #939 interim: native (Orchard-owner) wallets on v3 report honestly.
     add_test(NAME WalletV3NativeInterim COMMAND test_assumeutxo_replay
       --gtest_filter=WalletV3NativeInterim.*)
@@ -10980,6 +10985,28 @@ add_executable(test_orchard_storage_upgrade_notice tests/daemon/test_orchard_sto
 target_include_directories(test_orchard_storage_upgrade_notice PRIVATE ${CMAKE_SOURCE_DIR}/include)
 add_test(NAME OrchardStorageUpgradeNotice COMMAND test_orchard_storage_upgrade_notice)
 set_tests_properties(OrchardStorageUpgradeNotice PROPERTIES LABELS "orchard;storage;smoke" TIMEOUT 30)
+
+# Carrying wallets from an old-snapshot data folder into a full-history one
+# (file-level rules; links only SQLite).
+add_executable(test_wallet_adoption tests/daemon/test_wallet_adoption.cpp src/daemon/wallet_adoption.cpp)
+target_include_directories(test_wallet_adoption PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(test_wallet_adoption PRIVATE sqlite3)
+add_test(NAME WalletAdoption COMMAND test_wallet_adoption)
+set_tests_properties(WalletAdoption PROPERTIES LABELS "daemon;wallet;mandatory" TIMEOUT 60)
+# The same folder through the real dinerod: start-up refusals and the
+# first-start conversion to wallet index v3. Starts offline nodes on
+# throwaway folders; needs bash, python3 and a POSIX shell environment.
+if(UNIX AND NOT IOS AND TARGET dinerod)
+  add_test(NAME WalletRecoveryFolderStartup
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_recovery_folder_startup.sh $<TARGET_FILE:dinerod>)
+  set_tests_properties(WalletRecoveryFolderStartup PROPERTIES
+    LABELS "daemon;wallet;mandatory" TIMEOUT 600 RUN_SERIAL TRUE)
+  # The copy killed at random moments: always safe, always completed by a rerun.
+  add_test(NAME WalletAdoptionInterrupted
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_adoption_interrupted.sh $<TARGET_FILE:dinerod> 24)
+  set_tests_properties(WalletAdoptionInterrupted PROPERTIES
+    LABELS "daemon;wallet;mandatory" TIMEOUT 600 RUN_SERIAL TRUE)
+endif()
 
 # Generated offline-copy qualification only. Not installed or linked into
 # dinerod/NodeCore: whole-datadir eligibility and cutover remain separate gates.

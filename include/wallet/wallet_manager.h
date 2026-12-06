@@ -209,6 +209,24 @@ public:
     // when another database session (wallet switch or reopen) is active.
     bool NoteLegacyRecoveryRequiresFullArchive(uint64_t session);
     [[nodiscard]] bool LegacyRecoveryRequiresFullArchive(uint64_t session) const;
+    // Recorded by chainstate when a legacy wallet's full-archive v3
+    // reconcile finds rows that this tip proves can never reconcile: history
+    // the chain does not contain, or sends that never confirmed. Kept for this
+    // database session only (a reopen re-derives it); chainstate re-checks
+    // when the selected tip moves and clears it on success.
+    struct LegacyReconcileRefusal {
+        enum class Kind { HistoryNotOnChain, UnconfirmedSends };
+        Kind kind = Kind::HistoryNotOnChain;
+        uint64_t count = 0;
+        uint32_t first_height = 0;  // HistoryNotOnChain only
+        std::string tip_hash;       // hex of the source tip that was checked
+        [[nodiscard]] std::string Message() const;
+    };
+    // Returns true when this session had no record or a different one, so
+    // callers can log the reason once.
+    bool NoteLegacyReconcileRefusal(uint64_t session, const LegacyReconcileRefusal& refusal);
+    [[nodiscard]] std::optional<LegacyReconcileRefusal> LegacyReconcileRefusalFor(uint64_t session) const;
+    void ClearLegacyReconcileRefusal(uint64_t session);
 // A full-archive v3 node has not yet enrolled this wallet, and enrollment
     // needs the wallet's seed: the wallet is locked. Only the user can clear it.
     // #939: a wallet with an Orchard owner that the native v3 route cannot
@@ -255,6 +273,11 @@ public:
     static constexpr const char* kWalletUnlockRequiredForV3Enrollment =
         "Wallet is locked: unlock it once so this node can finish setting it up. "
         "Addresses and balance appear when setup completes.";
+    // The desktop app matches these two by prefix; keep them byte-identical.
+    static constexpr const char* kWalletHistoryNotOnChainPrefix =
+        "Wallet setup stopped: this wallet records history that is not on this chain";
+    static constexpr const char* kWalletUnconfirmedSendsPrefix =
+        "Wallet setup stopped: this wallet has unconfirmed transactions this node cannot finish";
         static constexpr const char* kLegacyWalletRequiresFullArchive =
         "This wallet's history predates this node's snapshot base, so it cannot be "
         "recovered on this node. Recover it on a full-archive node (full sync from "
@@ -1418,6 +1441,7 @@ private:
     bool full_archive_v3_legacy_rescans_disabled_ = false; // same lock; one-way per manager
     bool full_archive_v2_legacy_source_ = false; // same lock; one-way per manager
     std::optional<uint64_t> legacy_full_archive_refused_session_; // same lock
+    std::optional<std::pair<uint64_t, LegacyReconcileRefusal>> legacy_reconcile_refusal_; // same lock
     size_t database_leases_ = 0; // protected by database_lifecycle_mutex_
     size_t recovery_seeds_ = 0; // same lock; recovery seed must die before last lease
     const std::shared_ptr<const uint8_t> instance_token_ = std::make_shared<const uint8_t>(0);

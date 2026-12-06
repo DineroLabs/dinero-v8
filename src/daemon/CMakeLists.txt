@@ -53,6 +53,7 @@ if(APPLE)
     ${CMAKE_SOURCE_DIR}/src/daemon/legacy_globals_stub.cpp
     ${CMAKE_SOURCE_DIR}/src/daemon/daemon_app.cpp
     ${CMAKE_SOURCE_DIR}/src/daemon/datadir_guard.cpp
+    ${CMAKE_SOURCE_DIR}/src/daemon/wallet_adoption.cpp
     ${CMAKE_SOURCE_DIR}/src/daemon/config.cpp  # Phase 8: Node configuration
     ${CMAKE_SOURCE_DIR}/src/daemon/rpc_context_wiring.cpp
       # Phase G.3: Structured tx ingress
@@ -109,6 +110,7 @@ else()
     $<$<PLATFORM_ID:Windows>:${CMAKE_SOURCE_DIR}/src/nodecore/zk_stubs_windows.cpp>
     ${CMAKE_SOURCE_DIR}/src/daemon/daemon_app.cpp           # DaemonApp lifecycle orchestrator
     ${CMAKE_SOURCE_DIR}/src/daemon/datadir_guard.cpp
+    ${CMAKE_SOURCE_DIR}/src/daemon/wallet_adoption.cpp
     ${CMAKE_SOURCE_DIR}/src/daemon/config.cpp               # Phase 8: Node configuration
     ${CMAKE_SOURCE_DIR}/src/daemon/rpc_context_wiring.cpp   # Week 2: Wire DaemonContext to RPC system
     ${CMAKE_SOURCE_DIR}/src/daemon/db_repair.cpp            # Database repair utility (--repair-db)

@@ -12,6 +12,7 @@
 #include "daemon/db_repair.h"  // Database repair utility
 #include "daemon/doctor/doctor_command.h"  // dinerod doctor subcommand
 #include "daemon/datadir_guard.h"
+#include "daemon/wallet_adoption.h"
 #include "daemon/services/config_service.h"
 #include "daemon/genesis_guard.h"  // Stale chain data detection
 #include "storage/chain_db.h"
@@ -100,8 +101,10 @@ void RequireUnlinkedMaintenancePath(const std::filesystem::path& path,
 }
 
 // Explicit, offline index maintenance. This runs with the native datadir
-// guard held and before either DaemonApp (including its bootstrap pass) is
-// constructed. No wallet, pool, RPC or network service can start here.
+// guard held and while no DaemonApp exists: before either is constructed for
+// the command-line form, and after the bootstrap pass has been destroyed when
+// start-up converts a wallet recovery folder. No wallet, pool, RPC or network
+// service can start here.
 int RunOfflineWalletIndexV3Upgrade(const dinero::daemon::DatadirGuard& guard,
                                    int argc, char* argv[], bool status_only = false) {
     try {
@@ -343,6 +346,80 @@ int RunLegacySnapshotStatus(const dinero::daemon::DatadirGuard& guard, int argc,
     } catch (const std::exception& error) {
         std::cerr << "Legacy snapshot status refused: " << error.what() << '\n';
         return 1;
+    }
+}
+
+// --adopt-wallets-status / --adopt-wallets: carry the wallets of an older data
+// folder (--from) into a full-history folder (--datadir). See
+// daemon/wallet_adoption.h. Both folders are locked for the whole command, so
+// no node is running on either; apart from that lock the old folder is only
+// read. The status form creates nothing, not even the new folder.
+// Output is machine-readable (first line is the format version). Exit status
+// is 0 when adoption is possible or done, 1 when it is refused.
+int RunWalletAdoption(int argc, char* argv[]) {
+    bool adopt = false, status = false;
+    std::string from, target;
+    const auto refuse = [](const std::string& reason, const std::string& detail = {}) {
+        dinero::daemon::AdoptionReport report;
+        report.reason = reason; report.detail = detail;
+        dinero::daemon::PrintAdoptionReport(std::cout, report, false);
+        return 1;
+    };
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        const auto value = [&](const std::string& name, std::string& out) {
+            if (arg == name) {
+                if (i + 1 >= argc || !argv[i + 1] || !*argv[i + 1]) return false;
+                out = argv[++i]; return true;
+            }
+            if (arg.rfind(name + "=", 0) == 0) { out = arg.substr(name.size() + 1); return !out.empty(); }
+            return false;
+        };
+        if (arg == "--adopt-wallets") { adopt = true; continue; }
+        if (arg == "--adopt-wallets-status") { status = true; continue; }
+        if (arg == "--from" || arg.rfind("--from=", 0) == 0) {
+            if (!from.empty() || !value("--from", from)) return refuse("bad_arguments", "--from");
+            continue;
+        }
+        if (arg == "--datadir" || arg.rfind("--datadir=", 0) == 0) {
+            if (!target.empty() || !value("--datadir", target)) return refuse("bad_arguments", "--datadir");
+            continue;
+        }
+        if (arg == "-datadir" || arg.rfind("-datadir=", 0) == 0) {
+            if (!target.empty() || !value("-datadir", target)) return refuse("bad_arguments", "-datadir");
+            continue;
+        }
+        return refuse("bad_arguments", arg);
+    }
+    if (adopt == status || from.empty() || target.empty()) return refuse("bad_arguments");
+    try {
+        std::error_code error;
+        // An old-snapshot folder as the destination would rebuild nothing.
+        const auto index = std::filesystem::path(target) / "blockchain" / "utxo";
+        if (std::filesystem::exists(index, error) && dinero::WalletIndexHasImportedSnapshotMarkerReadOnly(index))
+            return refuse("target_is_snapshot");
+        dinero::daemon::DatadirGuard source_guard, target_guard;
+        std::string lock_error;
+        if (std::filesystem::is_directory(from, error) && !source_guard.Acquire(from, lock_error))
+            return refuse("source_in_use", lock_error);
+        if (status) {
+            if (std::filesystem::is_directory(target, error) && !target_guard.Acquire(target, lock_error))
+                return refuse("target_in_use", lock_error);
+            const auto report = dinero::daemon::InspectWalletAdoption(from, target);
+            dinero::daemon::PrintAdoptionReport(std::cout, report, false);
+            return report.Ok() ? 0 : 1;
+        }
+        // Decide everything that can be decided before the new folder exists.
+        const auto preview = dinero::daemon::InspectWalletAdoption(from, target);
+        if (!preview.Ok()) { dinero::daemon::PrintAdoptionReport(std::cout, preview, false); return 1; }
+        std::filesystem::create_directories(target, error);
+        if (error) return refuse("target_not_writable");
+        if (!target_guard.Acquire(target, lock_error)) return refuse("target_in_use", lock_error);
+        const auto report = dinero::daemon::AdoptWallets(from, target);
+        dinero::daemon::PrintAdoptionReport(std::cout, report, true);
+        return report.Ok() ? 0 : 1;
+    } catch (const std::exception& error) {
+        return refuse("copy_failed", error.what());
     }
 }
 
@@ -689,6 +766,8 @@ void print_usage(const char* program_name) {
     std::cout << "  --upgrade-wallet-index-v3 --datadir=<dir>  Offline full-archive v2 index upgrade; exits after verification\n";
     std::cout << "  --wallet-index-v3-status --datadir=<dir>  Read-only full-archive wallet index preflight\n";
     std::cout << "  --legacy-snapshot-status --datadir=<dir>  Read-only old-snapshot and wallet-material preflight\n";
+    std::cout << "  --adopt-wallets-status --from=<old dir> --datadir=<new dir>  Read-only check before copying wallets\n";
+    std::cout << "  --adopt-wallets --from=<old dir> --datadir=<new dir>  Copy wallets into a full-history folder; old folder is only read\n";
     std::cout << "  --wipe-stale-chain             Wipe incompatible chain data (backs up wallet first)\n";
     std::cout << "\n";
     std::cout << "Diagnostics:\n";
@@ -732,6 +811,12 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
     // This ensures doctor gets its own --help, --deep, etc. without interference
     if (argc >= 2 && std::string(argv[1]) == "doctor") {
         return dinero::doctor::RunDoctorCommand(argc, argv);
+    }
+    // Offline wallet adoption takes two data folders and its own strict
+    // argument list, so it is handled before general argument parsing.
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "--adopt-wallets" || arg == "--adopt-wallets-status") return RunWalletAdoption(argc, argv);
     }
 
     // Banner is printed AFTER daemonization (if -daemon flag used)
@@ -1144,6 +1229,36 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
         startup_datadir = datadir_guard.DataDir().string();
     }
 
+    // A recovery target rebuilds wallet history from the first block. A copy
+    // that did not finish must be completed first, and a snapshot must never
+    // be loaded there: it would recreate the very folder being recovered from.
+    if (!startup_datadir.empty()) {
+        const auto recovery = dinero::daemon::RecoveryTargetState(startup_datadir);
+        if (recovery == "unfinished") {
+            std::cerr << "[FATAL] This data folder holds an unfinished wallet copy. "
+                         "Run --adopt-wallets again before starting a node here.\n";
+            return 1;
+        }
+        // A reindex start skips the conversion below, and would leave this
+        // folder running on the v2 index that refuses every copied wallet.
+        if (!recovery.empty() && (do_reindex || do_reindex_chainstate)) {
+            std::cerr << "[FATAL] This data folder is rebuilding wallet history; "
+                         "it cannot be started with a reindex option.\n";
+            return 1;
+        }
+        if (!recovery.empty()) {
+            for (int i = 1; i < argc; ++i) {
+                const std::string arg = argv[i];
+                const auto name = arg.substr(0, arg.find('='));
+                if (name.find("assumeutxo") != std::string::npos) {
+                    std::cerr << "[FATAL] This data folder is rebuilding wallet history from the first block; "
+                                 "it cannot start from a snapshot (" << name << ").\n";
+                    return 1;
+                }
+            }
+        }
+    }
+
     try {
         if (regtest_enforce_pow && startup_datadir.empty())
             throw std::runtime_error("PoW profile requires a fresh datadir");
@@ -1466,9 +1581,86 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
         if (datadir_guard.IsHeld()) bootstrap.SetLockedDatadir(datadir_guard);
         bootstrap.SetAutomaticStorageUpgrade(true);
         bootstrap.SetFreshStoreBootstrapOnly(true);
-        if (bootstrap.Init(argc, argv) && bootstrap.FreshStoreCreated()) {
+        const bool bootstrap_ready = bootstrap.Init(argc, argv);
+        if (bootstrap_ready && bootstrap.FreshStoreCreated()) {
             if (bootstrap.Start()) (void)bootstrap.PersistFreshStoreGenesisRecords();
             bootstrap.Stop();
+        }
+        // On a wallet recovery folder a refused initialisation (for example
+        // snapshot settings in its configuration) ends the start here, before
+        // the conversion below can change anything in the folder.
+        if (!bootstrap_ready && !startup_datadir.empty() &&
+            !dinero::daemon::RecoveryTargetState(startup_datadir).empty()) {
+            std::cerr << "[FATAL] Failed to initialize daemon\n";
+            return 1;
+        }
+    }
+    // A recovery target must run on the v3 wallet index: that is the only
+    // route that rebuilds a copied wallet's history from the chain. A new
+    // folder is created with a v2 index (by the bootstrap above on its first
+    // start), so convert it here, before any service starts. It is the same
+    // checked offline upgrade as --upgrade-wallet-index-v3. If it cannot be
+    // done the node does not start: running this folder on v2 would sync for
+    // days and then refuse every copied wallet.
+    if (!startup_datadir.empty() &&
+        dinero::daemon::RecoveryTargetState(startup_datadir) == "complete") {
+        // The chain store must be on the separated shielded-state layout
+        // before Orchard activation, or the node stops at the activation
+        // parent. An ordinary folder gets that upgrade from its first real
+        // start; a wallet index v3 start skips it, because a v3 folder is
+        // normally made from a full archive that already has it. A recovery
+        // folder is v3 from its first start, so the upgrade is done here,
+        // before the index is converted. (Found by a full sync: without this a
+        // recovery folder stopped at the block before activation.)
+        {
+            std::string storage_detail;
+            const auto storage = dinero::DaemonApp::PrepareRecoveryFolderStorage(startup_datadir, storage_detail);
+            if (storage == dinero::DaemonApp::RecoveryStorage::Refused) {
+                std::cerr << "[FATAL] Wallet recovery folder: chain storage could not be prepared for "
+                             "private payments (" << storage_detail << "); not starting.\n";
+                return 1;
+            }
+            std::cout << "[WalletRecovery] Chain storage for private payments: "
+                      << (storage == dinero::DaemonApp::RecoveryStorage::Upgraded ? "upgraded" : "no change")
+                      << " (" << storage_detail << ")\n";
+        }
+        const auto index_path = std::filesystem::path(startup_datadir) / "blockchain" / "utxo";
+        std::optional<int> index_version;
+        try { index_version = dinero::ReadWalletIndexSchemaVersionReadOnly(index_path); }
+        catch (const std::exception& error) {
+            std::cerr << "[FATAL] Wallet recovery folder: wallet index cannot be read: " << error.what() << "\n";
+            return 1;
+        }
+        if (!index_version) {
+            std::cerr << "[FATAL] Wallet recovery folder has no wallet index after initialisation; not starting.\n";
+            return 1;
+        }
+        if (*index_version == 2) {
+            std::string datadir_arg = startup_datadir;
+            std::vector<std::string> owned = {"dinerod", "--upgrade-wallet-index-v3", "--datadir", datadir_arg};
+            if (use_regtest) owned.push_back("--regtest");
+            if (use_testnet) owned.push_back("--testnet");
+            // The upgrade checks the node's profile; it must read the same
+            // configuration file this start was given.
+            for (int i = 1; i < argc; ++i) {
+                const std::string arg = argv[i];
+                if ((arg == "--conf" || arg == "-conf") && i + 1 < argc) {
+                    owned.push_back("--conf"); owned.push_back(argv[i + 1]); break;
+                }
+                if (arg.rfind("--conf=", 0) == 0 || arg.rfind("-conf=", 0) == 0) {
+                    owned.push_back("--conf"); owned.push_back(arg.substr(arg.find('=') + 1)); break;
+                }
+            }
+            std::vector<char*> upgrade_argv;
+            for (auto& item : owned) upgrade_argv.push_back(item.data());
+            std::cout << "[WalletRecovery] Preparing this folder to rebuild wallet history (wallet index v3)...\n";
+            if (RunOfflineWalletIndexV3Upgrade(datadir_guard, int(upgrade_argv.size()), upgrade_argv.data(), false) != 0) {
+                std::cerr << "[FATAL] Wallet recovery folder could not be prepared (wallet index v3); not starting.\n";
+                return 1;
+            }
+        } else if (*index_version != 3) {
+            std::cerr << "[FATAL] Wallet recovery folder has an unknown wallet index version; not starting.\n";
+            return 1;
         }
     }
     dinero::DaemonApp app;

@@ -7,6 +7,7 @@
 #include "util/hex.h"
 #include "daemon/orchard_network_block.h"
 #include "daemon/datadir_guard.h"
+#include "daemon/wallet_adoption.h"
 #include "daemon/utreexo_tx_reader.h"
 #include "daemon/utreexo_tx_payload.h"
 #include "daemon/utreexo_block_payload.h"
@@ -674,6 +675,26 @@ DaemonApp::~DaemonApp() {
     #endif
 }
 
+DaemonApp::RecoveryStorage DaemonApp::PrepareRecoveryFolderStorage(
+        const std::filesystem::path& datadir, std::string& detail) {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    if (Params().orchard_activation_height == UINT32_MAX) { detail = "Orchard is not scheduled on this network"; return RecoveryStorage::NotNeeded; }
+    try {
+        const auto report = daemon::EnsureSeparatedShieldedLayout(datadir, datadir / "blockchain" / "chaindb");
+        detail = report.detail;
+        return report.outcome == daemon::StorageUpgradeOutcome::Upgraded ? RecoveryStorage::Upgraded
+             : report.outcome == daemon::StorageUpgradeOutcome::Refused ? RecoveryStorage::Refused
+                                                                        : RecoveryStorage::NotNeeded;
+    } catch (const std::exception& error) {
+        detail = error.what();
+        return RecoveryStorage::Refused;
+    }
+#else
+    (void)datadir; detail = "no Orchard backend in this build";
+    return RecoveryStorage::NotNeeded;
+#endif
+}
+
 bool DaemonApp::Init(int argc, char** argv) {
     std::cout << "[DaemonApp] Initializing services..." << std::endl;
 
@@ -1031,6 +1052,28 @@ bool DaemonApp::Init(int argc, char** argv) {
 
     ApplySyncProfilePolicy();
 
+    // NOTE: this list of snapshot settings is repeated in the wallet index v3
+    // start-up check further down ("refuses configured snapshot bootstrap").
+    // A new snapshot setting must be added to BOTH lists.
+    // A wallet recovery folder rebuilds history from the first block. A
+    // snapshot from ANY source (command line or configuration file) must
+    // be refused before the fresh-store bootstrap can load it: once
+    // loaded, the folder is the kind being recovered from, for good.
+    {
+        const std::string recovery_datadir = config->GetString("datadir", "");
+        if (!recovery_datadir.empty() &&
+            !daemon::RecoveryTargetState(recovery_datadir).empty() &&
+            (!config->GetString("assumeutxo_snapshot", "").empty() ||
+             !config->GetString("assumeutxo-snapshot", "").empty() ||
+             !config->GetString("assumeutxo_snapshot_fallbacks", "").empty() ||
+             !config->GetString("assumeutxo-snapshot-fallbacks", "").empty() ||
+             GetConfig().assumeutxo_forward_connect)) {
+            std::cerr << "[FATAL] This data folder is rebuilding wallet history from the first block; "
+                         "it cannot start from a snapshot (snapshot settings found in its configuration).\n";
+            return false;
+        }
+    }
+
     auto ConfigurePoolAccountingRuntime = [&]() {
         const bool pool_requested = config->GetBool("pool.accounting.enable", false);
 
@@ -1146,6 +1189,7 @@ bool DaemonApp::Init(int argc, char** argv) {
                 !ctx_.config->GetString("assumeutxo_snapshot_fallbacks", "").empty() ||
                 !ctx_.config->GetString("assumeutxo-snapshot-fallbacks", "").empty() ||
                 GetConfig().assumeutxo_forward_connect)
+                // (Same list as the wallet recovery folder check above; keep both in step.)
                 throw std::runtime_error("Wallet index v3 startup refuses configured snapshot bootstrap");
             for (int i = 1; argv && i < argc; ++i) {
                 const std::string arg = argv[i];
