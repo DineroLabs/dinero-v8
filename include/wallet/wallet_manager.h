@@ -277,7 +277,7 @@ public:
     static constexpr const char* kWalletHistoryNotOnChainPrefix =
         "Wallet setup stopped: this wallet records history that is not on this chain";
     static constexpr const char* kWalletUnconfirmedSendsPrefix =
-        "Wallet setup stopped: this wallet has unconfirmed sends this node cannot finish";
+        "Wallet setup stopped: this wallet has unconfirmed transactions this node cannot finish";
         static constexpr const char* kLegacyWalletRequiresFullArchive =
         "This wallet's history predates this node's snapshot base, so it cannot be "
         "recovered on this node. Recover it on a full-archive node (full sync from "
