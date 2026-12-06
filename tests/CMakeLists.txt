@@ -11001,6 +11001,11 @@ if(UNIX AND NOT IOS AND TARGET dinerod)
     COMMAND bash ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_recovery_folder_startup.sh $<TARGET_FILE:dinerod>)
   set_tests_properties(WalletRecoveryFolderStartup PROPERTIES
     LABELS "daemon;wallet;mandatory" TIMEOUT 600 RUN_SERIAL TRUE)
+  # The copy killed at random moments: always safe, always completed by a rerun.
+  add_test(NAME WalletAdoptionInterrupted
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_adoption_interrupted.sh $<TARGET_FILE:dinerod> 24)
+  set_tests_properties(WalletAdoptionInterrupted PROPERTIES
+    LABELS "daemon;wallet;mandatory" TIMEOUT 600 RUN_SERIAL TRUE)
 endif()
 
 # Generated offline-copy qualification only. Not installed or linked into
