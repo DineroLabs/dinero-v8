@@ -1032,6 +1032,9 @@ bool DaemonApp::Init(int argc, char** argv) {
 
     ApplySyncProfilePolicy();
 
+    // NOTE: this list of snapshot settings is repeated in the wallet index v3
+    // start-up check further down ("refuses configured snapshot bootstrap").
+    // A new snapshot setting must be added to BOTH lists.
     // A wallet recovery folder rebuilds history from the first block. A
     // snapshot from ANY source (command line or configuration file) must
     // be refused before the fresh-store bootstrap can load it: once
@@ -1166,6 +1169,7 @@ bool DaemonApp::Init(int argc, char** argv) {
                 !ctx_.config->GetString("assumeutxo_snapshot_fallbacks", "").empty() ||
                 !ctx_.config->GetString("assumeutxo-snapshot-fallbacks", "").empty() ||
                 GetConfig().assumeutxo_forward_connect)
+                // (Same list as the wallet recovery folder check above; keep both in step.)
                 throw std::runtime_error("Wallet index v3 startup refuses configured snapshot bootstrap");
             for (int i = 1; argv && i < argc; ++i) {
                 const std::string arg = argv[i];
