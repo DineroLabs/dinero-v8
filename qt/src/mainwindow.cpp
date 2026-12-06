@@ -863,6 +863,19 @@ bool isNativeWalletUnsupportedRefusal(const QString& message) {
   return message.startsWith(kNativeWalletUnsupportedRefusalPrefix);
 }
 
+// A legacy wallet whose v3 setup stopped: history this chain does not contain,
+// or sends the node cannot finish. Only support can clear it; the node
+// re-checks on each new block, so the window keeps polling.
+const QLatin1String kWalletHistoryNotOnChainRefusalPrefix(
+    "Wallet setup stopped: this wallet records history that is not on this chain");
+const QLatin1String kWalletUnconfirmedSendsRefusalPrefix(
+    "Wallet setup stopped: this wallet has unconfirmed transactions this node cannot finish");
+
+bool isWalletSetupStoppedRefusal(const QString& message) {
+  return message.startsWith(kWalletHistoryNotOnChainRefusalPrefix) ||
+         message.startsWith(kWalletUnconfirmedSendsRefusalPrefix);
+}
+
 bool isWalletUnlockRequiredRefusal(const QString& message) {
   return message.startsWith(kWalletUnlockRequiredRefusalPrefix);
 }
@@ -9730,6 +9743,22 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
     showWalletBalanceUnavailable();
     lblErrorMessage_->setText(QString("⚠️ %1").arg(message));
     lblErrorMessage_->setVisible(true);
+    return;
+  }
+
+  if (method == "wallet.getinfo" && code == -32603 && isWalletSetupStoppedRefusal(message)) {
+    walletRecoveryUnlockNeeded_ = false;
+    if (lblConnectionStatus_) {
+      lblConnectionStatus_->setText(tr("Wallet setup stopped"));
+      lblConnectionStatus_->setStyleSheet(headerPillStyle());
+      lblConnectionStatus_->setToolTip(message);
+    }
+    showWalletBalanceUnavailable();
+    lblErrorMessage_->setText(QString("⚠️ %1").arg(message));
+    lblErrorMessage_->setToolTip(message);
+    lblErrorMessage_->setVisible(true);
+    // Cleared by the next successful wallet.getinfo once the node finishes.
+    errorMessageMethod_ = method;
     return;
   }
 
