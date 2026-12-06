@@ -2658,7 +2658,7 @@ TEST(WalletV3RecoveryRoute, UnconfirmedLegacySendsStopWithTypedRefusal) {
     const auto refused=LegacyBalanceReply(f);
     EXPECT_EQ(refused["error_code"].asString(),"wallet_unconfirmed_sends") << refused.toStyledString();
     EXPECT_EQ(refused["error"].asString(),
-        "Wallet setup stopped: this wallet has unconfirmed sends this node cannot finish (2 entries). "
+        "Wallet setup stopped: this wallet has unconfirmed transactions this node cannot finish (2 entries). "
         "The wallet's keys are unchanged. Contact Dinero support.");
     EXPECT_FALSE(refused["retryable"].asBool());
     EXPECT_EQ(LegacyWalletInfoReply(f)["balance_status"].asString(),"unconfirmed_sends");
