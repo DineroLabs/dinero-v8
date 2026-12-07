@@ -6313,7 +6313,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
     # Typed reconcile refusal: history not on this chain / unconfirmed transactions,
     # rows above the checked tip keep catching up, a no-coins wallet reconciles.
     add_test(NAME WalletV3ReconcileRefusal COMMAND test_assumeutxo_replay
-      --gtest_filter=WalletV3RecoveryRoute.HistoryNotOnChainStopsWithTypedRefusalAndWorkerWaitsForANewBlock:WalletV3RecoveryRoute.LegacyRowsAboveTheCheckedTipKeepCatchingUp:WalletV3RecoveryRoute.UnconfirmedLegacySendsStopWithTypedRefusal:WalletV3RecoveryRoute.LegacyWalletWithHistoryButNoCoinRowsGetsTheChainBalance:WalletV3RecoveryRoute.LegacySpendWithoutHeightIsNotSyncedYetOrUnconfirmed:WalletV3RecoveryRoute.StoredRefusalClearsWhenALaterAttemptFailsOtherwise)
+      --gtest_filter=WalletV3RecoveryRoute.HistoryNotOnChainStopsWithTypedRefusalAndWorkerWaitsForANewBlock:WalletV3RecoveryRoute.LegacyRowsAboveTheCheckedTipKeepCatchingUp:WalletV3RecoveryRoute.UnconfirmedLegacySendsStopWithTypedRefusal:WalletV3RecoveryRoute.LegacyWalletWithHistoryButNoCoinRowsGetsTheChainBalance:WalletV3RecoveryRoute.LegacySpendWithoutHeightIsNotSyncedYetOrUnconfirmed:WalletV3RecoveryRoute.StoredRefusalClearsWhenALaterAttemptFailsOtherwise:WalletV3RecoveryRoute.StaleUnspentRowTakesTheChainsSpend)
     set_tests_properties(WalletV3ReconcileRefusal PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
     # #939 interim: native (Orchard-owner) wallets on v3 report honestly.
     add_test(NAME WalletV3NativeInterim COMMAND test_assumeutxo_replay

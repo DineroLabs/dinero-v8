@@ -3757,3 +3757,41 @@ TEST(WalletV3NativePool, PrePoolEnrollmentAdoptsShownRowsAsIssued) {
 }
 
 } // namespace dinero
+
+
+// A stale old wallet: it still shows unspent a coin the chain spent at or
+// below the tip (the same keys were used elsewhere after the old node
+// stopped). The coin is on the chain, so this is not a refusal: the
+// reconcile records the chain's spend and the wallet completes.
+TEST(WalletV3RecoveryRoute, StaleUnspentRowTakesTheChainsSpend) {
+    CanonicalRecoveryFixture f(false,true);
+    (void)f.PrepareFundedHistoricalWallet();
+    f.DowngradeToPreIdentityTransparentWallet();
+    const auto receiver=orchard::WalletKeys::FromSeed(std::array<uint8_t,64>{53},0);
+    const auto shield=f.ShieldHistoricalWalletCoin(receiver);
+    const auto spender=shield.GetTxid().AsUint256().GetHex();
+    (void)f.Mine(shield);
+    (void)f.MineToWallet();
+    ASSERT_EQ(f.f.service->GetActiveTip()->height,103u);
+    const auto spent_txid=f.f.blocks.at(101).vtx.at(1).GetTxid().AsUint256().GetHex();
+    NativeV3IndexScope scope(f,"v3-stale-unspent-index");
+    LegacyWalletSql(f,"UPDATE utxos SET is_spent=0,spent_txid=NULL,spent_height=NULL "
+        "WHERE txid='"+spent_txid+"' AND vout=0");
+    LegacyWalletSql(f,"DELETE FROM transactions WHERE txid='"+spender+"'");
+    std::string error;
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    EXPECT_EQ(LegacyStateOf(f),WalletManager::LegacyTransparentState::Complete);
+    EXPECT_FALSE(LegacyBalanceReply(f).isMember("error_code"));
+    auto use=WalletService::AcquireWalletUse(f.wallet);
+    auto lease=use->Wallet().AcquireDatabaseLease();
+    sqlite3_stmt* row=nullptr;
+    ASSERT_EQ(sqlite3_prepare_v2(lease->Database(),
+        "SELECT is_spent,spent_txid,spent_height FROM utxos WHERE txid=? AND vout=0",-1,&row,nullptr),SQLITE_OK);
+    ASSERT_EQ(sqlite3_bind_text(row,1,spent_txid.c_str(),-1,SQLITE_TRANSIENT),SQLITE_OK);
+    ASSERT_EQ(sqlite3_step(row),SQLITE_ROW);
+    EXPECT_EQ(sqlite3_column_int(row,0),1);
+    EXPECT_STREQ(reinterpret_cast<const char*>(sqlite3_column_text(row,1)),spender.c_str());
+    EXPECT_EQ(sqlite3_column_int(row,2),102);
+    sqlite3_finalize(row);
+}
