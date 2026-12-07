@@ -19,6 +19,7 @@
 #include "bundledsnapshotpolicy.h"
 #include "daemonstartuppolicy.h"
 #include "daemonoutput.h"
+#include "walletrecoverypending.h"
 #include "walletrecoverypolicy.h"
 #include <QMessageBox>
 #include <QPushButton>
@@ -1378,7 +1379,14 @@ static std::optional<QString> recoverWalletsIntoFullHistoryFolder(
   using dinero::qt::RecoveryNextStep;
   const QString title = wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Recover existing wallets"),
                                 "Obnovi obstoječe denarnice");
-  QString target = newRecoveryFolder(QFileInfo(original).dir());
+  // A copy an earlier run started from this old folder but did not see
+  // finish is resumed rather than left behind.
+  QString target;
+  {
+    QSettings pending;
+    target = dinero::qt::ResumableWalletRecoveryTarget(pending, original)
+                 .value_or(newRecoveryFolder(QFileInfo(original).dir()));
+  }
   while (true) {
     if (target.isEmpty()) {
       QMessageBox::critical(nullptr, title, wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
@@ -1464,6 +1472,10 @@ static std::optional<QString> recoverWalletsIntoFullHistoryFolder(
           dinero::qt::AdoptWalletsStatus{dinero::qt::AdoptWalletsResult::Refused, "source_in_use"}, wording));
       return std::nullopt;
     }
+    {
+      QSettings pending;
+      dinero::qt::RememberPendingWalletRecovery(pending, target);
+    }
     const auto copied = runWalletAdoption(daemonPath, true, original, target,
         wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Copying wallets…"), "Kopiranje denarnic …"));
     if (!copied) {
@@ -1495,6 +1507,7 @@ static std::optional<QString> recoverWalletsIntoFullHistoryFolder(
         .arg(QDir::toNativeSeparators(target)));
     return std::nullopt;
   }
+  dinero::qt::ForgetPendingWalletRecovery(settings);
   return target;
 }
 
