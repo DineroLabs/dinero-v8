@@ -394,6 +394,10 @@ int RunWalletAdoption(int argc, char* argv[]) {
     if (adopt == status || from.empty() || target.empty()) return refuse("bad_arguments");
     try {
         std::error_code error;
+        // Before any lock file is created anywhere: the new folder must not be
+        // the old one, inside it, or around it.
+        if (const auto conflict = dinero::daemon::AdoptionPathConflict(from, target); !conflict.empty())
+            return refuse(conflict);
         // An old-snapshot folder as the destination would rebuild nothing.
         const auto index = std::filesystem::path(target) / "blockchain" / "utxo";
         if (std::filesystem::exists(index, error) && dinero::WalletIndexHasImportedSnapshotMarkerReadOnly(index))

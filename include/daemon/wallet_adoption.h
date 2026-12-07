@@ -47,7 +47,8 @@ struct AdoptionWallet {
 
 struct AdoptionReport {
     // Empty when adoption is possible (or already done). Otherwise one of:
-    //   source_missing, source_is_target, source_linked_path,
+    //   source_missing, source_is_target, target_inside_source,
+    //   source_inside_target, source_has_legacy_seed_file, source_linked_path,
     //   source_registry_missing, source_registry_unreadable,
     //   source_registry_unknown, source_no_wallets, source_wallet_name_unsafe,
     //   source_wallet_file_missing, source_unregistered_wallet_file,
@@ -70,6 +71,13 @@ struct AdoptionReport {
     bool Ok() const { return reason.empty(); }
 };
 
+
+// "" when the two folders are separate places; otherwise source_is_target,
+// target_inside_source or source_inside_target. Touches nothing, takes no
+// lock: callers ask this before locking either folder, because a lock file
+// created in a new folder that lies inside the old one would itself be a
+// change to the old folder.
+std::string AdoptionPathConflict(const std::filesystem::path& source, const std::filesystem::path& target);
 
 // Read-only on BOTH folders: creates nothing, not even the target folder.
 // `full_history_bytes` is what an empty target must have free for the chain

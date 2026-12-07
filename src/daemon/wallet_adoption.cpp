@@ -230,10 +230,17 @@ void CopyFamily(const fs::path& from_db, const fs::path& to_db) {
         }
     }
 }
+// SQLite takes file names as UTF-8 on every platform. path::string() is the
+// ANSI code page on Windows, which SQLite misreads for any non-ASCII letter
+// (a profile folder with an accented name made every copy fail to verify).
+std::string SqliteFileName(const fs::path& file) {
+    const auto utf8 = file.u8string();
+    return std::string(utf8.begin(), utf8.end());
+}
 // Folds a copied database's write-ahead log into the copy and checks it.
 void SettleCopy(const fs::path& db_path, sqlite3** keep = nullptr) {
     Db db;
-    if (sqlite3_open_v2(db_path.string().c_str(), &db.raw, SQLITE_OPEN_READWRITE, nullptr) != SQLITE_OK)
+    if (sqlite3_open_v2(SqliteFileName(db_path).c_str(), &db.raw, SQLITE_OPEN_READWRITE, nullptr) != SQLITE_OK)
         Refuse("verify_failed", db_path.filename().string());
     Statement check;
     if (sqlite3_exec(db.raw, "PRAGMA wal_checkpoint(TRUNCATE)", nullptr, nullptr, nullptr) != SQLITE_OK ||
@@ -329,6 +336,22 @@ bool IsDescriptorStore(const fs::path& file) {
     return false;
 }
 
+// The folder a marker names and the one given now: the same place even when
+// spelled differently (a trailing separator, a relative path, a linked parent).
+bool SameFolder(const std::string& recorded, const fs::path& now) {
+    if (recorded == now.string()) return true;
+    std::error_code error;
+    const fs::path then(recorded);
+    if (fs::equivalent(then, now, error) && !error) return true;
+    error.clear();
+    const auto a = fs::weakly_canonical(then, error);
+    if (error) return false;
+    const auto b = fs::weakly_canonical(now, error);
+    return !error && a == b;
+}
+
+bool IsSameOrInside(const fs::path& inner, const fs::path& outer);
+
 struct Plan {
     fs::path source, target;
     std::vector<RegistryRow> rows;
@@ -350,11 +373,11 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
     std::error_code error;
     if (!fs::is_directory(plan.source, error) || error) Refuse("source_missing");
     if (IsLink(plan.source)) Refuse("source_linked_path");
-    if (Exists(plan.target)) {
-        if (IsLink(plan.target)) Refuse("target_linked_path");
-        if (fs::equivalent(plan.source, plan.target, error) && !error) Refuse("source_is_target");
-    }
-    if (plan.source == plan.target) Refuse("source_is_target");
+    if (Exists(plan.target) && IsLink(plan.target)) Refuse("target_linked_path");
+    if (const auto conflict = AdoptionPathConflict(plan.source, plan.target); !conflict.empty()) Refuse(conflict);
+    // An old folder that never moved its seed into the seed store keeps it in
+    // this file. It is not understood here, so it is not left behind silently.
+    if (Exists(plan.source / "wallet.conf")) Refuse("source_has_legacy_seed_file");
 
     const auto registry = plan.source / "wallet_registry.db";
     if (!Exists(registry)) Refuse("source_registry_missing");
@@ -440,7 +463,9 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
     // and does not leave it behind silently either.
     if (Exists(plan.source / "pool" / "pool_accounting.sqlite")) Refuse("source_has_pool_ledger");
 
-    report.target_has_chain = Exists(plan.target / "blockchain" / "chaindb");
+    // A chain database that was really created (RocksDB writes CURRENT), not
+    // an empty folder, which would wrongly waive the room the chain needs.
+    report.target_has_chain = Exists(plan.target / "blockchain" / "chaindb" / "CURRENT");
     const auto marker = ReadMarker(plan.target);
     report.recovery_target = !marker.state.empty();
     uint64_t wallet_bytes = FamilyBytes(registry);
@@ -451,13 +476,24 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
     report.required_free_bytes = wallet_bytes * 2 + (report.target_has_chain ? 0 : full_history_bytes);
 
     if (marker.state == "complete") {
-        if (marker.source != plan.source.string()) Refuse("target_other_source");
+        if (!SameFolder(marker.source, plan.source)) Refuse("target_other_source");
         report.already_adopted = true;
         return;
     }
     if (marker.state.empty() && HasWalletMaterial(plan.target)) Refuse("target_has_wallets");
-    if (!marker.state.empty() && marker.source != plan.source.string()) Refuse("target_other_source");
+    if (!marker.state.empty() && !SameFolder(marker.source, plan.source)) Refuse("target_other_source");
     if (report.target_free_bytes < report.required_free_bytes) Refuse("target_insufficient_space");
+}
+
+bool IsSameOrInside(const fs::path& inner, const fs::path& outer) {
+    std::error_code error;
+    // Walk up from `inner`: any existing ancestor that is the same folder as
+    // `outer` (whatever its spelling, letter case or links) settles it.
+    for (fs::path at = fs::absolute(inner).lexically_normal();; at = at.parent_path()) {
+        if (fs::exists(at, error) && !error && fs::equivalent(at, outer, error) && !error) return true;
+        error.clear();
+        if (!at.has_relative_path() || at == at.parent_path()) return false;
+    }
 }
 
 AdoptionReport Fail(Plan* plan, const Refusal& refusal, const fs::path& target) {
@@ -468,6 +504,18 @@ AdoptionReport Fail(Plan* plan, const Refusal& refusal, const fs::path& target) 
     return report;
 }
 } // namespace
+
+std::string AdoptionPathConflict(const fs::path& source_in, const fs::path& target_in) {
+    const auto source = fs::absolute(source_in).lexically_normal();
+    const auto target = fs::absolute(target_in).lexically_normal();
+    std::error_code error;
+    if (source == target || (fs::equivalent(source, target, error) && !error)) return "source_is_target";
+    if (!fs::is_directory(source, error) || error) return {};   // reported as source_missing
+    if (IsSameOrInside(target, source)) return "target_inside_source";
+    error.clear();
+    if (fs::exists(target, error) && !error && IsSameOrInside(source, target)) return "source_inside_target";
+    return {};
+}
 
 AdoptionReport InspectWalletAdoption(const fs::path& source, const fs::path& target, uint64_t full_history_bytes) {
     Plan plan;

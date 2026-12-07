@@ -57,7 +57,7 @@ PY
 }
 BEFORE="$(fingerprint)"
 # How long an uninterrupted copy takes on this machine: kills are spread over that time.
-mkdir -p "$T/new/blockchain/chaindb"
+mkdir -p "$T/new/blockchain/chaindb"; : > "$T/new/blockchain/chaindb/CURRENT"
 WINDOW="$(python3 - "$D" "$T" <<'PY'
 import subprocess, sys, time
 start = time.time()
@@ -69,7 +69,7 @@ PY
 check_new || fail "the uninterrupted copy is wrong"
 during=0; after=0; before=0
 for round in $(seq 1 "$ROUNDS"); do
-    rm -rf "$T/new"; mkdir -p "$T/new/blockchain/chaindb"   # an existing chain: only the wallets need room
+    rm -rf "$T/new"; mkdir -p "$T/new/blockchain/chaindb"; : > "$T/new/blockchain/chaindb/CURRENT"   # an existing chain: only the wallets need room
     "$D" --adopt-wallets --from "$T/old" --datadir "$T/new" > "$T/out" 2>&1 &
     pid=$!
     python3 -c "import random,sys,time; time.sleep(random.uniform(0.0, float(sys.argv[1])))" "$WINDOW"

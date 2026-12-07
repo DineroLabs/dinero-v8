@@ -223,6 +223,24 @@ void RefusalsHappenBeforeAnythingIsWritten() {
     const auto target = parent.path / "Dinero-full";
     { Folder s("src"); refused(s.path / "absent", target, "source_missing"); }
     { Folder s("src"); MakeSource(s.path); refused(s.path, s.path, "source_is_target"); }
+    // The new folder must not lie inside the old one (its chain, its lock file
+    // and the copies would all be written into the old folder), however the
+    // path is spelled, nor around it.
+    { Folder s("src"); MakeSource(s.path);
+      refused(s.path, s.path / "recovery", "target_inside_source");
+      refused(s.path, s.path / "wallets", "target_inside_source");
+      refused(s.path, s.path / "hd_wallet", "target_inside_source");
+      refused(s.path, s.path / "wallets" / "deep" / "er", "target_inside_source");
+      refused(s.path, s.path / "blockchain" / ".." / "wallets" / "x", "target_inside_source");
+      CHECK_EQ(AdoptionPathConflict(s.path, s.path / "wallets"), std::string("target_inside_source"));
+      CHECK_EQ(AdoptionPathConflict(s.path, s.path), std::string("source_is_target"));
+      CHECK_EQ(AdoptionPathConflict(s.path, target), std::string()); }
+    { Folder around("around"); MakeSource(around.path / "old");
+      refused(around.path / "old", around.path, "source_inside_target");
+      CHECK_EQ(AdoptionPathConflict(around.path / "old", around.path), std::string("source_inside_target")); }
+    // A seed kept in the old sidecar file is not understood here.
+    { Folder s("src"); MakeSource(s.path); std::ofstream(s.path / "wallet.conf") << "seed_hex=00";
+      refused(s.path, target, "source_has_legacy_seed_file"); }
     { Folder s("src"); fs::create_directories(s.path / "wallets"); refused(s.path, target, "source_registry_missing"); }
     { Folder s("src"); MakeSource(s.path); Sql(s.path / "wallet_registry.db", "DELETE FROM wallets;");
       fs::remove(s.path / "wallets" / "wallet_Savings.db"); fs::remove(s.path / "wallets" / "v7_p2mr_Savings.sqlite");
@@ -283,7 +301,12 @@ void RefusalsHappenBeforeAnythingIsWritten() {
       CHECK(report.target_free_bytes < report.required_free_bytes);
       CHECK(!fs::exists(target));
       // With the chain already present only the wallet copies need room.
+      // An empty chain folder is not a chain: the room is still required.
+      Folder hollow("hollow"); fs::create_directories(hollow.path / "blockchain" / "chaindb");
+      const auto still = InspectWalletAdoption(s.path, hollow.path, impossible);
+      CHECK_EQ(still.reason, std::string("target_insufficient_space")); CHECK(!still.target_has_chain);
       Folder synced("synced"); fs::create_directories(synced.path / "blockchain" / "chaindb");
+      std::ofstream(synced.path / "blockchain" / "chaindb" / "CURRENT") << "MANIFEST-000001\n";
       const auto ready = InspectWalletAdoption(s.path, synced.path, impossible);
       CHECK_EQ(ready.reason, std::string()); CHECK(ready.target_has_chain);
       CHECK(ready.required_free_bytes < (1ull << 30)); }
@@ -297,8 +320,41 @@ size_t ScratchFolders() {
     return n;
 }
 
+// The same old folder reached through another spelling is still the same
+// source: a rerun completes or confirms the copy instead of refusing it.
+void TheSameSourceUnderAnotherSpellingIsRecognised() {
+    Folder old_data("src"), parent("dst"), links("links");
+    MakeSource(old_data.path);
+    const auto target = parent.path / "Dinero-full";
+    CHECK_EQ(AdoptWallets(old_data.path, target, kSmallChain).reason, std::string());
+    std::error_code error;
+    const auto alias = links.path / "alias";
+    fs::create_directory_symlink(old_data.path.parent_path(), alias, error);
+    if (!error) {   // not every Windows account may create links
+        const auto again = AdoptWallets(alias / old_data.path.filename(), target, kSmallChain);
+        CHECK_EQ(again.reason, std::string()); CHECK(again.already_adopted);
+    }
+    Folder other("other"); MakeSource(other.path, false);
+    CHECK_EQ(AdoptWallets(other.path, target, kSmallChain).reason, std::string("target_other_source"));
+}
+
+// Folder names outside ASCII (a Windows profile with an accented name).
+void FoldersWithNonAsciiNamesWork() {
+    Folder parent("dst");
+    const auto old_data = parent.path / fs::path(std::u8string(u8"Jos\u00e9 old"));
+    const auto target = parent.path / fs::path(std::u8string(u8"Jos\u00e9 new"));
+    MakeSource(old_data);
+    const auto report = AdoptWallets(old_data, target, kSmallChain);
+    CHECK_EQ(report.reason, std::string()); CHECK_EQ(report.wallets.size(), size_t(2));
+    CHECK(report.wallets[1].encrypted);   // read from the wallet file in place
+    CHECK_EQ(RecoveryTargetState(target), std::string("complete"));
+    CHECK(fs::exists(target / "wallets" / "wallet_Savings.db"));
+}
+
 int main() {
     const auto scratch_before = ScratchFolders();
+    TheSameSourceUnderAnotherSpellingIsRecognised();
+    FoldersWithNonAsciiNamesWork();
     InspectChangesNothingAndListsWallets();
     AdoptCopiesRewritesPathsAndLeavesTheOldFolderAlone();
     AnInterruptedCopyIsRedoneAndNeverLooksFinished();

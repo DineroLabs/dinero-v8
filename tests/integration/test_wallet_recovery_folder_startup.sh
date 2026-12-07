@@ -35,10 +35,10 @@ PY
 }
 adopt_into() {  # $1 old, $2 new. The chain-size requirement cannot be met on a
     # test machine, so the folder briefly looks like it already has a chain.
-    mkdir -p "$2/blockchain/chaindb"
+    mkdir -p "$2/blockchain/chaindb"; : > "$2/blockchain/chaindb/CURRENT"
     "$D" --adopt-wallets --from "$1" --datadir "$2" > "$T/adopt.out" 2>&1 || { cat "$T/adopt.out"; fail "adopt refused"; }
     grep -q '^result=adopted$' "$T/adopt.out" || fail "adopt did not report adopted"
-    rmdir "$2/blockchain/chaindb" "$2/blockchain" || fail "fixture chain folder not empty"
+    rm "$2/blockchain/chaindb/CURRENT" && rmdir "$2/blockchain/chaindb" "$2/blockchain" || fail "fixture chain folder not empty"
 }
 start_and_stop() {  # $1 datadir, $2 log; waits until the node says it is running
     "$D" --datadir "$1" $RUN > "$2" 2>&1 &
@@ -75,6 +75,18 @@ expect_refusal() {  # $1 log, $2 text that must be on the single [FATAL] line
 }
 
 make_old "$T/old"
+
+# 0. A new folder inside the old one is refused before any lock file is made
+#    there: nothing may appear in the old folder, not even from the read-only
+#    status command.
+for inside in "$T/old/wallets" "$T/old/recovery"; do
+    for mode in --adopt-wallets-status --adopt-wallets; do
+        "$D" $mode --from "$T/old" --datadir "$inside" > "$T/inside.out" 2>&1
+        grep -q '^reason=target_inside_source$' "$T/inside.out" || { cat "$T/inside.out"; fail "$mode into $inside not refused as inside the old folder"; }; ok
+    done
+done
+[ "$(ls -A "$T/old/wallets")" = "wallet_Carried.db" ] || fail "something was created in the old wallets folder"; ok
+[ ! -e "$T/old/recovery" ] || fail "a folder was created inside the old folder"; ok
 
 # 1. An unfinished copy: the node must not start there.
 adopt_into "$T/old" "$T/unfinished"
