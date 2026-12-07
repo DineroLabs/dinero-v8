@@ -259,6 +259,9 @@ private:
   // behind is making progress, not failing.
   void noteNodeChainHeights(int blocks, int headers);
   bool nodeStillSyncing() const;
+  // The balance is stale because of the catching-up answer, and the node is
+  // still syncing: progress, not a failure.
+  bool walletCatchUpIsProgress() const;
   void forgetWalletCatchUp(bool walletChanged);
   void refreshShieldedBalanceSummary();
   void refreshConfidentialWalletState();
@@ -885,6 +888,8 @@ private:
   double cachedTransparentBalance_ = 0.0;
   bool walletBalanceAccepted_ = false;
   bool walletBalanceUnavailable_ = false;
+  // Set only when the balance went stale on the catching-up answer.
+  bool walletStaleFromCatchUp_ = false;
   int nodeBlocks_ = -1;
   int nodeHeaders_ = -1;
   // How far a wallet that is catching up has got (wallet.getsyncstate), while

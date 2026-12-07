@@ -513,6 +513,44 @@ private Q_SLOTS:
         QVERIFY(!send->isEnabled());
     }
 
+    // Only the catching-up answer is progress. Any other reason a balance is
+    // unavailable keeps its warning, even while the node is still syncing.
+    void otherBalanceFailuresWhileTheNodeSyncsStillWarn() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto* rpc = window->findChild<RpcClient*>();
+        QVERIFY(rpc);
+        QVERIFY(bindTestWallet(*window, "RecoveryTestWallet"));
+        QSignalBlocker connectionSignals(window->connectionMgr_);
+        auto* scope = named<QLabel>(*window, "walletBalanceScope");
+        auto* error = named<QLabel>(*window, "walletGlobalError");
+        QVERIFY(scope && error);
+        window->checkRescanStatus();
+        Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{
+            {"blocks", 150000}, {"headers", 185000}});
+        Q_EMIT rpc->rpcResult("wallet.getinfo", QJsonObject{
+            {"hd_enabled", true}, {"wallet_name", "RecoveryTestWallet"},
+            {"unlocked", true}, {"scanning", false}});
+        const QJsonObject balance{{"walletname", "RecoveryTestWallet"},
+                                  {"confirmed", 12.0}, {"unconfirmed", 0.0},
+                                  {"immature", 5.0}, {"send_ready", true}};
+        Q_EMIT rpc->rpcResult("wallet.getbalance", balance);
+
+        Q_EMIT rpc->rpcError("wallet.getbalance", -32603, "Wallet database is busy");
+        QCoreApplication::processEvents();
+        QVERIFY2(error->isVisible() && error->text().startsWith("Wallet balance unavailable;"),
+                 qPrintable("another balance failure lost its warning: " + error->text()));
+        QVERIFY2(!scope->text().contains("still syncing"), qPrintable(scope->text()));
+
+        Q_EMIT rpc->rpcResult("wallet.getbalance", balance);
+        Q_EMIT rpc->rpcError("wallet.getinfo", -32603,
+            "Wallet setup stopped: this wallet records history that is not on this chain "
+            "(3 entries, first at block 101). The wallet's keys are unchanged. Contact Dinero support.");
+        QCoreApplication::processEvents();
+        QVERIFY2(!scope->text().contains("still syncing"),
+                 qPrintable("a stopped wallet was described as syncing: " + scope->text()));
+    }
+
     void addressAndHistoryCatchUpStayInTheirPanelsAndClearOnSuccess() {
         auto window = makeWindow();
         QVERIFY(window);

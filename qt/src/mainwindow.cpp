@@ -7056,7 +7056,7 @@ void MainWindow::updateWalletBalanceDisplay() {
     if (stale) {
       const QString verifiedAt = QDateTime::fromMSecsSinceEpoch(walletBalanceVerifiedAtMs_)
                                      .toUTC().toString("yyyy-MM-dd HH:mm:ss 'UTC'");
-      lblBalanceScope_->setText(nodeStillSyncing()
+      lblBalanceScope_->setText(walletCatchUpIsProgress()
           ? QString("Last verified %1 · this node is still syncing; the balance refreshes as it catches up · Sending paused")
                 .arg(verifiedAt)
           : QString("Last verified %1 · waiting for current wallet balance · Sending paused")
@@ -7170,6 +7170,7 @@ void MainWindow::updateWalletBalanceDisplay() {
 
 void MainWindow::showWalletBalanceUnavailable(bool transientCatchUp) {
   const bool firstUnavailable = !walletBalanceUnavailable_;
+  walletStaleFromCatchUp_ = transientCatchUp;
   walletBalanceUnavailable_ = true;
   walletSendReady_ = false;
   walletTransparentV3SendReady_ = false;
@@ -7190,8 +7191,11 @@ void MainWindow::showWalletBalanceUnavailable(bool transientCatchUp) {
       });
       QTimer::singleShot(6000, this, [this, wallet, verifiedAt]() {
         if (currentWalletName_ == wallet && walletBalanceUnavailable_ &&
-            walletBalanceVerifiedAtMs_ == verifiedAt)
-          showWalletBalanceUnavailable();
+            walletBalanceVerifiedAtMs_ == verifiedAt) {
+          // Still the same stale balance: warn, keeping why it is stale.
+          showWalletUnavailableBanner();
+          askWalletCatchUp();
+        }
       });
     }
     return;
@@ -7204,8 +7208,7 @@ void MainWindow::showWalletUnavailableBanner() {
   if (!lblErrorMessage_ || !walletBalanceUnavailable_) return;
   // While the node itself is far behind, each new block makes the wallet
   // catch up again; the balance line already says so. Not a warning.
-  if (walletBalanceAccepted_ && nodeStillSyncing() &&
-      !(walletRecoveryUnlockNeeded_ && !walletUnlocked_)) return;
+  if (walletBalanceAccepted_ && walletCatchUpIsProgress()) return;
   errorMessageMethod_.clear();
   lblErrorMessage_->setText(walletRecoveryUnlockNeeded_ && !walletUnlocked_
       ? "Wallet history is incomplete. Unlock this wallet to finish recovery; sending is paused."
@@ -7221,12 +7224,17 @@ bool MainWindow::nodeStillSyncing() const {
   return nodeBlocks_ >= 0 && nodeHeaders_ > nodeBlocks_ + 1;
 }
 
+bool MainWindow::walletCatchUpIsProgress() const {
+  return walletStaleFromCatchUp_ && nodeStillSyncing();
+}
+
 void MainWindow::noteNodeChainHeights(int blocks, int headers) {
   const bool wasSyncing = nodeStillSyncing();
   nodeBlocks_ = blocks;
   nodeHeaders_ = headers;
   const bool syncing = nodeStillSyncing();
-  if (wasSyncing == syncing || !walletBalanceAccepted_ || !walletBalanceUnavailable_) return;
+  if (wasSyncing == syncing || !walletBalanceAccepted_ || !walletBalanceUnavailable_ ||
+      !walletStaleFromCatchUp_) return;
   updateWalletBalanceDisplay();
   if (syncing) return;
   // The node reached the tip with the wallet still stale. Give the wallet the
@@ -7778,6 +7786,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       forgetWalletCatchUp(false);
       walletBalanceAccepted_ = true;
       walletBalanceUnavailable_ = false;
+      walletStaleFromCatchUp_ = false;
       walletRecoveryUnlockNeeded_ = false;
       walletBalanceVerifiedAtMs_ = QDateTime::currentMSecsSinceEpoch();
       const auto sendReady = obj.value("send_ready");
@@ -8948,7 +8957,6 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       
       int blocks = obj["blocks"].toInt();
       int headers = obj["headers"].toInt();
-      noteNodeChainHeights(blocks, headers);
       
       lblHeight_->setText(QString("Height: %1 blocks").arg(blocks));
       lblHeaders_->setText(QString("Headers: %1").arg(headers));
@@ -16125,6 +16133,7 @@ void MainWindow::clearWalletScopedUiState() {
   forgetWalletCatchUp(true);
   walletBalanceAccepted_ = false;
   walletBalanceUnavailable_ = false;
+  walletStaleFromCatchUp_ = false;
   walletRecoveryUnlockNeeded_ = false;
   walletBalanceVerifiedAtMs_ = 0;
   walletSendReady_ = false;
