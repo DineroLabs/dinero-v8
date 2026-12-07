@@ -17,6 +17,8 @@ using namespace dinero::daemon;
 
 namespace {
 int g_checks = 0;
+// SQLite takes UTF-8 file names; path::string() is the ANSI code page on Windows.
+static std::string Utf8(const std::filesystem::path& file) { const auto u = file.u8string(); return std::string(u.begin(), u.end()); }
 #define CHECK(condition) do { ++g_checks; if (!(condition)) { \
     std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #condition); std::exit(1); } } while (0)
 #define CHECK_EQ(a, b) do { ++g_checks; if (!((a) == (b))) { \
@@ -27,7 +29,7 @@ constexpr uint64_t kSmallChain = 1 << 20;   // stands in for the full-chain requ
 
 void Sql(const fs::path& file, const std::string& statements) {
     sqlite3* db = nullptr;
-    CHECK(sqlite3_open(file.string().c_str(), &db) == SQLITE_OK);
+    CHECK(sqlite3_open(Utf8(file).c_str(), &db) == SQLITE_OK);
     char* error = nullptr;
     if (sqlite3_exec(db, statements.c_str(), nullptr, nullptr, &error) != SQLITE_OK) {
         std::cerr << "fixture sql failed: " << (error ? error : "?") << "\n"; std::exit(1);
@@ -36,7 +38,7 @@ void Sql(const fs::path& file, const std::string& statements) {
 }
 std::string Query(const fs::path& file, const std::string& query) {
     sqlite3* db = nullptr;
-    CHECK(sqlite3_open_v2(file.string().c_str(), &db, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK);
+    CHECK(sqlite3_open_v2(Utf8(file).c_str(), &db, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK);
     sqlite3_stmt* statement = nullptr;
     CHECK(sqlite3_prepare_v2(db, query.c_str(), -1, &statement, nullptr) == SQLITE_OK);
     std::string out;
