@@ -285,9 +285,12 @@ jobs:
         run: |
           # The Linux full build has no private payments, so there this test
           # only checks the refusal. This is the lane that runs the whole path.
-          ctest --test-dir build-orchard-root -R '^(WalletRecoveryFolderStartup|WalletAdoptionInterrupted)$' \
+          # WalletV3ReconcileRefusal is registered only with private payments
+          # built in, so no other lane runs it either.
+          ctest --test-dir build-orchard-root -R '^(WalletRecoveryFolderStartup|WalletAdoptionInterrupted|WalletV3ReconcileRefusal)$' \
             --verbose --no-tests=error --output-log wallet-recovery-folder-execution.log
-          grep -Eq '100% tests passed(, 0 tests failed)? out of 2$' wallet-recovery-folder-execution.log
+          grep -Eq '100% tests passed(, 0 tests failed)? out of 3$' wallet-recovery-folder-execution.log
+          test "$(grep -c '\[       OK \] WalletV3RecoveryRoute\.' wallet-recovery-folder-execution.log)" -eq 4
           grep -q 'wallet recovery folder start-up: all [0-9]* checks passed' wallet-recovery-folder-execution.log
       - name: Exercise real Orchard-enabled SDK runtime
         run: |
