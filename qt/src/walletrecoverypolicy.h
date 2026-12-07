@@ -74,4 +74,10 @@ RecoveryMarker ParseRecoveryMarker(std::string_view contents);
 // example a recovery folder it cannot prepare) says why on such a line.
 std::string FirstDaemonFatalLine(std::string_view log);
 
+// What a fatal line (as returned above) is about, so the app can say what to
+// do next. Only dinerod's recovery-folder storage refusal is recognised:
+// "Wallet recovery folder: chain storage could not be prepared ... (<detail>)".
+enum class DaemonFatalKind { Other, RecoveryStorageNoSpace, RecoveryStorageRefused };
+DaemonFatalKind ClassifyDaemonFatal(std::string_view fatal);
+
 }  // namespace dinero::qt

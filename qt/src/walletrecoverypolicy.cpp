@@ -167,4 +167,13 @@ std::string FirstDaemonFatalLine(std::string_view log) {
     return {};
 }
 
+DaemonFatalKind ClassifyDaemonFatal(std::string_view fatal) {
+    constexpr std::string_view kRecoveryStorage =
+        "Wallet recovery folder: chain storage could not be prepared";
+    if (!StartsWith(fatal, kRecoveryStorage)) return DaemonFatalKind::Other;
+    return fatal.find("not enough free disk") != std::string_view::npos
+        ? DaemonFatalKind::RecoveryStorageNoSpace
+        : DaemonFatalKind::RecoveryStorageRefused;
+}
+
 }  // namespace dinero::qt

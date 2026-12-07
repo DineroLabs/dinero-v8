@@ -170,6 +170,21 @@ int main() {
     Check("a fatal word inside a line is not a fatal line",
           FirstDaemonFatalLine("[INFO] previous run ended with [FATAL] text\n").empty());
 
+    std::printf("-- daemon fatal kind --\n");
+    Check("a recovery folder short of disk space is named as such",
+          ClassifyDaemonFatal("Wallet recovery folder: chain storage could not be prepared for private payments "
+                              "(not enough free disk for the storage upgrade: need 9000 MiB, have 120 MiB); "
+                              "not starting.") == DaemonFatalKind::RecoveryStorageNoSpace);
+    Check("another storage refusal on a recovery folder is named as such",
+          ClassifyDaemonFatal("Wallet recovery folder: chain storage could not be prepared for private payments "
+                              "(unknown storage-upgrade journal state); not starting.") ==
+              DaemonFatalKind::RecoveryStorageRefused);
+    Check("disk wording outside the recovery storage line is not matched",
+          ClassifyDaemonFatal("Snapshot load failed (not enough free disk for the storage upgrade)") ==
+              DaemonFatalKind::Other);
+    Check("an unrelated fatal line is other", ClassifyDaemonFatal("Port in use") == DaemonFatalKind::Other);
+    Check("no fatal line is other", ClassifyDaemonFatal("") == DaemonFatalKind::Other);
+
     if (g_failures) {
         std::printf("FAILED: %d wallet recovery policy check(s)\n", g_failures);
         return 1;

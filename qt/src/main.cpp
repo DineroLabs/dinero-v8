@@ -2105,13 +2105,32 @@ int main(int argc, char** argv) {
     const QByteArray tail = daemonLogTail(datadir, 200).toUtf8();
     const QString fatal = QString::fromStdString(dinero::qt::FirstDaemonFatalLine(
         std::string_view(tail.constData(), static_cast<size_t>(tail.size()))));
+    // A recovery folder whose chain storage cannot be prepared refuses every
+    // start; say what to do about it before the node's own reason.
+    QString advice;
+    switch (dinero::qt::ClassifyDaemonFatal(fatal.toStdString())) {
+    case dinero::qt::DaemonFatalKind::RecoveryStorageNoSpace:
+      advice = QStringLiteral(
+          "The drive holding this wallet recovery folder does not have enough free space to "
+          "prepare its chain storage. Free up space on that drive and start Dinero again, or "
+          "recover the wallets again onto a drive with more room. Nothing in the old folder was "
+          "changed.\n\n");
+      break;
+    case dinero::qt::DaemonFatalKind::RecoveryStorageRefused:
+      advice = QStringLiteral(
+          "This wallet recovery folder's chain storage could not be prepared. Nothing in the old "
+          "folder was changed. Contact Dinero support and include the details below.\n\n");
+      break;
+    case dinero::qt::DaemonFatalKind::Other:
+      break;
+    }
     box.setInformativeText(fatal.isEmpty()
       ? QStringLiteral(
           "Common causes:\n"
           "  • Port 20998 is already in use by another process\n"
           "  • Another Dinero instance is using the same data directory\n\n"
           "See the daemon log below for details (Show Details).")
-      : fatal + QStringLiteral("\n\nSee the daemon log below for details (Show Details)."));
+      : advice + fatal + QStringLiteral("\n\nSee the daemon log below for details (Show Details)."));
     box.setDetailedText(daemonFailureDetails(daemonProcess, datadir));
     QPushButton* continueBtn =
         box.addButton("Continue Anyway", QMessageBox::AcceptRole);
