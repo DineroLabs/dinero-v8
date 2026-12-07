@@ -7220,6 +7220,19 @@ void MainWindow::showWalletUnavailableBanner() {
   lblErrorMessage_->setVisible(true);
 }
 
+QString MainWindow::syncProgressText(int blocks, int headers) const {
+  const double progress = headers > 0 ? (blocks * 100.0) / headers : 0.0;
+  QString text = QString("⏬ Syncing: %1% (%2 / %3)")
+      .arg(progress, 0, 'f', 1)
+      .arg(blocks)
+      .arg(headers);
+  // Speed over the last few minutes only; no time estimate, because it
+  // changes a lot over a sync and depends mostly on the disk.
+  if (const auto rate = syncRate_.BlocksPerMinute())
+    text += QString(" · %1 blocks/min").arg(*rate, 0, 'f', *rate < 10.0 ? 1 : 0);
+  return text;
+}
+
 bool MainWindow::nodeStillSyncing() const {
   return nodeBlocks_ >= 0 && nodeHeaders_ > nodeBlocks_ + 1;
 }
@@ -7232,6 +7245,7 @@ void MainWindow::noteNodeChainHeights(int blocks, int headers) {
   const bool wasSyncing = nodeStillSyncing();
   nodeBlocks_ = blocks;
   nodeHeaders_ = headers;
+  syncRate_.Add(QDateTime::currentMSecsSinceEpoch(), blocks);
   const bool syncing = nodeStillSyncing();
   if (wasSyncing == syncing || !walletBalanceAccepted_ || !walletBalanceUnavailable_ ||
       !walletStaleFromCatchUp_) return;
@@ -10195,10 +10209,7 @@ void MainWindow::updateStatus(const QJsonObject& info) {
     // Fallback sync status when wallet.getsyncstatus is unavailable.
     if (headers > blocks && blocks >= 0) {
       double progress = (blocks * 100.0) / headers;
-      lblSyncProgress_->setText(QString("⏬ Syncing: %1% (%2 / %3)")
-        .arg(progress, 0, 'f', 1)
-        .arg(blocks)
-        .arg(headers));
+      lblSyncProgress_->setText(syncProgressText(blocks, headers));
       lblSyncProgress_->setStyleSheet("QLabel { color: #d0d7df; font-weight: 600; background: #262b32; border: 1px solid #373d46; border-radius: 6px; padding: 5px; }");
     } else if (headers == blocks && blocks > 0) {
       lblSyncProgress_->setText(fullySyncedBadgeText());
@@ -19066,10 +19077,7 @@ void MainWindow::onBlockchainSyncUpdate(int blocks, int headers) {
   if (lblSyncProgress_ && headers > 0) {
     if (headers > blocks) {
       double progress = (blocks * 100.0) / headers;
-      lblSyncProgress_->setText(QString("⏬ Syncing: %1% (%2 / %3)")
-        .arg(progress, 0, 'f', 1)
-        .arg(blocks)
-        .arg(headers));
+      lblSyncProgress_->setText(syncProgressText(blocks, headers));
       lblSyncProgress_->setStyleSheet("QLabel { color: #d0d7df; font-weight: 600; background: #262b32; border: 1px solid #373d46; border-radius: 6px; padding: 5px; }");
     } else {
       lblSyncProgress_->setText(fullySyncedBadgeText());

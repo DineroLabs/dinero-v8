@@ -1,5 +1,6 @@
 #pragma once
 
+#include "walletrecoverypolicy.h"
 #include "orcharddisplaypolicy.h"
 #include "walletcatchup.h"
 #include <optional>
@@ -259,6 +260,8 @@ private:
   // behind is making progress, not failing.
   void noteNodeChainHeights(int blocks, int headers);
   bool nodeStillSyncing() const;
+  // "⏬ Syncing: x% (blocks / headers)", plus the recent block rate once known.
+  QString syncProgressText(int blocks, int headers) const;
   // The balance is stale because of the catching-up answer, and the node is
   // still syncing: progress, not a failure.
   bool walletCatchUpIsProgress() const;
@@ -890,6 +893,7 @@ private:
   bool walletBalanceUnavailable_ = false;
   // Set only when the balance went stale on the catching-up answer.
   bool walletStaleFromCatchUp_ = false;
+  dinero::qt::SyncRate syncRate_;
   int nodeBlocks_ = -1;
   int nodeHeaders_ = -1;
   // How far a wallet that is catching up has got (wallet.getsyncstate), while

@@ -513,6 +513,30 @@ private Q_SLOTS:
         QVERIFY(!send->isEnabled());
     }
 
+    // A days-long sync shows how fast blocks arrive, measured over the last
+    // few minutes, and no time estimate.
+    void syncProgressShowsTheRecentBlockRate() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto* rpc = window->findChild<RpcClient*>();
+        QVERIFY(rpc);
+        QSignalBlocker connectionSignals(window->connectionMgr_);
+        window->syncRate_.Add(QDateTime::currentMSecsSinceEpoch() - 5 * 60 * 1000, 149960);
+        Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{
+            {"blocks", 150000}, {"headers", 185000}});
+        QCoreApplication::processEvents();
+        const QString text = window->lblSyncProgress_->text();
+        QVERIFY2(text.contains("150000 / 185000"), qPrintable(text));
+        QVERIFY2(text.contains("8.0 blocks/min"), qPrintable(text));
+        QVERIFY2(!text.contains("remaining") && !text.contains("left"), qPrintable(text));
+
+        Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{
+            {"blocks", 185000}, {"headers", 185000}});
+        QCoreApplication::processEvents();
+        QVERIFY2(!window->lblSyncProgress_->text().contains("blocks/min"),
+                 qPrintable(window->lblSyncProgress_->text()));
+    }
+
     // Only the catching-up answer is progress. Any other reason a balance is
     // unavailable keeps its warning, even while the node is still syncing.
     void otherBalanceFailuresWhileTheNodeSyncsStillWarn() {

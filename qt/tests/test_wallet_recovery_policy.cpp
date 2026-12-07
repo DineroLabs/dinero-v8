@@ -191,6 +191,30 @@ int main() {
     Check("an unrelated fatal line is other", ClassifyDaemonFatal("Port in use") == DaemonFatalKind::Other);
     Check("no fatal line is other", ClassifyDaemonFatal("") == DaemonFatalKind::Other);
 
+    std::printf("-- sync rate --\n");
+    {
+        constexpr int64_t kMin = 60 * 1000;
+        SyncRate rate;
+        Check("no samples, no rate", !rate.BlocksPerMinute());
+        rate.Add(0, 1000);
+        rate.Add(30 * 1000, 1004);
+        Check("under a minute of samples, no rate", !rate.BlocksPerMinute());
+        rate.Add(5 * kMin, 1040);
+        Check("40 blocks in 5 minutes is 8 a minute",
+              rate.BlocksPerMinute() && *rate.BlocksPerMinute() == 8.0);
+        rate.Add(10 * kMin, 1100);
+        rate.Add(15 * kMin, 1150);
+        Check("only the last 5 minutes count",
+              rate.BlocksPerMinute() && *rate.BlocksPerMinute() == 10.0);
+        rate.Add(16 * kMin, 900);
+        Check("a lower height starts over", !rate.BlocksPerMinute());
+        rate.Add(18 * kMin, 920);
+        Check("the new run measures from its own start",
+              rate.BlocksPerMinute() && *rate.BlocksPerMinute() == 10.0);
+        rate.Add(17 * kMin, 1000);
+        Check("a sample from the past starts over", !rate.BlocksPerMinute());
+    }
+
     if (g_failures) {
         std::printf("FAILED: %d wallet recovery policy check(s)\n", g_failures);
         return 1;
