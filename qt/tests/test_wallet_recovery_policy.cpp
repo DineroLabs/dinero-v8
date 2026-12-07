@@ -128,6 +128,12 @@ int main() {
           refused("source_has_swaps") == RecoveryNextStep::Stop);
     Check("an old folder with a pool payout ledger stops",
           refused("source_has_pool_ledger") == RecoveryNextStep::Stop);
+    Check("a new folder inside the old one asks for another folder",
+          refused("target_inside_source") == RecoveryNextStep::ChooseAnotherFolder);
+    Check("a new folder that contains the old one asks for another folder",
+          refused("source_inside_target") == RecoveryNextStep::ChooseAnotherFolder);
+    Check("an old folder with a root-level seed file stops",
+          refused("source_has_legacy_seed_file") == RecoveryNextStep::Stop);
     Check("an unknown reason stops", refused("something_new") == RecoveryNextStep::Stop);
     {
         std::string tight(kReady);

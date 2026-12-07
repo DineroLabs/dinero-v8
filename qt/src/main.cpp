@@ -1328,6 +1328,22 @@ static QString walletRecoveryRefusalText(const dinero::qt::AdoptWalletsStatus& s
         "Nothing in the old folder was changed. Contact Dinero support."),
         "Stara mapa vsebuje knjigo izplačil rudarskega bazena, ki je ni mogoče samodejno prenesti. "
         "V stari mapi ni bilo nič spremenjeno. Obrnite se na podporo Dinero.");
+  if (reason == QLatin1String("target_inside_source"))
+    return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+        "The new folder would be inside the old data folder. Choose a folder outside the old one."),
+        "Nova mapa bi bila znotraj stare podatkovne mape. Izberite mapo zunaj stare mape.");
+  if (reason == QLatin1String("source_inside_target"))
+    return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+        "The chosen location contains the old data folder. Choose a folder that is not above the old one."),
+        "Izbrana lokacija vsebuje staro podatkovno mapo. Izberite mapo, ki ni nad staro mapo.");
+  if (reason == QLatin1String("source_has_legacy_seed_file"))
+    return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+        "The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved "
+        "automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your "
+        "recovery words and contact Dinero support."),
+        "Stara mapa vsebuje starejšo obliko datoteke s semenom denarnice (wallet.conf), ki je ni mogoče "
+        "samodejno prenesti. V stari mapi ni bilo nič spremenjeno. Te datoteke ne izbrišite in ne premikajte. "
+        "Ohranite obnovitvene besede in se obrnite na podporo Dinero.");
   if (dinero::qt::NextRecoveryStep(status) == dinero::qt::RecoveryNextStep::ChooseAnotherFolder)
     return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
         "This location cannot be used for wallet recovery. Choose another folder.\n\nCode: %1"),

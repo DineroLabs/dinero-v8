@@ -136,7 +136,8 @@ RecoveryNextStep NextRecoveryStep(const AdoptWalletsStatus& status) {
     const std::string_view reason = status.reason;
     if (reason == "target_insufficient_space" || reason == "target_has_wallets" ||
         reason == "target_other_source" || reason == "target_not_writable" ||
-        reason == "target_linked_path" || reason == "target_is_snapshot")
+        reason == "target_linked_path" || reason == "target_is_snapshot" ||
+        reason == "target_inside_source" || reason == "source_inside_target")
         return RecoveryNextStep::ChooseAnotherFolder;
     return RecoveryNextStep::Stop;
 }
