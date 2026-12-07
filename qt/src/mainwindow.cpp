@@ -7056,8 +7056,11 @@ void MainWindow::updateWalletBalanceDisplay() {
     if (stale) {
       const QString verifiedAt = QDateTime::fromMSecsSinceEpoch(walletBalanceVerifiedAtMs_)
                                      .toUTC().toString("yyyy-MM-dd HH:mm:ss 'UTC'");
-      lblBalanceScope_->setText(QString("Last verified %1 · waiting for current wallet balance · Sending paused")
-                                    .arg(verifiedAt));
+      lblBalanceScope_->setText(nodeStillSyncing()
+          ? QString("Last verified %1 · this node is still syncing; the balance refreshes as it catches up · Sending paused")
+                .arg(verifiedAt)
+          : QString("Last verified %1 · waiting for current wallet balance · Sending paused")
+                .arg(verifiedAt));
     } else if (walletTransparentV3SendReady_) {
       lblBalanceScope_->setText(tr(
           "Recovered transparent balance · Public sends supported · Orchard/private actions unavailable"));
@@ -7199,6 +7202,10 @@ void MainWindow::showWalletBalanceUnavailable(bool transientCatchUp) {
 
 void MainWindow::showWalletUnavailableBanner() {
   if (!lblErrorMessage_ || !walletBalanceUnavailable_) return;
+  // While the node itself is far behind, each new block makes the wallet
+  // catch up again; the balance line already says so. Not a warning.
+  if (walletBalanceAccepted_ && nodeStillSyncing() &&
+      !(walletRecoveryUnlockNeeded_ && !walletUnlocked_)) return;
   errorMessageMethod_.clear();
   lblErrorMessage_->setText(walletRecoveryUnlockNeeded_ && !walletUnlocked_
       ? "Wallet history is incomplete. Unlock this wallet to finish recovery; sending is paused."
@@ -7208,6 +7215,29 @@ void MainWindow::showWalletUnavailableBanner() {
           ? WalletCatchUp::banner(*walletCatchUp_)
           : "Wallet balance unavailable; waiting for a complete wallet response.");
   lblErrorMessage_->setVisible(true);
+}
+
+bool MainWindow::nodeStillSyncing() const {
+  return nodeBlocks_ >= 0 && nodeHeaders_ > nodeBlocks_ + 1;
+}
+
+void MainWindow::noteNodeChainHeights(int blocks, int headers) {
+  const bool wasSyncing = nodeStillSyncing();
+  nodeBlocks_ = blocks;
+  nodeHeaders_ = headers;
+  const bool syncing = nodeStillSyncing();
+  if (wasSyncing == syncing || !walletBalanceAccepted_ || !walletBalanceUnavailable_) return;
+  updateWalletBalanceDisplay();
+  if (syncing) return;
+  // The node reached the tip with the wallet still stale. Give the wallet the
+  // same grace as a one-block catch-up before warning.
+  const QString wallet = currentWalletName_;
+  const qint64 verifiedAt = walletBalanceVerifiedAtMs_;
+  QTimer::singleShot(6000, this, [this, wallet, verifiedAt]() {
+    if (currentWalletName_ == wallet && walletBalanceUnavailable_ &&
+        walletBalanceVerifiedAtMs_ == verifiedAt)
+      showWalletUnavailableBanner();
+  });
 }
 
 // While a newly selected wallet's balance is refused, ask the node how far
@@ -8918,6 +8948,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       
       int blocks = obj["blocks"].toInt();
       int headers = obj["headers"].toInt();
+      noteNodeChainHeights(blocks, headers);
       
       lblHeight_->setText(QString("Height: %1 blocks").arg(blocks));
       lblHeaders_->setText(QString("Headers: %1").arg(headers));
@@ -10150,6 +10181,7 @@ void MainWindow::updateStatus(const QJsonObject& info) {
     }
   }
   if (headers >= 0) {
+    if (blocks >= 0) noteNodeChainHeights(blocks, headers);
     lblHeaders_->setText(QString("Headers: %1").arg(headers));
 
     // Fallback sync status when wallet.getsyncstatus is unavailable.
@@ -19011,6 +19043,7 @@ void MainWindow::onConnectionStatusMessage(QString message, QString level) {
 }
 
 void MainWindow::onBlockchainSyncUpdate(int blocks, int headers) {
+  if (blocks >= 0 && headers >= 0) noteNodeChainHeights(blocks, headers);
   // Update block height display
   if (lblHeight_) {
     lblHeight_->setText(QString("Height: %1").arg(blocks));

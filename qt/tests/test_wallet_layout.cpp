@@ -463,6 +463,56 @@ private Q_SLOTS:
         QVERIFY(!send->isEnabled());
     }
 
+    // A recovery folder syncs from the first block for days. Each new block
+    // makes the wallet catch up again, so the global warning must not come and
+    // go with every block while the node itself is far behind.
+    void catchUpWhileTheNodeIsStillSyncingReadsAsProgress() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto* rpc = window->findChild<RpcClient*>();
+        QVERIFY(rpc);
+        QVERIFY(bindTestWallet(*window, "RecoveryTestWallet"));
+        QSignalBlocker connectionSignals(window->connectionMgr_);
+        auto* total = named<QLabel>(*window, "walletTotalBalance");
+        auto* scope = named<QLabel>(*window, "walletBalanceScope");
+        auto* error = named<QLabel>(*window, "walletGlobalError");
+        auto* send = named<QPushButton>(*window, "walletSendButton");
+        QVERIFY(total && scope && error && send);
+        window->checkRescanStatus();
+        Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{
+            {"blocks", 150000}, {"headers", 185000}});
+        Q_EMIT rpc->rpcResult("wallet.getinfo", QJsonObject{
+            {"hd_enabled", true}, {"wallet_name", "RecoveryTestWallet"},
+            {"unlocked", true}, {"scanning", false}});
+        Q_EMIT rpc->rpcResult("wallet.getbalance", QJsonObject{
+            {"walletname", "RecoveryTestWallet"}, {"confirmed", 12.0},
+            {"unconfirmed", 0.0}, {"immature", 5.0}, {"send_ready", true}});
+        QVERIFY(send->isEnabled());
+
+        Q_EMIT rpc->rpcError("wallet.getbalance", -32603,
+            "Legacy transparent wallet is catching up to the selected chain");
+        QTest::qWait(7000);
+        QVERIFY2(error->isHidden() || !error->text().startsWith("Wallet balance unavailable;"),
+                 qPrintable("a node that is still syncing showed the balance warning: " + error->text()));
+        QCOMPARE(total->text(), QString("12.00000000 DIN"));
+        QVERIFY(!scope->isHidden());
+        QVERIFY2(scope->text().contains("still syncing"), qPrintable(scope->text()));
+        QVERIFY(!window->walletSendReady_);
+        QVERIFY(!send->isEnabled());
+
+        // The node reaches the tip but the wallet is still stale: that is no
+        // longer progress, so the usual warning appears.
+        Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{
+            {"blocks", 185000}, {"headers", 185000}});
+        QCoreApplication::processEvents();
+        QVERIFY2(!scope->text().contains("still syncing"), qPrintable(scope->text()));
+        QTest::qWait(6500);
+        QVERIFY2(error->isVisible() && error->text().startsWith("Wallet balance unavailable;"),
+                 qPrintable("no warning once the node caught up: " + error->text()));
+        QVERIFY2(!scope->text().contains("still syncing"), qPrintable(scope->text()));
+        QVERIFY(!send->isEnabled());
+    }
+
     void addressAndHistoryCatchUpStayInTheirPanelsAndClearOnSuccess() {
         auto window = makeWindow();
         QVERIFY(window);
