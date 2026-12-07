@@ -7788,8 +7788,17 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
             std::optional<RuntimeOutboxCursor> observed_head;
             {
             const auto coverage=getRuntimeWalletCoverageV3(wallet,session,metadata_index,material_limit_bytes);
-            if(!coverage.ok())return coverage.status();
+            // A stored refusal belongs to the attempt that made it: any later
+            // attempt that does not end in a refusal clears it.
+            if(!coverage.ok()){wallet.ClearLegacyReconcileRefusal(session);return coverage.status();}
             const auto& source=**coverage;
+            bool source_behind_headers=false;
+            if(!native) {
+                const auto sync=GetSyncSnapshot();
+                const uint32_t best_header=test_best_header_height_ ? *test_best_header_height_
+                    : sync.has_best_header ? uint32_t(sync.best_header_height) : 0u;
+                source_behind_headers=best_header>source.TipHeight();
+            }
             // The expensive source replay above owns no selected or wallet
             // lock. Each durable wallet/index commit below holds selected
             // ownership in the established selected -> wallet -> index order.
@@ -7816,13 +7825,16 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
                 else {
                     try {
                         RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(
-                            wallet,metadata_index,source,fenced);
+                            wallet,metadata_index,source,fenced,source_behind_headers);
                     } catch(const LegacyReconcileRefused& refused) {
                         // Logged once per wallet session, so a support log
                         // shows the cause even though nothing is stored.
                         if(wallet.NoteLegacyReconcileRefusal(session,refused.refusal) && logger_)
                             logger_->warning(std::string("[WalletRecovery] ")+refused.what());
                         return Status::Invalid;
+                    } catch(...) {
+                        wallet.ClearLegacyReconcileRefusal(session);
+                        throw;
                     }
                     wallet.ClearLegacyReconcileRefusal(session);
                 }

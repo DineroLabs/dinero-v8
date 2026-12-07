@@ -127,8 +127,11 @@ public:
     // crash between them leaves Pending and resumes from proved source bytes.
     // Chainstate owns its activation lock before entering this call; this
     // preserves the established activation -> wallet -> index lock order.
+    // source_behind_headers: the node's best header is above the checked tip,
+    // so a spend the chain does not show yet may simply not be synced.
     static void ReconcileLegacyTransparentCoverageV3(WalletManager&,UTXOIndex& metadata_index,
-        const RuntimeWalletCoverageProjection&,const RuntimeIndexDelivery::V3SourceCommit& source_commit);
+        const RuntimeWalletCoverageProjection&,const RuntimeIndexDelivery::V3SourceCommit& source_commit,
+        bool source_behind_headers=false);
     // #939 native variant (Orchard-owner wallets, native class column). Same
     // two-phase commit as the legacy V3 writer. It also captures the Orchard
     // ownership inventory before the index commit and re-authenticates it in

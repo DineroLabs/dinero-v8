@@ -1045,12 +1045,21 @@ void CurrentBalanceReceipt(const std::optional<Receipt>& receipt,const RuntimeWa
 // below the tip is history this chain does not contain.
 struct CoverageRowFindings {
     int64_t tip_height=0;
+    bool source_behind_headers=false;
     uint64_t not_on_chain=0,unconfirmed=0,above_tip=0;
     int64_t first_height=0;
     void Note(int64_t height,int64_t spend_height) {
         if(height>tip_height||spend_height>tip_height)++above_tip;
         else if(height<=0)++unconfirmed;
         else{if(!not_on_chain||height<first_height)first_height=height;++not_on_chain;}
+    }
+    // A legacy row marked spent without spender or height, whose coin the
+    // chain shows created but unspent at the checked tip: the spend is not
+    // synced yet while the node is behind its headers, otherwise it never
+    // confirmed. The coin itself is on the chain, so never "not on chain".
+    void NoteUnseenSpend(int64_t height) {
+        if(height>tip_height||source_behind_headers)++above_tip;
+        else ++unconfirmed;
     }
     bool Any() const {return not_on_chain||unconfirmed||above_tip;}
 };
@@ -1107,7 +1116,11 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
                     Fail("Coverage ordinary legacy spend has ambiguous proved versions");
                 proved_spender=candidate;
             }
-            if(!proved_spender){unproved("Coverage ordinary legacy spend lacks a proved version");continue;}
+            if(!proved_spender) {
+                const bool creation_proved=std::any_of(found->second.begin(),found->second.end(),matches_creation);
+                if(findings&&creation_proved){findings->NoteUnseenSpend(height);continue;}
+                unproved("Coverage ordinary legacy spend lacks a proved version");continue;
+            }
         } else {
             const bool proved=std::any_of(found->second.begin(),found->second.end(),[&](const auto& coin) {
                 return matches_creation(coin)&&
@@ -2017,7 +2030,7 @@ void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverage(WalletManager& 
 
 void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(WalletManager& wallet,UTXOIndex& index,
         const RuntimeWalletCoverageProjection& source,
-        const RuntimeIndexDelivery::V3SourceCommit& source_commit) {
+        const RuntimeIndexDelivery::V3SourceCommit& source_commit,bool source_behind_headers) {
     const auto& origin=source.Origin();
     if(!source_commit || origin.imported_cohort_ || origin.index_scripts_ || !source.replay_ ||
        source.Head()!=source.replay_->Head())
@@ -2055,6 +2068,7 @@ void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(WalletManager
         unconfirmed+=uint64_t(CoverageInt(pending.value,0));
     }
     CoverageRowFindings findings;findings.tip_height=int64_t(source.TipHeight());
+    findings.source_behind_headers=source_behind_headers;
     const auto plan=CoverageOrdinaryRows(db,wallet.current_wallet_id_,scripts,source,true,true,true,&findings);
     // Rows above the checked tip may still be proved by later blocks.
     if(findings.above_tip)Fail("Coverage v3 ordinary rows above the checked tip");
