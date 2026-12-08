@@ -7174,7 +7174,6 @@ std::string WalletManager::issueRecoveredPqMasterIfEligible(const std::vector<ui
     std::error_code ec;
     const auto store_status = std::filesystem::symlink_status(store_path, ec);
     if (ec && ec != std::errc::no_such_file_or_directory) return "the P2MR key store could not be checked";
-    if (std::filesystem::is_symlink(store_status)) return "the P2MR key store is a link";
     const bool store_exists = std::filesystem::exists(store_status);
     if (store_exists) {
         wallet::V7P2MRStore store;
