@@ -37,10 +37,23 @@ RestoreErrorKind classifyRestoreError(const QString& error);
 // addresses; the restore checks the first 20 P2MR addresses.
 QString restoreConfirmationText(const QString& walletName);
 
-// A wallet.restore reply that succeeded but carries "p2mr_error" restored the
-// wallet without (all of) its P2MR addresses. Returns the warning to show the
-// user, or an empty string when P2MR recovery completed.
-QString restoreP2mrWarning(const QString& walletName, const QJsonObject& reply);
+// A wallet.restore reply that succeeded but carries "p2mr_error" (its P2MR
+// addresses were not all recovered) or rescan_success=false (its chain rescan
+// failed). Returns the warning to show the user, or an empty string.
+QString restoreReplyWarning(const QString& walletName, const QJsonObject& reply);
+
+// The lasting status of a restore from the phrase, from wallet.getwalletinfo
+// ("restore_recovery"): shown on the Wallet page until it is complete, and
+// once when it is. Empty text when the wallet has no restore status.
+struct RestoreRecoveryNotice {
+  QString text;
+  bool warning = false;   // something needs the user's action
+  bool complete = false;  // the restore has finished finding the wallet's funds
+};
+RestoreRecoveryNotice restoreRecoveryNotice(const QJsonObject& walletInfo);
+
+// Settings key recording that a wallet's completed restore was shown.
+QString restoreCompleteSeenKey(const QString& walletName);
 
 // A name is safe to delete only after the node confirmed that this wizard
 // created the wallet. A timeout leaves ownership unknown: the same name may

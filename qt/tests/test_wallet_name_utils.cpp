@@ -17,6 +17,8 @@ private Q_SLOTS:
   void rollbackOnlyWhatMightExist();
   void restoreConfirmationSaysPhraseRestoresP2mr();
   void restoreWarnsWhenP2mrNotRecovered();
+  void restoreWarnsWhenRescanFailed();
+  void restoreRecoveryNoticePerState();
 };
 
 void WalletNameUtilsTest::normalizeCollapsesWhitespaceAndInvalidChars() {
@@ -87,28 +89,79 @@ void WalletNameUtilsTest::restoreConfirmationSaysPhraseRestoresP2mr() {
 
 void WalletNameUtilsTest::restoreWarnsWhenP2mrNotRecovered() {
   // A complete restore carries no p2mr_error: no warning.
-  QVERIFY(restoreP2mrWarning(QStringLiteral("Main"),
+  QVERIFY(restoreReplyWarning(QStringLiteral("Main"),
                              QJsonObject{{QStringLiteral("success"), true},
                                          {QStringLiteral("p2mr_addresses_recovered"), 20}}).isEmpty());
   // A string error is shown with what to do next.
-  const QString warning = restoreP2mrWarning(QStringLiteral("Main"),
+  const QString warning = restoreReplyWarning(QStringLiteral("Main"),
       QJsonObject{{QStringLiteral("success"), true},
                   {QStringLiteral("p2mr_error"), QStringLiteral("v7_master_key_not_loaded")}});
   QVERIFY(warning.contains(QStringLiteral("'Main'")));
   QVERIFY(warning.contains(QStringLiteral("v7_master_key_not_loaded")));
-  QVERIFY(warning.contains(QStringLiteral("rescan")));
+  QVERIFY(warning.contains(QStringLiteral("Rescan Wallet")));
   QVERIFY(!warning.contains(QStringLiteral("still unlocked")));
   // The daemon passes on the address handler's error, which can be an object.
-  const QString fromObject = restoreP2mrWarning(QStringLiteral("Main"),
+  const QString fromObject = restoreReplyWarning(QStringLiteral("Main"),
       QJsonObject{{QStringLiteral("p2mr_error"),
                    QJsonObject{{QStringLiteral("code"), -4}, {QStringLiteral("message"), QStringLiteral("store busy")}}}});
   QVERIFY(!fromObject.isEmpty());
   QVERIFY(fromObject.contains(QStringLiteral("store busy")));
   // A failed relock leaves the wallet open: say so.
-  QVERIFY(restoreP2mrWarning(QStringLiteral("Main"),
+  QVERIFY(restoreReplyWarning(QStringLiteral("Main"),
       QJsonObject{{QStringLiteral("p2mr_error"),
                    QStringLiteral("the wallet could not be locked again after recovering P2MR addresses")}})
               .contains(QStringLiteral("still unlocked")));
+}
+
+void WalletNameUtilsTest::restoreWarnsWhenRescanFailed() {
+  QVERIFY(restoreReplyWarning(QStringLiteral("Main"),
+                              QJsonObject{{QStringLiteral("success"), true},
+                                          {QStringLiteral("rescan_success"), true}}).isEmpty());
+  const QString warning = restoreReplyWarning(QStringLiteral("Main"),
+      QJsonObject{{QStringLiteral("success"), true}, {QStringLiteral("rescan_success"), false},
+                  {QStringLiteral("rescan_error"), QStringLiteral("index unavailable")}});
+  QVERIFY(warning.contains(QStringLiteral("chain rescan failed")));
+  QVERIFY(warning.contains(QStringLiteral("index unavailable")));
+  QVERIFY(warning.contains(QStringLiteral("Rescan Wallet")));
+}
+
+void WalletNameUtilsTest::restoreRecoveryNoticePerState() {
+  auto info = [](const QString& state, const QString& detail = QString(), bool p2mrUnavailable = false) {
+    QJsonObject recovery{{QStringLiteral("route"), QStringLiteral("rescan")}, {QStringLiteral("state"), state}};
+    if (!detail.isEmpty()) recovery.insert(QStringLiteral("detail"), detail);
+    if (p2mrUnavailable) recovery.insert(QStringLiteral("p2mr_unavailable"), true);
+    return QJsonObject{{QStringLiteral("restore_recovery"), recovery}};
+  };
+  // No restore status: nothing shown.
+  QVERIFY(restoreRecoveryNotice(QJsonObject{{QStringLiteral("walletname"), QStringLiteral("Main")}}).text.isEmpty());
+
+  const auto complete = restoreRecoveryNotice(info(QStringLiteral("complete")));
+  QVERIFY(complete.complete && !complete.warning);
+  QVERIFY(complete.text.contains(QStringLiteral("first 20 P2MR addresses")));
+
+  const auto waiting = restoreRecoveryNotice(info(QStringLiteral("waiting_for_unlock")));
+  QVERIFY(waiting.warning && !waiting.complete);
+  QVERIFY(waiting.text.contains(QStringLiteral("unlock this wallet")));
+
+  const auto running = restoreRecoveryNotice(info(QStringLiteral("in_progress")));
+  QVERIFY(!running.warning && !running.complete && running.text.contains(QStringLiteral("in progress")));
+
+  const auto interrupted = restoreRecoveryNotice(info(QStringLiteral("interrupted")));
+  QVERIFY(interrupted.warning && interrupted.text.contains(QStringLiteral("Rescan Wallet")));
+
+  const auto incomplete = restoreRecoveryNotice(info(QStringLiteral("incomplete"), QStringLiteral("the chain rescan failed")));
+  QVERIFY(incomplete.warning && !incomplete.complete);
+  QVERIFY(incomplete.text.contains(QStringLiteral("the chain rescan failed")));
+  QVERIFY(incomplete.text.contains(QStringLiteral("Rescan Wallet")));
+
+  // Without a P2MR master of its own a rescan cannot help: point to the backup.
+  const auto noMaster = restoreRecoveryNotice(info(QStringLiteral("incomplete"), QStringLiteral("x"), true));
+  QVERIFY(noMaster.warning && noMaster.text.contains(QStringLiteral("wallet backup")));
+  QVERIFY(!noMaster.text.contains(QStringLiteral("Rescan Wallet")));
+
+  // One "seen" key per wallet, apart for names in other scripts.
+  QVERIFY(restoreCompleteSeenKey(QStringLiteral("Иван")) != restoreCompleteSeenKey(QStringLiteral("Петр")));
+  QVERIFY(restoreCompleteSeenKey(QStringLiteral("Main")).startsWith(QStringLiteral("restoreRecovery/completeSeen/")));
 }
 
 void WalletNameUtilsTest::rollbackOnlyWhatMightExist() {

@@ -6543,8 +6543,8 @@ Preverite, ali ste vnesli veljavno frazo BIP-39 z 12, 15, 18, 21 ali 24 besedami
             <translation>⚠️ &lt;b&gt;Samo za obnovitev:&lt;/b&gt; Obnovitev iz obnovitvene fraze ustvari novo poimenovano denarnico.&lt;br&gt;&lt;br&gt;Nova denarnica se ustvari poleg obstoječih. Nič se ne prepiše.&lt;br&gt;&lt;br&gt;📱 Uvoz iz denarnice iOS: spodaj vnesite svojo 12-besedno obnovitveno frazo le pri selitvi ali obnovitvi.</translation>
         </message>
         <message>
-            <source>⏳ The node is still working on the restore. Check the wallet list in a moment before trying again.</source>
-            <translation>⏳ Vozlišče še obdeluje obnovitev. Pred ponovnim poskusom čez trenutek preverite seznam denarnic.</translation>
+            <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+            <translation>⏳ Vozlišče še obdeluje obnovitev. Napredek je prikazan na strani Denarnica; pred ponovnim poskusom čez trenutek preverite seznam denarnic.</translation>
         </message>
         <message>
             <source>Choose Another Name</source>

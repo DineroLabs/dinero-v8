@@ -1542,10 +1542,10 @@ bool RestoreSeedPage::validatePage() {
             walletWizard->setProperty("provisionedWalletName", walletName);
             walletWizard->setProperty("provisionedMode", QStringLiteral("restore"));
             success = true;
-            p2mrWarning = restoreP2mrWarning(walletName, obj);
+            p2mrWarning = restoreReplyWarning(walletName, obj);
             lblStatus_->setText(p2mrWarning.isEmpty()
                 ? QString("✅ Wallet '%1' restored successfully").arg(walletName)
-                : QString("⚠️ Wallet '%1' restored without its P2MR addresses").arg(walletName));
+                : QString("⚠️ Wallet '%1' restored, but not everything was recovered").arg(walletName));
           } else {
             const QString error = obj["error"].toString();
             nameExists = classifyRestoreError(error) == RestoreErrorKind::NameExists;
@@ -1584,12 +1584,12 @@ bool RestoreSeedPage::validatePage() {
     }
 
     if (success && !p2mrWarning.isEmpty()) {
-      QMessageBox::warning(this, tr("P2MR Addresses Not Recovered"), p2mrWarning);
+      QMessageBox::warning(this, tr("Restore Not Complete"), p2mrWarning);
     }
 
     if (!responded) {
-      lblStatus_->setText(tr("⏳ The node is still working on the restore. Check the wallet list in a moment "
-                          "before trying again."));
+      lblStatus_->setText(tr("⏳ The node is still working on the restore. The Wallet page shows its progress; "
+                          "check the wallet list in a moment before trying again."));
     } else if (nameExists) {
       // The daemon created nothing, so there is nothing to roll back. Send the user
       // back to the name field; the seed phrase stays filled in.
