@@ -2940,13 +2940,8 @@ din::Json rpc_context_wallet_getinfo(const ExecutionContext& ctx, const din::Jso
                 // The open wallet's own seed (not the process-wide HD state,
                 // which gave every wallet the same value). Recorded in the
                 // registry so the wallet list shows it while locked too.
-                const std::string fingerprint = mgr.masterFingerprintHex();
-                if (!fingerprint.empty()) {
-                    result["fingerprint"] = fingerprint;
-                    const std::string open_name = mgr.getCurrentWalletName();
-                    if (!open_name.empty())
-                        mgr.rememberFingerprint(open_name, static_cast<uint32_t>(std::stoul(fingerprint, nullptr, 16)));
-                }
+                const std::string fingerprint = mgr.recordOpenWalletFingerprint();
+                if (!fingerprint.empty()) result["fingerprint"] = fingerprint;
             }
 
             const bool mnemonic_backed = mgr.hasAuthoritativeBip39Mnemonic();

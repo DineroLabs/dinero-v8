@@ -117,6 +117,11 @@ public:
     std::string masterFingerprintHex() const;
     // Records a wallet's fingerprint in the registry (public metadata).
     void rememberFingerprint(const std::string& name, uint32_t fingerprint);
+    // The open wallet's fingerprint (as masterFingerprintHex), recorded in the
+    // registry under the open wallet's name in the same step, so a wallet
+    // switch can never file it under another wallet. Writes only when the
+    // record is missing or different.
+    std::string recordOpenWalletFingerprint();
     // Fingerprints the registry has, by wallet name (8 lowercase hex).
     std::map<std::string, std::string> listWalletFingerprints() const;
 

@@ -4113,6 +4113,16 @@ void WalletManager::rememberFingerprint(const std::string& name, uint32_t finger
     sqlite3_finalize(stmt);
 }
 
+std::string WalletManager::recordOpenWalletFingerprint() {
+    std::lock_guard<std::recursive_mutex> database_lock(database_lifecycle_mutex_);
+    const std::string fingerprint = masterFingerprintHex();
+    if (fingerprint.empty() || current_.empty()) return fingerprint;
+    const auto recorded = listWalletFingerprints();
+    if (const auto it = recorded.find(current_); it == recorded.end() || it->second != fingerprint)
+        rememberFingerprint(current_, static_cast<uint32_t>(std::stoul(fingerprint, nullptr, 16)));
+    return fingerprint;
+}
+
 std::map<std::string, std::string> WalletManager::listWalletFingerprints() const {
     std::lock_guard<std::recursive_mutex> database_lock(database_lifecycle_mutex_);
     std::map<std::string, std::string> out;
