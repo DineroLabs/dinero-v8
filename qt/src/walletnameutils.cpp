@@ -196,7 +196,7 @@ RestoreRecoveryNotice restoreRecoveryNotice(const QJsonObject& walletInfo) {
   } else if (state == QStringLiteral("interrupted")) {
     notice.warning = true;
     notice.text = QStringLiteral("⚠️ The restore stopped before it finished finding this wallet's funds. "
-                                 "Click Rescan Wallet to finish it.");
+                                 "Unlock the wallet if it is locked, then click Rescan Wallet to finish it.");
   } else if (state == QStringLiteral("incomplete")) {
     notice.warning = true;
     if (p2mrUnavailable) {
@@ -204,7 +204,8 @@ RestoreRecoveryNotice restoreRecoveryNotice(const QJsonObject& walletInfo) {
                                    "sealed under another master are present. Restore them from your wallet backup.");
     } else {
       notice.text = QStringLiteral("⚠️ The restore did not recover everything%1. For P2MR funds past the first "
-                                   "20 addresses, create receive addresses up to them first; then click Rescan Wallet.")
+                                   "20 addresses, create receive addresses up to them first. Unlock the wallet if it is locked, "
+                                   "then click Rescan Wallet.")
                         .arg(detail.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(detail));
     }
   }

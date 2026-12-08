@@ -3361,7 +3361,7 @@ void MainWindow::setupUI() {
     reminderLayout->addWidget(btnShowWords);
     recoveryReminder_->setVisible(false);
     layout->addWidget(recoveryReminder_);
-    // Lasting status of a restore from the phrase (wallet.getwalletinfo
+    // Lasting status of a restore from the phrase (wallet.getrestorestatus
     // restore_recovery): the restore call itself may finish long after the
     // wizard stopped waiting, or (v3 nodes) only after the first unlock.
     lblRestoreRecovery_ = new QLabel(wallet);
@@ -6689,8 +6689,8 @@ void MainWindow::refresh() {
     rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
   else if (selectedTab == QStringLiteral("Transactions"))
     loadTransactionHistory();
-  else if (selectedTab == QStringLiteral("Wallet") && !currentWalletName_.isEmpty())
-    rpc_->call("wallet.getwalletinfo", QJsonArray());  // restore status
+  else if (selectedTab == QStringLiteral("Wallet") && restoreStatusUnfinished_ && !currentWalletName_.isEmpty())
+    rpc_->call("wallet.getrestorestatus", QJsonArray());  // until the restore has finished
   // Large mining wallets may contain thousands of UTXOs. Fetch them only
   // while their panel is visible instead of rebuilding a hidden table every
   // five seconds on Qt's UI thread.
@@ -7893,6 +7893,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         rpc_->getBalance();
         rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
         rpc_->call("wallet.listunspent", QJsonArray());
+        rpc_->call("wallet.getrestorestatus", QJsonArray());  // a full rescan may finish a restore
       } else {
         const QString error = obj.value("error").toString("Unknown error");
         if (isRescanSafeModeError(error)) {
@@ -8937,7 +8938,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         lblSyncProgress_->setText("");
       }
     }
-  } else if (method == "wallet.getwalletinfo") {
+  } else if (method == "wallet.getrestorestatus") {
     if (result.isObject()) updateRestoreRecoveryNotice(result.toObject());
   } else if (method == "wallet.getinfo" || method == "getwalletinfo") {
     // Check if HD wallet is enabled
@@ -9561,6 +9562,8 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
 }
 
 void MainWindow::onRpcError(const QString& method, int code, const QString& message) {
+  // The restore status is optional (older daemons do not have it): never an error bar.
+  if (method == QStringLiteral("wallet.getrestorestatus")) return;
   if (method == "wallet.sendtoaddress" || method == "sendtoaddress" || method == "wallet.covenant.ctvfund")
     sendSubmissionPending_ = false;
   if (!rpc_) return;  // Guard: shutting down
@@ -14793,7 +14796,7 @@ void MainWindow::onWalletCreated(const QString& walletName, const QString& finge
 
   // Always refresh wallet data first.
   rpc_->call("wallet.getinfo", QJsonArray());
-  rpc_->call("wallet.getwalletinfo", QJsonArray());  // restore status
+  rpc_->call("wallet.getrestorestatus", QJsonArray());  // restore status, once per open
   rpc_->getBalance();
   rpc_->call("wallet.listwallets", QJsonArray());
   rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
@@ -16041,7 +16044,7 @@ bool MainWindow::shouldIgnoreWalletScopedResult(const QString& method) const {
     QStringLiteral("wallet.rescanblockchain"),
     QStringLiteral("wallet.getinfo"),
     QStringLiteral("getwalletinfo"),
-    QStringLiteral("wallet.getwalletinfo"),
+    QStringLiteral("wallet.getrestorestatus"),
     QStringLiteral("mining.getaddress"),
   };
 
@@ -16089,6 +16092,7 @@ void MainWindow::clearWalletScopedUiState() {
   walletSendUnavailableReason_ = "Waiting for the selected wallet balance";
   if (recoveryReminder_) recoveryReminder_->setVisible(false);
   if (lblRestoreRecovery_) lblRestoreRecovery_->setVisible(false);
+  restoreStatusUnfinished_ = false;
   if (btnSend_) btnSend_->setEnabled(false);
   if (privateCovenantWidget_) privateCovenantWidget_->setWalletScope({});
   paymentRecipientDraft_.clear(); paymentAmountDraft_.clear();
@@ -16287,6 +16291,7 @@ void MainWindow::updateRestoreRecoveryNotice(const QJsonObject& walletInfo) {
       walletInfo.value("walletname").toString() != currentWalletName_)
     return;
   const RestoreRecoveryNotice notice = restoreRecoveryNotice(walletInfo);
+  restoreStatusUnfinished_ = !notice.text.isEmpty() && !notice.complete;
   if (notice.complete && !restoreCompleteShown_.contains(currentWalletName_)) {
     // A completed restore is said once: in the session it is first seen.
     QSettings settings;

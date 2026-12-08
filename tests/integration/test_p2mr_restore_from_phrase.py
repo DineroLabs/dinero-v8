@@ -149,7 +149,7 @@ class Run:
 
 
 def restore_state(node):
-    recovery = node.call("wallet.getwalletinfo").get("restore_recovery")
+    recovery = node.call("wallet.getrestorestatus").get("restore_recovery")
     return recovery if isinstance(recovery, dict) else {}
 
 
@@ -199,6 +199,8 @@ def main():
             run.check(f"[{mode}] the restore's lasting status is complete",
                       reply.get("restore_recovery") == "complete" and state.get("state") == "complete" and
                       state.get("route") == "rescan", f"reply {reply.get('restore_recovery')}, status {state}")
+            run.check(f"[{mode}] wallet.getwalletinfo reports the same status",
+                      node.call("wallet.getwalletinfo").get("restore_recovery") == state)
             restored_pq = pq_una(node.call("wallet.getbalance"))
             run.check(f"[{mode}] the restored wallet's balance includes the P2MR coins",
                       restored_pq == origin_pq == 2 * EACH, f"origin {origin_pq}, restored {restored_pq}")
@@ -292,7 +294,7 @@ def main():
         run.restore("LockedAfterRestore", phrase, encrypted=True, rescan=False, unlock=False)
         phrase = ""
         run.check("a restore without the rescan records no restore status",
-                  "restore_recovery" not in node.call("wallet.getwalletinfo"))
+                  "restore_recovery" not in node.call("wallet.getrestorestatus"))
         info = node.call("wallet.getinfo")
         db = sqlite3.connect(f"file:{wallet_db(node, 'LockedAfterRestore')}?mode=ro", uri=True)
         wrapped = db.execute("SELECT 1 FROM settings WHERE key='v7_pq_master_key_encrypted'").fetchone()
@@ -386,6 +388,24 @@ def main():
         node.call("wallet.rescanblockchain", [0], timeout=600)
         run.check("a full rescan finishes an incomplete restore", restore_state(node).get("state") == "complete",
                   str(restore_state(node)))
+        # A restore whose P2MR look-ahead never ran (it failed, or the node
+        # stopped first) holds no P2MR keys: the finishing rescan issues them.
+        phrase = run.create("NoLook", encrypted=False)
+        run.own_coins()
+        nolook_txid = run.fund([run.p2mr(2)])
+        run.restore("NoLookRestored", phrase, encrypted=False, rescan=False)
+        phrase = ""
+        run.open("NoLook", False)
+        node.stop()
+        set_restore_record(node, "NoLookRestored", "v1|rescan|incomplete|1|P2MR addresses were not recovered: x")
+        node.start()
+        run.open("NoLookRestored", False)
+        rescan = node.call("wallet.rescanblockchain", [0], timeout=600)
+        run.check("a full rescan issues the missing P2MR look-ahead and finishes the restore",
+                  rescan.get("p2mr_addresses_recovered") == 20 and restore_state(node).get("state") == "complete",
+                  f"{rescan.get('p2mr_addresses_recovered')} {rescan.get('p2mr_error')} {restore_state(node)}")
+        run.try_spend("that wallet then spends its P2MR coin", nolook_txid, 0)
+
         # Without a P2MR master of its own, the status says so (the app then
         # points to the wallet backup) and a rescan cannot finish it.
         run.open("Status", False)
