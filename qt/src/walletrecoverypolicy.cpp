@@ -102,6 +102,8 @@ std::optional<AdoptWalletsStatus> ParseAdoptWalletsStatus(std::string_view outpu
             if (!ParseUnsigned(line.substr(20), status.requiredFreeBytes)) return std::nullopt;
         } else if (StartsWith(line, "target_free_bytes=")) {
             if (!ParseUnsigned(line.substr(18), status.targetFreeBytes)) return std::nullopt;
+        } else if (StartsWith(line, "left_behind=")) {
+            if (!ParseUnsigned(line.substr(12), status.leftBehind)) return std::nullopt;
         } else if (StartsWith(line, "wallet_count=")) {
             std::uint64_t count = 0;
             if (!ParseUnsigned(line.substr(13), count)) return std::nullopt;
@@ -118,6 +120,10 @@ std::optional<AdoptWalletsStatus> ParseAdoptWalletsStatus(std::string_view outpu
     if (status.result == AdoptWalletsResult::Refused && status.reason.empty()) return std::nullopt;
     if (status.result != AdoptWalletsResult::Refused && !status.reason.empty()) return std::nullopt;
     return status;
+}
+
+bool OldFolderStillHoldsData(const AdoptWalletsStatus& status) {
+    return status.leftBehind > 0;
 }
 
 RecoveryNextStep NextRecoveryStep(const AdoptWalletsStatus& status) {

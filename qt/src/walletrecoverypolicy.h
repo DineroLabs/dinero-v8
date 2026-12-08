@@ -41,8 +41,16 @@ struct AdoptWalletsStatus {
     bool targetHasChain = false;
     std::uint64_t requiredFreeBytes = 0;
     std::uint64_t targetFreeBytes = 0;
+    // Files of earlier deleted wallets that stay in the old folder and are
+    // not copied (dinerod's left_behind=N; 0 when the line is absent).
+    std::uint64_t leftBehind = 0;
     std::vector<AdoptWalletEntry> wallets;
 };
+
+// True when the old folder keeps data the copy does not take along, so the
+// user must keep that folder. Notes of deleted wallets can hold funds that
+// the recovery phrase cannot rebuild.
+bool OldFolderStillHoldsData(const AdoptWalletsStatus& status);
 
 // Parses dinerod's machine-readable adoption output. Lines that are not part
 // of the format (log lines on a merged stream) are ignored. Returns nullopt on
