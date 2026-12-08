@@ -2,6 +2,7 @@
 
 #include <QStringList>
 #include <QDateTime>
+#include <QRegularExpression>
 
 namespace {
 
@@ -54,6 +55,26 @@ QString normalizeWalletName(const QString& rawName) {
   }
 
   return filtered;
+}
+
+QString encodeWalletNameForScope(const QString& name) {
+  QString out;
+  out.reserve(name.size());
+  for (const char32_t cp : name.toUcs4()) {
+    if (cp < 0x80) {
+      out.append(QChar(static_cast<char16_t>(cp)));
+    } else {
+      out.append(QStringLiteral(".u%1.").arg(static_cast<uint>(cp), 0, 16));
+    }
+  }
+  return out;
+}
+
+QString vaultJournalKeyForWalletName(const QString& walletName) {
+  QString scope = encodeWalletNameForScope(walletName.trimmed());
+  if (scope.isEmpty()) scope = QStringLiteral("wallet");
+  scope.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_.:-]+")), QStringLiteral("_"));
+  return QStringLiteral("wallet:%1").arg(scope.left(96));
 }
 
 QString validateWalletNameInput(const QString& rawName, QString* normalizedName) {

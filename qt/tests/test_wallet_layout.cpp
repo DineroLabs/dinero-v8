@@ -13,6 +13,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
+#include <QSet>
 #include <QSignalBlocker>
 #include <QTabBar>
 #include <QTabWidget>
@@ -32,6 +33,7 @@
 #include "orchardwidget.h"
 #include "walletcatchup.h"
 #include "walletcreaterefusal.h"
+#include "walletnameutils.h"
 #endif
 
 // The Wallet tab must never start or clean up daemon processes.
@@ -101,6 +103,19 @@ class WalletLayoutTest : public QObject {
     }
 
 private Q_SLOTS:
+    // Vault withdrawal journals are kept per wallet. Names that differ only
+    // in letters outside English must get different journals; English names
+    // keep the key they always had.
+    void vaultJournalKeysKeepNonEnglishWalletsApart() {
+        QStringList keys;
+        for (const QString& name : {QStringLiteral("Иван"), QStringLiteral("Петр"), QStringLiteral("山田"),
+                                    QStringLiteral("田中"), QStringLiteral("Štednja"), QStringLiteral("Žtednja")})
+            keys << vaultJournalKeyForWalletName(name);
+        QCOMPARE(QSet<QString>(keys.begin(), keys.end()).size(), keys.size());
+        QCOMPARE(vaultJournalKeyForWalletName(QStringLiteral("My Wallet")), QStringLiteral("wallet:My_Wallet"));
+        QCOMPARE(vaultJournalKeyForWalletName(QString()), QStringLiteral("wallet:wallet"));
+    }
+
     // A node that can never credit a new wallet says so in its own words;
     // the wizard shows that sentence as it is, calmly, and offers no Retry
     // (waiting does not help). Mainnet 2026-11-24: 1,100 DIN mined to a
