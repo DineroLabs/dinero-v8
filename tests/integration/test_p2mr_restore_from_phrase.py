@@ -18,7 +18,9 @@ Then:
      a master the next time it is unlocked; the master stays the same across
      a restart; after a rescan it spends a P2MR coin sent to it earlier.
   4. A restored wallet whose P2MR store already holds keys sealed under
-     another master gets no new master, and the store is left as it was.
+     another master gets no new master, and the store is left as it was; a
+     master an older release wrapped with the passphrase is kept, never
+     replaced.
   5. A phrase with a BIP39 passphrase restores its P2MR coins only with that
      passphrase; with a wrong one it is a different wallet.
   6. A coin at a P2MR address beyond the first 20 is not found by the
@@ -186,15 +188,18 @@ def main():
         old_txid = run.fund([old_p2mr])
         run.restore("OldRestored", phrase, encrypted=True, rescan=False)
         run.restore("OldWithStore", phrase, encrypted=True, rescan=False)
-        phrase = ""
         run.p2mr(6)  # OldWithStore now has a key sealed under its current master
+        run.restore("OldWithWrapper", phrase, encrypted=True, rescan=False)
+        phrase = ""
+        wrapped_p2mr = run.p2mr(8)  # sealed under the master its passphrase wrapper holds
         run.open("Old", True)
         node.stop()
-        for name in ("OldRestored", "OldWithStore"):
+        for name, keep_wrapper in (("OldRestored", False), ("OldWithStore", False), ("OldWithWrapper", True)):
             db = sqlite3.connect(wallet_db(node, name))
             with db:
-                db.execute("DELETE FROM settings WHERE key IN ('wallet_recovered_pq_master_v1', "
-                           "'v7_pq_master_key_encrypted')")
+                db.execute("DELETE FROM settings WHERE key='wallet_recovered_pq_master_v1'")
+                if not keep_wrapper:
+                    db.execute("DELETE FROM settings WHERE key='v7_pq_master_key_encrypted'")
             db.close()
         store = node.datadir / "wallets" / "v7_p2mr_OldWithStore.sqlite"
         kept = store.read_bytes()
@@ -232,6 +237,17 @@ def main():
         run.check("no master was recorded for it", recovered_master_row(node, "OldWithStore") is None)
         run.open("Old", True)
         run.check("that store is left as it was", store.read_bytes() == kept)
+
+        # A master an older release wrapped with the passphrase is kept, never
+        # replaced: the wallet unlocks with it and its P2MR keys still work.
+        try:
+            run.open("OldWithWrapper", True)
+            run.check("a wallet with a wrapped master keeps it (no new one is issued)",
+                      recovered_master_row(node, "OldWithWrapper") is None and
+                      run.p2mr(8)["address"] == wrapped_p2mr["address"])
+        except Exception as e:
+            run.check("a wallet with a wrapped master keeps it (no new one is issued)", False, ascii(str(e))[:200])
+        run.open("Old", True)
 
         # 5: BIP39 passphrase.
         phrase = run.create("WithPassphrase", encrypted=False, passphrase="extra words")
