@@ -36,6 +36,15 @@ concurrency:
 env:
   SV2_REF: 4f3d0c64b903c521c1fedbd4b7f22ab9394f677f
 jobs:
+  shielded-candidate:
+    if: github.event_name == 'workflow_dispatch' && inputs.candidate_source != ''
+    uses: ./.github/workflows/shielded-stack-qualification.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      candidate: ${{ inputs.candidate_source }}
+
   contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -56,8 +65,8 @@ jobs:
 
   macos-desktop:
     name: macOS ${{ matrix.variant }} — native desktop candidate
-    if: github.event_name == 'workflow_dispatch'
-    needs: contract
+    if: github.event_name == 'workflow_dispatch' && !cancelled() && !failure()
+    needs: [contract, shielded-candidate]
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false

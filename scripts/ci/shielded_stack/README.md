@@ -1,0 +1,21 @@
+# Shielded stack release qualification
+
+The release workflow becomes eligible after GitHub publishes the stable Core v8.2.9 release. Core qualifies descendants of that release. Mobile callers supply the Core commit recorded in the candidate SDK and the one recorded in the previous published app. A previous app that predates Orchard cannot supply a funded shielded wallet.
+
+## Source custody
+
+`stack.json` pins the DineroLabs/orchard revision, both source archives, both backend locks and the verifying-key fingerprint for Dinero's selected circuit. The fork holds the complete versioned Cargo registry used by the three release manifests, including Halo 2, note encryption and ZIP32. Its `dinero-qualification/pack.py` makes a deterministic standalone tar containing the registry, patched lock and both patches. An extracted tar plus the Core source suffices to reproduce the selected graph offline. Each build checks Cargo's resolved paths and versions. Updating any release lock requires refreshing and reviewing the pins.
+
+The Orchard fix preserves the source of nested proving errors. The Halo 2 fix corrects the suggested ConstraintSystem method in a diagnostic. Both leave proof and wallet operations intact. Each single-fix control builds successfully and must return the expected regression exit code for exactly one probe. Independent patch review is required for the release receipt.
+
+## Wallet and consensus evidence
+
+Core builds the prior release and both candidate graphs. The wallet cycle uses an isolated, enforced-PoW regtest and retains the exact signed bytes, parent and accepted block for each spend. The recorded viewing key and external and internal index-zero addresses belong to the public BIP39 test phrase. The device tests use a dedicated regtest executable linked with each target NodeCore implementation. They launch inside the iOS simulator and Android emulator and reopen one persistent wallet directory across binary replacements. Each job saves the release-profile SDK separately before building its regtest driver.
+
+The historical suites replay committed mainnet headers and exercise Orchard state-transition and block-staging decisions. The live upgrade test also reindexes the prior-release history on both full nodes. Proof producers use distinct deterministic public inputs. Each verifier checks the opposite producer's proof, signatures, note value and complete memo. Both derive the selected circuit's pinned Halo 2 verifying key and compare its SHA-256 with the committed reference.
+
+Successful candidates retain a checksummed evidence image in the calling repository's GitHub Container Registry package ending in `-shielded-qualification`. The workflow summary records the image digest. The image includes source, immutable input identities, binaries and test results. GitHub Actions artifacts also expose the intermediate results of individual jobs.
+
+## Production selection
+
+The shipping Cargo manifest and its upstream-only dependency check continue to select the published crates. Qualification and the evidence image grant no release authority. A future switch requires a signed release that records the exact qualified fork commit, vendored Cargo.lock and SHA-256 of the standalone source tar, and binds the Core and mobile build inputs to that evidence. Rollback uses the upstream graph from a signed release after verifying the reverse wallet test for that release pair.

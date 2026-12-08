@@ -40,7 +40,18 @@ permissions:
   contents: write
 
 jobs:
+  shielded-candidate:
+    if: github.event_name == 'workflow_dispatch' && inputs.candidate_source != ''
+    uses: ./.github/workflows/shielded-stack-qualification.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      candidate: ${{ inputs.candidate_source }}
+
   linux-release:
+    needs: shielded-candidate
+    if: ${{ !cancelled() && !failure() }}
     name: Linux x86_64 — release daemon
     runs-on: ubuntu-24.04
     timeout-minutes: 120

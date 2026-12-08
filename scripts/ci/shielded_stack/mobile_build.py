@@ -1,0 +1,86 @@
+"""Build a normal mobile NodeCore slice and a separate regtest-only driver from the same sources."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+
+from native_build import arguments, stage
+from stack import BACKEND, HERE, digest
+
+def build_driver(source, build, out, env, jobs, runtime):
+    ffi = source / "src/nodecore/nodecore_ffi.cpp"
+    original, cmake = ffi.read_bytes(), source / "src/nodecore/CMakeLists.txt"
+    original_cmake = cmake.read_bytes()
+    try:
+        ffi.write_bytes((HERE / "mobile_profile.h").read_bytes() + b"\n" + original)
+        with cmake.open("a") as f:
+            f.write('\nadd_executable(shielded_wallet_driver ' + json.dumps(str(HERE / 'mobile_driver.cpp')) + ')\n'
+                    'set_target_properties(shielded_wallet_driver PROPERTIES MACOSX_BUNDLE FALSE)\n'
+                    'target_include_directories(shielded_wallet_driver PRIVATE "${CMAKE_SOURCE_DIR}/rust/orchard_backend/include")\n'
+                    'target_link_libraries(shielded_wallet_driver PRIVATE nodecore_ffi jsoncpp_static dinero_orchard_backend)\n')
+        subprocess.run(["cmake", "--build", build, "--target", "shielded_wallet_driver", "--parallel", jobs], env=env, check=True)
+        driver, = (p for p in build.rglob("shielded_wallet_driver") if p.is_file())
+        subject = out / "regtest"
+        subject.mkdir()
+        shutil.copy2(driver, subject)
+        if runtime is not None:
+            shutil.copy2(build / "lib/libnodecore_ffi.so", subject)
+            # Shared libc++ is a runtime dependency of an NDK executable.
+            shutil.copy2(runtime, subject)
+    finally:
+        ffi.write_bytes(original)
+        cmake.write_bytes(original_cmake)
+    return subject
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    arguments(ap)
+    ap.add_argument("--platform", required=True, choices=("ios-simulator", "ios-device", "android-x86_64", "android-arm64"))
+    ap.add_argument("--ndk", type=Path)
+    ap.add_argument("--release-only", action="store_true")
+    a = ap.parse_args()
+    env = stage(a)
+    source, work, out = a.source.resolve(), a.work.resolve(), a.output.resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    build = work / "mobile"
+    jobs = env.get("BUILD_JOBS", "4")
+    cmd = ["python3", source / "scripts/mobile/build_nodecore_slice.py", "--platform", a.platform, "--build", build,
+           "--openssl", a.openssl.resolve(), "--jobs", jobs]
+    if a.platform.startswith("android"):
+        if not a.ndk:
+            raise ValueError("--ndk is required for Android")
+        ndk = a.ndk.resolve()
+        cmd += ["--ndk", ndk]
+        host = "darwin-x86_64" if platform.system() == "Darwin" else "linux-x86_64"
+        tools = ndk / "toolchains/llvm/prebuilt" / host / "bin"
+        triple = "x86_64-linux-android" if a.platform.endswith("x86_64") else "aarch64-linux-android"
+        cc = str(tools / (triple + "28-clang"))
+        env.update({f"CARGO_TARGET_{triple.upper().replace('-', '_')}_LINKER": cc,
+                    "CC_" + triple.replace("-", "_"): cc, "AR_" + triple.replace("-", "_"): str(tools / "llvm-ar"),
+                    "ANDROID_NDK_HOME": str(ndk)})
+    subprocess.run(cmd, env=env, check=True)
+    manifest = json.loads((build / "nodecore-sdk.manifest.json").read_text())
+    sdk = Path(manifest.get("library") or manifest["archive"])
+    if digest(sdk) != manifest["sha256"]:
+        raise ValueError("packaged SDK checksum differs from build receipt")
+    # Save the real release-profile SDK before compiling the regtest subject.
+    shutil.copy2(sdk, out)
+    shutil.copy2(build / "nodecore-sdk.manifest.json", out)
+    runtime = tools.parent / "sysroot/usr/lib" / triple / "libc++_shared.so" if a.platform.startswith("android") else None
+    if not a.release_only:
+        build_driver(source, build, out, env, jobs, runtime)
+    record(out, a.platform, a.variant, a.archive, source)
+
+def record(out, platform_name, variant, archive, source):
+    manifest = json.loads((out / "nodecore-sdk.manifest.json").read_text())
+    sdk = out / Path(manifest.get("library") or manifest["archive"]).name
+    (out / "build.json").write_text(json.dumps(dict(platform=platform_name, variant=variant,
+        source=manifest["source_base"], archive_sha256=digest(archive), lock_sha256=digest(source / BACKEND / "Cargo.lock"),
+        sdk_sha256=digest(sdk), regtest_binaries={p.name: digest(p) for p in sorted((out / "regtest").glob("*"))}),
+        indent=2) + "\n")
+
+if __name__ == "__main__":
+    main()

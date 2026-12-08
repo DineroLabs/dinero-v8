@@ -1,0 +1,307 @@
+name: Shielded stack qualification
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Core release candidate SHA or tag
+        type: string
+        required: true
+  workflow_call:
+    inputs:
+      candidate:
+        required: true
+        type: string
+      harness:
+        description: Immutable qualification tooling SHA when called by a mobile repository
+        type: string
+      prior_sdk:
+        description: Exact Core source of the previous published mobile SDK
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    outputs:
+      active: ${{ steps.gate.outputs.active }}
+      candidate: ${{ steps.gate.outputs.candidate }}
+      prior: ${{ steps.gate.outputs.prior }}
+      prior_tag: ${{ steps.gate.outputs.prior_tag }}
+      harness: ${{ steps.pin.outputs.harness }}
+      fork: ${{ steps.pin.outputs.fork }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/dinero-v8
+          ref: ${{ inputs.harness || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: pin
+        run: |
+          echo "harness=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "fork=$(jq -r .revision scripts/ci/shielded_stack/stack.json)" >> "$GITHUB_OUTPUT"
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ inputs.candidate || github.sha }}
+          PRIOR_SDK: ${{ inputs.prior_sdk }}
+          CALLER: ${{ github.repository }}
+        run: |
+          case "$CALLER" in
+            DineroLabs/dinero-v8) extra=() ;;
+            DineroLabs/DineroDPI|DineroLabs/DineroDPIAndroid)
+              extra=(--mobile --prior-sdk "$PRIOR_SDK") ;;
+            *) exit 1 ;;
+          esac
+          python3 scripts/ci/shielded_stack/release_gate.py "$CANDIDATE" "${extra[@]}"
+
+  sources:
+    needs: resolve
+    if: needs.resolve.outputs.active == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/dinero-v8
+          ref: ${{ needs.resolve.outputs.harness }}
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/orchard
+          ref: ${{ needs.resolve.outputs.fork }}
+          path: orchard
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.prior_tag }}
+        run: python3 tools/scripts/ci/shielded_stack/acquire.py orchard "$TAG" sources
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: shielded-sources
+          path: sources/
+          if-no-files-found: error
+
+  crypto:
+    needs: [resolve, sources]
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [upstream, vendored, revert-orchard, revert-halo2_proofs]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/dinero-v8
+          ref: ${{ needs.resolve.outputs.harness }}
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/dinero-v8
+          ref: ${{ needs.resolve.outputs.candidate }}
+          path: core
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: shielded-sources
+          path: sources
+      - env:
+          STACK: ${{ matrix.variant }}
+        run: |
+          rustup toolchain install "$(awk -F'"' '/^channel/{print $2}' core/rust/orchard_backend/rust-toolchain.toml)" --profile minimal
+          archive=sources/vendored/dinero-shielded-stack.tar
+          if [[ "$STACK" == upstream ]]; then archive=sources/upstream/dinero-rust-sources.tar.gz; fi
+          bash tools/scripts/ci/shielded_stack/offline.sh python3 tools/scripts/ci/shielded_stack/exercise.py "$STACK" \
+            --source core --archive "$archive" --work "$RUNNER_TEMP/builds" --artifacts "$RUNNER_TEMP/evidence"
+          tar czf "crypto-$STACK.tar.gz" -C "$RUNNER_TEMP/evidence" "$STACK"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: crypto-${{ matrix.variant }}
+          path: crypto-*.tar.gz
+          if-no-files-found: error
+
+  cross-verify:
+    needs: [resolve, crypto]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/dinero-v8
+          ref: ${{ needs.resolve.outputs.harness }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: crypto-*
+          path: results
+          merge-multiple: true
+      - run: |
+          for stack in upstream vendored; do tar xzf "results/crypto-$stack.tar.gz" -C results; done
+          python3 scripts/ci/shielded_stack/exercise.py compare --artifacts results
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cross-verification
+          path: results/cross-verification.json
+          if-no-files-found: error
+
+  build:
+    needs: [resolve, sources]
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux, macos, ios, android, ios-device, android-arm64]
+        variant: [prior, upstream, vendored]
+        exclude:
+          - { platform: ios-device, variant: prior }
+          - { platform: android-arm64, variant: prior }
+    runs-on: ${{ (startsWith(matrix.platform, 'ios') || matrix.platform == 'macos') && 'macos-15' || 'ubuntu-24.04' }}
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/dinero-v8
+          ref: ${{ needs.resolve.outputs.harness }}
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/dinero-v8
+          ref: ${{ matrix.variant == 'prior' && needs.resolve.outputs.prior || needs.resolve.outputs.candidate }}
+          path: core
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: shielded-sources
+          path: sources
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ninja-build cmake pkg-config libudev-dev libusb-1.0-0-dev libcurl4-openssl-dev
+      - name: Acquire build prerequisites
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          pin=$(awk -F'"' '/^channel/{print $2}' core/rust/orchard_backend/rust-toolchain.toml)
+          rustup toolchain install "$pin" --profile minimal
+          case "$PLATFORM" in
+            ios) rustup target add --toolchain "$pin" aarch64-apple-ios-sim; crypto=ios ;;
+            ios-device) rustup target add --toolchain "$pin" aarch64-apple-ios; crypto=ios-device ;;
+            android) rustup target add --toolchain "$pin" x86_64-linux-android; crypto=android ;;
+            android-arm64) rustup target add --toolchain "$pin" aarch64-linux-android; crypto=android-arm64 ;;
+            *) crypto=native ;;
+          esac
+          bash tools/scripts/ci/shielded_stack/prerequisites.sh "$PWD/core" "$crypto"
+      - name: Build from an empty Cargo home with network denied
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          STACK: ${{ matrix.variant }}
+        run: |
+          archive="sources/$STACK/dinero-rust-sources.tar.gz"
+          extra=()
+          case "$STACK" in
+            prior) extra+=(--sha256 "$(jq -r .prior_archive_sha256 sources/provenance.json)") ;;
+            vendored) archive="sources/vendored/dinero-shielded-stack.tar" ;;
+          esac
+          builder=native_build
+          case "$PLATFORM" in
+            ios) builder=mobile_build; extra+=(--platform ios-simulator) ;;
+            ios-device) builder=mobile_build; extra+=(--platform ios-device --release-only) ;;
+            android) builder=mobile_build; extra+=(--platform android-x86_64 --ndk "$ANDROID_HOME/ndk/29.0.14206865") ;;
+            android-arm64) builder=mobile_build; extra+=(--platform android-arm64 --release-only --ndk "$ANDROID_HOME/ndk/29.0.14206865") ;;
+          esac
+          bash tools/scripts/ci/shielded_stack/offline.sh python3 "tools/scripts/ci/shielded_stack/$builder.py" "$STACK" \
+            --source core --work "$RUNNER_TEMP/build" --archive "$archive" --openssl "$OPENSSL_PREFIX" \
+            --output "$RUNNER_TEMP/bin" "${extra[@]}"
+          tar czf "$PLATFORM-$STACK.tar.gz" -C "$RUNNER_TEMP/bin" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: build-${{ matrix.platform }}-${{ matrix.variant }}
+          path: '*.tar.gz'
+          if-no-files-found: error
+
+  wallets:
+    needs: [resolve, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [core, ios, android]
+    runs-on: ${{ matrix.platform == 'ios' && 'macos-15' || 'ubuntu-24.04' }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/dinero-v8
+          ref: ${{ needs.resolve.outputs.harness }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: build-${{ matrix.platform == 'ios' && 'macos' || 'linux' }}-*
+          path: packages
+          merge-multiple: true
+      - if: matrix.platform != 'core'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: build-${{ matrix.platform }}-*
+          path: packages
+          merge-multiple: true
+      - run: |
+          for archive in packages/*.tar.gz; do
+            variant="$(basename "$archive" .tar.gz)"
+            mkdir -p "bins/$variant"
+            tar xzf "$archive" -C "bins/$variant"
+          done
+      - if: matrix.platform == 'core'
+        run: bash scripts/ci/shielded_stack/run_wallets.sh core
+      - if: matrix.platform == 'ios'
+        run: bash scripts/ci/shielded_stack/run_wallets.sh ios
+      - if: matrix.platform == 'android'
+        uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808
+        with:
+          api-level: 35
+          arch: x86_64
+          script: bash scripts/ci/shielded_stack/run_wallets.sh android
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wallets-${{ matrix.platform }}
+          path: wallet-evidence/
+          if-no-files-found: error
+
+  qualify:
+    needs: [resolve, wallets, cross-verify]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/dinero-v8
+          ref: ${{ needs.resolve.outputs.harness }}
+          path: tools
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/scripts/ci/shielded_stack/review.py > fork-review.json
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          path: evidence
+      - name: Retain binary, source and test evidence by digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ needs.resolve.outputs.candidate }}
+          PRIOR: ${{ needs.resolve.outputs.prior }}
+          HARNESS: ${{ needs.resolve.outputs.harness }}
+        run: |
+          cp fork-review.json evidence/
+          python3 tools/scripts/ci/shielded_stack/seal.py evidence "$CANDIDATE" "$PRIOR" "$HARNESS"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-shielded-qualification:$CANDIDATE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          printf 'FROM scratch\nCOPY . /evidence/\n' | docker build -t "$image" -f - evidence
+          docker push "$image"
+          docker inspect --format '{{index .RepoDigests 0}}' "$image" | tee -a "$GITHUB_STEP_SUMMARY"

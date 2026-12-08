@@ -1,0 +1,78 @@
+"""Build the release regtest daemon in a disposable checkout and record its identity."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tomllib
+
+from stack import BACKEND, CORE, REGISTRY, digest, prepare, require_digest, unpack
+
+def prior_home(source, archive, checksum, out):
+    require_digest(archive, checksum)
+    out.mkdir(parents=True, exist_ok=False)
+    unpack(archive, out)
+    base = out / "dinero-rust-sources"
+    for project in (BACKEND, Path("rust/zcash_swap"), Path("third_party/bulletproofs_ffi")):
+        if (base / "locks" / project / "Cargo.lock").read_bytes() != (source / project / "Cargo.lock").read_bytes():
+            raise ValueError(f"published archive does not match {project}")
+    home = out / "cargo-home"
+    home.mkdir()
+    (home / "config.toml").write_text('[net]\noffline=true\n[source.crates-io]\nreplace-with="archive"\n'
+        '[source.archive]\ndirectory=' + json.dumps(str(base / "vendor")) + '\n')
+
+def stage(args):
+    source, work = args.source.resolve(), args.work.resolve()
+    archive = args.archive.resolve()
+    if args.variant == "prior":
+        if not args.sha256:
+            raise ValueError("expected published release archive SHA-256")
+        prior_home(source, archive, args.sha256, work)
+    else:
+        prepare(source, work, archive, args.variant, install=True)
+    version = tomllib.loads((source / BACKEND / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
+    return dict(os.environ, CARGO_HOME=str(work / "cargo-home"), CARGO_NET_OFFLINE="true", RUSTUP_TOOLCHAIN=version)
+
+def arguments(ap):
+    ap.add_argument("variant", choices=("prior", "upstream", "vendored"))
+    for key in ("source", "work", "archive", "openssl", "output"):
+        ap.add_argument("--" + key, type=Path, required=True)
+    ap.add_argument("--sha256")
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    arguments(ap)
+    a = ap.parse_args()
+    env = stage(a)
+    source, work, out = a.source.resolve(), a.work.resolve(), a.output.resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    build = work / "native"
+    opts = ["-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=ON", "-DENABLE_TESTS=ON",
+            "-DDINERO_ENABLE_COMPACT_REGTEST=ON", "-DDINERO_BUILD_ORCHARD_BACKEND=ON",
+            "-DDINERO_BUILD_QT=OFF", "-DDINERO_BUILD_MINER=OFF", "-DDINERO_BUILD_SEEDER=OFF",
+            "-DDINERO_USE_VENDORED_DEPS=ON", "-DENABLE_GRPC=OFF", "-DENABLE_GPU_MINING=OFF",
+            "-DDINERO_ENABLE_PORTMAPPING=OFF", "-DDINERO_VENDORED_OPENSSL_DIR=" + str(a.openssl.resolve())]
+    if shutil.which("ccache"):
+        opts += ["-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"]
+    subprocess.run(["cmake", "-S", source, "-B", build, "-G", "Ninja", *opts], check=True, env=env)
+    names = ["dinerod", "test_orchard_wallet_cycle_daemon", "test_orchard_coupled_cycle_daemon"]
+    history = ["test_header_real_mainnet_replay", "test_orchard_state_transition", "test_orchard_block_staging"]
+    subprocess.run(["cmake", "--build", build, "--target", *names, *history, "--parallel", os.environ.get("BUILD_JOBS", "4")],
+                   check=True, env=env)
+    subprocess.run(["ctest", "--test-dir", build, "--no-tests=error", "--output-on-failure", "-R",
+                    "^(HeaderRealMainnetReplay|OrchardStateTransition|OrchardBlockStaging)$",
+                    "--output-junit", out / "historical-decisions.xml"], check=True, env=env)
+    import xml.etree.ElementTree as ET
+    cases = {c.get("name") for c in ET.parse(out / "historical-decisions.xml").iter("testcase") if c.get("status") == "run"}
+    if cases != {"HeaderRealMainnetReplay", "OrchardStateTransition", "OrchardBlockStaging"}:
+        raise ValueError("incomplete historical decision suite")
+    for name in names:
+        shutil.copy2(build / name, out)
+    (out / "build.json").write_text(json.dumps(dict(source=subprocess.check_output(
+        ["git", "-C", source, "rev-parse", "HEAD"], text=True).strip(), variant=a.variant,
+        archive_sha256=digest(a.archive), lock_sha256=digest(source / BACKEND / "Cargo.lock"),
+        binaries={name: digest(out / name) for name in names}), indent=2) + "\n")
+
+if __name__ == "__main__":
+    main()
