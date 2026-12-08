@@ -132,6 +132,12 @@ class Run:
             params["passphrase"] = passphrase
         reply = self.node.call("wallet.restore", params)
         expect(reply.get("success") is not False and not reply.get("error"), f"restore {name} failed")
+        if rescan:
+            # The desktop wizard warns on any p2mr_error: a complete restore
+            # must not carry one, and must report every look-ahead address.
+            expect("p2mr_error" not in reply, f"restore {name} reported p2mr_error: {reply.get('p2mr_error')}")
+            expect(reply.get("p2mr_addresses_recovered") == 20,
+                   f"restore {name} recovered {reply.get('p2mr_addresses_recovered')} P2MR addresses, not 20")
         if unlock:
             self.open(name, encrypted)
         return reply
