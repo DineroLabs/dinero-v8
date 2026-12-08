@@ -769,6 +769,11 @@ elseif(WIN32)
   )
 
   add_executable(dinero-qt WIN32 ${GUI_SOURCES} "${_dinero_qt_rc}")
+  # Same UTF-8 code page as dinerod (cmake/dinero_utf8.manifest): paths the
+  # app turns into narrow strings keep their non-English letters.
+  if(MSVC)
+    target_sources(dinero-qt PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../cmake/dinero_utf8.manifest")
+  endif()
 else()
   add_executable(dinero-qt ${GUI_SOURCES})
 endif()

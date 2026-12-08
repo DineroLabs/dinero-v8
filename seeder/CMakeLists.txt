@@ -97,6 +97,11 @@ target_link_libraries(dinero-seeder PRIVATE dinero-seeder-lib)
 set_target_properties(dinero-seeder PROPERTIES
     OUTPUT_NAME "dinero-seeder"
 )
+# UTF-8 code page on Windows (cmake/dinero_utf8.manifest); the helper is
+# absent when the seeder is configured on its own.
+if(COMMAND dinero_attach_win32_utf8_manifest)
+    dinero_attach_win32_utf8_manifest(dinero-seeder)
+endif()
 
 # Install at the same destination shape as miner/qt — operators expect
 # `dinero-seeder` in bin/ alongside `dinerod`.
