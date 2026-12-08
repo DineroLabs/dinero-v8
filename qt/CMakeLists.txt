@@ -587,6 +587,8 @@ set(GUI_SOURCES
   src/transactiontracker.h
   src/walletnameutils.cpp
   src/walletnameutils.h
+  src/walletrename.cpp
+  src/walletrename.h
   src/advisorybanner.cpp
   src/advisorybanner.h
   src/connection_manager.cpp
@@ -1801,6 +1803,8 @@ if(BUILD_TESTING)
 
   add_executable(test_wallet_scoped_state
     tests/test_wallet_scoped_state.cpp
+    src/walletrename.cpp
+    src/walletrename.h
     src/rpcclient.cpp
     src/rpcclient.h
     src/walletnameutils.cpp
@@ -1918,6 +1922,8 @@ if(BUILD_TESTING)
     tests/test_shielded_widget_lock.cpp
     src/shieldedwidget.cpp
     src/shieldedwidget.h
+    src/walletnameutils.cpp
+    src/walletnameutils.h
     src/shieldedtransferpolicy.h
     src/rpcclient.cpp
     src/rpcclient.h
@@ -2313,7 +2319,8 @@ message(STATUS "")
 
 if(BUILD_TESTING)
   add_executable(test_private_covenant_widget tests/test_private_covenant_widget.cpp
-    src/privatecovenantwidget.cpp src/privatecovenantwidget.h src/rpcclient.cpp src/rpcclient.h)
+    src/privatecovenantwidget.cpp src/privatecovenantwidget.h src/rpcclient.cpp src/rpcclient.h
+    src/walletnameutils.cpp src/walletnameutils.h)
   target_include_directories(test_private_covenant_widget PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_link_libraries(test_private_covenant_widget PRIVATE Qt6::Widgets Qt6::Network Qt6::Test)
   target_compile_definitions(test_private_covenant_widget PRIVATE QT_NO_KEYWORDS)

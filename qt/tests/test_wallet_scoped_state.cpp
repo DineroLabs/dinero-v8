@@ -10,6 +10,8 @@
 
 #include "../src/advisorybanner.h"
 #include "../src/transactiontracker.h"
+#include "../src/walletnameutils.h"
+#include "../src/walletrename.h"
 
 namespace {
 
@@ -65,6 +67,8 @@ private Q_SLOTS:
     void advisoryQueueIsolatesPerWalletState();
     void advisoryQueueMigratesLegacyStateOnce();
     void nonEnglishWalletNamesKeepTheirOwnState();
+    void pendingOperationsBlockARename();
+    void renameMovesTheAppStateToTheNewName();
 };
 
 void WalletScopedStateTest::trackerIsolatesPerWalletState() {
@@ -195,6 +199,78 @@ void WalletScopedStateTest::nonEnglishWalletNamesKeepTheirOwnState() {
     tracker.trackSend(makeTrackedTransaction(QStringLiteral("ascii-tx")));
     tracker.stopPolling();
     QVERIFY(QFile::exists(QDir(tempDir.path()).filePath(QStringLiteral("tracked_transactions_My_Wallet.json"))));
+}
+
+void WalletScopedStateTest::pendingOperationsBlockARename() {
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    // Settings in a temporary INI file, never the app's own.
+    QSettings settings(QDir(tempDir.path()).filePath(QStringLiteral("app.ini")), QSettings::IniFormat);
+    const QString data = tempDir.path();
+    const QString wallet = QStringLiteral("Štednja");
+    QVERIFY(dinero::qt::PendingWalletOperations(settings, data, wallet).isEmpty());
+
+    struct Case { QString key; QString expect; };
+    const QList<Case> cases = {
+        {QStringLiteral("vault/withdrawalJournal/") + vaultJournalKeyForWalletName(wallet) + QStringLiteral("/stage"),
+         QStringLiteral("a vault withdrawal")},
+        {QStringLiteral("shielded/transferJournal/") + shieldedSettingsWalletScope(wallet) + QStringLiteral("/stage"),
+         QStringLiteral("a private transfer")},
+        {QStringLiteral("shielded/operationJournal/") + shieldedSettingsWalletScope(wallet) + QStringLiteral("/shield/stage"),
+         QStringLiteral("a shield or unshield")},
+        {privateCovenantJournalKey(data, wallet), QStringLiteral("a private covenant operation")},
+    };
+    for (const Case& c : cases) {
+        settings.clear();
+        settings.setValue(c.key, QStringLiteral("x"));
+        const QStringList pending = dinero::qt::PendingWalletOperations(settings, data, wallet);
+        QVERIFY2(pending == QStringList{c.expect}, qPrintable(c.key + QStringLiteral(" -> ") + pending.join(", ")));
+        // Another wallet's journal does not block this one.
+        QVERIFY(dinero::qt::PendingWalletOperations(settings, data, QStringLiteral("Other")).isEmpty());
+    }
+}
+
+void WalletScopedStateTest::renameMovesTheAppStateToTheNewName() {
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    QSettings settings(QDir(tempDir.path()).filePath(QStringLiteral("app.ini")), QSettings::IniFormat);
+    const QDir data(tempDir.path());
+    const QString oldName = QStringLiteral("tednja");
+    const QString newName = QStringLiteral("Štednja 貯金");
+
+    const QString oldBook = QStringLiteral("shielded/addressBook/") + shieldedSettingsWalletScope(oldName);
+    settings.setValue(oldBook + QStringLiteral("/dshield/entries/1/addr"), QStringLiteral("dshield1abc"));
+    settings.setValue(oldBook + QStringLiteral("/dshield/entries/size"), 1);
+    // A stale entry an earlier wallet of the new name left is replaced.
+    const QString newBook = QStringLiteral("shielded/addressBook/") + shieldedSettingsWalletScope(newName);
+    settings.setValue(newBook + QStringLiteral("/dshield/entries/1/addr"), QStringLiteral("stale"));
+    // Another wallet's address book is untouched.
+    settings.setValue(QStringLiteral("shielded/addressBook/Other/dshield/entries/1/addr"), QStringLiteral("other"));
+
+    const QStringList patterns = {QStringLiteral("tracked_transactions_%1.json"), QStringLiteral("advisory_events_%1.json"),
+                                  QStringLiteral("advisory_acknowledged_%1.json")};
+    for (const QString& pattern : patterns) {
+        QFile f(data.filePath(pattern.arg(walletScopeFileComponent(oldName))));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("[\"" + pattern.toUtf8() + "\"]");
+    }
+
+    const QStringList failed = dinero::qt::MoveWalletScopedState(settings, data.path(), oldName, newName);
+    QVERIFY2(failed.isEmpty(), qPrintable(failed.join(", ")));
+
+    QCOMPARE(settings.value(newBook + QStringLiteral("/dshield/entries/1/addr")).toString(), QStringLiteral("dshield1abc"));
+    QCOMPARE(settings.value(newBook + QStringLiteral("/dshield/entries/size")).toInt(), 1);
+    settings.beginGroup(oldBook);
+    QVERIFY(settings.allKeys().isEmpty());
+    settings.endGroup();
+    QCOMPARE(settings.value(QStringLiteral("shielded/addressBook/Other/dshield/entries/1/addr")).toString(),
+             QStringLiteral("other"));
+    for (const QString& pattern : patterns) {
+        QVERIFY(!QFile::exists(data.filePath(pattern.arg(walletScopeFileComponent(oldName)))));
+        QFile f(data.filePath(pattern.arg(walletScopeFileComponent(newName))));
+        QVERIFY2(f.open(QIODevice::ReadOnly), qPrintable(pattern));
+        QCOMPARE(f.readAll(), QByteArray("[\"" + pattern.toUtf8() + "\"]"));
+    }
 }
 
 QTEST_GUILESS_MAIN(WalletScopedStateTest)

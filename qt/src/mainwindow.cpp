@@ -11,6 +11,9 @@
 #include "inforow.h"
 #include "scoreboardlabel.h"
 #include "mainwindow.h"
+#include <QSignalBlocker>
+#include "walletnameutils.h"
+#include "walletrename.h"
 #include "bordercomet.h"
 #include "daemonoutput.h"
 #if defined(DIN_ENABLE_ORCHARD_UI) && DIN_ENABLE_ORCHARD_UI
@@ -2632,6 +2635,13 @@ void MainWindow::setupUI() {
   btnLoadWallet_->setEnabled(false);
   btnLoadWallet_->setVisible(!singleWalletMode_);
   connect(btnLoadWallet_, &QPushButton::clicked, this, &MainWindow::onLoadSelectedWallet);
+
+  btnRenameWallet_ = new QPushButton(tr("Rename…"));
+  btnRenameWallet_->setStyleSheet(chromeButtonStyle());
+  btnRenameWallet_->setToolTip(tr("Rename the selected wallet"));
+  btnRenameWallet_->setEnabled(false);
+  btnRenameWallet_->setVisible(!singleWalletMode_);
+  connect(btnRenameWallet_, &QPushButton::clicked, this, &MainWindow::onRenameSelectedWallet);
   connect(cmbWalletSelector_, &QComboBox::currentTextChanged, this, [this]() {
     updateWalletSwitcherState();
   });
@@ -3332,10 +3342,11 @@ void MainWindow::setupUI() {
     walletControlLayout->addWidget(cmbWalletSelector_, 1);
     btnWalletLock_->setObjectName("walletLock");
     btnLoadWallet_->setObjectName("walletLoad");
+    btnRenameWallet_->setObjectName("walletRename");
     btnEncryptWallet_->setObjectName("walletEncrypt");
     btnRescanWallet_->setObjectName("walletRescan");
     btnCreateWallet->setObjectName("walletCreate");
-    for (QPushButton* action : {btnLoadWallet_, btnWalletLock_, btnEncryptWallet_, btnRescanWallet_, btnCreateWallet}) {
+    for (QPushButton* action : {btnLoadWallet_, btnRenameWallet_, btnWalletLock_, btnEncryptWallet_, btnRescanWallet_, btnCreateWallet}) {
       action->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
       action->setMinimumWidth(0);
       action->setMaximumWidth(QWIDGETSIZE_MAX);
@@ -7415,6 +7426,11 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
   // Guard: if RPC client has been destroyed (app shutting down), bail out
   if (!rpc_) return;
 
+  if (method == QLatin1String("wallet.rename")) {
+    handleWalletRenamed(result.toObject());
+    return;
+  }
+
   if (method == QLatin1String("wallet.getsyncstate")) {
     walletCatchUpInFlight_ = false;
     if (walletCatchUpDiscardNext_) { walletCatchUpDiscardNext_ = false; return; }
@@ -9549,6 +9565,10 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
   if (method == "wallet.sendtoaddress" || method == "sendtoaddress" || method == "wallet.covenant.ctvfund")
     sendSubmissionPending_ = false;
   if (!rpc_) return;  // Guard: shutting down
+  if (method == QLatin1String("wallet.rename")) {
+    QMessageBox::warning(this, tr("Rename Wallet"), tr("The wallet was not renamed: %1").arg(message));
+    return;
+  }
   if (method == QLatin1String("wallet.getsyncstate")) {
     // No progress to show; the balance banner says what it said before.
     walletCatchUpInFlight_ = false;
@@ -15959,6 +15979,63 @@ void MainWindow::onUnlockCountdownTick() {
   }
 }
 
+void MainWindow::onRenameSelectedWallet() {
+  if (!rpc_ || !cmbWalletSelector_) return;
+  const QString oldName = cmbWalletSelector_->currentText().trimmed();
+  if (oldName.isEmpty() || oldName == currentWalletName_) return;
+
+  // Journals of operations still in progress are kept under the wallet name;
+  // finishing them first means none of them has to move.
+  QSettings settings;
+  const QStringList pending = dinero::qt::PendingWalletOperations(settings, rpc_->datadir(), oldName);
+  if (!pending.isEmpty()) {
+    QMessageBox::information(this, tr("Rename Wallet"),
+        tr("Wallet '%1' still has %2 in progress. Open it and let that finish (or cancel it) "
+           "before renaming the wallet.").arg(oldName, pending.join(tr(" and "))));
+    return;
+  }
+
+  bool ok = false;
+  const QString typed = QInputDialog::getText(this, tr("Rename Wallet"),
+      tr("New name for wallet '%1':").arg(oldName), QLineEdit::Normal, oldName, &ok);
+  if (!ok) return;
+  QString newName;
+  const QString error = validateWalletNameInput(typed, &newName);
+  if (!error.isEmpty()) {
+    QMessageBox::warning(this, tr("Rename Wallet"), error);
+    return;
+  }
+  if (newName == oldName) return;
+  rpc_->call("wallet.rename", QJsonArray{oldName, newName});
+}
+
+void MainWindow::handleWalletRenamed(const QJsonObject& result) {
+  const QString oldName = result.value("old_name").toString();
+  const QString newName = result.value("name").toString();  // the name the node stored
+  if (oldName.isEmpty() || newName.isEmpty()) return;
+
+  QSettings settings;
+  const QStringList failed =
+      dinero::qt::MoveWalletScopedState(settings, rpc_ ? rpc_->datadir() : QString(), oldName, newName);
+
+  if (cmbWalletSelector_) {
+    const int idx = cmbWalletSelector_->findText(oldName);
+    if (idx >= 0) {
+      const QSignalBlocker block(cmbWalletSelector_);
+      cmbWalletSelector_->setItemText(idx, newName);
+      cmbWalletSelector_->setCurrentIndex(idx);
+    }
+  }
+  updateWalletSwitcherState();
+  if (rpc_) rpc_->call("wallet.listwallets", QJsonArray());
+
+  if (!failed.isEmpty()) {
+    QMessageBox::warning(this, tr("Rename Wallet"),
+        tr("Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3")
+            .arg(oldName, newName, failed.join(QStringLiteral(", "))));
+  }
+}
+
 void MainWindow::updateWalletSwitcherState() {
   if (!cmbWalletSelector_ || !btnLoadWallet_) {
     return;
@@ -15967,7 +16044,18 @@ void MainWindow::updateWalletSwitcherState() {
   if (singleWalletMode_) {
     cmbWalletSelector_->setVisible(false);
     btnLoadWallet_->setVisible(false);
+    if (btnRenameWallet_) btnRenameWallet_->setVisible(false);
     return;
+  }
+
+  // The node renames only a wallet that is not open.
+  if (btnRenameWallet_) {
+    const QString selected = cmbWalletSelector_->currentText().trimmed();
+    const bool renamable = !walletSwitchInFlight_ && !selected.isEmpty() && selected != currentWalletName_;
+    btnRenameWallet_->setEnabled(renamable);
+    btnRenameWallet_->setToolTip(selected.isEmpty() ? tr("Select a wallet to rename")
+        : renamable ? tr("Rename wallet '%1'").arg(selected)
+                    : tr("Open another wallet to rename '%1'").arg(selected));
   }
 
   if (walletSwitchInFlight_) {
