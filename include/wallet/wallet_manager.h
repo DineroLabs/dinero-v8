@@ -220,6 +220,8 @@ public:
     // v8.2.4 (#939): set by wallet.restore on a v3 node; the runtime worker
     // continues Orchard account-0 recovery for that wallet until it completes.
     static constexpr const char* kOrchardAccount0RestorePendingSetting = "orchard_account0_restore_pending_v1";
+    // The P2MR master a wallet restored from its phrase was given (sealed).
+    static constexpr const char* kRecoveredPqMasterSetting = "wallet_recovered_pq_master_v1";
     // v8.2.5: swaps bind to a wallet with an Orchard owner (a delivery
     // identity with binding authority); a legacy-class wallet has none.
     static constexpr const char* kSwapLegacyWalletUnsupported =

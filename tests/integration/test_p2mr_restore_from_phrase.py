@@ -26,6 +26,11 @@ Then:
   6. A coin at a P2MR address beyond the first 20 is not found by the
      restore on its own (documented limit); once that address is issued
      again and the chain rescanned, it is.
+  7. The lasting restore status (wallet.getwalletinfo restore_recovery): a
+     complete restore reports "complete"; a restore without the rescan
+     records nothing; a restore the node stopped during reports
+     "interrupted"; an incomplete one reports its reason; a partial rescan
+     finishes neither, a full rescan finishes both.
 
 The phrase is never printed. Usage: test_p2mr_restore_from_phrase.py DINEROD
 """
@@ -143,6 +148,19 @@ class Run:
         return reply
 
 
+def restore_state(node):
+    recovery = node.call("wallet.getwalletinfo").get("restore_recovery")
+    return recovery if isinstance(recovery, dict) else {}
+
+
+def set_restore_record(node, name, value):
+    db = sqlite3.connect(wallet_db(node, name))
+    with db:
+        db.execute("INSERT OR REPLACE INTO settings(key, value, updated_at) VALUES "
+                   "('wallet_restore_recovery_v1', ?, strftime('%s','now'))", (value,))
+    db.close()
+
+
 def wallet_db(node, name):
     return node.datadir / "wallets" / f"wallet_{name}.db"
 
@@ -175,8 +193,12 @@ def main():
             txid = run.fund(originals)
             origin_pq = pq_una(node.call("wallet.getbalance"))
 
-            run.restore(restored, phrase, encrypted)
+            reply = run.restore(restored, phrase, encrypted)
             phrase = ""
+            state = restore_state(node)
+            run.check(f"[{mode}] the restore's lasting status is complete",
+                      reply.get("restore_recovery") == "complete" and state.get("state") == "complete" and
+                      state.get("route") == "rescan", f"reply {reply.get('restore_recovery')}, status {state}")
             restored_pq = pq_una(node.call("wallet.getbalance"))
             run.check(f"[{mode}] the restored wallet's balance includes the P2MR coins",
                       restored_pq == origin_pq == 2 * EACH, f"origin {origin_pq}, restored {restored_pq}")
@@ -269,6 +291,8 @@ def main():
         # already wrapped by the password (so no release can mint another).
         run.restore("LockedAfterRestore", phrase, encrypted=True, rescan=False, unlock=False)
         phrase = ""
+        run.check("a restore without the rescan records no restore status",
+                  "restore_recovery" not in node.call("wallet.getwalletinfo"))
         info = node.call("wallet.getinfo")
         db = sqlite3.connect(f"file:{wallet_db(node, 'LockedAfterRestore')}?mode=ro", uri=True)
         wrapped = db.execute("SELECT 1 FROM settings WHERE key='v7_pq_master_key_encrypted'").fetchone()
@@ -331,6 +355,48 @@ def main():
         run.check("issuing index 25 again gives the same address", run.p2mr(25)["address"] == far["address"])
         node.call("wallet.rescanblockchain", [0], timeout=600)
         run.try_spend("after a rescan the restored wallet spends that coin", far_txid, 0)
+
+        # 7: the lasting restore status after the restore call.
+        phrase = run.create("Status", encrypted=False)
+        run.restore("StatusRestored", phrase, encrypted=False)
+        phrase = ""
+        run.open("Status", False)
+        node.stop()
+        set_restore_record(node, "StatusRestored", "v1|rescan|in_progress|1|")
+        node.start()
+        run.open("StatusRestored", False)
+        state = restore_state(node)
+        run.check("a restore the node stopped during is reported as interrupted",
+                  state.get("state") == "interrupted" and "rescan" in state.get("detail", ""), str(state))
+        node.call("wallet.rescanblockchain", [1], timeout=600)
+        run.check("a partial rescan does not finish it", restore_state(node).get("state") == "interrupted",
+                  str(restore_state(node)))
+        rescan = node.call("wallet.rescanblockchain", [0], timeout=600)
+        run.check("a full rescan finishes it", rescan.get("restore_recovery") == "complete" and
+                  restore_state(node).get("state") == "complete", f"{rescan.get('restore_recovery')} {restore_state(node)}")
+        run.open("Status", False)
+        node.stop()
+        set_restore_record(node, "StatusRestored", "v1|rescan|incomplete|1|the chain rescan failed: test reason")
+        node.start()
+        run.open("StatusRestored", False)
+        state = restore_state(node)
+        run.check("an incomplete restore reports its reason",
+                  state.get("state") == "incomplete" and state.get("detail") == "the chain rescan failed: test reason",
+                  str(state))
+        node.call("wallet.rescanblockchain", [0], timeout=600)
+        run.check("a full rescan finishes an incomplete restore", restore_state(node).get("state") == "complete",
+                  str(restore_state(node)))
+        # Without a P2MR master of its own, the status says so (the app then
+        # points to the wallet backup) and a rescan cannot finish it.
+        run.open("Status", False)
+        node.stop()
+        set_restore_record(node, "StatusRestored", "v1|rescan|incomplete|0|no master")
+        node.start()
+        run.open("StatusRestored", False)
+        node.call("wallet.rescanblockchain", [0], timeout=600)
+        state = restore_state(node)
+        run.check("a restore without a P2MR master reports it, and a rescan does not finish it",
+                  state.get("p2mr_unavailable") is True and state.get("state") == "incomplete", str(state))
     except Exception as e:
         run.failures += 1
         import traceback

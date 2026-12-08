@@ -249,7 +249,7 @@ constexpr char kInitialOwnerSetting[] = "wallet_initial_owner_v1";
 // was ever sealed under another master. Kept apart from the initial-owner
 // envelope so that envelope keeps saying "recovered" (Orchard provenance) and
 // older releases, which ignore unknown settings, still open the wallet.
-constexpr char kRecoveredPqSetting[] = "wallet_recovered_pq_master_v1";
+constexpr const char* kRecoveredPqSetting = WalletManager::kRecoveredPqMasterSetting;
 constexpr char kFreshBirthSetting[] = "wallet_fresh_birth_v1";
 std::string FreshBirthKey(const std::vector<uint8_t>& seed) {
     if (seed.size() != 64) throw std::runtime_error("Fresh birth seed unavailable");

@@ -52,6 +52,7 @@
 #include "wallet/transaction_signer.h"    // v0.14.0: Transaction signing (Taproot, PSBT, HW wallet ready)
 #include "wallet/wallet_key_provider.h"   // Phase 10: hybrid ECDSA + v7 P2MR provider
 #include "wallet/v7_p2mr_store.h"         // Phase 10: P2MR SQLite store
+#include "wallet/restore_recovery.h"       // lasting restore status
 #include "consensus/pq/p2mr_consensus.h"  // Phase 10: IsP2MRScript
 #include "consensus/covenants.h"          // PrecomputedTransactionData
 #include "consensus/script_validation.h"  // canonical completion validation
@@ -99,6 +100,7 @@ using dinero::OutPoint;                   // Phase M.0: Make OutPoint available 
 #include <limits>
 #include <map>
 #include <set>
+#include <mutex>
 #include <unordered_map>
 #include <unordered_set>
 #include <fstream>
@@ -110,6 +112,7 @@ using dinero::OutPoint;                   // Phase M.0: Make OutPoint available 
 // Forward declarations for cross-handler delegation.
 din::Json rpc_context_wallet_dumpwallet(const ExecutionContext& ctx, const din::Json& params);
 din::Json rpc_context_wallet_rescanblockchain(const ExecutionContext& ctx, const din::Json& params);
+static bool RestoreRunning(const std::string& name);  // lasting restore status, defined below
 namespace din {
 din::Json rpc_getaddressbalance(const ExecutionContext& ctx, const din::Json& params);
 din::Json rpc_getaddresshistory(const ExecutionContext& ctx, const din::Json& params);
@@ -1370,6 +1373,25 @@ din::Json rpc_context_wallet_getwalletinfo(const ExecutionContext& ctx, const di
             recovery["state"] = mgr.isWalletLocked() ? "waiting_for_unlock" : "in_progress";
             if (!status.empty()) recovery["detail"] = status;
             result["orchard_account0_recovery"] = recovery;
+        }
+        // The lasting status of a restore from the phrase: whether its
+        // history and P2MR addresses have been found (restore_recovery.h).
+        if (const auto restored = dinero::wallet::DecodeRestoreRecovery(
+                mgr.getSetting(dinero::wallet::kRestoreRecoverySetting))) {
+            bool v3_complete = false;
+            if (restored->route == "native_v3") {
+                auto lease = mgr.AcquireDatabaseLease();
+                v3_complete = lease->TypedTransparentState() ==
+                              dinero::WalletManager::LegacyTransparentState::Complete;
+            }
+            const auto view = dinero::wallet::ViewRestoreRecovery(
+                *restored, RestoreRunning(mgr.current()), v3_complete, mgr.isWalletLocked());
+            din::Json recovery = din::obj();
+            recovery["route"] = restored->route;
+            recovery["state"] = view.state;
+            if (!view.detail.empty()) recovery["detail"] = view.detail;
+            if (restored->p2mr_unavailable) recovery["p2mr_unavailable"] = true;
+            result["restore_recovery"] = recovery;
         }
 
         // Keep non-secret loaded-wallet metadata available without reporting
@@ -7387,6 +7409,59 @@ din::Json rpc_context_wallet_exportcsv(const ExecutionContext& ctx, const din::J
  *
  * Returns: {start_height, stop_height, progress}
  */
+// Lasting restore status (wallet/restore_recovery.h). Restores whose own
+// rescan is running, by wallet name: a record left "in_progress" with no
+// running restore was interrupted (the node stopped during it).
+static std::mutex g_running_restores_mutex;
+static std::set<std::string> g_running_restores;
+
+struct RunningRestore {
+    std::string name;
+    explicit RunningRestore(std::string wallet) : name(std::move(wallet)) {
+        std::lock_guard<std::mutex> lock(g_running_restores_mutex);
+        g_running_restores.insert(name);
+    }
+    ~RunningRestore() {
+        std::lock_guard<std::mutex> lock(g_running_restores_mutex);
+        g_running_restores.erase(name);
+    }
+    RunningRestore(const RunningRestore&) = delete;
+    RunningRestore& operator=(const RunningRestore&) = delete;
+};
+
+static bool RestoreRunning(const std::string& name) {
+    std::lock_guard<std::mutex> lock(g_running_restores_mutex);
+    return g_running_restores.count(name) != 0;
+}
+
+// Writes the record into `name` only, under a database lease: the open wallet
+// cannot change while a lease is held, so it never lands in another wallet.
+static bool RecordRestoreRecovery(dinero::WalletManager& wallet, const std::string& name,
+                                  const dinero::wallet::RestoreRecoveryRecord& record) {
+    try {
+        auto lease = wallet.AcquireDatabaseLease();
+        if (!lease->Database() || lease->WalletName() != name) {
+            dinero::g_logger.warning("Restore status of wallet " + name + " not recorded: another wallet is open");
+            return false;
+        }
+        wallet.setSetting(dinero::wallet::kRestoreRecoverySetting, dinero::wallet::EncodeRestoreRecovery(record));
+        return true;
+    } catch (const std::exception& e) {
+        dinero::g_logger.error("Restore status of wallet " + name + " not recorded: " + e.what());
+        return false;
+    }
+}
+
+static size_t P2MRKeyCount(dinero::WalletManager& wallet) {
+    const auto path = wallet.GetV7P2MRStorePath();
+    if (path.empty() || !std::filesystem::exists(path)) return 0;
+    dinero::wallet::V7P2MRStore store;
+    if (store.OpenExistingReadOnly(path) != dinero::wallet::V7P2MRStore::OpenResult::Ok) return 0;
+    return store.ListByWallet(1).size();
+}
+
+constexpr size_t kRestoreP2MRLookahead = 20;
+
 din::Json rpc_context_wallet_rescanblockchain(const ExecutionContext& ctx, const din::Json& params) {
     din::Json result;
 
@@ -7447,6 +7522,7 @@ din::Json rpc_context_wallet_rescanblockchain(const ExecutionContext& ctx, const
         }
 
         auto& wallet = wallet_service->get();
+        const std::string rescanned_wallet = wallet.current();
 
         // Phase 39: Access ChainDB via ChainstateService
         auto chainstate = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
@@ -7512,6 +7588,19 @@ din::Json rpc_context_wallet_rescanblockchain(const ExecutionContext& ctx, const
         result["complete"] = true;
         result["progress"] = 1.0;
         result["success"] = true;
+
+        // A full rescan finishes a restore whose own rescan did not (see
+        // RescanCompletesRestore): the wallet then holds its P2MR look-ahead.
+        const auto restored = dinero::wallet::DecodeRestoreRecovery(
+            wallet.getSetting(dinero::wallet::kRestoreRecoverySetting));
+        if (restored && dinero::wallet::RescanCompletesRestore(
+                *restored, RestoreRunning(rescanned_wallet),
+                start_height == 0 && stop_height == static_cast<int>(current_height),
+                P2MRKeyCount(wallet), kRestoreP2MRLookahead)) {
+            if (RecordRestoreRecovery(wallet, rescanned_wallet,
+                                      {"rescan", "complete", "", restored->p2mr_unavailable}))
+                result["restore_recovery"] = "complete";
+        }
 
     } catch (const std::exception& e) {
         result["error"] = std::string("Rescan failed: ") + e.what();
@@ -8330,7 +8419,7 @@ din::Json rpc_context_wallet_recoversnapshot(const ExecutionContext& ctx,const d
 // encryption); an encrypted restore is unlocked here with its password and
 // locked again. Failures are reported, never fatal.
 static void AddRestoreP2MRLookahead(const ExecutionContext& ctx, din::Json& result, const din::Json& params) {
-    constexpr int kP2MRLookahead = 20;
+    constexpr int kP2MRLookahead = static_cast<int>(kRestoreP2MRLookahead);
     auto* p2mr = g_rpcRegistry.lookup("wallet.getnewp2mraddress");
     auto wallet_service = ctx.daemon ? std::dynamic_pointer_cast<dinero::WalletService>(ctx.daemon->wallet) : nullptr;
     if (!p2mr || !wallet_service) { result["p2mr_error"] = "P2MR address handler unavailable"; return; }
@@ -8438,12 +8527,27 @@ din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Jso
         }
     }
 
+    // Lasting status of this restore (wallet/restore_recovery.h); recorded
+    // for a recovering restore (rescan=true) only.
+    std::optional<RunningRestore> running_restore;
+    bool p2mr_unavailable = false;
     {
         // Exclusive creation owner (as wallet.createhd): no worker recovery or
         // other RPC may enroll or read the restored wallet until its file,
         // policy and gap-limit addresses exist. Released before any rescan.
         auto creation_owner = wallet_service->AcquireCreationOwner();
         result = dinero::rpc::RpcRestoreWallet(params, &wallet_service->get());
+        if (!result.isMember("error") && rescan_requested && result.isMember("success") &&
+            result["success"].asBool()) {
+            auto& mgr = wallet_service->get();
+            running_restore.emplace(mgr.current());
+            // The restore gave the wallet a P2MR master of its own unless
+            // P2MR keys sealed under another master were already there.
+            p2mr_unavailable = mgr.getSetting(dinero::WalletManager::kRecoveredPqMasterSetting).empty();
+            RecordRestoreRecovery(mgr, running_restore->name,
+                                  {native_v3_recovery ? "native_v3" : "rescan", "in_progress", "",
+                                   p2mr_unavailable});
+        }
         if (!result.isMember("error")) {
             // The ordinary desktop restore also recovers Orchard account 0 on
             // every node type: the runtime worker continues it while unlocked.
@@ -8479,6 +8583,21 @@ din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Jso
                     !rescan_result["success"].isBool() ||
                     rescan_result["success"].asBool();
                 result["rescan"] = rescan_result;
+            }
+            if (running_restore) {
+                std::optional<std::string> p2mr_error;
+                if (result.isMember("p2mr_error"))
+                    p2mr_error = result["p2mr_error"].isString() ? result["p2mr_error"].asString()
+                                                                 : result["p2mr_error"].toStyledString();
+                const bool rescan_failed = result.isMember("rescan_success") && !result["rescan_success"].asBool();
+                std::string rescan_error;
+                if (result.isMember("rescan_error"))
+                    rescan_error = result["rescan_error"].isString() ? result["rescan_error"].asString()
+                                                                     : result["rescan_error"].toStyledString();
+                const auto finished = dinero::wallet::FinishRescanRestore(p2mr_unavailable, p2mr_error,
+                                                                          rescan_failed, rescan_error);
+                RecordRestoreRecovery(wallet_service->get(), running_restore->name, finished);
+                result["restore_recovery"] = finished.state;
             }
         }
         result["birthday_height"] = wallet_service->get().getBirthdayHeight();
