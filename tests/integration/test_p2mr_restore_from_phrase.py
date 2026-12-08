@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+"""P2MR coins come back with the recovery phrase alone.
+
+P2MR keys are derived from the BIP39 seed (BIP32 m/88'/1448'/account'/change/
+index, then HKDF into ML-DSA-65). The wallet's PQ master only seals those keys
+at rest. A restored wallet used to get no master, so it could not issue,
+see or spend P2MR addresses. Now a restored wallet with nothing sealed under
+another master gets a master of its own, and a restore registers its first
+20 P2MR addresses before the rescan.
+
+Plain regtest dinerod, offline. For an unencrypted and an encrypted wallet:
+  1. A wallet pays two of its own P2MR addresses (index 0 and 3).
+  2. The phrase alone is restored as another wallet: its balance includes the
+     P2MR coins, its P2MR address at index 3 is the original's, and it spends
+     both coins.
+Then:
+  3. A wallet restored by an older release (no master, no P2MR address) gets
+     a master the next time it is unlocked; the master stays the same across
+     a restart; after a rescan it spends a P2MR coin sent to it earlier.
+  4. A restored wallet whose P2MR store already holds keys sealed under
+     another master gets no new master, and the store is left as it was.
+  5. A phrase with a BIP39 passphrase restores its P2MR coins only with that
+     passphrase; with a wrong one it is a different wallet.
+  6. A coin at a P2MR address beyond the first 20 is not found by the
+     restore on its own (documented limit); once that address is issued
+     again and the chain rescanned, it is.
+
+The phrase is never printed. Usage: test_p2mr_restore_from_phrase.py DINEROD
+"""
+import sqlite3
+import sys
+import tempfile
+from pathlib import Path
+
+from test_wallet_name_letters import Node, expect
+
+PASSWORD = "p2mr-restore-regtest"
+UNA = 100_000_000
+FEE = 10_000
+EACH = 20 * UNA
+
+
+def address_of(reply):
+    return reply.get("address") if isinstance(reply, dict) else reply
+
+
+def pq_una(balance):
+    return balance.get("pq_balance_una") if isinstance(balance, dict) else None
+
+
+class Run:
+    def __init__(self, node):
+        self.node = node
+        self.miner = None
+        self.failures = 0
+
+    def check(self, label, ok, detail=""):
+        print(f"{'PASS' if ok else 'FAIL'} {label}{'' if ok else ': ' + detail}", flush=True)
+        if not ok:
+            self.failures += 1
+
+    def open(self, name, encrypted):
+        self.node.call("wallet.open", {"name": name})
+        if encrypted:
+            self.node.call("wallet.unlock", [PASSWORD, 3600])
+
+    def mature_coin(self):
+        utxos = self.node.call("wallet.listunspent", [1])
+        if isinstance(utxos, dict):
+            utxos = utxos.get("utxos") or []
+        mature = [u for u in utxos if u.get("is_mature", True) and u.get("spendable", True)]
+        expect(mature, "no mature spendable coin")
+        return max(mature, key=lambda u: int(u.get("amount_una") or 0))
+
+    def own_coins(self):
+        """Mines mature coins to the open wallet (a wallet only tracks what it
+        receives while open, and P2MR coins it is to spend must come from its
+        own transactions, so every origin funds itself)."""
+        self.miner = address_of(self.node.call("wallet.getnewaddress", ["taproot", "mine"]))
+        self.node.call("generatetoaddress", [101, self.miner], timeout=300)
+
+    def p2mr(self, index):
+        row = self.node.call("wallet.getnewp2mraddress", {"account": 0, "change": 0, "address_index": index,
+                                                          "leaf_index": 0, "label": ""})
+        return {"index": index, "address": row["address"], "spk": "5320" + row["merkle_root_hex"]}
+
+    def fund(self, targets):
+        """Pays EACH to every target from one mature coin of the open wallet; returns the txid."""
+        coin = self.mature_coin()
+        change = int(coin["amount_una"]) - len(targets) * EACH - FEE
+        outputs = [{"scriptPubKey": t["spk"], "amount": EACH / UNA} for t in targets] + [{self.miner: change / UNA}]
+        raw = self.node.call("wallet.createrawtransaction", [[{"txid": coin["txid"], "vout": coin["vout"]}], outputs])
+        signed = self.node.call("wallet.signrawtransaction", [raw["hex"]])
+        sent = self.node.call("sendrawtransaction", [signed["hex"]])
+        self.node.call("generatetoaddress", [1, self.miner])
+        return sent if isinstance(sent, str) else (sent.get("txid") or sent.get("result"))
+
+    def spend(self, txid, vout):
+        to = address_of(self.node.call("wallet.getnewaddress", ["taproot", "spend"]))
+        raw = self.node.call("wallet.createrawtransaction", [[{"txid": txid, "vout": vout}], [{to: (EACH - FEE) / UNA}]])
+        signed = self.node.call("wallet.signrawtransaction", [raw["hex"]])
+        self.node.call("sendrawtransaction", [signed["hex"]])
+        self.node.call("generatetoaddress", [1, self.miner])
+
+    def try_spend(self, label, txid, vout):
+        try:
+            self.spend(txid, vout)
+            self.check(label, True)
+        except Exception as e:
+            self.check(label, False, ascii(str(e))[:250])
+
+    def create(self, name, encrypted, passphrase=""):
+        params = {"name": name, "word_count": 12}
+        if passphrase:
+            params["passphrase"] = passphrase
+        reply = self.node.call("wallet.createhd", params)
+        phrase = reply.get("mnemonic") or ""
+        expect(len(phrase.split()) == 12, "createhd did not return a 12-word phrase")
+        self.node.call("wallet.open", {"name": name})
+        if encrypted:
+            self.node.call("wallet.encrypt", [PASSWORD])
+            self.node.call("wallet.unlock", [PASSWORD, 3600])
+        return phrase
+
+    def restore(self, name, phrase, encrypted, passphrase="", rescan=True):
+        params = {"name": name, "mnemonic": phrase, "rescan": rescan}
+        if encrypted:
+            params["password"] = PASSWORD
+        if passphrase:
+            params["passphrase"] = passphrase
+        reply = self.node.call("wallet.restore", params)
+        expect(reply.get("success") is not False and not reply.get("error"), f"restore {name} failed")
+        self.open(name, encrypted)
+        return reply
+
+
+def wallet_db(node, name):
+    return node.datadir / "wallets" / f"wallet_{name}.db"
+
+
+def recovered_master_row(node, name):
+    db = sqlite3.connect(f"file:{wallet_db(node, name)}?mode=ro", uri=True)
+    try:
+        return db.execute("SELECT value FROM settings WHERE key='wallet_recovered_pq_master_v1'").fetchone()
+    finally:
+        db.close()
+
+
+def main():
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    dinerod = str(Path(sys.argv[1]).resolve(strict=True))
+    base = Path(tempfile.mkdtemp(prefix="dinero-p2mr-restore-"))
+    node = Node(dinerod, base / "node")
+    node.datadir.mkdir()
+    run = Run(node)
+    try:
+        node.start()
+
+        for encrypted in (False, True):
+            mode = "encrypted" if encrypted else "unencrypted"
+            origin, restored = f"Origin{mode}", f"Restored{mode}"
+            phrase = run.create(origin, encrypted)
+            run.own_coins()
+            originals = [run.p2mr(0), run.p2mr(3)]
+            txid = run.fund(originals)
+            origin_pq = pq_una(node.call("wallet.getbalance"))
+
+            run.restore(restored, phrase, encrypted)
+            phrase = ""
+            restored_pq = pq_una(node.call("wallet.getbalance"))
+            run.check(f"[{mode}] the restored wallet's balance includes the P2MR coins",
+                      restored_pq == origin_pq == 2 * EACH, f"origin {origin_pq}, restored {restored_pq}")
+            run.check(f"[{mode}] the restored wallet's P2MR address at index 3 is the original's",
+                      run.p2mr(3)["address"] == originals[1]["address"])
+            run.try_spend(f"[{mode}] the restored wallet spends the coin at P2MR index 0", txid, 0)
+            run.try_spend(f"[{mode}] the restored wallet spends the coin at P2MR index 3", txid, 1)
+
+        # 3 and 4: wallets restored by an older release, which issued no P2MR
+        # master and so registered no P2MR address. Emulated by a restore
+        # without the rescan (which is what registers P2MR addresses) and
+        # removing the recovered master afterwards.
+        phrase = run.create("Old", encrypted=True)
+        run.own_coins()
+        old_p2mr = run.p2mr(5)
+        old_txid = run.fund([old_p2mr])
+        run.restore("OldRestored", phrase, encrypted=True, rescan=False)
+        run.restore("OldWithStore", phrase, encrypted=True, rescan=False)
+        phrase = ""
+        run.p2mr(6)  # OldWithStore now has a key sealed under its current master
+        run.open("Old", True)
+        node.stop()
+        for name in ("OldRestored", "OldWithStore"):
+            db = sqlite3.connect(wallet_db(node, name))
+            with db:
+                db.execute("DELETE FROM settings WHERE key IN ('wallet_recovered_pq_master_v1', "
+                           "'v7_pq_master_key_encrypted')")
+            db.close()
+        store = node.datadir / "wallets" / "v7_p2mr_OldWithStore.sqlite"
+        kept = store.read_bytes()
+        node.start()
+
+        run.open("OldRestored", True)
+        try:
+            run.check("a wallet restored by an older release gets a master once unlocked",
+                      run.p2mr(5)["address"] == old_p2mr["address"])
+        except Exception as e:
+            run.check("a wallet restored by an older release gets a master once unlocked", False, ascii(str(e))[:200])
+        sealed = recovered_master_row(node, "OldRestored")
+        run.open("Old", True)
+        node.stop()
+        node.start()
+        run.open("OldRestored", True)
+        run.check("its master stays the same across a restart",
+                  sealed is not None and recovered_master_row(node, "OldRestored") == sealed)
+        node.call("wallet.rescanblockchain", [0], timeout=600)
+        run.try_spend("after a rescan it spends a P2MR coin sent before it got the master", old_txid, 0)
+
+        # Keys sealed under a master that is gone: no replacement is issued.
+        # Unlock itself refuses such a wallet (its P2MR inventory cannot be
+        # authenticated), as it did before; opened, it has no P2MR master.
+        refused = False
+        try:
+            run.open("OldWithStore", True)
+            try:
+                run.p2mr(7)
+            except RuntimeError as e:
+                refused = "v7_master_key_not_loaded" in str(e)
+        except RuntimeError as e:
+            refused = "PQ inventory master unavailable" in str(e)
+        run.check("a store sealed under another master gets no new master", refused)
+        run.check("no master was recorded for it", recovered_master_row(node, "OldWithStore") is None)
+        run.open("Old", True)
+        run.check("that store is left as it was", store.read_bytes() == kept)
+
+        # 5: BIP39 passphrase.
+        phrase = run.create("WithPassphrase", encrypted=False, passphrase="extra words")
+        run.own_coins()
+        pp_txid = run.fund([run.p2mr(0)])
+        right = run.restore("PassphraseRight", phrase, encrypted=False, passphrase="extra words")
+        run.check("with its passphrase the P2MR coin comes back", pq_una(node.call("wallet.getbalance")) == EACH)
+        wrong = run.restore("PassphraseWrong", phrase, encrypted=False, passphrase="other words")
+        phrase = ""
+        run.check("with a wrong passphrase it is a different wallet, with no P2MR coin",
+                  wrong.get("first_address") != right.get("first_address") and
+                  pq_una(node.call("wallet.getbalance")) == 0)
+        run.open("PassphraseRight", False)
+        run.try_spend("the wallet restored with its passphrase spends the P2MR coin", pp_txid, 0)
+
+        # 6: beyond the look-ahead.
+        phrase = run.create("Far", encrypted=False)
+        run.own_coins()
+        far = run.p2mr(25)
+        far_txid = run.fund([far])
+        run.restore("FarRestored", phrase, encrypted=False)
+        phrase = ""
+        found = pq_una(node.call("wallet.getbalance"))
+        run.check("a coin at P2MR index 25 is not found by the restore alone (limit: first 20)", found == 0,
+                  f"found {found}")
+        run.check("issuing index 25 again gives the same address", run.p2mr(25)["address"] == far["address"])
+        node.call("wallet.rescanblockchain", [0], timeout=600)
+        run.try_spend("after a rescan the restored wallet spends that coin", far_txid, 0)
+    except Exception as e:
+        run.failures += 1
+        import traceback
+        print(f"FAIL setup: {type(e).__name__} {ascii(str(e))[:400]}", flush=True)
+        traceback.print_exc()
+    finally:
+        node.stop()
+
+    if run.failures:
+        print(f"FAILED: {run.failures} P2MR restore check(s)", flush=True)
+        return 1
+    print("ALL P2MR RESTORE CHECKS PASSED", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1790,16 +1790,24 @@ TEST(WalletMainnetReadiness, InitialOwnerRecoveryNeverGeneratesHistoricalPq) {
         dinero::WalletManager wallet(data);
         assert_rpc_success(dinero::rpc::RpcRestoreWallet(
             make_restore_params("recovered",mnemonic,"","password","bip86"), &wallet));
+        // A restore never recovers or invents the historical (generated)
+        // master: the initial owner stays "recovered", byte for byte. With
+        // nothing sealed under any master yet, the restored wallet gets a new
+        // master of its own (P2MR keys are derived from the phrase; the master
+        // only seals them at rest), issued once and kept apart from the owner.
         const auto owner = wallet.getSetting("wallet_initial_owner_v1");
         ASSERT_FALSE(owner.empty());
         wallet.unlockWallet("password");
-        EXPECT_FALSE(wallet.GetV7PqMasterKey());
-        EXPECT_TRUE(wallet.getSetting("v7_pq_master_key_encrypted").empty());
+        const auto first = wallet.GetV7PqMasterKey();
+        ASSERT_TRUE(first);
+        EXPECT_FALSE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+        EXPECT_FALSE(wallet.getSetting("v7_pq_master_key_encrypted").empty());
         wallet.open("recovered");
         wallet.unlockWallet("password");
-        EXPECT_FALSE(wallet.GetV7PqMasterKey());
+        const auto again = wallet.GetV7PqMasterKey();
+        ASSERT_TRUE(again);
+        EXPECT_EQ(*again, *first);  // the same master after reopening, never a second one
         EXPECT_EQ(wallet.getSetting("wallet_initial_owner_v1"), owner);
-        EXPECT_TRUE(wallet.getSetting("v7_pq_master_key_encrypted").empty());
     }
     fs::remove_all(root);
 }
