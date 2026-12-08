@@ -12,6 +12,10 @@ on:
       - 'tests/**'
   workflow_dispatch:
 
+concurrency:
+  group: shielded-wallet-rehearsal-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   actions: read
