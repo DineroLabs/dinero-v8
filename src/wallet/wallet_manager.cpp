@@ -4083,6 +4083,57 @@ std::string WalletManager::canonicalWalletName(const std::string& name) {
     return sanitize(name);
 }
 
+std::string WalletManager::masterFingerprintHex() const {
+    std::lock_guard<std::recursive_mutex> key_ownership(database_lifecycle_mutex_);
+    if (wallet_locked_ || master_seed_.size() != 64) return {};
+    try {
+        const auto h160 = dinero::crypto::HDKeychain::fromSeed(master_seed_).getHash160();
+        char hex[9];
+        std::snprintf(hex, sizeof(hex), "%02x%02x%02x%02x", h160[0], h160[1], h160[2], h160[3]);
+        return hex;
+    } catch (...) {
+        return {};
+    }
+}
+
+void WalletManager::rememberFingerprint(const std::string& name, uint32_t fingerprint) {
+    std::lock_guard<std::recursive_mutex> database_lock(database_lifecycle_mutex_);
+    if (!registry_db_) return;
+    const uint8_t blob[4] = {static_cast<uint8_t>(fingerprint >> 24), static_cast<uint8_t>(fingerprint >> 16),
+                             static_cast<uint8_t>(fingerprint >> 8), static_cast<uint8_t>(fingerprint)};
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(registry_db_, "UPDATE wallets SET fingerprint = ?1 WHERE name = ?2", -1, &stmt,
+                           nullptr) != SQLITE_OK) {
+        if (stmt) sqlite3_finalize(stmt);
+        return;
+    }
+    sqlite3_bind_blob(stmt, 1, blob, sizeof(blob), SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 2, name.c_str(), -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(stmt) != SQLITE_DONE) WLOG_WARN("Could not record the fingerprint of wallet '" + name + "'");
+    sqlite3_finalize(stmt);
+}
+
+std::map<std::string, std::string> WalletManager::listWalletFingerprints() const {
+    std::lock_guard<std::recursive_mutex> database_lock(database_lifecycle_mutex_);
+    std::map<std::string, std::string> out;
+    if (!registry_db_) return out;
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(registry_db_, "SELECT name, fingerprint FROM wallets", -1, &stmt, nullptr) != SQLITE_OK) {
+        if (stmt) sqlite3_finalize(stmt);
+        return out;
+    }
+    while (sqlite3_step(stmt) == SQLITE_ROW) {
+        const auto* name = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
+        const auto* blob = static_cast<const uint8_t*>(sqlite3_column_blob(stmt, 1));
+        if (!name || !blob || sqlite3_column_bytes(stmt, 1) != 4) continue;
+        char hex[9];
+        std::snprintf(hex, sizeof(hex), "%02x%02x%02x%02x", blob[0], blob[1], blob[2], blob[3]);
+        out[name] = hex;
+    }
+    sqlite3_finalize(stmt);
+    return out;
+}
+
 void WalletManager::unload() {
     std::lock_guard<std::recursive_mutex> database_lock(database_lifecycle_mutex_);
     if (!hasActiveWallet()) {
