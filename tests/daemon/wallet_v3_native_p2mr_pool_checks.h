@@ -217,9 +217,19 @@ TEST(WalletV3NativeP2MRPool, InterruptedFillRepairsAndReseals) {
     }
 }
 
-// A restored, unencrypted wallet has no PQ master on this node: its pool is
-// Taproot-only, P2MR is refused honestly and never makes the pool "low", so
-// the worker does not loop extending it.
+namespace {
+void ExecWalletSql(CanonicalRecoveryFixture& f,const std::string& sql) {
+    auto use=WalletService::AcquireWalletUse(f.wallet);
+    auto lease=use->Wallet().AcquireDatabaseLease();
+    ASSERT_EQ(sqlite3_exec(lease->Database(),sql.c_str(),nullptr,nullptr,nullptr),SQLITE_OK) << sql;
+}
+} // namespace
+
+// A wallet that can never get a PQ master on this node (restored, unencrypted,
+// with no master of its own and a passphrase wrapper left by an older
+// release, so none may be issued): its pool is Taproot-only, P2MR is refused
+// honestly and never makes the pool "low", so the worker does not loop
+// extending it.
 TEST(WalletV3NativeP2MRPool, NoPqMasterKeepsTaprootPoolAndRefusesP2MR) {
     CanonicalRecoveryFixture f(true,true);
     (void)f.MineToWallet();
@@ -231,6 +241,8 @@ TEST(WalletV3NativeP2MRPool, NoPqMasterKeepsTaprootPoolAndRefusesP2MR) {
     params.append("");params.append("");
     const auto restored=rpc_context_wallet_restore(ctx,params);
     ASSERT_FALSE(restored.isMember("error")) << restored.toStyledString();
+    ExecWalletSql(f,"DELETE FROM settings WHERE key='wallet_recovered_pq_master_v1';"
+        "INSERT INTO settings(key,value,updated_at) VALUES('v7_pq_master_key_encrypted','00',0)");
     Deliver(f);
     ASSERT_EQ(NativeState(f),WalletManager::NativeV3State::Complete);
     {
@@ -245,6 +257,48 @@ TEST(WalletV3NativeP2MRPool, NoPqMasterKeepsTaprootPoolAndRefusesP2MR) {
     EXPECT_TRUE(taproot.isMember("address")) << taproot.toStyledString();
     Deliver(f);
     EXPECT_EQ(NativeState(f),WalletManager::NativeV3State::Complete) << "no P2MR extension loop";
+}
+
+// A restored wallet gets its own PQ master at restore, so its v3 pool holds
+// P2MR. An unencrypted wallet restored by an older release (no master,
+// nothing sealed under one) gets its master at its first P2MR request on v3:
+// the request asks to retry while the pool extends, then P2MR is issued.
+TEST(WalletV3NativeP2MRPool, RestoredWalletGetsPqMasterAndOlderRestoreGetsItOnFirstP2MRRequest) {
+    CanonicalRecoveryFixture f(true,true);
+    (void)f.MineToWallet();
+    NativeV3IndexScope v3(f,"v3-native-p2mr-recovered-master-index");
+    ExecutionContext ctx;ctx.daemon=&f.context;
+    din::Json params(Json::arrayValue);
+    params.append("restored-older");
+    params.append("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about");
+    params.append("");params.append("");
+    const auto restored=rpc_context_wallet_restore(ctx,params);
+    ASSERT_FALSE(restored.isMember("error")) << restored.toStyledString();
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        ASSERT_TRUE(use->Wallet().GetV7PqMasterKey().has_value()) << "a restore issues the wallet's own master";
+    }
+    ExecWalletSql(f,"DELETE FROM settings WHERE key='wallet_recovered_pq_master_v1'");
+    Deliver(f);
+    ASSERT_EQ(NativeState(f),WalletManager::NativeV3State::Complete);
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        ASSERT_FALSE(use->Wallet().GetV7PqMasterKey().has_value());
+    }
+    ctx.walletName="restored-older";
+    const auto first=NativeIssue(ctx,"p2mr");
+    if(!first.isMember("address")) {
+        EXPECT_EQ(first["error_code"].asString(),"wallet_native_address_pool_extending") << first.toStyledString();
+        EXPECT_TRUE(first["retryable"].asBool()) << first.toStyledString();
+    }
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        EXPECT_TRUE(use->Wallet().GetV7PqMasterKey().has_value()) << "the first P2MR request issues the master";
+    }
+    Deliver(f);
+    const auto p2mr=NativeIssue(ctx,"p2mr");
+    EXPECT_TRUE(p2mr.isMember("address")) << p2mr.toStyledString();
+    EXPECT_EQ(p2mr["address_type"].asString(),"p2mr") << p2mr.toStyledString();
 }
 
 // A MATURE P2MR coin on a native v3 wallet (unshielded to a pooled P2MR

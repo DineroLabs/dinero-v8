@@ -68,7 +68,9 @@ TEST_F(OrchardCatalogOwner, GeneratedRecoveryAndEncryptedReopenPreserveOwners){
     wallet->createFromBip39("recovered","abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about","");
     auto recovered_seed=wallet->GetMasterSeed();ASSERT_TRUE(recovered_seed);OPENSSL_cleanse(seed.value.data(),seed.value.size());seed.value=std::move(*recovered_seed);
     auto recovered=read();ASSERT_TRUE(recovered);EXPECT_FALSE(recovered->generated);EXPECT_EQ(recovered->revision,1u);EXPECT_TRUE(recovered->accounts.empty());
-    wallet->encryptWallet("recovery-password");wallet->open("recovered");wallet->unlockWallet("recovery-password",0);EXPECT_EQ(read(),recovered);EXPECT_FALSE(wallet->GetV7PqMasterKey());
+    wallet->encryptWallet("recovery-password");wallet->open("recovered");wallet->unlockWallet("recovery-password",0);EXPECT_EQ(read(),recovered);
+    // A recovered wallet gets a P2MR master of its own at its first unlock, never the generated wallet's.
+    const auto recovered_pq=wallet->GetV7PqMasterKey();EXPECT_TRUE(recovered_pq);EXPECT_NE(recovered_pq,pq);
 }
 TEST_F(OrchardCatalogOwner, MissingMalformedAndWrongSeedRefuseBeforeUnlockPublication){
     const auto good=wallet->getSetting(setting);wallet->encryptWallet("catalog-password");

@@ -3682,6 +3682,9 @@ WalletManager::NativePoolIssue WalletManager::issueNativeP2MRPoolAddress(const s
     };
     if (current_wallet_id_ < 0 || !db_ || !sqlite3_get_autocommit(db_))
         throw std::runtime_error("Native P2MR pool owner unavailable");
+    // An unencrypted wallet restored by an older release gets its P2MR master
+    // at its first P2MR request; the pool then extends (opening writes nothing).
+    ensureRecoveredPqMaster();
     auto lease = AcquireDatabaseLease();
     if (lease->LegacyTransparentState() != LegacyTransparentState::Absent)
         throw std::runtime_error("Native P2MR pool requires a native v3 wallet");
