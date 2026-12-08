@@ -85,7 +85,7 @@ class AndroidFixture:
 
     def stop(self):
         if self.forward:
-            subprocess.run([*self.adb, "forward", "--remove", "tcp:" + self.forward], check=True)
+            subprocess.run([*self.adb, "forward", "--remove", "tcp:" + self.forward], capture_output=True)
             self.forward = None
         if self.instrument:
             try:
@@ -93,6 +93,7 @@ class AndroidFixture:
                 if self.instrument.returncode or "INSTRUMENTATION_CODE: -1" not in status:
                     raise RuntimeError("Android instrumentation failed: " + status[-500:])
             except subprocess.TimeoutExpired:
+                subprocess.run([*self.adb, "shell", "am", "force-stop", self.package], check=True)
                 self.instrument.kill()
                 self.instrument.wait()
                 raise

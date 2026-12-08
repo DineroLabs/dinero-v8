@@ -119,7 +119,7 @@ class Device:
         finally:
             self.logs.close()
             if self.platform == "android":
-                subprocess.run([*self.android.adb, "reverse", "--remove", f"tcp:{self.port}"], check=True)
+                subprocess.run([*self.android.adb, "reverse", "--remove", f"tcp:{self.port}"], capture_output=True)
                 self.android.close()
 
 def run(args):
