@@ -146,15 +146,29 @@ struct RegistryRow {
     bool encrypted = false;
     bool empty = false;   // a row the node wrote without ever creating a file for it
 };
-// The node creates a wallet's files under a cleaned name (ASCII letters,
-// digits, space, '_' and '-'), and a wallet named with other letters also
-// left a second registry row under the name as typed, with no file behind
-// it. Such a row holds nothing: no file of that name can ever have existed.
-bool NameTheNodeNeverStoredUnder(const std::string& name) {
-    return !std::all_of(name.begin(), name.end(), [](unsigned char c) {
-        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
-               c == ' ' || c == '_' || c == '-';
-    });
+// The name an older node stored a wallet under: only ASCII letters, digits,
+// space, '_' and '-', trimmed, runs of spaces collapsed, at most 64 bytes,
+// reserved Windows names given a trailing '_'. A wallet named with other
+// letters was stored under this cleaned name, and the node also left a second
+// registry row under the name as typed, with no file behind it.
+std::string OlderStoredName(const std::string& typed) {
+    std::string kept;
+    for (const unsigned char c : typed)
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == ' ' || c == '_' || c == '-')
+            kept.push_back(char(c));
+    const auto first = kept.find_first_not_of(' ');
+    if (first == std::string::npos) return {};
+    kept = kept.substr(first, kept.find_last_not_of(' ') - first + 1);
+    std::string out;
+    for (const char c : kept)
+        if (c != ' ' || out.empty() || out.back() != ' ') out.push_back(c);
+    if (out.size() > 64) out.resize(64);
+    std::string upper = out;
+    std::transform(upper.begin(), upper.end(), upper.begin(), [](unsigned char c) { return char(std::toupper(c)); });
+    for (const char* reserved : {"CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
+                                 "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"})
+        if (upper == reserved) { out += "_"; break; }
+    return out;
 }
 
 // Reads the wallet list from a registry database the caller owns (a copy, or
@@ -419,9 +433,14 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
         const auto p2mr = P2mrFile(plan.source, row.name);
         const auto notes = NotesFile(plan.source, row.name);
         if (!Exists(file)) {
-            // Only a row that can never have had a file is passed over, and
-            // only when nothing at all exists under its name.
-            if (!NameTheNodeNeverStoredUnder(row.name) || FamilyBytes(file) || Exists(p2mr) || Exists(notes))
+            // Passed over only with that bug's exact signature: the wallet
+            // really is there under the older cleaned name (its own row and
+            // its file), and nothing at all exists under this row's name.
+            // Any other row without its file is a missing wallet.
+            const auto stored = OlderStoredName(row.name);
+            const bool sibling = !stored.empty() && stored != row.name && Exists(WalletFile(plan.source, stored)) &&
+                std::any_of(plan.rows.begin(), plan.rows.end(), [&](const RegistryRow& other) { return other.name == stored; });
+            if (!sibling || FamilyBytes(file) || Exists(p2mr) || Exists(notes))
                 Refuse("source_wallet_file_missing", row.name);
             row.empty = true; ++report.empty_rows;
             continue;

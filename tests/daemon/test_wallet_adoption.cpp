@@ -347,27 +347,44 @@ void ARegistryRowThatNeverHadAFileDoesNotBlockTheCopy() {
     Folder old_data("src"), parent("dst");
     MakeSource(old_data.path);
     const std::string typed = "\xC5\xA0tednja";   // "Stednja" with a caron
+    // The wallet itself, as the older node stored it: row and file "tednja".
+    Sql(old_data.path / "wallets" / "wallet_tednja.db", "CREATE TABLE keys(k TEXT);INSERT INTO keys VALUES('s');");
+    Sql(old_data.path / "wallet_registry.db", "INSERT INTO wallets(id,name,path) VALUES(10,'tednja','" +
+        (old_data.path / "wallets" / "wallet_tednja.db").string() + "');");
     const auto orphan = (old_data.path / "wallets" / ("wallet_" + typed + ".db")).string();
     Sql(old_data.path / "wallet_registry.db",
         "INSERT INTO wallets(id,name,path) VALUES(11,'" + typed + "','" + orphan + "');PRAGMA wal_checkpoint(TRUNCATE);");
     const auto target = parent.path / "Dinero-full";
     const auto seen = InspectWalletAdoption(old_data.path, target, kSmallChain);
-    CHECK_EQ(seen.reason, std::string()); CHECK_EQ(seen.empty_rows, size_t(1)); CHECK_EQ(seen.wallets.size(), size_t(2));
+    CHECK_EQ(seen.reason, std::string()); CHECK_EQ(seen.empty_rows, size_t(1)); CHECK_EQ(seen.wallets.size(), size_t(3));
     CHECK(Printed(seen, false).find("\nempty_rows=1\n") != std::string::npos);
     const auto report = AdoptWallets(old_data.path, target, kSmallChain);
     CHECK_EQ(report.reason, std::string()); CHECK_EQ(report.empty_rows, size_t(1));
     CHECK(fs::exists(target / "wallets" / "wallet_Savings.db"));
     CHECK(!fs::exists(target / "wallets" / ("wallet_" + typed + ".db")));
     // The empty row came along and now points inside the new folder too.
-    CHECK_EQ(Query(target / "wallet_registry.db", "SELECT COUNT(*) FROM wallets"), std::string("3|\n"));
+    CHECK_EQ(Query(target / "wallet_registry.db", "SELECT COUNT(*) FROM wallets"), std::string("4|\n"));
+    CHECK(fs::exists(target / "wallets" / "wallet_tednja.db"));
     CHECK(Query(target / "wallet_registry.db", "SELECT path FROM wallets WHERE id=11").find("Dinero-full") != std::string::npos);
     // A row under an ordinary name with no file is still a missing wallet.
     Folder lost("lost"); MakeSource(lost.path);
     fs::remove(lost.path / "wallets" / "wallet_Savings.db");
     CHECK_EQ(InspectWalletAdoption(lost.path, parent.path / "other", kSmallChain).reason, std::string("source_wallet_file_missing"));
+    // A typed-name row with no wallet under the older cleaned name is a
+    // missing wallet too (a newer node stores such a wallet under this very name).
+    Folder alone("alone"); MakeSource(alone.path);
+    Sql(alone.path / "wallet_registry.db", "INSERT INTO wallets(id,name,path) VALUES(11,'" + typed + "','x');PRAGMA wal_checkpoint(TRUNCATE);");
+    CHECK_EQ(InspectWalletAdoption(alone.path, parent.path / "other3", kSmallChain).reason, std::string("source_wallet_file_missing"));
+    // So is one whose cleaned-name row exists but has lost its file.
+    Folder gone("gone"); MakeSource(gone.path);
+    Sql(gone.path / "wallet_registry.db", "INSERT INTO wallets(id,name,path) VALUES(10,'tednja','y');"
+        "INSERT INTO wallets(id,name,path) VALUES(11,'" + typed + "','x');PRAGMA wal_checkpoint(TRUNCATE);");
+    CHECK_EQ(InspectWalletAdoption(gone.path, parent.path / "other4", kSmallChain).reason, std::string("source_wallet_file_missing"));
     // And a typed-name row with anything stored under it is not passed over.
     Folder odd("odd"); MakeSource(odd.path);
-    Sql(odd.path / "wallet_registry.db", "INSERT INTO wallets(id,name,path) VALUES(11,'" + typed + "','x');PRAGMA wal_checkpoint(TRUNCATE);");
+    Sql(odd.path / "wallets" / "wallet_tednja.db", "CREATE TABLE keys(k TEXT);");
+    Sql(odd.path / "wallet_registry.db", "INSERT INTO wallets(id,name,path) VALUES(10,'tednja','y');"
+        "INSERT INTO wallets(id,name,path) VALUES(11,'" + typed + "','x');PRAGMA wal_checkpoint(TRUNCATE);");
     Sql(odd.path / "wallets" / ("v7_p2mr_" + typed + ".sqlite"), "CREATE TABLE p2mr(a TEXT);");
     CHECK_EQ(InspectWalletAdoption(odd.path, parent.path / "other2", kSmallChain).reason, std::string("source_wallet_file_missing"));
 }
