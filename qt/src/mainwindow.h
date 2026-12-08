@@ -10,6 +10,7 @@
 #include "chaintiming.h"
 #include "upgradepolicy.h"
 #include <optional>
+#include <QHash>
 #include <QMap>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -742,6 +743,11 @@ private:
   class QComboBox* cmbWalletSelector_;
   QPushButton* btnLoadWallet_;
   QPushButton* btnRenameWallet_ = nullptr;
+  // Each wallet's BIP32 master fingerprint (from wallet.listwallets and the
+  // open wallet's wallet.getinfo), shown next to the selector.
+  QHash<QString, QString> walletFingerprints_;
+  QLabel* lblWalletFingerprint_ = nullptr;
+  void updateWalletFingerprintLabel();
   // After the node renamed a wallet: moves the app's own per-wallet state
   // to the new name and refreshes the wallet list.
   void handleWalletRenamed(const QJsonObject& result);

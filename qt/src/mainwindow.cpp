@@ -2642,6 +2642,12 @@ void MainWindow::setupUI() {
   btnRenameWallet_->setEnabled(false);
   btnRenameWallet_->setVisible(!singleWalletMode_);
   connect(btnRenameWallet_, &QPushButton::clicked, this, &MainWindow::onRenameSelectedWallet);
+
+  lblWalletFingerprint_ = new QLabel;
+  lblWalletFingerprint_->setObjectName("walletFingerprint");
+  lblWalletFingerprint_->setStyleSheet("QLabel { background: transparent; color: #9fb3c8; }");
+  lblWalletFingerprint_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+  lblWalletFingerprint_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
   connect(cmbWalletSelector_, &QComboBox::currentTextChanged, this, [this]() {
     updateWalletSwitcherState();
   });
@@ -3340,6 +3346,7 @@ void MainWindow::setupUI() {
     walletControlLayout->addWidget(lblWalletSelector);
     cmbWalletSelector_->setMinimumWidth(200);
     walletControlLayout->addWidget(cmbWalletSelector_, 1);
+    walletControlLayout->addWidget(lblWalletFingerprint_);
     btnWalletLock_->setObjectName("walletLock");
     btnLoadWallet_->setObjectName("walletLoad");
     btnRenameWallet_->setObjectName("walletRename");
@@ -8973,6 +8980,11 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       if (!pa.isEmpty()) cachedPrimaryAddress_ = pa;
 
       const QString fingerprint = obj.value("fingerprint").toString();
+      const QString infoWallet = obj.value("wallet_name").toString().trimmed();
+      if (!fingerprint.isEmpty() && !infoWallet.isEmpty()) {
+        walletFingerprints_.insert(infoWallet, fingerprint);
+        updateWalletFingerprintLabel();
+      }
       const int accountIndex = obj.value("account_index").toInt(0);
       if (!fingerprint.isEmpty() && changeAddrMgr_) {
         changeAddrMgr_->setWalletIdentityKey(
@@ -9010,6 +9022,14 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
 
           if (!walletName.isEmpty() && cmbWalletSelector_->findText(walletName) < 0) {
             cmbWalletSelector_->addItem(walletName);
+          }
+          const QString fingerprint =
+              walletVal.isObject() ? walletVal.toObject().value("fingerprint").toString() : QString();
+          if (!walletName.isEmpty() && !fingerprint.isEmpty()) walletFingerprints_.insert(walletName, fingerprint);
+          const int item = cmbWalletSelector_->findText(walletName);
+          if (item >= 0 && walletFingerprints_.contains(walletName)) {
+            cmbWalletSelector_->setItemData(item, tr("Fingerprint %1").arg(walletFingerprints_.value(walletName)),
+                                            Qt::ToolTipRole);
           }
         }
       }
@@ -16045,7 +16065,32 @@ void MainWindow::handleWalletRenamed(const QJsonObject& result) {
   }
 }
 
+void MainWindow::updateWalletFingerprintLabel() {
+  if (!lblWalletFingerprint_) return;
+  // The selected wallet; with one wallet (no selector) the open one.
+  QString wallet = (!singleWalletMode_ && cmbWalletSelector_) ? cmbWalletSelector_->currentText().trimmed()
+                                                              : currentWalletName_;
+  if (wallet.isEmpty()) wallet = currentWalletName_;
+  if (wallet.isEmpty()) {
+    lblWalletFingerprint_->clear();
+    lblWalletFingerprint_->setVisible(false);
+    return;
+  }
+  const QString fingerprint = walletFingerprints_.value(wallet);
+  lblWalletFingerprint_->setVisible(true);
+  if (fingerprint.isEmpty()) {
+    lblWalletFingerprint_->setText(tr("Fingerprint —"));
+    lblWalletFingerprint_->setToolTip(tr("Open wallet '%1' once to show its fingerprint.").arg(wallet));
+  } else {
+    lblWalletFingerprint_->setText(tr("Fingerprint %1").arg(fingerprint));
+    lblWalletFingerprint_->setToolTip(tr("Fingerprint of wallet '%1'. It comes from the wallet's recovery words, "
+                                         "so this wallet shows the same fingerprint on every device, whatever "
+                                         "its name there.").arg(wallet));
+  }
+}
+
 void MainWindow::updateWalletSwitcherState() {
+  updateWalletFingerprintLabel();
   if (!cmbWalletSelector_ || !btnLoadWallet_) {
     return;
   }

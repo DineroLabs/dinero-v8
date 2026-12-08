@@ -1145,6 +1145,39 @@ private Q_SLOTS:
         QVERIFY(window->cmbWalletSelector_->findText("Tango") < 0);
     }
 
+    // Each wallet shows its fingerprint, the identity that is the same on
+    // every device for one recovery phrase; a wallet without one on record
+    // says so instead of showing another wallet's.
+    void eachWalletShowsItsFingerprint() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        QVERIFY(bindTestWallet(*window, "Sierra"));
+        auto* rpc = window->findChild<RpcClient*>();
+        QVERIFY(rpc);
+        Q_EMIT rpc->rpcResult("wallet.listwallets", QJsonArray{
+            QJsonObject{{"name", "Sierra"}, {"fingerprint", "01a488ab"}},
+            QJsonObject{{"name", "Tango"}}});
+        QCoreApplication::processEvents();
+        QVERIFY(window->lblWalletFingerprint_);
+        window->cmbWalletSelector_->setCurrentText("Sierra");
+        window->updateWalletSwitcherState();
+        QVERIFY2(window->lblWalletFingerprint_->text().contains("01a488ab"),
+                 qPrintable(window->lblWalletFingerprint_->text()));
+        const int sierra = window->cmbWalletSelector_->findText("Sierra");
+        QVERIFY(window->cmbWalletSelector_->itemData(sierra, Qt::ToolTipRole).toString().contains("01a488ab"));
+        window->cmbWalletSelector_->setCurrentText("Tango");
+        window->updateWalletSwitcherState();
+        QVERIFY(!window->lblWalletFingerprint_->text().contains("01a488ab"));
+        // The open wallet's info fills in its fingerprint when the list had none.
+        Q_EMIT rpc->rpcResult("wallet.getinfo", QJsonObject{
+            {"hd_enabled", true}, {"wallet_name", "Sierra"}, {"fingerprint", "0badf00d"}, {"unlocked", true}});
+        QCoreApplication::processEvents();
+        window->cmbWalletSelector_->setCurrentText("Sierra");
+        window->updateWalletSwitcherState();
+        QVERIFY2(window->lblWalletFingerprint_->text().contains("0badf00d"),
+                 qPrintable(window->lblWalletFingerprint_->text()));
+    }
+
     void activeWalletIsNeverReopened() {
         auto window = makeWindow();
         QVERIFY(window);
