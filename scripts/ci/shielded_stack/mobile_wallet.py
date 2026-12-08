@@ -48,7 +48,10 @@ class Device:
         self.phase = phase
         executable = artifact / "regtest/shielded_wallet_driver"
         if self.platform == "android":
-            self.datadir, cmd = self.android.install(artifact, chain)
+            datadir, cmd = self.android.install(artifact, chain)
+            if hasattr(self, "datadir") and self.datadir != datadir:
+                raise ValueError("Android replacement selected a different wallet directory")
+            self.datadir = datadir
         else:
             cmd = ["xcrun", "simctl", "spawn", self.serial, str(executable)]
         self.process = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.logs, text=True)
@@ -75,11 +78,18 @@ class Device:
         self.process.stdin.write(json.dumps(dict(op=op, **fields)) + "\n")
         self.process.stdin.flush()
         value = self.answers.get(timeout=240)
+        if value is None and self.platform == "android":
+            self.require_worker()
         if value == {"driver_error": "RPC returned no response"}:
             raise RpcPaused("NodeCore did not admit the RPC")
         if value is None or isinstance(value, dict) and "driver_error" in value:
             raise RuntimeError(f"mobile {op} failed: {value}")
         return value
+
+    def require_worker(self):
+        for line in reversed(self.android.diagnostics()):
+            if "[nodecore_ffi] worker stopped: " in line:
+                raise RuntimeError(line.strip())
 
     def rpc(self, method, params):
         value = self.call("rpc", method=method, params=params)
@@ -164,7 +174,12 @@ def run(args):
 
         def sync():
             tip = miner.rpc("getbestblockhash")
+            diagnostic_at = time.monotonic() + 5
             def at_parent():
+                nonlocal diagnostic_at
+                if args.platform == "android" and time.monotonic() >= diagnostic_at:
+                    device.require_worker()
+                    diagnostic_at = time.monotonic() + 5
                 try:
                     return device.rpc("getbestblockhash", []) == tip
                 except RpcPaused:
