@@ -23,3 +23,23 @@ Four new enabled component tests exercise generated-master preservation across p
 Fresh Orchard-enabled and disabled configurations built the full daemon and declared wallet targets. Each executed 19 selected CTests successfully, including all four new ownership cases and the existing restore/encryption regressions. All 69 project C++ translation units selected by the actual component link map were freshly compiled with ASan/UBSan after the final C++ edit; 1,287 source/header hashes remained stable and 13 cases passed. Copied-source controls restoring unlock-time random generation, omitting the delivery-identity binding, and classifying recovery as generation each failed the intended named assertion without a fixture exception or sanitizer diagnosis. The restored implementation passed all four new cases. No initial original-source RED claim is made.
 
 The discovery map uses normal project archives to select the graph; instrumented/control maps contain no project C++ archive members. External libraries, Rust, C and PQClean remain uninstrumented, macOS LSan is disabled, and the full ARM RocksDB gate remains open. The daemon, disabled binary and separate lease suite are outside this 69-file sanitizer graph. These are actual RPC-component/SQLite tests, not JSON transport or whole-node release qualification. Current-source Linux qualification is pending. Private evidence retains the initial compile error and encrypted-create failure as well as the completed results.
+
+## Update 2026-12-08: a restored wallet gets a master of its own
+
+A restored wallet used to have no PQ master at all, so it could not issue, see or spend P2MR addresses even though their keys are derived from the phrase (`DerivePQSeed` over m/88'/1448'/account'/change/index). The master only seals those derived seeds at rest. The rule above still holds: a restore never recovers or invents the historical master, and a replacement master is never created.
+
+What changed: a restored wallet with nothing sealed under any master gets one new master, issued once.
+
+- It is stored in its own setting, `wallet_recovered_pq_master_v1`: `"DNRP01"` + delivery identity (64 hex) + master (32 bytes), sealed with a key derived from the seed (domain `Dinero WalletManager recovered PQ owner v1`), and bound to the wallet's delivery identity like the initial owner.
+- The initial-owner envelope is not touched. It still records "recovered", so Orchard provenance and every check that treats an initial master as evidence of generation (`InitialPqMasterPresentInTransaction`) are unchanged. Older releases ignore the unknown setting and open the wallet, with P2MR unavailable.
+- Issuance runs inside the unlock transaction (encrypted wallets), or in its own transaction when an unencrypted wallet is opened. It uses a plain `INSERT`, so a second issuance fails instead of replacing the first. It issues only if all of the following hold:
+  - the initial owner exists and carries no master;
+  - no recovered master and no `v7_pq_master_key_encrypted` wrapper exist;
+  - the P2MR store holds no keys for the wallet.
+  Otherwise it issues nothing and logs why. A wallet whose store holds keys sealed under a master that is gone still fails to unlock, as before.
+- Readers of the master (unlock, `GetV7PqMasterKey`, the PQ inventory checks) take it from either owner. The first unlock of an encrypted wallet wraps it with the passphrase, as it does a generated master.
+- `wallet.restore` registers P2MR addresses 0..19 (account 0, external, leaf 0) before its rescan. The native v3 route pools the same range once the wallet has a master. Coins at other account, change or leaf values, or past index 19, are found once those addresses are issued again and the chain rescanned.
+
+P2MR keys imported with `wallet.importp2mrseed` are not derived from the phrase and still need the wallet backup.
+
+Qualification: `P2MRRestoreFromPhrase` (regtest, unencrypted and encrypted; upgrade of a wallet restored without a master; refusal when the store holds keys under another master; BIP39 passphrase; coin beyond the look-ahead) and the updated `InitialOwnerRecoveryNeverGeneratesHistoricalPq`.

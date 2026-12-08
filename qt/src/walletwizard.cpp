@@ -812,8 +812,8 @@ CreateSeedPage::CreateSeedPage(ConnectionManager* connMgr, QWidget* parent)
     "<b>Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.</b><br><br>"
     "✅ <b>Taproot lane:</b> BIP86 <code>din1p...</code> addresses for mobile-friendly payments<br>"
     "✅ <b>Quantum-safe lane:</b> purpose 88 P2MR <code>din1r...</code> addresses using ML-DSA-65 in Qt<br><br>"
-    "P2MR keys are generated separately. A seed phrase alone cannot restore them or their funds. "
-    "Keep a separate wallet backup before receiving to a P2MR address."
+    "P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. "
+    "Only P2MR keys imported from a separate seed need a wallet backup."
   ));
   compatInfo->setWordWrap(true);
   compatLayout->addWidget(compatInfo);
@@ -1654,8 +1654,8 @@ SetPasswordPage::SetPasswordPage(QWidget* parent) : QWizardPage(parent) {
   layout->addWidget(lblMatch_);
   
   auto* warning = new QLabel(tr(
-    "⚠️ <b>Important:</b> Keep your seed phrase and a separate wallet backup. "
-    "The seed can restore Taproot addresses, but not separately generated P2MR keys."
+    "⚠️ <b>Important:</b> Keep your seed phrase safe. It restores your Taproot and P2MR "
+    "addresses; only P2MR keys imported from a separate seed also need a wallet backup."
   ));
   warning->setWordWrap(true);
   warning->setStyleSheet("QLabel { background: #fab005; padding: 8px; border-radius: 4px; margin-top: 10px; }");

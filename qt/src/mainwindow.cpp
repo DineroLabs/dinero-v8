@@ -3369,8 +3369,8 @@ void MainWindow::setupUI() {
     
     auto *compatSummaryRow = new QHBoxLayout;
     auto *lblCompatSummary = new QLabel(tr(
-        "<b>Back up both key types:</b> your BIP39 seed restores Taproot addresses, "
-        "but P2MR keys need a separate wallet backup."));
+        "<b>One recovery phrase for every address type:</b> your BIP39 seed restores Taproot "
+        "and P2MR addresses. Only P2MR keys imported from a separate seed need a wallet backup."));
     lblCompatSummary->setWordWrap(true);
     compatSummaryRow->addWidget(lblCompatSummary, 1);
     auto *btnSeedAbout = new QPushButton(tr("About seed compatibility"));
@@ -3384,9 +3384,11 @@ void MainWindow::setupUI() {
         "<b>Keep a backup of your wallet and seed phrase.</b><br><br>"
         "<b>BIP39 seed phrase</b> restores BIP86 Taproot addresses (<code>din1p...</code>) "
         "on supported desktop and mobile wallets. "
-        "<b>P2MR</b> addresses (<code>din1r...</code>) use separately generated "
-        "quantum-safe keys. A seed phrase alone does not restore those keys or their funds; "
-        "preserve a separate wallet backup before receiving to P2MR addresses.<br><br>"
+        "<b>P2MR</b> addresses (<code>din1r...</code>) use quantum-safe keys derived from the "
+        "same seed phrase, so restoring the phrase restores them and their funds. A restore "
+        "checks the first 20 P2MR addresses; funds on later ones appear once those addresses "
+        "are issued again. Only P2MR keys imported from a separate seed are not in the phrase: "
+        "keep a wallet backup for those.<br><br>"
         "✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend<br>"
         "✅ Mobile - seed-compatible Taproot payments on supported apps"
     ));
