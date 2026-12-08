@@ -17,6 +17,11 @@ Plain regtest dinerod, offline. Checks:
   4. Renaming onto an existing wallet's name is refused and changes nothing.
   5. A leftover file under the new name makes the rename refuse and change
      nothing (the file would otherwise be taken over by the renamed wallet).
+  6. Without a restart, a new wallet under the old name gets stores of its
+     own; the renamed wallet's shielded note store (which the node had open)
+     is not touched.
+  7. Without a restart, a renamed wallet opens under its new name and no
+     file reappears under the old one.
 
 Usage: test_wallet_rename.py DINEROD
 """
@@ -76,6 +81,7 @@ def main():
         node.call("wallet.createhd", {"name": "tednja", "word_count": 12})
         node.call("wallet.open", {"name": "tednja"})
         address = node.address()
+        node.call("wallet.listshielded")  # opens tednja's shielded note store in the node
         node.call("wallet.createhd", {"name": "Other", "word_count": 12})
         node.call("wallet.open", {"name": "Other"})
         expect("v7_p2mr_tednja.sqlite" in files(node), f"setup: no p2mr store for tednja: {ascii(files(node))}")
@@ -128,7 +134,43 @@ def main():
             expect(refused(node, "My Spare", "Fresh"), "a leftover file under the new name was not refused")
             expect((registry_rows(node), files(node)) == before, "a refused rename changed something")
 
+        def reused_old_name_gets_fresh_stores():
+            # No restart in between: the node still has the renamed wallet's
+            # shielded note store open from its last use. A new wallet under
+            # the old name must get its own store, never that one.
+            node.call("wallet.createhd", {"name": "Temp", "word_count": 12})
+            node.call("wallet.open", {"name": "Temp"})
+            node.call("wallet.listshielded")
+            node.call("wallet.open", {"name": "Other"})
+            expect("shielded_notes_Temp.sqlite" in files(node), f"setup: no store for Temp: {ascii(files(node))}")
+            reply = rename(node, "Temp", "Темп")
+            expect(isinstance(reply, dict) and reply.get("name") == "Темп", f"rename reply: {ascii(str(reply))}")
+            node.call("wallet.createhd", {"name": "Temp", "word_count": 12})
+            node.call("wallet.open", {"name": "Temp"})
+            node.call("wallet.listshielded")
+            node.call("wallet.open", {"name": "Other"})
+            # If the node had kept the renamed store under the old name, it
+            # would have used that one and never created this file.
+            expect("shielded_notes_Temp.sqlite" in files(node),
+                   f"the new wallet has no shielded note store of its own: {ascii(files(node))}")
+
+        def renamed_opens_without_restart():
+            node.call("wallet.createhd", {"name": "Second", "word_count": 12})
+            node.call("wallet.open", {"name": "Second"})
+            second_address = node.address()
+            node.call("wallet.listshielded")
+            node.call("wallet.open", {"name": "Other"})
+            reply = rename(node, "Second", "Друга")
+            expect(isinstance(reply, dict) and reply.get("name") == "Друга", f"rename reply: {ascii(str(reply))}")
+            node.call("wallet.open", {"name": "Друга"})
+            expect(second_address in node.addresses(), "the renamed wallet does not have its address")
+            node.call("wallet.open", {"name": "Other"})
+            expect(not any("Second" in f for f in files(node)),
+                   f"files came back under the old name: {ascii(files(node))}")
+
         case("a closed wallet is renamed for good", renamed_for_good)
+        case("a new wallet under the old name gets fresh stores", reused_old_name_gets_fresh_stores)
+        case("a renamed wallet opens without a restart", renamed_opens_without_restart)
         case("punctuation is cleaned once", punctuation_cleaned)
         case("the open wallet is not renamed", open_wallet_refused)
         case("an existing name is not taken", existing_name_refused)
@@ -137,9 +179,9 @@ def main():
         node.stop()
 
     if failures:
-        print(f"FAILED: {failures} of 5 wallet rename checks", flush=True)
+        print(f"FAILED: {failures} of 7 wallet rename checks", flush=True)
         return 1
-    print("ALL 5 WALLET RENAME CHECKS PASSED", flush=True)
+    print("ALL 7 WALLET RENAME CHECKS PASSED", flush=True)
     return 0
 
 
