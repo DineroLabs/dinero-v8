@@ -6679,6 +6679,26 @@ void WalletManager::rewriteEncryptionPolicy(const std::string &old_passphrase,
         if (pq_master_key_loaded_ &&
             CRYPTO_memcmp(pq_plain.value.data(), pq_master_key_.data(), 32) != 0)
             throw std::runtime_error("Live P2MR master key mismatch");
+    } else if (encrypted) {
+        // A restored wallet's master (issued when the restore opened it, before
+        // this encryption) is wrapped with the new passphrase now, not at first
+        // unlock: an older release opening the wallet in between would find no
+        // wrapper, generate a master of its own at first unlock, and the two
+        // would then disagree. Only when the initial owner authenticates and
+        // carries no master; a generated master keeps being wrapped at its
+        // first authenticated unlock, and a damaged or foreign owner gets no
+        // wrapper here.
+        std::optional<std::array<uint8_t, 32>> initial;
+        bool owner_ok = true;
+        try { initial = loadInitialPqMaster(seed.value); } catch (const std::exception&) { owner_ok = false; }
+        if (initial) OPENSSL_cleanse(initial->data(), initial->size());
+        if (owner_ok && !initial) {
+            auto recovered = loadRecoveredPqMaster(seed.value);
+            if (recovered) {
+                pq_plain.value.assign(reinterpret_cast<const char*>(recovered->data()), recovered->size());
+                OPENSSL_cleanse(recovered->data(), recovered->size());
+            }
+        }
     }
     std::string salt_hex, verify_hex;
     if (encrypted) {
@@ -7072,7 +7092,8 @@ void WalletManager::issueRecoveredPqMasterOnOpen() {
         IssuedAddressTransaction transaction(db_);
         const auto why = issueRecoveredPqMasterIfEligible(master_seed_);
         transaction.Commit();
-        if (!why.empty()) WLOG_INFO("P2MR master not issued for wallet '" + current_ + "': " + why);
+        if (!why.empty() && why != "no initial owner record")
+            WLOG_INFO("P2MR master not issued for wallet '" + current_ + "': " + why);
     } catch (const std::exception& e) {
         WLOG_WARN("P2MR master not issued for wallet '" + current_ + "': " + e.what());
     }
@@ -7092,7 +7113,8 @@ std::optional<std::array<uint8_t, 32>> WalletManager::loadRecoveredPqMaster(
     const auto* text = reinterpret_cast<const char*>(sqlite3_column_text(owner.value.get(), 0));
     const int size = sqlite3_column_bytes(owner.value.get(), 0);
     std::vector<uint8_t> bytes;
-    if (!text || !util::unhex(std::string(text, size), bytes))
+    // AES-GCM of the 102-byte payload: 12-byte nonce + 102 + 16-byte tag, hex.
+    if (!text || size != 2 * (12 + 102 + 16) || !util::unhex(std::string(text, size), bytes))
         throw std::runtime_error("Recovered PQ owner encoding invalid");
     owner.Done();
     struct Secret { std::string value; ~Secret() { secureClearString(value); } } key{RecoveredPqKey(seed)}, plain;
@@ -7147,9 +7169,13 @@ std::string WalletManager::issueRecoveredPqMasterIfEligible(const std::vector<ui
     // Nothing may already be sealed under another master.
     const std::string store_path = GetV7P2MRStorePath();
     if (store_path.empty()) return "no open wallet";
+    // symlink_status, as every other store reader: a link, even a dangling
+    // one (a store on a volume that is not mounted), counts as present.
     std::error_code ec;
-    const bool store_exists = std::filesystem::exists(store_path, ec);
-    if (ec) return "the P2MR key store could not be checked";
+    const auto store_status = std::filesystem::symlink_status(store_path, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory) return "the P2MR key store could not be checked";
+    if (std::filesystem::is_symlink(store_status)) return "the P2MR key store is a link";
+    const bool store_exists = std::filesystem::exists(store_status);
     if (store_exists) {
         wallet::V7P2MRStore store;
         if (store.OpenExistingReadOnly(store_path) != wallet::V7P2MRStore::OpenResult::Ok)
@@ -7388,7 +7414,7 @@ void WalletManager::unlockWallet(const std::string& passphrase, int timeoutSecon
 
     // A restored wallet with nothing sealed under another master gets its
     // own master now, in this transaction, so the wrapper below seals it.
-    if (const auto why = issueRecoveredPqMasterIfEligible(seed.value); !why.empty())
+    if (const auto why = issueRecoveredPqMasterIfEligible(seed.value); !why.empty() && why != "no initial owner record")
         WLOG_INFO("P2MR master not issued for wallet '" + current_ + "': " + why);
     // Read every known master owner in the same transaction. A malformed
     // present owner is an error even when another wrapper can be decrypted.

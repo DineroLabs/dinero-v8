@@ -8326,8 +8326,9 @@ din::Json rpc_context_wallet_recoversnapshot(const ExecutionContext& ctx,const d
 }
 
 // Registers P2MR addresses 0..19 (account 0, external, leaf 0) of a restored
-// wallet. Its P2MR master was issued when it was opened (unencrypted) or is
-// issued at this unlock (encrypted). Failures are reported, never fatal.
+// wallet. Its P2MR master was issued when the restore opened it (before any
+// encryption); an encrypted restore is unlocked here with its password and
+// locked again. Failures are reported, never fatal.
 static void AddRestoreP2MRLookahead(const ExecutionContext& ctx, din::Json& result, const din::Json& params) {
     constexpr int kP2MRLookahead = 20;
     auto* p2mr = g_rpcRegistry.lookup("wallet.getnewp2mraddress");
@@ -8360,7 +8361,12 @@ static void AddRestoreP2MRLookahead(const ExecutionContext& ctx, din::Json& resu
         result["p2mr_error"] = e.what();
     }
     if (relock && !mgr.isWalletLocked()) {
-        try { mgr.lockWallet(); } catch (...) {}
+        try {
+            mgr.lockWallet();
+        } catch (const std::exception& e) {
+            dinero::g_logger.error(std::string("Restore could not lock the wallet again: ") + e.what());
+            result["p2mr_error"] = "the wallet could not be locked again after recovering P2MR addresses";
+        }
     }
 }
 
@@ -8445,6 +8451,13 @@ din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Jso
                 wallet_service->get().setSetting(
                     dinero::WalletManager::kOrchardAccount0RestorePendingSetting, "1");
             wallet_service->EnsureRuntimeWalletBindings();
+            // P2MR keys come from the phrase too: register the first addresses
+            // (the same look-ahead as for Taproot) before the rescan, so coins
+            // already sent to them are found. Done while this restore still
+            // owns wallet creation, so it can only act on the restored wallet.
+            if (result.isMember("success") && result["success"].asBool() && !native_v3_recovery &&
+                rescan_requested)
+                AddRestoreP2MRLookahead(ctx, result, params);
         }
     }
 
@@ -8453,10 +8466,6 @@ din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Jso
         if (native_v3_recovery) {
             result["history_recovery"] = "native_v3_after_unlock";
         } else if (rescan_requested) {
-            // P2MR keys come from the phrase too: register the first addresses
-            // (the same look-ahead as for Taproot) before the rescan, so coins
-            // already sent to them are found.
-            AddRestoreP2MRLookahead(ctx, result, params);
             din::Json rescan_params(Json::arrayValue);
             rescan_params.append(0);
             din::Json rescan_result = rpc_context_wallet_rescanblockchain(ctx, rescan_params);

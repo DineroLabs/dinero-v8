@@ -31,12 +31,17 @@ A restored wallet used to have no PQ master at all, so it could not issue, see o
 What changed: a restored wallet with nothing sealed under any master gets one new master, issued once.
 
 - It is stored in its own setting, `wallet_recovered_pq_master_v1`: `"DNRP01"` + delivery identity (64 hex) + master (32 bytes), sealed with a key derived from the seed (domain `Dinero WalletManager recovered PQ owner v1`), and bound to the wallet's delivery identity like the initial owner.
-- The initial-owner envelope is not touched. It still records "recovered", so Orchard provenance and every check that treats an initial master as evidence of generation (`InitialPqMasterPresentInTransaction`) are unchanged. Older releases ignore the unknown setting and open the wallet, with P2MR unavailable.
-- Issuance runs inside the unlock transaction (encrypted wallets), or in its own transaction when an unencrypted wallet is opened. It uses a plain `INSERT`, so a second issuance fails instead of replacing the first. It issues only if all of the following hold:
+- The initial-owner envelope is not touched. It still records "recovered", so Orchard provenance and every check that treats an initial master as evidence of generation (`InitialPqMasterPresentInTransaction`) are unchanged.
+- Downgrade: older releases read only the envelope and the passphrase wrapper.
+  - An encrypted restored wallet has its master wrapped as soon as it is encrypted (see below). An older 8.2.x release then has the master through the wrapper, and P2MR keeps working there.
+  - An unencrypted restored wallet that has P2MR keys cannot have them authenticated by an older release. There, unlock and v3 enrollment/pool extension fail with "Recovery PQ master unavailable" until the wallet is opened by this release or later again.
+  - Going back to an older release is therefore not supported once a restored wallet has used P2MR.
+- Issuance runs in its own transaction when an unencrypted wallet is opened: `wallet.restore` opens the new wallet before any encryption, so that is where a restore gets its master. For a wallet restored by an older release, it runs inside the unlock transaction (encrypted) or on open (unencrypted). It uses a plain `INSERT`, so a second issuance fails instead of replacing the first. It issues only if all of the following hold:
   - the initial owner exists and carries no master;
   - no recovered master and no `v7_pq_master_key_encrypted` wrapper exist;
   - the P2MR store holds no keys for the wallet.
-  Otherwise it issues nothing and logs why. A wallet whose store holds keys sealed under a master that is gone still fails to unlock, as before.
+  Otherwise it issues nothing and logs why. A store that is a link (even a dangling one) counts as present. A wallet whose store holds keys sealed under a master that is gone still fails to unlock, as before.
+- When a restored wallet is encrypted, its recovered master is wrapped with the new passphrase in the same transaction, if the initial owner authenticates and carries no master. A generated master is still wrapped at its first authenticated unlock. As a consequence, `wallet.decrypt` is refused for a restored wallet that has a master, as it already was for generated wallets after their first unlock ("P2MR master key requires encrypted wallet policy").
 - Readers of the master (unlock, `GetV7PqMasterKey`, the PQ inventory checks) take it from either owner. The first unlock of an encrypted wallet wraps it with the passphrase, as it does a generated master.
 - `wallet.restore` registers P2MR addresses 0..19 (account 0, external, leaf 0) before its rescan. The native v3 route pools the same range once the wallet has a master. Coins at other account, change or leaf values, or past index 19, are found once those addresses are issued again and the chain rescanned.
 
