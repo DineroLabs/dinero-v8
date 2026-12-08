@@ -20,6 +20,8 @@ The historical suites replay committed mainnet headers and exercise Orchard stat
 
 Successful candidates retain a checksummed evidence image in the calling repository's GitHub Container Registry package ending in `-shielded-qualification`. The workflow summary records the image digest. The image includes source, immutable input identities, binaries and test results. GitHub Actions artifacts also expose the intermediate results of individual jobs.
 
+Failed candidates retain the available binaries, source archives and test results under an `incomplete-` image tag. The checksummed `unqualified.json` records which jobs failed. The failed checks continue to block qualification.
+
 ## Production selection
 
 The shipping Cargo manifest and its upstream-only dependency check continue to select the published crates. Qualification and the evidence image grant no release authority. A future switch requires a signed release that records the exact qualified fork commit, vendored Cargo.lock and SHA-256 of the standalone source tar, and binds the Core and mobile build inputs to that evidence. Rollback uses the upstream graph from a signed release after verifying the reverse wallet test for that release pair.

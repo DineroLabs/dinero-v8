@@ -295,6 +295,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           path: evidence
+          pattern: '@(shielded-sources|cross-verification|crypto-*|wallets-*|build-@(linux|macos|ios|android|ios-device|android-arm64)-@(prior|upstream|vendored))'
       - name: Retain binary, source and test evidence by digest
         env:
           GH_TOKEN: ${{ github.token }}
@@ -308,6 +309,45 @@ jobs:
           python3 tools/scripts/ci/shielded_stack/seal.py evidence "$CANDIDATE" "$PRIOR" "$HARNESS" \
             --caller "$GITHUB_REPOSITORY" --caller-commit "$GITHUB_SHA" --prior-tag "$PRIOR_TAG" --prior-app "$PRIOR_APP"
           image="ghcr.io/${GITHUB_REPOSITORY,,}-shielded-qualification:$CANDIDATE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          printf 'FROM scratch\nCOPY . /evidence/\n' | docker build -t "$image" -f - evidence
+          docker push "$image"
+          docker inspect --format '{{index .RepoDigests 0}}' "$image" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  retain-failure:
+    needs: [resolve, sources, crypto, build, cross-verify, wallets, qualify]
+    if: always() && !cancelled() && needs.resolve.outputs.active == 'true' && contains(needs.*.result, 'failure')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          path: evidence
+          pattern: '@(shielded-sources|cross-verification|crypto-*|wallets-*|build-@(linux|macos|ios|android|ios-device|android-arm64)-@(prior|upstream|vendored))'
+      - name: Retain available evidence from the failed candidate by digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_RESULTS: ${{ toJSON(needs) }}
+          CANDIDATE: ${{ needs.resolve.outputs.candidate }}
+        run: |
+          mkdir -p evidence
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          root = Path("evidence")
+          jobs = json.loads(os.environ["JOB_RESULTS"])
+          row = dict(qualified=False, candidate=os.environ["CANDIDATE"],
+                     pins=jobs["resolve"]["outputs"], jobs={k: v["result"] for k, v in jobs.items()})
+          (root / "unqualified.json").write_text(json.dumps(row, indent=2) + "\n")
+          files = sorted(p for p in root.rglob("*") if p.is_file())
+          with (root / "SHA256SUMS").open("w") as sums:
+              for p in files:
+                  with p.open("rb") as f:
+                      print(hashlib.file_digest(f, "sha256").hexdigest(), " " + p.relative_to(root).as_posix(), file=sums)
+          PY
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-shielded-qualification:incomplete-$CANDIDATE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           printf 'FROM scratch\nCOPY . /evidence/\n' | docker build -t "$image" -f - evidence
           docker push "$image"
