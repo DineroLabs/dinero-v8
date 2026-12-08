@@ -144,7 +144,18 @@ struct RegistryRow {
     int64_t id = 0;
     std::string name, path;
     bool encrypted = false;
+    bool empty = false;   // a row the node wrote without ever creating a file for it
 };
+// The node creates a wallet's files under a cleaned name (ASCII letters,
+// digits, space, '_' and '-'), and a wallet named with other letters also
+// left a second registry row under the name as typed, with no file behind
+// it. Such a row holds nothing: no file of that name can ever have existed.
+bool NameTheNodeNeverStoredUnder(const std::string& name) {
+    return !std::all_of(name.begin(), name.end(), [](unsigned char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+               c == ' ' || c == '_' || c == '-';
+    });
+}
 
 // Reads the wallet list from a registry database the caller owns (a copy, or
 // a file opened read-only with no sidecars to replay).
@@ -402,12 +413,19 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
     if (plan.rows.empty()) Refuse("source_no_wallets");
 
     std::set<fs::path> expected;
-    for (const auto& row : plan.rows) {
+    for (auto& row : plan.rows) {
         if (!SafeName(row.name)) Refuse("source_wallet_name_unsafe", row.name);
         const auto file = WalletFile(plan.source, row.name);
-        if (!Exists(file)) Refuse("source_wallet_file_missing", row.name);
         const auto p2mr = P2mrFile(plan.source, row.name);
         const auto notes = NotesFile(plan.source, row.name);
+        if (!Exists(file)) {
+            // Only a row that can never have had a file is passed over, and
+            // only when nothing at all exists under its name.
+            if (!NameTheNodeNeverStoredUnder(row.name) || FamilyBytes(file) || Exists(p2mr) || Exists(notes))
+                Refuse("source_wallet_file_missing", row.name);
+            row.empty = true; ++report.empty_rows;
+            continue;
+        }
         for (const auto& db : {file, p2mr, notes})
             for (const auto* suffix : kSidecars) {
                 auto part = db; part += suffix;
@@ -439,6 +457,7 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
         Refuse("source_unregistered_wallet_file", entry.path().filename().string());
     }
     if (error) Refuse("source_registry_unreadable", "wallets");
+    if (report.wallets.empty()) Refuse("source_no_wallets");
     std::sort(plan.descriptor_files.begin(), plan.descriptor_files.end());
     report.descriptor_files = plan.descriptor_files.size();
 
@@ -549,6 +568,7 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
 
         CopyFamily(plan.source / "wallet_registry.db", staging / "wallet_registry.db");
         for (const auto& row : plan.rows) {
+            if (row.empty) continue;
             CopyFamily(WalletFile(plan.source, row.name), WalletFile(staging, row.name));
             const auto from = SideStores(plan.source, row.name), to = SideStores(staging, row.name);
             for (size_t i = 0; i < from.size(); ++i)
@@ -573,6 +593,7 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
         // Settle the copies (never the sources) and point the copied registry
         // at the copied wallet files.
         for (const auto& row : plan.rows) {
+            if (row.empty) continue;
             SettleCopy(WalletFile(staging, row.name));
             for (const auto& store : SideStores(staging, row.name))
                 if (Exists(store)) SettleCopy(store);
@@ -649,6 +670,7 @@ void PrintAdoptionReport(std::ostream& out, const AdoptionReport& report, bool a
     out << "target_free_bytes=" << report.target_free_bytes << '\n';
     out << "hd_seed=" << (report.has_hd_seed ? 1 : 0) << '\n';
     out << "descriptor_files=" << report.descriptor_files << '\n';
+    out << "empty_rows=" << report.empty_rows << '\n';
     out << "wallet_count=" << report.wallets.size() << '\n';
     for (const auto& wallet : report.wallets)
         out << "wallet=" << wallet.id << " locked=" << (wallet.encrypted ? 1 : 0)

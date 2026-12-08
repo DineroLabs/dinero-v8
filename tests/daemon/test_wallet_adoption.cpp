@@ -340,6 +340,38 @@ void TheSameSourceUnderAnotherSpellingIsRecognised() {
     CHECK_EQ(AdoptWallets(other.path, target, kSmallChain).reason, std::string("target_other_source"));
 }
 
+// A wallet named with non-English letters left a second registry row under
+// the name as typed, with no file. The folder is still recovered: the real
+// wallet travels, the empty row is kept as it was and reported.
+void ARegistryRowThatNeverHadAFileDoesNotBlockTheCopy() {
+    Folder old_data("src"), parent("dst");
+    MakeSource(old_data.path);
+    const std::string typed = "\xC5\xA0tednja";   // "Stednja" with a caron
+    const auto orphan = (old_data.path / "wallets" / ("wallet_" + typed + ".db")).string();
+    Sql(old_data.path / "wallet_registry.db",
+        "INSERT INTO wallets(id,name,path) VALUES(11,'" + typed + "','" + orphan + "');PRAGMA wal_checkpoint(TRUNCATE);");
+    const auto target = parent.path / "Dinero-full";
+    const auto seen = InspectWalletAdoption(old_data.path, target, kSmallChain);
+    CHECK_EQ(seen.reason, std::string()); CHECK_EQ(seen.empty_rows, size_t(1)); CHECK_EQ(seen.wallets.size(), size_t(2));
+    CHECK(Printed(seen, false).find("\nempty_rows=1\n") != std::string::npos);
+    const auto report = AdoptWallets(old_data.path, target, kSmallChain);
+    CHECK_EQ(report.reason, std::string()); CHECK_EQ(report.empty_rows, size_t(1));
+    CHECK(fs::exists(target / "wallets" / "wallet_Savings.db"));
+    CHECK(!fs::exists(target / "wallets" / ("wallet_" + typed + ".db")));
+    // The empty row came along and now points inside the new folder too.
+    CHECK_EQ(Query(target / "wallet_registry.db", "SELECT COUNT(*) FROM wallets"), std::string("3|\n"));
+    CHECK(Query(target / "wallet_registry.db", "SELECT path FROM wallets WHERE id=11").find("Dinero-full") != std::string::npos);
+    // A row under an ordinary name with no file is still a missing wallet.
+    Folder lost("lost"); MakeSource(lost.path);
+    fs::remove(lost.path / "wallets" / "wallet_Savings.db");
+    CHECK_EQ(InspectWalletAdoption(lost.path, parent.path / "other", kSmallChain).reason, std::string("source_wallet_file_missing"));
+    // And a typed-name row with anything stored under it is not passed over.
+    Folder odd("odd"); MakeSource(odd.path);
+    Sql(odd.path / "wallet_registry.db", "INSERT INTO wallets(id,name,path) VALUES(11,'" + typed + "','x');PRAGMA wal_checkpoint(TRUNCATE);");
+    Sql(odd.path / "wallets" / ("v7_p2mr_" + typed + ".sqlite"), "CREATE TABLE p2mr(a TEXT);");
+    CHECK_EQ(InspectWalletAdoption(odd.path, parent.path / "other2", kSmallChain).reason, std::string("source_wallet_file_missing"));
+}
+
 // Folder names outside ASCII (a Windows profile with an accented name).
 void FoldersWithNonAsciiNamesWork() {
     Folder parent("dst");
@@ -357,6 +389,7 @@ int main() {
     const auto scratch_before = ScratchFolders();
     TheSameSourceUnderAnotherSpellingIsRecognised();
     FoldersWithNonAsciiNamesWork();
+    ARegistryRowThatNeverHadAFileDoesNotBlockTheCopy();
     InspectChangesNothingAndListsWallets();
     AdoptCopiesRewritesPathsAndLeavesTheOldFolderAlone();
     AnInterruptedCopyIsRedoneAndNeverLooksFinished();

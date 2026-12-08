@@ -66,6 +66,7 @@ struct AdoptionReport {
     bool already_adopted = false;      // a finished adoption from this same source
     bool has_hd_seed = false;          // the data-folder-wide seed store is carried too
     size_t descriptor_files = 0;       // imported descriptor wallet files carried too
+    size_t empty_rows = 0;             // registry rows that never had a wallet file (see wallet_adoption.cpp)
     uint64_t required_free_bytes = 0;
     uint64_t target_free_bytes = 0;
     bool Ok() const { return reason.empty(); }
