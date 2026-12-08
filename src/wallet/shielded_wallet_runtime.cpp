@@ -606,6 +606,15 @@ bool EnsureRuntimeLocked(dinero::WalletManager& wallet, std::string* error) {
 
 } // namespace
 
+void ReleaseRuntimeStoreOfWallet(const std::string& wallet_name) {
+    std::lock_guard<std::mutex> lock(g_runtime_mutex);
+    if (g_runtime &&
+        std::filesystem::path(g_runtime->store_path).filename().string() ==
+            "shielded_notes_" + wallet_name + ".sqlite") {
+        g_runtime.reset();
+    }
+}
+
 bool EnsureWalletRuntime(dinero::WalletManager& wallet, std::string* error) {
     RuntimeWalletLock lock(wallet);
     return EnsureRuntimeLocked(wallet, error);

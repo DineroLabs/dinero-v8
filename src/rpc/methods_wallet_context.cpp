@@ -36,6 +36,7 @@
 #include "daemon/services/mempool_service.h"
 #include "daemon/interfaces/tx_ingress.h"
 #include "wallet/wallet_manager.h"
+#include "wallet/shielded_wallet_ops.h"
 #include "wallet/runtime_wallet_balance.h"
 #if DINERO_WALLET_RAW_ORCHARD
 #include "wallet/runtime_ordinary_tip.h"
@@ -7873,6 +7874,13 @@ din::Json rpc_context_wallet_rename(const ExecutionContext& ctx, const din::Json
         if (mgr.exists(stored_name)) {
             result["error"] = "Wallet '" + stored_name + "' already exists";
             return result;
+        }
+
+        // The process keeps the last used wallet's shielded note store open;
+        // close it if it is this wallet's, so a later wallet under the old
+        // name can never be handed the renamed wallet's store.
+        if (!(mgr.hasActiveWallet() && mgr.getCurrentWalletName() == old_name)) {
+            dinero::wallet::shielded_ops::ReleaseRuntimeStoreOfWallet(old_name);
         }
 
         // Renames the registry row and the wallet's files.
