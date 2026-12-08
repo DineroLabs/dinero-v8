@@ -675,6 +675,16 @@ public:
     std::optional<std::array<uint8_t, 32>> GetV7PqMasterKey() const;
 
     /**
+     * For the open unencrypted wallet, when it is a restored wallet with no
+     * PQ master and nothing sealed under one: issues its master, once, in its
+     * own transaction. Called when P2MR keys are first needed (a restore, a
+     * P2MR address request), never by open(): opening a wallet writes
+     * nothing. An encrypted wallet gets it at unlock instead. A failure
+     * leaves P2MR unavailable only.
+     */
+    void ensureRecoveredPqMaster();
+
+    /**
      * Walk m/88'/1448'/account'/change/address_index against the
      * unlocked master_seed_ and return the 32-byte private key and
      * 32-byte chain code at that leaf.
@@ -1397,9 +1407,6 @@ private:
     // issues a new master, once. Must run inside the caller's transaction.
     // Returns why it did not issue one ("" when issued or already present).
     std::string issueRecoveredPqMasterIfEligible(const std::vector<uint8_t>& seed);
-    // Runs issueRecoveredPqMasterIfEligible in its own transaction for an
-    // unencrypted wallet being opened; a failure leaves P2MR unavailable only.
-    void issueRecoveredPqMasterOnOpen();
     void createWithInitialSeed(const std::string& name,
                                const std::vector<uint8_t>& initial_master_seed,
                                const std::string* authoritative_mnemonic,

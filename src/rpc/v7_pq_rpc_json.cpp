@@ -141,6 +141,9 @@ bool RequireCommittedP2MRInventory(WalletCallOwner& owner,din::Json& result) {
  * the returned key after use.
  */
 bool LoadMasterKey(dinero::WalletManager& wm, wlt::AeadKey& out) {
+    // An unencrypted wallet restored by an older release gets its P2MR
+    // master when P2MR keys are first needed (opening it writes nothing).
+    wm.ensureRecoveredPqMaster();
     auto master = wm.GetV7PqMasterKey();
     if (!master) return false;
     ClearBuffer clear_master(*master);

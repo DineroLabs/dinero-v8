@@ -286,6 +286,8 @@ def main():
         # The same refusal for an unencrypted wallet, where the store check is
         # the only guard (nothing later rolls the open back).
         phrase = run.create("PlainOld", encrypted=False)
+        plain_old_p2mr = run.p2mr(4)["address"]
+        run.restore("PlainRestored", phrase, encrypted=False, rescan=False)
         run.restore("PlainWithStore", phrase, encrypted=False, rescan=False)
         run.p2mr(6)
         run.restore("PlainWithLink", phrase, encrypted=False, rescan=False)
@@ -303,7 +305,7 @@ def main():
                   info.get("locked") is True and wrapped is not None, f"locked={info.get('locked')} wrapped={wrapped}")
         run.open("PlainOld", False)
         node.stop()
-        for name in ("PlainWithStore", "PlainWithLink"):
+        for name in ("PlainRestored", "PlainWithStore", "PlainWithLink"):
             db = sqlite3.connect(wallet_db(node, name))
             with db:
                 db.execute("DELETE FROM settings WHERE key='wallet_recovered_pq_master_v1'")
@@ -316,6 +318,17 @@ def main():
         plain_store = node.datadir / "wallets" / "v7_p2mr_PlainWithStore.sqlite"
         plain_kept = plain_store.read_bytes()
         node.start()
+        # An unencrypted wallet restored by an older release: opening it
+        # writes nothing; its first P2MR address request issues its master.
+        run.open("PlainRestored", False)
+        run.check("[unencrypted] opening a wallet restored by an older release issues no master",
+                  recovered_master_row(node, "PlainRestored") is None)
+        try:
+            run.check("[unencrypted] its first P2MR address request issues one, and the address is the original's",
+                      run.p2mr(4)["address"] == plain_old_p2mr and recovered_master_row(node, "PlainRestored") is not None)
+        except Exception as e:
+            run.check("[unencrypted] its first P2MR address request issues one, and the address is the original's",
+                      False, ascii(str(e))[:200])
         run.open("PlainWithStore", False)
         refused = False
         try:
@@ -325,6 +338,10 @@ def main():
         run.check("[unencrypted] a store sealed under another master gets no new master",
                   refused and recovered_master_row(node, "PlainWithStore") is None)
         run.open("PlainWithLink", False)
+        try:
+            run.p2mr(7)
+        except RuntimeError:
+            pass
         run.check("a store that is a link to nowhere gets no new master",
                   recovered_master_row(node, "PlainWithLink") is None)
         run.open("PlainOld", False)

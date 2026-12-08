@@ -2348,10 +2348,8 @@ void WalletManager::open(const std::string& name) {
             g_logger.info("[WALLET OPEN DEBUG] SUCCESS: Loaded master seed (" +
                           std::to_string(master_seed_.size()) + " bytes)");
             WLOG_INFO("✅ Auto-loaded HD master seed for unencrypted wallet");
-            // A restored wallet with nothing sealed under another master gets
-            // its P2MR master now (an encrypted one does at unlock). A failure
-            // here only leaves P2MR unavailable; the wallet still opens.
-            issueRecoveredPqMasterOnOpen();
+            // No P2MR master is issued here: opening a wallet writes nothing.
+            // See ensureRecoveredPqMaster.
         } else {
             g_logger.error("[WALLET OPEN DEBUG] FAILED: loadMasterSeed(\"\") returned nullopt");
             WLOG_WARN("No HD master seed found (wallet may not be HD wallet)");
@@ -7087,9 +7085,11 @@ std::optional<std::array<uint8_t, 32>> WalletManager::loadInitialPqMaster(
     return result;
 }
 
-void WalletManager::issueRecoveredPqMasterOnOpen() {
+void WalletManager::ensureRecoveredPqMaster() {
+    // An encrypted wallet's master is issued (and wrapped) at unlock.
+    if (!db_ || wallet_encrypted_ || master_seed_.size() != 64) return;
     // Nothing to issue without an initial owner, or once a recovered master
-    // exists: skip the write transaction on such an open.
+    // exists: skip the write transaction then.
     if (getSetting(kInitialOwnerSetting).empty() || !getSetting(kRecoveredPqSetting).empty()) return;
     try {
         IssuedAddressTransaction transaction(db_);

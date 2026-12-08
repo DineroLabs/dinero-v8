@@ -693,6 +693,9 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
             wallet_name, mnemonic, bip39_passphrase, skip_checksum);
         wallet_created = true;
         wallet_manager->open(wallet_name);
+        // The restored wallet gets its P2MR master now, before any encryption
+        // below wraps it (open() itself writes nothing).
+        wallet_manager->ensureRecoveredPqMaster();
 
         std::string policy_error;
         if (!PersistWalletPolicyWithRetry(wallet_manager, wallet_name, policy, "RpcRestoreWallet", &policy_error)) {
