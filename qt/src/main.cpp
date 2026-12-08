@@ -1426,7 +1426,7 @@ static std::optional<QString> recoverWalletsIntoFullHistoryFolder(
           "Dinero bo te denarnice kopiral v novo mapo, ki preveri celotno verigo blokov od prvega "
           "bloka. Stara mapa se samo bere in ostane nespremenjena.\n\n%1")
           .arg(names.join(QLatin1Char('\n'))));
-      box.setInformativeText(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+      QString details = wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
           "New folder:\n%1\n\nSpace needed: %2 (free there: %3)\n\n"
           "The first sync checks every block and can take days, and much longer if this folder "
           "is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero "
@@ -1437,7 +1437,18 @@ static std::optional<QString> recoverWalletsIntoFullHistoryFolder(
           "mapa na trdem disku namesto na SSD. Ko so denarnice kopirane, lahko Dinero med "
           "sinhronizacijo zaprete; nadaljuje tam, kjer je ostal. Stanja se prikažejo, ko je preverjena zgodovina vsake denarnice.")
           .arg(QDir::toNativeSeparators(target), recoverySizeText(status->requiredFreeBytes),
-               recoverySizeText(status->targetFreeBytes)));
+               recoverySizeText(status->targetFreeBytes));
+      // Files of wallets deleted earlier stay in the old folder and are not
+      // copied; their shielded notes can hold funds the recovery phrase
+      // cannot bring back, so that folder must be kept.
+      if (dinero::qt::OldFolderStillHoldsData(*status)) {
+        details += QStringLiteral("\n\n") + wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
+            "Keep the old folder. It still holds files from wallets deleted earlier, which are not "
+            "copied. They can hold funds that the recovery words cannot bring back."),
+            "Staro mapo obdržite. V njej so še datoteke denarnic, ki so bile prej izbrisane, in te se "
+            "ne kopirajo. V njih so lahko sredstva, ki jih obnovitvene besede ne morejo vrniti.");
+      }
+      box.setInformativeText(details);
       copy = box.addButton(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Copy wallets"),
                                    "Kopiraj denarnice"), QMessageBox::AcceptRole);
     } else {
@@ -2141,9 +2152,9 @@ int main(int argc, char** argv) {
     case dinero::qt::DaemonFatalKind::RecoveryStorageNoSpace:
       advice = QStringLiteral(
           "The drive holding this wallet recovery folder does not have enough free space to "
-          "prepare its chain storage. Free up space on that drive and start Dinero again. If you "
-          "cannot free enough space, contact Dinero support. Nothing in the old folder was "
-          "changed.\n\n");
+          "prepare its chain storage. Free up space on that drive and start Dinero again, but do "
+          "not delete the old Dinero folder: it still holds your wallets. If you cannot free "
+          "enough space, contact Dinero support. Nothing in the old folder was changed.\n\n");
       break;
     case dinero::qt::DaemonFatalKind::RecoveryStorageRefused:
       advice = QStringLiteral(

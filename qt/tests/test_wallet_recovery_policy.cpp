@@ -70,6 +70,32 @@ int main() {
         const std::string logged = std::string("[INFO] opening registry\n") + kReady + "[INFO] done\n";
         Check("log lines around the report are ignored", ParseAdoptWalletsStatus(logged).has_value());
     }
+    {
+        // dinerod reports registry rows it passes over (a name that never had
+        // a file) as empty_rows=N; they are not wallet= lines and not counted.
+        std::string withEmpty(kReady);
+        withEmpty.replace(withEmpty.find("wallet_count=2"), 14, "empty_rows=1\nwallet_count=2");
+        const auto status = ParseAdoptWalletsStatus(withEmpty);
+        Check("an empty_rows line is accepted and adds no wallet",
+              status && status->wallets.size() == 2 && NextRecoveryStep(*status) == RecoveryNextStep::Proceed);
+    }
+    {
+        // dinerod reports files of deleted wallets it leaves in the old folder
+        // (not copied) as left_behind=N; the app must then say to keep it.
+        std::string withLeft(kReady);
+        withLeft.replace(withLeft.find("wallet_count=2"), 14, "left_behind=3\nwallet_count=2");
+        const auto status = ParseAdoptWalletsStatus(withLeft);
+        Check("left_behind is read", status && status->leftBehind == 3);
+        Check("files left behind mean the old folder must be kept", status && OldFolderStillHoldsData(*status));
+        Check("still proceeds with files left behind",
+              status && NextRecoveryStep(*status) == RecoveryNextStep::Proceed);
+        const auto plain = ParseAdoptWalletsStatus(kReady);
+        Check("no left_behind line means nothing is left behind",
+              plain && plain->leftBehind == 0 && !OldFolderStillHoldsData(*plain));
+        std::string bad(kReady);
+        bad.replace(bad.find("wallet_count=2"), 14, "left_behind=x\nwallet_count=2");
+        Check("a malformed left_behind is refused", !ParseAdoptWalletsStatus(bad));
+    }
     Check("missing version line is refused",
           !ParseAdoptWalletsStatus(std::string(kReady).substr(std::string(kReady).find('\n') + 1)));
     {
