@@ -185,13 +185,15 @@ def main():
         phrase = run.create("Old", encrypted=True)
         run.own_coins()
         old_p2mr = run.p2mr(5)
+        old_p2mr_8 = run.p2mr(8)["address"]
         old_txid = run.fund([old_p2mr])
         run.restore("OldRestored", phrase, encrypted=True, rescan=False)
         run.restore("OldWithStore", phrase, encrypted=True, rescan=False)
         run.p2mr(6)  # OldWithStore now has a key sealed under its current master
+        # Unlocked once (by restore()), so its passphrase wrapper holds its
+        # master; no P2MR key issued, so its store holds nothing.
         run.restore("OldWithWrapper", phrase, encrypted=True, rescan=False)
         phrase = ""
-        wrapped_p2mr = run.p2mr(8)  # sealed under the master its passphrase wrapper holds
         run.open("Old", True)
         node.stop()
         for name, keep_wrapper in (("OldRestored", False), ("OldWithStore", False), ("OldWithWrapper", True)):
@@ -238,13 +240,14 @@ def main():
         run.open("Old", True)
         run.check("that store is left as it was", store.read_bytes() == kept)
 
-        # A master an older release wrapped with the passphrase is kept, never
-        # replaced: the wallet unlocks with it and its P2MR keys still work.
+        # A master an older release wrapped with the passphrase (and nothing
+        # sealed under it yet) is kept, never replaced: no recovered master is
+        # issued, the wallet unlocks with the wrapped one, and P2MR works.
         try:
             run.open("OldWithWrapper", True)
+            issued = run.p2mr(8)["address"]
             run.check("a wallet with a wrapped master keeps it (no new one is issued)",
-                      recovered_master_row(node, "OldWithWrapper") is None and
-                      run.p2mr(8)["address"] == wrapped_p2mr["address"])
+                      recovered_master_row(node, "OldWithWrapper") is None and issued == old_p2mr_8)
         except Exception as e:
             run.check("a wallet with a wrapped master keeps it (no new one is issued)", False, ascii(str(e))[:200])
         run.open("Old", True)
