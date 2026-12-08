@@ -2139,9 +2139,9 @@ int main(int argc, char** argv) {
     case dinero::qt::DaemonFatalKind::RecoveryStorageNoSpace:
       advice = QStringLiteral(
           "The drive holding this wallet recovery folder does not have enough free space to "
-          "prepare its chain storage. Free up space on that drive and start Dinero again. If you "
-          "cannot free enough space, contact Dinero support. Nothing in the old folder was "
-          "changed.\n\n");
+          "prepare its chain storage. Free up space on that drive and start Dinero again, but do "
+          "not delete the old Dinero folder: it still holds your wallets. If you cannot free "
+          "enough space, contact Dinero support. Nothing in the old folder was changed.\n\n");
       break;
     case dinero::qt::DaemonFatalKind::RecoveryStorageRefused:
       advice = QStringLiteral(
