@@ -18691,6 +18691,13 @@ if(UNIX AND TARGET dinerod)
     TIMEOUT 300 RUN_SERIAL TRUE LABELS "rpc;wallet;regression;mandatory")
 endif()
 
+if(UNIX AND TARGET dinerod)
+  add_test(NAME WalletNameLettersDaemon COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_name_letters.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(WalletNameLettersDaemon PROPERTIES
+    TIMEOUT 600 RUN_SERIAL TRUE LABELS "rpc;wallet;regression")
+endif()
+
 # Reproduce wingdi.h's ERROR macro on every compiler, including non-Windows CI.
 add_executable(test_monitor_macro_hygiene tests/consensus/test_monitor_macro_hygiene.cpp)
 target_include_directories(test_monitor_macro_hygiene PRIVATE
