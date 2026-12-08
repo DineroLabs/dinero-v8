@@ -10,7 +10,11 @@ def main():
     ap.add_argument("root", type=Path)
     for name in ("candidate", "prior", "harness"):
         ap.add_argument(name)
+    for name in ("caller", "caller-commit", "prior-tag", "prior-app"):
+        ap.add_argument("--" + name, required=True)
     a = ap.parse_args()
+    if a.caller != "DineroLabs/dinero-v8" and not a.prior_app:
+        raise ValueError("missing previous published mobile app")
     required = ["fork-review.json", "shielded-sources/provenance.json",
                 "shielded-sources/vendored/dinero-shielded-stack.tar", "cross-verification/cross-verification.json"]
     required += [f"crypto-{stack}/crypto-{stack}.tar.gz" for stack in VARIANTS]
@@ -25,6 +29,13 @@ def main():
             expected = 4 if platform == "core" else 5
             if len(record["transactions"]) != expected:
                 raise ValueError(f"incomplete {name}")
+            if platform != "core":
+                checks = record["checks"]
+                needed = {"prior_funded_upgrade_and_spend", "seed_recovery_and_spend", "rollback_spend"}
+                txids = {tx["txid"] for tx in record["transactions"]}
+                if (not record["same_datadir"] or set(checks) != needed or len(set(checks.values())) != 3
+                        or not set(checks.values()) <= txids):
+                    raise ValueError(f"incomplete mobile compatibility checks in {name}")
             for tx in record["transactions"]:
                 raw = (a.root / name).parent / (tx["txid"] + ".bin")
                 if digest(raw) != tx["wire_sha256"] or not tx["block"]:
@@ -33,8 +44,10 @@ def main():
         if not (a.root / name).is_file():
             raise ValueError("missing evidence: " + name)
     (a.root / "qualification.json").write_text(json.dumps(dict(candidate=a.candidate, prior=a.prior,
-        harness=a.harness, vendored=PIN), indent=2) + "\n")
-    hashes = [f"{digest(p)}  {p.relative_to(a.root).as_posix()}\n" for p in sorted(a.root.rglob("*")) if p.is_file()]
+        harness=a.harness, caller=a.caller, caller_commit=a.caller_commit, previous_core_tag=a.prior_tag,
+        previous_app_tag=a.prior_app or None, vendored=PIN), indent=2) + "\n")
+    hashes = [f"{digest(p)}  {p.relative_to(a.root).as_posix()}\n" for p in sorted(a.root.rglob("*"))
+              if p.is_file() and p != a.root / "SHA256SUMS"]
     (a.root / "SHA256SUMS").write_text("".join(hashes))
 
 if __name__ == "__main__":

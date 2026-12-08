@@ -19,6 +19,9 @@ on:
       prior_sdk:
         description: Exact Core source of the previous published mobile SDK
         type: string
+      prior_app:
+        description: Published mobile app tag containing the previous SDK
+        type: string
 
 permissions:
   contents: read
@@ -267,6 +270,7 @@ jobs:
           arch: x86_64
           script: bash scripts/ci/shielded_stack/run_wallets.sh android
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && !cancelled()
         with:
           name: wallets-${{ matrix.platform }}
           path: wallet-evidence/
@@ -297,9 +301,12 @@ jobs:
           CANDIDATE: ${{ needs.resolve.outputs.candidate }}
           PRIOR: ${{ needs.resolve.outputs.prior }}
           HARNESS: ${{ needs.resolve.outputs.harness }}
+          PRIOR_TAG: ${{ needs.resolve.outputs.prior_tag }}
+          PRIOR_APP: ${{ inputs.prior_app }}
         run: |
           cp fork-review.json evidence/
-          python3 tools/scripts/ci/shielded_stack/seal.py evidence "$CANDIDATE" "$PRIOR" "$HARNESS"
+          python3 tools/scripts/ci/shielded_stack/seal.py evidence "$CANDIDATE" "$PRIOR" "$HARNESS" \
+            --caller "$GITHUB_REPOSITORY" --caller-commit "$GITHUB_SHA" --prior-tag "$PRIOR_TAG" --prior-app "$PRIOR_APP"
           image="ghcr.io/${GITHUB_REPOSITORY,,}-shielded-qualification:$CANDIDATE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           printf 'FROM scratch\nCOPY . /evidence/\n' | docker build -t "$image" -f - evidence

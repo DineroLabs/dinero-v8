@@ -4,6 +4,7 @@
 #include <array>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <iterator>
 #include <stdexcept>
@@ -69,6 +70,11 @@ static void identity(const Bytes& seed) {
                 "derive receive/change at index zero");
         require(dinero_orchard_address_encode_v1(receiver.data(), 2, &address) == 0, "encode regtest address");
         std::cout.write(reinterpret_cast<const char*>(address.text), address.length) << '\n';
+        if (scope == 1) {
+            for (auto byte : receiver)
+                std::cout << std::hex << std::setw(2) << std::setfill('0') << static_cast<unsigned>(byte);
+            std::cout << '\n';
+        }
     }
     require(dinero_orchard_wallet_free_v1(keys) == 0, "free keys");
 }

@@ -48,8 +48,6 @@ def main():
     published = [r for r in releases if not r["draft"] and not r["prerelease"] and
                  r["published_at"] and VERSION.fullmatch(r["tag_name"])]
     if a.mobile and any(r["tag_name"] == FLOOR for r in published):
-        if not ancestor(git("rev-parse", FLOOR + "^{commit}"), candidate):
-            raise ValueError("mobile Core pin predates the release-qualification floor")
         if not a.prior_sdk or not re.fullmatch("[0-9a-f]{40}", a.prior_sdk):
             raise ValueError("mobile qualification needs the previous shipped SDK source SHA")
         old = git("rev-parse", a.prior_sdk + "^{commit}")

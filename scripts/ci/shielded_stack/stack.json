@@ -6,5 +6,6 @@
   "vendored_archive_sha256": "6eb86460fb672d575fa3e4e519f81b87a8fa0f832c12a5038d29ad0c92d902bd",
   "upstream_lock_sha256": "23d142935410a57101343ebaedfb79b3c28aa596e36073e58d5ad5874f6e050f",
   "vendored_lock_sha256": "7fe2913eb3cd4ad968c2e9cbfc28a178a18ec76e526cd1403d1568e70d50cae4",
+  "vendored_swap_lock_sha256": "700de31eb84ebd97733b4d6bebbd25b9b6d3d9c4de0b42e02c5238a3e0d53b0f",
   "fixed_vk_sha256": "e51a737b95b741a323c65b94745429f95bbbc13643198a0a7e985573bd7bcf6e"
 }

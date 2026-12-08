@@ -4,16 +4,20 @@ import json
 import os
 from pathlib import Path
 import queue
+import re
 import shutil
 import subprocess
 import tempfile
 import threading
 import time
-import uuid
 
 from exercise import MNEMONIC
+from android_fixture import AndroidFixture
 from stack import HERE, digest
 from wallet_cycle import Follower, WalletMiner, acceptance, confirmed_bytes, follow
+
+class RpcPaused(RuntimeError):
+    """NodeCore temporarily closed RPC admission while reopening its chain."""
 
 def until(function, label, timeout=240):
     end = time.monotonic() + timeout
@@ -31,24 +35,20 @@ class Device:
         self.work = work
         self.port = port
         self.process = None
+        self.phase = "setup"
         if platform == "android":
-            self.adb = ["adb", "-s", serial]
-            self.remote = "/data/local/tmp/dinero-qualification-" + uuid.uuid4().hex
-            subprocess.run([*self.adb, "shell", "mkdir", "-p", self.remote + "/wallet"], check=True)
-            subprocess.run([*self.adb, "reverse", f"tcp:{port}", f"tcp:{port}"], check=True)
-            self.datadir = self.remote + "/wallet"
+            self.android = AndroidFixture(serial, work)
+            subprocess.run([*self.android.adb, "reverse", f"tcp:{port}", f"tcp:{port}"], check=True)
         else:
             self.datadir = str(work / "wallet")
             Path(self.datadir).mkdir()
         self.logs = (work / "device.log").open("ab")
 
-    def start(self, artifact, phase, snapshot=None):
+    def start(self, artifact, phase, chain=None):
+        self.phase = phase
         executable = artifact / "regtest/shielded_wallet_driver"
         if self.platform == "android":
-            target = self.remote + "/" + phase
-            subprocess.run([*self.adb, "push", str(executable.parent), target], check=True, stdout=subprocess.DEVNULL)
-            subprocess.run([*self.adb, "shell", "chmod", "755", target + "/shielded_wallet_driver"], check=True)
-            cmd = [*self.adb, "shell", "-T", "env", "LD_LIBRARY_PATH=" + target, target + "/shielded_wallet_driver"]
+            self.datadir, cmd = self.android.install(artifact, chain)
         else:
             cmd = ["xcrun", "simctl", "spawn", self.serial, str(executable)]
         self.process = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.logs, text=True)
@@ -62,13 +62,12 @@ class Device:
         threading.Thread(target=read, args=(self.process.stdout, self.answers), daemon=True).start()
         config = dict(network="regtest", sync_profile="ios_utreexo", max_peers=1,
                       addnode="127.0.0.1:" + str(self.port), verbose_logging=True)
-        if snapshot:
-            if self.platform == "android":
-                source = self.remote + "/activation-parent.dat"
-                subprocess.run([*self.adb, "push", str(snapshot), source], check=True)
-            else:
-                source = str(snapshot)
-            config["assumeutxo_snapshot"] = source
+        if chain and self.platform == "ios":
+            for part in chain.iterdir():
+                if part.is_dir():
+                    shutil.copytree(part, Path(self.datadir) / part.name)
+                else:
+                    shutil.copy2(part, Path(self.datadir) / part.name)
         if self.call("start", datadir=self.datadir, config=config) != 0:
             raise RuntimeError("regtest NodeCore startup failed")
 
@@ -76,6 +75,8 @@ class Device:
         self.process.stdin.write(json.dumps(dict(op=op, **fields)) + "\n")
         self.process.stdin.flush()
         value = self.answers.get(timeout=240)
+        if value == {"driver_error": "RPC returned no response"}:
+            raise RpcPaused("NodeCore did not admit the RPC")
         if value is None or isinstance(value, dict) and "driver_error" in value:
             raise RuntimeError(f"mobile {op} failed: {value}")
         return value
@@ -99,8 +100,9 @@ class Device:
         if self.process:
             p = self.process
             try:
-                assert self.call("stop") == 0
-                p.stdin.close()
+                if p.poll() is None:
+                    assert self.call("stop") == 0
+                    p.stdin.close()
                 assert p.wait(timeout=60) == 0
             finally:
                 if p.poll() is None:
@@ -108,14 +110,17 @@ class Device:
                     p.wait()
                 self.process = None
 
+                if self.platform == "android":
+                    self.android.stop()
+
     def close(self):
         try:
             self.stop()
         finally:
             self.logs.close()
             if self.platform == "android":
-                subprocess.run([*self.adb, "reverse", "--remove", f"tcp:{self.port}"], check=True)
-                subprocess.run([*self.adb, "shell", "rm", "-rf", self.remote], check=True)
+                subprocess.run([*self.android.adb, "reverse", "--remove", f"tcp:{self.port}"], check=True)
+                self.android.close()
 
 def run(args):
     os.environ["DINERO_TEST_AUTOMATIC_STORAGE_UPGRADE"] = "1"
@@ -125,29 +130,46 @@ def run(args):
     prior, new, rollback = (p.resolve() for p in (args.prior, args.candidate, args.rollback))
     miner = WalletMiner(args.old_node, args.old_node)
     miner.coupled_release, miner.accounts = True, (3, 17)
-    peer = device = None
+    peer = bootstrap = device = None
     records = []
-    fixed_key, fixed_receive, fixed_change = (HERE / "zip32-regtest.txt").read_text().splitlines()
+    checks = {}
+    fixed_key, fixed_receive, fixed_change, change_receiver = (HERE / "zip32-regtest.txt").read_text().splitlines()
     try:
         miner.start()
         peer = Follower(args.new_node, "candidate", miner.ports[1])
         peer.start()
+        bootstrap = Follower(args.old_node, "prior-source", miner.ports[1])
+        bootstrap.start()
         device = Device(args.platform, args.serial, work, miner.ports[1])
         assert miner.rpc("wallet.createhd", [miner.wallet, 12, "", miner.password])["success"]
         assert miner.rpc("wallet.unlock", [miner.password, 3600])["success"]
         miner.refresh_wallet_binding()
         destination_t = miner.rpc("wallet.getnewaddress", ["taproot", "mobile funding"])["address"]
         assert len(miner.generate(101, destination_t)) == 101
-        # Use the mobile snapshot-import and preactivation enrollment paths.
-        # A plain stateless sync has no Orchard activation baseline.
-        snapshot = work / "activation-parent.dat"
-        miner.rpc("blockchain.dumptxoutset", [str(snapshot)])
-        assert snapshot.is_file()
-        device.start(prior, "prior", snapshot)
+        # Like the full-backing SDK fixture, begin at an independently
+        # replayed parent. Use a stopped walletless validator, allowlist the
+        # selected chain stores, and create the funded wallet on the target.
+        follow(miner, peer, "validated activation parent")
+        follow(miner, bootstrap, "prior SDK bootstrap parent")
+        bootstrap.stop()
+        chain = work / "chain"
+        chain.mkdir()
+        for name in ("blockchain", "blocks", "headers"):
+            shutil.copytree(bootstrap.datadir / name, chain / name)
+        shutil.copy2(bootstrap.datadir / "regtest-pow-profile", chain)
+        (chain / "dinero.conf").write_text(
+            "listen=0\ndnsseed=0\nfixedseeds=0\ndiscover=0\nwallet.socket.enable=0\n"
+            f"connect=127.0.0.1:{miner.ports[1]}\n")
+        device.start(prior, "prior", chain)
 
         def sync():
             tip = miner.rpc("getbestblockhash")
-            until(lambda: device.rpc("getbestblockhash", []) == tip, "mobile validated parent", 360)
+            def at_parent():
+                try:
+                    return device.rpc("getbestblockhash", []) == tip
+                except RpcPaused:
+                    return False
+            until(at_parent, "mobile validated parent", 360)
             follow(miner, peer, "same parent with mobile")
 
         def identity(binding, expected_amount):
@@ -171,7 +193,9 @@ def run(args):
 
         def fund(rid, receivers):
             request = miner.operation(3, f"{rid:064x}", receivers)
-            confirm(miner.ready("shield", request))
+            # Keep the mobile SDK's one full peer available while funding.
+            # The Core cycle separately tests restart of the shield signer.
+            confirm(miner.ready("shield", request, check_restart=False))
 
         def pay(binding, rid, amount):
             balance = device.rpc("wallet.orchard.getbalance", dict(binding, account=0))
@@ -196,13 +220,29 @@ def run(args):
 
         sync()
         name, password = "upgrade-owner", "regtest-qualification-only"
-        assert device.rpc("wallet.createhd", [name, 12, "", password])["success"]
+        # The production preactivation enrollment RPC accepts a recovered
+        # wallet with an intact empty catalog. Use a distinct public test
+        # phrase here; the separate account-zero recovery later uses MNEMONIC.
+        fixture_phrase = "legal winner thank year wave sausage worth useful legal winner thank yellow"
+        assert device.rpc("wallet.restore", {"name": name, "mnemonic": fixture_phrase, "rescan": False})["success"]
+        assert device.rpc("wallet.encrypt", [password])["success"]
         owner = device.open_wallet(name, password)
-        enrolled = device.rpc("wallet.orchard.enrollpreactivation", owner)
+        def enroll():
+            result = device.call("rpc", method="wallet.orchard.enrollpreactivation", params=owner)
+            if result.get("error_code") == "preactivation_enrollment_unavailable":
+                return None
+            if "error" in result:
+                raise RuntimeError(str(result["error"]))
+            return result
+        enrolled = until(enroll, "prior SDK preactivation enrollment")
         assert enrolled["enrolled"] and enrolled["checkpoint_height"] == 101
         first = device.rpc("wallet.orchard.createaccount", dict(owner, account=0))["address"]
+        # The mobile client authenticates the activation catalog only after
+        # the first Orchard header has its required descendant.
+        miner.mine(destination_t)
         miner.mine(destination_t)
         sync()
+        owner = device.open_wallet(name, password)
         for a in miner.accounts:
             miner.rpc("wallet.orchard.createaccount", {"account": a})
         payout = miner.rpc("wallet.orchard.getnewaddress", {"account": 3})["address"]
@@ -215,6 +255,27 @@ def run(args):
         assert identity(owner, 200000) == old_identity
         pay(owner, 12, 190000)
         identity(owner, 0)
+        checks["prior_funded_upgrade_and_spend"] = records[-1]["txid"]
+        # This is a separate named wallet restored on the candidate. Run it
+        # independently of the reverse cold-open so each exposes its own result.
+        try:
+            restored = "restored-seed"
+            assert device.rpc("wallet.restore", {"name": restored, "mnemonic": MNEMONIC, "rescan": False})["success"]
+            assert device.rpc("wallet.encrypt", [password])["success"]
+            binding = device.open_wallet(restored, password)
+            until(lambda: device.rpc("wallet.orchard.recoveraccount0", binding).get("complete"),
+                  "recover historical account zero", 360)
+            assert identity(binding, 70000) == (fixed_key, fixed_receive, fixed_change)
+            pay(binding, 15, 50000)
+            until(lambda: device.rpc("wallet.orchard.recoveraccount0", binding).get("complete"),
+                  "recover the internal change from the confirmed old-note spend")
+            seen = device.rpc("wallet.orchard.listreceived", dict(binding, account=0))["received"]
+            assert any(r["txid"] == records[-1]["txid"] and r["scope"] == "internal" and
+                       r["amount_una"] == 10000 and r["recipient_hex"] == change_receiver for r in seen)
+            checks["seed_recovery_and_spend"] = records[-1]["txid"]
+        except (RuntimeError, AssertionError) as error:
+            checks["seed_recovery_failure"] = str(error) or type(error).__name__
+        owner = device.open_wallet(name, password)
         fund(13, [{"address": first, "amount_una": 120000}])
         identity(owner, 120000)
         device.stop()
@@ -223,26 +284,40 @@ def run(args):
         owner = device.open_wallet(name, password)
         assert identity(owner, 120000) == old_identity
         pay(owner, 14, 110000)
-        device.stop()
-        device.start(new, "recovery")
-        sync()
-        restored = "restored-seed"
-        assert device.rpc("wallet.restore", {"name": restored, "mnemonic": MNEMONIC, "rescan": False})["success"]
-        assert device.rpc("wallet.encrypt", [password])["success"]
-        binding = device.open_wallet(restored, password)
-        until(lambda: device.rpc("wallet.orchard.recoveraccount0", binding).get("complete"),
-              "recover historical account zero", 360)
-        assert identity(binding, 70000) == (fixed_key, fixed_receive, fixed_change)
-        pay(binding, 15, 60000)
+        checks["rollback_spend"] = records[-1]["txid"]
+        if "seed_recovery_failure" in checks:
+            raise RuntimeError("independent fixed-seed recovery failed: " + checks["seed_recovery_failure"])
         reports = [json.loads((p / "build.json").read_text()) for p in (prior, new, rollback)]
         (destination / "mobile-wallet.json").write_text(json.dumps(dict(platform=args.platform,
-            target=args.serial, builds=reports, same_datadir=True, transactions=records), indent=2) + "\n")
+            target=args.serial, builds=reports, same_datadir=True, checks=checks, transactions=records), indent=2) + "\n")
+    except Exception as error:
+        # Keep stage and failure details without uploading wallet files.
+        failure = dict(platform=args.platform, phase=device.phase if device else "setup",
+                       failure=type(error).__name__, reason=str(error), checks=checks, completed_transactions=records)
+        log = work / "device.log"
+        if log.exists():
+            # Keep actionable startup diagnostics; wallet data stays on the target.
+            lines = log.read_text(errors="replace").splitlines()
+            if device and args.platform == "android":
+                lines.extend(device.android.diagnostics())
+            failure["node_diagnostics"] = [line[:400] for line in lines if
+                re.search(r"\[(ERROR|FATAL)\]|refused|CANNOT LINK EXECUTABLE|Permission denied", line, re.I)
+                and not re.search(r"mnemonic|pass(word|phrase)|private key|seed phrase", line, re.I)][-12:]
+        if device and device.process and device.process.poll() is None:
+            try:
+                info = device.rpc("getblockchaininfo", [])
+                failure["device_chain"] = {k: info[k] for k in ("blocks", "headers", "bestblockhash", "initialblockdownload") if k in info}
+                failure["expected_parent"] = miner.rpc("getbestblockhash")
+            except (RuntimeError, ValueError, TimeoutError):
+                pass
+        (destination / "mobile-failure.json").write_text(json.dumps(failure, indent=2) + "\n")
+        raise
     finally:
         try:
             if device:
                 device.close()
         finally:
-            for node in (peer, miner):
+            for node in (bootstrap, peer, miner):
                 if node:
                     if node.process and node.process.poll() is None:
                         node.stop()

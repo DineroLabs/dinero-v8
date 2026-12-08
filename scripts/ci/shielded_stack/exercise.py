@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import sys
 
-from stack import BACKEND, CORE, CRATES, HERE, PIN, VARIANTS, digest, prepare
+from stack import BACKEND, BULLETPROOFS, CORE, CRATES, HERE, PIN, SWAP, VARIANTS, digest, prepare
 
 MNEMONIC = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
 
@@ -41,6 +41,14 @@ def build_variant(source, root, artifacts, variant, archive):
     receipt["regressions"] = {name: ("preserved" if variant not in ("upstream", "revert-" + name)
                                     else "reproduced") for name in CRATES}
     if not variant.startswith("revert-"):
+        # The producer belongs to the harness. Older SDK commits can predate
+        # its two public deterministic streams while supplying the real library.
+        fixture = Path("examples/make_combined_fixture.rs")
+        shutil.copyfile(CORE / BACKEND / fixture, backend / fixture)
+        for project, library in ((SWAP, "libdinero_zcash_swap.a"), (BULLETPROOFS, "libbulletproofs_ffi.a")):
+            run([*cargo, work / project / "Cargo.toml", "--lib"], env=env)
+            shutil.copy2(work / project / "Cargo.lock", evidence / (project.name + ".lock"))
+            shutil.copy2(target / "release" / library, evidence)
         vk = subprocess.check_output([probe, "vk"], text=True, env=env).strip()
         if vk != PIN["fixed_vk_sha256"]:
             raise RuntimeError(f"{variant}: incorrect derived Orchard verifying key {vk}")

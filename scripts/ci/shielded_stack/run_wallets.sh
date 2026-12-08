@@ -3,14 +3,15 @@ set -euo pipefail
 platform="$1"
 tools_dir="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p wallet-evidence
+status=0
 case "$platform" in
   core)
     for stack in upstream vendored; do
       python3 "$tools_dir/wallet_cycle.py" bins/linux-prior/test_orchard_wallet_cycle_daemon \
           "bins/linux-$stack/test_orchard_wallet_cycle_daemon" bins/linux-upstream/test_orchard_wallet_cycle_daemon \
-          "wallet-evidence/$stack"
+          "wallet-evidence/$stack" || status=1
     done
-    exit ;;
+    exit "$status" ;;
   ios)
     host=macos
     runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print(next(r["identifier"] for r in reversed(json.load(sys.stdin)["runtimes"]) if r["isAvailable"] and ".iOS-" in r["identifier"]))')
@@ -26,8 +27,9 @@ case "$platform" in
 esac
 for stack in upstream vendored; do
   python3 "$tools_dir/mobile_wallet.py" --platform "$platform" --serial "$serial" \
-    --old-node "bins/$host-prior/test_orchard_coupled_cycle_daemon" \
-    --new-node "bins/$host-$stack/test_orchard_coupled_cycle_daemon" \
+    --old-node "bins/$host-prior/test_orchard_mobile_cycle_daemon" \
+    --new-node "bins/$host-$stack/test_orchard_mobile_cycle_daemon" \
     --prior "bins/$platform-prior" --candidate "bins/$platform-$stack" \
-    --rollback "bins/$platform-upstream" --output "wallet-evidence/$stack"
+    --rollback "bins/$platform-upstream" --output "wallet-evidence/$stack" || status=1
 done
+exit "$status"

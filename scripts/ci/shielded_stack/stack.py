@@ -12,6 +12,8 @@ import tomllib
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 BACKEND = Path("rust/orchard_backend")
+SWAP = Path("rust/zcash_swap")
+BULLETPROOFS = Path("third_party/bulletproofs_ffi")
 PIN = json.loads((HERE / "stack.json").read_text())
 CRATES = {"orchard": "0.16.0", "halo2_proofs": "0.4.0"}
 REGISTRY = "dinero-rust-sources.tar.gz"
@@ -118,8 +120,29 @@ def prepare(source, out, archive, variant, install=False):
         if root != expected or (p["source"] is None) != local:
             raise ValueError(f"wrong source for {p['id']}: {root}")
         origins[f"{p['name']}@{p['version']}"] = str(expected.relative_to(out))
+    other_locks = {}
+    if variant in ("upstream", "vendored"):
+        for rel in (SWAP, BULLETPROOFS):
+            project = source / rel if install else out / rel
+            if not install:
+                shutil.copytree(source / rel, project, ignore=shutil.ignore_patterns("target", ".git"))
+            lock = project / "Cargo.lock"
+            if rel == SWAP and variant == "vendored":
+                # The separate swap library consumes Orchard without Halo 2.
+                # Its own lock must select the same owned Orchard source.
+                with (project / "Cargo.toml").open("a") as f:
+                    f.write('\n[patch.crates-io]\norchard = { path = ' +
+                            json.dumps(str(out / "overrides/orchard")) + ' }\n')
+                graph = package_lock(lock)
+                graph["orchard", CRATES["orchard"]] = (None, None)
+                subprocess.run(["cargo", "+" + toolchain, "metadata", "--offline", "--format-version", "1",
+                                "--manifest-path", project / "Cargo.toml"], env=env, stdout=subprocess.DEVNULL, check=True)
+                require_digest(lock, PIN["vendored_swap_lock_sha256"])
+                if package_lock(lock) != graph:
+                    raise ValueError("swap dependency graph differs from its release pins")
+            other_locks[str(rel)] = digest(lock)
     receipt = dict(variant=variant, archive_sha256=digest(archive), lock_sha256=digest(backend / "Cargo.lock"),
-                   toolchain=toolchain, resolved=origins)
+                   toolchain=toolchain, resolved=origins, other_release_locks=other_locks)
     (out / "sources.json").write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n")
 
 if __name__ == "__main__":

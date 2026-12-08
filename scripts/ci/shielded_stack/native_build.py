@@ -7,7 +7,25 @@ import shutil
 import subprocess
 import tomllib
 
-from stack import BACKEND, CORE, REGISTRY, digest, prepare, require_digest, unpack
+from stack import BACKEND, CORE, HERE, REGISTRY, digest, prepare, require_digest, unpack
+
+def build_mobile_peer(source, build, out, env):
+    # Compile only the dedicated regtest entry point with the same fixed
+    # catalog-commitment schedule as the mobile test executable.
+    fixture = source / "tests/daemon/orchard_wallet_cycle_daemon.cpp"
+    original = fixture.read_bytes()
+    call = b"dinero::consensus::ConfigureOrchardRelease(isolated, 102, 1);"
+    if original.count(call) != 1:
+        raise ValueError("unrecognized regtest peer profile")
+    target = "test_orchard_coupled_cycle_daemon"
+    try:
+        fixture.write_bytes((HERE / "mobile_profile.h").read_bytes() + b"\n" +
+                            original.replace(call, b"dinero::ConfigureMobileOrchardProfile(isolated);"))
+        subprocess.run(["cmake", "--build", build, "--target", target, "--parallel",
+                        env.get("BUILD_JOBS", "4")], env=env, check=True)
+        shutil.copy2(build / target, out / "test_orchard_mobile_cycle_daemon")
+    finally:
+        fixture.write_bytes(original)
 
 def prior_home(source, archive, checksum, out):
     require_digest(archive, checksum)
@@ -56,7 +74,7 @@ def main():
     if shutil.which("ccache"):
         opts += ["-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"]
     subprocess.run(["cmake", "-S", source, "-B", build, "-G", "Ninja", *opts], check=True, env=env)
-    names = ["dinerod", "test_orchard_wallet_cycle_daemon", "test_orchard_coupled_cycle_daemon"]
+    names = ["dinerod", "test_orchard_wallet_cycle_daemon"]
     history = ["test_header_real_mainnet_replay", "test_orchard_state_transition", "test_orchard_block_staging"]
     subprocess.run(["cmake", "--build", build, "--target", *names, *history, "--parallel", os.environ.get("BUILD_JOBS", "4")],
                    check=True, env=env)
@@ -69,6 +87,8 @@ def main():
         raise ValueError("incomplete historical decision suite")
     for name in names:
         shutil.copy2(build / name, out)
+    build_mobile_peer(source, build, out, env)
+    names.append("test_orchard_mobile_cycle_daemon")
     (out / "build.json").write_text(json.dumps(dict(source=subprocess.check_output(
         ["git", "-C", source, "rev-parse", "HEAD"], text=True).strip(), variant=a.variant,
         archive_sha256=digest(a.archive), lock_sha256=digest(source / BACKEND / "Cargo.lock"),

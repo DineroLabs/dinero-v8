@@ -15,7 +15,8 @@ def build_driver(source, build, out, env, jobs, runtime):
     original, cmake = ffi.read_bytes(), source / "src/nodecore/CMakeLists.txt"
     original_cmake = cmake.read_bytes()
     try:
-        ffi.write_bytes((HERE / "mobile_profile.h").read_bytes() + b"\n" + original)
+        ffi.write_bytes((HERE / "mobile_profile.h").read_bytes() +
+                        b"\n#define SelectParams SelectShieldedQualification\n" + original)
         with cmake.open("a") as f:
             f.write('\nadd_executable(shielded_wallet_driver ' + json.dumps(str(HERE / 'mobile_driver.cpp')) + ')\n'
                     'set_target_properties(shielded_wallet_driver PROPERTIES MACOSX_BUNDLE FALSE)\n'

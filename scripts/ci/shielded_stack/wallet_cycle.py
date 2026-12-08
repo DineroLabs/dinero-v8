@@ -64,7 +64,7 @@ def run(prior, candidate, rollback, destination):
     wallet.accounts = (3, 17)
     nodes = []
     records = []
-    golden_fvk, golden_receive, _ = (HERE / "zip32-regtest.txt").read_text().splitlines()
+    golden_fvk, golden_receive, _, change_receiver = (HERE / "zip32-regtest.txt").read_text().splitlines()
     try:
         wallet.start()
         for name, exe in (("prior", prior), ("candidate", candidate)):
@@ -126,6 +126,9 @@ def run(prior, candidate, rollback, destination):
         assert wallet.rpc("wallet.orchard.exportviewingkey", {
             "account": 0, "reveals_all_payments": True})["viewing_key"] == golden_fvk
         spend("spend", 0, 4, [{"address": addresses[17], "amount_una": 50000}], [])
+        seen = wallet.rpc("wallet.orchard.listreceived", {"account": 0})["received"]
+        assert any(r["txid"] == records[-1]["txid"] and r["scope"] == "internal" and
+                   r["amount_una"] == 10000 and r["recipient_hex"] == change_receiver for r in seen)
         # The prior binary and candidate must independently replay the entire
         # persisted prefix, including the original old funding and each spend.
         for peer in nodes:
