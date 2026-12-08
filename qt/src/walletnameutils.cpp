@@ -71,11 +71,18 @@ QString encodeWalletNameForScope(const QString& name) {
   return out;
 }
 
+QString capWalletScope(const QString& scope, int maxLength) {
+  if (scope.size() <= maxLength) return scope;
+  const QString digest = QString::fromLatin1(
+      QCryptographicHash::hash(scope.toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
+  return scope.left(maxLength - 17) + QLatin1Char('-') + digest;
+}
+
 QString vaultJournalKeyForWalletName(const QString& walletName) {
   QString scope = encodeWalletNameForScope(walletName.trimmed());
   if (scope.isEmpty()) scope = QStringLiteral("wallet");
   scope.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_.:-]+")), QStringLiteral("_"));
-  return QStringLiteral("wallet:%1").arg(scope.left(96));
+  return QStringLiteral("wallet:%1").arg(capWalletScope(scope, 96));
 }
 
 QString walletScopeFileComponent(const QString& walletName) {
@@ -84,7 +91,9 @@ QString walletScopeFileComponent(const QString& walletName) {
     return QString();
   }
   scope.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]")), QStringLiteral("_"));
-  return scope;
+  // Room for the longest prefix ("advisory_acknowledged_") and ".json"
+  // within the 255-byte file name limit.
+  return capWalletScope(scope, 200);
 }
 
 QString shieldedSettingsWalletScope(const QString& walletName) {
