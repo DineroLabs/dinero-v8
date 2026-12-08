@@ -6,6 +6,16 @@
 QString normalizeWalletName(const QString& rawName);
 QString validateWalletNameInput(const QString& rawName, QString* normalizedName = nullptr);
 
+// A wallet name as it goes into a per-wallet file name or settings key:
+// ASCII is left as it is (each caller then applies its own character rule,
+// unchanged, so English names keep the keys they always had), and every
+// other character becomes ".u<hex code point>." so names in any script stay
+// apart. Wallet names never contain '.', so no name can collide with one.
+QString encodeWalletNameForScope(const QString& name);
+
+// Key of a wallet's vault withdrawal journal in the settings.
+QString vaultJournalKeyForWalletName(const QString& walletName);
+
 // Restoring never replaces a wallet. Returns base (normalized) when it is free,
 // otherwise "base restored", "base restored 2", ... within the 64-character limit.
 // Names are compared case-insensitively after normalization.

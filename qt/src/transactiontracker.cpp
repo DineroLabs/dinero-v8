@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QRegularExpression>
+#include "walletnameutils.h"
 #include <QSet>
 
 // ── Serialization helpers ──────────────────────────────────────────
@@ -10,7 +11,7 @@
 namespace {
 
 QString walletScopeFileComponent(const QString& walletScope) {
-    QString scope = walletScope.trimmed();
+    QString scope = encodeWalletNameForScope(walletScope.trimmed());
     if (scope.isEmpty()) {
         return QString();
     }
