@@ -1176,6 +1176,14 @@ private Q_SLOTS:
         window->updateWalletSwitcherState();
         QVERIFY2(window->lblWalletFingerprint_->text().contains("0badf00d"),
                  qPrintable(window->lblWalletFingerprint_->text()));
+        // A later list without a record for Sierra (e.g. it was deleted and a
+        // new wallet took the name) does not keep showing the old one.
+        Q_EMIT rpc->rpcResult("wallet.listwallets", QJsonArray{QJsonObject{{"name", "Sierra"}}, QJsonObject{{"name", "Tango"}}});
+        QCoreApplication::processEvents();
+        window->cmbWalletSelector_->setCurrentText("Sierra");
+        window->updateWalletSwitcherState();
+        QVERIFY2(!window->lblWalletFingerprint_->text().contains("0badf00d"),
+                 qPrintable(window->lblWalletFingerprint_->text()));
     }
 
     void activeWalletIsNeverReopened() {

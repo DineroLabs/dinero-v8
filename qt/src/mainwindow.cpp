@@ -9011,6 +9011,10 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         }
       }
 
+      // The list is the record of every wallet's fingerprint: rebuild it, so a
+      // wallet deleted and created again under the same name never shows the
+      // old wallet's fingerprint.
+      walletFingerprints_.clear();
       if (!wallets.isEmpty()) {
         for (const auto& walletVal : wallets) {
           QString walletName;
@@ -16080,12 +16084,12 @@ void MainWindow::updateWalletFingerprintLabel() {
   lblWalletFingerprint_->setVisible(true);
   if (fingerprint.isEmpty()) {
     lblWalletFingerprint_->setText(tr("Fingerprint —"));
-    lblWalletFingerprint_->setToolTip(tr("Open wallet '%1' once to show its fingerprint.").arg(wallet));
+    lblWalletFingerprint_->setToolTip(tr("Open and unlock wallet '%1' once to show its fingerprint.").arg(wallet));
   } else {
     lblWalletFingerprint_->setText(tr("Fingerprint %1").arg(fingerprint));
-    lblWalletFingerprint_->setToolTip(tr("Fingerprint of wallet '%1'. It comes from the wallet's recovery words, "
-                                         "so this wallet shows the same fingerprint on every device, whatever "
-                                         "its name there.").arg(wallet));
+    lblWalletFingerprint_->setToolTip(tr("Fingerprint of wallet '%1'. It comes from the wallet's recovery words "
+                                         "(and its extra passphrase, if it has one), so this wallet shows the same "
+                                         "fingerprint on every device, whatever its name there.").arg(wallet));
   }
 }
 
