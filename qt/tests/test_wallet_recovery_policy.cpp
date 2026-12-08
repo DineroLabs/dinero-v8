@@ -70,6 +70,15 @@ int main() {
         const std::string logged = std::string("[INFO] opening registry\n") + kReady + "[INFO] done\n";
         Check("log lines around the report are ignored", ParseAdoptWalletsStatus(logged).has_value());
     }
+    {
+        // dinerod reports registry rows it passes over (a name that never had
+        // a file) as empty_rows=N; they are not wallet= lines and not counted.
+        std::string withEmpty(kReady);
+        withEmpty.replace(withEmpty.find("wallet_count=2"), 14, "empty_rows=1\nwallet_count=2");
+        const auto status = ParseAdoptWalletsStatus(withEmpty);
+        Check("an empty_rows line is accepted and adds no wallet",
+              status && status->wallets.size() == 2 && NextRecoveryStep(*status) == RecoveryNextStep::Proceed);
+    }
     Check("missing version line is refused",
           !ParseAdoptWalletsStatus(std::string(kReady).substr(std::string(kReady).find('\n') + 1)));
     {
