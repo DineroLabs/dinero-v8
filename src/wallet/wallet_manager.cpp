@@ -2303,43 +2303,93 @@ void WalletManager::open(const std::string& name) {
 void WalletManager::rename(const std::string& oldName, const std::string& newName) {
     std::lock_guard<std::recursive_mutex> database_lock(database_lifecycle_mutex_);
     if (database_leases_ != 0) throw std::logic_error("Cannot rename wallet during database delivery");
+    if (!registry_db_) throw std::runtime_error("Wallet registry not available");
     const std::string cleanNewName = sanitize(newName);
     if (cleanNewName.empty()) {
         throw std::invalid_argument("Invalid new wallet name");
     }
-    
     if (!exists(oldName)) {
         throw std::runtime_error("Wallet not found: " + oldName);
     }
-    
+    if (cleanNewName == oldName) {
+        throw std::invalid_argument("The wallet is already named " + oldName);
+    }
+    // The open wallet's files are held open and its name is bound into
+    // sessions and stores; rename only a wallet that is not open.
+    if (current_ == oldName) {
+        throw std::runtime_error("Wallet '" + oldName + "' is open; open another wallet before renaming it");
+    }
     if (exists(cleanNewName)) {
         throw std::runtime_error("Wallet already exists: " + cleanNewName);
     }
-    
-    sqlite3_stmt* stmt;
-    const char* sql = "UPDATE wallets SET name = ? WHERE name = ?";
-    
-    int rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        throw std::runtime_error("Failed to prepare wallet rename: " + std::string(sqlite3_errmsg(db_)));
+
+    // Everything stored under the name: the wallet database, the p2mr key
+    // store and the shielded note store, each with its SQLite side files.
+    const std::filesystem::path dir = dataDir_ / "wallets";
+    const auto files_for = [&](const std::string& name) {
+        std::vector<std::filesystem::path> out;
+        for (const std::string& stem : {"wallet_" + name + ".db", "v7_p2mr_" + name + ".sqlite",
+                                        "shielded_notes_" + name + ".sqlite"}) {
+            for (const char* suffix : {"", "-wal", "-shm", "-journal"}) out.push_back(dir / (stem + suffix));
+        }
+        return out;
+    };
+    // A path that cannot be checked counts as present.
+    const auto present = [](const std::filesystem::path& p) {
+        std::error_code ec;
+        const bool exists_now = std::filesystem::exists(p, ec);
+        return exists_now || static_cast<bool>(ec);
+    };
+    const std::vector<std::filesystem::path> from = files_for(oldName);
+    const std::vector<std::filesystem::path> to = files_for(cleanNewName);
+    if (!present(from.front())) {
+        throw std::runtime_error("Wallet file for '" + oldName + "' is not in the wallets folder; it cannot be renamed");
     }
-    
-    sqlite3_bind_text(stmt, 1, cleanNewName.c_str(), -1, SQLITE_STATIC);
-    sqlite3_bind_text(stmt, 2, oldName.c_str(), -1, SQLITE_STATIC);
-    
-    rc = sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-    
-    if (rc != SQLITE_DONE) {
-        throw std::runtime_error("Failed to rename wallet: " + std::string(sqlite3_errmsg(db_)));
+    // A leftover file under the new name would be taken over by this wallet.
+    for (const auto& target : to) {
+        if (present(target)) {
+            throw std::runtime_error("A file named " + target.filename().string() +
+                                     " is already in the wallets folder; choose another name");
+        }
     }
-    
-    // Update current wallet name if it was the renamed one
-    if (current_ == oldName) {
-        AdvanceDatabaseSession();
-        current_ = cleanNewName;
+
+    std::vector<size_t> moved;
+    const auto undo_moves = [&]() {
+        for (auto it = moved.rbegin(); it != moved.rend(); ++it) {
+            std::error_code ec;
+            std::filesystem::rename(to[*it], from[*it], ec);
+            if (ec) WLOG_ERR("[RENAME] Could not move " + to[*it].string() + " back: " + ec.message());
+        }
+    };
+    for (size_t i = 0; i < from.size(); ++i) {
+        std::error_code ec;
+        if (!std::filesystem::exists(from[i], ec)) continue;
+        std::filesystem::rename(from[i], to[i], ec);
+        if (ec) {
+            undo_moves();
+            throw std::runtime_error("Could not rename " + from[i].filename().string() + ": " + ec.message());
+        }
+        moved.push_back(i);
     }
-    
+
+    // Same row, so its id (and a wallet selection pointing at it) is kept.
+    sqlite3_stmt* stmt = nullptr;
+    const char* sql = "UPDATE wallets SET name = ?1, path = ?2 WHERE name = ?3";
+    bool updated = sqlite3_prepare_v2(registry_db_, sql, -1, &stmt, nullptr) == SQLITE_OK;
+    if (updated) {
+        const std::string new_path = to.front().string();
+        sqlite3_bind_text(stmt, 1, cleanNewName.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(stmt, 2, new_path.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(stmt, 3, oldName.c_str(), -1, SQLITE_TRANSIENT);
+        updated = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(registry_db_) == 1;
+    }
+    const std::string sql_error = sqlite3_errmsg(registry_db_);
+    if (stmt) sqlite3_finalize(stmt);
+    if (!updated) {
+        undo_moves();
+        throw std::runtime_error("Failed to rename wallet in the registry: " + sql_error);
+    }
+
     g_logger.info("Renamed wallet: " + oldName + " -> " + cleanNewName);
 }
 
