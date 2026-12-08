@@ -2,6 +2,8 @@
 
 #include "../src/walletnameutils.h"
 
+#include <QJsonObject>
+
 class WalletNameUtilsTest : public QObject {
   Q_OBJECT
 
@@ -13,6 +15,8 @@ private Q_SLOTS:
   void restoreNameIsValid();
   void restoreErrorClassify();
   void rollbackOnlyWhatMightExist();
+  void restoreConfirmationSaysPhraseRestoresP2mr();
+  void restoreWarnsWhenP2mrNotRecovered();
 };
 
 void WalletNameUtilsTest::normalizeCollapsesWhitespaceAndInvalidChars() {
@@ -69,6 +73,42 @@ void WalletNameUtilsTest::restoreErrorClassify() {
   // case-insensitive disks and surfaces as a file error.
   QCOMPARE(classifyRestoreError(QStringLiteral("Wallet restoration failed: Wallet database file already exists: /data/wallets/wallet_PROBE.db")),
            RestoreErrorKind::NameExists);
+}
+
+void WalletNameUtilsTest::restoreConfirmationSaysPhraseRestoresP2mr() {
+  const QString text = restoreConfirmationText(QStringLiteral("Main"));
+  QVERIFY(text.contains(QStringLiteral("'Main'")));
+  QVERIFY(text.contains(QStringLiteral("restores your Taproot and P2MR addresses")));
+  QVERIFY(text.contains(QStringLiteral("first 20 P2MR addresses")));
+  // The phrase restores P2MR now: the old advice must not come back.
+  QVERIFY(!text.contains(QStringLiteral("does not recover"), Qt::CaseInsensitive));
+  QVERIFY(!text.contains(QStringLiteral("full wallet backup"), Qt::CaseInsensitive));
+}
+
+void WalletNameUtilsTest::restoreWarnsWhenP2mrNotRecovered() {
+  // A complete restore carries no p2mr_error: no warning.
+  QVERIFY(restoreP2mrWarning(QStringLiteral("Main"),
+                             QJsonObject{{QStringLiteral("success"), true},
+                                         {QStringLiteral("p2mr_addresses_recovered"), 20}}).isEmpty());
+  // A string error is shown with what to do next.
+  const QString warning = restoreP2mrWarning(QStringLiteral("Main"),
+      QJsonObject{{QStringLiteral("success"), true},
+                  {QStringLiteral("p2mr_error"), QStringLiteral("v7_master_key_not_loaded")}});
+  QVERIFY(warning.contains(QStringLiteral("'Main'")));
+  QVERIFY(warning.contains(QStringLiteral("v7_master_key_not_loaded")));
+  QVERIFY(warning.contains(QStringLiteral("rescan")));
+  QVERIFY(!warning.contains(QStringLiteral("still unlocked")));
+  // The daemon passes on the address handler's error, which can be an object.
+  const QString fromObject = restoreP2mrWarning(QStringLiteral("Main"),
+      QJsonObject{{QStringLiteral("p2mr_error"),
+                   QJsonObject{{QStringLiteral("code"), -4}, {QStringLiteral("message"), QStringLiteral("store busy")}}}});
+  QVERIFY(!fromObject.isEmpty());
+  QVERIFY(fromObject.contains(QStringLiteral("store busy")));
+  // A failed relock leaves the wallet open: say so.
+  QVERIFY(restoreP2mrWarning(QStringLiteral("Main"),
+      QJsonObject{{QStringLiteral("p2mr_error"),
+                   QStringLiteral("the wallet could not be locked again after recovering P2MR addresses")}})
+              .contains(QStringLiteral("still unlocked")));
 }
 
 void WalletNameUtilsTest::rollbackOnlyWhatMightExist() {

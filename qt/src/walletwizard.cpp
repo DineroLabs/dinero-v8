@@ -1479,13 +1479,7 @@ bool RestoreSeedPage::validatePage() {
   const auto confirmRestore = QMessageBox::warning(
     this,
     tr("Restore Wallet Confirmation"),
-    QString("Restore seed phrase into wallet '%1'?\n\n"
-            "This creates a new named wallet for migration or recovery.\n"
-            "If you already have this wallet locally, cancel and use Load + Unlock + Rescan instead.\n"
-            "A seed phrase does not recover separately generated P2MR keys or funds. "
-            "Use your full wallet backup if you received to P2MR addresses.\n\n"
-            "Continue with restore?")
-      .arg(walletName),
+    restoreConfirmationText(walletName),
     QMessageBox::Yes | QMessageBox::Cancel,
     QMessageBox::Cancel);
   if (confirmRestore != QMessageBox::Yes) {
@@ -1523,9 +1517,10 @@ bool RestoreSeedPage::validatePage() {
     bool success = false;
     bool responded = false;
     bool nameExists = false;
+    QString p2mrWarning;
     
     connect(walletWizard->rpcClient(), &RpcClient::rpcResult, &loop,
-      [this, walletWizard, walletName, &loop, &success, &responded, &nameExists](const QString& method, const QJsonValue& result) {
+      [this, walletWizard, walletName, &loop, &success, &responded, &nameExists, &p2mrWarning](const QString& method, const QJsonValue& result) {
         if (method != "wallet.restore") return;
         responded = true;
         
@@ -1547,7 +1542,10 @@ bool RestoreSeedPage::validatePage() {
             walletWizard->setProperty("provisionedWalletName", walletName);
             walletWizard->setProperty("provisionedMode", QStringLiteral("restore"));
             success = true;
-            lblStatus_->setText(QString("✅ Wallet '%1' restored successfully").arg(walletName));
+            p2mrWarning = restoreP2mrWarning(walletName, obj);
+            lblStatus_->setText(p2mrWarning.isEmpty()
+                ? QString("✅ Wallet '%1' restored successfully").arg(walletName)
+                : QString("⚠️ Wallet '%1' restored without its P2MR addresses").arg(walletName));
           } else {
             const QString error = obj["error"].toString();
             nameExists = classifyRestoreError(error) == RestoreErrorKind::NameExists;
@@ -1583,6 +1581,10 @@ bool RestoreSeedPage::validatePage() {
       // The node refused (e.g. the name belongs to an existing wallet), so there
       // is nothing of ours to delete if the user cancels now.
       walletWizard->setProperty("walletRollbackCandidateName", QString());
+    }
+
+    if (success && !p2mrWarning.isEmpty()) {
+      QMessageBox::warning(this, tr("P2MR Addresses Not Recovered"), p2mrWarning);
     }
 
     if (!responded) {

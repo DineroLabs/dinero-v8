@@ -3,6 +3,10 @@
 #include <QStringList>
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonValue>
 #include <QRegularExpression>
 
 namespace {
@@ -121,6 +125,39 @@ QString uniqueRestoreName(const QString& base, const QStringList& existing) {
     if (!taken(candidate)) return candidate;
   }
   return normalizeWalletName(QStringLiteral("Restored %1").arg(QDateTime::currentSecsSinceEpoch()));
+}
+
+QString restoreConfirmationText(const QString& walletName) {
+  return QStringLiteral(
+           "Restore seed phrase into wallet '%1'?\n\n"
+           "This creates a new named wallet for migration or recovery.\n"
+           "If you already have this wallet locally, cancel and use Load + Unlock + Rescan instead.\n"
+           "The seed phrase restores your Taproot and P2MR addresses and their funds. "
+           "The restore checks the first 20 P2MR addresses; for funds at later P2MR addresses, "
+           "create receive addresses up to them in Wallet and rescan. "
+           "P2MR keys imported from a separate seed are not in the phrase: restore those from "
+           "your wallet backup.\n\n"
+           "Continue with restore?")
+      .arg(walletName);
+}
+
+QString restoreP2mrWarning(const QString& walletName, const QJsonObject& reply) {
+  const QJsonValue value = reply.value(QStringLiteral("p2mr_error"));
+  if (value.isUndefined() || value.isNull()) return QString();
+  QString error = value.isString() ? value.toString().trimmed()
+      : value.isObject() ? QString::fromUtf8(QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact))
+      : value.isArray() ? QString::fromUtf8(QJsonDocument(value.toArray()).toJson(QJsonDocument::Compact))
+      : value.toVariant().toString();
+  if (error.isEmpty()) error = QStringLiteral("unknown error");
+  QString text = QStringLiteral(
+                   "Wallet '%1' was restored, but its P2MR addresses were not recovered (%2).\n\n"
+                   "Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock it, "
+                   "create P2MR receive addresses up to the ones you used, then rescan.")
+                   .arg(walletName, error);
+  if (error.contains(QStringLiteral("locked again"), Qt::CaseInsensitive)) {
+    text += QStringLiteral("\n\nThe wallet is still unlocked. Lock it now in Wallet.");
+  }
+  return text;
 }
 
 RestoreErrorKind classifyRestoreError(const QString& error) {

@@ -3,6 +3,8 @@
 #include <QString>
 #include <QStringList>
 
+class QJsonObject;
+
 QString normalizeWalletName(const QString& rawName);
 QString validateWalletNameInput(const QString& rawName, QString* normalizedName = nullptr);
 
@@ -30,6 +32,15 @@ QString uniqueRestoreName(const QString& base, const QStringList& existing);
 enum class RestoreErrorKind { None, NameExists, Other };
 // Classifies a wallet.restore error; NameExists means the daemon refused to overwrite.
 RestoreErrorKind classifyRestoreError(const QString& error);
+
+// The question asked before a restore. A phrase restores Taproot and P2MR
+// addresses; the restore checks the first 20 P2MR addresses.
+QString restoreConfirmationText(const QString& walletName);
+
+// A wallet.restore reply that succeeded but carries "p2mr_error" restored the
+// wallet without (all of) its P2MR addresses. Returns the warning to show the
+// user, or an empty string when P2MR recovery completed.
+QString restoreP2mrWarning(const QString& walletName, const QJsonObject& reply);
 
 // A name is safe to delete only after the node confirmed that this wizard
 // created the wallet. A timeout leaves ownership unknown: the same name may
