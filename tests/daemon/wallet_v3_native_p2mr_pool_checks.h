@@ -287,10 +287,11 @@ TEST(WalletV3NativeP2MRPool, RestoredWalletGetsPqMasterAndOlderRestoreGetsItOnFi
     }
     ctx.walletName="restored-older";
     const auto first=NativeIssue(ctx,"p2mr");
-    if(!first.isMember("address")) {
-        EXPECT_EQ(first["error_code"].asString(),"wallet_native_address_pool_extending") << first.toStyledString();
-        EXPECT_TRUE(first["retryable"].asBool()) << first.toStyledString();
-    }
+    // No P2MR target exists before the master, so the first request issues it
+    // and answers that the pool is extending; it cannot return an address yet.
+    EXPECT_FALSE(first.isMember("address")) << first.toStyledString();
+    EXPECT_EQ(first["error_code"].asString(),"wallet_native_address_pool_extending") << first.toStyledString();
+    EXPECT_TRUE(first["retryable"].asBool()) << first.toStyledString();
     {
         auto use=WalletService::AcquireWalletUse(f.wallet);
         EXPECT_TRUE(use->Wallet().GetV7PqMasterKey().has_value()) << "the first P2MR request issues the master";
