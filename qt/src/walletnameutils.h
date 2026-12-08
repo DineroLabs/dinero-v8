@@ -13,6 +13,12 @@ QString validateWalletNameInput(const QString& rawName, QString* normalizedName 
 // apart. Wallet names never contain '.', so no name can collide with one.
 QString encodeWalletNameForScope(const QString& name);
 
+// A scope that fits in maxLength: returned as it is when short enough,
+// otherwise its start plus '-' and 16 hex characters of its SHA-256, so
+// long names stay distinct. ASCII wallet names (64 characters at most)
+// never reach the limits used, so their files and keys are unchanged.
+QString capWalletScope(const QString& scope, int maxLength);
+
 // Key of a wallet's vault withdrawal journal in the settings.
 QString vaultJournalKeyForWalletName(const QString& walletName);
 
