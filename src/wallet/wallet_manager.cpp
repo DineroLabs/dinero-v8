@@ -7089,6 +7089,7 @@ std::optional<std::array<uint8_t, 32>> WalletManager::loadInitialPqMaster(
 }
 
 void WalletManager::ensureRecoveredPqMaster() {
+    std::lock_guard<std::recursive_mutex> key_ownership(database_lifecycle_mutex_);
     // An encrypted wallet's master is issued (and wrapped) at unlock.
     if (!db_ || wallet_encrypted_ || master_seed_.size() != 64) return;
     // Nothing to issue without an initial owner, or once a recovered master
