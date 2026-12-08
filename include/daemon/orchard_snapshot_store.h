@@ -77,6 +77,7 @@ private:
     static std::shared_ptr<ChainDB> CompletedActivationDatabase(const CompletedOrchardActivationStartup&);
     static std::shared_ptr<consensus::HeaderChainSelector> CompletedActivationHeaders(
         const ChainDB&,consensus::HeaderStore&);
+    static void CheckCompletedActivationBinding(const daemon::DatadirGuard&,const CompletedOrchardActivationStartup&);
     static void CheckCompletedActivationRoot(const daemon::DatadirGuard&,const CompletedOrchardActivationStartup&);
     static std::unique_ptr<OrchardCompactStartup> OpenCompletedActivationRoot(
         const daemon::DatadirGuard&,AnnotatedRecursiveMutex&,const ChainWriteToken&,const BlockStorage&,

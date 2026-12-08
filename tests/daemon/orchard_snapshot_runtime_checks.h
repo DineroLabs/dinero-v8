@@ -66,6 +66,12 @@ struct OrchardSnapshotStoreTestAccess {
     static void CheckHandoff(const daemon::DatadirGuard& root,const PreparedOrchardActivationHandoff& prepared){
         OrchardSnapshotStore::CheckActivationHandoff(root,prepared);}
 #ifdef DINERO_TEST_REAL_CORE_HANDOFF
+    static auto ReadCompleted(const daemon::DatadirGuard& guard){
+        return OrchardSnapshotStore::ReadCompletedActivationRoot(guard);
+    }
+    static void CheckCompleted(const daemon::DatadirGuard& guard,const CompletedOrchardActivationStartup& prepared){
+        OrchardSnapshotStore::CheckCompletedActivationRoot(guard,prepared);
+    }
     static auto SelectHandoff(const daemon::DatadirGuard& root,const CoreReopenReceipt& receipt,
         std::unique_ptr<PreparedOrchardActivationHandoff> prepared,const std::function<bool()>& cancel={}){
         return OrchardSnapshotStore::SelectActivationHandoff(root,receipt.ClosedForHandoff(root),std::move(prepared),cancel);}
@@ -1258,6 +1264,21 @@ TEST(OrchardActivationSuffix, MissingBodyBadDeltaAndCancellationNeverRepairOrPub
     EXPECT_EQ(ChainDBTransactionReadTestPeer::HandoffRows(db),before);
     EXPECT_EQ(f.Audit().block,f.full.second->Header().GetHash());
     EXPECT_EQ(db.getValidatedTip()->height,0);EXPECT_FALSE(f.gate->Allows(f.gate->Snapshot()));
+}
+TEST(OrchardSelectedConsistency, SelectedFilesStayFixedThroughoutReadOnlyStartup){
+    ActivationSuffixFixture f(true);
+    f.Connect(f.full.first);
+    f.Connect(f.full.second);
+    f.live.compact.reset();
+    f.live.database.reset();
+    const auto before=ActivationHandoffFixture::Files(f.original_path);
+    auto prepared=OrchardSnapshotStoreTestAccess::ReadCompleted(f.guard);
+    const auto extra=f.path/"changed-during-read-only-audit";
+    { std::ofstream file(extra); ASSERT_TRUE(file); file<<"additional entry"; }
+    EXPECT_ANY_THROW(OrchardSnapshotStoreTestAccess::CheckCompleted(f.guard,*prepared));
+    ASSERT_TRUE(std::filesystem::remove(extra));
+    EXPECT_NO_THROW(OrchardSnapshotStoreTestAccess::CheckCompleted(f.guard,*prepared));
+    EXPECT_EQ(ActivationHandoffFixture::Files(f.original_path),before);
 }
 TEST(OrchardSelectedConsistency, CompletedParentOpensWithoutAdvancingIndependentAnchor){
     ActivationHandoffFixture f(true);AnnotatedRecursiveMutex mutex;

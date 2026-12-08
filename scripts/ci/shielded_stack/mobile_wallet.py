@@ -138,11 +138,19 @@ def run(args):
     destination.mkdir(parents=True, exist_ok=False)
     work = Path(tempfile.mkdtemp(prefix="dinero-sdk-cycle-")).resolve()
     prior, new, rollback = (p.resolve() for p in (args.prior, args.candidate, args.rollback))
+    reports = []
+    for product in (prior, new, rollback):
+        report = json.loads((product / "build.json").read_text())
+        drivers = {p.name: digest(p) for p in (product / "regtest").iterdir()}
+        if "shielded_wallet_driver" not in drivers or drivers != report["regtest_binaries"]:
+            raise ValueError("regtest binaries differ from build receipt: " + str(product))
+        reports.append(report)
     miner = WalletMiner(args.old_node, args.old_node)
     miner.coupled_release, miner.accounts = True, (3, 17)
     peer = bootstrap = device = None
     records = []
     checks = {}
+    activation = funding = None
     fixed_key, fixed_receive, fixed_change, change_receiver = (HERE / "zip32-regtest.txt").read_text().splitlines()
     try:
         miner.start()
@@ -252,17 +260,35 @@ def run(args):
         enrolled = until(enroll, "prior SDK preactivation enrollment")
         assert enrolled["enrolled"] and enrolled["checkpoint_height"] == 101
         first = device.rpc("wallet.orchard.createaccount", dict(owner, account=0))["address"]
+        if args.platform == "android":
+            # The immutable older SDK cannot publish the historical journal
+            # on Android. Exercise that operation on the candidate before
+            # returning the same, still-unfunded wallet to the prior SDK.
+            parent = miner.rpc("getbestblockhash")
+            device.stop()
+            device.start(new, "candidate-activation")
+            sync()
         # The mobile client authenticates the activation catalog only after
         # the first Orchard header has its required descendant.
         miner.mine(destination_t)
         miner.mine(destination_t)
         sync()
+        if args.platform == "android":
+            activation = dict(parent=parent, tip=miner.rpc("getbestblockhash"),
+                              height=miner.rpc("getblockcount"), **device.android.activation_journal(device.datadir))
+            device.stop()
+            device.start(prior, "prior-funding")
+            sync()
         owner = device.open_wallet(name, password)
         for a in miner.accounts:
             miner.rpc("wallet.orchard.createaccount", {"account": a})
         payout = miner.rpc("wallet.orchard.getnewaddress", {"account": 3})["address"]
         fund(11, [{"address": first, "amount_una": 200000}, {"address": fixed_receive, "amount_una": 70000}])
         old_identity = identity(owner, 200000)
+        if device.phase not in ("prior", "prior-funding"):
+            raise ValueError("funded wallet was not verified on the prior SDK")
+        funding = dict(txid=records[-1]["txid"], prior_sdk_sha256=reports[0]["sdk_sha256"],
+                       owner_una=200000, recovery_una=70000)
         device.stop()
         device.start(new, "candidate")
         sync()
@@ -299,16 +325,18 @@ def run(args):
         owner = device.open_wallet(name, password)
         assert identity(owner, 120000) == old_identity
         pay(owner, 14, 110000)
+        identity(owner, 0)
         checks["rollback_spend"] = records[-1]["txid"]
         if "seed_recovery_failure" in checks:
             raise RuntimeError("independent fixed-seed recovery failed: " + checks["seed_recovery_failure"])
-        reports = [json.loads((p / "build.json").read_text()) for p in (prior, new, rollback)]
         (destination / "mobile-wallet.json").write_text(json.dumps(dict(platform=args.platform,
-            target=args.serial, builds=reports, same_datadir=True, checks=checks, transactions=records), indent=2) + "\n")
+            target=args.serial, builds=reports, same_datadir=True, prior_funding=funding, candidate_activation=activation,
+            checks=checks, transactions=records), indent=2) + "\n")
     except Exception as error:
         # Keep stage and failure details without uploading wallet files.
         failure = dict(platform=args.platform, phase=device.phase if device else "setup",
-                       failure=type(error).__name__, reason=str(error), checks=checks, completed_transactions=records)
+                       failure=type(error).__name__, reason=str(error), prior_funding=funding, candidate_activation=activation,
+                       checks=checks, completed_transactions=records)
         log = work / "device.log"
         if log.exists():
             # Keep actionable startup diagnostics; wallet data stays on the target.

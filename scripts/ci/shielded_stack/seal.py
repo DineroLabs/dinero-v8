@@ -1,6 +1,7 @@
 """Seal only a complete candidate evidence set for long-term storage."""
 import argparse
 import json
+import re
 from pathlib import Path
 
 from stack import PIN, VARIANTS, digest
@@ -32,10 +33,24 @@ def main():
             if platform != "core":
                 checks = record["checks"]
                 needed = {"prior_funded_upgrade_and_spend", "seed_recovery_and_spend", "rollback_spend"}
-                txids = {tx["txid"] for tx in record["transactions"]}
-                if (not record["same_datadir"] or set(checks) != needed or len(set(checks.values())) != 3
-                        or not set(checks.values()) <= txids):
+                txs = record["transactions"]
+                prior, candidate, rollback = record["builds"]
+                funding = record["prior_funding"]
+                if (not record["same_datadir"] or set(checks) != needed or
+                        [checks[k] for k in ("prior_funded_upgrade_and_spend", "seed_recovery_and_spend",
+                                             "rollback_spend")] != [txs[i]["txid"] for i in (1, 2, 4)] or
+                        len({tx["txid"] for tx in txs}) != 5 or
+                        [prior["variant"], candidate["variant"], rollback["variant"]] != ["prior", stack, "upstream"] or
+                        funding != dict(txid=txs[0]["txid"], prior_sdk_sha256=prior["sdk_sha256"],
+                                        owner_una=200000, recovery_una=70000)):
                     raise ValueError(f"incomplete mobile compatibility checks in {name}")
+                if platform == "android":
+                    activation = record["candidate_activation"]
+                    if (not activation or activation["height"] != 103 or activation["parent"] == activation["tip"] or
+                            activation["tip"] != txs[0]["parent"] or not all(
+                                re.fullmatch(r"[0-9a-f]{64}", activation[k])
+                                for k in ("parent", "tip", "sealed_sha256", "completed_sha256"))):
+                        raise ValueError(f"missing Android activation journal evidence in {name}")
             for tx in record["transactions"]:
                 raw = (a.root / name).parent / (tx["txid"] + ".bin")
                 if digest(raw) != tx["wire_sha256"] or not tx["block"]:

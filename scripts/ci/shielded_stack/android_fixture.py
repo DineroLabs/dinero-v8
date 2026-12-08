@@ -1,5 +1,6 @@
 """Install the test NodeCore in a debuggable APK and run it with its own app UID."""
 import os
+import re
 from pathlib import Path
 import socket
 import subprocess
@@ -106,6 +107,20 @@ class AndroidFixture:
         result = subprocess.run([*self.app, "tail", "-n", "300", "files/driver.log"], capture_output=True,
                                 text=True, errors="replace", timeout=15)
         return result.stdout.splitlines()
+
+    def activation_journal(self, wallet):
+        names = subprocess.check_output([*self.app, "ls", "-a", wallet], text=True).splitlines()
+        pending = ".core-reopen-pending-v1"
+        completed = [n for n in names if re.fullmatch(re.escape(pending) + r"\.completed-[0-9a-f]{32}", n)]
+        if len(completed) != 1 or pending in names or pending + ".partial" in names:
+            raise ValueError("Android activation journal was not archived")
+        marker = completed[0]
+        journal = wallet + "/.core-reopen-candidates-v1-" + marker.rsplit("-", 1)[1]
+        if subprocess.check_output([*self.app, "ls", "-A", journal], text=True).splitlines() != ["candidates.sealed"]:
+            raise ValueError("Android activation journal was not sealed")
+        sums = subprocess.check_output([*self.app, "sha256sum", wallet + "/" + marker, journal + "/candidates.sealed"],
+                                       text=True).splitlines()
+        return dict(completed_sha256=sums[0].split()[0], sealed_sha256=sums[1].split()[0])
 
     def close(self):
         if self.installed:
