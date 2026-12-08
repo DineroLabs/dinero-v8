@@ -4,6 +4,10 @@ The release workflow becomes eligible after GitHub publishes the stable Core v8.
 
 On publication of v8.2.9 and later stable releases, the Rust source archive workflow attaches the archive that passed its offline build and the matching SHA-256 file. Rerunning it on the published tag with `attach_to_published_tag` completes a partial upload after checking any assets already present. The qualification workflow checks those release asset digests when building the previous version.
 
+## Hosted development wallet rehearsal
+
+The Core qualification draft PR runs the same offline build and funded-wallet jobs used by release CI on GitHub-hosted Linux, macOS, iOS simulator and Android emulator runners. It tests the pushed Core revision against both candidate stacks. The development funding SDK uses the v8.2.8 source and its verified CI Rust archive. If GitHub expires that artifact, the runner rebuilds it from the pinned source and requires the same SHA-256. Each platform uploads wallet receipts and signed transaction bytes. The rehearsal has read permissions and only the separately gated release workflow can publish qualification evidence.
+
 ## Source custody
 
 `stack.json` pins the DineroLabs/orchard revision, both source archives, both backend locks and the verifying-key fingerprint for Dinero's selected circuit. The fork holds the complete versioned Cargo registry used by the three release manifests, including Halo 2, note encryption and ZIP32. Its `dinero-qualification/pack.py` makes a deterministic standalone tar containing the registry, patched lock and both patches. An extracted tar plus the Core source suffices to reproduce the selected graph offline. Each build checks Cargo's resolved paths and versions. Updating any release lock requires refreshing and reviewing the pins.

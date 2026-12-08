@@ -10,13 +10,7 @@ from stack import PIN, REGISTRY, digest, require_digest
 def gh(*args):
     return subprocess.check_output(["gh", *args], text=True)
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("fork", type=Path)
-    ap.add_argument("prior_tag")
-    ap.add_argument("out", type=Path)
-    a = ap.parse_args()
-    out, fork = a.out.resolve(), a.fork.resolve()
+def candidate_sources(fork, out):
     out.mkdir(parents=True, exist_ok=False)
     receipt = subprocess.check_output(["git", "-C", fork, "rev-parse", "HEAD"], text=True).strip()
     if receipt != PIN["revision"]:
@@ -33,6 +27,16 @@ def main():
     owned.parent.mkdir()
     subprocess.run(["python3", base / "pack.py", owned], check=True)
     require_digest(owned, PIN["vendored_archive_sha256"])
+    return receipt
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("fork", type=Path)
+    ap.add_argument("prior_tag")
+    ap.add_argument("out", type=Path)
+    a = ap.parse_args()
+    out, fork = a.out.resolve(), a.fork.resolve()
+    receipt = candidate_sources(fork, out)
     old = out / "prior"
     old.mkdir()
     release = json.loads(gh("api", "repos/DineroLabs/dinero-v8/releases/tags/" + a.prior_tag))

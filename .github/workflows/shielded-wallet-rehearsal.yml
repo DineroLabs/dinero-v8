@@ -1,0 +1,72 @@
+name: Hosted shielded wallet rehearsal
+on:
+  pull_request:
+    branches: [dinero-main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/shielded-wallet-*.yml'
+      - 'scripts/ci/shielded_stack/**'
+      - 'src/**'
+      - 'include/**'
+      - 'rust/**'
+      - 'tests/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  sources:
+    if: >-
+      github.repository == 'DineroLabs/dinero-v8' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.pull_request.head.repo.full_name == github.repository &&
+        github.head_ref == 'codex/shielded-stack-qualification'))
+    runs-on: ubuntu-24.04
+    outputs:
+      candidate: ${{ steps.pins.outputs.candidate }}
+      prior: ${{ steps.pins.outputs.prior }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - id: pins
+        run: |
+          {
+            echo "candidate=$(git rev-parse HEAD)"
+            echo "fork=$(jq -r .revision scripts/ci/shielded_stack/stack.json)"
+            PYTHONPATH=scripts/ci/shielded_stack python3 -c 'from development_sources import PRIOR; print("prior=" + PRIOR)'
+          } >> "$GITHUB_OUTPUT"
+          python3 scripts/ci/check_orchard_unpatched.py
+          python3 -m unittest discover -s scripts/ci/shielded_stack -p test_gate.py
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/orchard
+          ref: ${{ steps.pins.outputs.fork }}
+          path: orchard
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ steps.pins.outputs.prior }}
+          path: funding
+          persist-credentials: false
+      - name: Verify the Dinero fork and the development funding archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/shielded_stack/development_sources.py orchard funding sources
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: shielded-sources
+          path: sources/
+          if-no-files-found: error
+
+  wallets:
+    needs: sources
+    uses: ./.github/workflows/shielded-wallet-tests.yml
+    with:
+      prior: ${{ needs.sources.outputs.prior }}
+      candidate: ${{ needs.sources.outputs.candidate }}
+      harness: ${{ needs.sources.outputs.candidate }}
