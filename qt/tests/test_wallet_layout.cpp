@@ -114,6 +114,12 @@ private Q_SLOTS:
         QCOMPARE(QSet<QString>(keys.begin(), keys.end()).size(), keys.size());
         QCOMPARE(vaultJournalKeyForWalletName(QStringLiteral("My Wallet")), QStringLiteral("wallet:My_Wallet"));
         QCOMPARE(vaultJournalKeyForWalletName(QString()), QStringLiteral("wallet:wallet"));
+        // Long names that differ only at the end keep different journals.
+        const QString longName = QString(QStringLiteral("Сбережения ")).repeated(5);
+        const QString a = vaultJournalKeyForWalletName(longName + QStringLiteral("2026"));
+        const QString b = vaultJournalKeyForWalletName(longName + QStringLiteral("2027"));
+        QVERIFY(a != b);
+        QVERIFY(a.size() <= 7 + 96 && b.size() <= 7 + 96);
     }
 
     // A node that can never credit a new wallet says so in its own words;
