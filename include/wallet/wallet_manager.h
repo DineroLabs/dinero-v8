@@ -1385,6 +1385,19 @@ private:
                               bool reset_address_state, const std::string* initial_owner,
                               std::optional<InitialSeedKind> catalog_kind = std::nullopt);
     std::optional<std::array<uint8_t, 32>> loadInitialPqMaster(const std::vector<uint8_t>& seed) const;
+    // The PQ master of a wallet restored from its phrase (kept apart from the
+    // initial-owner envelope, which still says "recovered"); nullopt if none.
+    std::optional<std::array<uint8_t, 32>> loadRecoveredPqMaster(const std::vector<uint8_t>& seed) const;
+    // The wallet's PQ master from either owner: generated (envelope) or
+    // issued after a restore.
+    std::optional<std::array<uint8_t, 32>> loadOwnedPqMaster(const std::vector<uint8_t>& seed) const;
+    // For a restored wallet with no PQ master and nothing sealed under one:
+    // issues a new master, once. Must run inside the caller's transaction.
+    // Returns why it did not issue one ("" when issued or already present).
+    std::string issueRecoveredPqMasterIfEligible(const std::vector<uint8_t>& seed);
+    // Runs issueRecoveredPqMasterIfEligible in its own transaction for an
+    // unencrypted wallet being opened; a failure leaves P2MR unavailable only.
+    void issueRecoveredPqMasterOnOpen();
     void createWithInitialSeed(const std::string& name,
                                const std::vector<uint8_t>& initial_master_seed,
                                const std::string* authoritative_mnemonic,

@@ -245,6 +245,11 @@ std::array<uint8_t, 32> DeriveBip39RecoveryKey(const std::vector<uint8_t>& seed)
 }
 
 constexpr char kInitialOwnerSetting[] = "wallet_initial_owner_v1";
+// A restored wallet's PQ master, issued once after the restore when nothing
+// was ever sealed under another master. Kept apart from the initial-owner
+// envelope so that envelope keeps saying "recovered" (Orchard provenance) and
+// older releases, which ignore unknown settings, still open the wallet.
+constexpr char kRecoveredPqSetting[] = "wallet_recovered_pq_master_v1";
 constexpr char kFreshBirthSetting[] = "wallet_fresh_birth_v1";
 std::string FreshBirthKey(const std::vector<uint8_t>& seed) {
     if (seed.size() != 64) throw std::runtime_error("Fresh birth seed unavailable");
@@ -261,6 +266,19 @@ std::string FreshBirthKey(const std::vector<uint8_t>& seed) {
 std::string InitialOwnerKey(const std::vector<uint8_t>& seed) {
     if (seed.size() != 64) throw std::runtime_error("Initialization seed unavailable");
     const std::string domain = "Dinero WalletManager initial PQ owner v1";
+    std::vector<uint8_t> material(domain.begin(), domain.end());
+    material.insert(material.end(), seed.begin(), seed.end());
+    std::array<uint8_t, 32> key{};
+    ::sha256(material.data(), material.size(), key.data());
+    secureClearBytes(material);
+    std::string result(reinterpret_cast<const char*>(key.data()), key.size());
+    OPENSSL_cleanse(key.data(), key.size());
+    return result;
+}
+
+std::string RecoveredPqKey(const std::vector<uint8_t>& seed) {
+    if (seed.size() != 64) throw std::runtime_error("Recovery seed unavailable");
+    const std::string domain = "Dinero WalletManager recovered PQ owner v1";
     std::vector<uint8_t> material(domain.begin(), domain.end());
     material.insert(material.end(), seed.begin(), seed.end());
     std::array<uint8_t, 32> key{};
@@ -2330,6 +2348,10 @@ void WalletManager::open(const std::string& name) {
             g_logger.info("[WALLET OPEN DEBUG] SUCCESS: Loaded master seed (" +
                           std::to_string(master_seed_.size()) + " bytes)");
             WLOG_INFO("✅ Auto-loaded HD master seed for unencrypted wallet");
+            // A restored wallet with nothing sealed under another master gets
+            // its P2MR master now (an encrypted one does at unlock). A failure
+            // here only leaves P2MR unavailable; the wallet still opens.
+            issueRecoveredPqMasterOnOpen();
         } else {
             g_logger.error("[WALLET OPEN DEBUG] FAILED: loadMasterSeed(\"\") returned nullopt");
             WLOG_WARN("No HD master seed found (wallet may not be HD wallet)");
@@ -4619,7 +4641,7 @@ WalletManager::DatabaseLease::SealedFreshOrdinaryBirthHeight(uint64_t expected_s
             throw std::runtime_error("Fresh ordinary PQ storage invalid");
         const auto rows=store.CaptureKeysByWallet(owner_.current_wallet_id_);
         if(!rows.empty()) {
-            auto initial=owner_.loadInitialPqMaster(owner_.master_seed_);
+            auto initial=owner_.loadOwnedPqMaster(owner_.master_seed_);
             struct ClearInitial {std::optional<std::array<uint8_t,32>>& value;
                 ~ClearInitial(){if(value)OPENSSL_cleanse(value->data(),value->size());}} clear_initial{initial};
             if(!initial || (owner_.pq_master_key_loaded_ &&
@@ -5874,7 +5896,7 @@ void WalletManager::DatabaseLease::ValidateRecoveryInventoryInTransaction(
             throw std::runtime_error("Recovery PQ storage invalid");
         const auto rows=store.CaptureKeysByWallet(owner_.current_wallet_id_);
         struct Master {wallet::AeadKey value{};~Master(){OPENSSL_cleanse(value.data(),value.size());}} master;
-        auto initial=owner_.loadInitialPqMaster(owner_.master_seed_);
+        auto initial=owner_.loadOwnedPqMaster(owner_.master_seed_);
         struct ClearInitial {std::optional<std::array<uint8_t,32>>& value;
             ~ClearInitial(){if(value)OPENSSL_cleanse(value->data(),value->size());}} clear_initial{initial};
         if(!rows.empty()&&!owner_.pq_master_key_loaded_&&!initial)
@@ -7045,6 +7067,123 @@ std::optional<std::array<uint8_t, 32>> WalletManager::loadInitialPqMaster(
     return result;
 }
 
+void WalletManager::issueRecoveredPqMasterOnOpen() {
+    try {
+        IssuedAddressTransaction transaction(db_);
+        const auto why = issueRecoveredPqMasterIfEligible(master_seed_);
+        transaction.Commit();
+        if (!why.empty()) WLOG_INFO("P2MR master not issued for wallet '" + current_ + "': " + why);
+    } catch (const std::exception& e) {
+        WLOG_WARN("P2MR master not issued for wallet '" + current_ + "': " + e.what());
+    }
+}
+
+std::optional<std::array<uint8_t, 32>> WalletManager::loadRecoveredPqMaster(
+    const std::vector<uint8_t>& seed) const {
+    if (!db_ || sqlite3_get_autocommit(db_) != 0)
+        throw std::logic_error("Recovered PQ owner requires a transaction");
+    IssuedStatement owner(db_, "SELECT value FROM settings WHERE key=?");
+    owner.Text(1, kRecoveredPqSetting);
+    const int rc = sqlite3_step(owner.value.get());
+    if (rc == SQLITE_DONE) return std::nullopt;
+    IssuanceCheck(db_, rc, SQLITE_ROW);
+    if (sqlite3_column_type(owner.value.get(), 0) != SQLITE_TEXT)
+        throw std::runtime_error("Recovered PQ owner type invalid");
+    const auto* text = reinterpret_cast<const char*>(sqlite3_column_text(owner.value.get(), 0));
+    const int size = sqlite3_column_bytes(owner.value.get(), 0);
+    std::vector<uint8_t> bytes;
+    if (!text || !util::unhex(std::string(text, size), bytes))
+        throw std::runtime_error("Recovered PQ owner encoding invalid");
+    owner.Done();
+    struct Secret { std::string value; ~Secret() { secureClearString(value); } } key{RecoveredPqKey(seed)}, plain;
+    plain.value = decryptData(std::string(bytes.begin(), bytes.end()), key.value);
+    if (plain.value.size() != 102 || plain.value.substr(0, 6) != "DNRP01")
+        throw std::runtime_error("Recovered PQ owner payload invalid");
+    IssuedStatement id(db_, "SELECT runtime_delivery_id FROM wallet_meta WHERE id=1");
+    IssuanceCheck(db_, sqlite3_step(id.value.get()), SQLITE_ROW);
+    if (sqlite3_column_type(id.value.get(),0) != SQLITE_BLOB || sqlite3_column_bytes(id.value.get(),0) != 32)
+        throw std::runtime_error("Recovered PQ owner identity missing");
+    const auto* identity = static_cast<const uint8_t*>(sqlite3_column_blob(id.value.get(),0));
+    if (!identity || plain.value.substr(6,64) != util::hex(std::vector<uint8_t>(identity,identity+32)))
+        throw std::runtime_error("Recovered PQ owner identity mismatch");
+    id.Done();
+    std::optional<std::array<uint8_t,32>> result;
+    result.emplace();
+    std::memcpy(result->data(), plain.value.data() + 70, 32);
+    return result;
+}
+
+std::optional<std::array<uint8_t, 32>> WalletManager::loadOwnedPqMaster(
+    const std::vector<uint8_t>& seed) const {
+    auto initial = loadInitialPqMaster(seed);
+    if (initial) return initial;
+    return loadRecoveredPqMaster(seed);
+}
+
+std::string WalletManager::issueRecoveredPqMasterIfEligible(const std::vector<uint8_t>& seed) {
+    if (!db_ || sqlite3_get_autocommit(db_) != 0)
+        throw std::logic_error("Recovered PQ master issuance requires a transaction");
+    if (seed.size() != 64) return "no seed";
+    const auto setting_present = [&](const char* key) {
+        IssuedStatement q(db_, "SELECT 1 FROM settings WHERE key=?");
+        q.Text(1, key);
+        const int rc = sqlite3_step(q.value.get());
+        if (rc == SQLITE_ROW) { q.Done(); return true; }
+        IssuanceCheck(db_, rc, SQLITE_DONE);
+        return false;
+    };
+    // Only a restored wallet: its sealed initial owner exists and carries no
+    // master. A generated wallet has one; a missing envelope is a legacy or
+    // damaged wallet, which never gets a replacement.
+    if (!setting_present(kInitialOwnerSetting)) return "no initial owner record";
+    {
+        auto initial = loadInitialPqMaster(seed);  // throws if damaged or mismatched
+        if (initial) { OPENSSL_cleanse(initial->data(), initial->size()); return ""; }
+    }
+    if (setting_present(kRecoveredPqSetting)) return "";
+    // A passphrase wrapper means a master existed before (older releases
+    // generated one at first unlock): never replace it.
+    if (setting_present("v7_pq_master_key_encrypted")) return "a P2MR master key wrapper already exists";
+    // Nothing may already be sealed under another master.
+    const std::string store_path = GetV7P2MRStorePath();
+    if (store_path.empty()) return "no open wallet";
+    std::error_code ec;
+    const bool store_exists = std::filesystem::exists(store_path, ec);
+    if (ec) return "the P2MR key store could not be checked";
+    if (store_exists) {
+        wallet::V7P2MRStore store;
+        if (store.OpenExistingReadOnly(store_path) != wallet::V7P2MRStore::OpenResult::Ok)
+            return "the P2MR key store could not be read";
+        if (!store.CaptureKeysByWallet(current_wallet_id_).empty())
+            return "the P2MR key store already holds keys sealed under another master";
+    }
+    std::string identity;
+    {
+        IssuedStatement id(db_, "SELECT runtime_delivery_id FROM wallet_meta WHERE id=1");
+        IssuanceCheck(db_, sqlite3_step(id.value.get()), SQLITE_ROW);
+        if (sqlite3_column_type(id.value.get(),0) != SQLITE_BLOB || sqlite3_column_bytes(id.value.get(),0) != 32)
+            return "the wallet identity is missing";
+        const auto* bytes = static_cast<const uint8_t*>(sqlite3_column_blob(id.value.get(),0));
+        identity = util::hex(std::vector<uint8_t>(bytes, bytes + 32));
+        id.Done();
+    }
+    struct Secret { std::string value; ~Secret() { secureClearString(value); } } key{RecoveredPqKey(seed)}, plain;
+    std::array<uint8_t, 32> pq{};
+    struct ClearPq { std::array<uint8_t,32>& value; ~ClearPq() { OPENSSL_cleanse(value.data(),value.size()); } } clear_pq{pq};
+    if (RAND_bytes(pq.data(), pq.size()) != 1) throw std::runtime_error("Recovered PQ master generation failed");
+    plain.value = "DNRP01" + identity;
+    plain.value.append(reinterpret_cast<const char*>(pq.data()), pq.size());
+    const auto sealed = encryptData(plain.value, key.value);
+    // A plain INSERT: a second issuance fails instead of replacing the first.
+    IssuedStatement insert(db_, "INSERT INTO settings(key,value,updated_at) VALUES(?,?,strftime('%s','now'))");
+    insert.Text(1, kRecoveredPqSetting);
+    const auto hex = util::hex(std::vector<uint8_t>(sealed.begin(), sealed.end()));
+    insert.Text(2, hex);
+    insert.Done(true);
+    WLOG_INFO("Issued the P2MR master key of restored wallet '" + current_ + "'");
+    return "";
+}
+
 void WalletManager::unlockWallet(const std::string& passphrase, int timeoutSeconds) {
     std::lock_guard<std::recursive_mutex> key_ownership(database_lifecycle_mutex_);
     if (recovery_seeds_) throw std::logic_error("Wallet recovery key is pinned");
@@ -7247,9 +7386,13 @@ void WalletManager::unlockWallet(const std::string& passphrase, int timeoutSecon
         } else IssuanceCheck(db_,found,SQLITE_DONE);
     }
 
+    // A restored wallet with nothing sealed under another master gets its
+    // own master now, in this transaction, so the wrapper below seals it.
+    if (const auto why = issueRecoveredPqMasterIfEligible(seed.value); !why.empty())
+        WLOG_INFO("P2MR master not issued for wallet '" + current_ + "': " + why);
     // Read every known master owner in the same transaction. A malformed
     // present owner is an error even when another wrapper can be decrypted.
-    auto initial = loadInitialPqMaster(seed.value);
+    auto initial = loadOwnedPqMaster(seed.value);
     struct ClearInitial {
         std::optional<std::array<uint8_t,32>>& value;
         ~ClearInitial() { if (value) OPENSSL_cleanse(value->data(), value->size()); }
@@ -7393,9 +7536,9 @@ std::optional<std::array<uint8_t, 32>> WalletManager::GetV7PqMasterKey() const {
     // owner only while the seed and database are live. Never infer a master
     // for a restored or locked wallet.
     if (wallet_encrypted_ || !db_ || master_seed_.size()!=64) return std::nullopt;
-    if (!sqlite3_get_autocommit(db_)) return loadInitialPqMaster(master_seed_);
+    if (!sqlite3_get_autocommit(db_)) return loadOwnedPqMaster(master_seed_);
     IssuedAddressTransaction transaction(db_);
-    auto initial=loadInitialPqMaster(master_seed_);
+    auto initial=loadOwnedPqMaster(master_seed_);
     transaction.Commit();
     return initial;
 }

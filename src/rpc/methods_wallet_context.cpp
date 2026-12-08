@@ -8325,6 +8325,45 @@ din::Json rpc_context_wallet_recoversnapshot(const ExecutionContext& ctx,const d
     }catch(const std::exception& e){result["error"]=e.what();return result;}
 }
 
+// Registers P2MR addresses 0..19 (account 0, external, leaf 0) of a restored
+// wallet. Its P2MR master was issued when it was opened (unencrypted) or is
+// issued at this unlock (encrypted). Failures are reported, never fatal.
+static void AddRestoreP2MRLookahead(const ExecutionContext& ctx, din::Json& result, const din::Json& params) {
+    constexpr int kP2MRLookahead = 20;
+    auto* p2mr = g_rpcRegistry.lookup("wallet.getnewp2mraddress");
+    auto wallet_service = ctx.daemon ? std::dynamic_pointer_cast<dinero::WalletService>(ctx.daemon->wallet) : nullptr;
+    if (!p2mr || !wallet_service) { result["p2mr_error"] = "P2MR address handler unavailable"; return; }
+    auto& mgr = wallet_service->get();
+    std::string password = params.isArray() && params.size() > 3 && params[3].isString() ? params[3].asString()
+        : params.isObject() && params.isMember("password") && params["password"].isString()
+            ? params["password"].asString() : std::string();
+    struct ClearPassword { std::string& value; ~ClearPassword() { if (!value.empty()) OPENSSL_cleanse(value.data(), value.size()); } } clear{password};
+    const bool relock = mgr.isWalletLocked();
+    try {
+        if (relock) {
+            if (password.empty()) { result["p2mr_error"] = "wallet locked; unlock it to recover P2MR addresses"; return; }
+            mgr.unlockWallet(password, 0);
+        }
+        int registered = 0;
+        for (int index = 0; index < kP2MRLookahead; ++index) {
+            din::Json p;
+            p["account"] = 0; p["change"] = 0; p["address_index"] = index; p["leaf_index"] = 0; p["label"] = "";
+            const auto issued = (*p2mr)(ctx, p);
+            if (!issued.isMember("address")) {
+                result["p2mr_error"] = issued.isMember("error") ? issued["error"] : din::Json("unavailable");
+                break;
+            }
+            ++registered;
+        }
+        result["p2mr_addresses_recovered"] = registered;
+    } catch (const std::exception& e) {
+        result["p2mr_error"] = e.what();
+    }
+    if (relock && !mgr.isWalletLocked()) {
+        try { mgr.lockWallet(); } catch (...) {}
+    }
+}
+
 din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Json& params) {
     din::Json result;
 
@@ -8414,6 +8453,10 @@ din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Jso
         if (native_v3_recovery) {
             result["history_recovery"] = "native_v3_after_unlock";
         } else if (rescan_requested) {
+            // P2MR keys come from the phrase too: register the first addresses
+            // (the same look-ahead as for Taproot) before the rescan, so coins
+            // already sent to them are found.
+            AddRestoreP2MRLookahead(ctx, result, params);
             din::Json rescan_params(Json::arrayValue);
             rescan_params.append(0);
             din::Json rescan_result = rpc_context_wallet_rescanblockchain(ctx, rescan_params);
