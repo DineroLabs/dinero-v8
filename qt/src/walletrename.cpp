@@ -17,18 +17,19 @@ bool HasKeysUnder(QSettings& settings, const QString& group) {
 
 }  // namespace
 
-QStringList PendingWalletOperations(QSettings& settings, const QString& dataDir, const QString& walletName) {
-    QStringList pending;
+QList<PendingWalletOperation> PendingWalletOperations(QSettings& settings, const QString& dataDir,
+                                                     const QString& walletName) {
+    QList<PendingWalletOperation> pending;
     if (HasKeysUnder(settings, QStringLiteral("vault/withdrawalJournal/") + vaultJournalKeyForWalletName(walletName)))
-        pending << QStringLiteral("a vault withdrawal");
+        pending << PendingWalletOperation::VaultWithdrawal;
     const QString shielded = shieldedSettingsWalletScope(walletName);
     if (HasKeysUnder(settings, QStringLiteral("shielded/transferJournal/") + shielded))
-        pending << QStringLiteral("a private transfer");
+        pending << PendingWalletOperation::PrivateTransfer;
     if (HasKeysUnder(settings, QStringLiteral("shielded/operationJournal/") + shielded))
-        pending << QStringLiteral("a shield or unshield");
+        pending << PendingWalletOperation::ShieldOrUnshield;
     const QString covenant = privateCovenantJournalKey(dataDir, walletName);
     if (settings.contains(covenant) || HasKeysUnder(settings, covenant))
-        pending << QStringLiteral("a private covenant operation");
+        pending << PendingWalletOperation::PrivateCovenant;
     return pending;
 }
 

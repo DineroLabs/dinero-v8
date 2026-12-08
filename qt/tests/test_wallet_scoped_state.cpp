@@ -212,21 +212,22 @@ void WalletScopedStateTest::pendingOperationsBlockARename() {
     const QString wallet = QStringLiteral("Štednja");
     QVERIFY(dinero::qt::PendingWalletOperations(settings, data, wallet).isEmpty());
 
-    struct Case { QString key; QString expect; };
+    using Op = dinero::qt::PendingWalletOperation;
+    struct Case { QString key; Op expect; };
     const QList<Case> cases = {
         {QStringLiteral("vault/withdrawalJournal/") + vaultJournalKeyForWalletName(wallet) + QStringLiteral("/stage"),
-         QStringLiteral("a vault withdrawal")},
+         Op::VaultWithdrawal},
         {QStringLiteral("shielded/transferJournal/") + shieldedSettingsWalletScope(wallet) + QStringLiteral("/stage"),
-         QStringLiteral("a private transfer")},
+         Op::PrivateTransfer},
         {QStringLiteral("shielded/operationJournal/") + shieldedSettingsWalletScope(wallet) + QStringLiteral("/shield/stage"),
-         QStringLiteral("a shield or unshield")},
-        {privateCovenantJournalKey(data, wallet), QStringLiteral("a private covenant operation")},
+         Op::ShieldOrUnshield},
+        {privateCovenantJournalKey(data, wallet), Op::PrivateCovenant},
     };
     for (const Case& c : cases) {
         settings.clear();
         settings.setValue(c.key, QStringLiteral("x"));
-        const QStringList pending = dinero::qt::PendingWalletOperations(settings, data, wallet);
-        QVERIFY2(pending == QStringList{c.expect}, qPrintable(c.key + QStringLiteral(" -> ") + pending.join(", ")));
+        const auto pending = dinero::qt::PendingWalletOperations(settings, data, wallet);
+        QVERIFY2(pending == QList<Op>{c.expect}, qPrintable(c.key));
         // Another wallet's journal does not block this one.
         QVERIFY(dinero::qt::PendingWalletOperations(settings, data, QStringLiteral("Other")).isEmpty());
     }

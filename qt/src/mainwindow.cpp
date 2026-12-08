@@ -15987,11 +15987,20 @@ void MainWindow::onRenameSelectedWallet() {
   // Journals of operations still in progress are kept under the wallet name;
   // finishing them first means none of them has to move.
   QSettings settings;
-  const QStringList pending = dinero::qt::PendingWalletOperations(settings, rpc_->datadir(), oldName);
+  const auto pending = dinero::qt::PendingWalletOperations(settings, rpc_->datadir(), oldName);
   if (!pending.isEmpty()) {
+    QStringList what;
+    for (const auto op : pending) {
+      switch (op) {
+      case dinero::qt::PendingWalletOperation::VaultWithdrawal: what << tr("a vault withdrawal"); break;
+      case dinero::qt::PendingWalletOperation::PrivateTransfer: what << tr("a private transfer"); break;
+      case dinero::qt::PendingWalletOperation::ShieldOrUnshield: what << tr("a shield or unshield"); break;
+      case dinero::qt::PendingWalletOperation::PrivateCovenant: what << tr("a private covenant operation"); break;
+      }
+    }
     QMessageBox::information(this, tr("Rename Wallet"),
-        tr("Wallet '%1' still has %2 in progress. Open it and let that finish (or cancel it) "
-           "before renaming the wallet.").arg(oldName, pending.join(tr(" and "))));
+        tr("Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish "
+           "(or cancel it) before renaming the wallet.").arg(oldName, what.join(QStringLiteral(", "))));
     return;
   }
 

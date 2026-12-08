@@ -7,6 +7,7 @@
 
 #include <QSettings>
 #include <QString>
+#include <QList>
 #include <QStringList>
 
 namespace dinero::qt {
@@ -15,7 +16,9 @@ namespace dinero::qt {
 // off from their wallet: a vault withdrawal, a private transfer, a shield or
 // unshield, or a private covenant operation. Empty when none. The app asks
 // the user to finish these before renaming.
-QStringList PendingWalletOperations(QSettings& settings, const QString& dataDir, const QString& walletName);
+enum class PendingWalletOperation { VaultWithdrawal, PrivateTransfer, ShieldOrUnshield, PrivateCovenant };
+QList<PendingWalletOperation> PendingWalletOperations(QSettings& settings, const QString& dataDir,
+                                                     const QString& walletName);
 
 // After the node renamed oldName to newName: moves the state the app keeps
 // under the wallet name to newName (the shielded address book, tracked
