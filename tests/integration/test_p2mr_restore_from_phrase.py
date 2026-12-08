@@ -124,7 +124,7 @@ class Run:
             self.node.call("wallet.unlock", [PASSWORD, 3600])
         return phrase
 
-    def restore(self, name, phrase, encrypted, passphrase="", rescan=True):
+    def restore(self, name, phrase, encrypted, passphrase="", rescan=True, unlock=True):
         params = {"name": name, "mnemonic": phrase, "rescan": rescan}
         if encrypted:
             params["password"] = PASSWORD
@@ -132,7 +132,8 @@ class Run:
             params["passphrase"] = passphrase
         reply = self.node.call("wallet.restore", params)
         expect(reply.get("success") is not False and not reply.get("error"), f"restore {name} failed")
-        self.open(name, encrypted)
+        if unlock:
+            self.open(name, encrypted)
         return reply
 
 
@@ -251,6 +252,51 @@ def main():
         except Exception as e:
             run.check("a wallet with a wrapped master keeps it (no new one is issued)", False, ascii(str(e))[:200])
         run.open("Old", True)
+
+        # The same refusal for an unencrypted wallet, where the store check is
+        # the only guard (nothing later rolls the open back).
+        phrase = run.create("PlainOld", encrypted=False)
+        run.restore("PlainWithStore", phrase, encrypted=False, rescan=False)
+        run.p2mr(6)
+        run.restore("PlainWithLink", phrase, encrypted=False, rescan=False)
+        # An encrypted restore leaves the wallet locked, with its P2MR master
+        # already wrapped by the password (so no release can mint another).
+        run.restore("LockedAfterRestore", phrase, encrypted=True, rescan=False, unlock=False)
+        phrase = ""
+        info = node.call("wallet.getinfo")
+        db = sqlite3.connect(f"file:{wallet_db(node, 'LockedAfterRestore')}?mode=ro", uri=True)
+        wrapped = db.execute("SELECT 1 FROM settings WHERE key='v7_pq_master_key_encrypted'").fetchone()
+        db.close()
+        run.check("an encrypted restore leaves the wallet locked with its P2MR master wrapped",
+                  info.get("locked") is True and wrapped is not None, f"locked={info.get('locked')} wrapped={wrapped}")
+        run.open("PlainOld", False)
+        node.stop()
+        for name in ("PlainWithStore", "PlainWithLink"):
+            db = sqlite3.connect(wallet_db(node, name))
+            with db:
+                db.execute("DELETE FROM settings WHERE key='wallet_recovered_pq_master_v1'")
+            db.close()
+        # A store on a volume that is not mounted: a link to nowhere.
+        link = node.datadir / "wallets" / "v7_p2mr_PlainWithLink.sqlite"
+        for f in (node.datadir / "wallets").glob("v7_p2mr_PlainWithLink.sqlite*"):
+            f.unlink()
+        link.symlink_to(base / "unmounted-volume" / "v7_p2mr_PlainWithLink.sqlite")
+        plain_store = node.datadir / "wallets" / "v7_p2mr_PlainWithStore.sqlite"
+        plain_kept = plain_store.read_bytes()
+        node.start()
+        run.open("PlainWithStore", False)
+        refused = False
+        try:
+            run.p2mr(7)
+        except RuntimeError as e:
+            refused = "v7_master_key_not_loaded" in str(e)
+        run.check("[unencrypted] a store sealed under another master gets no new master",
+                  refused and recovered_master_row(node, "PlainWithStore") is None)
+        run.open("PlainWithLink", False)
+        run.check("a store that is a link to nowhere gets no new master",
+                  recovered_master_row(node, "PlainWithLink") is None)
+        run.open("PlainOld", False)
+        run.check("[unencrypted] that store is left as it was", plain_store.read_bytes() == plain_kept)
 
         # 5: BIP39 passphrase.
         phrase = run.create("WithPassphrase", encrypted=False, passphrase="extra words")
