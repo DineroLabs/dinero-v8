@@ -9,19 +9,6 @@
 
 // ── AdvisoryBannerQueue ────────────────────────────────────────────
 
-namespace {
-
-QString walletScopeFileComponent(const QString& walletScope) {
-    QString scope = encodeWalletNameForScope(walletScope.trimmed());
-    if (scope.isEmpty()) {
-        return QString();
-    }
-
-    scope.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]")), QStringLiteral("_"));
-    return scope;
-}
-
-} // namespace
 
 AdvisoryBannerQueue::AdvisoryBannerQueue(const QString& dataDir,
                                            QWidget* parentWidget,

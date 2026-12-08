@@ -1,6 +1,7 @@
 #include "walletnameutils.h"
 
 #include <QStringList>
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QRegularExpression>
 
@@ -75,6 +76,30 @@ QString vaultJournalKeyForWalletName(const QString& walletName) {
   if (scope.isEmpty()) scope = QStringLiteral("wallet");
   scope.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_.:-]+")), QStringLiteral("_"));
   return QStringLiteral("wallet:%1").arg(scope.left(96));
+}
+
+QString walletScopeFileComponent(const QString& walletName) {
+  QString scope = encodeWalletNameForScope(walletName.trimmed());
+  if (scope.isEmpty()) {
+    return QString();
+  }
+  scope.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]")), QStringLiteral("_"));
+  return scope;
+}
+
+QString shieldedSettingsWalletScope(const QString& walletName) {
+  QString scope = walletName.trimmed();
+  if (scope.isEmpty()) return QStringLiteral("no-wallet");
+  scope.replace(QStringLiteral("/"), QStringLiteral("_"));
+  scope.replace(QStringLiteral("\\"), QStringLiteral("_"));
+  return scope;
+}
+
+QString privateCovenantJournalKey(const QString& dataDir, const QString& walletName) {
+  const QByteArray key = dataDir.toUtf8() + QByteArray(1, '\0') + walletName.toUtf8();
+  return QStringLiteral("privateCovenant/") +
+         QString::fromLatin1(QCryptographicHash::hash(key, QCryptographicHash::Sha256).toHex()) +
+         QStringLiteral("/operation");
 }
 
 QString validateWalletNameInput(const QString& rawName, QString* normalizedName) {
