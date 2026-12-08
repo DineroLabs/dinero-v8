@@ -350,6 +350,19 @@ std::vector<fs::path> PlainFiles(const fs::path& dir) {
     std::sort(files.begin(), files.end());
     return files;
 }
+// The wallet a side-store file belongs to ("v7_p2mr_<name>.sqlite" or
+// "shielded_notes_<name>.sqlite", with or without a sidecar suffix); empty
+// for any other file name.
+std::string SideStoreOwner(const std::string& file_name) {
+    for (const char* prefix : {"v7_p2mr_", "shielded_notes_"})
+        for (const auto* suffix : kSidecars) {
+            const std::string head = prefix, tail = std::string(".sqlite") + suffix;
+            if (file_name.size() > head.size() + tail.size() && file_name.rfind(head, 0) == 0 &&
+                file_name.compare(file_name.size() - tail.size(), tail.size(), tail) == 0)
+                return file_name.substr(head.size(), file_name.size() - head.size() - tail.size());
+        }
+    return {};
+}
 // Imported descriptor wallets keep their own database beside the others.
 bool IsDescriptorStore(const fs::path& file) {
     const auto name = file.filename().string();
@@ -471,6 +484,22 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
         if (IsDescriptorStore(entry.path())) {
             if (IsLink(entry.path())) Refuse("source_linked_path", entry.path().filename().string());
             plan.descriptor_files.push_back(entry.path());
+            continue;
+        }
+        // Deleting a wallet removes its database and registry row but leaves
+        // its side stores. With no wallet database and no row they belong to
+        // no wallet any more. They stay in the old folder and are not copied:
+        // a new wallet under the same name must never take them over.
+        const auto owner = SideStoreOwner(entry.path().filename().string());
+        if (!owner.empty() && !FamilyBytes(WalletFile(plan.source, owner)) && !Exists(WalletFile(plan.source, owner)) &&
+            std::none_of(plan.rows.begin(), plan.rows.end(), [&](const RegistryRow& row) { return row.name == owner; })) {
+            ++report.left_behind;
+            continue;
+        }
+        // Stores a node moved aside when a wallet was deleted or its name reused.
+        std::error_code kind;
+        if (entry.path().filename() == "leftover" && !IsLink(entry.path()) && fs::is_directory(entry.path(), kind) && !kind) {
+            ++report.left_behind;
             continue;
         }
         Refuse("source_unregistered_wallet_file", entry.path().filename().string());
@@ -690,6 +719,7 @@ void PrintAdoptionReport(std::ostream& out, const AdoptionReport& report, bool a
     out << "hd_seed=" << (report.has_hd_seed ? 1 : 0) << '\n';
     out << "descriptor_files=" << report.descriptor_files << '\n';
     out << "empty_rows=" << report.empty_rows << '\n';
+    out << "left_behind=" << report.left_behind << '\n';
     out << "wallet_count=" << report.wallets.size() << '\n';
     for (const auto& wallet : report.wallets)
         out << "wallet=" << wallet.id << " locked=" << (wallet.encrypted ? 1 : 0)

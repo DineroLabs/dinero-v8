@@ -389,6 +389,38 @@ void ARegistryRowThatNeverHadAFileDoesNotBlockTheCopy() {
     CHECK_EQ(InspectWalletAdoption(odd.path, parent.path / "other2", kSmallChain).reason, std::string("source_wallet_file_missing"));
 }
 
+// Deleting a wallet leaves its side stores in wallets/. They must not stop a
+// recovery, must not be copied, and must be reported.
+void SideStoresOfADeletedWalletAreLeftBehindNotCopied() {
+    Folder old_data("src"), parent("dst");
+    MakeSource(old_data.path);
+    Sql(old_data.path / "wallets" / "v7_p2mr_Gone.sqlite", "CREATE TABLE p2mr(a TEXT);INSERT INTO p2mr VALUES('old-key');");
+    Sql(old_data.path / "wallets" / "shielded_notes_Gone.sqlite", "PRAGMA journal_mode=WAL;CREATE TABLE notes(n TEXT);");
+    fs::create_directories(old_data.path / "wallets" / "leftover" / "Gone-1700000000");
+    std::ofstream(old_data.path / "wallets" / "leftover" / "Gone-1700000000" / "v7_p2mr_Gone.sqlite") << "moved aside";
+    const auto before = Snapshot(old_data.path);
+    const auto target = parent.path / "Dinero-full";
+    const auto seen = InspectWalletAdoption(old_data.path, target, kSmallChain);
+    CHECK_EQ(seen.reason, std::string()); CHECK(seen.left_behind >= 3); CHECK_EQ(seen.wallets.size(), size_t(2));
+    CHECK(Printed(seen, false).find("\nleft_behind=" + std::to_string(seen.left_behind) + "\n") != std::string::npos);
+    const auto report = AdoptWallets(old_data.path, target, kSmallChain);
+    CHECK_EQ(report.reason, std::string());
+    CHECK(!fs::exists(target / "wallets" / "v7_p2mr_Gone.sqlite"));
+    CHECK(!fs::exists(target / "wallets" / "shielded_notes_Gone.sqlite"));
+    CHECK(!fs::exists(target / "wallets" / "leftover"));
+    CHECK(fs::exists(target / "wallets" / "v7_p2mr_Savings.sqlite"));
+    CHECK(Snapshot(old_data.path) == before);
+    // A wallet database with no registry row is still refused, and so are its stores.
+    Folder stray("stray"); MakeSource(stray.path);
+    Sql(stray.path / "wallets" / "wallet_Stray.db", "CREATE TABLE keys(k TEXT);");
+    Sql(stray.path / "wallets" / "v7_p2mr_Stray.sqlite", "CREATE TABLE p2mr(a TEXT);");
+    CHECK_EQ(InspectWalletAdoption(stray.path, parent.path / "o1", kSmallChain).reason, std::string("source_unregistered_wallet_file"));
+    // Any other folder or file in wallets/ is still refused.
+    Folder other("other"); MakeSource(other.path);
+    fs::create_directories(other.path / "wallets" / "backup");
+    CHECK_EQ(InspectWalletAdoption(other.path, parent.path / "o2", kSmallChain).reason, std::string("source_unregistered_wallet_file"));
+}
+
 // Folder names outside ASCII (a Windows profile with an accented name).
 void FoldersWithNonAsciiNamesWork() {
     Folder parent("dst");
@@ -407,6 +439,7 @@ int main() {
     TheSameSourceUnderAnotherSpellingIsRecognised();
     FoldersWithNonAsciiNamesWork();
     ARegistryRowThatNeverHadAFileDoesNotBlockTheCopy();
+    SideStoresOfADeletedWalletAreLeftBehindNotCopied();
     InspectChangesNothingAndListsWallets();
     AdoptCopiesRewritesPathsAndLeavesTheOldFolderAlone();
     AnInterruptedCopyIsRedoneAndNeverLooksFinished();
