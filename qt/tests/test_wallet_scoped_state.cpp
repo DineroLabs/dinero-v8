@@ -1,6 +1,7 @@
 #include <QtTest/QtTest>
 
 #include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -63,6 +64,7 @@ private Q_SLOTS:
     void trackerMigratesLegacyStateOnce();
     void advisoryQueueIsolatesPerWalletState();
     void advisoryQueueMigratesLegacyStateOnce();
+    void nonEnglishWalletNamesKeepTheirOwnState();
 };
 
 void WalletScopedStateTest::trackerIsolatesPerWalletState() {
@@ -167,6 +169,32 @@ void WalletScopedStateTest::advisoryQueueMigratesLegacyStateOnce() {
 
     queue.setWalletScope(QStringLiteral("alice"));
     QCOMPARE(queue.pendingEventCount(), 1);
+}
+
+void WalletScopedStateTest::nonEnglishWalletNamesKeepTheirOwnState() {
+    // Wallet names may use any script. Names that differ only in letters
+    // outside English must not share tracked transactions.
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    TransactionTracker tracker(tempDir.path(), nullptr);
+    const QStringList names = {QStringLiteral("Иван"), QStringLiteral("Петр"), QStringLiteral("山田"),
+                               QStringLiteral("田中"), QStringLiteral("Štednja"), QStringLiteral("Žtednja")};
+    for (const QString& name : names) {
+        tracker.setWalletScope(name);
+        tracker.trackSend(makeTrackedTransaction(name + QStringLiteral("-tx")));
+        tracker.stopPolling();
+    }
+    for (const QString& name : names) {
+        tracker.setWalletScope(name);
+        tracker.stopPolling();
+        QCOMPARE(static_cast<int>(tracker.transactions().size()), 1);
+        QCOMPARE(tracker.transactions().front().txid, name + QStringLiteral("-tx"));
+    }
+    // English names keep the file names they always had.
+    tracker.setWalletScope(QStringLiteral("My Wallet"));
+    tracker.trackSend(makeTrackedTransaction(QStringLiteral("ascii-tx")));
+    tracker.stopPolling();
+    QVERIFY(QFile::exists(QDir(tempDir.path()).filePath(QStringLiteral("tracked_transactions_My_Wallet.json"))));
 }
 
 QTEST_GUILESS_MAIN(WalletScopedStateTest)
