@@ -7088,6 +7088,9 @@ std::optional<std::array<uint8_t, 32>> WalletManager::loadInitialPqMaster(
 }
 
 void WalletManager::issueRecoveredPqMasterOnOpen() {
+    // Nothing to issue without an initial owner, or once a recovered master
+    // exists: skip the write transaction on such an open.
+    if (getSetting(kInitialOwnerSetting).empty() || !getSetting(kRecoveredPqSetting).empty()) return;
     try {
         IssuedAddressTransaction transaction(db_);
         const auto why = issueRecoveredPqMasterIfEligible(master_seed_);
