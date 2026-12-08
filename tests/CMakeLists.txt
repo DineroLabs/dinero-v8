@@ -8905,6 +8905,7 @@ if(NOT WIN32)
 
   add_executable(test_wallet_database_lease
     tests/wallet/test_wallet_database_lease.cpp
+    tests/wallet/test_wallet_name_letters.cpp
     src/wallet/wallet_worker.cpp
     src/daemon/config.cpp  # GetConfig() for chainstate members GNU ld pulls (Linux qualification fix)
     src/daemon/lightning_stubs.cpp
@@ -8943,6 +8944,9 @@ if(NOT WIN32)
     LABELS "wallet;recovery;persistence;concurrency"
     TIMEOUT 30
   )
+  add_test(NAME WalletNameLetters
+    COMMAND test_wallet_database_lease --gtest_filter=WalletNameLetters.*)
+  set_tests_properties(WalletNameLetters PROPERTIES TIMEOUT 30 LABELS "wallet;regression")
   add_test(NAME WalletSeedWrite
     COMMAND test_wallet_database_lease --gtest_filter=WalletSeedWriteTest.*)
   set_tests_properties(WalletSeedWrite PROPERTIES TIMEOUT 90 LABELS "wallet;persistence;recovery")
