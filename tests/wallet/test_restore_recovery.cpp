@@ -141,4 +141,8 @@ TEST(RestoreRecovery, RestoreP2mrNextWindowDoublesItsStep) {
     EXPECT_EQ(RestoreP2mrNextWindow(0, 20, 0), std::optional<size_t>(20));     // the first 20
     EXPECT_FALSE(RestoreP2mrNextWindow(20, 31, kRestoreP2mrMaxWidenings).has_value());
     EXPECT_TRUE(RestoreP2mrNextWindow(20, 31, kRestoreP2mrMaxWidenings - 1).has_value());
+    // A lower limit (regtest only) stops earlier; it never raises the limit.
+    EXPECT_TRUE(RestoreP2mrNextWindow(40, 51, 1, 2).has_value());
+    EXPECT_FALSE(RestoreP2mrNextWindow(80, 91, 2, 2).has_value());
+    EXPECT_FALSE(RestoreP2mrNextWindow(20, 31, kRestoreP2mrMaxWidenings, kRestoreP2mrMaxWidenings + 5).has_value());
 }

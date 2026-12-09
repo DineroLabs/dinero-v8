@@ -8,6 +8,7 @@
 // Pure functions only: the stored text, how a restore's result becomes a
 // stored state, and how a stored state is reported.
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <set>
@@ -161,10 +162,12 @@ inline size_t RestoreP2mrWindowNeeded(std::optional<uint32_t> highest_used) {
 // window registered next after `widenings` earlier ones: never short of
 // `needed`. None once kRestoreP2mrMaxWidenings were made; the restore then
 // stays incomplete, and a later full rescan continues from the window.
+// `max_widenings` can only lower the limit (a regtest-only test setting).
 inline constexpr int kRestoreP2mrMaxWidenings = 10;
 
-inline std::optional<size_t> RestoreP2mrNextWindow(size_t window, size_t needed, int widenings) {
-    if (widenings < 0 || widenings >= kRestoreP2mrMaxWidenings) return std::nullopt;
+inline std::optional<size_t> RestoreP2mrNextWindow(size_t window, size_t needed, int widenings,
+                                                   int max_widenings = kRestoreP2mrMaxWidenings) {
+    if (widenings < 0 || widenings >= std::min(max_widenings, kRestoreP2mrMaxWidenings)) return std::nullopt;
     const size_t step = size_t(kRestoreP2mrGap) << widenings;
     return needed > window + step ? needed : window + step;
 }

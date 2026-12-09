@@ -92,6 +92,8 @@ using dinero::OutPoint;                   // Phase M.0: Make OutPoint available 
 #include "external/bech32/bech32.hpp"    // Bech32 address decoding
 #include <memory>
 #include <sstream>
+#include <atomic>
+#include <cstdlib>
 #include <iomanip>
 #include <algorithm>
 #include <cmath>
@@ -8517,6 +8519,37 @@ din::Json rpc_context_wallet_recoversnapshot(const ExecutionContext& ctx,const d
     }catch(const std::exception& e){result["error"]=e.what();return result;}
 }
 
+// Regtest-only test settings of a restore's P2MR recovery, never read on
+// another network. DINERO_TEST_RESTORE_P2MR_MAX_WIDENINGS lowers the limit on
+// widenings (it cannot raise it). DINERO_TEST_RESTORE_LOCK_FAILURES lists
+// which of this node process's restore lock attempts (1, 2, ...) fail.
+static int RestoreP2MRMaxWidenings() {
+    constexpr int limit = dinero::wallet::kRestoreP2mrMaxWidenings;
+    if (dinero::GetActiveChain() != dinero::Chain::REGTEST) return limit;
+    const char* value = std::getenv("DINERO_TEST_RESTORE_P2MR_MAX_WIDENINGS");
+    if (!value) return limit;
+    try {
+        size_t used = 0;
+        const int lowered = std::stoi(value, &used);
+        if (value[used] == '\0' && lowered >= 0 && lowered < limit) return lowered;
+    } catch (const std::exception&) {
+    }
+    return limit;
+}
+
+static void LockRestoredWallet(dinero::WalletManager& mgr) {
+    if (dinero::GetActiveChain() == dinero::Chain::REGTEST) {
+        if (const char* failures = std::getenv("DINERO_TEST_RESTORE_LOCK_FAILURES")) {
+            static std::atomic<int> attempts{0};
+            const std::string attempt = std::to_string(++attempts);
+            std::stringstream list(failures);
+            for (std::string item; std::getline(list, item, ',');)
+                if (item == attempt) throw std::runtime_error("regtest-only forced lock failure");
+        }
+    }
+    mgr.lockWallet();
+}
+
 // Recovers the P2MR addresses of restored wallet `name` (wallet/
 // restore_recovery.h): registers its window from index 0 up to the gap past
 // the highest one with history. With `rescan`, rescans after each widening
@@ -8548,7 +8581,8 @@ static bool RecoverRestoreP2MR(const ExecutionContext& ctx, din::Json& result, c
             const size_t needed = dinero::wallet::RestoreP2mrWindowNeeded(state->highest_used);
             if (rescan && state->window >= needed) { covered = true; break; }
             if (!rescan && state->window >= needed) break;
-            const auto next = dinero::wallet::RestoreP2mrNextWindow(state->window, needed, rescans);
+            const auto next = dinero::wallet::RestoreP2mrNextWindow(state->window, needed, rescans,
+                                                                    RestoreP2MRMaxWidenings());
             if (!next) {
                 result["p2mr_error"] = "P2MR addresses were checked up to index " + std::to_string(state->window) +
                                        " and more are in use; run a full rescan again to continue";
@@ -8576,7 +8610,7 @@ static bool RecoverRestoreP2MR(const ExecutionContext& ctx, din::Json& result, c
             if (result.isMember("p2mr_error") || !rescan) break;
             // Not left unlocked through a rescan; unlocked again if needed.
             if (relock && mgr.current() == name) {
-                mgr.lockWallet();
+                LockRestoredWallet(mgr);
                 relock = false;
             }
             if (!rescan()) { result["p2mr_error"] = "the rescan for further P2MR addresses failed"; break; }
@@ -8589,7 +8623,7 @@ static bool RecoverRestoreP2MR(const ExecutionContext& ctx, din::Json& result, c
     // restored one was closed (and so locked) when it was switched away from.
     if (relock && mgr.current() == name && !mgr.isWalletLocked()) {
         try {
-            mgr.lockWallet();
+            LockRestoredWallet(mgr);
         } catch (const std::exception& e) {
             dinero::g_logger.error(std::string("Restore could not lock the wallet again: ") + e.what());
             result["p2mr_error"] = "the wallet could not be locked again after recovering P2MR addresses";

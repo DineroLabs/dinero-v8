@@ -27,8 +27,11 @@ Then:
      a row past the last one with history are unused (a moving gap limit),
      counting a coin that was received and later spent as history; for an
      encrypted wallet too. Each widening is a full rescan, so its step doubles
-     (20, 40, 80, ...) and a long history takes few rescans. Twenty
-     P2MR addresses at other indices do not stand in for the first 20.
+     (20, 40, 80, ...) and a long history takes few rescans. Past its limit
+     of widenings (lowered for the test) a restore stops, says where, and is
+     incomplete; a full rescan continues it. A restore whose wallet cannot
+     be locked again tries once more, and says so if it still cannot.
+     Twenty P2MR addresses at other indices do not stand in for the first 20.
   7. The lasting restore status (wallet.getwalletinfo restore_recovery): a
      complete restore reports "complete"; a restore without the rescan
      records nothing; a restore the node stopped during reports
@@ -39,6 +42,7 @@ Then:
 
 The phrase is never printed. Usage: test_p2mr_restore_from_phrase.py DINEROD
 """
+import os
 import sqlite3
 import sys
 import tempfile
@@ -401,6 +405,39 @@ def main():
                       f"found {pq_una(node.call('wallet.getbalance'))}, {reply.get('restore_recovery')}")
         except Exception as e:
             run.check("[encrypted] the restore finds it too", False, ascii(str(e))[:250])
+        # Locking the wallet again can fail (regtest-only forced failures,
+        # counted per node process). That encrypted restore locks three times:
+        # after registering 0..19, then before each of its two widening
+        # rescans. A failed lock before a rescan stops the widening, and the
+        # final lock tries again: the wallet ends locked, the restore is
+        # incomplete. If that fails too, the reply says the wallet was left
+        # unlocked.
+        for failures, name in (("2", "FarLockRetried"), ("2,3", "FarLeftUnlocked")):
+            run.open("Far", False)
+            node.stop()
+            os.environ["DINERO_TEST_RESTORE_LOCK_FAILURES"] = failures
+            try:
+                node.start()
+            finally:
+                del os.environ["DINERO_TEST_RESTORE_LOCK_FAILURES"]
+            reply = node.call("wallet.restore", {"name": name, "mnemonic": phrase, "rescan": True,
+                                                 "password": PASSWORD}, timeout=1800)
+            locked = node.call("wallet.getinfo").get("locked")
+            if failures == "2":
+                run.check("a failed lock during a restore is tried again: the wallet ends locked, the restore "
+                          "incomplete, and no unlocked warning",
+                          locked is True and "p2mr_error" in reply and "wallet_left_unlocked" not in reply and
+                          restore_state(node).get("state") == "incomplete",
+                          f"locked={locked} {reply.get('p2mr_error')} {reply.get('wallet_left_unlocked')} "
+                          f"{restore_state(node)}")
+            else:
+                run.check("a restore that cannot lock the wallet again says so (wallet_left_unlocked)",
+                          locked is False and reply.get("wallet_left_unlocked") is True and "p2mr_error" in reply,
+                          f"locked={locked} {reply.get('p2mr_error')} {reply.get('wallet_left_unlocked')}")
+                node.call("wallet.lock")
+        run.open("Far", False)
+        node.stop()
+        node.start()
         phrase = ""
 
         # A long chain: coins 20 apart at 10, 30, ..., 230. Each widening is
@@ -418,11 +455,39 @@ def main():
         node.call("sendrawtransaction", [node.call("wallet.signrawtransaction", [raw["hex"]])["hex"]])
         node.call("generatetoaddress", [1, run.miner])
         reply = node.call("wallet.restore", {"name": "LongRestored", "mnemonic": phrase, "rescan": True}, timeout=1800)
-        phrase = ""
         run.check("one restore follows a long P2MR chain, the step doubling",
                   reply.get("restore_recovery") == "complete" and reply.get("p2mr_addresses_recovered") == 320 and
                   "p2mr_error" not in reply and pq_una(node.call("wallet.getbalance")) == len(chain) * small,
                   f"{reply.get('restore_recovery')} {reply.get('p2mr_error')} {reply.get('p2mr_addresses_recovered')} "
+                  f"{pq_una(node.call('wallet.getbalance'))}")
+        # The limit on widenings (10; lowered to 2 here, regtest only): the
+        # same chain stops at index 80, says so, and the restore is
+        # incomplete. A later full rescan continues from 80 (its step starts
+        # at 20 again) and finishes it.
+        run.open("Long", False)
+        node.stop()
+        os.environ["DINERO_TEST_RESTORE_P2MR_MAX_WIDENINGS"] = "2"
+        try:
+            node.start()
+        finally:
+            del os.environ["DINERO_TEST_RESTORE_P2MR_MAX_WIDENINGS"]
+        reply = node.call("wallet.restore", {"name": "LongCapped", "mnemonic": phrase, "rescan": True}, timeout=1800)
+        phrase = ""
+        state = restore_state(node)
+        run.check("a restore past its limit of widenings stops, says where, and is incomplete",
+                  reply.get("p2mr_addresses_recovered") == 80 and
+                  "checked up to index 80" in str(reply.get("p2mr_error")) and state.get("state") == "incomplete",
+                  f"{reply.get('p2mr_addresses_recovered')} {reply.get('p2mr_error')} {state}")
+        run.open("Long", False)
+        node.stop()
+        node.start()
+        run.open("LongCapped", False)
+        rescan = node.call("wallet.rescanblockchain", [0], timeout=1800)
+        run.check("a full rescan continues it and finishes the restore",
+                  rescan.get("p2mr_addresses_recovered") == 400 and "p2mr_error" not in rescan and
+                  restore_state(node).get("state") == "complete" and
+                  pq_una(node.call("wallet.getbalance")) == len(chain) * small,
+                  f"{rescan.get('p2mr_addresses_recovered')} {rescan.get('p2mr_error')} {restore_state(node)} "
                   f"{pq_una(node.call('wallet.getbalance'))}")
 
         # 7: the lasting restore status after the restore call.
