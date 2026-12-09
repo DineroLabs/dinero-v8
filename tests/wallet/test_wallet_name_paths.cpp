@@ -137,4 +137,31 @@ TEST(WalletNamePaths, DeletedWalletsSetTheirStoresAside) {
     fs::remove_all(root, ec);
 }
 
+// A restored wallet's P2MR master is issued only when its P2MR store holds
+// nothing sealed under another master. The store is found under the
+// wallet's name: one that cannot be read refuses issuance, it is not taken
+// for "no store".
+TEST(WalletNamePaths, RecoveredMasterSeesTheStoreUnderTheName) {
+    const auto root = TempRoot("din_wallet_name_master_");
+    const std::string name = kNames[1];
+    const std::string store = "v7_p2mr_" + name + ".sqlite";
+    const auto store_path = root / "wallets" / fs::path(std::u8string(reinterpret_cast<const char8_t*>(store.data()), store.size()));
+    {
+        dinero::WalletManager wallet(root);
+        wallet.createFromBip39(name, "abandon abandon abandon abandon abandon abandon abandon abandon abandon "
+                                     "abandon abandon about", "", false);
+        wallet.open(name);
+        ASSERT_TRUE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+        { std::ofstream(store_path, std::ios::binary) << "not a database"; }
+        wallet.ensureRecoveredPqMaster();
+        EXPECT_TRUE(wallet.getSetting("wallet_recovered_pq_master_v1").empty())
+            << "a master was issued although the wallet's P2MR store could not be read";
+        fs::remove(store_path);  // no store at all: the master is issued
+        wallet.ensureRecoveredPqMaster();
+        EXPECT_FALSE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+    }
+    std::error_code ec;
+    fs::remove_all(root, ec);
+}
+
 }  // namespace

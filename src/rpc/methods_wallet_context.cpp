@@ -84,6 +84,7 @@ using dinero::OutPoint;                   // Phase M.0: Make OutPoint available 
 #include "src/core/rpc/wallet_descriptor_rpc_handlers.h"  // Phase 1: Descriptor wallet RPCs
 #include "address/addr_codec.h"
 #include "consensus/chainparams.h"
+#include "wallet/wallet_paths.h"
 #include "consensus/utreexo_accumulator.h"
 #include "rpc/methods_utreexo.h"
 #include "rpc/wallet_sync_aggregator.h"
@@ -7484,7 +7485,7 @@ static std::optional<RestoreP2MRState> ReadRestoreP2MRState(dinero::WalletManage
     if (!lease->Database() || lease->WalletName() != name) return std::nullopt;
     RestoreP2MRState state;
     const auto path = wallet.GetV7P2MRStorePath();
-    if (path.empty() || !std::filesystem::exists(path)) return state;
+    if (path.empty() || !std::filesystem::exists(dinero::wallet::Utf8Path(path))) return state;
     dinero::wallet::V7P2MRStore store;
     if (store.OpenExistingReadOnly(path) != dinero::wallet::V7P2MRStore::OpenResult::Ok) return state;
     std::set<uint32_t> registered;
