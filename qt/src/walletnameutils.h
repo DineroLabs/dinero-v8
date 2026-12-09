@@ -39,7 +39,8 @@ QString restoreConfirmationText(const QString& walletName);
 
 // A wallet.restore reply that succeeded but carries "p2mr_error" (its P2MR
 // addresses were not all recovered) or rescan_success=false (its chain rescan
-// failed). Returns the warning to show the user, or an empty string.
+// failed). Returns the warning to show the user, or an empty string. Asks the
+// user to lock the wallet only when the reply carries wallet_left_unlocked.
 QString restoreReplyWarning(const QString& walletName, const QJsonObject& reply);
 
 // The lasting status of a restore from the phrase, from wallet.getwalletinfo

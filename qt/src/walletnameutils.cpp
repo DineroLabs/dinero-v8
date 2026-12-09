@@ -163,7 +163,7 @@ QString restoreReplyWarning(const QString& walletName, const QJsonObject& reply)
                "Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock it, "
                "then click Rescan Wallet.")
                .arg(walletName, p2mrError);
-    if (p2mrError.contains(QStringLiteral("locked again"), Qt::CaseInsensitive))
+    if (reply.value(QStringLiteral("wallet_left_unlocked")).toBool())
       parts << QStringLiteral("The wallet is still unlocked. Lock it now in Wallet.");
   }
   if (rescanFailed) {

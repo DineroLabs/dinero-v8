@@ -111,8 +111,14 @@ void WalletNameUtilsTest::restoreWarnsWhenP2mrNotRecovered() {
                    QJsonObject{{QStringLiteral("code"), -4}, {QStringLiteral("message"), QStringLiteral("store busy")}}}});
   QVERIFY(!fromObject.isEmpty());
   QVERIFY(fromObject.contains(QStringLiteral("store busy")));
-  // A failed relock leaves the wallet open: say so.
+  // A failed relock leaves the wallet open: the daemon says so with a flag,
+  // whatever the error's wording.
   QVERIFY(restoreReplyWarning(QStringLiteral("Main"),
+      QJsonObject{{QStringLiteral("p2mr_error"), QStringLiteral("lock failed")},
+                  {QStringLiteral("wallet_left_unlocked"), true}})
+              .contains(QStringLiteral("still unlocked")));
+  // Without the flag no wording asks for it, not even "locked again".
+  QVERIFY(!restoreReplyWarning(QStringLiteral("Main"),
       QJsonObject{{QStringLiteral("p2mr_error"),
                    QStringLiteral("the wallet could not be locked again after recovering P2MR addresses")}})
               .contains(QStringLiteral("still unlocked")));

@@ -8593,6 +8593,7 @@ static bool RecoverRestoreP2MR(const ExecutionContext& ctx, din::Json& result, c
         } catch (const std::exception& e) {
             dinero::g_logger.error(std::string("Restore could not lock the wallet again: ") + e.what());
             result["p2mr_error"] = "the wallet could not be locked again after recovering P2MR addresses";
+            result["wallet_left_unlocked"] = true;
         }
     }
     return covered && !result.isMember("p2mr_error");
