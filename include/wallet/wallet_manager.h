@@ -1438,6 +1438,9 @@ private:
     friend class RuntimeWalletRecovery;
     friend class wallet::OrchardAccountDelivery;
     int current_wallet_id_ = -1;
+    // database_session_ in which ensureRecoveredPqMaster's answer became
+    // final (a master, or a lasting refusal); 0 = ask again.
+    uint64_t recovered_pq_master_settled_session_ = 0;
 
     // ═══════════════════════════════════════════════════════════════
     // Per-Wallet Database Architecture

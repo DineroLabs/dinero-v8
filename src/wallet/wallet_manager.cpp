@@ -7088,6 +7088,13 @@ std::optional<std::array<uint8_t, 32>> WalletManager::loadInitialPqMaster(
     return result;
 }
 
+namespace {
+// Refusals of issueRecoveredPqMasterIfEligible that last while a wallet is
+// open: a wrapper and store keys are never removed from an open wallet.
+constexpr char kRecoveredPqRefusedWrapper[] = "a P2MR master key wrapper already exists";
+constexpr char kRecoveredPqRefusedStoreKeys[] = "the P2MR key store already holds keys sealed under another master";
+}  // namespace
+
 void WalletManager::ensureRecoveredPqMaster() {
     std::lock_guard<std::recursive_mutex> key_ownership(database_lifecycle_mutex_);
     // An encrypted wallet's master is issued (and wrapped) at unlock.
@@ -7095,10 +7102,17 @@ void WalletManager::ensureRecoveredPqMaster() {
     // Nothing to issue without an initial owner, or once a recovered master
     // exists: skip the write transaction then.
     if (getSetting(kInitialOwnerSetting).empty() || !getSetting(kRecoveredPqSetting).empty()) return;
+    // Asked once per open wallet when the answer cannot change while it is
+    // open: a master (generated or issued), or a refusal that only grows
+    // (a passphrase wrapper, keys in the store). A refusal that can clear
+    // (a store that cannot be read yet) is asked again.
+    if (recovered_pq_master_settled_session_ == database_session_) return;
     try {
         IssuedAddressTransaction transaction(db_);
         const auto why = issueRecoveredPqMasterIfEligible(master_seed_);
         transaction.Commit();
+        if (why.empty() || why == kRecoveredPqRefusedWrapper || why == kRecoveredPqRefusedStoreKeys)
+            recovered_pq_master_settled_session_ = database_session_;
         if (!why.empty() && why != "no initial owner record")
             WLOG_INFO("P2MR master not issued for wallet '" + current_ + "': " + why);
     } catch (const std::exception& e) {
@@ -7172,7 +7186,7 @@ std::string WalletManager::issueRecoveredPqMasterIfEligible(const std::vector<ui
     if (setting_present(kRecoveredPqSetting)) return "";
     // A passphrase wrapper means a master existed before (older releases
     // generated one at first unlock): never replace it.
-    if (setting_present("v7_pq_master_key_encrypted")) return "a P2MR master key wrapper already exists";
+    if (setting_present("v7_pq_master_key_encrypted")) return kRecoveredPqRefusedWrapper;
     // Nothing may already be sealed under another master.
     const std::string store_path = GetV7P2MRStorePath();
     if (store_path.empty()) return "no open wallet";
@@ -7187,7 +7201,7 @@ std::string WalletManager::issueRecoveredPqMasterIfEligible(const std::vector<ui
         if (store.OpenExistingReadOnly(store_path) != wallet::V7P2MRStore::OpenResult::Ok)
             return "the P2MR key store could not be read";
         if (!store.CaptureKeysByWallet(current_wallet_id_).empty())
-            return "the P2MR key store already holds keys sealed under another master";
+            return kRecoveredPqRefusedStoreKeys;
     }
     std::string identity;
     {
