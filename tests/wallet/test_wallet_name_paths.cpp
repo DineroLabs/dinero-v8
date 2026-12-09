@@ -107,6 +107,11 @@ TEST(WalletNamePaths, RenamedWalletsReopenUnderTheNewName) {
         EXPECT_TRUE(wallet.exists(to));
         ASSERT_NO_THROW(wallet.open(to));
         EXPECT_EQ(wallet.current(), to);
+    }
+    std::error_code ec;
+    fs::remove_all(root, ec);
+}
+
 // A registry row whose path is not valid UTF-8 (written by an older build in
 // the ANSI code page) cannot be checked: it is kept, and the registry still
 // opens. The startup cleanup of rows left by the old name rule looks at
