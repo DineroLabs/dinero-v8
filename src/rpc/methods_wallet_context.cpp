@@ -2289,7 +2289,7 @@ din::Json rpc_context_wallet_getnewaddress(const ExecutionContext& ctx, const di
                 size_t p2mr_count = 0;
                 if (!sp.empty()) {
                     if (store->Open(sp) == dinero::wallet::V7P2MRStore::OpenResult::Ok) {
-                        p2mr_count = store->ListByWallet(1).size();
+                        p2mr_count = store->ListByWallet(dinero::WalletManager::kOpenWalletId).size();
                     }
                 }
                 int tap_count = wallet_service->get().getNextAddressIndex(0, 0);
@@ -2309,7 +2309,7 @@ din::Json rpc_context_wallet_getnewaddress(const ExecutionContext& ctx, const di
                 result["error"] = "v7 P2MR store not available";
                 return result;
             }
-            int next_idx = static_cast<int>(store->ListByWallet(1).size());
+            int next_idx = static_cast<int>(store->ListByWallet(dinero::WalletManager::kOpenWalletId).size());
 
             din::Json p2mr_params;
             p2mr_params["account"]       = 0;
@@ -7488,7 +7488,7 @@ static std::optional<RestoreP2MRState> ReadRestoreP2MRState(dinero::WalletManage
     std::set<uint32_t> registered;
     std::map<std::string, uint32_t> index_of_script;  // lowercase hex scriptPubKey, as the rescan stores it
     static constexpr char kHex[] = "0123456789abcdef";
-    for (const auto& row : store.ListByWallet(1)) {
+    for (const auto& row : store.ListByWallet(dinero::WalletManager::kOpenWalletId)) {
         const auto index = dinero::wallet::RestoreP2mrIndex(row.derivation_path, row.leaf_index);
         if (!index) continue;
         registered.insert(*index);

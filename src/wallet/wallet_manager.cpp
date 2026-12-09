@@ -2127,7 +2127,7 @@ void WalletManager::createWithInitialSeed(
             AdvanceDatabaseSession();
             db_ = new_wallet_db;
             current_ = cleanName;
-            current_wallet_id_ = 1;  // Per-wallet DB always has id=1
+            current_wallet_id_ = kOpenWalletId;
             wallet_encrypted_ = false;
             wallet_locked_ = false;
             ensureWalletIdentityRow();
@@ -2307,7 +2307,7 @@ void WalletManager::open(const std::string& name) {
 
     // Set current wallet
     current_ = name;
-    current_wallet_id_ = 1;  // Per-wallet DB always has id=1 in wallet_meta
+    current_wallet_id_ = kOpenWalletId;
 
     // Update last_opened in registry
     updateLastOpened(name);

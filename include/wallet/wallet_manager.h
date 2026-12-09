@@ -92,6 +92,10 @@ struct Bip39RecoveryMaterial {
 // This enables IsMine logic to query wallet keys for script ownership
 class WalletManager : public WalletNotifier, public dinero::wallet::WalletKeyStore {
 public:
+    // A per-wallet database holds one wallet, under this id (wallet_meta,
+    // the P2MR store). The open wallet's id, and every per-wallet read.
+    static constexpr int kOpenWalletId = 1;
+
 #ifdef FFI_WALLET_ONLY
     explicit WalletManager(const std::string& dataDir,
                            ILogger* logger = nullptr,
