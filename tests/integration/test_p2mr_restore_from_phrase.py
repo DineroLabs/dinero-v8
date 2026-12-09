@@ -390,7 +390,12 @@ def main():
         # The coin at 44 has been spent by now: still history, so the
         # encrypted restore's window reaches 65 too, and finds the one at 10.
         try:
-            reply = run.restore("FarRestoredEncrypted", phrase, encrypted=True, recovered=65)
+            reply = run.restore("FarRestoredEncrypted", phrase, encrypted=True, recovered=65, unlock=False)
+            # Unlocked only to register addresses, locked before each rescan
+            # and again at the end: the restore leaves it locked.
+            run.check("[encrypted] after widening, the restore leaves the wallet locked",
+                      node.call("wallet.getinfo").get("locked") is True, str(node.call("wallet.getinfo").get("locked")))
+            run.open("FarRestoredEncrypted", True)
             run.check("[encrypted] the restore finds it too",
                       pq_una(node.call("wallet.getbalance")) == EACH and reply.get("restore_recovery") == "complete",
                       f"found {pq_una(node.call('wallet.getbalance'))}, {reply.get('restore_recovery')}")

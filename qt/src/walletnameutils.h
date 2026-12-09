@@ -34,7 +34,7 @@ enum class RestoreErrorKind { None, NameExists, Other };
 RestoreErrorKind classifyRestoreError(const QString& error);
 
 // The question asked before a restore. A phrase restores Taproot and P2MR
-// addresses; the restore checks the first 20 P2MR addresses.
+// addresses; the restore checks P2MR addresses until 20 in a row are unused.
 QString restoreConfirmationText(const QString& walletName);
 
 // A wallet.restore reply that succeeded but carries "p2mr_error" (its P2MR
