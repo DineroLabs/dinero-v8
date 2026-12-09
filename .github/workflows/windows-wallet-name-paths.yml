@@ -14,6 +14,17 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [dinero-main]
+    paths:
+      - 'src/wallet/**'
+      - 'include/wallet/**'
+      - 'tests/wallet/**'
+      - 'src/rpc/methods_wallet_context.cpp'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - 'tests/CMakeLists.txt'
+      - 'scripts/build-openssl-vendored.ps1'
+      - 'scripts/build-curl-vendored.ps1'
+      - '.github/workflows/windows-wallet-name-paths.yml'
 
 permissions:
   contents: read
