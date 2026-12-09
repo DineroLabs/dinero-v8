@@ -4,6 +4,7 @@
 #include <climits>
 #include <cstring>
 #include "wallet/wallet_manager.h"
+#include "wallet/wallet_store_files.h"
 #include "consensus/coin_type.h"
 #include "consensus/subsidy.h"   // For ConsensusSubsidy::UNA_PER_DIN
 #include "wallet/hd_wallet.h"    // For HDWallet Taproot address methods
@@ -535,8 +536,10 @@ void WalletManager::initializeRegistry() {
 namespace {
 std::string CleanWalletName(const std::string& in, bool keepLetters);  // defined with sanitize()
 
-// The stores a wallet keeps next to wallets/wallet_<name>.db: its
-// post-quantum key store and its shielded note store, with SQLite side files.
+}  // namespace
+
+namespace wallet {
+
 std::vector<std::filesystem::path> WalletStoreFiles(const std::filesystem::path& wallets_dir,
                                                     const std::string& name) {
     std::vector<std::filesystem::path> out;
@@ -546,36 +549,70 @@ std::vector<std::filesystem::path> WalletStoreFiles(const std::filesystem::path&
     return out;
 }
 
-// Moves the wallet's stores that exist into a new folder under
-// wallets/leftover/ and returns how many moved. Throws, having moved nothing
-// further, if a file cannot be moved.
-size_t MoveWalletStoresAside(const std::filesystem::path& wallets_dir, const std::string& name) {
+namespace {
+void RenameFile(const StoreRename& rename, const std::filesystem::path& from, const std::filesystem::path& to,
+                std::error_code& ec) {
+    if (rename) rename(from, to, ec);
+    else std::filesystem::rename(from, to, ec);
+}
+}  // namespace
+
+bool WalletStoresAside::PutBack(const StoreRename& rename) {
+    bool all = true;
+    for (auto it = moved.rbegin(); it != moved.rend(); ++it) {
+        std::error_code ec;
+        RenameFile(rename, it->second, it->first, ec);
+        if (ec) {
+            all = false;
+            g_logger.error("Could not move " + it->second.string() + " back to " + it->first.string() + ": " +
+                           ec.message());
+        }
+    }
+    if (all) {
+        moved.clear();
+        std::error_code ec;
+        if (!folder.empty()) std::filesystem::remove(folder, ec);  // only if empty
+    }
+    return all;
+}
+
+WalletStoresAside MoveWalletStoresAside(const std::filesystem::path& wallets_dir, const std::string& name,
+                                        const StoreRename& rename) {
+    WalletStoresAside aside;
     std::vector<std::filesystem::path> present;
     for (const auto& file : WalletStoreFiles(wallets_dir, name)) {
         std::error_code ec;
         if (std::filesystem::exists(file, ec) || ec) present.push_back(file);
     }
-    if (present.empty()) return 0;
+    if (present.empty()) return aside;
     const auto stamp = std::chrono::duration_cast<std::chrono::seconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
     const std::filesystem::path base = wallets_dir / "leftover" / (name + "-" + std::to_string(stamp));
-    std::filesystem::path aside = base;
+    std::filesystem::path folder = base;
     for (int n = 2; ; ++n) {
         std::error_code ec;
-        std::filesystem::create_directories(aside.parent_path(), ec);
-        if (ec) throw std::runtime_error("Cannot create " + aside.parent_path().string() + ": " + ec.message());
-        if (std::filesystem::create_directory(aside, ec)) break;  // a new, empty folder
+        std::filesystem::create_directories(folder.parent_path(), ec);
+        if (ec) throw std::runtime_error("Cannot create " + folder.parent_path().string() + ": " + ec.message());
+        if (std::filesystem::create_directory(folder, ec)) break;  // a new, empty folder
         if (ec || n > 1000) throw std::runtime_error("Cannot create a folder for old files of '" + name + "'");
-        aside = base.string() + "-" + std::to_string(n);
+        folder = base.string() + "-" + std::to_string(n);
     }
+    aside.folder = folder;
     for (const auto& file : present) {
         std::error_code ec;
-        std::filesystem::rename(file, aside / file.filename(), ec);
-        if (ec) throw std::runtime_error("Cannot move " + file.filename().string() + " aside: " + ec.message());
+        RenameFile(rename, file, folder / file.filename(), ec);
+        if (ec) {
+            const std::string why = "Cannot move " + file.filename().string() + " aside: " + ec.message();
+            if (!aside.PutBack(rename))
+                throw std::runtime_error(why + "; files already moved are left in " + folder.string());
+            throw std::runtime_error(why);
+        }
+        aside.moved.emplace_back(file, folder / file.filename());
     }
-    return present.size();
+    return aside;
 }
-}
+
+}  // namespace wallet
 
 void WalletManager::removeRowsLeftByOldNameRule() {
     // Nodes before this version stored a new wallet under its name with every
@@ -1994,7 +2031,7 @@ void WalletManager::createWithInitialSeed(
     // Stores an older version's delete left under this name would be taken
     // over by the new wallet (its keys and notes would show up in it). Move
     // them aside, kept, before creating anything; refuse if that fails.
-    if (const size_t moved = MoveWalletStoresAside(walletPath.parent_path(), cleanName)) {
+    if (const size_t moved = dinero::wallet::MoveWalletStoresAside(walletPath.parent_path(), cleanName).moved.size()) {
         WLOG_WARN("[CREATE] Moved " + std::to_string(moved) + " file(s) an earlier wallet named '" + cleanName +
                   "' left behind to wallets/leftover/");
     }
@@ -2538,28 +2575,42 @@ void WalletManager::remove(const std::string& name) {
         }
     }
 
-    // Its post-quantum key and shielded note stores are moved to
-    // wallets/leftover/ (kept, not destroyed), so a later wallet under this
-    // name never picks them up. Done first: if it fails, nothing is deleted.
-    MoveWalletStoresAside(dataDir_ / "wallets", name);
-
-    // Delete wallet record from registry.
-    sqlite3_stmt* stmt = nullptr;
-    int rc = SQLITE_ERROR;
-    const char* delete_sql = "DELETE FROM wallets WHERE name = ?";
-    rc = sqlite3_prepare_v2(registry_db_, delete_sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        throw std::runtime_error("Failed to prepare wallet deletion: " + std::string(sqlite3_errmsg(registry_db_)));
+    // All or nothing: the registry row is deleted in a transaction, then its
+    // post-quantum key and shielded note stores are moved to wallets/leftover/
+    // (kept, not destroyed, so a later wallet under this name never picks
+    // them up), then the row's deletion is committed. If any step fails, the
+    // moved stores are put back and the row stays: the wallet is unchanged.
+    const auto registry_error = [&](const std::string& what) {
+        return std::runtime_error(what + ": " + std::string(sqlite3_errmsg(registry_db_)));
+    };
+    if (sqlite3_exec(registry_db_, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) != SQLITE_OK) {
+        throw registry_error("Failed to delete wallet from registry");
     }
-
-    sqlite3_bind_text(stmt, 1, name.c_str(), -1, SQLITE_STATIC);
-
-    rc = sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-
-    if (rc != SQLITE_DONE) {
-        throw std::runtime_error("Failed to delete wallet from registry: " + std::string(sqlite3_errmsg(registry_db_)));
+    struct Rollback {
+        sqlite3* db;
+        bool active = true;
+        ~Rollback() { if (active) sqlite3_exec(db, "ROLLBACK", nullptr, nullptr, nullptr); }
+    } rollback{registry_db_};
+    {
+        sqlite3_stmt* stmt = nullptr;
+        if (sqlite3_prepare_v2(registry_db_, "DELETE FROM wallets WHERE name = ?", -1, &stmt, nullptr) != SQLITE_OK) {
+            throw registry_error("Failed to prepare wallet deletion");
+        }
+        sqlite3_bind_text(stmt, 1, name.c_str(), -1, SQLITE_STATIC);
+        const int rc = sqlite3_step(stmt);
+        sqlite3_finalize(stmt);
+        if (rc != SQLITE_DONE) throw registry_error("Failed to delete wallet from registry");
     }
+    auto aside = dinero::wallet::MoveWalletStoresAside(dataDir_ / "wallets", name);  // all or nothing
+    if (sqlite3_exec(registry_db_, "COMMIT", nullptr, nullptr, nullptr) != SQLITE_OK) {
+        const auto error = registry_error("Failed to delete wallet from registry");
+        if (!aside.PutBack()) {
+            throw std::runtime_error(std::string(error.what()) + "; its stores could not all be moved back from " +
+                                     aside.folder.string());
+        }
+        throw error;
+    }
+    rollback.active = false;
 
     // Delete wallet files from disk.
     std::error_code ec;
