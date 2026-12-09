@@ -1,11 +1,11 @@
 {
   "repository": "DineroLabs/orchard",
-  "revision": "c08be76395b385ab33922e05b791cfed3c9aefe9",
+  "revision": "9ae2b60c4707b6a080c5b2a2f7457164412a4080",
   "orchard_base": "8190e4d9b7e9c0140964e88b71f95276d2b50470",
-  "upstream_archive_sha256": "b1361e409f6b82780c70a419a3e5c8886f393ebba2ebe5aecf83a09208d28b87",
-  "vendored_archive_sha256": "6eb86460fb672d575fa3e4e519f81b87a8fa0f832c12a5038d29ad0c92d902bd",
-  "upstream_lock_sha256": "23d142935410a57101343ebaedfb79b3c28aa596e36073e58d5ad5874f6e050f",
-  "vendored_lock_sha256": "7fe2913eb3cd4ad968c2e9cbfc28a178a18ec76e526cd1403d1568e70d50cae4",
-  "vendored_swap_lock_sha256": "700de31eb84ebd97733b4d6bebbd25b9b6d3d9c4de0b42e02c5238a3e0d53b0f",
+  "upstream_archive_sha256": "99724230d5e1d43fe1a5df14f2a5a0258b441daa5a78a33c2e7d2f186e7d7167",
+  "vendored_archive_sha256": "0cdb859855c3aed9964bd27412575ba106444f5064fb9cf70f0fbdb5fffc1e19",
+  "upstream_lock_sha256": "c707375d1abf0df6c50a0f2fe1e4b45a5521d957572a55c744f873656619af20",
+  "vendored_lock_sha256": "0f2e46be9f28b651ea5fa44ab61d1f1f6443c36fb512c9c5c7e2bc280d1c33ef",
+  "vendored_swap_lock_sha256": "b45ddf49924a177fd22aa438eaa9b0eeacdeb4485d2c5e0a788598af54adbac1",
   "fixed_vk_sha256": "e51a737b95b741a323c65b94745429f95bbbc13643198a0a7e985573bd7bcf6e"
 }
