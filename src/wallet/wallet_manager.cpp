@@ -527,7 +527,7 @@ std::vector<std::filesystem::path> WalletStoreFiles(const std::filesystem::path&
                                                     const std::string& name) {
     std::vector<std::filesystem::path> out;
     for (const std::string& stem : {"v7_p2mr_" + name + ".sqlite", "shielded_notes_" + name + ".sqlite"}) {
-        for (const char* suffix : {"", "-wal", "-shm", "-journal"}) out.push_back(wallets_dir / (stem + suffix));
+        for (const char* suffix : {"", "-wal", "-shm", "-journal"}) out.push_back(wallets_dir / Utf8Path(stem + suffix));
     }
     return out;
 }
@@ -547,7 +547,7 @@ bool WalletStoresAside::PutBack(const StoreRename& rename) {
         RenameFile(rename, it->second, it->first, ec);
         if (ec) {
             all = false;
-            g_logger.error("Could not move " + it->second.string() + " back to " + it->first.string() + ": " +
+            g_logger.error("Could not move " + Utf8String(it->second) + " back to " + Utf8String(it->first) + ": " +
                            ec.message());
         }
     }
@@ -570,24 +570,24 @@ WalletStoresAside MoveWalletStoresAside(const std::filesystem::path& wallets_dir
     if (present.empty()) return aside;
     const auto stamp = std::chrono::duration_cast<std::chrono::seconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
-    const std::filesystem::path base = wallets_dir / "leftover" / (name + "-" + std::to_string(stamp));
+    const std::filesystem::path base = wallets_dir / "leftover" / Utf8Path(name + "-" + std::to_string(stamp));
     std::filesystem::path folder = base;
     for (int n = 2; ; ++n) {
         std::error_code ec;
         std::filesystem::create_directories(folder.parent_path(), ec);
-        if (ec) throw std::runtime_error("Cannot create " + folder.parent_path().string() + ": " + ec.message());
+        if (ec) throw std::runtime_error("Cannot create " + Utf8String(folder.parent_path()) + ": " + ec.message());
         if (std::filesystem::create_directory(folder, ec)) break;  // a new, empty folder
         if (ec || n > 1000) throw std::runtime_error("Cannot create a folder for old files of '" + name + "'");
-        folder = base.string() + "-" + std::to_string(n);
+        folder = Utf8Path(Utf8String(base) + "-" + std::to_string(n));
     }
     aside.folder = folder;
     for (const auto& file : present) {
         std::error_code ec;
         RenameFile(rename, file, folder / file.filename(), ec);
         if (ec) {
-            const std::string why = "Cannot move " + file.filename().string() + " aside: " + ec.message();
+            const std::string why = "Cannot move " + Utf8String(file.filename()) + " aside: " + ec.message();
             if (!aside.PutBack(rename))
-                throw std::runtime_error(why + "; files already moved are left in " + folder.string());
+                throw std::runtime_error(why + "; files already moved are left in " + Utf8String(folder));
             throw std::runtime_error(why);
         }
         aside.moved.emplace_back(file, folder / file.filename());
@@ -2523,11 +2523,11 @@ void WalletManager::remove(const std::string& name) {
     // so a wallet with an unspent note is not deleted. A store that exists
     // but cannot be read counts as holding one.
     {
-        const std::filesystem::path notes = dataDir_ / "wallets" / ("shielded_notes_" + name + ".sqlite");
+        const std::filesystem::path notes = dataDir_ / "wallets" / dinero::wallet::Utf8Path("shielded_notes_" + name + ".sqlite");
         std::error_code ec;
         if (std::filesystem::exists(notes, ec) || ec) {
             sqlite3* notes_db = nullptr;
-            bool readable = sqlite3_open_v2(notes.string().c_str(), &notes_db, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK;
+            bool readable = sqlite3_open_v2(dinero::wallet::Utf8String(notes).c_str(), &notes_db, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK;
             long long unspent = 0;
             if (readable) {
                 sqlite3_stmt* q = nullptr;
@@ -2587,7 +2587,7 @@ void WalletManager::remove(const std::string& name) {
         const auto error = registry_error("Failed to delete wallet from registry");
         if (!aside.PutBack()) {
             throw std::runtime_error(std::string(error.what()) + "; its stores could not all be moved back from " +
-                                     aside.folder.string());
+                                     dinero::wallet::Utf8String(aside.folder));
         }
         throw error;
     }
