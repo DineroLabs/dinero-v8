@@ -29,9 +29,14 @@
 
 namespace dinero::daemon {
 
-// Free space a from-the-first-block chain needs today, with headroom. A full
-// chain database measured about 195 GiB on every node in December 2026.
-inline constexpr uint64_t kFullHistoryBytes = 220ull << 30;
+// Free space a new folder must have before it is synced from the first block.
+// Measured, not estimated: a recovery folder synced from the first block to
+// block 189,053 (December 2026) never exceeded 8.3 GiB in total, and grew by
+// about 0.1 GiB a day at the end. This is four times that size. (Long-lived
+// data folders are far larger, about 195 GiB, but that is not what a new
+// folder becomes; an earlier value of 220 GiB taken from them would have
+// turned away most laptops for no reason.)
+inline constexpr uint64_t kFullHistoryBytes = 32ull << 30;
 
 // Marker file inside a data folder.
 inline constexpr const char* kRecoveryTargetMarker = "wallet_recovery_target_v1";

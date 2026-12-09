@@ -436,6 +436,14 @@ void FoldersWithNonAsciiNamesWork() {
 
 int main() {
     const auto scratch_before = ScratchFolders();
+    // The room asked of an empty new folder is a few times the measured size
+    // of a freshly synced chain (8.3 GiB in December 2026): enough headroom,
+    // and not so much that an ordinary laptop is turned away.
+    CHECK(kFullHistoryBytes >= (16ull << 30)); CHECK(kFullHistoryBytes <= (64ull << 30));
+    { Folder s("src"), d("dst"); MakeSource(s.path);
+      const auto plain = InspectWalletAdoption(s.path, d.path / "new");
+      CHECK(plain.required_free_bytes >= kFullHistoryBytes);
+      CHECK(plain.required_free_bytes < kFullHistoryBytes + (1ull << 30)); }
     TheSameSourceUnderAnotherSpellingIsRecognised();
     FoldersWithNonAsciiNamesWork();
     ARegistryRowThatNeverHadAFileDoesNotBlockTheCopy();
