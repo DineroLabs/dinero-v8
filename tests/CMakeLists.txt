@@ -16630,6 +16630,8 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/wallet/test_wallet_mainnet_readiness.cpp)
     StagedUnlockLegacyCredentialsPreserved
     InitialOwnerPreservesGeneratedPqAcrossWrapperLoss
     InitialOwnerRecoveryNeverGeneratesHistoricalPq
+    DeleteRefusedByTheRegistryLeavesTheStoresInPlace
+    StoresMovedAsideAllOrNothing
     InitialOwnerBindingAndConsumedGeneration
     InitialOwnerSeedAndRecordRollbackTogether
     RestoreRefusesUnencryptedAndUnregisteredTargets
