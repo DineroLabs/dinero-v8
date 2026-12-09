@@ -1,4 +1,5 @@
 #include <QtTest/QtTest>
+#include <QCryptographicHash>
 
 #include "../src/walletnameutils.h"
 
@@ -19,6 +20,7 @@ private Q_SLOTS:
   void restoreWarnsWhenP2mrNotRecovered();
   void restoreWarnsWhenRescanFailed();
   void restoreRecoveryNoticePerState();
+  void walletScopeFileComponentIsUnchanged();
 };
 
 void WalletNameUtilsTest::normalizeCollapsesWhitespaceAndInvalidChars() {
@@ -189,6 +191,25 @@ void WalletNameUtilsTest::rollbackOnlyWhatMightExist() {
   QVERIFY(!keepRollbackCandidateAfterRpc(false, false));
   // Success: the provisional wallet is ours to roll back on cancel.
   QVERIFY(keepRollbackCandidateAfterRpc(true, true));
+}
+
+// The per-wallet file name component the transaction tracker and the
+// advisory banner each had a copy of: one shared function now, giving the
+// same bytes, so existing wallets keep their banner and tracker files.
+void WalletNameUtilsTest::walletScopeFileComponentIsUnchanged() {
+  QCOMPARE(walletScopeFileComponent(QStringLiteral("My Wallet")), QStringLiteral("My_Wallet"));
+  QCOMPARE(walletScopeFileComponent(QStringLiteral("  Main ")), QStringLiteral("Main"));
+  QCOMPARE(walletScopeFileComponent(QStringLiteral("a/b:c")), QStringLiteral("a_b_c"));
+  QCOMPARE(walletScopeFileComponent(QString::fromUtf8("\xC5\xA0tednja")), QStringLiteral(".u160.tednja"));
+  QCOMPARE(walletScopeFileComponent(QString::fromUtf8("\xE5\xB1\xB1\xE7\x94\xB0")), QStringLiteral(".u5c71..u7530."));
+  QVERIFY(walletScopeFileComponent(QStringLiteral("   ")).isEmpty());
+  QString longName;
+  for (int i = 0; i < 70; ++i) longName += QString::fromUtf8("\xE5\xB1\xB1");
+  QString encoded;
+  for (int i = 0; i < 70; ++i) encoded += QStringLiteral(".u5c71.");
+  const QString digest = QString::fromLatin1(
+      QCryptographicHash::hash(encoded.toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
+  QCOMPARE(walletScopeFileComponent(longName), encoded.left(183) + QLatin1Char('-') + digest);
 }
 
 QTEST_GUILESS_MAIN(WalletNameUtilsTest)

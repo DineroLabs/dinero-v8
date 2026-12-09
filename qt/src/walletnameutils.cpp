@@ -82,6 +82,13 @@ QString capWalletScope(const QString& scope, int maxLength) {
   return scope.left(maxLength - 17) + QLatin1Char('-') + digest;
 }
 
+QString walletScopeFileComponent(const QString& walletScope) {
+  QString scope = encodeWalletNameForScope(walletScope.trimmed());
+  if (scope.isEmpty()) return QString();
+  scope.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]")), QStringLiteral("_"));
+  return capWalletScope(scope, 200);
+}
+
 QString vaultJournalKeyForWalletName(const QString& walletName) {
   QString scope = encodeWalletNameForScope(walletName.trimmed());
   if (scope.isEmpty()) scope = QStringLiteral("wallet");

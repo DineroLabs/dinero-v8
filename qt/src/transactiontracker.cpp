@@ -8,22 +8,6 @@
 
 // ── Serialization helpers ──────────────────────────────────────────
 
-namespace {
-
-QString walletScopeFileComponent(const QString& walletScope) {
-    QString scope = encodeWalletNameForScope(walletScope.trimmed());
-    if (scope.isEmpty()) {
-        return QString();
-    }
-
-    scope.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]")), QStringLiteral("_"));
-    // Room for the longest prefix ("advisory_acknowledged_") and ".json"
-    // within the 255-byte file name limit.
-    return capWalletScope(scope, 200);
-}
-
-} // namespace
-
 static QString statusToString(TxStatus s) {
     switch (s) {
     case TxStatus::Pending:   return "pending";
