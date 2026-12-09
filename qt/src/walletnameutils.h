@@ -19,6 +19,13 @@ QString encodeWalletNameForScope(const QString& name);
 // never reach the limits used, so their files and keys are unchanged.
 QString capWalletScope(const QString& scope, int maxLength);
 
+// A wallet name as it goes into a per-wallet file name (the transaction
+// tracker's and the advisory banner's files): encoded as above, anything but
+// [A-Za-z0-9._-] made '_', capped at 200 characters to leave room for the
+// longest prefix and ".json" within the 255-byte file name limit. Empty for
+// an empty name. One function, so both keep naming the same files.
+QString walletScopeFileComponent(const QString& walletScope);
+
 // Key of a wallet's vault withdrawal journal in the settings.
 QString vaultJournalKeyForWalletName(const QString& walletName);
 
