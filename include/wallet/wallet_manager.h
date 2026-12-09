@@ -106,6 +106,24 @@ public:
     std::vector<std::string> listWallets() const;
     std::string getMostRecentlyOpenedWallet() const;
     bool exists(const std::string& name) const;
+    // The name a wallet is stored under for a requested name: its registry
+    // row and its file wallets/wallet_<name>.db. Keeps letters in any script;
+    // empty when nothing usable is left.
+    static std::string canonicalWalletName(const std::string& name);
+
+    // BIP32 master fingerprint of the open wallet's own seed (8 lowercase hex
+    // characters, the same on every device for the same recovery phrase).
+    // Empty when no seed is in memory (no wallet, or locked).
+    std::string masterFingerprintHex() const;
+    // Records a wallet's fingerprint in the registry (public metadata).
+    void rememberFingerprint(const std::string& name, uint32_t fingerprint);
+    // The open wallet's fingerprint (as masterFingerprintHex), recorded in the
+    // registry under the open wallet's name in the same step, so a wallet
+    // switch can never file it under another wallet. Writes only when the
+    // record is missing or different.
+    std::string recordOpenWalletFingerprint();
+    // Fingerprints the registry has, by wallet name (8 lowercase hex).
+    std::map<std::string, std::string> listWalletFingerprints() const;
 
     // A move-only identity generated here, never reconstructed from recovery input.
     class GeneratedBip39Identity {
@@ -1540,6 +1558,7 @@ private:
     void close();
     void closeRegistry();
     static std::string sanitize(const std::string& name);
+    void removeRowsLeftByOldNameRule();
     int getWalletId(const std::string& name) const;
 
     // ═══════════════════════════════════════════════════════════════

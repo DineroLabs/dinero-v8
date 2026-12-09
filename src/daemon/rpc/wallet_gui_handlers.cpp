@@ -346,6 +346,13 @@ din::Json RpcCreateHDWallet(const din::Json& params, dinero::WalletManager* wall
         // Creation establishes a new identity. An old override cannot authorize
         // replacement of a selected or inactive wallet and its durable owners.
         // Refuse before generating a new identity or changing wallet selection.
+        // One name for every later step and for the reply: the name the
+        // wallet is stored under (registry row and wallet file).
+        wallet_name = dinero::WalletManager::canonicalWalletName(wallet_name);
+        if (wallet_name.empty()) {
+            result["error"] = "Invalid wallet name";
+            return result;
+        }
         if (wallet_manager->exists(wallet_name)) {
             result["error"] = "Wallet already exists; choose a new wallet name: " + wallet_name;
             return result;
@@ -371,7 +378,7 @@ din::Json RpcCreateHDWallet(const din::Json& params, dinero::WalletManager* wall
         }
         uint32_t master_fingerprint = master_fingerprint_opt.value();
         char fingerprint_hex[9];
-        snprintf(fingerprint_hex, sizeof(fingerprint_hex), "%08X", master_fingerprint);
+        snprintf(fingerprint_hex, sizeof(fingerprint_hex), "%08x", master_fingerprint);
         std::string fingerprint(fingerprint_hex);
         std::string first_address = preflight_first_address.value();
 
@@ -651,6 +658,9 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
         }
 
         const auto preflight_first_address = DeriveBip86FirstAddressFromSeed(master_seed);
+        // The BIP32 master fingerprint of this phrase: the same value creating
+        // the wallet reported, so the restored copy is recognisable as it.
+        const auto restored_fingerprint = DeriveMasterFingerprintFromSeed(master_seed);
         if (!preflight_first_address.has_value()) {
             result["error"] = "Failed to derive first BIP86 Taproot address from mnemonic";
             return result;
@@ -667,6 +677,13 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
 
         // Restore always creates a separate wallet. Legacy replace_existing
         // arguments are accepted for compatibility but cannot authorize an overwrite.
+        // One name for every later step and for the reply: the name the
+        // wallet is stored under (registry row and wallet file).
+        wallet_name = dinero::WalletManager::canonicalWalletName(wallet_name);
+        if (wallet_name.empty()) {
+            result["error"] = "Invalid wallet name";
+            return result;
+        }
         if (wallet_manager->exists(wallet_name)) {
             result["error"] = "Wallet already exists: " + wallet_name +
                 ". Restore under a new wallet name; existing wallets cannot be overwritten.";
@@ -749,8 +766,13 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
         dinero::g_logger.info("Restore: derived " + std::to_string(restored_addresses.size()) +
                               " external + " + std::to_string(kGapLimit) + " change addresses for rescan discovery");
 
-        // Compute fingerprint (first 12 chars of first address)
-        std::string fingerprint = restored_addresses[0].substr(0, 12);
+        std::string fingerprint;
+        if (restored_fingerprint.has_value()) {
+            char fingerprint_hex[9];
+            snprintf(fingerprint_hex, sizeof(fingerprint_hex), "%08x", restored_fingerprint.value());
+            fingerprint = fingerprint_hex;
+            wallet_manager->rememberFingerprint(wallet_name, restored_fingerprint.value());
+        }
 
         // Encrypt wallet if password provided.
         if (!encryption_password.empty()) {

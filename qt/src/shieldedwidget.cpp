@@ -1,4 +1,5 @@
 #include "shieldedwidget.h"
+#include "walletnameutils.h"
 #include "rpcclient.h"
 #include "shieldedtransferpolicy.h"
 
@@ -576,11 +577,7 @@ void ShieldedWidget::saveAddressBook() const {
 }
 
 QString ShieldedWidget::settingsWalletScope() const {
-    QString scope = walletScope_.trimmed();
-    if (scope.isEmpty()) return "no-wallet";
-    scope.replace("/", "_");
-    scope.replace("\\", "_");
-    return scope;
+    return shieldedSettingsWalletScope(walletScope_);
 }
 
 void ShieldedWidget::updateNotesTable(const QJsonValue& result) {

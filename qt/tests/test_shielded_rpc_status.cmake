@@ -29,11 +29,18 @@ if(NOT phantom_rpc EQUAL -1)
   message(FATAL_ERROR "Qt still calls nonexistent wallet.getviewkeyinfo RPC")
 endif()
 
+# The fingerprint is the open wallet's own (recorded from its seed), never
+# the shared HD seed's, which named every wallet alike.
 foreach(required
     "result[\"account_index\"] = 0"
-    "result[\"fingerprint\"] = hd_wallet->GetMasterFingerprintHex()")
+    "mgr.recordOpenWalletFingerprint()"
+    "result[\"fingerprint\"] = fingerprint")
   string(FIND "${wallet_rpc_source}" "${required}" found)
   if(found EQUAL -1)
     message(FATAL_ERROR "wallet.getinfo is missing identity metadata: ${required}")
   endif()
 endforeach()
+string(FIND "${wallet_rpc_source}" "hd_wallet->GetMasterFingerprintHex()" shared_fingerprint)
+if(NOT shared_fingerprint EQUAL -1)
+  message(FATAL_ERROR "wallet.getinfo reports the shared HD seed's fingerprint, not the open wallet's")
+endif()
