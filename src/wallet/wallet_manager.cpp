@@ -2331,7 +2331,7 @@ void WalletManager::rename(const std::string& oldName, const std::string& newNam
         std::vector<std::filesystem::path> out;
         for (const std::string& stem : {"wallet_" + name + ".db", "v7_p2mr_" + name + ".sqlite",
                                         "shielded_notes_" + name + ".sqlite"}) {
-            for (const char* suffix : {"", "-wal", "-shm", "-journal"}) out.push_back(dir / (stem + suffix));
+            for (const char* suffix : {"", "-wal", "-shm", "-journal"}) out.push_back(dir / dinero::wallet::Utf8Path(stem + suffix));
         }
         return out;
     };
@@ -2349,7 +2349,7 @@ void WalletManager::rename(const std::string& oldName, const std::string& newNam
     // A leftover file under the new name would be taken over by this wallet.
     for (const auto& target : to) {
         if (present(target)) {
-            throw std::runtime_error("A file named " + target.filename().string() +
+            throw std::runtime_error("A file named " + dinero::wallet::Utf8String(target.filename()) +
                                      " is already in the wallets folder; choose another name");
         }
     }
@@ -2359,7 +2359,7 @@ void WalletManager::rename(const std::string& oldName, const std::string& newNam
         for (auto it = moved.rbegin(); it != moved.rend(); ++it) {
             std::error_code ec;
             std::filesystem::rename(to[*it], from[*it], ec);
-            if (ec) WLOG_ERR("[RENAME] Could not move " + to[*it].string() + " back: " + ec.message());
+            if (ec) WLOG_ERR("[RENAME] Could not move " + dinero::wallet::Utf8String(to[*it]) + " back: " + ec.message());
         }
     };
     for (size_t i = 0; i < from.size(); ++i) {
@@ -2368,7 +2368,7 @@ void WalletManager::rename(const std::string& oldName, const std::string& newNam
         std::filesystem::rename(from[i], to[i], ec);
         if (ec) {
             undo_moves();
-            throw std::runtime_error("Could not rename " + from[i].filename().string() + ": " + ec.message());
+            throw std::runtime_error("Could not rename " + dinero::wallet::Utf8String(from[i].filename()) + ": " + ec.message());
         }
         moved.push_back(i);
     }
@@ -2378,7 +2378,7 @@ void WalletManager::rename(const std::string& oldName, const std::string& newNam
     const char* sql = "UPDATE wallets SET name = ?1, path = ?2 WHERE name = ?3";
     bool updated = sqlite3_prepare_v2(registry_db_, sql, -1, &stmt, nullptr) == SQLITE_OK;
     if (updated) {
-        const std::string new_path = to.front().string();
+        const std::string new_path = dinero::wallet::Utf8String(to.front());
         sqlite3_bind_text(stmt, 1, cleanNewName.c_str(), -1, SQLITE_TRANSIENT);
         sqlite3_bind_text(stmt, 2, new_path.c_str(), -1, SQLITE_TRANSIENT);
         sqlite3_bind_text(stmt, 3, oldName.c_str(), -1, SQLITE_TRANSIENT);
