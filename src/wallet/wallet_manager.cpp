@@ -554,11 +554,20 @@ void WalletManager::removeRowsLeftByOldNameRule() {
         const bool exists = std::filesystem::exists(p, ec);
         return exists || static_cast<bool>(ec);
     };
+    // A stored path or name that is not valid UTF-8 (an older build may have
+    // written one in the ANSI code page) cannot be checked either: present.
+    const auto present_utf8 = [&](const std::filesystem::path& dir, const std::string& utf8) {
+        try {
+            return present(dir / dinero::wallet::Utf8Path(utf8));
+        } catch (const std::exception&) {
+            return true;
+        }
+    };
     const auto anything_under = [&](const Row& row) {
-        if (!row.path.empty() && present(dinero::wallet::Utf8Path(row.path))) return true;
+        if (!row.path.empty() && present_utf8({}, row.path)) return true;
         for (const std::string& file : {"wallet_" + row.name + ".db", "wallet_" + row.name + ".db-wal",
                                         "v7_p2mr_" + row.name + ".sqlite", "shielded_notes_" + row.name + ".sqlite"}) {
-            if (present(wallets_dir / dinero::wallet::Utf8Path(file))) return true;
+            if (present_utf8(wallets_dir, file)) return true;
         }
         return false;
     };
@@ -568,8 +577,8 @@ void WalletManager::removeRowsLeftByOldNameRule() {
         if (old_name.empty() || old_name == row.name) continue;
         const auto sibling = std::find_if(rows.begin(), rows.end(), [&](const Row& r) { return r.name == old_name; });
         if (sibling == rows.end()) continue;
-        const bool sibling_has_file = (!sibling->path.empty() && present(dinero::wallet::Utf8Path(sibling->path))) ||
-                                      present(wallets_dir / dinero::wallet::Utf8Path("wallet_" + old_name + ".db"));
+        const bool sibling_has_file = (!sibling->path.empty() && present_utf8({}, sibling->path)) ||
+                                      present_utf8(wallets_dir, "wallet_" + old_name + ".db");
         if (!sibling_has_file || anything_under(row)) continue;
 
         bool ok = sqlite3_exec(registry_db_, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) == SQLITE_OK;
