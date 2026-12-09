@@ -16,9 +16,7 @@ case "$platform" in
     host=macos
     runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print(next(r["identifier"] for r in reversed(json.load(sys.stdin)["runtimes"]) if r["isAvailable"] and ".iOS-" in r["identifier"]))')
     serial=$(xcrun simctl create DineroQualification com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$runtime")
-    trap 'xcrun simctl shutdown "$serial" || true; xcrun simctl delete "$serial"' EXIT
-    xcrun simctl boot "$serial"
-    xcrun simctl bootstatus "$serial" -b ;;
+    trap 'xcrun simctl shutdown "$serial" || true; xcrun simctl delete "$serial"' EXIT ;;
   android)
     host=linux
     serial=$(adb get-serialno)

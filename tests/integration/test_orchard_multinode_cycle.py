@@ -61,7 +61,7 @@ class Miner(Node):
         log = (self.root / f"process-{self.starts}.log").read_text(errors="replace")
         assert log.count("PASS Orchard wallet cycle daemon stopped normally") == 1
 
-    def start(self, extra=()):
+    def start(self, extra=(), *, readiness_timeout=90):
         self.wallet_binding = None
         self.starts += 1
         # A fresh automatic upgrade boots a temporary daemon to persist the
@@ -82,13 +82,15 @@ class Miner(Node):
             self.process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=log, stderr=log)
 
         def listening():
+            if self.process.poll() is not None:
+                raise RuntimeError(f"miner exited with code {self.process.returncode} before RPC startup")
             if wait_for_upgrade and "Shielded-state storage upgraded" not in process_log.read_text(errors="replace"):
                 return False
             try:
                 return isinstance(self.rpc("getblockcount"), int)
             except (OSError, ValueError, RpcError):
                 return False
-        self.wait(listening, "miner JSON-RPC listener")
+        self.wait(listening, "miner JSON-RPC listener", readiness_timeout)
         self.check_profile()
 
 

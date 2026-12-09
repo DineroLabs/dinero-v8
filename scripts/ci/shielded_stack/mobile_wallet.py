@@ -40,6 +40,7 @@ class Device:
             self.android = AndroidFixture(serial, work)
             subprocess.run([*self.android.adb, "reverse", f"tcp:{port}", f"tcp:{port}"], check=True)
         else:
+            subprocess.run(["xcrun", "simctl", "bootstatus", serial, "-b"], check=True, timeout=600)
             self.datadir = str(work / "wallet")
             Path(self.datadir).mkdir()
         self.logs = (work / "device.log").open("ab")
@@ -153,12 +154,12 @@ def run(args):
     activation = funding = None
     fixed_key, fixed_receive, fixed_change, change_receiver = (HERE / "zip32-regtest.txt").read_text().splitlines()
     try:
-        miner.start()
+        print(f"Starting prior full node for {args.platform}/{reports[1]['variant']}", flush=True)
+        miner.start(readiness_timeout=300)
         peer = Follower(args.new_node, "candidate", miner.ports[1])
         peer.start()
         bootstrap = Follower(args.old_node, "prior-source", miner.ports[1])
         bootstrap.start()
-        device = Device(args.platform, args.serial, work, miner.ports[1])
         assert miner.rpc("wallet.createhd", [miner.wallet, 12, "", miner.password])["success"]
         assert miner.rpc("wallet.unlock", [miner.password, 3600])["success"]
         miner.refresh_wallet_binding()
@@ -178,6 +179,9 @@ def run(args):
         (chain / "dinero.conf").write_text(
             "listen=0\ndnsseed=0\nfixedseeds=0\ndiscover=0\nwallet.socket.enable=0\n"
             f"connect=127.0.0.1:{miner.ports[1]}\n")
+        # Boot a fresh simulator after the host validators have initialized
+        # and independently reached the funding parent on the hosted runner.
+        device = Device(args.platform, args.serial, work, miner.ports[1])
         device.start(prior, "prior", chain)
 
         def sync():
@@ -337,6 +341,11 @@ def run(args):
         failure = dict(platform=args.platform, phase=device.phase if device else "setup",
                        failure=type(error).__name__, reason=str(error), prior_funding=funding, candidate_activation=activation,
                        checks=checks, completed_transactions=records)
+        if device is None and miner.process is not None:
+            node_log = miner.root / f"process-{miner.starts}.log"
+            failure["host_startup"] = dict(exit_code=miner.process.poll(),
+                storage_upgraded="Shielded-state storage upgraded" in node_log.read_text(errors="replace"),
+                rpc_cookie_present=any((miner.datadir / name).is_file() for name in (".cookie", "regtest/.cookie")))
         log = work / "device.log"
         if log.exists():
             # Keep actionable startup diagnostics; wallet data stays on the target.
