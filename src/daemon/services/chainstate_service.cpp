@@ -13569,6 +13569,8 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                     }
                     imported_blocks++;
                 }
+                // The loop is over: nothing below may see what it remembered.
+                import_pass_branch_data_proven_ = nullptr;
 
                 if (!missing_block_bodies.empty()) {
                     if (logger_) {

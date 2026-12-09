@@ -439,6 +439,9 @@ void RunForwardImportCost(const std::filesystem::path& root, bool competing, uin
             Require(!ActivationRetryTestAccess::Contains(svc, top) && !ActivationRetryTestAccess::Contains(svc, above),
                     "nothing above a missing body becomes a candidate");
             Require(!svc.IsReorgCandidateEligible(top), "the branch tip above a gap is not eligible");
+            // Above a gap nothing is remembered, so each entry there is walked
+            // in full, as before this change: at most one walk per entry.
+            Require(walks <= kStored + 16, "entries above a missing body cost at most one full walk each");
         }
     }
     db.close();
