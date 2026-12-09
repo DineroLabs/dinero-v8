@@ -1869,6 +1869,29 @@ TEST(WalletMainnetReadiness, RecoveredPqMasterOutcomeKeptWhileTheWalletIsOpen) {
     fs::remove_all(root);
 }
 
+// An issued master is not kept as an outcome (the setting itself answers):
+// removed while the wallet is open, as a wallet restored by an older release
+// lacks it, it is issued again at the next request.
+TEST(WalletMainnetReadiness, RecoveredPqMasterIssuedAgainWhenRemovedWhileOpen) {
+    const auto root = make_temp_dir("din_recovered_pq_removed_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    const std::string mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    {
+        dinero::WalletManager wallet(data);
+        assert_rpc_success(dinero::rpc::RpcRestoreWallet(
+            make_restore_params("restored", mnemonic, "", "", "bip86"), &wallet));
+        wallet.ensureRecoveredPqMaster();
+        ASSERT_FALSE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+        ASSERT_EQ(sqlite3_exec(wallet.getCurrentDatabase(),
+            "DELETE FROM settings WHERE key='wallet_recovered_pq_master_v1'", nullptr, nullptr, nullptr), SQLITE_OK);
+        wallet.ensureRecoveredPqMaster();
+        EXPECT_FALSE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+    }
+    fs::remove_all(root);
+}
+
 // A refusal that can clear while the wallet is open (its P2MR store is a link
 // to a volume that is not mounted) is asked again: the master is issued once
 // the store can be read.

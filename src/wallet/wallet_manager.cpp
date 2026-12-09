@@ -7103,7 +7103,7 @@ void WalletManager::ensureRecoveredPqMaster() {
     // exists: skip the write transaction then.
     if (getSetting(kInitialOwnerSetting).empty() || !getSetting(kRecoveredPqSetting).empty()) return;
     // Asked once per open wallet when the answer cannot change while it is
-    // open: a master (generated or issued), or a refusal that only grows
+    // open: a generated master, or a refusal that only grows
     // (a passphrase wrapper, keys in the store). A refusal that can clear
     // (a store that cannot be read yet) is asked again.
     if (recovered_pq_master_settled_session_ == database_session_) return;
@@ -7111,7 +7111,11 @@ void WalletManager::ensureRecoveredPqMaster() {
         IssuedAddressTransaction transaction(db_);
         const auto why = issueRecoveredPqMasterIfEligible(master_seed_);
         transaction.Commit();
-        if (why.empty() || why == kRecoveredPqRefusedWrapper || why == kRecoveredPqRefusedStoreKeys)
+        // An issued master is not kept: its setting answers above, and a
+        // wallet that lost it is asked again. A generated wallet's (in its
+        // initial owner) and the lasting refusals are.
+        if ((why.empty() && getSetting(kRecoveredPqSetting).empty()) ||
+            why == kRecoveredPqRefusedWrapper || why == kRecoveredPqRefusedStoreKeys)
             recovered_pq_master_settled_session_ = database_session_;
         if (!why.empty() && why != "no initial owner record")
             WLOG_INFO("P2MR master not issued for wallet '" + current_ + "': " + why);
