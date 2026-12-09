@@ -13,6 +13,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
+#include <QSet>
 #include <QSignalBlocker>
 #include <QTabBar>
 #include <QTabWidget>
@@ -32,6 +33,8 @@
 #include "orchardwidget.h"
 #include "walletcatchup.h"
 #include "walletcreaterefusal.h"
+#include "walletnameutils.h"
+#include "walletrename.h"
 #endif
 
 // The Wallet tab must never start or clean up daemon processes.
@@ -101,6 +104,25 @@ class WalletLayoutTest : public QObject {
     }
 
 private Q_SLOTS:
+    // Vault withdrawal journals are kept per wallet. Names that differ only
+    // in letters outside English must get different journals; English names
+    // keep the key they always had.
+    void vaultJournalKeysKeepNonEnglishWalletsApart() {
+        QStringList keys;
+        for (const QString& name : {QStringLiteral("Иван"), QStringLiteral("Петр"), QStringLiteral("山田"),
+                                    QStringLiteral("田中"), QStringLiteral("Štednja"), QStringLiteral("Žtednja")})
+            keys << vaultJournalKeyForWalletName(name);
+        QCOMPARE(QSet<QString>(keys.begin(), keys.end()).size(), keys.size());
+        QCOMPARE(vaultJournalKeyForWalletName(QStringLiteral("My Wallet")), QStringLiteral("wallet:My_Wallet"));
+        QCOMPARE(vaultJournalKeyForWalletName(QString()), QStringLiteral("wallet:wallet"));
+        // Long names that differ only at the end keep different journals.
+        const QString longName = QString(QStringLiteral("Сбережения ")).repeated(5);
+        const QString a = vaultJournalKeyForWalletName(longName + QStringLiteral("2026"));
+        const QString b = vaultJournalKeyForWalletName(longName + QStringLiteral("2027"));
+        QVERIFY(a != b);
+        QVERIFY(a.size() <= 7 + 96 && b.size() <= 7 + 96);
+    }
+
     // A node that can never credit a new wallet says so in its own words;
     // the wizard shows that sentence as it is, calmly, and offers no Retry
     // (waiting does not help). Mainnet 2026-11-24: 1,100 DIN mined to a
@@ -962,7 +984,7 @@ private Q_SLOTS:
         auto window = makeWindow();
         QVERIFY(window);
         QList<QPushButton*> buttons;
-        for (const char* name : {"walletLoad", "walletLock", "walletEncrypt", "walletRescan", "walletCreate"}) {
+        for (const char* name : {"walletLoad", "walletRename", "walletLock", "walletEncrypt", "walletRescan", "walletCreate"}) {
             auto* b = named<QPushButton>(*window, name);
             QVERIFY2(b, name);
             if (b->isVisible()) buttons << b;  // Load is hidden in some wallet states
@@ -1087,6 +1109,42 @@ private Q_SLOTS:
 
     // Issue #939: "Reload" of the active wallet made the daemon close and
     // reopen it LOCKED, discarding the unlock that v3 enrollment waits for.
+    // The node renames only a wallet that is not open, so Rename is offered
+    // for the selected wallet only when it is not the open one.
+    void renameIsOfferedOnlyForAWalletThatIsNotOpen() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        QVERIFY(bindTestWallet(*window, "Sierra"));
+        QVERIFY(window->btnRenameWallet_);
+        if (window->cmbWalletSelector_->findText("Tango") < 0) window->cmbWalletSelector_->addItem("Tango");
+        window->cmbWalletSelector_->setCurrentText("Sierra");
+        window->updateWalletSwitcherState();
+        QVERIFY(!window->btnRenameWallet_->isEnabled());
+        window->cmbWalletSelector_->setCurrentText("Tango");
+        window->updateWalletSwitcherState();
+        QVERIFY(window->btnRenameWallet_->isEnabled());
+    }
+
+    // When the node reports a rename, the app's own records for the wallet
+    // follow it to the new name and the selector shows the new name.
+    void renamedWalletKeepsItsAppRecords() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        QVERIFY(bindTestWallet(*window, "Sierra"));
+        if (window->cmbWalletSelector_->findText("Tango") < 0) window->cmbWalletSelector_->addItem("Tango");
+        {
+            QSettings settings;
+            settings.setValue(QStringLiteral("shielded/addressBook/Tango/dshield/entries/1/addr"), QStringLiteral("dshield1abc"));
+        }
+        window->handleWalletRenamed(QJsonObject{{"success", true}, {"old_name", "Tango"}, {"name", "Темп"}});
+        QSettings settings;
+        QCOMPARE(settings.value(QStringLiteral("shielded/addressBook/") + shieldedSettingsWalletScope("Темп") +
+                                QStringLiteral("/dshield/entries/1/addr")).toString(), QStringLiteral("dshield1abc"));
+        QVERIFY(!settings.contains(QStringLiteral("shielded/addressBook/Tango/dshield/entries/1/addr")));
+        QVERIFY(window->cmbWalletSelector_->findText("Темп") >= 0);
+        QVERIFY(window->cmbWalletSelector_->findText("Tango") < 0);
+    }
+
     void activeWalletIsNeverReopened() {
         auto window = makeWindow();
         QVERIFY(window);

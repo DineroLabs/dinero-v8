@@ -1,4 +1,5 @@
 #include "privatecovenantwidget.h"
+#include "walletnameutils.h"
 #include "rpcclient.h"
 #include "covenantformpolicy.h"
 #include "shieldedtransferpolicy.h"
@@ -146,8 +147,7 @@ PrivateCovenantWidget::PrivateCovenantWidget(RpcClient* rpc,QWidget* parent):QWi
     updateEnabled();
 }
 QString PrivateCovenantWidget::journalKey() const {
-    const auto key=rpc_->datadir().toUtf8()+QByteArray(1,'\0')+scope_.toUtf8();
-    return "privateCovenant/"+QString(QCryptographicHash::hash(key,QCryptographicHash::Sha256).toHex())+"/operation";
+    return privateCovenantJournalKey(rpc_->datadir(), scope_);
 }
 void PrivateCovenantWidget::setWalletScope(const QString& scope) {
     if(scope_==scope) return;
