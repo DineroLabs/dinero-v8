@@ -15700,6 +15700,12 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_forward_sync_activation_retry.cp
   target_include_directories(test_forward_sync_activation_retry PRIVATE
     ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/include)
   add_test(NAME ForwardSyncActivationRetry COMMAND test_forward_sync_activation_retry)
+  # A pass over many stored-but-unconnected blocks must not walk each one's
+  # whole ancestry (a full sync slowed to a crawl once blocks connect one at a time).
+  add_test(NAME ForwardImportCost
+    COMMAND test_forward_sync_activation_retry --forward-import-cost)
+  set_tests_properties(ForwardImportCost PROPERTIES
+    LABELS "daemon;consensus;regression;mandatory" TIMEOUT 120)
   add_test(NAME CsnLegacyContextRetrySibling
     COMMAND test_forward_sync_activation_retry --csn-abc-legacy-retry-sibling)
   set_tests_properties(CsnLegacyContextRetrySibling PROPERTIES
