@@ -2412,6 +2412,13 @@ private:
     // Phase 41: BlockIndex graph for fork tracking and reorg logic
     std::unordered_map<uint256, std::unique_ptr<class CBlockIndex>> block_index_;
     BlockCandidates candidates_;
+    // Set only while ActivateBestChain imports a header branch, under
+    // activation_mutex_: the entry just shown to have block bodies all the way
+    // down to a connected base. Its child then needs no walk of its own (see
+    // HasBranchDataToConnectedBase). Null at every other time.
+    const class CBlockIndex* import_pass_branch_data_proven_ = nullptr;
+    // How many times HasBranchDataToConnectedBase walked a whole branch.
+    uint64_t branch_data_full_walks_ = 0;
     consensus::ActivationRetryTracker activation_retries_;
     std::unordered_map<uint256, std::vector<class CBlockIndex*>> orphan_pool_;
     class CBlockIndex* active_tip_ = nullptr;  // Current active chain tip
