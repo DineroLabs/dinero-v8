@@ -16270,6 +16270,9 @@ void MainWindow::finishConfirmedWalletSwitchWithoutBalance(const QString& reason
 
   clearWalletScopedUiState();
   bindWalletScopedState(walletName);
+  // A restored wallet waiting for its unlock is bound here (its
+  // wallet.getinfo refuses): its restore status still answers.
+  rpc_->call("wallet.getrestorestatus", QJsonArray());
   refreshWalletMiningAddress();
   if (vaultPanel_) vaultPanel_->refresh();
   if (shieldedWidget_) shieldedWidget_->refresh();
@@ -16392,6 +16395,9 @@ void MainWindow::checkRescanStatus() {
         // Clear the old scope before binding the newly reported wallet.
         clearWalletScopedUiState();
         bindWalletScopedState(currentWalletName_);
+        // Startup, a restart, or an open from the selector: the wallet's
+        // restore status (interrupted, waiting for unlock, incomplete).
+        if (!currentWalletName_.isEmpty()) rpc_->call("wallet.getrestorestatus", QJsonArray());
         refreshWalletMiningAddress();
         if (currentWalletName_.isEmpty() && changeAddrMgr_) {
           changeAddrMgr_->setWalletIdentityKey(QString());
