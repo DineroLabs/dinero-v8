@@ -8,7 +8,9 @@
 // Pure functions only: the stored text, how a restore's result becomes a
 // stored state, and how a stored state is reported.
 
+#include <cstdint>
 #include <optional>
+#include <set>
 #include <string>
 
 namespace dinero::wallet {
@@ -18,9 +20,10 @@ inline constexpr const char* kRestoreRecoverySetting = "wallet_restore_recovery_
 // Routes: "rescan" (the restore rescans the chain itself) or "native_v3" (a
 // full-archive v3 node recovers history after the first unlock).
 // Stored states: "in_progress", "complete", "incomplete".
-// The P2MR master is unavailable when the restore could not give the wallet
-// one (P2MR keys sealed under another master are present): P2MR addresses
-// cannot be recovered then, whatever the route.
+// The P2MR master is unavailable while the wallet has none: P2MR addresses
+// cannot be recovered then, whatever the route. The stored flag records what
+// the restore found; what is reported and decided reads the wallet's master
+// at that moment, since a master can be issued after the restore.
 struct RestoreRecoveryRecord {
     std::string route;
     std::string state;
@@ -29,8 +32,7 @@ struct RestoreRecoveryRecord {
 };
 
 inline constexpr const char* kRestoreP2mrUnavailable =
-    "this wallet has no P2MR master of its own (P2MR keys sealed under another master are present), "
-    "so its P2MR addresses cannot be recovered from the phrase";
+    "this wallet has no P2MR master, so its P2MR addresses cannot be recovered from the phrase";
 
 // "v1|route|state|p2mr|detail"; the detail is last and may contain '|'.
 inline std::string EncodeRestoreRecovery(const RestoreRecoveryRecord& record) {
@@ -81,7 +83,8 @@ inline RestoreRecoveryRecord FinishRescanRestore(bool p2mr_unavailable,
     return record;
 }
 
-// What wallet.getwalletinfo reports. States: "waiting_for_unlock",
+// What wallet.getwalletinfo reports. p2mr_unavailable: the wallet has no P2MR
+// master now. States: "waiting_for_unlock",
 // "in_progress", "interrupted" (a rescan route recorded in progress, but no
 // restore of this wallet is running: the node stopped during it), "complete",
 // "incomplete".
@@ -91,10 +94,11 @@ struct RestoreRecoveryView {
 };
 
 inline RestoreRecoveryView ViewRestoreRecovery(const RestoreRecoveryRecord& record, bool restore_running,
-                                               bool v3_history_complete, bool wallet_locked) {
+                                               bool v3_history_complete, bool wallet_locked,
+                                               bool p2mr_unavailable) {
     if (record.route == "native_v3") {
         if (v3_history_complete)
-            return record.p2mr_unavailable ? RestoreRecoveryView{"incomplete", kRestoreP2mrUnavailable}
+            return p2mr_unavailable ? RestoreRecoveryView{"incomplete", kRestoreP2mrUnavailable}
                                            : RestoreRecoveryView{"complete", ""};
         if (wallet_locked) return {"waiting_for_unlock", record.detail};
         return {"in_progress", record.detail};
@@ -107,12 +111,49 @@ inline RestoreRecoveryView ViewRestoreRecovery(const RestoreRecoveryRecord& reco
 }
 
 // A full chain rescan of a wallet whose rescan-route restore did not finish
-// completes it, once the wallet holds its P2MR look-ahead keys (at least
-// p2mr_lookahead of them) and has a P2MR master of its own.
+// completes it, once the wallet has a P2MR master (p2mr_available, read now)
+// and its P2MR window covers the gap past every P2MR address with history.
 inline bool RescanCompletesRestore(const RestoreRecoveryRecord& record, bool restore_running,
-                                   bool full_rescan, size_t p2mr_keys, size_t p2mr_lookahead) {
+                                   bool full_rescan, bool p2mr_available, bool p2mr_window_covered) {
     return record.route == "rescan" && record.state != "complete" && !restore_running && full_rescan &&
-           !record.p2mr_unavailable && p2mr_keys >= p2mr_lookahead;
+           p2mr_available && p2mr_window_covered;
+}
+
+// P2MR addresses a restore looks for: account 0, external, leaf 0, from index
+// 0 up, until kRestoreP2mrGap in a row past the last one with history are
+// unused (a moving gap limit).
+inline constexpr uint32_t kRestoreP2mrGap = 20;
+
+// The index of a stored P2MR address that is one of those, if it is.
+inline std::optional<uint32_t> RestoreP2mrIndex(const std::string& derivation_path, uint32_t leaf_index) {
+    static constexpr const char kPrefix[] = "m/88'/1448'/0'/0/";
+    constexpr size_t kPrefixSize = sizeof(kPrefix) - 1;
+    if (leaf_index != 0 || derivation_path.size() <= kPrefixSize || derivation_path.size() > kPrefixSize + 10 ||
+        derivation_path.compare(0, kPrefixSize, kPrefix) != 0)
+        return std::nullopt;
+    uint64_t index = 0;
+    for (size_t at = kPrefixSize; at < derivation_path.size(); ++at) {
+        const char c = derivation_path[at];
+        if (c < '0' || c > '9') return std::nullopt;
+        index = index * 10 + uint64_t(c - '0');
+    }
+    if (index > UINT32_MAX) return std::nullopt;
+    return uint32_t(index);
+}
+
+// How many of those indices, from 0, are all registered.
+inline size_t RestoreP2mrWindow(const std::set<uint32_t>& registered) {
+    size_t window = 0;
+    for (const auto index : registered) {
+        if (index != window) break;
+        ++window;
+    }
+    return window;
+}
+
+// The window a restore needs: the gap past the highest index with history.
+inline size_t RestoreP2mrWindowNeeded(std::optional<uint32_t> highest_used) {
+    return highest_used ? size_t(*highest_used) + 1 + kRestoreP2mrGap : size_t(kRestoreP2mrGap);
 }
 
 }  // namespace dinero::wallet

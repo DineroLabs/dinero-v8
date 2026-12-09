@@ -81,7 +81,11 @@ void WalletNameUtilsTest::restoreConfirmationSaysPhraseRestoresP2mr() {
   const QString text = restoreConfirmationText(QStringLiteral("Main"));
   QVERIFY(text.contains(QStringLiteral("'Main'")));
   QVERIFY(text.contains(QStringLiteral("restores your Taproot and P2MR addresses")));
-  QVERIFY(text.contains(QStringLiteral("first 20 P2MR addresses")));
+  // The restore keeps looking past the first 20 P2MR addresses (a moving
+  // gap limit): the old "create addresses up to them" advice is gone.
+  QVERIFY(text.contains(QStringLiteral("20 unused in a row")));
+  QVERIFY(!text.contains(QStringLiteral("first 20 P2MR addresses")));
+  QVERIFY(!text.contains(QStringLiteral("receive addresses up to")));
   // The phrase restores P2MR now: the old advice must not come back.
   QVERIFY(!text.contains(QStringLiteral("does not recover"), Qt::CaseInsensitive));
   QVERIFY(!text.contains(QStringLiteral("full wallet backup"), Qt::CaseInsensitive));
@@ -99,6 +103,7 @@ void WalletNameUtilsTest::restoreWarnsWhenP2mrNotRecovered() {
   QVERIFY(warning.contains(QStringLiteral("'Main'")));
   QVERIFY(warning.contains(QStringLiteral("v7_master_key_not_loaded")));
   QVERIFY(warning.contains(QStringLiteral("Rescan Wallet")));
+  QVERIFY(!warning.contains(QStringLiteral("receive addresses up to")));
   QVERIFY(!warning.contains(QStringLiteral("still unlocked")));
   // The daemon passes on the address handler's error, which can be an object.
   const QString fromObject = restoreReplyWarning(QStringLiteral("Main"),
@@ -137,7 +142,8 @@ void WalletNameUtilsTest::restoreRecoveryNoticePerState() {
 
   const auto complete = restoreRecoveryNotice(info(QStringLiteral("complete")));
   QVERIFY(complete.complete && !complete.warning);
-  QVERIFY(complete.text.contains(QStringLiteral("first 20 P2MR addresses")));
+  QVERIFY(complete.text.contains(QStringLiteral("20 unused in a row")));
+  QVERIFY(!complete.text.contains(QStringLiteral("first 20 P2MR addresses")));
 
   const auto waiting = restoreRecoveryNotice(info(QStringLiteral("waiting_for_unlock")));
   QVERIFY(waiting.warning && !waiting.complete);
@@ -153,11 +159,15 @@ void WalletNameUtilsTest::restoreRecoveryNoticePerState() {
   QVERIFY(incomplete.warning && !incomplete.complete);
   QVERIFY(incomplete.text.contains(QStringLiteral("the chain rescan failed")));
   QVERIFY(incomplete.text.contains(QStringLiteral("Rescan Wallet")));
+  QVERIFY(!incomplete.text.contains(QStringLiteral("receive addresses up to")));
 
   // Without a P2MR master of its own a rescan cannot help: point to the backup.
   const auto noMaster = restoreRecoveryNotice(info(QStringLiteral("incomplete"), QStringLiteral("x"), true));
   QVERIFY(noMaster.warning && noMaster.text.contains(QStringLiteral("wallet backup")));
   QVERIFY(!noMaster.text.contains(QStringLiteral("Rescan Wallet")));
+  // The cause is not known to be keys sealed under another master.
+  QVERIFY(noMaster.text.contains(QStringLiteral("no P2MR master")));
+  QVERIFY(!noMaster.text.contains(QStringLiteral("sealed under another master")));
 
   // One "seen" key per wallet, apart for names in other scripts.
   QVERIFY(restoreCompleteSeenKey(QStringLiteral("Иван")) != restoreCompleteSeenKey(QStringLiteral("Петр")));

@@ -133,8 +133,7 @@ QString restoreConfirmationText(const QString& walletName) {
            "This creates a new named wallet for migration or recovery.\n"
            "If you already have this wallet locally, cancel and use Load + Unlock + Rescan instead.\n"
            "The seed phrase restores your Taproot and P2MR addresses and their funds. "
-           "The restore checks the first 20 P2MR addresses; for funds at later P2MR addresses, "
-           "create receive addresses up to them in Wallet and rescan. "
+           "The restore keeps checking P2MR addresses until it finds 20 unused in a row. "
            "P2MR keys imported from a separate seed are not in the phrase: restore those from "
            "your wallet backup.\n\n"
            "Continue with restore?")
@@ -162,7 +161,7 @@ QString restoreReplyWarning(const QString& walletName, const QJsonObject& reply)
     parts << QStringLiteral(
                "Wallet '%1' was restored, but its P2MR addresses were not recovered (%2).\n\n"
                "Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock it, "
-               "create P2MR receive addresses up to the ones you used, then click Rescan Wallet.")
+               "then click Rescan Wallet.")
                .arg(walletName, p2mrError);
     if (p2mrError.contains(QStringLiteral("locked again"), Qt::CaseInsensitive))
       parts << QStringLiteral("The wallet is still unlocked. Lock it now in Wallet.");
@@ -184,8 +183,8 @@ RestoreRecoveryNotice restoreRecoveryNotice(const QJsonObject& walletInfo) {
   RestoreRecoveryNotice notice;
   if (state == QStringLiteral("complete")) {
     notice.complete = true;
-    notice.text = QStringLiteral("✅ Restore complete: this wallet's history and its first 20 P2MR addresses "
-                                 "were checked.");
+    notice.text = QStringLiteral("✅ Restore complete: this wallet's history and its P2MR addresses were "
+                                 "checked, up to 20 unused in a row.");
   } else if (state == QStringLiteral("waiting_for_unlock")) {
     notice.warning = true;
     notice.text = QStringLiteral("🔒 Restore not finished: unlock this wallet so it can find its history and "
@@ -200,12 +199,11 @@ RestoreRecoveryNotice restoreRecoveryNotice(const QJsonObject& walletInfo) {
   } else if (state == QStringLiteral("incomplete")) {
     notice.warning = true;
     if (p2mrUnavailable) {
-      notice.text = QStringLiteral("⚠️ This wallet's P2MR funds cannot be recovered from its phrase: P2MR keys "
-                                   "sealed under another master are present. Restore them from your wallet backup.");
+      notice.text = QStringLiteral("⚠️ This wallet's P2MR funds cannot be recovered from its phrase: it has "
+                                   "no P2MR master. Restore them from your wallet backup.");
     } else {
-      notice.text = QStringLiteral("⚠️ The restore did not recover everything%1. For P2MR funds past the first "
-                                   "20 addresses, create receive addresses up to them first. Unlock the wallet if it is locked, "
-                                   "then click Rescan Wallet.")
+      notice.text = QStringLiteral("⚠️ The restore did not recover everything%1. Unlock the wallet if it is "
+                                   "locked, then click Rescan Wallet.")
                         .arg(detail.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(detail));
     }
   }

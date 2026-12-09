@@ -23,14 +23,19 @@ Then:
      replaced.
   5. A phrase with a BIP39 passphrase restores its P2MR coins only with that
      passphrase; with a wrong one it is a different wallet.
-  6. A coin at a P2MR address beyond the first 20 is not found by the
-     restore on its own (documented limit); once that address is issued
-     again and the chain rescanned, it is.
+  6. P2MR addresses past the first 20: the restore keeps looking until 20 in
+     a row past the last one with history are unused (a moving gap limit),
+     counting a coin that was received and later spent as history; for an
+     encrypted wallet too. A restore widens at most 10 times (each is a full
+     rescan) and then says where it stopped; a full rescan continues. Twenty
+     P2MR addresses at other indices do not stand in for the first 20.
   7. The lasting restore status (wallet.getwalletinfo restore_recovery): a
      complete restore reports "complete"; a restore without the rescan
      records nothing; a restore the node stopped during reports
      "interrupted"; an incomplete one reports its reason; a partial rescan
-     finishes neither, a full rescan finishes both.
+     finishes neither, a full rescan finishes both. Whether P2MR is
+     unavailable is read from the wallet's master when reported, not from
+     the record.
 
 The phrase is never printed. Usage: test_p2mr_restore_from_phrase.py DINEROD
 """
@@ -129,7 +134,7 @@ class Run:
             self.node.call("wallet.unlock", [PASSWORD, 3600])
         return phrase
 
-    def restore(self, name, phrase, encrypted, passphrase="", rescan=True, unlock=True):
+    def restore(self, name, phrase, encrypted, passphrase="", rescan=True, unlock=True, recovered=20):
         params = {"name": name, "mnemonic": phrase, "rescan": rescan}
         if encrypted:
             params["password"] = PASSWORD
@@ -139,10 +144,12 @@ class Run:
         expect(reply.get("success") is not False and not reply.get("error"), f"restore {name} failed")
         if rescan:
             # The desktop wizard warns on any p2mr_error: a complete restore
-            # must not carry one, and must report every look-ahead address.
+            # must not carry one, and must report its whole P2MR window: 20
+            # past the highest P2MR index with history.
             expect("p2mr_error" not in reply, f"restore {name} reported p2mr_error: {reply.get('p2mr_error')}")
-            expect(reply.get("p2mr_addresses_recovered") == 20,
-                   f"restore {name} recovered {reply.get('p2mr_addresses_recovered')} P2MR addresses, not 20")
+            expect(reply.get("p2mr_addresses_recovered") == recovered,
+                   f"restore {name} recovered {reply.get('p2mr_addresses_recovered')} P2MR addresses, "
+                   f"not {recovered}")
         if unlock:
             self.open(name, encrypted)
         return reply
@@ -193,7 +200,7 @@ def main():
             txid = run.fund(originals)
             origin_pq = pq_una(node.call("wallet.getbalance"))
 
-            reply = run.restore(restored, phrase, encrypted)
+            reply = run.restore(restored, phrase, encrypted, recovered=24)  # history at index 3
             phrase = ""
             state = restore_state(node)
             run.check(f"[{mode}] the restore's lasting status is complete",
@@ -351,7 +358,7 @@ def main():
         phrase = run.create("WithPassphrase", encrypted=False, passphrase="extra words")
         run.own_coins()
         pp_txid = run.fund([run.p2mr(0)])
-        right = run.restore("PassphraseRight", phrase, encrypted=False, passphrase="extra words")
+        right = run.restore("PassphraseRight", phrase, encrypted=False, passphrase="extra words", recovered=21)
         run.check("with its passphrase the P2MR coin comes back", pq_una(node.call("wallet.getbalance")) == EACH)
         wrong = run.restore("PassphraseWrong", phrase, encrypted=False, passphrase="other words")
         phrase = ""
@@ -361,19 +368,62 @@ def main():
         run.open("PassphraseRight", False)
         run.try_spend("the wallet restored with its passphrase spends the P2MR coin", pp_txid, 0)
 
-        # 6: beyond the look-ahead.
+        # 6: beyond the first 20. Index 10 holds a coin; index 25 received
+        # one that was later spent; index 44 holds one. Only a window that
+        # moves past 10, then past 25 (counting the spent coin), reaches 44.
+        # (Past 20 unused in a row nothing is looked for: the wallet issues
+        # P2MR addresses in order, so its history has no such gap.)
         phrase = run.create("Far", encrypted=False)
         run.own_coins()
-        far = run.p2mr(25)
-        far_txid = run.fund([far])
-        run.restore("FarRestored", phrase, encrypted=False)
+        near, far_spent, far = run.p2mr(10), run.p2mr(25), run.p2mr(44)
+        spent_txid = run.fund([far_spent])
+        run.spend(spent_txid, 0)
+        far_txid = run.fund([near, far])
+        try:
+            reply = run.restore("FarRestored", phrase, encrypted=False, recovered=65)
+            run.check("the restore finds a coin at P2MR index 44, past a spent one at 25",
+                      pq_una(node.call("wallet.getbalance")) == 2 * EACH and reply.get("restore_recovery") == "complete",
+                      f"found {pq_una(node.call('wallet.getbalance'))}, {reply.get('restore_recovery')}")
+            run.try_spend("the restored wallet spends that coin", far_txid, 1)
+        except Exception as e:
+            run.check("the restore finds a coin at P2MR index 44, past a spent one at 25", False, ascii(str(e))[:250])
+        # The coin at 44 has been spent by now: still history, so the
+        # encrypted restore's window reaches 65 too, and finds the one at 10.
+        try:
+            reply = run.restore("FarRestoredEncrypted", phrase, encrypted=True, recovered=65)
+            run.check("[encrypted] the restore finds it too",
+                      pq_una(node.call("wallet.getbalance")) == EACH and reply.get("restore_recovery") == "complete",
+                      f"found {pq_una(node.call('wallet.getbalance'))}, {reply.get('restore_recovery')}")
+        except Exception as e:
+            run.check("[encrypted] the restore finds it too", False, ascii(str(e))[:250])
         phrase = ""
-        found = pq_una(node.call("wallet.getbalance"))
-        run.check("a coin at P2MR index 25 is not found by the restore alone (limit: first 20)", found == 0,
-                  f"found {found}")
-        run.check("issuing index 25 again gives the same address", run.p2mr(25)["address"] == far["address"])
-        node.call("wallet.rescanblockchain", [0], timeout=600)
-        run.try_spend("after a rescan the restored wallet spends that coin", far_txid, 0)
+
+        # A chain longer than one restore will follow (each widening is a
+        # full rescan; a restore stops after 10): coins 20 apart at 10, 30,
+        # ..., 230 need 12. The restore stops, says where, and is incomplete;
+        # a full rescan continues from there and finishes it.
+        phrase = run.create("Long", encrypted=False)
+        run.own_coins()
+        chain = [run.p2mr(index) for index in range(10, 231, 20)]
+        coin = run.mature_coin()
+        small = UNA // 10
+        change = int(coin["amount_una"]) - len(chain) * small - FEE
+        outputs = [{"scriptPubKey": t["spk"], "amount": small / UNA} for t in chain] + [{run.miner: change / UNA}]
+        raw = node.call("wallet.createrawtransaction", [[{"txid": coin["txid"], "vout": coin["vout"]}], outputs])
+        node.call("sendrawtransaction", [node.call("wallet.signrawtransaction", [raw["hex"]])["hex"]])
+        node.call("generatetoaddress", [1, run.miner])
+        reply = node.call("wallet.restore", {"name": "LongRestored", "mnemonic": phrase, "rescan": True}, timeout=1800)
+        phrase = ""
+        run.check("a restore stops after 10 widenings, says where, and is incomplete",
+                  reply.get("restore_recovery") == "incomplete" and
+                  "checked up to index" in str(reply.get("p2mr_error", "")),
+                  f"{reply.get('restore_recovery')} {reply.get('p2mr_error')} {reply.get('p2mr_addresses_recovered')}")
+        rescan = node.call("wallet.rescanblockchain", [0], timeout=1800)
+        run.check("a full rescan continues from there and finishes it",
+                  rescan.get("restore_recovery") == "complete" and rescan.get("p2mr_addresses_recovered") == 251 and
+                  pq_una(node.call("wallet.getbalance")) == len(chain) * small,
+                  f"{rescan.get('restore_recovery')} {rescan.get('p2mr_error')} {rescan.get('p2mr_addresses_recovered')} "
+                  f"{pq_una(node.call('wallet.getbalance'))}")
 
         # 7: the lasting restore status after the restore call.
         phrase = run.create("Status", encrypted=False)
@@ -419,20 +469,52 @@ def main():
         run.open("NoLookRestored", False)
         rescan = node.call("wallet.rescanblockchain", [0], timeout=600)
         run.check("a full rescan issues the missing P2MR look-ahead and finishes the restore",
-                  rescan.get("p2mr_addresses_recovered") == 20 and restore_state(node).get("state") == "complete",
+                  rescan.get("p2mr_addresses_recovered") == 23 and restore_state(node).get("state") == "complete",
                   f"{rescan.get('p2mr_addresses_recovered')} {rescan.get('p2mr_error')} {restore_state(node)}")
         run.try_spend("that wallet then spends its P2MR coin", nolook_txid, 0)
 
-        # Without a P2MR master of its own, the status says so (the app then
-        # points to the wallet backup) and a rescan cannot finish it.
+        # Twenty P2MR addresses at other indices (20..39) do not stand in for
+        # the first 20: the finishing rescan still registers 0..19 and finds
+        # the coin at index 2.
+        phrase = run.create("Others", encrypted=False)
+        run.own_coins()
+        others_txid = run.fund([run.p2mr(2)])
+        run.restore("OthersRestored", phrase, encrypted=False, rescan=False)
+        phrase = ""
+        for index in range(20, 40):
+            run.p2mr(index)
+        run.open("Others", False)
+        node.stop()
+        set_restore_record(node, "OthersRestored", "v1|rescan|incomplete|1|P2MR addresses were not recovered: x")
+        node.start()
+        run.open("OthersRestored", False)
+        node.call("wallet.rescanblockchain", [0], timeout=600)
+        run.check("twenty P2MR addresses at other indices do not skip the first 20",
+                  pq_una(node.call("wallet.getbalance")) == EACH and restore_state(node).get("state") == "complete",
+                  f"found {pq_una(node.call('wallet.getbalance'))}, {restore_state(node)}")
+        run.try_spend("that wallet then spends its coin at index 2", others_txid, 0)
+
+        # Whether P2MR is unavailable is read from the wallet's master now. A
+        # record written "unavailable" on a wallet that has a master does not
+        # say so, and a full rescan finishes it; a record written "available"
+        # on a wallet whose P2MR store is sealed under another master (it has
+        # none) says so, and a rescan cannot finish it.
         run.open("Status", False)
         node.stop()
         set_restore_record(node, "StatusRestored", "v1|rescan|incomplete|0|no master")
+        set_restore_record(node, "PlainWithStore", "v1|rescan|incomplete|1|x")
         node.start()
         run.open("StatusRestored", False)
+        state = restore_state(node)
+        run.check("a wallet with a P2MR master is not reported unavailable, whatever its record says",
+                  "p2mr_unavailable" not in state, str(state))
+        node.call("wallet.rescanblockchain", [0], timeout=600)
+        run.check("and a full rescan finishes its restore", restore_state(node).get("state") == "complete",
+                  str(restore_state(node)))
+        run.open("PlainWithStore", False)
         node.call("wallet.rescanblockchain", [0], timeout=600)
         state = restore_state(node)
-        run.check("a restore without a P2MR master reports it, and a rescan does not finish it",
+        run.check("a wallet without a P2MR master is reported unavailable, and a rescan does not finish it",
                   state.get("p2mr_unavailable") is True and state.get("state") == "incomplete", str(state))
     except Exception as e:
         run.failures += 1

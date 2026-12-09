@@ -6,6 +6,9 @@
 
 #include "wallet/restore_recovery.h"
 
+#include <optional>
+#include <set>
+
 using namespace dinero::wallet;
 
 TEST(RestoreRecovery, StoredTextRoundTrips) {
@@ -50,31 +53,79 @@ TEST(RestoreRecovery, RescanRouteOutcome) {
 
 TEST(RestoreRecovery, ReportedState) {
     const RestoreRecoveryRecord rescanning{"rescan", "in_progress", "", false};
-    EXPECT_EQ(ViewRestoreRecovery(rescanning, true, false, false).state, "in_progress");
+    EXPECT_EQ(ViewRestoreRecovery(rescanning, true, false, false, false).state, "in_progress");
     // Recorded in progress, but no restore is running: the node stopped during it.
-    EXPECT_EQ(ViewRestoreRecovery(rescanning, false, false, false).state, "interrupted");
-    EXPECT_EQ(ViewRestoreRecovery({"rescan", "complete", "", false}, false, false, true).state, "complete");
-    const auto incomplete = ViewRestoreRecovery({"rescan", "incomplete", "x", false}, false, false, false);
+    EXPECT_EQ(ViewRestoreRecovery(rescanning, false, false, false, false).state, "interrupted");
+    EXPECT_EQ(ViewRestoreRecovery({"rescan", "complete", "", false}, false, false, true, false).state, "complete");
+    const auto incomplete = ViewRestoreRecovery({"rescan", "incomplete", "x", false}, false, false, false, false);
     EXPECT_EQ(incomplete.state, "incomplete");
     EXPECT_EQ(incomplete.detail, "x");
 
     const RestoreRecoveryRecord v3{"native_v3", "in_progress", "", false};
-    EXPECT_EQ(ViewRestoreRecovery(v3, false, false, true).state, "waiting_for_unlock");
-    EXPECT_EQ(ViewRestoreRecovery(v3, false, false, false).state, "in_progress");
-    EXPECT_EQ(ViewRestoreRecovery(v3, false, true, true).state, "complete");
+    EXPECT_EQ(ViewRestoreRecovery(v3, false, false, true, false).state, "waiting_for_unlock");
+    EXPECT_EQ(ViewRestoreRecovery(v3, false, false, false, false).state, "in_progress");
+    EXPECT_EQ(ViewRestoreRecovery(v3, false, true, true, false).state, "complete");
     // v3 history complete does not mean P2MR was recovered without a master.
-    const auto v3_no_master = ViewRestoreRecovery({"native_v3", "in_progress", "", true}, false, true, false);
+    const auto v3_no_master = ViewRestoreRecovery(v3, false, true, false, true);
     EXPECT_EQ(v3_no_master.state, "incomplete");
     EXPECT_NE(v3_no_master.detail.find("no P2MR master"), std::string::npos);
 }
 
+// Whether P2MR is unavailable is read from the wallet when reported, not
+// from the record: a master issued after the restore makes it available, and
+// a record written as available does not hide a master that is missing now.
+TEST(RestoreRecovery, ReportedStateUsesTheWalletsMasterNow) {
+    const RestoreRecoveryRecord recorded_unavailable{"native_v3", "in_progress", "", true};
+    EXPECT_EQ(ViewRestoreRecovery(recorded_unavailable, false, true, false, false).state, "complete");
+    const RestoreRecoveryRecord recorded_available{"native_v3", "in_progress", "", false};
+    EXPECT_EQ(ViewRestoreRecovery(recorded_available, false, true, false, true).state, "incomplete");
+}
+
 TEST(RestoreRecovery, FullRescanCompletesUnfinishedRestore) {
     const RestoreRecoveryRecord incomplete{"rescan", "incomplete", "x", false};
-    EXPECT_TRUE(RescanCompletesRestore(incomplete, false, true, 20, 20));
-    EXPECT_TRUE(RescanCompletesRestore({"rescan", "in_progress", "", false}, false, true, 25, 20));
-    EXPECT_FALSE(RescanCompletesRestore(incomplete, true, true, 20, 20));   // the restore's own rescan
-    EXPECT_FALSE(RescanCompletesRestore(incomplete, false, false, 20, 20)); // not from height 0
-    EXPECT_FALSE(RescanCompletesRestore(incomplete, false, true, 19, 20));  // P2MR keys missing
-    EXPECT_FALSE(RescanCompletesRestore({"rescan", "incomplete", "x", true}, false, true, 20, 20));
-    EXPECT_FALSE(RescanCompletesRestore({"native_v3", "in_progress", "", false}, false, true, 20, 20));
+    EXPECT_TRUE(RescanCompletesRestore(incomplete, false, true, true, true));
+    EXPECT_TRUE(RescanCompletesRestore({"rescan", "in_progress", "", false}, false, true, true, true));
+    EXPECT_FALSE(RescanCompletesRestore(incomplete, true, true, true, true));   // the restore's own rescan
+    EXPECT_FALSE(RescanCompletesRestore(incomplete, false, false, true, true)); // not from height 0
+    EXPECT_FALSE(RescanCompletesRestore(incomplete, false, true, true, false)); // P2MR window not covered
+    EXPECT_FALSE(RescanCompletesRestore(incomplete, false, true, false, true)); // no P2MR master now
+    EXPECT_FALSE(RescanCompletesRestore({"native_v3", "in_progress", "", false}, false, true, true, true));
+    // The record's own flag is history; the wallet's master now decides.
+    EXPECT_TRUE(RescanCompletesRestore({"rescan", "incomplete", "x", true}, false, true, true, true));
+}
+
+// The P2MR addresses a restore looks for are account 0, external, leaf 0.
+TEST(RestoreRecovery, RestoreP2mrIndexOfAPath) {
+    EXPECT_EQ(RestoreP2mrIndex("m/88'/1448'/0'/0/0", 0), std::optional<uint32_t>(0));
+    EXPECT_EQ(RestoreP2mrIndex("m/88'/1448'/0'/0/44", 0), std::optional<uint32_t>(44));
+    EXPECT_FALSE(RestoreP2mrIndex("m/88'/1448'/0'/0/3", 1).has_value());   // another leaf
+    EXPECT_FALSE(RestoreP2mrIndex("m/88'/1448'/1'/0/3", 0).has_value());   // another account
+    EXPECT_FALSE(RestoreP2mrIndex("m/88'/1448'/0'/1/3", 0).has_value());   // change
+    EXPECT_FALSE(RestoreP2mrIndex("m/88'/1448'/0'/0/", 0).has_value());
+    EXPECT_FALSE(RestoreP2mrIndex("m/88'/1448'/0'/0/3x", 0).has_value());
+    EXPECT_FALSE(RestoreP2mrIndex("m/88'/1448'/0'/0/-3", 0).has_value());
+    EXPECT_FALSE(RestoreP2mrIndex("m/88'/1448'/0'/0/99999999999", 0).has_value());
+}
+
+// The window is the run of registered indices from 0: other indices, however
+// many, do not stand in for a missing one.
+TEST(RestoreRecovery, RestoreP2mrWindowCountsFromZero) {
+    EXPECT_EQ(RestoreP2mrWindow({}), 0u);
+    std::set<uint32_t> others;
+    for (uint32_t i = 20; i < 40; ++i) others.insert(i);
+    EXPECT_EQ(RestoreP2mrWindow(others), 0u);
+    std::set<uint32_t> first;
+    for (uint32_t i = 0; i < 20; ++i) first.insert(i);
+    EXPECT_EQ(RestoreP2mrWindow(first), 20u);
+    first.erase(7);
+    EXPECT_EQ(RestoreP2mrWindow(first), 7u);
+}
+
+// The window must reach 20 past the highest index with history (a moving gap
+// limit), and at least 20 when none has any.
+TEST(RestoreRecovery, RestoreP2mrWindowNeededMovesWithUse) {
+    EXPECT_EQ(RestoreP2mrWindowNeeded(std::nullopt), 20u);
+    EXPECT_EQ(RestoreP2mrWindowNeeded(0u), 21u);
+    EXPECT_EQ(RestoreP2mrWindowNeeded(19u), 40u);
+    EXPECT_EQ(RestoreP2mrWindowNeeded(25u), 46u);
 }
