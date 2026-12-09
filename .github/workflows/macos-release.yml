@@ -36,8 +36,12 @@
 name: macOS Release Build
 
 on:
-  push:
-    tags: ['v8.*']        # release tags only — keeps 10x macOS minutes minimal
+  workflow_call:
+    inputs:
+      qualified_source:
+        description: Commit admitted by the shared tag qualification job
+        required: true
+        type: string
   workflow_dispatch:       # manual run from the Actions UI (uses the chosen ref)
     inputs:
       release_tag:
@@ -56,7 +60,22 @@ permissions:
   contents: write
 
 jobs:
+  shielded-candidate:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/shielded-stack-qualification.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      candidate: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
+
   macos-build:
+    needs: shielded-candidate
+    if: >-
+      !cancelled() &&
+      (needs.shielded-candidate.result == 'success' ||
+       (needs.shielded-candidate.result == 'skipped' && github.event_name == 'push' &&
+        github.ref_type == 'tag' && inputs.qualified_source != ''))
     name: macOS ${{ matrix.arch }} — operator build
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
@@ -76,7 +95,7 @@ jobs:
         with:
           # Manual recovery runs must build the immutable release tag, not the
           # workflow branch that supplied this updated workflow definition.
-          ref: ${{ inputs.release_tag || github.ref }}
+          ref: ${{ needs.shielded-candidate.outputs.candidate || inputs.qualified_source }}
           submodules: recursive
           # Release-lineage validation needs the ancestry of the immutable tag.
           fetch-depth: 0

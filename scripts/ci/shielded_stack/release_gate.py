@@ -19,8 +19,10 @@ def decisions(releases, candidate, peel, ancestor):
     if FLOOR not in stable:
         return None
     floor = peel(FLOOR)
-    if candidate == floor or not ancestor(floor, candidate):
+    if candidate == floor or ancestor(candidate, floor):
         return None
+    if not ancestor(floor, candidate):
+        raise ValueError("candidate does not descend from the published v8.2.9 release")
     # The tag being built might already be marked published. Never fund the
     # old wallet with the candidate itself or a release on another branch.
     for tag in sorted(stable, key=lambda t: tuple(map(int, VERSION.fullmatch(t).groups())), reverse=True):
@@ -32,10 +34,13 @@ def decisions(releases, candidate, peel, ancestor):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("candidate")
+    ap.add_argument("--event-tag", help="Core tag being packaged by this run")
     ap.add_argument("--mobile", action="store_true")
     ap.add_argument("--prior-sdk")
     a = ap.parse_args()
     candidate = git("rev-parse", "--verify", "--end-of-options", a.candidate + "^{commit}")
+    if a.event_tag and git("rev-parse", "--verify", "refs/tags/" + a.event_tag + "^{commit}") != candidate:
+        raise ValueError("selected candidate differs from the triggering release tag")
     pages = json.loads(subprocess.check_output(["gh", "api", "--paginate", "--slurp",
                 f"repos/{REPO}/releases?per_page=100"], text=True))
     def ancestor(left, right):
@@ -45,9 +50,9 @@ def main():
         return result.returncode == 0
     releases = [r for page in pages for r in page]
     prior = decisions(releases, candidate, lambda tag: git("rev-parse", "--verify", tag + "^{commit}"), ancestor)
-    published = [r for r in releases if not r["draft"] and not r["prerelease"] and
-                 r["published_at"] and VERSION.fullmatch(r["tag_name"])]
-    if a.mobile and any(r["tag_name"] == FLOOR for r in published):
+    if a.mobile and prior is not None:
+        published = [r for r in releases if not r["draft"] and not r["prerelease"] and
+                     r["published_at"] and VERSION.fullmatch(r["tag_name"])]
         if not a.prior_sdk or not re.fullmatch("[0-9a-f]{40}", a.prior_sdk):
             raise ValueError("mobile qualification needs the previous shipped SDK source SHA")
         old = git("rev-parse", a.prior_sdk + "^{commit}")

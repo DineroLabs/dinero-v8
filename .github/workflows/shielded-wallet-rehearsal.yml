@@ -5,6 +5,9 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - '.github/workflows/shielded-wallet-*.yml'
+      - '.github/workflows/shielded-stack-qualification.yml'
+      - '.github/workflows/*release.yml'
+      - '.github/workflows/macos-desktop-candidate.yml'
       - 'scripts/ci/shielded_stack/**'
       - 'src/**'
       - 'include/**'
@@ -44,7 +47,7 @@ jobs:
             PYTHONPATH=scripts/ci/shielded_stack python3 -c 'from development_sources import PRIOR; print("prior=" + PRIOR)'
           } >> "$GITHUB_OUTPUT"
           python3 scripts/ci/check_orchard_unpatched.py
-          python3 -m unittest discover -s scripts/ci/shielded_stack -p test_gate.py
+          python3 -m unittest discover -s scripts/ci/shielded_stack -p 'test_*.py' -v
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: DineroLabs/orchard

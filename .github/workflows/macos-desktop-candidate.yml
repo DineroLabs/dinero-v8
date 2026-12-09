@@ -65,7 +65,7 @@ jobs:
 
   macos-desktop:
     name: macOS ${{ matrix.variant }} — native desktop candidate
-    if: github.event_name == 'workflow_dispatch' && !cancelled() && !failure()
+    if: github.event_name == 'workflow_dispatch'
     needs: [contract, shielded-candidate]
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -94,7 +94,7 @@ jobs:
       - name: Checkout immutable release source
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.candidate_source }}
+          ref: ${{ needs.shielded-candidate.outputs.candidate }}
           path: source
           submodules: recursive
           fetch-depth: 1

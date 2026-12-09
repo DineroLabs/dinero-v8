@@ -1,6 +1,6 @@
 # Shielded stack release qualification
 
-The release workflow becomes eligible after GitHub publishes the stable Core v8.2.9 release. Core qualifies descendants of that release. Mobile callers supply the Core commit recorded in the candidate SDK and the one recorded in the previous published app. A previous app that predates Orchard cannot supply a funded shielded wallet.
+The release workflow becomes eligible after GitHub publishes the stable Core v8.2.9 release. Core qualifies descendants of that release. One tag workflow admits the peeled commit before Linux, macOS and Windows package it. Manual packaging uses the same gate and builds the commit it returns. Divergent histories fail admission. Mobile callers supply the Core commit recorded in the candidate SDK and the one recorded in the previous published app. A previous app that predates Orchard cannot supply a funded shielded wallet.
 
 On publication of v8.2.9 and later stable releases, the Rust source archive workflow attaches the archive that passed its offline build and the matching SHA-256 file. Rerunning it on the published tag with `attach_to_published_tag` completes a partial upload after checking any assets already present. The qualification workflow checks those release asset digests when building the previous version.
 

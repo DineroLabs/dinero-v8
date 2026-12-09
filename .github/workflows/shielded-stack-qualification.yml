@@ -1,7 +1,5 @@
 name: Shielded stack qualification
 on:
-  push:
-    tags: ['v*.*.*']
   workflow_dispatch:
     inputs:
       candidate:
@@ -9,6 +7,16 @@ on:
         type: string
         required: true
   workflow_call:
+    outputs:
+      candidate:
+        description: Exact Core commit admitted by the release gate
+        value: ${{ jobs.release-gate.outputs.candidate }}
+      active:
+        description: Whether this candidate required full release qualification
+        value: ${{ jobs.resolve.outputs.active }}
+      evidence:
+        description: Digest-qualified registry image of the successful evidence set
+        value: ${{ jobs.qualify.outputs.evidence }}
     inputs:
       candidate:
         required: true
@@ -55,7 +63,9 @@ jobs:
           CALLER: ${{ github.repository }}
         run: |
           case "$CALLER" in
-            DineroLabs/dinero-v8) extra=() ;;
+            DineroLabs/dinero-v8)
+              extra=()
+              if [[ "$GITHUB_REF_TYPE" == tag ]]; then extra=(--event-tag "$GITHUB_REF_NAME"); fi ;;
             DineroLabs/DineroDPI|DineroLabs/DineroDPIAndroid)
               extra=(--mobile --prior-sdk "$PRIOR_SDK") ;;
             *) exit 1 ;;
@@ -163,6 +173,8 @@ jobs:
       release_slices: true
 
   qualify:
+    outputs:
+      evidence: ${{ steps.retain.outputs.evidence }}
     needs: [resolve, wallets, cross-verify]
     if: needs.resolve.outputs.active == 'true'
     runs-on: ubuntu-24.04
@@ -184,6 +196,7 @@ jobs:
           path: evidence
           pattern: '@(shielded-sources|cross-verification|crypto-*|wallets-*|build-@(linux|macos|ios|android|ios-device|android-arm64)-@(prior|upstream|vendored))'
       - name: Retain binary, source and test evidence by digest
+        id: retain
         env:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE: ${{ needs.resolve.outputs.candidate }}
@@ -199,7 +212,9 @@ jobs:
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           printf 'FROM scratch\nCOPY . /evidence/\n' | docker build -t "$image" -f - evidence
           docker push "$image"
-          docker inspect --format '{{index .RepoDigests 0}}' "$image" | tee -a "$GITHUB_STEP_SUMMARY"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$image")
+          echo "$digest" >> "$GITHUB_STEP_SUMMARY"
+          echo "evidence=$digest" >> "$GITHUB_OUTPUT"
 
   retain-failure:
     needs: [resolve, sources, crypto, cross-verify, wallets, qualify]
@@ -239,3 +254,24 @@ jobs:
           printf 'FROM scratch\nCOPY . /evidence/\n' | docker build -t "$image" -f - evidence
           docker push "$image"
           docker inspect --format '{{index .RepoDigests 0}}' "$image" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  release-gate:
+    needs: [resolve, qualify]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    outputs:
+      candidate: ${{ steps.admit.outputs.candidate }}
+    steps:
+      - id: admit
+        env:
+          RESOLUTION: ${{ needs.resolve.result }}
+          ACTIVE: ${{ needs.resolve.outputs.active }}
+          QUALIFICATION: ${{ needs.qualify.result }}
+          CANDIDATE: ${{ needs.resolve.outputs.candidate }}
+        run: |
+          case "$RESOLUTION/$ACTIVE/$QUALIFICATION" in
+            success/false/skipped|success/true/success) ;;
+            *) echo "::error::Release qualification did not admit the candidate"; exit 1 ;;
+          esac
+          [[ "$CANDIDATE" =~ ^[0-9a-f]{40}$ ]]
+          echo "candidate=$CANDIDATE" >> "$GITHUB_OUTPUT"

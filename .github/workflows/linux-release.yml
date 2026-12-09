@@ -22,8 +22,12 @@ name: Linux Release
 # because a package was installed on whichever machine did the build.
 
 on:
-  push:
-    tags: ['v8.*']
+  workflow_call:
+    inputs:
+      qualified_source:
+        description: Commit admitted by the shared tag qualification job
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       release_tag:
@@ -41,17 +45,21 @@ permissions:
 
 jobs:
   shielded-candidate:
-    if: github.event_name == 'workflow_dispatch' && inputs.candidate_source != ''
+    if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/shielded-stack-qualification.yml
     permissions:
       contents: read
       packages: write
     with:
-      candidate: ${{ inputs.candidate_source }}
+      candidate: ${{ inputs.candidate_source || inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
 
   linux-release:
     needs: shielded-candidate
-    if: ${{ !cancelled() && !failure() }}
+    if: >-
+      !cancelled() &&
+      (needs.shielded-candidate.result == 'success' ||
+       (needs.shielded-candidate.result == 'skipped' && github.event_name == 'push' &&
+        github.ref_type == 'tag' && inputs.qualified_source != ''))
     name: Linux x86_64 — release daemon
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -60,7 +68,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.candidate_source || inputs.release_tag || github.ref }}
+          ref: ${{ needs.shielded-candidate.outputs.candidate || inputs.qualified_source }}
           submodules: recursive
           fetch-depth: 0
 
