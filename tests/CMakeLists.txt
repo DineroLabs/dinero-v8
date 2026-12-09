@@ -9049,6 +9049,45 @@ if(NOT WIN32)
   )
 endif()
 
+# Paths built from wallet names with non-English letters (wallet/wallet_paths.h).
+# Built on every platform, Windows included, and never given the UTF-8 code
+# page manifest: there it runs in the ANSI code page, where a narrow-string
+# path would name another file.
+add_executable(test_wallet_name_paths
+  tests/wallet/test_wallet_name_paths.cpp
+  src/wallet/wallet_worker.cpp
+  src/daemon/config.cpp
+  src/daemon/lightning_stubs.cpp
+  tests/stubs/mempool_test_stubs.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+add_dependencies(test_wallet_name_paths gtest gtest_main)
+target_link_libraries(test_wallet_name_paths PRIVATE
+  dinero_pq_wallet_handlers
+  dinero_wallet
+  dinero_chainstate
+  dinero_consensus
+  dinero_crypto
+  jsoncpp_static
+  OpenSSL::Crypto
+  secp256k1
+  RocksDB::rocksdb
+  sqlite3
+  gtest
+  gtest_main
+)
+link_zstd_if_needed(test_wallet_name_paths)
+target_include_directories(test_wallet_name_paths PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_wallet_name_paths PRIVATE "-framework Security")
+endif()
+add_test(NAME WalletNamePaths COMMAND test_wallet_name_paths)
+set_tests_properties(WalletNamePaths PROPERTIES TIMEOUT 120 LABELS "wallet;regression")
+
 # Phase 29: Covenant Integration Layer Tests
 # DELETED registration: this test was superseded by Phase C.2, which moved
 # covenant policy directly into mempool.cpp without the deprecated
