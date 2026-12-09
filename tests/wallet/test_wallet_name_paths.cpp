@@ -12,6 +12,8 @@
 #include <gtest/gtest.h>
 
 #include <filesystem>
+#include <memory>
+#include <sqlite3.h>
 #include <random>
 #include <string>
 #include <vector>
@@ -105,6 +107,40 @@ TEST(WalletNamePaths, RenamedWalletsReopenUnderTheNewName) {
         EXPECT_TRUE(wallet.exists(to));
         ASSERT_NO_THROW(wallet.open(to));
         EXPECT_EQ(wallet.current(), to);
+// A registry row whose path is not valid UTF-8 (written by an older build in
+// the ANSI code page) cannot be checked: it is kept, and the registry still
+// opens. The startup cleanup of rows left by the old name rule looks at
+// such a row when its name is one the old rule changes ("Štednja" ->
+// "tednja") and the old-rule row has its wallet file.
+TEST(WalletNamePaths, RegistryRowWithAPathThatIsNotUtf8IsKept) {
+    const auto root = TempRoot("din_wallet_name_badpath_");
+    {
+        dinero::WalletManager wallet(root);
+        wallet.createFromGeneratedBip39("tednja", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+    }
+    {
+        sqlite3* registry = nullptr;
+        ASSERT_EQ(sqlite3_open(dinero::wallet::Utf8String(root / "wallet_registry.db").c_str(), &registry), SQLITE_OK);
+        sqlite3_stmt* insert = nullptr;
+        ASSERT_EQ(sqlite3_prepare_v2(registry, "INSERT INTO wallets(name, path) VALUES(?, ?)", -1, &insert, nullptr),
+                  SQLITE_OK);
+        const std::string name = kNames[0];                     // Štednja
+        const std::string path = "C:\\old\\wallet_\x8Atednja.db";  // Š in Windows-1252, not UTF-8
+        sqlite3_bind_text(insert, 1, name.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(insert, 2, path.c_str(), static_cast<int>(path.size()), SQLITE_TRANSIENT);
+        EXPECT_EQ(sqlite3_step(insert), SQLITE_DONE);
+        sqlite3_finalize(insert);
+        sqlite3_close(registry);
+    }
+    {
+        std::unique_ptr<dinero::WalletManager> wallet;
+        ASSERT_NO_THROW(wallet = std::make_unique<dinero::WalletManager>(root)) << "the registry did not open";
+        EXPECT_TRUE(wallet->exists("tednja"));
+#ifdef _WIN32
+        // There the path cannot be read as UTF-8, so it cannot be checked.
+        // (Elsewhere it is plain bytes naming no file, and the row goes.)
+        EXPECT_TRUE(wallet->exists(kNames[0])) << "a row that cannot be checked was removed";
+#endif
     }
     std::error_code ec;
     fs::remove_all(root, ec);
