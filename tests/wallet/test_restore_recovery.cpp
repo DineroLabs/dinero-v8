@@ -129,3 +129,16 @@ TEST(RestoreRecovery, RestoreP2mrWindowNeededMovesWithUse) {
     EXPECT_EQ(RestoreP2mrWindowNeeded(19u), 40u);
     EXPECT_EQ(RestoreP2mrWindowNeeded(25u), 46u);
 }
+
+// Each widening is a full rescan, so the step doubles (20, 40, 80, ...) and
+// a long history costs about log2(N/20) rescans; never less than needed.
+// After the last allowed widening there is no next window.
+TEST(RestoreRecovery, RestoreP2mrNextWindowDoublesItsStep) {
+    EXPECT_EQ(RestoreP2mrNextWindow(20, 31, 0), std::optional<size_t>(40));
+    EXPECT_EQ(RestoreP2mrNextWindow(40, 51, 1), std::optional<size_t>(80));
+    EXPECT_EQ(RestoreP2mrNextWindow(80, 91, 2), std::optional<size_t>(160));
+    EXPECT_EQ(RestoreP2mrNextWindow(20, 500, 0), std::optional<size_t>(500));  // never short of needed
+    EXPECT_EQ(RestoreP2mrNextWindow(0, 20, 0), std::optional<size_t>(20));     // the first 20
+    EXPECT_FALSE(RestoreP2mrNextWindow(20, 31, kRestoreP2mrMaxWidenings).has_value());
+    EXPECT_TRUE(RestoreP2mrNextWindow(20, 31, kRestoreP2mrMaxWidenings - 1).has_value());
+}

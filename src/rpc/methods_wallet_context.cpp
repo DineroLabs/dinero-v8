@@ -8528,9 +8528,6 @@ din::Json rpc_context_wallet_recoversnapshot(const ExecutionContext& ctx,const d
 // so it is refused, not misdirected, if another wallet is opened meanwhile.
 static bool RecoverRestoreP2MR(const ExecutionContext& ctx, din::Json& result, const din::Json& params,
                                const std::string& name, const std::function<bool()>& rescan) {
-    // Each widening costs a full rescan; past this many the restore stays
-    // incomplete, and a later full rescan continues from the window reached.
-    constexpr int kMaxRescans = 10;
     auto* p2mr = g_rpcRegistry.lookup("wallet.getnewp2mraddress");
     auto wallet_service = ctx.daemon ? std::dynamic_pointer_cast<dinero::WalletService>(ctx.daemon->wallet) : nullptr;
     if (!p2mr || !wallet_service) { result["p2mr_error"] = "P2MR address handler unavailable"; return false; }
@@ -8551,18 +8548,21 @@ static bool RecoverRestoreP2MR(const ExecutionContext& ctx, din::Json& result, c
             const size_t needed = dinero::wallet::RestoreP2mrWindowNeeded(state->highest_used);
             if (rescan && state->window >= needed) { covered = true; break; }
             if (!rescan && state->window >= needed) break;
-            if (rescans >= kMaxRescans) {
+            const auto next = dinero::wallet::RestoreP2mrNextWindow(state->window, needed, rescans);
+            if (!next) {
                 result["p2mr_error"] = "P2MR addresses were checked up to index " + std::to_string(state->window) +
                                        " and more are in use; run a full rescan again to continue";
                 break;
             }
             if (!relock && mgr.isWalletLocked()) {
                 if (password.empty()) { result["p2mr_error"] = "wallet locked; unlock it to recover P2MR addresses"; break; }
+                // Never try the restore's password on another wallet.
+                if (mgr.current() != name) { result["p2mr_error"] = "wallet_selection_changed"; break; }
                 mgr.unlockWallet(password, 0);
                 relock = true;
             }
             size_t window = state->window;
-            for (; window < needed; ++window) {
+            for (; window < *next; ++window) {
                 din::Json p;
                 p["account"] = 0; p["change"] = 0; p["address_index"] = static_cast<Json::UInt64>(window);
                 p["leaf_index"] = 0; p["label"] = "";
@@ -8575,7 +8575,7 @@ static bool RecoverRestoreP2MR(const ExecutionContext& ctx, din::Json& result, c
             result["p2mr_addresses_recovered"] = static_cast<Json::UInt64>(window);
             if (result.isMember("p2mr_error") || !rescan) break;
             // Not left unlocked through a rescan; unlocked again if needed.
-            if (relock) {
+            if (relock && mgr.current() == name) {
                 mgr.lockWallet();
                 relock = false;
             }
@@ -8585,7 +8585,9 @@ static bool RecoverRestoreP2MR(const ExecutionContext& ctx, din::Json& result, c
         result["p2mr_error"] = e.what();
         covered = false;
     }
-    if (relock && !mgr.isWalletLocked()) {
+    // Only the restored wallet is locked again; if another is open now, the
+    // restored one was closed (and so locked) when it was switched away from.
+    if (relock && mgr.current() == name && !mgr.isWalletLocked()) {
         try {
             mgr.lockWallet();
         } catch (const std::exception& e) {

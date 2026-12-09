@@ -26,8 +26,8 @@ Then:
   6. P2MR addresses past the first 20: the restore keeps looking until 20 in
      a row past the last one with history are unused (a moving gap limit),
      counting a coin that was received and later spent as history; for an
-     encrypted wallet too. A restore widens at most 10 times (each is a full
-     rescan) and then says where it stopped; a full rescan continues. Twenty
+     encrypted wallet too. Each widening is a full rescan, so its step doubles
+     (20, 40, 80, ...) and a long history takes few rescans. Twenty
      P2MR addresses at other indices do not stand in for the first 20.
   7. The lasting restore status (wallet.getwalletinfo restore_recovery): a
      complete restore reports "complete"; a restore without the rescan
@@ -144,8 +144,8 @@ class Run:
         expect(reply.get("success") is not False and not reply.get("error"), f"restore {name} failed")
         if rescan:
             # The desktop wizard warns on any p2mr_error: a complete restore
-            # must not carry one, and must report its whole P2MR window: 20
-            # past the highest P2MR index with history.
+            # must not carry one, and must report its whole P2MR window (at
+            # least 20 past the highest P2MR index with history).
             expect("p2mr_error" not in reply, f"restore {name} reported p2mr_error: {reply.get('p2mr_error')}")
             expect(reply.get("p2mr_addresses_recovered") == recovered,
                    f"restore {name} recovered {reply.get('p2mr_addresses_recovered')} P2MR addresses, "
@@ -200,7 +200,7 @@ def main():
             txid = run.fund(originals)
             origin_pq = pq_una(node.call("wallet.getbalance"))
 
-            reply = run.restore(restored, phrase, encrypted, recovered=24)  # history at index 3
+            reply = run.restore(restored, phrase, encrypted, recovered=40)  # history at index 3: window 20, then 40
             phrase = ""
             state = restore_state(node)
             run.check(f"[{mode}] the restore's lasting status is complete",
@@ -358,7 +358,7 @@ def main():
         phrase = run.create("WithPassphrase", encrypted=False, passphrase="extra words")
         run.own_coins()
         pp_txid = run.fund([run.p2mr(0)])
-        right = run.restore("PassphraseRight", phrase, encrypted=False, passphrase="extra words", recovered=21)
+        right = run.restore("PassphraseRight", phrase, encrypted=False, passphrase="extra words", recovered=40)
         run.check("with its passphrase the P2MR coin comes back", pq_una(node.call("wallet.getbalance")) == EACH)
         wrong = run.restore("PassphraseWrong", phrase, encrypted=False, passphrase="other words")
         phrase = ""
@@ -380,7 +380,7 @@ def main():
         run.spend(spent_txid, 0)
         far_txid = run.fund([near, far])
         try:
-            reply = run.restore("FarRestored", phrase, encrypted=False, recovered=65)
+            reply = run.restore("FarRestored", phrase, encrypted=False, recovered=80)
             run.check("the restore finds a coin at P2MR index 44, past a spent one at 25",
                       pq_una(node.call("wallet.getbalance")) == 2 * EACH and reply.get("restore_recovery") == "complete",
                       f"found {pq_una(node.call('wallet.getbalance'))}, {reply.get('restore_recovery')}")
@@ -388,9 +388,9 @@ def main():
         except Exception as e:
             run.check("the restore finds a coin at P2MR index 44, past a spent one at 25", False, ascii(str(e))[:250])
         # The coin at 44 has been spent by now: still history, so the
-        # encrypted restore's window reaches 65 too, and finds the one at 10.
+        # encrypted restore's window reaches 80 too, and finds the one at 10.
         try:
-            reply = run.restore("FarRestoredEncrypted", phrase, encrypted=True, recovered=65, unlock=False)
+            reply = run.restore("FarRestoredEncrypted", phrase, encrypted=True, recovered=80, unlock=False)
             # Unlocked only to register addresses, locked before each rescan
             # and again at the end: the restore leaves it locked.
             run.check("[encrypted] after widening, the restore leaves the wallet locked",
@@ -403,10 +403,10 @@ def main():
             run.check("[encrypted] the restore finds it too", False, ascii(str(e))[:250])
         phrase = ""
 
-        # A chain longer than one restore will follow (each widening is a
-        # full rescan; a restore stops after 10): coins 20 apart at 10, 30,
-        # ..., 230 need 12. The restore stops, says where, and is incomplete;
-        # a full rescan continues from there and finishes it.
+        # A long chain: coins 20 apart at 10, 30, ..., 230. Each widening is
+        # a full rescan, so the step doubles (window 40, 80, 160, 320): the
+        # restore follows the whole chain in 4 widenings. With a fixed step
+        # of 20 it would need 12, past the limit of 10.
         phrase = run.create("Long", encrypted=False)
         run.own_coins()
         chain = [run.p2mr(index) for index in range(10, 231, 20)]
@@ -419,15 +419,10 @@ def main():
         node.call("generatetoaddress", [1, run.miner])
         reply = node.call("wallet.restore", {"name": "LongRestored", "mnemonic": phrase, "rescan": True}, timeout=1800)
         phrase = ""
-        run.check("a restore stops after 10 widenings, says where, and is incomplete",
-                  reply.get("restore_recovery") == "incomplete" and
-                  "checked up to index" in str(reply.get("p2mr_error", "")),
-                  f"{reply.get('restore_recovery')} {reply.get('p2mr_error')} {reply.get('p2mr_addresses_recovered')}")
-        rescan = node.call("wallet.rescanblockchain", [0], timeout=1800)
-        run.check("a full rescan continues from there and finishes it",
-                  rescan.get("restore_recovery") == "complete" and rescan.get("p2mr_addresses_recovered") == 251 and
-                  pq_una(node.call("wallet.getbalance")) == len(chain) * small,
-                  f"{rescan.get('restore_recovery')} {rescan.get('p2mr_error')} {rescan.get('p2mr_addresses_recovered')} "
+        run.check("one restore follows a long P2MR chain, the step doubling",
+                  reply.get("restore_recovery") == "complete" and reply.get("p2mr_addresses_recovered") == 320 and
+                  "p2mr_error" not in reply and pq_una(node.call("wallet.getbalance")) == len(chain) * small,
+                  f"{reply.get('restore_recovery')} {reply.get('p2mr_error')} {reply.get('p2mr_addresses_recovered')} "
                   f"{pq_una(node.call('wallet.getbalance'))}")
 
         # 7: the lasting restore status after the restore call.
@@ -474,7 +469,7 @@ def main():
         run.open("NoLookRestored", False)
         rescan = node.call("wallet.rescanblockchain", [0], timeout=600)
         run.check("a full rescan issues the missing P2MR look-ahead and finishes the restore",
-                  rescan.get("p2mr_addresses_recovered") == 23 and restore_state(node).get("state") == "complete",
+                  rescan.get("p2mr_addresses_recovered") == 40 and restore_state(node).get("state") == "complete",
                   f"{rescan.get('p2mr_addresses_recovered')} {rescan.get('p2mr_error')} {restore_state(node)}")
         run.try_spend("that wallet then spends its P2MR coin", nolook_txid, 0)
 

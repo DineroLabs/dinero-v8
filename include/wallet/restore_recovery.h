@@ -156,4 +156,17 @@ inline size_t RestoreP2mrWindowNeeded(std::optional<uint32_t> highest_used) {
     return highest_used ? size_t(*highest_used) + 1 + kRestoreP2mrGap : size_t(kRestoreP2mrGap);
 }
 
+// Each widening is followed by a full rescan, so the step doubles (20, 40,
+// 80, ...): a history of N addresses costs about log2(N/20) rescans. The
+// window registered next after `widenings` earlier ones: never short of
+// `needed`. None once kRestoreP2mrMaxWidenings were made; the restore then
+// stays incomplete, and a later full rescan continues from the window.
+inline constexpr int kRestoreP2mrMaxWidenings = 10;
+
+inline std::optional<size_t> RestoreP2mrNextWindow(size_t window, size_t needed, int widenings) {
+    if (widenings < 0 || widenings >= kRestoreP2mrMaxWidenings) return std::nullopt;
+    const size_t step = size_t(kRestoreP2mrGap) << widenings;
+    return needed > window + step ? needed : window + step;
+}
+
 }  // namespace dinero::wallet
