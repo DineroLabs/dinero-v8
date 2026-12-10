@@ -7261,7 +7261,7 @@ std::string WalletManager::issueRecoveredPqMasterIfEligible(const std::vector<ui
     // symlink_status, as every other store reader: a link, even a dangling
     // one (a store on a volume that is not mounted), counts as present.
     std::error_code ec;
-    const auto store_status = std::filesystem::symlink_status(wallet::Utf8Path(store_path), ec);
+    const auto store_status = wallet::Utf8SymlinkStatus(store_path, ec);
     if (ec && ec != std::errc::no_such_file_or_directory) return "the P2MR key store could not be checked";
     const bool store_exists = std::filesystem::exists(store_status);
     if (store_exists) {
