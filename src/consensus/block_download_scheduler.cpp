@@ -1241,19 +1241,20 @@ bool BlockDownloadScheduler::IsFullySynchronized() const {
         return false;
     }
 
-    // If blocks are queued, check if all are RECEIVED or CONNECTED
+    // A stored body is not an active block. In particular, a complete
+    // replacement branch can remain RECEIVED while chain activation is
+    // deferred. Keep the node in sync mode until every queued tip block has
+    // actually connected, then check the active height against the headers.
     if (!missing_blocks_.empty()) {
         for (const auto& fetch_state : missing_blocks_) {
-            if (fetch_state.status != FetchStatus::RECEIVED &&
-                fetch_state.status != FetchStatus::CONNECTING &&
-                fetch_state.status != FetchStatus::CONNECTED) {
+            if (fetch_state.status != FetchStatus::CONNECTED) {
                 return false;
             }
         }
-        return true;  // All queued blocks downloaded
     }
 
-    // No blocks queued — check if headers indicate we need any.
+    // Check whether headers indicate more active-chain work even if the queue
+    // contains only CONNECTED entries.
     // Refresh local_tip_height_ from callback to prevent stale-tip false negatives.
     // Without this, blocks connected through the post-IBD ProcessIncomingBlock path
     // advance the chainstate tip but leave local_tip_height_ behind, causing this
