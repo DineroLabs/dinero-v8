@@ -2508,23 +2508,42 @@ void WalletManager::remove(const std::string& name) {
         throw std::runtime_error("Wallet path not found in registry: " + name);
     }
 
-    // Safety check: don't delete wallets with unspent UTXOs.
-    int utxo_count = 0;
-    sqlite3* wallet_db = nullptr;
-    if (sqlite3_open(wallet_path.c_str(), &wallet_db) == SQLITE_OK) {
-        sqlite3_stmt* utxo_stmt = nullptr;
-        const char* utxo_sql = "SELECT COUNT(*) FROM utxos WHERE is_spent = 0";
-        if (sqlite3_prepare_v2(wallet_db, utxo_sql, -1, &utxo_stmt, nullptr) == SQLITE_OK) {
-            if (sqlite3_step(utxo_stmt) == SQLITE_ROW) {
-                utxo_count = sqlite3_column_int(utxo_stmt, 0);
+    // Safety check: don't delete wallets with unspent UTXOs. A missing
+    // database is not created, and one that exists but cannot be read counts
+    // as holding coins. The connection is query-only rather than read-only:
+    // a read-only connection to a WAL database leaves its -wal and -shm files
+    // behind when it closes.
+    {
+        std::error_code ec;
+        if (std::filesystem::exists(dinero::wallet::Utf8Path(wallet_path), ec) || ec) {
+            sqlite3* wallet_db = nullptr;
+            bool readable = sqlite3_open_v2(wallet_path.c_str(), &wallet_db, SQLITE_OPEN_READWRITE, nullptr) == SQLITE_OK &&
+                            sqlite3_exec(wallet_db, "PRAGMA query_only = ON", nullptr, nullptr, nullptr) == SQLITE_OK;
+            long long utxo_count = 0;
+            if (readable) {
+                sqlite3_stmt* q = nullptr;
+                const char* has_table = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='utxos'";
+                readable = sqlite3_prepare_v2(wallet_db, has_table, -1, &q, nullptr) == SQLITE_OK &&
+                           sqlite3_step(q) == SQLITE_ROW;
+                const bool table = readable && sqlite3_column_int(q, 0) > 0;
+                if (q) sqlite3_finalize(q);
+                q = nullptr;
+                if (readable && table) {
+                    const char* utxo_sql = "SELECT COUNT(*) FROM utxos WHERE is_spent = 0";
+                    readable = sqlite3_prepare_v2(wallet_db, utxo_sql, -1, &q, nullptr) == SQLITE_OK &&
+                               sqlite3_step(q) == SQLITE_ROW;
+                    if (readable) utxo_count = sqlite3_column_int64(q, 0);
+                    if (q) sqlite3_finalize(q);
+                }
             }
-            sqlite3_finalize(utxo_stmt);
+            if (wallet_db) sqlite3_close(wallet_db);
+            if (!readable) {
+                throw std::runtime_error("Cannot delete wallet: its wallet database could not be read");
+            }
+            if (utxo_count > 0) {
+                throw std::runtime_error("Cannot delete wallet with unspent UTXOs (" + std::to_string(utxo_count) + ")");
+            }
         }
-        sqlite3_close(wallet_db);
-    }
-
-    if (utxo_count > 0) {
-        throw std::runtime_error("Cannot delete wallet with unspent UTXOs (" + std::to_string(utxo_count) + ")");
     }
 
     // Shielded notes live in their own store. Notes of the legacy key scheme

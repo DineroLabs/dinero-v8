@@ -1906,6 +1906,72 @@ TEST(WalletMainnetReadiness, DeleteWhoseStoresCannotBeMovedStillDeletes) {
     fs::remove_all(root);
 }
 
+// The unspent-coin check fails closed: a wallet database that exists but
+// cannot be read counts as holding coins, so the delete is refused and
+// nothing changes. A wallet whose database is missing holds no coins.
+TEST(WalletMainnetReadiness, DeleteRefusedWhenTheWalletDatabaseCannotBeRead) {
+    const auto root = make_temp_dir("din_delete_unreadable_db_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    {
+        dinero::WalletManager wallet(data);
+        wallet.createFromGeneratedBip39("keep", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("lost", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("other", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open("other");
+        const auto wallets = data / "wallets";
+        const auto db = wallets / "wallet_keep.db";
+        ASSERT_TRUE(fs::exists(db));
+        const auto names = [&] {
+            std::vector<std::string> out;
+            for (const auto& e : fs::directory_iterator(wallets)) out.push_back(e.path().filename().string());
+            std::sort(out.begin(), out.end());
+            return out;
+        };
+
+        // An unspent coin refuses the delete, and the check leaves no file
+        // behind (a read-only connection would leave -wal/-shm here).
+        {
+            sqlite3* w = nullptr;
+            ASSERT_EQ(sqlite3_open(db.string().c_str(), &w), SQLITE_OK);
+            ASSERT_EQ(sqlite3_exec(w, "INSERT INTO utxos (wallet_id, txid, vout, address, amount, script_pubkey, height) "
+                                      "VALUES (1, 'aa', 0, 'addr', 5000, '51', 1)", nullptr, nullptr, nullptr), SQLITE_OK);
+            sqlite3_close(w);
+        }
+        const auto before = names();
+        EXPECT_THROW(wallet.remove("keep"), std::runtime_error);
+        EXPECT_TRUE(wallet.exists("keep"));
+        EXPECT_EQ(names(), before);
+        {
+            sqlite3* w = nullptr;
+            ASSERT_EQ(sqlite3_open(db.string().c_str(), &w), SQLITE_OK);
+            ASSERT_EQ(sqlite3_exec(w, "DELETE FROM utxos", nullptr, nullptr, nullptr), SQLITE_OK);
+            sqlite3_close(w);
+        }
+
+        const auto good = ReadAll(db);
+        WriteAll(db, std::string(4096, 'x'));  // not a database
+
+        EXPECT_THROW(wallet.remove("keep"), std::runtime_error);
+        EXPECT_TRUE(wallet.exists("keep"));
+        EXPECT_EQ(ReadAll(db), std::string(4096, 'x'));
+        EXPECT_EQ(LeftoverFiles(wallets), 0u);
+
+        // Readable again, it deletes.
+        WriteAll(db, good);
+        ASSERT_NO_THROW(wallet.remove("keep"));
+        EXPECT_FALSE(wallet.exists("keep"));
+
+        // No database at all: nothing to hold coins, and none is created.
+        fs::remove(wallets / "wallet_lost.db");
+        ASSERT_NO_THROW(wallet.remove("lost"));
+        EXPECT_FALSE(wallet.exists("lost"));
+        EXPECT_FALSE(fs::exists(wallets / "wallet_lost.db"));
+    }
+    fs::remove_all(root);
+}
+
 // A move that fails partway puts back what it had moved, so a wallet's
 // stores are never split between wallets/ and wallets/leftover/.
 TEST(WalletMainnetReadiness, StoresMovedAsideAllOrNothing) {
