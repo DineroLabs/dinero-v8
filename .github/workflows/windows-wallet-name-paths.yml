@@ -107,4 +107,4 @@ jobs:
           $rc = $LASTEXITCODE
           # Must have run every case, not just exited 0.
           if ($rc -ne 0) { exit $rc }
-          if (-not (Select-String -Path names.log -SimpleMatch '[  PASSED  ] 5 tests.' -Quiet)) { throw 'not every case ran and passed' }
+          if (-not (Select-String -Path names.log -SimpleMatch '[  PASSED  ] 7 tests.' -Quiet)) { throw 'not every case ran and passed' }
