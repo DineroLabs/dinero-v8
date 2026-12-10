@@ -1630,6 +1630,14 @@ endif()
 # Behavior-matrix regression for the canonical sync snapshot (#439). Pure logic:
 # includes only consensus/header_convergence.h, so it links nothing heavy and
 # runs in milliseconds. See docs/architecture/sync-state-behavior-matrix.md.
+# Mining tip-freshness rules (header-only, links nothing).
+if(EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_mining_tip_freshness.cpp)
+  add_executable(test_mining_tip_freshness tests/mining/test_mining_tip_freshness.cpp)
+  target_include_directories(test_mining_tip_freshness PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  add_test(NAME MiningTipFreshness COMMAND test_mining_tip_freshness)
+  set_tests_properties(MiningTipFreshness PROPERTIES LABELS "mining;mandatory" TIMEOUT 60)
+endif()
+
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_sync_snapshot_matrix.cpp)
   add_executable(test_sync_snapshot_matrix
     tests/consensus/test_sync_snapshot_matrix.cpp
