@@ -178,4 +178,65 @@ TEST(WalletNamePaths, DeletedWalletsSetTheirStoresAside) {
     fs::remove_all(root, ec);
 }
 
+// Unlocking authenticates every key in the wallet's P2MR store, found under
+// the wallet's name. A store that cannot be read refuses the unlock; it is
+// not taken for "no P2MR keys".
+TEST(WalletNamePaths, UnlockSeesTheP2MRStoreUnderTheName) {
+    const auto root = TempRoot("din_wallet_name_unlock_");
+    const std::string name = kNames[1];
+    const std::string store = "v7_p2mr_" + name + ".sqlite";
+    const auto store_path = root / "wallets" / fs::path(std::u8string(reinterpret_cast<const char8_t*>(store.data()), store.size()));
+    {
+        dinero::WalletManager wallet(root);
+        wallet.createFromGeneratedBip39(name, dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open(name);
+        wallet.encryptWallet("unlock-name");
+        ASSERT_TRUE(wallet.isWalletLocked());
+        { std::ofstream(store_path, std::ios::binary) << "not a database"; }
+        try {
+            wallet.unlockWallet("unlock-name", 0);
+            ADD_FAILURE() << "the wallet unlocked although its P2MR store could not be read";
+        } catch (const std::exception& e) {
+            EXPECT_NE(std::string(e.what()).find("PQ inventory storage invalid"), std::string::npos) << e.what();
+        }
+        fs::remove(store_path);  // no store at all: the unlock goes ahead
+        ASSERT_NO_THROW(wallet.unlockWallet("unlock-name", 0));
+    }
+    std::error_code ec;
+    fs::remove_all(root, ec);
+}
+
+// Checking the wallet's P2MR inventory (before a P2MR address is used) reads
+// the store under the wallet's name, the same way.
+TEST(WalletNamePaths, P2MRInventorySeesTheStoreUnderTheName) {
+    const auto root = TempRoot("din_wallet_name_inventory_");
+    const std::string name = kNames[1];
+    const std::string store = "v7_p2mr_" + name + ".sqlite";
+    const auto store_path = root / "wallets" / fs::path(std::u8string(reinterpret_cast<const char8_t*>(store.data()), store.size()));
+    {
+        dinero::WalletManager wallet(root);
+        wallet.createFromGeneratedBip39(name, dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open(name);
+        { std::ofstream(store_path, std::ios::binary) << "not a database"; }
+        {
+            auto lease = wallet.AcquireDatabaseLease();
+            ASSERT_TRUE(lease);
+            auto seed = lease->CopyRecoverySeed(lease->Session());
+            ASSERT_TRUE(seed);
+            try {
+                lease->AuthenticateP2MRInventory(*seed);
+                ADD_FAILURE() << "the P2MR inventory passed although its store could not be read";
+            } catch (const std::exception& e) {
+                EXPECT_NE(std::string(e.what()).find("Recovery PQ storage invalid"), std::string::npos) << e.what();
+            }
+        }
+        fs::remove(store_path);  // no store at all: nothing to check
+        auto lease = wallet.AcquireDatabaseLease();
+        auto seed = lease->CopyRecoverySeed(lease->Session());
+        ASSERT_NO_THROW(lease->AuthenticateP2MRInventory(*seed));
+    }
+    std::error_code ec;
+    fs::remove_all(root, ec);
+}
+
 }  // namespace

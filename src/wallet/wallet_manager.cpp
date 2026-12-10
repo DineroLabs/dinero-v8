@@ -4671,7 +4671,7 @@ WalletManager::DatabaseLease::SealedFreshOrdinaryBirthHeight(uint64_t expected_s
     const auto pq_path=owner_.GetV7P2MRStorePath();
     if(pq_path.empty())throw std::runtime_error("Fresh ordinary PQ path unavailable");
     std::error_code error;
-    const auto status=std::filesystem::symlink_status(pq_path,error);
+    const auto status=wallet::Utf8SymlinkStatus(pq_path,error);
     if(error && error!=std::errc::no_such_file_or_directory)
         throw std::runtime_error("Fresh ordinary PQ storage unavailable");
     if(std::filesystem::exists(status)) {
@@ -5927,7 +5927,7 @@ void WalletManager::DatabaseLease::ValidateRecoveryInventoryInTransaction(
     std::map<std::vector<uint8_t>,std::string> pq_scripts;
     const auto path=owner_.GetV7P2MRStorePath();
     if(path.empty())throw std::runtime_error("Recovery PQ inventory path unavailable");
-    std::error_code error;const auto status=std::filesystem::symlink_status(path,error);
+    std::error_code error;const auto status=wallet::Utf8SymlinkStatus(path,error);
     if(error&&error!=std::errc::no_such_file_or_directory)throw std::runtime_error("Recovery PQ storage unavailable");
     if(std::filesystem::exists(status)) {
         wallet::V7P2MRStore store;
@@ -7339,7 +7339,7 @@ void WalletManager::unlockWallet(const std::string& passphrase, int timeoutSecon
         const auto path=GetV7P2MRStorePath();
         if(path.empty())throw std::runtime_error("PQ inventory path unavailable");
         std::error_code error;
-        const auto status=std::filesystem::symlink_status(path,error);
+        const auto status=wallet::Utf8SymlinkStatus(path,error);
         if(error && error!=std::errc::no_such_file_or_directory)
             throw std::runtime_error("PQ inventory storage unavailable");
         if(std::filesystem::exists(status)) {
