@@ -193,7 +193,8 @@ struct CanonicalRecoveryFixture : OrchardCycleFixture {
         auto lease=use->Wallet().AcquireDatabaseLease();
         auto* db=lease->Database();
         OrchardAdmissionFixture::Require(sqlite3_exec(db,
-            "DELETE FROM settings WHERE key IN ('wallet_initial_owner_v1','orchard_account_catalog_v1');"
+            "DELETE FROM settings WHERE key IN ('wallet_initial_owner_v1','orchard_account_catalog_v1',"
+            "'wallet_recovered_pq_master_v1');"
             "ALTER TABLE wallet_meta DROP COLUMN runtime_delivery_id;",
             nullptr,nullptr,nullptr)==SQLITE_OK);
         sqlite3_stmt* rows=nullptr;

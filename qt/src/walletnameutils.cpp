@@ -1,7 +1,13 @@
 #include "walletnameutils.h"
 
 #include <QStringList>
+#include <QCryptographicHash>
 #include <QDateTime>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonValue>
+#include <QRegularExpression>
 
 namespace {
 
@@ -56,6 +62,40 @@ QString normalizeWalletName(const QString& rawName) {
   return filtered;
 }
 
+QString encodeWalletNameForScope(const QString& name) {
+  QString out;
+  out.reserve(name.size());
+  for (const char32_t cp : name.toUcs4()) {
+    if (cp < 0x80) {
+      out.append(QChar(static_cast<char16_t>(cp)));
+    } else {
+      out.append(QStringLiteral(".u%1.").arg(static_cast<uint>(cp), 0, 16));
+    }
+  }
+  return out;
+}
+
+QString capWalletScope(const QString& scope, int maxLength) {
+  if (scope.size() <= maxLength) return scope;
+  const QString digest = QString::fromLatin1(
+      QCryptographicHash::hash(scope.toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
+  return scope.left(maxLength - 17) + QLatin1Char('-') + digest;
+}
+
+QString walletScopeFileComponent(const QString& walletScope) {
+  QString scope = encodeWalletNameForScope(walletScope.trimmed());
+  if (scope.isEmpty()) return QString();
+  scope.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]")), QStringLiteral("_"));
+  return capWalletScope(scope, 200);
+}
+
+QString vaultJournalKeyForWalletName(const QString& walletName) {
+  QString scope = encodeWalletNameForScope(walletName.trimmed());
+  if (scope.isEmpty()) scope = QStringLiteral("wallet");
+  scope.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_.:-]+")), QStringLiteral("_"));
+  return QStringLiteral("wallet:%1").arg(capWalletScope(scope, 96));
+}
+
 QString validateWalletNameInput(const QString& rawName, QString* normalizedName) {
   const QString normalized = normalizeWalletName(rawName);
   if (normalizedName) {
@@ -92,6 +132,96 @@ QString uniqueRestoreName(const QString& base, const QStringList& existing) {
     if (!taken(candidate)) return candidate;
   }
   return normalizeWalletName(QStringLiteral("Restored %1").arg(QDateTime::currentSecsSinceEpoch()));
+}
+
+QString restoreConfirmationText(const QString& walletName) {
+  return QStringLiteral(
+           "Restore seed phrase into wallet '%1'?\n\n"
+           "This creates a new named wallet for migration or recovery.\n"
+           "If you already have this wallet locally, cancel and use Load + Unlock + Rescan instead.\n"
+           "The seed phrase restores your Taproot and P2MR addresses and their funds. "
+           "The restore keeps checking P2MR addresses until it finds 20 unused in a row. "
+           "P2MR keys imported from a separate seed are not in the phrase: restore those from "
+           "your wallet backup.\n\n"
+           "Continue with restore?")
+      .arg(walletName);
+}
+
+namespace {
+QString jsonText(const QJsonValue& value) {
+  if (value.isUndefined() || value.isNull()) return QString();
+  QString text = value.isString() ? value.toString().trimmed()
+      : value.isObject() ? QString::fromUtf8(QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact))
+      : value.isArray() ? QString::fromUtf8(QJsonDocument(value.toArray()).toJson(QJsonDocument::Compact))
+      : value.toVariant().toString();
+  return text.isEmpty() ? QStringLiteral("unknown error") : text;
+}
+}  // namespace
+
+QString restoreReplyWarning(const QString& walletName, const QJsonObject& reply) {
+  const QString p2mrError = jsonText(reply.value(QStringLiteral("p2mr_error")));
+  const bool rescanFailed = reply.value(QStringLiteral("rescan_success")).isBool() &&
+                            !reply.value(QStringLiteral("rescan_success")).toBool();
+  if (p2mrError.isEmpty() && !rescanFailed) return QString();
+  QStringList parts;
+  if (!p2mrError.isEmpty()) {
+    parts << QStringLiteral(
+               "Wallet '%1' was restored, but its P2MR addresses were not recovered (%2).\n\n"
+               "Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock it, "
+               "then click Rescan Wallet.")
+               .arg(walletName, p2mrError);
+    if (reply.value(QStringLiteral("wallet_left_unlocked")).toBool())
+      parts << QStringLiteral("The wallet is still unlocked. Lock it now in Wallet.");
+  }
+  if (rescanFailed) {
+    QString rescanError = jsonText(reply.value(QStringLiteral("rescan_error")));
+    parts << QStringLiteral("Wallet '%1' was restored, but its chain rescan failed%2, so its balance and "
+                            "history may be incomplete. Open Wallet and click Rescan Wallet.")
+               .arg(walletName, rescanError.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(rescanError));
+  }
+  return parts.join(QStringLiteral("\n\n"));
+}
+
+RestoreRecoveryNotice restoreRecoveryNotice(const QJsonObject& walletInfo) {
+  const QJsonObject recovery = walletInfo.value(QStringLiteral("restore_recovery")).toObject();
+  const QString state = recovery.value(QStringLiteral("state")).toString();
+  const QString detail = recovery.value(QStringLiteral("detail")).toString().trimmed();
+  const bool p2mrUnavailable = recovery.value(QStringLiteral("p2mr_unavailable")).toBool();
+  RestoreRecoveryNotice notice;
+  if (state == QStringLiteral("complete")) {
+    notice.complete = true;
+    notice.text = QStringLiteral("✅ Restore complete: this wallet's history and its P2MR addresses were "
+                                 "checked, up to 20 unused in a row.");
+  } else if (state == QStringLiteral("waiting_for_unlock")) {
+    notice.warning = true;
+    notice.text = QStringLiteral("🔒 Restore not finished: unlock this wallet so it can find its history and "
+                                 "P2MR funds. Balances may be incomplete until then.");
+  } else if (state == QStringLiteral("in_progress")) {
+    notice.text = QStringLiteral("⏳ Restore in progress: finding this wallet's history and P2MR funds. "
+                                 "Balances may be incomplete until it finishes.");
+  } else if (state == QStringLiteral("interrupted")) {
+    notice.warning = true;
+    notice.text = QStringLiteral("⚠️ The restore stopped before it finished finding this wallet's funds. "
+                                 "Unlock the wallet if it is locked, then click Rescan Wallet to finish it.");
+  } else if (state == QStringLiteral("incomplete")) {
+    notice.warning = true;
+    if (p2mrUnavailable) {
+      notice.text = QStringLiteral("⚠️ This wallet's P2MR funds cannot be recovered from its phrase: it has "
+                                   "no P2MR master. Restore them from your wallet backup.");
+    } else {
+      notice.text = QStringLiteral("⚠️ The restore did not recover everything%1. Unlock the wallet if it is "
+                                   "locked, then click Rescan Wallet.")
+                        .arg(detail.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(detail));
+    }
+  }
+  return notice;
+}
+
+QString restoreCompleteSeenKey(const QString& walletName) {
+  QString scope = encodeWalletNameForScope(walletName.trimmed());
+  if (scope.isEmpty()) scope = QStringLiteral("wallet");
+  scope.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_.:-]+")), QStringLiteral("_"));
+  return QStringLiteral("restoreRecovery/completeSeen/%1").arg(capWalletScope(scope, 96));
 }
 
 RestoreErrorKind classifyRestoreError(const QString& error) {
