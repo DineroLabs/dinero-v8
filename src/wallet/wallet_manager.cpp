@@ -2565,11 +2565,13 @@ void WalletManager::remove(const std::string& name) {
         }
     }
 
-    // All or nothing: the registry row is deleted in a transaction, then its
-    // post-quantum key and shielded note stores are moved to wallets/leftover/
-    // (kept, not destroyed, so a later wallet under this name never picks
-    // them up), then the row's deletion is committed. If any step fails, the
-    // moved stores are put back and the row stays: the wallet is unchanged.
+    // The registry row is deleted first, then the wallet's post-quantum key
+    // and shielded note stores are moved to wallets/leftover/ (kept, not
+    // destroyed, so a later wallet under this name never picks them up). In
+    // this order no failure or crash leaves a registered wallet whose stores
+    // are gone: before the commit nothing has moved; after it, a move that
+    // fails (or never happens) leaves a deleted wallet's stores under its
+    // name, which create() moves aside before reusing the name.
     const auto registry_error = [&](const std::string& what) {
         return std::runtime_error(what + ": " + std::string(sqlite3_errmsg(registry_db_)));
     };
@@ -2591,24 +2593,25 @@ void WalletManager::remove(const std::string& name) {
         sqlite3_finalize(stmt);
         if (rc != SQLITE_DONE) throw registry_error("Failed to delete wallet from registry");
     }
-    auto aside = dinero::wallet::MoveWalletStoresAside(dataDir_ / "wallets", name);  // all or nothing
     if (sqlite3_exec(registry_db_, "COMMIT", nullptr, nullptr, nullptr) != SQLITE_OK) {
-        const auto error = registry_error("Failed to delete wallet from registry");
-        if (!aside.PutBack()) {
-            throw std::runtime_error(std::string(error.what()) + "; its stores could not all be moved back from " +
-                                     dinero::wallet::Utf8String(aside.folder));
-        }
-        throw error;
+        throw registry_error("Failed to delete wallet from registry");
     }
     rollback.active = false;
 
+    try {
+        dinero::wallet::MoveWalletStoresAside(dataDir_ / "wallets", name);  // all or nothing
+    } catch (const std::exception& e) {
+        WLOG_WARN("Deleted wallet '" + name + "' from the registry, but its stores could not be moved to "
+                  "wallets/leftover/ and stay in wallets/: " + std::string(e.what()));
+    }
+
     // Delete wallet files from disk.
-    std::error_code ec;
-    std::filesystem::remove(dinero::wallet::Utf8Path(wallet_path), ec);
-    std::filesystem::remove(dinero::wallet::Utf8Path(wallet_path + "-wal"), ec);
-    std::filesystem::remove(dinero::wallet::Utf8Path(wallet_path + "-shm"), ec);
-    if (ec) {
-        WLOG_WARN("Deleted wallet from registry but failed to remove some files: " + wallet_path + " (" + ec.message() + ")");
+    for (const std::string& file : {wallet_path, wallet_path + "-wal", wallet_path + "-shm"}) {
+        std::error_code ec;
+        std::filesystem::remove(dinero::wallet::Utf8Path(file), ec);
+        if (ec) {
+            WLOG_WARN("Deleted wallet from registry but failed to remove " + file + " (" + ec.message() + ")");
+        }
     }
 
     g_logger.info("Deleted wallet: " + name);
