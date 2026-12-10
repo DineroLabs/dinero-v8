@@ -2209,6 +2209,13 @@ static din::Json rpc_context_getsnapshotbootstrapstatus(const ExecutionContext& 
                 orchard["target_height"] = progress.target_height;
                 orchard["iterations"] = static_cast<Json::UInt64>(history->Iterations());
                 if (!progress.error.empty()) orchard["error"] = progress.error;
+                const auto replay = chainstate->ObservePhoneReplayProgress();
+                auto& wallet_replay = orchard["wallet_replay"];
+                wallet_replay["phase"] = replay.phase == dinero::ChainstateService::PhoneReplayPhase::Verifying
+                    ? "verifying" : replay.phase == dinero::ChainstateService::PhoneReplayPhase::Verified
+                    ? "verified" : "waiting";
+                wallet_replay["verified_blocks"] = replay.verified;
+                wallet_replay["total_blocks"] = replay.total;
             }
         }
 #endif
