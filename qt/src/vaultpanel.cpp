@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dinero Labs.
 
 #include "vaultpanel.h"
+#include "walletnameutils.h"
 
 #include "rpcclient.h"
 
@@ -107,10 +108,7 @@ QString VaultPanel::accountKeyForWalletScope(const QString& walletName) {
 }
 
 QString VaultPanel::journalKeyForWalletScope(const QString& walletName) {
-    QString scope = walletName.trimmed();
-    if (scope.isEmpty()) scope = QStringLiteral("wallet");
-    scope.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_.:-]+")), QStringLiteral("_"));
-    return QStringLiteral("wallet:%1").arg(scope.left(96));
+    return vaultJournalKeyForWalletName(walletName);
 }
 
 bool VaultPanel::parseDinAmount(const QString& text, qint64* unaOut) {

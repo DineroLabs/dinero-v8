@@ -8905,6 +8905,7 @@ if(NOT WIN32)
 
   add_executable(test_wallet_database_lease
     tests/wallet/test_wallet_database_lease.cpp
+    tests/wallet/test_wallet_name_letters.cpp
     src/wallet/wallet_worker.cpp
     src/daemon/config.cpp  # GetConfig() for chainstate members GNU ld pulls (Linux qualification fix)
     src/daemon/lightning_stubs.cpp
@@ -8943,6 +8944,9 @@ if(NOT WIN32)
     LABELS "wallet;recovery;persistence;concurrency"
     TIMEOUT 30
   )
+  add_test(NAME WalletNameLetters
+    COMMAND test_wallet_database_lease --gtest_filter=WalletNameLetters.*)
+  set_tests_properties(WalletNameLetters PROPERTIES TIMEOUT 30 LABELS "wallet;regression")
   add_test(NAME WalletSeedWrite
     COMMAND test_wallet_database_lease --gtest_filter=WalletSeedWriteTest.*)
   set_tests_properties(WalletSeedWrite PROPERTIES TIMEOUT 90 LABELS "wallet;persistence;recovery")
@@ -9044,6 +9048,45 @@ if(NOT WIN32)
     TIMEOUT 30
   )
 endif()
+
+# Paths built from wallet names with non-English letters (wallet/wallet_paths.h).
+# Built on every platform, Windows included, and never given the UTF-8 code
+# page manifest: there it runs in the ANSI code page, where a narrow-string
+# path would name another file.
+add_executable(test_wallet_name_paths
+  tests/wallet/test_wallet_name_paths.cpp
+  src/wallet/wallet_worker.cpp
+  src/daemon/config.cpp
+  src/daemon/lightning_stubs.cpp
+  tests/stubs/mempool_test_stubs.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+add_dependencies(test_wallet_name_paths gtest gtest_main)
+target_link_libraries(test_wallet_name_paths PRIVATE
+  dinero_pq_wallet_handlers
+  dinero_wallet
+  dinero_chainstate
+  dinero_consensus
+  dinero_crypto
+  jsoncpp_static
+  OpenSSL::Crypto
+  secp256k1
+  RocksDB::rocksdb
+  sqlite3
+  gtest
+  gtest_main
+)
+link_zstd_if_needed(test_wallet_name_paths)
+target_include_directories(test_wallet_name_paths PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_wallet_name_paths PRIVATE "-framework Security")
+endif()
+add_test(NAME WalletNamePaths COMMAND test_wallet_name_paths)
+set_tests_properties(WalletNamePaths PROPERTIES TIMEOUT 120 LABELS "wallet;regression")
 
 # Phase 29: Covenant Integration Layer Tests
 # DELETED registration: this test was superseded by Phase C.2, which moved
@@ -16626,6 +16669,10 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/wallet/test_wallet_mainnet_readiness.cpp)
     StagedUnlockLegacyCredentialsPreserved
     InitialOwnerPreservesGeneratedPqAcrossWrapperLoss
     InitialOwnerRecoveryNeverGeneratesHistoricalPq
+    DeleteRefusedByTheRegistryLeavesTheStoresInPlace
+    DeleteWhoseStoresCannotBeMovedStillDeletes
+    DeleteRefusedWhenTheWalletDatabaseCannotBeRead
+    StoresMovedAsideAllOrNothing
     InitialOwnerBindingAndConsumedGeneration
     InitialOwnerSeedAndRecordRollbackTogether
     RestoreRefusesUnencryptedAndUnregisteredTargets
@@ -18689,6 +18736,21 @@ if(UNIX AND TARGET dinerod)
     ${CMAKE_SOURCE_DIR}/tests/integration/test_address_history_legacy.py $<TARGET_FILE:dinerod>)
   set_tests_properties(AddressHistoryCoverage PROPERTIES
     TIMEOUT 300 RUN_SERIAL TRUE LABELS "rpc;wallet;regression;mandatory")
+endif()
+
+if(UNIX AND TARGET dinerod)
+  add_test(NAME WalletNameLettersDaemon COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_name_letters.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(WalletNameLettersDaemon PROPERTIES
+    TIMEOUT 600 RUN_SERIAL TRUE LABELS "rpc;wallet;regression")
+  add_test(NAME WalletRename COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_rename.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(WalletRename PROPERTIES
+    TIMEOUT 600 RUN_SERIAL TRUE LABELS "rpc;wallet;regression")
+  add_test(NAME WalletDeleteLeftovers COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_delete_leftovers.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(WalletDeleteLeftovers PROPERTIES
+    TIMEOUT 600 RUN_SERIAL TRUE LABELS "rpc;wallet;regression")
 endif()
 
 # Reproduce wingdi.h's ERROR macro on every compiler, including non-Windows CI.

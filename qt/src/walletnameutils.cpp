@@ -1,7 +1,9 @@
 #include "walletnameutils.h"
 
 #include <QStringList>
+#include <QCryptographicHash>
 #include <QDateTime>
+#include <QRegularExpression>
 
 namespace {
 
@@ -54,6 +56,40 @@ QString normalizeWalletName(const QString& rawName) {
   }
 
   return filtered;
+}
+
+QString encodeWalletNameForScope(const QString& name) {
+  QString out;
+  out.reserve(name.size());
+  for (const char32_t cp : name.toUcs4()) {
+    if (cp < 0x80) {
+      out.append(QChar(static_cast<char16_t>(cp)));
+    } else {
+      out.append(QStringLiteral(".u%1.").arg(static_cast<uint>(cp), 0, 16));
+    }
+  }
+  return out;
+}
+
+QString capWalletScope(const QString& scope, int maxLength) {
+  if (scope.size() <= maxLength) return scope;
+  const QString digest = QString::fromLatin1(
+      QCryptographicHash::hash(scope.toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
+  return scope.left(maxLength - 17) + QLatin1Char('-') + digest;
+}
+
+QString walletScopeFileComponent(const QString& walletScope) {
+  QString scope = encodeWalletNameForScope(walletScope.trimmed());
+  if (scope.isEmpty()) return QString();
+  scope.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]")), QStringLiteral("_"));
+  return capWalletScope(scope, 200);
+}
+
+QString vaultJournalKeyForWalletName(const QString& walletName) {
+  QString scope = encodeWalletNameForScope(walletName.trimmed());
+  if (scope.isEmpty()) scope = QStringLiteral("wallet");
+  scope.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_.:-]+")), QStringLiteral("_"));
+  return QStringLiteral("wallet:%1").arg(capWalletScope(scope, 96));
 }
 
 QString validateWalletNameInput(const QString& rawName, QString* normalizedName) {

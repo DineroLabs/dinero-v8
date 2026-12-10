@@ -1,4 +1,5 @@
 #include "consensus/shielded/compact.h"
+#include "wallet/wallet_paths.h"
 #include "wallet/private_covenant_descriptor.h"
 /**
  * Wallet-scoped runtime helpers for the v5 shielded pool.
@@ -544,17 +545,18 @@ std::string DeriveShieldedStorePath(const dinero::WalletManager& wallet) {
         return {};
     }
 
-    std::filesystem::path path(p2mr_path);
-    std::string filename = path.filename().string();
+    // UTF-8 throughout: the path names a wallet (wallet/wallet_paths.h).
+    std::filesystem::path path = dinero::wallet::Utf8Path(p2mr_path);
+    std::string filename = dinero::wallet::Utf8String(path.filename());
     constexpr const char* kP2MRPrefix = "v7_p2mr_";
     if (filename.rfind(kP2MRPrefix, 0) == 0) {
         filename.replace(0, std::char_traits<char>::length(kP2MRPrefix), "shielded_notes_");
-        path.replace_filename(filename);
-        return path.string();
+        path.replace_filename(dinero::wallet::Utf8Path(filename));
+        return dinero::wallet::Utf8String(path);
     }
 
     path.replace_filename("shielded_notes.db");
-    return path.string();
+    return dinero::wallet::Utf8String(path);
 }
 
 const char* DecodeErrorToString(sh::BundleDecodeError error) {
@@ -605,6 +607,15 @@ bool EnsureRuntimeLocked(dinero::WalletManager& wallet, std::string* error) {
 }
 
 } // namespace
+
+void ReleaseRuntimeStoreOfWallet(const std::string& wallet_name) {
+    std::lock_guard<std::mutex> lock(g_runtime_mutex);
+    if (g_runtime &&
+        std::filesystem::path(g_runtime->store_path).filename().string() ==
+            "shielded_notes_" + wallet_name + ".sqlite") {
+        g_runtime.reset();
+    }
+}
 
 bool EnsureWalletRuntime(dinero::WalletManager& wallet, std::string* error) {
     RuntimeWalletLock lock(wallet);

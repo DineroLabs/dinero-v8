@@ -73,6 +73,7 @@ static inline char* mkdtemp(char* tmpl) {
 #include "wallet/bip39.h"
 #include "wallet/taproot_keys.h"
 #include "wallet/wallet_manager.h"
+#include "wallet/wallet_store_files.h"
 #include "wallet/v7_p2mr_store.h"
 #include "wallet/p2mr_address.h"
 #include "wallet/secure_keypair.h"
@@ -1801,6 +1802,204 @@ TEST(WalletMainnetReadiness, InitialOwnerRecoveryNeverGeneratesHistoricalPq) {
         EXPECT_EQ(wallet.getSetting("wallet_initial_owner_v1"), owner);
         EXPECT_TRUE(wallet.getSetting("v7_pq_master_key_encrypted").empty());
     }
+    fs::remove_all(root);
+}
+
+namespace {
+std::string ReadAll(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+}
+void WriteAll(const fs::path& file, const std::string& bytes) {
+    std::ofstream(file, std::ios::binary) << bytes;
+}
+// Files under wallets/leftover/, if any.
+size_t LeftoverFiles(const fs::path& wallets) {
+    size_t n = 0;
+    std::error_code ec;
+    if (!fs::exists(wallets / "leftover", ec)) return 0;
+    for (const auto& entry : fs::recursive_directory_iterator(wallets / "leftover"))
+        n += entry.is_regular_file() ? 1 : 0;
+    return n;
+}
+}  // namespace
+
+// wallet.delete is all or nothing: if the registry cannot drop the wallet,
+// it stays registered with its P2MR and note stores where they were (they
+// used to be moved aside first, and left there).
+TEST(WalletMainnetReadiness, DeleteRefusedByTheRegistryLeavesTheStoresInPlace) {
+    const auto root = make_temp_dir("din_delete_registry_refused_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    {
+        dinero::WalletManager wallet(data);
+        wallet.createFromGeneratedBip39("keep", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("other", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open("other");
+        const auto wallets = data / "wallets";
+        WriteAll(wallets / "v7_p2mr_keep.sqlite", "p2mr keys of keep");
+        WriteAll(wallets / "v7_p2mr_keep.sqlite-wal", "p2mr log of keep");
+        {
+            sqlite3* notes = nullptr;
+            ASSERT_EQ(sqlite3_open((wallets / "shielded_notes_keep.sqlite").string().c_str(), &notes), SQLITE_OK);
+            ASSERT_EQ(sqlite3_exec(notes, "CREATE TABLE marker(x)", nullptr, nullptr, nullptr), SQLITE_OK);
+            sqlite3_close(notes);
+        }
+        const auto notes_bytes = ReadAll(wallets / "shielded_notes_keep.sqlite");
+
+        sqlite3* registry = nullptr;
+        ASSERT_EQ(sqlite3_open((data / "wallet_registry.db").string().c_str(), &registry), SQLITE_OK);
+        ASSERT_EQ(sqlite3_exec(registry, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr), SQLITE_OK);
+        EXPECT_THROW(wallet.remove("keep"), std::runtime_error);
+        sqlite3_exec(registry, "ROLLBACK", nullptr, nullptr, nullptr);
+        sqlite3_close(registry);
+
+        EXPECT_TRUE(wallet.exists("keep"));
+        EXPECT_EQ(ReadAll(wallets / "v7_p2mr_keep.sqlite"), "p2mr keys of keep");
+        EXPECT_EQ(ReadAll(wallets / "v7_p2mr_keep.sqlite-wal"), "p2mr log of keep");
+        EXPECT_EQ(ReadAll(wallets / "shielded_notes_keep.sqlite"), notes_bytes);
+        EXPECT_EQ(LeftoverFiles(wallets), 0u);
+        wallet.open("keep");  // still a whole wallet
+        EXPECT_EQ(wallet.current(), "keep");
+        wallet.open("other");
+
+        // Once the registry can drop it, the delete goes through.
+        wallet.remove("keep");
+        EXPECT_FALSE(wallet.exists("keep"));
+        EXPECT_FALSE(fs::exists(wallets / "v7_p2mr_keep.sqlite"));
+        EXPECT_EQ(LeftoverFiles(wallets), 3u);
+    }
+    fs::remove_all(root);
+}
+
+// The registry row goes first, then the stores are moved aside. A move that
+// fails after that (or a crash between the two) leaves a deleted wallet's
+// stores under its name, never a registered wallet whose stores are in
+// wallets/leftover/. A later wallet under the name never picks them up:
+// create() moves them aside first.
+TEST(WalletMainnetReadiness, DeleteWhoseStoresCannotBeMovedStillDeletes) {
+    const auto root = make_temp_dir("din_delete_move_fails_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    {
+        dinero::WalletManager wallet(data);
+        wallet.createFromGeneratedBip39("gone", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("other", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open("other");
+        const auto wallets = data / "wallets";
+        WriteAll(wallets / "v7_p2mr_gone.sqlite", "p2mr keys of gone");
+        WriteAll(wallets / "leftover", "a file where the leftover folder goes");  // the move cannot happen
+
+        ASSERT_NO_THROW(wallet.remove("gone"));
+        EXPECT_FALSE(wallet.exists("gone"));
+        EXPECT_FALSE(fs::exists(wallets / "wallet_gone.db"));
+        EXPECT_EQ(ReadAll(wallets / "v7_p2mr_gone.sqlite"), "p2mr keys of gone");
+
+        // A new wallet under the name sets the old store aside, kept.
+        fs::remove(wallets / "leftover");
+        wallet.createFromGeneratedBip39("gone", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        EXPECT_NE(ReadAll(wallets / "v7_p2mr_gone.sqlite"), "p2mr keys of gone");
+        EXPECT_EQ(LeftoverFiles(wallets), 1u);
+    }
+    fs::remove_all(root);
+}
+
+// The unspent-coin check fails closed: a wallet database that exists but
+// cannot be read counts as holding coins, so the delete is refused and
+// nothing changes. A wallet whose database is missing holds no coins.
+TEST(WalletMainnetReadiness, DeleteRefusedWhenTheWalletDatabaseCannotBeRead) {
+    const auto root = make_temp_dir("din_delete_unreadable_db_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    {
+        dinero::WalletManager wallet(data);
+        wallet.createFromGeneratedBip39("keep", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("lost", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("other", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open("other");
+        const auto wallets = data / "wallets";
+        const auto db = wallets / "wallet_keep.db";
+        ASSERT_TRUE(fs::exists(db));
+        const auto names = [&] {
+            std::vector<std::string> out;
+            for (const auto& e : fs::directory_iterator(wallets)) out.push_back(e.path().filename().string());
+            std::sort(out.begin(), out.end());
+            return out;
+        };
+
+        // An unspent coin refuses the delete, and the check leaves no file
+        // behind (a read-only connection would leave -wal/-shm here).
+        {
+            sqlite3* w = nullptr;
+            ASSERT_EQ(sqlite3_open(db.string().c_str(), &w), SQLITE_OK);
+            ASSERT_EQ(sqlite3_exec(w, "INSERT INTO utxos (wallet_id, txid, vout, address, amount, script_pubkey, height) "
+                                      "VALUES (1, 'aa', 0, 'addr', 5000, '51', 1)", nullptr, nullptr, nullptr), SQLITE_OK);
+            sqlite3_close(w);
+        }
+        const auto before = names();
+        EXPECT_THROW(wallet.remove("keep"), std::runtime_error);
+        EXPECT_TRUE(wallet.exists("keep"));
+        EXPECT_EQ(names(), before);
+        {
+            sqlite3* w = nullptr;
+            ASSERT_EQ(sqlite3_open(db.string().c_str(), &w), SQLITE_OK);
+            ASSERT_EQ(sqlite3_exec(w, "DELETE FROM utxos", nullptr, nullptr, nullptr), SQLITE_OK);
+            sqlite3_close(w);
+        }
+
+        const auto good = ReadAll(db);
+        WriteAll(db, std::string(4096, 'x'));  // not a database
+
+        EXPECT_THROW(wallet.remove("keep"), std::runtime_error);
+        EXPECT_TRUE(wallet.exists("keep"));
+        EXPECT_EQ(ReadAll(db), std::string(4096, 'x'));
+        EXPECT_EQ(LeftoverFiles(wallets), 0u);
+
+        // Readable again, it deletes.
+        WriteAll(db, good);
+        ASSERT_NO_THROW(wallet.remove("keep"));
+        EXPECT_FALSE(wallet.exists("keep"));
+
+        // No database at all: nothing to hold coins, and none is created.
+        fs::remove(wallets / "wallet_lost.db");
+        ASSERT_NO_THROW(wallet.remove("lost"));
+        EXPECT_FALSE(wallet.exists("lost"));
+        EXPECT_FALSE(fs::exists(wallets / "wallet_lost.db"));
+    }
+    fs::remove_all(root);
+}
+
+// A move that fails partway puts back what it had moved, so a wallet's
+// stores are never split between wallets/ and wallets/leftover/.
+TEST(WalletMainnetReadiness, StoresMovedAsideAllOrNothing) {
+    const auto root = make_temp_dir("din_stores_aside_");
+    const auto wallets = root / "wallets";
+    fs::create_directories(wallets);
+    const std::vector<std::string> names = {"v7_p2mr_w.sqlite", "v7_p2mr_w.sqlite-wal", "v7_p2mr_w.sqlite-shm",
+                                            "shielded_notes_w.sqlite"};
+    for (const auto& name : names) WriteAll(wallets / name, "bytes of " + name);
+
+    int calls = 0;
+    const dinero::wallet::StoreRename third_fails =
+        [&](const fs::path& from, const fs::path& to, std::error_code& ec) {
+            if (++calls == 3) { ec = std::make_error_code(std::errc::io_error); return; }
+            fs::rename(from, to, ec);
+        };
+    EXPECT_THROW(dinero::wallet::MoveWalletStoresAside(wallets, "w", third_fails), std::runtime_error);
+    EXPECT_GE(calls, 3);
+    for (const auto& name : names) EXPECT_EQ(ReadAll(wallets / name), "bytes of " + name) << name;
+    EXPECT_EQ(LeftoverFiles(wallets), 0u);
+
+    // A whole move can be put back too (a later step of a delete failed).
+    auto aside = dinero::wallet::MoveWalletStoresAside(wallets, "w");
+    EXPECT_EQ(aside.moved.size(), names.size());
+    EXPECT_FALSE(fs::exists(wallets / "v7_p2mr_w.sqlite"));
+    EXPECT_TRUE(aside.PutBack());
+    for (const auto& name : names) EXPECT_EQ(ReadAll(wallets / name), "bytes of " + name) << name;
+    EXPECT_EQ(LeftoverFiles(wallets), 0u);
     fs::remove_all(root);
 }
 

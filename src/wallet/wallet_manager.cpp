@@ -4,6 +4,8 @@
 #include <climits>
 #include <cstring>
 #include "wallet/wallet_manager.h"
+#include "wallet/wallet_store_files.h"
+#include "wallet/wallet_paths.h"
 #include "consensus/coin_type.h"
 #include "consensus/subsidy.h"   // For ConsensusSubsidy::UNA_PER_DIN
 #include "wallet/hd_wallet.h"    // For HDWallet Taproot address methods
@@ -454,7 +456,7 @@ std::string WalletManager::resolveWalletSchemaPath() const {
 }
 
 void WalletManager::initializeRegistry() {
-    const auto registryPath = (dataDir_ / "wallet_registry.db").string();
+    const auto registryPath = dinero::wallet::Utf8String(dataDir_ / "wallet_registry.db");
 
     WLOG_INFO("WalletManager opening registry: " + registryPath);
 
@@ -509,7 +511,178 @@ void WalletManager::initializeRegistry() {
 
     exec(registry_db_, "INSERT OR IGNORE INTO schema_version (version) VALUES (1)");
 
+    removeRowsLeftByOldNameRule();
+
     WLOG_INFO("Wallet registry initialized");
+}
+
+namespace {
+std::string CleanWalletName(const std::string& in, bool keepLetters);  // defined with sanitize()
+
+}  // namespace
+
+namespace wallet {
+
+std::vector<std::filesystem::path> WalletStoreFiles(const std::filesystem::path& wallets_dir,
+                                                    const std::string& name) {
+    std::vector<std::filesystem::path> out;
+    for (const std::string& stem : {"v7_p2mr_" + name + ".sqlite", "shielded_notes_" + name + ".sqlite"}) {
+        for (const char* suffix : {"", "-wal", "-shm", "-journal"}) out.push_back(wallets_dir / Utf8Path(stem + suffix));
+    }
+    return out;
+}
+
+namespace {
+void RenameFile(const StoreRename& rename, const std::filesystem::path& from, const std::filesystem::path& to,
+                std::error_code& ec) {
+    if (rename) rename(from, to, ec);
+    else std::filesystem::rename(from, to, ec);
+}
+}  // namespace
+
+bool WalletStoresAside::PutBack(const StoreRename& rename) {
+    bool all = true;
+    for (auto it = moved.rbegin(); it != moved.rend(); ++it) {
+        std::error_code ec;
+        RenameFile(rename, it->second, it->first, ec);
+        if (ec) {
+            all = false;
+            g_logger.error("Could not move " + Utf8String(it->second) + " back to " + Utf8String(it->first) + ": " +
+                           ec.message());
+        }
+    }
+    if (all) {
+        moved.clear();
+        std::error_code ec;
+        if (!folder.empty()) std::filesystem::remove(folder, ec);  // only if empty
+    }
+    return all;
+}
+
+WalletStoresAside MoveWalletStoresAside(const std::filesystem::path& wallets_dir, const std::string& name,
+                                        const StoreRename& rename) {
+    WalletStoresAside aside;
+    std::vector<std::filesystem::path> present;
+    for (const auto& file : WalletStoreFiles(wallets_dir, name)) {
+        std::error_code ec;
+        if (std::filesystem::exists(file, ec) || ec) present.push_back(file);
+    }
+    if (present.empty()) return aside;
+    const auto stamp = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    const std::filesystem::path base = wallets_dir / "leftover" / Utf8Path(name + "-" + std::to_string(stamp));
+    std::filesystem::path folder = base;
+    for (int n = 2; ; ++n) {
+        std::error_code ec;
+        std::filesystem::create_directories(folder.parent_path(), ec);
+        if (ec) throw std::runtime_error("Cannot create " + Utf8String(folder.parent_path()) + ": " + ec.message());
+        if (std::filesystem::create_directory(folder, ec)) break;  // a new, empty folder
+        if (ec || n > 1000) throw std::runtime_error("Cannot create a folder for old files of '" + name + "'");
+        folder = Utf8Path(Utf8String(base) + "-" + std::to_string(n));
+    }
+    aside.folder = folder;
+    for (const auto& file : present) {
+        std::error_code ec;
+        RenameFile(rename, file, folder / file.filename(), ec);
+        if (ec) {
+            const std::string why = "Cannot move " + Utf8String(file.filename()) + " aside: " + ec.message();
+            if (!aside.PutBack(rename))
+                throw std::runtime_error(why + "; files already moved are left in " + Utf8String(folder));
+            throw std::runtime_error(why);
+        }
+        aside.moved.emplace_back(file, folder / file.filename());
+    }
+    return aside;
+}
+
+}  // namespace wallet
+
+void WalletManager::removeRowsLeftByOldNameRule() {
+    // Nodes before this version stored a new wallet under its name with every
+    // non-ASCII letter and punctuation mark dropped ("Štednja" -> "tednja"),
+    // then wrote a second row under the name as typed, pointing at a file that
+    // never existed. That row lists a wallet that cannot be opened. Remove a
+    // row only when all of this holds, so no other row is ever touched:
+    //   - the old rule changes its name, and the row under the old-rule name
+    //     has its wallet file (old nodes stored every real wallet that way);
+    //   - nothing exists under the row's own name: no file at its stored
+    //     path, no wallet_<name>.db (or -wal) and no p2mr or note sidecar.
+    // A selection pointing at the removed row moves to that wallet.
+    struct Row { sqlite3_int64 id; std::string name; std::string path; };
+    std::vector<Row> rows;
+    {
+        sqlite3_stmt* stmt = nullptr;
+        if (sqlite3_prepare_v2(registry_db_, "SELECT id, name, path FROM wallets", -1, &stmt, nullptr) != SQLITE_OK) {
+            if (stmt) sqlite3_finalize(stmt);
+            WLOG_WARN("Wallet registry: could not read rows to check for old-name leftovers");
+            return;
+        }
+        const auto text = [&](int column) {
+            const unsigned char* t = sqlite3_column_text(stmt, column);
+            return t ? std::string(reinterpret_cast<const char*>(t)) : std::string();
+        };
+        while (sqlite3_step(stmt) == SQLITE_ROW) rows.push_back({sqlite3_column_int64(stmt, 0), text(1), text(2)});
+        sqlite3_finalize(stmt);
+    }
+
+    const std::filesystem::path wallets_dir = dataDir_ / "wallets";
+    // A path that cannot be checked counts as present: keep the row.
+    const auto present = [](const std::filesystem::path& p) {
+        std::error_code ec;
+        const bool exists = std::filesystem::exists(p, ec);
+        return exists || static_cast<bool>(ec);
+    };
+    // A stored path or name that is not valid UTF-8 (an older build may have
+    // written one in the ANSI code page) cannot be checked either: present.
+    const auto present_utf8 = [&](const std::filesystem::path& dir, const std::string& utf8) {
+        try {
+            return present(dir / dinero::wallet::Utf8Path(utf8));
+        } catch (const std::exception&) {
+            return true;
+        }
+    };
+    const auto anything_under = [&](const Row& row) {
+        if (!row.path.empty() && present_utf8({}, row.path)) return true;
+        for (const std::string& file : {"wallet_" + row.name + ".db", "wallet_" + row.name + ".db-wal",
+                                        "v7_p2mr_" + row.name + ".sqlite", "shielded_notes_" + row.name + ".sqlite"}) {
+            if (present_utf8(wallets_dir, file)) return true;
+        }
+        return false;
+    };
+
+    for (const Row& row : rows) {
+        const std::string old_name = CleanWalletName(row.name, /*keepLetters=*/false);
+        if (old_name.empty() || old_name == row.name) continue;
+        const auto sibling = std::find_if(rows.begin(), rows.end(), [&](const Row& r) { return r.name == old_name; });
+        if (sibling == rows.end()) continue;
+        const bool sibling_has_file = (!sibling->path.empty() && present_utf8({}, sibling->path)) ||
+                                      present_utf8(wallets_dir, "wallet_" + old_name + ".db");
+        if (!sibling_has_file || anything_under(row)) continue;
+
+        bool ok = sqlite3_exec(registry_db_, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) == SQLITE_OK;
+        const auto step = [&](const char* sql, sqlite3_int64 a, sqlite3_int64 b, bool two) {
+            sqlite3_stmt* stmt = nullptr;
+            bool done = sqlite3_prepare_v2(registry_db_, sql, -1, &stmt, nullptr) == SQLITE_OK;
+            if (done) {
+                sqlite3_bind_int64(stmt, 1, a);
+                if (two) sqlite3_bind_int64(stmt, 2, b);
+                done = sqlite3_step(stmt) == SQLITE_DONE;
+            }
+            if (stmt) sqlite3_finalize(stmt);
+            return done;
+        };
+        ok = ok && step("UPDATE wallet_selection SET wallet_id = ?1 WHERE wallet_id = ?2", sibling->id, row.id, true);
+        ok = ok && step("DELETE FROM wallets WHERE id = ?1", row.id, 0, false);
+        ok = ok && sqlite3_exec(registry_db_, "COMMIT", nullptr, nullptr, nullptr) == SQLITE_OK;
+        if (!ok) {
+            sqlite3_exec(registry_db_, "ROLLBACK", nullptr, nullptr, nullptr);
+            WLOG_WARN("Wallet registry: could not remove the row left under the typed name of wallet '" +
+                      old_name + "'");
+            continue;
+        }
+        WLOG_WARN("Wallet registry: removed a row with no wallet file that an older version left under the "
+                  "typed name of wallet '" + old_name + "'; that wallet is unchanged");
+    }
 }
 
 void WalletManager::initializeDatabase() {
@@ -1837,14 +2010,22 @@ void WalletManager::createWithInitialSeed(
     // ═══════════════════════════════════════════════════════════════
 
     // Build wallet database path
-    std::filesystem::path walletPath = dataDir_ / "wallets" / ("wallet_" + cleanName + ".db");
-    std::string walletPathStr = walletPath.string();
+    std::filesystem::path walletPath = dataDir_ / "wallets" / dinero::wallet::Utf8Path("wallet_" + cleanName + ".db");
+    std::string walletPathStr = dinero::wallet::Utf8String(walletPath);
 
     WLOG_INFO("[CREATE] Wallet database path: " + walletPathStr);
 
     // Check if wallet file already exists (shouldn't happen due to exists() check)
     if (std::filesystem::exists(walletPath)) {
         throw std::runtime_error("Wallet database file already exists: " + walletPathStr);
+    }
+
+    // Stores an older version's delete left under this name would be taken
+    // over by the new wallet (its keys and notes would show up in it). Move
+    // them aside, kept, before creating anything; refuse if that fails.
+    if (const size_t moved = dinero::wallet::MoveWalletStoresAside(walletPath.parent_path(), cleanName).moved.size()) {
+        WLOG_WARN("[CREATE] Moved " + std::to_string(moved) + " file(s) an earlier wallet named '" + cleanName +
+                  "' left behind to wallets/leftover/");
     }
 
     // Create new wallet database
@@ -2110,14 +2291,14 @@ void WalletManager::open(const std::string& name) {
     // canonical wallet file under the current dataDir_ whenever it exists and
     // repair the registry even if the stale absolute path also still exists.
     const std::filesystem::path expected =
-        dataDir_ / "wallets" / ("wallet_" + name + ".db");
+        dataDir_ / "wallets" / dinero::wallet::Utf8Path("wallet_" + name + ".db");
     if (std::filesystem::exists(expected) &&
-        std::filesystem::path(walletPath).lexically_normal() != expected.lexically_normal()) {
+        dinero::wallet::Utf8Path(walletPath).lexically_normal() != expected.lexically_normal()) {
         WLOG_WARN("[OPEN] Registry path belongs to an old data directory; repairing to: " +
-                  expected.string());
-        walletPath = expected.string();
+                  dinero::wallet::Utf8String(expected));
+        walletPath = dinero::wallet::Utf8String(expected);
         updateWalletPathInRegistry(name, walletPath);
-    } else if (!std::filesystem::exists(walletPath)) {
+    } else if (!std::filesystem::exists(dinero::wallet::Utf8Path(walletPath))) {
         throw std::runtime_error("Wallet database file not found: " + walletPath);
     }
 
@@ -2218,43 +2399,93 @@ void WalletManager::open(const std::string& name) {
 void WalletManager::rename(const std::string& oldName, const std::string& newName) {
     std::lock_guard<std::recursive_mutex> database_lock(database_lifecycle_mutex_);
     if (database_leases_ != 0) throw std::logic_error("Cannot rename wallet during database delivery");
+    if (!registry_db_) throw std::runtime_error("Wallet registry not available");
     const std::string cleanNewName = sanitize(newName);
     if (cleanNewName.empty()) {
         throw std::invalid_argument("Invalid new wallet name");
     }
-    
     if (!exists(oldName)) {
         throw std::runtime_error("Wallet not found: " + oldName);
     }
-    
+    if (cleanNewName == oldName) {
+        throw std::invalid_argument("The wallet is already named " + oldName);
+    }
+    // The open wallet's files are held open and its name is bound into
+    // sessions and stores; rename only a wallet that is not open.
+    if (current_ == oldName) {
+        throw std::runtime_error("Wallet '" + oldName + "' is open; open another wallet before renaming it");
+    }
     if (exists(cleanNewName)) {
         throw std::runtime_error("Wallet already exists: " + cleanNewName);
     }
-    
-    sqlite3_stmt* stmt;
-    const char* sql = "UPDATE wallets SET name = ? WHERE name = ?";
-    
-    int rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        throw std::runtime_error("Failed to prepare wallet rename: " + std::string(sqlite3_errmsg(db_)));
+
+    // Everything stored under the name: the wallet database, the p2mr key
+    // store and the shielded note store, each with its SQLite side files.
+    const std::filesystem::path dir = dataDir_ / "wallets";
+    const auto files_for = [&](const std::string& name) {
+        std::vector<std::filesystem::path> out;
+        for (const std::string& stem : {"wallet_" + name + ".db", "v7_p2mr_" + name + ".sqlite",
+                                        "shielded_notes_" + name + ".sqlite"}) {
+            for (const char* suffix : {"", "-wal", "-shm", "-journal"}) out.push_back(dir / dinero::wallet::Utf8Path(stem + suffix));
+        }
+        return out;
+    };
+    // A path that cannot be checked counts as present.
+    const auto present = [](const std::filesystem::path& p) {
+        std::error_code ec;
+        const bool exists_now = std::filesystem::exists(p, ec);
+        return exists_now || static_cast<bool>(ec);
+    };
+    const std::vector<std::filesystem::path> from = files_for(oldName);
+    const std::vector<std::filesystem::path> to = files_for(cleanNewName);
+    if (!present(from.front())) {
+        throw std::runtime_error("Wallet file for '" + oldName + "' is not in the wallets folder; it cannot be renamed");
     }
-    
-    sqlite3_bind_text(stmt, 1, cleanNewName.c_str(), -1, SQLITE_STATIC);
-    sqlite3_bind_text(stmt, 2, oldName.c_str(), -1, SQLITE_STATIC);
-    
-    rc = sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-    
-    if (rc != SQLITE_DONE) {
-        throw std::runtime_error("Failed to rename wallet: " + std::string(sqlite3_errmsg(db_)));
+    // A leftover file under the new name would be taken over by this wallet.
+    for (const auto& target : to) {
+        if (present(target)) {
+            throw std::runtime_error("A file named " + dinero::wallet::Utf8String(target.filename()) +
+                                     " is already in the wallets folder; choose another name");
+        }
     }
-    
-    // Update current wallet name if it was the renamed one
-    if (current_ == oldName) {
-        AdvanceDatabaseSession();
-        current_ = cleanNewName;
+
+    std::vector<size_t> moved;
+    const auto undo_moves = [&]() {
+        for (auto it = moved.rbegin(); it != moved.rend(); ++it) {
+            std::error_code ec;
+            std::filesystem::rename(to[*it], from[*it], ec);
+            if (ec) WLOG_ERR("[RENAME] Could not move " + dinero::wallet::Utf8String(to[*it]) + " back: " + ec.message());
+        }
+    };
+    for (size_t i = 0; i < from.size(); ++i) {
+        std::error_code ec;
+        if (!std::filesystem::exists(from[i], ec)) continue;
+        std::filesystem::rename(from[i], to[i], ec);
+        if (ec) {
+            undo_moves();
+            throw std::runtime_error("Could not rename " + dinero::wallet::Utf8String(from[i].filename()) + ": " + ec.message());
+        }
+        moved.push_back(i);
     }
-    
+
+    // Same row, so its id (and a wallet selection pointing at it) is kept.
+    sqlite3_stmt* stmt = nullptr;
+    const char* sql = "UPDATE wallets SET name = ?1, path = ?2 WHERE name = ?3";
+    bool updated = sqlite3_prepare_v2(registry_db_, sql, -1, &stmt, nullptr) == SQLITE_OK;
+    if (updated) {
+        const std::string new_path = dinero::wallet::Utf8String(to.front());
+        sqlite3_bind_text(stmt, 1, cleanNewName.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(stmt, 2, new_path.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(stmt, 3, oldName.c_str(), -1, SQLITE_TRANSIENT);
+        updated = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(registry_db_) == 1;
+    }
+    const std::string sql_error = sqlite3_errmsg(registry_db_);
+    if (stmt) sqlite3_finalize(stmt);
+    if (!updated) {
+        undo_moves();
+        throw std::runtime_error("Failed to rename wallet in the registry: " + sql_error);
+    }
+
     g_logger.info("Renamed wallet: " + oldName + " -> " + cleanNewName);
 }
 
@@ -2277,50 +2508,129 @@ void WalletManager::remove(const std::string& name) {
         throw std::runtime_error("Wallet path not found in registry: " + name);
     }
 
-    // Safety check: don't delete wallets with unspent UTXOs.
-    int utxo_count = 0;
-    sqlite3* wallet_db = nullptr;
-    if (sqlite3_open(wallet_path.c_str(), &wallet_db) == SQLITE_OK) {
-        sqlite3_stmt* utxo_stmt = nullptr;
-        const char* utxo_sql = "SELECT COUNT(*) FROM utxos WHERE is_spent = 0";
-        if (sqlite3_prepare_v2(wallet_db, utxo_sql, -1, &utxo_stmt, nullptr) == SQLITE_OK) {
-            if (sqlite3_step(utxo_stmt) == SQLITE_ROW) {
-                utxo_count = sqlite3_column_int(utxo_stmt, 0);
+    // Safety check: don't delete wallets with unspent UTXOs. A missing
+    // database is not created, and one that exists but cannot be read counts
+    // as holding coins. The connection is query-only rather than read-only:
+    // a read-only connection to a WAL database leaves its -wal and -shm files
+    // behind when it closes.
+    {
+        std::error_code ec;
+        if (std::filesystem::exists(dinero::wallet::Utf8Path(wallet_path), ec) || ec) {
+            sqlite3* wallet_db = nullptr;
+            bool readable = sqlite3_open_v2(wallet_path.c_str(), &wallet_db, SQLITE_OPEN_READWRITE, nullptr) == SQLITE_OK &&
+                            sqlite3_exec(wallet_db, "PRAGMA query_only = ON", nullptr, nullptr, nullptr) == SQLITE_OK;
+            long long utxo_count = 0;
+            if (readable) {
+                sqlite3_stmt* q = nullptr;
+                const char* has_table = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='utxos'";
+                readable = sqlite3_prepare_v2(wallet_db, has_table, -1, &q, nullptr) == SQLITE_OK &&
+                           sqlite3_step(q) == SQLITE_ROW;
+                const bool table = readable && sqlite3_column_int(q, 0) > 0;
+                if (q) sqlite3_finalize(q);
+                q = nullptr;
+                if (readable && table) {
+                    const char* utxo_sql = "SELECT COUNT(*) FROM utxos WHERE is_spent = 0";
+                    readable = sqlite3_prepare_v2(wallet_db, utxo_sql, -1, &q, nullptr) == SQLITE_OK &&
+                               sqlite3_step(q) == SQLITE_ROW;
+                    if (readable) utxo_count = sqlite3_column_int64(q, 0);
+                    if (q) sqlite3_finalize(q);
+                }
             }
-            sqlite3_finalize(utxo_stmt);
+            if (wallet_db) sqlite3_close(wallet_db);
+            if (!readable) {
+                throw std::runtime_error("Cannot delete wallet: its wallet database could not be read");
+            }
+            if (utxo_count > 0) {
+                throw std::runtime_error("Cannot delete wallet with unspent UTXOs (" + std::to_string(utxo_count) + ")");
+            }
         }
-        sqlite3_close(wallet_db);
     }
 
-    if (utxo_count > 0) {
-        throw std::runtime_error("Cannot delete wallet with unspent UTXOs (" + std::to_string(utxo_count) + ")");
+    // Shielded notes live in their own store. Notes of the legacy key scheme
+    // carry keys the sender chose, which the recovery phrase cannot rebuild,
+    // so a wallet with an unspent note is not deleted. A store that exists
+    // but cannot be read counts as holding one.
+    {
+        const std::filesystem::path notes = dataDir_ / "wallets" / dinero::wallet::Utf8Path("shielded_notes_" + name + ".sqlite");
+        std::error_code ec;
+        if (std::filesystem::exists(notes, ec) || ec) {
+            sqlite3* notes_db = nullptr;
+            bool readable = sqlite3_open_v2(dinero::wallet::Utf8String(notes).c_str(), &notes_db, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK;
+            long long unspent = 0;
+            if (readable) {
+                sqlite3_stmt* q = nullptr;
+                const char* has_table = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='shielded_notes'";
+                readable = sqlite3_prepare_v2(notes_db, has_table, -1, &q, nullptr) == SQLITE_OK &&
+                           sqlite3_step(q) == SQLITE_ROW;
+                const bool table = readable && sqlite3_column_int(q, 0) > 0;
+                if (q) sqlite3_finalize(q);
+                q = nullptr;
+                if (readable && table) {
+                    const char* count_sql = "SELECT COUNT(*) FROM shielded_notes WHERE spent = 0 AND value_una > 0";
+                    readable = sqlite3_prepare_v2(notes_db, count_sql, -1, &q, nullptr) == SQLITE_OK &&
+                               sqlite3_step(q) == SQLITE_ROW;
+                    if (readable) unspent = sqlite3_column_int64(q, 0);
+                    if (q) sqlite3_finalize(q);
+                }
+            }
+            if (notes_db) sqlite3_close(notes_db);
+            if (!readable) {
+                throw std::runtime_error("Cannot delete wallet: its shielded note store could not be read");
+            }
+            if (unspent > 0) {
+                throw std::runtime_error("Cannot delete wallet with unspent shielded notes (" +
+                                         std::to_string(unspent) + ")");
+            }
+        }
     }
 
-    // Delete wallet record from registry.
-    sqlite3_stmt* stmt = nullptr;
-    int rc = SQLITE_ERROR;
-    const char* delete_sql = "DELETE FROM wallets WHERE name = ?";
-    rc = sqlite3_prepare_v2(registry_db_, delete_sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        throw std::runtime_error("Failed to prepare wallet deletion: " + std::string(sqlite3_errmsg(registry_db_)));
+    // The registry row is deleted first, then the wallet's post-quantum key
+    // and shielded note stores are moved to wallets/leftover/ (kept, not
+    // destroyed, so a later wallet under this name never picks them up). In
+    // this order no failure or crash leaves a registered wallet whose stores
+    // are gone: before the commit nothing has moved; after it, a move that
+    // fails (or never happens) leaves a deleted wallet's stores under its
+    // name, which create() moves aside before reusing the name.
+    const auto registry_error = [&](const std::string& what) {
+        return std::runtime_error(what + ": " + std::string(sqlite3_errmsg(registry_db_)));
+    };
+    if (sqlite3_exec(registry_db_, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) != SQLITE_OK) {
+        throw registry_error("Failed to delete wallet from registry");
     }
+    struct Rollback {
+        sqlite3* db;
+        bool active = true;
+        ~Rollback() { if (active) sqlite3_exec(db, "ROLLBACK", nullptr, nullptr, nullptr); }
+    } rollback{registry_db_};
+    {
+        sqlite3_stmt* stmt = nullptr;
+        if (sqlite3_prepare_v2(registry_db_, "DELETE FROM wallets WHERE name = ?", -1, &stmt, nullptr) != SQLITE_OK) {
+            throw registry_error("Failed to prepare wallet deletion");
+        }
+        sqlite3_bind_text(stmt, 1, name.c_str(), -1, SQLITE_STATIC);
+        const int rc = sqlite3_step(stmt);
+        sqlite3_finalize(stmt);
+        if (rc != SQLITE_DONE) throw registry_error("Failed to delete wallet from registry");
+    }
+    if (sqlite3_exec(registry_db_, "COMMIT", nullptr, nullptr, nullptr) != SQLITE_OK) {
+        throw registry_error("Failed to delete wallet from registry");
+    }
+    rollback.active = false;
 
-    sqlite3_bind_text(stmt, 1, name.c_str(), -1, SQLITE_STATIC);
-
-    rc = sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-
-    if (rc != SQLITE_DONE) {
-        throw std::runtime_error("Failed to delete wallet from registry: " + std::string(sqlite3_errmsg(registry_db_)));
+    try {
+        dinero::wallet::MoveWalletStoresAside(dataDir_ / "wallets", name);  // all or nothing
+    } catch (const std::exception& e) {
+        WLOG_WARN("Deleted wallet '" + name + "' from the registry, but its stores could not be moved to "
+                  "wallets/leftover/ and stay in wallets/: " + std::string(e.what()));
     }
 
     // Delete wallet files from disk.
-    std::error_code ec;
-    std::filesystem::remove(wallet_path, ec);
-    std::filesystem::remove(wallet_path + "-wal", ec);
-    std::filesystem::remove(wallet_path + "-shm", ec);
-    if (ec) {
-        WLOG_WARN("Deleted wallet from registry but failed to remove some files: " + wallet_path + " (" + ec.message() + ")");
+    for (const std::string& file : {wallet_path, wallet_path + "-wal", wallet_path + "-shm"}) {
+        std::error_code ec;
+        std::filesystem::remove(dinero::wallet::Utf8Path(file), ec);
+        if (ec) {
+            WLOG_WARN("Deleted wallet from registry but failed to remove " + file + " (" + ec.message() + ")");
+        }
     }
 
     g_logger.info("Deleted wallet: " + name);
@@ -2575,7 +2885,7 @@ void NativeP2MROpenTarget(sqlite3* db, int64_t generation, const std::string& st
         sqlite3_exec(db, kNativeP2MRTargetSchema, nullptr, nullptr, nullptr) != SQLITE_OK)
         throw std::runtime_error("Native P2MR pool schema unavailable");
     std::vector<wallet::P2MRStoredAddress> stored;
-    if (!store_path.empty() && std::filesystem::exists(store_path)) {
+    if (!store_path.empty() && std::filesystem::exists(wallet::Utf8Path(store_path))) {
         wallet::V7P2MRStore store;
         if (store.OpenExistingReadOnly(store_path) != wallet::V7P2MRStore::OpenResult::Ok)
             throw std::runtime_error("Native P2MR pool key store unavailable");
@@ -3724,16 +4034,64 @@ void WalletManager::updateLastOpened(const std::string& name) {
     transaction.Commit();
 }
 
-std::string WalletManager::sanitize(const std::string& in) {
+namespace {
+
+// Length of the UTF-8 sequence that starts at in[i] if it is a well-formed
+// character worth keeping in a wallet name, else 0. Refuses overlong forms,
+// surrogates, code points above U+10FFFF, C1 controls, and the invisible
+// characters that make two names look alike or reorder text (zero-width,
+// direction marks and overrides, line/paragraph separators, BOM).
+size_t KeptWalletNameCharLength(const std::string& in, size_t i) {
+    const auto b = [&](size_t k) { return static_cast<unsigned char>(in[k]); };
+    const unsigned char lead = b(i);
+    size_t len = 0;
+    uint32_t cp = 0;
+    if (lead >= 0xC2 && lead <= 0xDF) { len = 2; cp = lead & 0x1F; }
+    else if (lead >= 0xE0 && lead <= 0xEF) { len = 3; cp = lead & 0x0F; }
+    else if (lead >= 0xF0 && lead <= 0xF4) { len = 4; cp = lead & 0x07; }
+    else return 0;
+    if (i + len > in.size()) return 0;
+    for (size_t k = 1; k < len; ++k) {
+        if ((b(i + k) & 0xC0) != 0x80) return 0;
+        cp = (cp << 6) | (b(i + k) & 0x3F);
+    }
+    if ((len == 3 && cp < 0x800) || (len == 4 && (cp < 0x10000 || cp > 0x10FFFF))) return 0;
+    if (cp >= 0xD800 && cp <= 0xDFFF) return 0;
+    if (cp <= 0x9F || cp == 0xA0 || cp == 0xAD) return 0;
+    if ((cp >= 0x200B && cp <= 0x200F) || (cp >= 0x2028 && cp <= 0x202E) ||
+        (cp >= 0x2060 && cp <= 0x2069) || cp == 0xFEFF) return 0;
+    return len;
+}
+
+// The wallet name as stored: the registry row name and the file stem
+// wallets/wallet_<name>.db are always this. ASCII letters, digits, space,
+// '_' and '-' are kept, and with keepLetters also every other well-formed
+// UTF-8 character; spaces are trimmed and collapsed; the result is at most
+// 64 bytes (cut at a character boundary) and never a Windows device name.
+// keepLetters=false is the rule nodes used before, kept to recognise the
+// rows that rule left behind.
+std::string CleanWalletName(const std::string& in, bool keepLetters) {
     std::string s;
     s.reserve(in.size());
-    
-    for (char c : in) {
-        if (std::isalnum(static_cast<unsigned char>(c)) || c == ' ' || c == '_' || c == '-') {
-            s += c;
+
+    for (size_t i = 0; i < in.size();) {
+        const char c = in[i];
+        const unsigned char u = static_cast<unsigned char>(c);
+        if (u < 0x80 || !keepLetters) {
+            // Explicit ASCII ranges: the same as the old rule's std::isalnum
+            // in the "C" locale this program always runs in, without
+            // depending on it.
+            const bool ascii_ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+            if (ascii_ok || c == ' ' || c == '_' || c == '-') s += c;
+            ++i;
+            continue;
         }
+        const size_t len = KeptWalletNameCharLength(in, i);
+        if (len == 0) { ++i; continue; }
+        s.append(in, i, len);
+        i += len;
     }
-    
+
     // Trim spaces
     auto l = s.find_first_not_of(' ');
     auto r = s.find_last_not_of(' ');
@@ -3757,27 +4115,55 @@ std::string WalletManager::sanitize(const std::string& in) {
     }
     
     // Limit length and avoid reserved names
-    if (out.length() > 64) {
+    if (keepLetters) {
+        // At most 64 characters (what the desktop app accepts) and 200 bytes
+        // (so "shielded_notes_<name>.sqlite-wal" stays under the 255-byte
+        // file name limit), cut at a character boundary; drop a space the
+        // cut leaves at the end (Windows strips it from file names).
+        size_t cut = 0, chars = 0;
+        while (cut < out.size() && chars < 64) {
+            size_t next = cut + 1;
+            while (next < out.size() && (static_cast<unsigned char>(out[next]) & 0xC0) == 0x80) ++next;
+            if (next > 200) break;
+            cut = next;
+            ++chars;
+        }
+        if (cut < out.size()) {
+            out.resize(cut);
+            while (!out.empty() && out.back() == ' ') out.pop_back();
+        }
+    } else if (out.length() > 64) {
         out = out.substr(0, 64);
     }
-    
+
     // Avoid Windows reserved names
     static const std::vector<std::string> reserved = {
         "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
     };
-    
+
     std::string upper = out;
-    std::transform(upper.begin(), upper.end(), upper.begin(), ::toupper);
-    
+    std::transform(upper.begin(), upper.end(), upper.begin(),
+                   [](char ch) { return static_cast<char>(std::toupper(static_cast<unsigned char>(ch))); });
+
     for (const auto& res : reserved) {
         if (upper == res) {
             out += "_";
             break;
         }
     }
-    
+
     return out;
+}
+
+}  // namespace
+
+std::string WalletManager::sanitize(const std::string& in) {
+    return CleanWalletName(in, /*keepLetters=*/true);
+}
+
+std::string WalletManager::canonicalWalletName(const std::string& name) {
+    return sanitize(name);
 }
 
 void WalletManager::unload() {
@@ -4307,7 +4693,7 @@ WalletManager::DatabaseLease::SealedFreshOrdinaryBirthHeight(uint64_t expected_s
     const auto pq_path=owner_.GetV7P2MRStorePath();
     if(pq_path.empty())throw std::runtime_error("Fresh ordinary PQ path unavailable");
     std::error_code error;
-    const auto status=std::filesystem::symlink_status(pq_path,error);
+    const auto status=wallet::Utf8SymlinkStatus(pq_path,error);
     if(error && error!=std::errc::no_such_file_or_directory)
         throw std::runtime_error("Fresh ordinary PQ storage unavailable");
     if(std::filesystem::exists(status)) {
@@ -5563,7 +5949,7 @@ void WalletManager::DatabaseLease::ValidateRecoveryInventoryInTransaction(
     std::map<std::vector<uint8_t>,std::string> pq_scripts;
     const auto path=owner_.GetV7P2MRStorePath();
     if(path.empty())throw std::runtime_error("Recovery PQ inventory path unavailable");
-    std::error_code error;const auto status=std::filesystem::symlink_status(path,error);
+    std::error_code error;const auto status=wallet::Utf8SymlinkStatus(path,error);
     if(error&&error!=std::errc::no_such_file_or_directory)throw std::runtime_error("Recovery PQ storage unavailable");
     if(std::filesystem::exists(status)) {
         wallet::V7P2MRStore store;
@@ -6975,7 +7361,7 @@ void WalletManager::unlockWallet(const std::string& passphrase, int timeoutSecon
         const auto path=GetV7P2MRStorePath();
         if(path.empty())throw std::runtime_error("PQ inventory path unavailable");
         std::error_code error;
-        const auto status=std::filesystem::symlink_status(path,error);
+        const auto status=wallet::Utf8SymlinkStatus(path,error);
         if(error && error!=std::errc::no_such_file_or_directory)
             throw std::runtime_error("PQ inventory storage unavailable");
         if(std::filesystem::exists(status)) {
@@ -7178,7 +7564,7 @@ std::string WalletManager::GetV7P2MRStorePath() const {
 #ifdef FFI_WALLET_ONLY
     return dataDir_ + "/wallets/v7_p2mr_" + current_ + ".sqlite";
 #else
-    return (dataDir_ / "wallets" / ("v7_p2mr_" + current_ + ".sqlite")).string();
+    return dinero::wallet::Utf8String(dataDir_ / "wallets" / dinero::wallet::Utf8Path("v7_p2mr_" + current_ + ".sqlite"));
 #endif
 }
 
@@ -12504,8 +12890,8 @@ bool WalletManager::storeEncryptedWallet(
 
         // Update registry with encryption flag and fingerprint
         if (registry_db_) {
-            std::filesystem::path walletPath = dataDir_ / "wallets" / ("wallet_" + wallet_name + ".db");
-            registerWalletInRegistry(wallet_name, walletPath.string(), "mainnet", true, fingerprint_blob);
+            std::filesystem::path walletPath = dataDir_ / "wallets" / dinero::wallet::Utf8Path("wallet_" + wallet_name + ".db");
+            registerWalletInRegistry(wallet_name, dinero::wallet::Utf8String(walletPath), "mainnet", true, fingerprint_blob);
         }
 
         WLOG_INFO("✅ Stored encrypted wallet metadata for: " + wallet_name);
@@ -12593,8 +12979,8 @@ bool WalletManager::storeUnencryptedWallet(
 
         // Update registry with fingerprint
         if (registry_db_) {
-            std::filesystem::path walletPath = dataDir_ / "wallets" / ("wallet_" + wallet_name + ".db");
-            registerWalletInRegistry(wallet_name, walletPath.string(), "mainnet", false, fingerprint_blob);
+            std::filesystem::path walletPath = dataDir_ / "wallets" / dinero::wallet::Utf8Path("wallet_" + wallet_name + ".db");
+            registerWalletInRegistry(wallet_name, dinero::wallet::Utf8String(walletPath), "mainnet", false, fingerprint_blob);
         }
 
         WLOG_INFO("✅ Stored unencrypted wallet metadata for: " + wallet_name);

@@ -36,6 +36,7 @@
 #include "daemon/services/mempool_service.h"
 #include "daemon/interfaces/tx_ingress.h"
 #include "wallet/wallet_manager.h"
+#include "wallet/shielded_wallet_ops.h"
 #include "wallet/runtime_wallet_balance.h"
 #if DINERO_WALLET_RAW_ORCHARD
 #include "wallet/runtime_ordinary_tip.h"
@@ -7817,8 +7818,9 @@ din::Json rpc_context_wallet_unload(const ExecutionContext& ctx, const din::Json
 /**
  * wallet.rename - Rename an existing wallet
  *
- * Changes the user-visible wallet name (label).
- * Does NOT change the underlying wallet file path.
+ * Renames a wallet that is not open: its registry row (same id, so the
+ * wallet selection is kept) and its files under wallets/. The new name is
+ * stored in clean form (see WalletManager::canonicalWalletName) and returned.
  *
  * Parameters:
  * - old_name (required): Current wallet name
@@ -7863,16 +7865,29 @@ din::Json rpc_context_wallet_rename(const ExecutionContext& ctx, const din::Json
             return result;
         }
 
-        if (mgr.exists(new_name)) {
-            result["error"] = "Wallet '" + new_name + "' already exists";
+        // The name the wallet will be stored under, checked and returned.
+        const std::string stored_name = dinero::WalletManager::canonicalWalletName(new_name);
+        if (stored_name.empty()) {
+            result["error"] = "Invalid new wallet name";
+            return result;
+        }
+        if (mgr.exists(stored_name)) {
+            result["error"] = "Wallet '" + stored_name + "' already exists";
             return result;
         }
 
-        // Rename wallet in registry
-        mgr.rename(old_name, new_name);
+        // The process keeps the last used wallet's shielded note store open;
+        // close it if it is this wallet's, so a later wallet under the old
+        // name can never be handed the renamed wallet's store.
+        if (!(mgr.hasActiveWallet() && mgr.getCurrentWalletName() == old_name)) {
+            dinero::wallet::shielded_ops::ReleaseRuntimeStoreOfWallet(old_name);
+        }
+
+        // Renames the registry row and the wallet's files.
+        mgr.rename(old_name, stored_name);
 
         result["success"] = true;
-        result["name"] = new_name;
+        result["name"] = stored_name;
         result["old_name"] = old_name;
 
     } catch (const std::exception& e) {
@@ -8473,6 +8488,9 @@ din::Json rpc_context_wallet_delete(const ExecutionContext& ctx, const din::Json
         if (mgr.hasActiveWallet() && mgr.getCurrentWalletName() == wallet_name) {
             mgr.unload();
         }
+        // Close the process-wide shielded note store if it is this wallet's,
+        // so a later wallet under this name cannot be handed it.
+        dinero::wallet::shielded_ops::ReleaseRuntimeStoreOfWallet(wallet_name);
 
         mgr.remove(wallet_name);
         result["success"] = true;
