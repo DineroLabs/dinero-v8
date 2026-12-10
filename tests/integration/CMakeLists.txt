@@ -800,6 +800,8 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_forward_connect.sh)
     # Broadcast twin of the stateless undo regression. A live pre-base input
     # must resolve from the durable frozen store and pass the live-forest gate;
     # an input spent after the snapshot base must fail that same gate.
+    # Runs while the harness's former fixed defaults (37200-37202, +100, +200)
+    # are held busy, so a regression to fixed ports fails here every time.
     add_test(
         NAME AssumeUtxoPrebaseMempoolResolution
         COMMAND ${CMAKE_COMMAND} -E env
@@ -808,6 +810,8 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_forward_connect.sh)
             "BASE_HEIGHT=120"
             "SRC_PREBASE_H=3"
             "CHECKPOINT_INTERVAL=5"
+            python3 ${CMAKE_CURRENT_SOURCE_DIR}/helpers/hold_ports.py
+                37200 37201 37202 37300 37301 37302 37400 37401 37402 --
             bash ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_forward_connect.sh
     )
     set_tests_properties(AssumeUtxoPrebaseMempoolResolution PROPERTIES

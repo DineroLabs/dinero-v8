@@ -157,26 +157,29 @@ dinero_cleanup_single_daemon() {
     return "${final_rc}"
 }
 
-# Print three distinct loopback ports selected by the kernel while all three
-# sockets are held simultaneously. The sockets close only after the complete
-# triplet is chosen, preventing duplicates within a harness. Test cleanup then
-# guarantees a previous daemon cannot still own one of the selected ports.
-dinero_allocate_port_triplet() {
-    python3 - <<'PY'
+# Print the requested number of distinct kernel-selected loopback ports.
+# Hold the sockets until the whole set has been selected.
+dinero_allocate_ports() {
+    python3 - "$1" <<'PY'
 import socket
+import sys
 
 sockets = []
 ports = []
 try:
-    for _ in range(3):
+    for _ in range(int(sys.argv[1])):
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sockets.append(sock)
         sock.bind(("127.0.0.1", 0))
         sock.listen(1)
-        sockets.append(sock)
         ports.append(sock.getsockname()[1])
     print(*ports)
 finally:
     for sock in sockets:
         sock.close()
 PY
+}
+
+dinero_allocate_port_triplet() {
+    dinero_allocate_ports 3
 }
