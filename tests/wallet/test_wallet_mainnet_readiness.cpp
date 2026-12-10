@@ -1990,6 +1990,39 @@ TEST(WalletMainnetReadiness, DeleteRefusedByTheRegistryLeavesTheStoresInPlace) {
     fs::remove_all(root);
 }
 
+// The registry row goes first, then the stores are moved aside. A move that
+// fails after that (or a crash between the two) leaves a deleted wallet's
+// stores under its name, never a registered wallet whose stores are in
+// wallets/leftover/. A later wallet under the name never picks them up:
+// create() moves them aside first.
+TEST(WalletMainnetReadiness, DeleteWhoseStoresCannotBeMovedStillDeletes) {
+    const auto root = make_temp_dir("din_delete_move_fails_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    {
+        dinero::WalletManager wallet(data);
+        wallet.createFromGeneratedBip39("gone", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("other", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open("other");
+        const auto wallets = data / "wallets";
+        WriteAll(wallets / "v7_p2mr_gone.sqlite", "p2mr keys of gone");
+        WriteAll(wallets / "leftover", "a file where the leftover folder goes");  // the move cannot happen
+
+        ASSERT_NO_THROW(wallet.remove("gone"));
+        EXPECT_FALSE(wallet.exists("gone"));
+        EXPECT_FALSE(fs::exists(wallets / "wallet_gone.db"));
+        EXPECT_EQ(ReadAll(wallets / "v7_p2mr_gone.sqlite"), "p2mr keys of gone");
+
+        // A new wallet under the name sets the old store aside, kept.
+        fs::remove(wallets / "leftover");
+        wallet.createFromGeneratedBip39("gone", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        EXPECT_NE(ReadAll(wallets / "v7_p2mr_gone.sqlite"), "p2mr keys of gone");
+        EXPECT_EQ(LeftoverFiles(wallets), 1u);
+    }
+    fs::remove_all(root);
+}
+
 // A move that fails partway puts back what it had moved, so a wallet's
 // stores are never split between wallets/ and wallets/leftover/.
 TEST(WalletMainnetReadiness, StoresMovedAsideAllOrNothing) {

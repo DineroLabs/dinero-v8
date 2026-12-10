@@ -9,6 +9,7 @@
 
 #include <filesystem>
 #include <string>
+#include <system_error>
 
 namespace dinero::wallet {
 
@@ -19,6 +20,14 @@ inline std::filesystem::path Utf8Path(const std::string& utf8) {
 inline std::string Utf8String(const std::filesystem::path& path) {
     const std::u8string utf8 = path.u8string();
     return std::string(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+}
+
+// The status of a file named by a UTF-8 string (a store path the wallet keeps
+// as a string), without following a link. A narrow string passed straight to
+// std::filesystem would be read in the ANSI code page on Windows and could
+// report an existing store as absent.
+inline std::filesystem::file_status Utf8SymlinkStatus(const std::string& utf8, std::error_code& ec) {
+    return std::filesystem::symlink_status(Utf8Path(utf8), ec);
 }
 
 }  // namespace dinero::wallet
