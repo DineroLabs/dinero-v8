@@ -1,0 +1,72 @@
+#ifndef DINERO_SHIELDED_V2_H
+#define DINERO_SHIELDED_V2_H
+#include <stddef.h>
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Experimental wallet ABI. All buffers must be valid and non-aliasing for the
+ * call. Zero means success. On error the output buffer is untouched. Network
+ * values are main=0, test=1, regtest=2. Genesis and txid use raw wire order. */
+int32_t dinero_shielded_v2_viewing_key(const uint8_t *seed, size_t seed_len,
+                                       uint32_t account, uint8_t out[96]);
+int32_t dinero_shielded_v2_receive_address(const uint8_t viewing_key[96],
+                                           uint8_t network, uint32_t index,
+                                           char out[91]);
+
+typedef struct {
+    uint8_t txid[32];
+    uint64_t fee;
+    uint64_t received;
+    uint32_t received_notes;
+    uint32_t reserved;
+} dinero_shielded_v2_receipt;
+
+/* Checks the canonical frame, joint value commitment, signatures and proofs.
+ * An optional viewing key scans external and internal outputs. 'received'
+ * counts outputs in this transaction only. The host checks active-chain
+ * membership, anchors, nullifiers and available supply before crediting funds. */
+int32_t dinero_shielded_v2_inspect(const uint8_t *tx, size_t len, uint8_t network,
+                                   const uint8_t genesis[32], uint32_t upgrade,
+                                   const uint8_t *viewing_key,
+                                   dinero_shielded_v2_receipt *out);
+
+typedef struct {
+    const uint8_t *source;
+    size_t source_len;
+    uint32_t index, position;
+    uint8_t siblings[32][32];
+} dinero_shielded_v2_witness;
+
+typedef struct { uint64_t amount; char address[91]; } dinero_shielded_v2_payment;
+typedef struct {
+    const uint8_t *seed;
+    size_t seed_len;
+    uint32_t account;
+    uint8_t network, kind;
+    uint8_t genesis[32];
+    uint32_t upgrade;
+    uint64_t fee;
+    uint8_t anchor[32];
+    const dinero_shielded_v2_witness *inputs;
+    size_t input_count;
+    const dinero_shielded_v2_payment *outputs;
+    size_t output_count;
+} dinero_shielded_v2_build_request;
+
+typedef struct { uint32_t len; uint8_t bytes[100000]; } dinero_shielded_v2_transaction;
+
+/* Kind 1 sweeps the selected legacy notes into one new receiver. For each
+ * witness, source is the confirmed historical inner bundle. Kind 2 spends new
+ * notes and source is the confirmed full new-format transaction. The host
+ * supplies the authenticated tree position, siblings and common parent anchor.
+ * Include change in the output list. Inputs and outputs are each bounded at 8.
+ * Amounts, seed and paths in this local request are private wallet data. */
+int32_t dinero_shielded_v2_build(const dinero_shielded_v2_build_request *request,
+                                 dinero_shielded_v2_transaction *out);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
