@@ -10,6 +10,7 @@ struct Shown {
     QString text;
     bool retry = false;   // offer "Retry": waiting will make it work
     bool calm = false;    // nothing broke: amber, not the red error box
+    bool oldSnapshotBlock = false; // stop showing seed/history controls; waiting cannot help
 };
 
 // The node guarantees that these two typed refusals create no wallet. A
@@ -25,9 +26,16 @@ inline Shown shown(const QString& code, const QString& error, const QString& rol
         return {QCoreApplication::translate("CreateSeedPage", "Your node is still loading its starting snapshot. No wallet was created. Retry in a few minutes."), true, true};
     if (code == "orchard_history_pending")
         return {QCoreApplication::translate("CreateSeedPage", "Orchard history is still downloading and verifying. No wallet was created."), true, true};
-    // This node can never credit a new wallet. The node's own sentence says
-    // why and where to create it instead; waiting does not help, so no Retry.
-    if (code == "native_wallet_unservable" && !error.trimmed().isEmpty()) return {error, false, true};
+    // This profile can never credit a newly created wallet. Explain the
+    // desktop's actual separate-profile choice instead of presenting a seed
+    // page that suggests a wallet was created. Waiting does not help.
+    if (code == "native_wallet_unservable" && !error.trimmed().isEmpty())
+        return {QCoreApplication::translate("CreateSeedPage",
+            "No wallet was created. This data folder started from an older snapshot and cannot safely serve a new wallet. "
+            "Existing wallet files in this folder are unchanged. To create a new wallet, use a separate data folder "
+            "with current blockchain data. If the startup choice appears, select Start a separate new wallet. "
+            "If a separate folder already exists, select it under Settings > Wallet data folders and restart. "
+            "A separate profile will not show or move coins from the old wallets."), false, true, true};
     return {QCoreApplication::translate("CreateSeedPage", "Error creating wallet: ") + error + (rollbackError.isEmpty() ? QString() : QStringLiteral("\n\n") + QCoreApplication::translate("CreateSeedPage", "Rollback warning:") + QStringLiteral("\n") + rollbackError),
             false, false};
 }
