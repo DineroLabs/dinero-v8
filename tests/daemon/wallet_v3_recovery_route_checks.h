@@ -13,6 +13,7 @@ din::Json rpc_context_wallet_sendmany(const ExecutionContext&, const din::Json&)
 void registerShieldedWalletMethods();
 void registerV7PqWalletMethods();
 #include "rpc/orchard_account_rpc.h"
+#include <openssl/sha.h>
 
 namespace dinero {
 
@@ -1037,6 +1038,30 @@ TEST(WalletV3NativeInterim, WizardCreatesTwentyIssuedTaprootAndOneIssuedP2MR) {
     EXPECT_EQ(p2mr,1);
 }
 
+TEST(WalletV3NativeInterim, MobileCreationNamesFromFirstAddressAndSealsBirth) {
+    CanonicalRecoveryFixture f(false,false);
+    (void)f.MineToWallet();
+    NativeV3IndexScope v3(f,"v3-mobile-generated-birth-index");
+    registerV7PqWalletMethods();
+    ExecutionContext request;request.daemon=&f.context;
+    auto create=din::obj();
+    create["name_from_first_address"]=true;
+    create["word_count"]=12;
+    const auto created=rpc_context_wallet_createhd(request,create);
+    ASSERT_FALSE(created.isMember("error"))<<created.toStyledString();
+    const auto address=created["first_address"].asString();
+    std::array<unsigned char,SHA256_DIGEST_LENGTH> digest{};
+    SHA256(reinterpret_cast<const unsigned char*>(address.data()),address.size(),digest.data());
+    static constexpr char hex[]="0123456789abcdef";
+    std::string expected="dinerodpi-";
+    for(size_t i=0;i<8;++i) {expected.push_back(hex[digest[i]>>4]);expected.push_back(hex[digest[i]&15]);}
+    EXPECT_EQ(created["wallet_name"].asString(),expected);
+    auto use=WalletService::AcquireWalletUse(f.wallet);
+    auto lease=use->Wallet().AcquireDatabaseLease();
+    EXPECT_EQ(lease->WalletName(),expected);
+    EXPECT_TRUE(lease->SealedFreshBirthHeight(lease->Session()).has_value());
+}
+
 TEST(WalletV3NativeInterim, EncryptedV3CreationIssuesThreeAddressesAndRelocks) {
     CanonicalRecoveryFixture f(false,false);
     (void)f.MineToWallet();
@@ -1664,13 +1689,25 @@ TEST(WalletV3NativeRoute, InterruptedNativeReconcileStaysPendingThenResumes) {
         EXPECT_TRUE(HasNativeStateColumn(use->Wallet()));
         EXPECT_TRUE(use->Wallet().getNewAddress().empty()) << "Pending freezes the script domain";
         {
-            // Pending also freezes the Orchard ownership inventory the
-            // reconcile rechecks: no Orchard binding is issued.
+            // A pending wallet may issue a read-only binding so mobile can
+            // observe recovery progress. Its Orchard balance remains frozen
+            // until native reconcile completes.
             ExecutionContext pending_request;pending_request.daemon=&f.context;
             pending_request.walletName="canonical-recovery";
             din::Json binding;binding["wallet_name"]="canonical-recovery";
             const auto bound=rpc_context_wallet_orchard_getwalletbinding(pending_request,binding);
-            EXPECT_EQ(bound["error_code"].asString(),"wallet_native_shielded_unavailable_on_v3") << bound.toStyledString();
+            ASSERT_FALSE(bound.isMember("error")) << bound.toStyledString();
+            ASSERT_TRUE(bound.isMember("wallet_binding"));
+            RegisterOrchardAccountRpc();
+            const auto* balance_handler=g_rpcRegistry.lookup("wallet.orchard.getbalance");
+            ASSERT_NE(balance_handler,nullptr);
+            din::Json balance_request=din::obj();
+            balance_request["account"]=0;
+            balance_request["wallet_binding"]=bound["wallet_binding"];
+            const auto private_balance=(*balance_handler)(pending_request,balance_request);
+            EXPECT_EQ(private_balance["error_code"].asString(),
+                      "wallet_native_shielded_unavailable_on_v3") << private_balance.toStyledString();
+            EXPECT_FALSE(private_balance.isMember("confirmed_una"));
         }
         const auto coverage=f.f.service->getRuntimeWalletCoverageV3(use->Wallet(),session,index->Index());
         ASSERT_TRUE(coverage.ok()) << static_cast<int>(coverage.status());

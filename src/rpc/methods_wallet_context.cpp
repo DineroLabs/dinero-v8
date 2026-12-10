@@ -8143,6 +8143,11 @@ din::Json rpc_context_wallet_createhd(const ExecutionContext& ctx, const din::Js
         result["error"] = "allow_deferred_orchard must be a boolean";
         return result;
     }
+    if (params.isObject() && params.isMember("name_from_first_address") &&
+        !params["name_from_first_address"].isBool()) {
+        result["error"] = "name_from_first_address must be a boolean";
+        return result;
+    }
     const bool allow_deferred_orchard = params.isObject() &&
         params.get("allow_deferred_orchard", false).asBool();
 

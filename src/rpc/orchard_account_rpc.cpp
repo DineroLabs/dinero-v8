@@ -2,6 +2,7 @@
 #include "consensus/orchard_profile.h"
 #include "daemon/daemon_context.h"
 #include "daemon/services/chainstate_service.h"
+#include "daemon/services/p2p_service.h"
 #include "daemon/config.h"
 #include "daemon/orchard_light_node_notice.h"
 #include "daemon/services/wallet_service.h"
@@ -27,6 +28,7 @@
 #include "wallet/p2mr_address.h"
 #include "wallet/runtime_account_replay.h"
 #include "wallet/runtime_origin_projection.h"
+#include "p2p/orchard_phone_history.h"
 #include <sqlite3.h>
 #endif
 
@@ -131,13 +133,13 @@ bool OrchardBindingShape(const din::Json& value) {
     });
 }
 #if DINERO_WALLET_RAW_ORCHARD
-std::string OrchardBindingValue(dinero::WalletManager::DatabaseLease& lease) {
-    lease.RequireOrchardWalletReady();
+std::string OrchardBindingValue(dinero::WalletManager::DatabaseLease& lease,bool require_ready=true) {
+    if(require_ready)lease.RequireOrchardWalletReady();
     // #939: a native wallet whose v3 enrollment is still Pending has a frozen
     // ownership inventory that the reconcile rechecks; no Orchard request may
     // change it. A native-complete wallet's Orchard accounts are delivered by
     // the v3 Orchard route (phase 3); Orchard spends refuse separately.
-    if(lease.NativeV3TransparentState()==dinero::WalletManager::NativeV3State::Pending)
+    if(require_ready && lease.NativeV3TransparentState()==dinero::WalletManager::NativeV3State::Pending)
         throw OrchardBindingError("wallet_native_shielded_unavailable_on_v3",
             dinero::WalletManager::kNativeWalletShieldedUnavailableOnV3);
     const auto bytes=lease.RpcBinding();
@@ -188,7 +190,10 @@ din::Json rpc_context_wallet_orchard_getwalletbinding(const ExecutionContext& ct
         if(params["wallet_name"].asString()!=lease->WalletName() ||
             (!ctx.walletName.empty() && ctx.walletName!=lease->WalletName()))
             throw OrchardBindingError("wallet_binding_mismatch","Selected wallet does not match requested wallet name");
-        result["wallet_binding"]=OrchardBindingValue(*lease);result["wallet_name"]=lease->WalletName();
+        // A read-only readiness probe must be possible while recovery has not
+        // made the wallet usable yet. Mutating and balance RPCs still require
+        // OrchardBindingValue's ready check when they consume this token.
+        result["wallet_binding"]=OrchardBindingValue(*lease,false);result["wallet_name"]=lease->WalletName();
 #else
         (void)ctx;throw std::runtime_error("Orchard wallet backend unavailable");
 #endif
@@ -662,6 +667,88 @@ din::Json rpc_context_wallet_orchard_listreceived(const ExecutionContext& ctx,co
 }
 din::Json rpc_context_wallet_orchard_getbalance(const ExecutionContext& ctx,const din::Json& params) {
     return OrchardAccountRead(ctx,params,OrchardAccountReadMode::Balance);
+}
+
+din::Json rpc_context_wallet_orchard_getreadiness(const ExecutionContext& ctx,const din::Json& params) {
+    din::Json result;
+    try {
+        if(!params.isObject()||!params.empty())
+            throw std::runtime_error("wallet.orchard.getreadiness takes no parameters");
+#if DINERO_WALLET_RAW_ORCHARD
+        if(!ctx.daemon)throw std::runtime_error("Daemon services unavailable");
+        const auto source=std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
+        const auto wallet=std::dynamic_pointer_cast<dinero::WalletService>(ctx.daemon->wallet);
+        if(!source||!wallet)throw std::runtime_error("Orchard wallet services unavailable");
+        result["schema_version"]=1;
+        result["ready"]=false;
+        result["phase"]="waiting_for_wallet";
+        const auto chain_height=source->getBlockHeight();
+        result["chain_height"]=Json::UInt64(chain_height);
+        result["activation_height"]=Json::UInt64(dinero::Params().orchard_activation_height);
+        {
+            auto use=dinero::WalletService::AcquireWalletUse(wallet);
+            auto lease=use->Wallet().AcquireDatabaseLease();
+            if(!ctx.walletName.empty()&&ctx.walletName!=lease->WalletName())
+                throw OrchardBindingError("wallet_binding_mismatch","Selected wallet does not match request");
+            const auto expected=ctx.metadata.find(OrchardBindingContextKey);
+            if(expected!=ctx.metadata.end()&&expected->second!=OrchardBindingValue(*lease,false))
+                throw OrchardBindingError("wallet_binding_mismatch","Wallet selection changed; refresh the wallet binding");
+            result["wallet_name"]=lease->WalletName();
+            const auto addresses=use->Wallet().listAddresses(false);
+            if(!addresses.empty())result["primary_address"]=addresses.front().address;
+            const bool locked=use->Wallet().isWalletLocked();
+            result["wallet_unlocked"]=!locked;
+            if(!locked) {
+                if(const auto birth=lease->SealedFreshBirthHeight(lease->Session())) {
+                    result["origin"]="core_generated";
+                    result["birth_height"]=Json::UInt64(*birth);
+                }else result["origin"]="restored_or_unproven";
+            }else result["origin"]="unavailable_while_locked";
+        }
+        if(const auto peers=std::dynamic_pointer_cast<dinero::P2PService>(ctx.daemon->p2p)) {
+            if(const auto history=peers->PhoneHistoryDownload()) {
+                const auto progress=history->Observe();
+                result["history_requested"]=progress.requested;
+                result["history_verified_height"]=Json::UInt64(progress.verified_height);
+                result["history_target_height"]=Json::UInt64(progress.target_height);
+                if(const auto checkpoint=history->ReadyWalletPrefix()) {
+                    result["history_checkpoint_height"]=Json::UInt64(checkpoint->target.height);
+                    result["history_checkpoint_hash"]=checkpoint->target.hash.GetHex();
+                }
+                if(!progress.error.empty())result["history_error"]=progress.error;
+            }
+        }
+        const auto replay=source->ObservePhoneReplayProgress();
+        result["replay_phase"]=replay.phase==dinero::ChainstateService::PhoneReplayPhase::Verifying
+            ?"verifying":replay.phase==dinero::ChainstateService::PhoneReplayPhase::Verified
+            ?"verified":"waiting";
+        result["replay_verified_blocks"]=Json::UInt64(replay.verified);
+        result["replay_total_blocks"]=Json::UInt64(replay.total);
+        if(!result["wallet_unlocked"].asBool()) {
+            result["phase"]="unlock_wallet";
+            return result;
+        }
+        din::Json balance_request(Json::objectValue);balance_request["account"]=0;
+        const auto balance=rpc_context_wallet_orchard_getbalance(ctx,balance_request);
+        if(balance.isMember("error")) {
+            result["phase"]="recovering_account";
+            if(balance.isMember("error_code"))result["blocker_code"]=balance["error_code"];
+            return result;
+        }
+        const auto scanned=balance["checkpoint_height"].asUInt64();
+        result["wallet_scanned_height"]=Json::UInt64(scanned);
+        result["wallet_checkpoint_hash"]=balance["checkpoint_hash"];
+        result["account_revision"]=balance["account_revision"];
+        const bool caught_up=balance["account_caught_up_to_captured_source"].asBool();
+        result["account_caught_up_to_source"]=caught_up;
+        const bool current=caught_up&&scanned>=chain_height&&chain_height>=dinero::Params().orchard_activation_height;
+        result["phase"]=current?"ready":"catching_up";
+        result["ready"]=current;
+#else
+        (void)ctx;throw std::runtime_error("Orchard wallet backend unavailable");
+#endif
+    }catch(const std::exception& error){OrchardRpcFailure(result,error);}
+    return result;
 }
 
 namespace {
@@ -1382,6 +1469,12 @@ void RegisterOrchardAccountRpc(){
         {"object","Integer atomic-unit balances, account revision, checkpoint and captured source progress."},
         "Requires an unlocked wallet and complete authenticated complete account catalog. confirmed_una includes notes unspent at the reported checkpoint; reserved_confirmed_una counts those notes held by durable operations; unreserved_confirmed_una is their difference. A lagging checkpoint is not current balance. account_caught_up_to_captured_source refers only to this account and captured source, not lasting readiness or other accounts. Unreserved funds are not a spendability, fee, proof, mempool or relay guarantee. Errors return no balances. No pending incoming amount is inferred."};
     RegisterBoundOrchard(balance,rpc_context_wallet_orchard_getbalance);
+    const RpcMethodMeta readiness{
+        "wallet.orchard.getreadiness","wallet",
+        "Observe the selected wallet's separate Orchard history and account scan progress.",
+        {},{"object","Selected wallet identity, source and replay progress, durable account checkpoint and current readiness."},
+        "Requires the selected wallet's binding but allows a read-only status while that wallet is still recovering. A ready=true observation means account 0 caught up to the captured source and chain height at this read, not that a future spend is authorized. Every spend rechecks its own current source and account revision. A Core-generated wallet reports its sealed birth height; imported phrases remain restored_or_unproven and must not inherit a new birthday."};
+    RegisterBoundOrchard(readiness,rpc_context_wallet_orchard_getreadiness);
     const RpcMethodMeta history{
         "wallet.orchard.listreceived","wallet",
         "Read a revision-bound page of authenticated selected-chain Orchard receipts, including spent notes and internal change.",
