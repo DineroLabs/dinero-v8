@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <sqlite3.h>
 #include <random>
@@ -120,6 +121,34 @@ TEST(WalletNamePaths, RegistryRowWithAPathThatIsNotUtf8IsKept) {
         // (Elsewhere it is plain bytes naming no file, and the row goes.)
         EXPECT_TRUE(wallet->exists(kNames[0])) << "a row that cannot be checked was removed";
 #endif
+    }
+    std::error_code ec;
+    fs::remove_all(root, ec);
+}
+
+// Unlocking authenticates every key in the wallet's P2MR store, found under
+// the wallet's name. A store that cannot be read refuses the unlock; it is
+// not taken for "no P2MR keys".
+TEST(WalletNamePaths, UnlockSeesTheP2MRStoreUnderTheName) {
+    const auto root = TempRoot("din_wallet_name_unlock_");
+    const std::string name = kNames[1];
+    const std::string store = "v7_p2mr_" + name + ".sqlite";
+    const auto store_path = root / "wallets" / fs::path(std::u8string(reinterpret_cast<const char8_t*>(store.data()), store.size()));
+    {
+        dinero::WalletManager wallet(root);
+        wallet.createFromGeneratedBip39(name, dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open(name);
+        wallet.encryptWallet("unlock-name");
+        ASSERT_TRUE(wallet.isWalletLocked());
+        { std::ofstream(store_path, std::ios::binary) << "not a database"; }
+        try {
+            wallet.unlockWallet("unlock-name", 0);
+            ADD_FAILURE() << "the wallet unlocked although its P2MR store could not be read";
+        } catch (const std::exception& e) {
+            EXPECT_NE(std::string(e.what()).find("PQ inventory storage invalid"), std::string::npos) << e.what();
+        }
+        fs::remove(store_path);  // no store at all: the unlock goes ahead
+        ASSERT_NO_THROW(wallet.unlockWallet("unlock-name", 0));
     }
     std::error_code ec;
     fs::remove_all(root, ec);
