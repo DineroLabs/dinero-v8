@@ -236,28 +236,20 @@ def check_withdrawal(sender, miner, widget):
         recipient.wait(
             spendable_recipient_coin, "withdrawal found by the recipient wallet"
         )
-        unsigned = recipient.rpc(
-            "wallet.createrawtransaction",
-            [[{"txid": txid, "vout": 0}], {miner: (amount - 1000) / 100000000}],
+        # The recipient's ordinary Send uses its selected, indexed coin in integer base units.
+        paid = recipient.rpc(
+            "wallet.sendtoaddress", {"address": miner, "amount_una": amount - 10000}
         )
-        prevout = {
-            "txid": txid,
-            "vout": 0,
-            "scriptPubKey": script,
-            "amount": amount / 100000000,
-        }
-        signed = recipient.rpc(
-            "wallet.signrawtransaction", [unsigned["hex"], [prevout]]
-        )
-        assert signed["complete"], signed.get("errors")
-        spend = recipient.rpc("wallet.decoderawtransaction", [signed["hex"]])
+        child_id = paid["txid"] if isinstance(paid, dict) else paid
+        child_raw = recipient.rpc("wallet.getrawtransaction", [child_id, False])["hex"]
+        spend = recipient.rpc("wallet.decoderawtransaction", [child_raw])
         assert (
             len(spend["vin"]) == 1
             and spend["vin"][0]["txid"] == txid
             and spend["vin"][0]["vout"] == 0
         )
         assert spend["txid"] in str(
-            sender.rpc("mempool.sendrawtransaction", [signed["hex"]])
+            sender.rpc("mempool.sendrawtransaction", [child_raw])
         )
         spend_block = sender.mine(miner)
         follow(123)
@@ -443,6 +435,16 @@ def main():
         for a, q in zip(accounts, quotes):
             node.synced(a)
             assert info(a)["dinero_balance_una"] == q["receiving_una"]
+        activation = node.rpc("orchard.getactivationstatus")
+        assert (
+            activation["dinero_withdrawal_height"] == 122
+            and not activation["dinero_withdrawal_active"]
+        )
+        early = node.rpc(
+            "wallet.orchard.withdrawalinfo",
+            {"account": 3, "address": miner, "amount_una": 60000},
+        )
+        assert not early["active"] and "quote" not in early
         # Spend a newly migrated note through the normal wallet and block validator.
         receiver = info(17)["address"]
         payment = {"account": 3, "address": receiver, "amount_una": 100000}
