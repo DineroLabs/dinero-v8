@@ -2,6 +2,7 @@
 namespace dinero::wallet::detail { class RuntimeReplayAuthorizationRetention; }
 
 #include "orchard_backend_ffi.h"
+#include "dinero_shielded_v2.h"
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -19,11 +20,18 @@ public:
     [[nodiscard]] static OrchardFrontier Empty();
     [[nodiscard]] static OrchardFrontier Decode(std::span<const std::uint8_t> bytes);
     [[nodiscard]] OrchardFrontier Append(std::span<const Hash> commitments) const;
+    [[nodiscard]] OrchardFrontier AppendNative(std::span<const Hash>, uint32_t exit_count) const;
+    [[nodiscard]] OrchardFrontier HistoricalTree() const;
+    [[nodiscard]] bool IsNative() const noexcept;
     const Hash& Root() const noexcept { return root_; }
     std::uint64_t Size() const noexcept { return size_; }
     const std::vector<std::uint8_t>& Bytes() const noexcept { return bytes_; }
 private:
     explicit OrchardFrontier(const DineroOrchardFrontier& result);
+    OrchardFrontier(Hash root, uint64_t size, std::vector<uint8_t> bytes)
+        : root_(root), size_(size), bytes_(std::move(bytes)) {}
+    static OrchardFrontier DecodeNative(std::span<const uint8_t>);
+    static OrchardFrontier Native(std::span<const uint8_t> historical, uint64_t exits, const dinero_shielded_v2_frontier&);
     const Hash root_;
     const std::uint64_t size_;
     const std::vector<std::uint8_t> bytes_;
@@ -107,6 +115,7 @@ private:
     // Exact process-local retention, only after a genuine verified capture.
     friend class dinero::wallet::detail::RuntimeReplayAuthorizationRetention;
     friend class ParsedBundle;
+    friend class TransactionEnvelope;
     friend class WalletNote;
     VerifiedAuthorization(std::shared_ptr<const DineroOrchardHandle> handle,
                           DineroOrchardFacts facts, Hash digest);
@@ -126,6 +135,7 @@ public:
 private:
     // Exact process-local retention, only after a genuine verified capture.
     friend class dinero::wallet::detail::RuntimeReplayAuthorizationRetention;
+    friend class TransactionEnvelope;
     ParsedBundle(std::shared_ptr<const DineroOrchardHandle> handle,
                  DineroOrchardFacts facts);
     const std::shared_ptr<const DineroOrchardHandle> handle_;

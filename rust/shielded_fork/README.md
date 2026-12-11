@@ -1,8 +1,8 @@
 # Dinero shielded protocol fork
 
-This is a working Option B prototype. New keys, note commitments, nullifiers, tree roots, encrypted notes, transaction commitments, signatures and proving parameters use Dinero domains. A holder can spend a historical Orchard note into the new pool and spend the resulting note under the new rules. The migration amount is private. The fee is public.
+This is Dinero's Option B regtest implementation. New keys, note commitments, nullifiers, tree roots, encrypted notes, transaction commitments, signatures and proving parameters use Dinero domains. A holder can spend a historical Orchard note into the new pool and spend the resulting note under the new rules. The migration amount is private. The fee is public.
 
-Core's production dispatch still selects profile 1. The candidate has a standalone Rust block evaluator and wallet C ABI. The regression network supplies an explicit activation height. Mainnet and testnet have no activation configured.
+The opt-in Core build uses historical Orchard starting at regtest height 102. From height 120 it accepts version 7 profile 3 for shielded migrations and payments. The same verifier runs in dinerod, the Qt wallet's daemon and both mobile NodeCore libraries. Only regtest schedules this fork.
 
 ## Cryptographic suites
 
@@ -41,7 +41,9 @@ Each leg effect hashes its domain, role, anchor, count and the ordered action fi
 
 The activation parent supplies authenticated historical roots, spent nullifiers and shielded supply. The old tree freezes for exit witnesses. Exit nullifiers enter the historical spent set. New commitments, including padding, enter a new frontier in action order. Spend anchors must belong to the active parent. Block connection stages all changes until the entire block verifies. Disconnect restores the tip, root, nullifier sets and aggregate supply together. [Reference block evaluator](src/state.rs)
 
-The shared wallet ABI derives viewing keys and receivers, constructs migrations and payments from authenticated witnesses, verifies frames, and scans received notes. The same C client exercised these paths on macOS arm64, an iOS 18.5 arm64 simulator and an Android API 35 arm64 emulator. The tests use synthetic credentials. The shipped Qt, Swift and Android apps still use their existing wallet flows. [Wallet ABI](include/dinero_shielded_v2.h) · [Portable client test](tests/client.c)
+The shared wallet ABI derives viewing keys and receivers, constructs migrations and payments from authenticated witnesses, verifies frames, and scans received notes. Core binds each reviewed migration to the unlocked wallet, account, chosen old nullifiers and relay fee. It saves the signed transaction in encrypted wallet storage before admission so a retry can return the same transaction ID. The regtest wallet reads new outputs and reconstructs native payment witnesses from selected, validated block bodies. [Wallet ABI](include/dinero_shielded_v2.h) · [Wallet implementation](../../src/wallet/dinero_private_wallet.cpp)
+
+The Qt, iOS and Android development wallets offer a private migration after the node reaches the activation parent. The wallet displays the amount it will receive and the public fee for approval. It migrates up to eight historical notes at a time into the same account's new receiver. A wallet-held note that costs more to migrate than its value can be combined with other notes. The wallet-bound methods are `wallet.orchard.migrationinfo` and `wallet.orchard.migrate`. After confirmation, `wallet.orchard.dineropaymentinfo` and `wallet.orchard.senddinero` support private payments with shielded change. All four methods require the current named wallet binding. [Core RPC](../../src/rpc/orchard_account_rpc.cpp) · [Qt wallet](../../qt/src/orchardwidget.cpp)
 
 ## Reproduce
 
@@ -56,9 +58,24 @@ build/client-macos tests/vectors/migration.bin tests/vectors/payment.bin \
 
 The client builder also accepts `ios-sim` and `android`. Set `ANDROID_NDK_HOME` for Android. Run the resulting client and the same five vector files on the target. All amounts in these fixtures are base units. The private fixtures use the regtest genesis and the experimental upgrade identifier `DN02` in wire order.
 
-## Remaining hard-fork integration
+## Run Core, desktop and mobile qualification
 
-1. Integrate height-based dispatch in Core's typed transaction reader, mempool, block connection and mining. Historical replay must select profile 1 below activation. From activation, ordinary legacy transactions that can create new spendable legacy notes must be excluded. This prototype covers shielded migration and private payments. Transparent deposits and withdrawals need their own authenticated envelope and fee rules.
-2. Extend the authenticated state root, database, snapshot import/export, undo and cold reindex paths for the frozen historical roots, both spent sets, new frontier and combined reserve. Compare two nodes through a fork-boundary reorg and restart.
-3. Wire the shared ABI into Qt and both NodeCore mobile clients. Version receiver and viewing-key imports, compact scanning, encrypted note storage, witness recovery and interrupted migration retries. Qualify old-seed restore, watch-only and offline holders in the actual applications.
-4. Independently audit the two circuits and joint binding rule, freeze the vectors and identifiers, and coordinate signed desktop and mobile releases before selecting a production activation height.
+In a separate Core checkout, configure Qt and the platform's usual Core dependencies. The offline input enables the regtest implementation. From the repository root run the following commands.
+
+```sh
+cmake -S . -B ../build-core -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DDINERO_SHIELDED_SOURCE_ARCHIVE=/absolute/path/dinero-rust-sources.tar.gz \
+  -DDIN_ENABLE_ORCHARD_UI=ON -DBUILD_TESTING=ON
+cmake --build ../build-core --target dinerod migrate_shielded_datadir dinero-qt qt_private_migration_regtest
+ctest --test-dir ../build-core -R '^DineroPrivateMigration$' --output-on-failure
+```
+
+The test creates two historical accounts, funds them with different values and migrates them across the boundary. The Qt harness operates the actual review dialog over authenticated loopback RPC. A second node starts at genesis, accepts all 120 blocks independently and parses both complete public transactions without the owners' keys. The test also checks wallet restart, block invalidation, resubmission, and spending migrated value with change. [Daemon and observer test](../../tests/integration/test_dinero_private_migration.py)
+
+To generate a stopped height-119 wallet for the mobile tests, run the Python test directly and add `--save-upgrade-fixture /absolute/path/upgrade-fixture` after the daemon and storage migrator executable paths. It writes a separate `upgrade-fixture.receiver` containing the test wallet's public identity. Each platform test operates on a fresh copy of this synthetic wallet.
+
+Build each SDK from this same Core revision using `scripts/mobile/build_nodecore_slice.py` with `--dinero-shielded-archive`, a fresh `--build` directory, `--openssl` for that target and one of `--platform ios-device`, `ios-simulator`, or `android-arm64`. Android also takes an NDK prefix with `--ndk`. The Apple packager links the combined archive into a target executable as a check. The Android output is the shared JNI library. The manifest records the Core revision and fork heights. [SDK builder](../../scripts/mobile/build_nodecore_slice.py)
+
+## Production qualification
+
+Mainnet and public testnet have no activation height for the Dinero protocol. The new two-circuit composition needs independent cryptographic review. Production work includes native transparent funding and withdrawal rules, historical witness and mobile compact-sync recovery at chain scale, watch-only and external signers, authenticated snapshot qualification, and coordinated signed wallet releases. The regtest mobile wallets use the full-block profile and local selected-chain data.

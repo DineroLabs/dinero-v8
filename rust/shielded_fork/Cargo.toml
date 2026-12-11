@@ -8,6 +8,7 @@ publish = false
 crate-type = ["rlib", "staticlib"]
 
 [dependencies]
+dinero-orchard-backend = { path = "../orchard_backend" }
 exit_orchard = { package = "dinero-exit-orchard", path = "build/deps/exit-orchard" }
 pasta_curves = { version = "=0.6.1", features = ["zeroize"] }
 group = "=0.14.0"

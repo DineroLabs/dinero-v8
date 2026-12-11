@@ -24063,8 +24063,8 @@ ChainstateService::CaptureOrchardExtensionUnderLock(const std::string& hex) {
             const auto anchor=raw_hash(facts.anchor);const auto known=lookups.active_anchor(anchor);
             if(!known.ok())return {};
             result->anchors.emplace(anchor,*known);
-            for(uint32_t i=0;i<facts.action_count;++i) {
-                const auto nf=raw_hash(facts.nullifiers[i]);const auto spent=lookups.spent_nullifier(nf);
+            for(const auto& index:tx.Orchard().Nullifiers()) {
+                const auto nf=raw_hash(index);const auto spent=lookups.spent_nullifier(nf);
                 if(!spent.ok())return {};
                 result->nullifiers.emplace(nf,*spent);
             }
@@ -24361,8 +24361,8 @@ ChainstateService::CaptureOrchardInverseForIndexUnderLock(
             uint64_t count=refs.ok()?*refs:0;
             if(anchor==result->selected_state.anchor) {if(!count)return {};--count;}
             captured.anchors.emplace(anchor,count!=0);
-            for(uint32_t i=0;i<facts.action_count;++i) {
-                const auto nf=raw_hash(facts.nullifiers[i]);const auto owner=chain_db_->getOrchardNullifierOwner(nf);
+            for(const auto& index:tx.Orchard().Nullifiers()) {
+                const auto nf=raw_hash(index);const auto owner=chain_db_->getOrchardNullifierOwner(nf);
                 if(!owner.ok() && owner.status()!=Status::NotFound)return {};
                 captured.nullifiers.emplace(nf,owner.ok() && *owner!=c.block_hash);
             }
@@ -25495,8 +25495,8 @@ ChainstateService::CaptureOrchardMiningUnderLock(const BlockHeader& header,const
             if(facts.action_count>DINERO_ORCHARD_V1_MAX_ACTIONS)return {};
             const auto anchor=hash(facts.anchor);const auto known=lookups.active_anchor(anchor);if(!known.ok())return {};
             p->anchors.emplace(anchor,*known);
-            for(uint32_t i=0;i<facts.action_count;++i) {
-                const auto nf=hash(facts.nullifiers[i]);const auto spent=lookups.spent_nullifier(nf);if(!spent.ok())return {};
+            for(const auto& index:tx.Orchard().Nullifiers()) {
+                const auto nf=hash(index);const auto spent=lookups.spent_nullifier(nf);if(!spent.ok())return {};
                 p->nullifiers.emplace(nf,*spent);
             }
         } else {

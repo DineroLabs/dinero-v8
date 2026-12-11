@@ -26,6 +26,7 @@
 #include "consensus/header_chain.h"
 #include "consensus/orchard_profile.h"
 #include "consensus/chainparams.h"
+#include "daemon/regtest_pow_profile.h"
 #include "consensus/header_sync_manager.h"
 #include "wallet/wallet_manager.h"
 #include "wallet/utxo_index.h"
@@ -695,6 +696,20 @@ int32_t nodecore_start(const char* datadir, const char* config_json) {
     const int locked_gate = dinero::nodecore::MaintenanceJournal::StartupGate(s.datadir);
     if (locked_gate != NODECORE_OK) return locked_gate;
 
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    if (network == "regtest") {
+        try {
+            dinero::daemon::CheckRegtestPowDatadir(s.datadir, true);
+            auto& params = dinero::MutableParams();
+            params.sixty_second_activation_height = 1;
+            dinero::daemon::SelectRegtestPowProfile(s.datadir, params);
+        } catch (const std::exception& error) {
+            fprintf(stderr, "[nodecore_ffi] private regtest profile refused: %s\n", error.what());
+            return NODECORE_ERROR_INIT_FAILED;
+        }
+    }
+#endif
+
     // Build argc/argv for DaemonApp::Init
     std::vector<std::string> args_storage;
     args_storage.push_back("dinerod-ios");
@@ -741,6 +756,12 @@ int32_t nodecore_start(const char* datadir, const char* config_json) {
     // while they are enabled (daemon_app.cpp), so disable them explicitly.
     args_storage.push_back("--lightning.oracles.enable=0");
     if (!addnode.empty()) args_storage.push_back("--addnode=" + addnode);
+
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    if (network == "regtest" && addnode.empty()) {
+        args_storage.insert(args_storage.end(), {"--p2p.offline=1", "--listen=0", "--wallet.socket.enable=0"});
+    }
+#endif
 
     if (network == "regtest") args_storage.push_back("--regtest");
     else if (network == "testnet") args_storage.push_back("--testnet");

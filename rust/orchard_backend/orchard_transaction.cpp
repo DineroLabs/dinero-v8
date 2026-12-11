@@ -149,10 +149,23 @@ TransactionEnvelope TransactionEnvelope::Create(std::uint32_t lock_time,
 std::pair<TransactionEnvelope,std::size_t> TransactionEnvelope::DecodePrefix(std::span<const std::uint8_t> bytes) {
     Reader frame(bytes);
     auto prefix=frame.Take(kPrefix.size());
-    if (!std::equal(prefix.begin(),prefix.end(),kPrefix.begin())) Invalid();
+    const bool native = prefix.back() == 3;
+    if (!std::equal(prefix.begin(),prefix.end()-1,kPrefix.begin()) ||
+        (!native && prefix.back()!=kOuterEnvelopeProfile)) Invalid();
     const auto payload=frame.U32();
     if (payload>kMaxTransactionBytes-kHeaderSize) Invalid();
-    auto body=frame.Take(payload); Reader r(body);
+    auto body=frame.Take(payload);
+    if (native) {
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+        auto effects=std::make_shared<dinero_shielded_v2_effects>();
+        const auto wire=bytes.first(kHeaderSize+payload);
+        if (dinero_shielded_v2_effect(wire.data(),wire.size(),effects.get())!=0) Invalid();
+        return {TransactionEnvelope(effects,wire),wire.size()};
+#else
+        Invalid();
+#endif
+    }
+    Reader r(body);
     const auto ni=r.U32();
     if (ni>kMaxInputs || ni>r.Remaining()/48) Invalid();
     std::vector<EnvelopeInput> inputs; inputs.reserve(ni);
@@ -203,16 +216,23 @@ SigningContext TransactionEnvelope::Context(SigningDomain domain, std::span<cons
     return SigningContext::Create(domain,lock_time_,inputs,outputs_,fee_);
 }
 Hash TransactionEnvelope::SigningDigest(SigningDomain domain, std::span<const PreviousOutput> coins) const {
+    if (IsDinero()) {
+        if (!coins.empty()) Invalid();
+        return NativeDigest(domain,false);
+    }
     return bundle_.SigningDigest(Context(domain,coins));
 }
 VerifiedEnvelopeAuthorization TransactionEnvelope::VerifyAuthorization(SigningDomain domain,
     std::span<const PreviousOutput> coins) const {
-    auto authorization=bundle_.VerifyAuthorization(Context(domain,coins));
+    if (IsDinero() && !coins.empty()) Invalid();
+    auto authorization=IsDinero() ? VerifiedAuthorization(nullptr,bundle_.UnverifiedFacts(),NativeDigest(domain,true))
+                                  : bundle_.VerifyAuthorization(Context(domain,coins));
     return VerifiedEnvelopeAuthorization(std::move(authorization),Txid(),Wtxid(),bytes_);
 }
 Hash TransactionEnvelope::Txid() const { return Hash256(TxidPreimage()); }
 Hash TransactionEnvelope::Wtxid() const { return Hash256(bytes_); }
 std::vector<std::uint8_t> TransactionEnvelope::TxidPreimage() const {
+    if (IsDinero()) return bytes_;
     return Encode(lock_time_,inputs_,outputs_,fee_,bundle_bytes_,false);
 }
 } // namespace dinero::orchard

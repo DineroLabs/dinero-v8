@@ -15,6 +15,34 @@ int32_t dinero_shielded_v2_receive_address(const uint8_t viewing_key[96],
                                            uint8_t network, uint32_t index,
                                            char out[91]);
 
+/* Public consensus effects. Historical exit nullifiers retain their original
+ * identifiers. Native nullifiers and anchor lookups use separate index domains. */
+typedef struct {
+    uint64_t fee;
+    uint32_t native_count, exit_count;
+    uint8_t anchor[32], exit_nullifiers[8][32], native_nullifiers[8][32], commitments[8][32];
+} dinero_shielded_v2_effects;
+int32_t dinero_shielded_v2_effect(const uint8_t*, size_t, dinero_shielded_v2_effects*);
+int32_t dinero_shielded_v2_authorize(const uint8_t*, size_t, uint8_t network,
+                                    const uint8_t genesis[32], uint32_t upgrade,
+                                    uint8_t verify, uint8_t digest[32]);
+typedef struct {
+    uint8_t root[32], index_root[32];
+    uint64_t count;
+    uint32_t len;
+    uint8_t bytes[1073];
+} dinero_shielded_v2_frontier;
+typedef struct { uint64_t amount; uint32_t index, reserved; uint8_t nullifier[32]; } dinero_shielded_v2_note;
+/* Wallet-only scan of an already authenticated transaction and its native tree. */
+int32_t dinero_shielded_v2_notes(const uint8_t*, size_t, const uint8_t viewing_key[96],
+                                dinero_shielded_v2_note out[8], uint32_t* count);
+int32_t dinero_shielded_v2_check_receiver(const uint8_t*, size_t, uint8_t network);
+int32_t dinero_shielded_v2_path(const uint8_t*, size_t, uint32_t position,
+                               uint8_t root[32], uint8_t siblings[32][32]);
+/* An empty input initializes a native tree. Nonempty input must be canonical. */
+int32_t dinero_shielded_v2_append(const uint8_t*, size_t, const uint8_t*, size_t,
+                                 dinero_shielded_v2_frontier*);
+
 typedef struct {
     uint8_t txid[32];
     uint64_t fee;

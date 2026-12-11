@@ -170,9 +170,8 @@ OrchardAccountState RestoreOrchardAccountFromChainUnderLock(
         const auto height = archive.Height(*owner);
         const auto body = archive.OrchardBody(*owner, height);
         for (const auto& tx : body.Transactions()) if (tx.IsOrchard()) {
-            const auto& facts = tx.Orchard().UnverifiedFacts();
-            for (uint32_t i = 0; i < facts.action_count; ++i)
-                if (std::equal(nullifier.begin(), nullifier.end(), std::begin(facts.nullifiers[i]))) return true;
+            for (const auto& key : tx.Orchard().Nullifiers())
+                if (std::equal(nullifier.begin(), nullifier.end(), key.begin())) return true;
         }
         Corrupt(); // A present owner row must name a selected body with that NF.
     };

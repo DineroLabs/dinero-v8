@@ -1404,23 +1404,13 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
     }
 
     if (regtest_enforce_pow) {
-        auto& params = dinero::MutableParams();
-        params.regtest_enforce_pow = true;
-        const auto profile = dinero::ConsensusChecksum(params);
-        // Separate profile-specific P2P framing from normal regtest and other
-        // profiles. The persisted identity retains the complete SHA256.
-        params.magic = static_cast<uint32_t>(std::stoul(profile.substr(0, 8), nullptr, 16));
-        if (params.magic == 0 || params.magic == 0xFABFB5DAu ||
-            params.magic == 0xD1A0C0DEu || params.magic == 0xDAB5BFFAu) {
-            std::cerr << "PoW profile network magic collision; choose different test parameters\n";
+        try {
+            const auto profile = dinero::daemon::SelectRegtestPowProfile(startup_datadir, dinero::MutableParams());
+            std::cout << "[Network] REGTEST PoW/ASERT enforced; profile " << profile << "\n";
+        } catch (const std::exception& error) {
+            std::cerr << error.what() << "\n";
             return 1;
         }
-        try {
-            dinero::daemon::BindRegtestPowProfile(startup_datadir, profile);
-        } catch (const std::exception& error) {
-            std::cerr << error.what() << "\n"; return 1;
-        }
-        std::cout << "[Network] REGTEST PoW/ASERT enforced; profile " << profile << "\n";
     }
 
     // Consensus crypto precondition. Shielded validation fails closed when the

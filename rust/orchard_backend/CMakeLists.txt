@@ -35,6 +35,9 @@ if(NOT ORCHARD_RUST_TOOLCHAIN)
 endif()
 include("${CMAKE_CURRENT_SOURCE_DIR}/OrchardRustInputs.cmake")
 set(ORCHARD_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/cargo")
+if(WIN32 AND DINERO_SHIELDED_SOURCE_ARCHIVE)
+  message(FATAL_ERROR "The Option B regtest SDK currently builds on Unix, Apple and Android targets")
+endif()
 if(WIN32)
   find_program(ORCHARD_RUSTC rustc HINTS "$ENV{USERPROFILE}/.cargo/bin" REQUIRED)
   execute_process(COMMAND "${ORCHARD_RUSTC}" "+${ORCHARD_RUST_TOOLCHAIN}" -vV
@@ -108,11 +111,28 @@ else()
   else()
     set(ORCHARD_ARCHIVE "${ORCHARD_TARGET_DIR}/release/${ORCHARD_ARCHIVE_NAME}")
   endif()
+  set(ORCHARD_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml")
+  if(DINERO_SHIELDED_SOURCE_ARCHIVE)
+    set(FORK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../shielded_fork")
+    set(ORCHARD_MANIFEST "${FORK_ROOT}/Cargo.toml")
+    string(REPLACE "dinero_orchard_backend" "dinero_shielded_fork" ORCHARD_ARCHIVE "${ORCHARD_ARCHIVE}")
+    find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter)
+    set(FORK_STAMP "${CMAKE_CURRENT_BINARY_DIR}/private-domains.ready")
+    add_custom_command(OUTPUT "${FORK_STAMP}"
+      COMMAND "${Python3_EXECUTABLE}" "${FORK_ROOT}/prepare.py" "${DINERO_SHIELDED_SOURCE_ARCHIVE}" --if-current
+      COMMAND "${CMAKE_COMMAND}" -E touch "${FORK_STAMP}"
+      DEPENDS "${DINERO_SHIELDED_SOURCE_ARCHIVE}" "${FORK_ROOT}/prepare.py" "${FORK_ROOT}/domains.txt"
+        "${FORK_ROOT}/window-hints.txt" "${FORK_ROOT}/params/src/main.rs" "${FORK_ROOT}/params/Cargo.toml" "${FORK_ROOT}/params/Cargo.lock"
+      VERBATIM)
+    file(GLOB FORK_SOURCES CONFIGURE_DEPENDS "${FORK_ROOT}/src/*.rs")
+    list(APPEND ORCHARD_RUST_INPUTS "${FORK_STAMP}" "${FORK_ROOT}/Cargo.lock" "${ORCHARD_MANIFEST}" ${FORK_SOURCES})
+    list(APPEND ORCHARD_CARGO_ENV "CARGO_HOME=${FORK_ROOT}/build/cargo-home" "CARGO_NET_OFFLINE=true")
+  endif()
 add_custom_command(OUTPUT "${ORCHARD_ARCHIVE}"
   COMMAND ${CMAKE_COMMAND} -E env ${ORCHARD_CARGO_ENV}
     ${ORCHARD_CARGO} +${ORCHARD_RUST_TOOLCHAIN} build --locked --release --jobs 2
     ${ORCHARD_CARGO_TARGET_ARGS}
-    --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
+    --manifest-path "${ORCHARD_MANIFEST}"
     --target-dir "${ORCHARD_TARGET_DIR}"
   DEPENDS ${ORCHARD_RUST_INPUTS} Cargo.toml Cargo.lock rust-toolchain.toml src/lib.rs src/frontier.rs src/wallet.rs src/wallet_prover.rs src/wallet_note.rs src/wallet_witness.rs
     include/orchard_backend_ffi.h tests/fixtures/candidate-spend.bundle
@@ -139,7 +159,8 @@ if(TARGET dinerod)
   target_include_directories(dinerod PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
   target_link_libraries(dinerod PRIVATE dinero_orchard_rust)
 endif()
-add_library(dinero_orchard_backend STATIC orchard_backend.cpp orchard_signing.cpp orchard_transaction.cpp orchard_wallet.cpp orchard_wallet_bytes.cpp)
+add_library(dinero_orchard_backend STATIC orchard_backend.cpp orchard_fork.cpp orchard_signing.cpp orchard_transaction.cpp orchard_wallet.cpp orchard_wallet_bytes.cpp)
+target_include_directories(dinero_orchard_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../shielded_fork/include")
 target_compile_features(dinero_orchard_backend PUBLIC cxx_std_20)
 target_include_directories(dinero_orchard_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
   PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../include")
@@ -373,6 +394,9 @@ if(TARGET dinero_chainstate)
     "${ORCHARD_HOST_ROOT}/src/wallet/runtime_wallet_index_delivery.cpp"
     "${ORCHARD_HOST_ROOT}/src/wallet/runtime_wallet_recovery.cpp"
     "${ORCHARD_HOST_ROOT}/src/wallet/orchard_account_delivery.cpp")
+  if(DINERO_SHIELDED_SOURCE_ARCHIVE)
+    target_sources(dinero_orchard_index_delivery PRIVATE "${ORCHARD_HOST_ROOT}/src/wallet/dinero_private_wallet.cpp")
+  endif()
   target_include_directories(dinero_orchard_index_delivery PRIVATE "${ORCHARD_HOST_ROOT}/src")
   # WalletManager references ChainDB/BlockStorage even in the account-only
   # executable. Keep its archive before the chainstate provider for GNU ld.

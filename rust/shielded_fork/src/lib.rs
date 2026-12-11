@@ -4,6 +4,9 @@
     reason = "the same bounded codecs are compiled against distinct, incompatible cryptographic types"
 )]
 
+// Core links one Rust runtime for the historical, exit and native suites.
+pub use dinero_orchard_backend as historical_backend;
+mod consensus;
 mod exit;
 mod ffi;
 mod legacy;

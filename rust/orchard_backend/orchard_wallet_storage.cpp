@@ -14,9 +14,9 @@ namespace {
 [[noreturn]] void Fail(){throw std::runtime_error("Orchard wallet storage integrity, transaction or I/O failure");}
 void Check(bool condition){if(!condition)Fail();}
 std::string Sql(const char* sql,WalletSnapshotStore::Scope scope){
-    Check(scope==WalletSnapshotStore::Scope::Active||scope==WalletSnapshotStore::Scope::Recovery);
-    std::string text(sql);if(scope==WalletSnapshotStore::Scope::Recovery){
-        const std::string before="orchard_wallet_",after="orchard_recovery_";
+    Check(scope==WalletSnapshotStore::Scope::Active||scope==WalletSnapshotStore::Scope::Recovery||scope==WalletSnapshotStore::Scope::DineroTransactions);
+    std::string text(sql);if(scope!=WalletSnapshotStore::Scope::Active){
+        const std::string before="orchard_wallet_",after=scope==WalletSnapshotStore::Scope::Recovery?"orchard_recovery_":"dinero_private_transaction_";
         for(size_t p=0;(p=text.find(before,p))!=std::string::npos;p+=after.size())text.replace(p,before.size(),after);
     }return text;
 }

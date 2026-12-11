@@ -1,5 +1,6 @@
 #pragma once
 
+#include "consensus/chainparams.h"
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -40,6 +41,18 @@ inline void BindRegtestPowProfile(const std::filesystem::path& path, const std::
         if (!output) throw std::runtime_error("PoW profile could not be written");
     }
     std::filesystem::rename(temporary, marker);
+}
+
+// Use identical P2P framing and durable chain identity for the same daemon and SDK profile.
+inline std::string SelectRegtestPowProfile(const std::filesystem::path& datadir, ChainParams& params) {
+    params.regtest_enforce_pow = true;
+    const auto checksum = ConsensusChecksum(params);
+    const auto magic = static_cast<uint32_t>(std::stoul(checksum.substr(0, 8), nullptr, 16));
+    if (magic == 0 || magic == 0xFABFB5DAu || magic == 0xD1A0C0DEu || magic == 0xDAB5BFFAu)
+        throw std::runtime_error("PoW profile network magic collision");
+    BindRegtestPowProfile(datadir, checksum);
+    params.magic = magic;
+    return checksum;
 }
 
 } // namespace dinero::daemon

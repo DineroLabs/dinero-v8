@@ -152,6 +152,19 @@ void OrchardWidget::setupUi() {
     balance_->setObjectName("orchardBalance");
     balance_->setToolTip(tr("Shown as Unknown until the node can report it; never assumed to be zero"));
     balanceLayout->addWidget(balance_);
+    migrate_=ChromeButton(tr("Review private migration"),tr("Move existing Orchard notes to this wallet’s Dinero shielded account."),
+                          "orchardPrivateMigration",balanceCard);
+    balanceLayout->addWidget(migrate_);
+    dineroAddress_ = Plain(QString(), balanceCard);
+    dineroAddress_->setWordWrap(true);
+    dineroAddress_->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+    balanceLayout->addWidget(dineroAddress_);
+    migrate_->hide();
+    connect(migrate_,&QPushButton::clicked,this,[this]{
+        if(!migrationAvailable_ || migrationPending_ || !unlocked_ || !accountKnown())return;
+        migrationPending_=true;updateForm();
+        send("migrationInfo","wallet.orchard.migrationinfo",{{"account",qint64(account_)}});
+    });
     auto* row1 = new QHBoxLayout;
     ShareRow(row1, account, balanceCard);
     root->addLayout(row1);
@@ -361,6 +374,8 @@ void OrchardWidget::setWalletScope(const QString& walletName) {
     accountDiscoveryElapsed_.invalidate();
     {QSignalBlocker blocked(accountSelector_);accountSelector_->clear();}
     activationObserved_ = false;
+    migrationAvailable_=migrationPending_=false;
+    dineroAddress_->clear();
     chain_.clear();
     revision_ = 0;
     balanceRevision_ = 0;
@@ -411,7 +426,7 @@ void OrchardWidget::onConnectionContextChanged() {
 void OrchardWidget::setWalletUnlocked(bool unlocked) {
     const bool newlyUnlocked=unlocked&&!unlocked_;
     unlocked_ = unlocked;
-    if(!unlocked)hideViewingKey();   // a locked wallet shows no key
+    if(!unlocked){hideViewingKey();dineroAddress_->clear();}   // a locked wallet shows no key
     if(newlyUnlocked)refreshAccounts();
     updateForm();
 }
@@ -456,6 +471,7 @@ bool OrchardWidget::canChooseAccount() const {
     return !callInFlight_ && !creatingAccount_ && (!payment_ || OF::IsFinal(payment_->state()));
 }
 void OrchardWidget::clearAccountView() {
+    dineroAddress_->clear();
     clearHistory("History unknown");
     revision_=balanceRevision_=0;operationsSnapshot_.reset();
     operationsInFlight_=balanceInFlight_=false;forgetBalance();
@@ -481,7 +497,7 @@ void OrchardWidget::onAccountChanged(int index) {
     if(operationsErrorVisible_)showStatus({},false);
     ++generation_; // Late balances, errors and effects belong to the old account selection.
     hideViewingKey();
-    account_=next.account;accountSelected_=true;accountsInFlight_=false;activationInFlight_=false;
+    account_=next.account;migrationPending_=false;accountSelected_=true;accountsInFlight_=false;activationInFlight_=false;
     payment_.reset();clearAccountView();revision_=next.revision;
     if(OF::LooksLikeOrchardAddress(next.firstReceiveAddress,chain_)) {
         receiveAddress_->setText(next.firstReceiveAddress);
@@ -683,6 +699,8 @@ void OrchardWidget::onEstimateDue() {
     send("estimate", OC::kEstimateFee, OC::EstimateParams(r));
 }
 void OrchardWidget::updateForm() {
+    migrate_->setVisible(migrationAvailable_ && chain_=="regtest");
+    migrate_->setEnabled(migrationAvailable_ && !migrationPending_ && unlocked_ && accountKnown() && OC::ValidBinding(walletBinding_));
     const QString mode = mode_->currentData().toString();
     const QString to = recipient_->text().trimmed();
     // A different payment: what the node said about the previous one no
@@ -970,12 +988,43 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
     if(shortName=="activation")activationInFlight_=false;
     const auto object=result.toObject();
     if (object.value("error_code").toString().startsWith("wallet_binding_")) {
-        walletBinding_.clear();accountsSnapshot_.reset();callInFlight_=false;poll_->stop();forgetBalance();
+        walletBinding_.clear();accountsSnapshot_.reset();migrationPending_=false;callInFlight_=false;poll_->stop();forgetBalance();
         clearHistory("History unavailable — wallet binding changed");
         showStatus("Wallet selection changed; reopen this wallet before retrying.",true);
         updateForm();return;
     }
 
+    if(shortName=="migrationInfo" || shortName=="migrate") {
+        migrationPending_=false;updateForm();
+        if(!unlocked_ || !accountKnown())return;
+        if(const auto error=OC::InBandError(result)){showStatus(FriendlyError(*error),true);return;}
+        if(shortName=="migrate"){
+            const auto txid=object.value("txid").toString();
+            if(!OC::ValidBinding(txid) || !(object.value("admitted").toBool() || object.value("confirmed").toBool())){
+                showStatus(tr("Migration submission could not be verified."),true);return;
+            }
+            showStatus(tr("Private migration submitted. Transaction %1").arg(txid),false);refreshBalance();return;
+        }
+        const auto native=OC::ReadUna(object.value("dinero_balance_una"));
+        if(!native || !object.value("active").toBool()){showStatus(tr("Migration is unavailable at this height."),true);return;}
+        const auto address = object.value("address").toString();
+        if(address.startsWith("rdinsh1") && address.size()<=90)
+            dineroAddress_->setText(tr("Dinero shielded balance %1 DIN\nReceive address %2").arg(OF::FormatDin(*native), address));
+        const auto quote=object.value("quote").toString();
+        if(quote.isEmpty()){showStatus(tr("Dinero shielded balance %1 DIN. No eligible Orchard notes.").arg(OF::FormatDin(*native)),false);return;}
+        const auto fee=OC::ReadUna(object.value("fee_una")),amount=OC::ReadUna(object.value("receiving_una"));
+        if(!fee || !amount || !OC::ValidBinding(quote)){showStatus(tr("Invalid migration offer."),true);return;}
+        const auto generation=generation_;const auto account=account_;const auto binding=walletBinding_;
+        const auto reviewed=QMessageBox::question(this,tr("Private Orchard migration"),
+            tr("Receive %1 DIN in your Dinero shielded account %2. The public network fee is %3 DIN.")
+                .arg(OF::FormatDin(*amount)).arg(account).arg(OF::FormatDin(*fee)),
+            QMessageBox::Yes|QMessageBox::Cancel,QMessageBox::Cancel);
+        if(reviewed==QMessageBox::Yes && generation==generation_ && account==account_ && binding==walletBinding_ && unlocked_){
+            migrationPending_=true;updateForm();
+            send("migrate","wallet.orchard.migrate",{{"account",qint64(account_)},{"quote",quote}});
+        }
+        return;
+    }
     if(shortName=="estimate") {
         // Only for the payment that is still on the form (the reply guard
         // dropped anything older). A node that does not know the request, or
@@ -1114,6 +1163,7 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
         updateForm();return;
     }
     if (shortName=="activation") {
+        migrationAvailable_=chain_=="regtest" && object.value("dinero_migration_active").toBool();
         const auto observed=OC::ParseActivation(result,chain_);
         const auto state=observed?observed->state:QString();
         activationObserved_=observed && observed->activeAtTip && observed->walletBackend && observed->nodeSupported;

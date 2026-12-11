@@ -219,8 +219,20 @@ def prepare(archive):
             raise
 
 
-def run(archive, test):
-    environment = prepare(archive)
+def run(archive, test, if_current=False):
+    stamp = BUILD / "prepared.sha256"
+    inputs = ("prepare.py", "domains.txt", "window-hints.txt", "params/src/main.rs", "params/Cargo.toml", "params/Cargo.lock")
+    revision = hashlib.sha256(b"".join((ROOT / name).read_bytes() for name in inputs)).hexdigest()
+    with archive.open("rb") as source:
+        if hashlib.file_digest(source, "sha256").hexdigest() != ARCHIVE_SHA256:
+            raise ValueError("archive does not match the pinned rehearsal source")
+    if (if_current and stamp.is_file() and stamp.read_text() == revision
+            and (BUILD / "deps/exit-orchard/Cargo.toml").is_file()
+            and (BUILD / "dinero-rust-sources/vendor").is_dir()):
+        environment = cargo_environment(BUILD / "cargo-home", BUILD / "dinero-rust-sources/vendor")
+    else:
+        environment = prepare(archive)
+        stamp.write_text(revision)
     if test:
         subprocess.run([sys.executable, str(ROOT / "tests/check_wire.py")], check=True)
         for manifest in (ROOT / "Cargo.toml", ROOT.parent / "orchard_backend/Cargo.toml"):
@@ -232,6 +244,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("--test", action="store_true", help="run the release-profile tests offline")
+    parser.add_argument("--if-current", action="store_true", help="reuse the prepared suites for concurrent target builds")
     args = parser.parse_args()
     BUILD.mkdir(exist_ok=True)
     # Concurrent preparations use one private workspace per checkout. Closing
@@ -244,4 +257,4 @@ if __name__ == "__main__":
         else:
             import fcntl
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        run(args.archive, args.test)
+        run(args.archive, args.test, args.if_current)

@@ -5,13 +5,30 @@ use super::{
 };
 use candidate::keys::{FullViewingKey, Scope};
 
-fn network(id: u8) -> Result<Network, Status> {
+pub(super) fn network(id: u8) -> Result<Network, Status> {
     match id {
         0 => Ok(Network::Main),
         1 => Ok(Network::Test),
         2 => Ok(Network::Regtest),
         _ => Err(Status::Format),
     }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dinero_shielded_v2_check_receiver(
+    p: *const u8,
+    len: usize,
+    id: u8,
+) -> i32 {
+    boundary(|| {
+        if p.is_null() || !(1..=90).contains(&len) {
+            return Err(Status::Encoding);
+        }
+        let bytes = unsafe { std::slice::from_raw_parts(p, len) };
+        let text = std::str::from_utf8(bytes).map_err(|_| Status::Encoding)?;
+        wallet::decode_address(text, network(id)?)?;
+        Ok(())
+    })
 }
 
 #[no_mangle]
