@@ -28,6 +28,8 @@
 #include "connection_manager.h"
 #include "rpcclient.h"
 #include "walletwizard.h"
+#include "walletrecoverypending.h"
+#include "walletrecoverypolicy.h"
 #if defined(DIN_ENABLE_ORCHARD_UI) && DIN_ENABLE_ORCHARD_UI
 #include "orchardwidget.h"
 #include "walletcatchup.h"
@@ -511,6 +513,75 @@ private Q_SLOTS:
                  qPrintable("no warning once the node caught up: " + error->text()));
         QVERIFY2(!scope->text().contains("still syncing"), qPrintable(scope->text()));
         QVERIFY(!send->isEnabled());
+    }
+
+    // A wallet copy cut short (the app quit during it) is resumed by the next
+    // "Recover existing wallets" from the same old folder, not left behind.
+    void unfinishedWalletCopyIsResumedFromTheSameOldFolderOnly() {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        QSettings settings(root.filePath("settings.ini"), QSettings::IniFormat);
+        const QString oldFolder = root.filePath("Dinero");
+        const QString target = root.filePath("Dinero-recovered-1");
+        QVERIFY(QDir().mkpath(oldFolder));
+        QVERIFY(QDir().mkpath(target));
+        const auto writeMarker = [&](const QString& source) {
+            QFile marker(QDir(target).filePath(QString::fromLatin1(dinero::qt::kWalletRecoveryTargetMarker)));
+            QVERIFY(marker.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            marker.write(QString("state=unfinished\nsource=%1\n").arg(source).toUtf8());
+        };
+
+        QVERIFY(!dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder));
+        dinero::qt::RememberPendingWalletRecovery(settings, target);
+        // Killed before dinerod wrote its marker: nothing to resume yet, but
+        // the folder is still remembered for when the marker appears.
+        QVERIFY(!dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder));
+
+        writeMarker(oldFolder);
+        QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder).value_or(QString()), target);
+        QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder + "/").value_or(QString()), target);
+        QVERIFY(QFile::link(oldFolder, root.filePath("old-link")));
+        QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(settings, root.filePath("old-link")).value_or(QString()),
+                 target);
+
+        // Another old folder never picks it up, and does not forget it.
+        const QString otherOld = root.filePath("Other");
+        QVERIFY(QDir().mkpath(otherOld));
+        QVERIFY(!dinero::qt::ResumableWalletRecoveryTarget(settings, otherOld));
+        QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder).value_or(QString()), target);
+
+        dinero::qt::ForgetPendingWalletRecovery(settings);
+        QVERIFY(!dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder));
+
+        // A remembered folder that was deleted is forgotten.
+        dinero::qt::RememberPendingWalletRecovery(settings, target);
+        QVERIFY(QDir(target).removeRecursively());
+        QVERIFY(!dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder));
+        QVERIFY(!settings.contains(QString::fromLatin1(dinero::qt::kPendingWalletRecoveryKey)));
+    }
+
+    // A days-long sync shows how fast blocks arrive, measured over the last
+    // few minutes, and no time estimate.
+    void syncProgressShowsTheRecentBlockRate() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto* rpc = window->findChild<RpcClient*>();
+        QVERIFY(rpc);
+        QSignalBlocker connectionSignals(window->connectionMgr_);
+        window->syncRate_.Add(QDateTime::currentMSecsSinceEpoch() - 5 * 60 * 1000, 149960);
+        Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{
+            {"blocks", 150000}, {"headers", 185000}});
+        QCoreApplication::processEvents();
+        const QString text = window->lblSyncProgress_->text();
+        QVERIFY2(text.contains("150000 / 185000"), qPrintable(text));
+        QVERIFY2(text.contains("8.0 blocks/min"), qPrintable(text));
+        QVERIFY2(!text.contains("remaining") && !text.contains("left"), qPrintable(text));
+
+        Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{
+            {"blocks", 185000}, {"headers", 185000}});
+        QCoreApplication::processEvents();
+        QVERIFY2(!window->lblSyncProgress_->text().contains("blocks/min"),
+                 qPrintable(window->lblSyncProgress_->text()));
     }
 
     // Only the catching-up answer is progress. Any other reason a balance is
