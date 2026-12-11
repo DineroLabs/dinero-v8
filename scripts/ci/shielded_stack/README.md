@@ -12,7 +12,17 @@ The Core qualification draft PR runs the same offline build and funded-wallet jo
 
 `stack.json` pins the DineroLabs/orchard revision, both source archives, both backend locks and the verifying-key fingerprint for Dinero's selected circuit. The fork holds the complete versioned Cargo registry used by the three release manifests, including Halo 2, note encryption and ZIP32. Its `dinero-qualification/pack.py` makes a deterministic standalone tar containing the registry, patched lock and both patches. An extracted tar plus the Core source suffices to reproduce the selected graph offline. Each build checks Cargo's resolved paths and versions. Updating any release lock requires refreshing and reviewing the pins.
 
-The Orchard fix preserves the source of nested proving errors. The Halo 2 fix corrects the suggested ConstraintSystem method in a diagnostic. Both leave proof and wallet operations intact. Each single-fix control builds successfully and must return the expected regression exit code for exactly one probe. Independent patch review is required for the release receipt.
+The Orchard fix preserves the source of nested proving errors. The Halo 2 fix corrects the suggested ConstraintSystem method in a diagnostic. Both leave proof and wallet operations intact. Each single-fix control builds successfully and must return the expected regression exit code for exactly one probe.
+
+The release receipt requires a merged fork PR. It accepts an independent trusted GitHub review approving the exact PR head. For Orchard #1, the owner can also personally attest to that head after reading Claude's recorded independent AI review. The report was posted through the owner's account. Its comment ID, exact body SHA-256, and full reviewed commit are pinned together in `stack.json`. The pinned source commit must be the reviewed head or its ancestor with identical `src` and `dinero-qualification` trees. [Recorded review](https://github.com/DineroLabs/orchard/pull/1#issuecomment-7598098694)
+
+Before merging Orchard #1 into `maint/0.16.x`, Trucker2827 personally posts the following line as a new standalone comment.
+
+```text
+I personally approve Orchard and Halo 2 at 592c2d60f8a4ddf234ec314af52616999917d3c3 for qualification after review 7598098694.
+```
+
+`python3 scripts/ci/shielded_stack/review.py --owner-status` checks the live review and reports whether the owner's comment is present. The release invocation checks the merged PR, the owner's GitHub user ID, the unedited statement, and the order of the review, attestation, and merge. It retains both comment bodies and permalinks in `fork-review.json`. A new head or a changed review requires fresh evidence.
 
 ## Wallet and consensus evidence
 

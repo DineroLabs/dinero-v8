@@ -48,6 +48,10 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           python3 scripts/ci/check_orchard_unpatched.py
           python3 -m unittest discover -s scripts/ci/shielded_stack -p 'test_*.py' -v
+      - name: Check the recorded Orchard review against the current PR head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/shielded_stack/review.py --owner-status
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: DineroLabs/orchard
