@@ -673,6 +673,9 @@ void print_usage(const char* program_name) {
     std::cout << "  --externalip=<host[:port]> Advertise a reachable clearnet or onion endpoint\n";
     std::cout << "  --wallet-socket-port=<port> Wallet socket server port (default: 50051)\n";
     std::cout << "  --regtest                  Use regression test network\n";
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    std::cout << "  --dinero-light-regtest     Commit the Orchard catalog for private mobile regtest peers\n";
+#endif
     std::cout << "  --regtest-enforce-pow      Enforce PoW/ASERT in an isolated fresh regtest datadir\n";
     std::cout << "  --testnet           Use test network\n";
     std::cout << "  -daemon             Run in background (Unix only)\n";
@@ -743,6 +746,7 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
     bool use_testnet = false;
     bool use_regtest = false;
     bool regtest_enforce_pow = false;
+    bool private_light_regtest = false;
     bool explicit_datadir = false;
     bool run_as_daemon = false;
     bool do_reindex = false;
@@ -771,7 +775,13 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
         std::string arg = argv[i];
         if (arg.rfind("--datadir=", 0) == 0 || arg.rfind("-datadir=", 0) == 0 ||
             arg == "--datadir" || arg == "-datadir") explicit_datadir = true;
-        if (arg == "--regtest-enforce-pow") {
+        if (arg == "--dinero-light-regtest") {
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+            private_light_regtest = true;
+#else
+            std::cerr << "Dinero light regtest profile is not compiled\n"; return 1;
+#endif
+        } else if (arg == "--regtest-enforce-pow") {
             regtest_enforce_pow = true;
         } else if (arg.rfind("--regtest-enforce-pow=", 0) == 0) {
             std::cerr << "Use --regtest-enforce-pow without a value\n"; return 1;
@@ -1126,6 +1136,9 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
     }
 #endif
 
+    if (private_light_regtest && !regtest_enforce_pow) {
+        std::cerr << "--dinero-light-regtest requires --regtest-enforce-pow\n"; return 1;
+    }
     if (regtest_enforce_pow && (!use_regtest || use_testnet)) {
         std::cerr << "--regtest-enforce-pow is REGTEST-only\n"; return 1;
     }
@@ -1405,7 +1418,7 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
 
     if (regtest_enforce_pow) {
         try {
-            const auto profile = dinero::daemon::SelectRegtestPowProfile(startup_datadir, dinero::MutableParams());
+            const auto profile = dinero::daemon::SelectRegtestPowProfile(startup_datadir, dinero::MutableParams(), private_light_regtest);
             std::cout << "[Network] REGTEST PoW/ASERT enforced; profile " << profile << "\n";
         } catch (const std::exception& error) {
             std::cerr << error.what() << "\n";

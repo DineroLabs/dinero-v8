@@ -1244,7 +1244,7 @@ din::Json rpc_context_orchard_getactivationstatus(const ExecutionContext& ctx,co
 #endif
         result["rule_active_for_next_block"]=configured && next>=profile.orchard_activation_height;
         result["storage_mode"]=!captured.ok()?"stateless":captured->compact?"compact":"full";
-        const auto notice=dinero::daemon::OrchardLightNodeNotice(profile,stateless,tip_height);
+        const auto notice=dinero::daemon::OrchardLightNodeNotice(profile,stateless,tip_height,captured.ok() && captured->compact);
         const auto upgrade_issue=ctx.daemon->orchard_storage_upgrade_issue->load();
         const bool upgrade_refused=upgrade_issue!=dinero::daemon::StorageUpgradeIssue::None;
         const auto upgrade_notice=dinero::daemon::OrchardStorageUpgradeNotice(profile,upgrade_issue);
@@ -1310,8 +1310,23 @@ din::Json DineroWalletRpc(const ExecutionContext& ctx,const din::Json& params,bo
         if (!captured.ok())
             throw std::runtime_error("Authenticated Orchard history unavailable");
         const auto &replay = **captured;
-        const auto catalog =
-            wallet::OrchardAccountDelivery::ObserveCatalogForReplay(use->Wallet(), session, replay);
+        auto catalog = wallet::OrchardAccountDelivery::ObserveCatalogForReplay(use->Wallet(), session, replay);
+        if (GetConfig().utreexo_stateless) {
+            const auto state = source->getUtreexoRpcSnapshot();
+            const auto checkpoint = replay.Point(replay.Head()).checkpoint;
+            if (!state.ok() || !state->compact || state->block_hash != checkpoint.block_hash ||
+                state->height != checkpoint.height)
+                throw std::runtime_error("Waiting for authenticated compact wallet history");
+            // Snapshot-restored account 0 owns a separately authenticated history prefix.
+            // Advance its existing receipt as new blocks arrive, including disconnects.
+            if (account == 0 && catalog->catalog.recovered && catalog->accounts.size() == 1 &&
+                catalog->accounts.front().state.account.Scan().Checkpoint() != checkpoint) {
+                const auto progress = source->recoverOrchardAccount0(use->Wallet(), session, false);
+                if (!progress.ok() || !progress->complete)
+                    throw std::runtime_error("Wallet is still synchronizing");
+                catalog = wallet::OrchardAccountDelivery::ObserveCatalogForReplay(use->Wallet(), session, replay);
+            }
+        }
         const auto it = std::find_if(catalog->accounts.begin(), catalog->accounts.end(),
                                      [&](const auto &a) { return a.number == account; });
         if (it == catalog->accounts.end())

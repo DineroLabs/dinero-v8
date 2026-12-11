@@ -44,7 +44,16 @@ inline void BindRegtestPowProfile(const std::filesystem::path& path, const std::
 }
 
 // Use identical P2P framing and durable chain identity for the same daemon and SDK profile.
-inline std::string SelectRegtestPowProfile(const std::filesystem::path& datadir, ChainParams& params) {
+inline std::string SelectRegtestPowProfile(const std::filesystem::path& datadir, ChainParams& params, bool private_light = false) {
+    if (private_light) {
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+        if (params.name != "regtest" || params.orchard_activation_height == UINT32_MAX)
+            throw std::runtime_error("Private light profile requires a scheduled regtest Orchard fork");
+        params.orchard_catalog_commitment_activation_height = params.orchard_activation_height;
+#else
+        throw std::runtime_error("Private light regtest profile is not compiled");
+#endif
+    }
     params.regtest_enforce_pow = true;
     const auto checksum = ConsensusChecksum(params);
     const auto magic = static_cast<uint32_t>(std::stoul(checksum.substr(0, 8), nullptr, 16));

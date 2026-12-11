@@ -77,6 +77,27 @@ To generate a stopped height-119 wallet for the mobile tests, run the Python tes
 
 Build each SDK from this same Core revision using `scripts/mobile/build_nodecore_slice.py` with `--dinero-shielded-archive`, a fresh `--build` directory, `--openssl` for that target and one of `--platform ios-device`, `ios-simulator`, or `android-arm64`. Android also takes an NDK prefix with `--ndk`. The Apple packager links the combined archive into a target executable as a check. The Android output is the shared JNI library. The manifest records the Core revision and fork heights. [SDK builder](../../scripts/mobile/build_nodecore_slice.py)
 
+## Private regtest light wallets
+
+A fresh regtest bridge using the Option B build and the flags below commits its Orchard catalog from block 102. The wallet verifies the exported compact snapshot against its own selected proof-of-work headers after eight further blocks. It requests the authenticated Orchard history over P2P, scans notes locally and sends signed transactions to the bridge.
+
+```sh
+dinerod --regtest --regtest-enforce-pow --consensus-sixty-second-height=1 \
+  --dinero-light-regtest --datadir=/path/to/fresh/bridge --utreexo-bridge=1
+```
+
+Use `blockchain.dumptxoutset ["/path/to/compact.snapshot","compact"]` at the desired post-activation base. The phone uses `ios_utreexo` with that file and a private P2P peer. The PoW profile binds its catalog schedule into the network magic and datadir marker. The original Option B full-block regtest fixture uses a different marker. A restored mobile seed can recover historical account 0. The migration screen also lists accounts already enrolled in the wallet.
+
+The joint mobile test creates a new bridge and snapshot, restores two distinct test seeds on-device, funds each historical account, crosses the migration boundary, exchanges shielded payments and verifies the recipient's spendable transparent outputs. Install the private Android debug and test APKs on a dedicated emulator and build the iOS simulator test executable with `DineroDPI/tools/build_light_wallet_test.sh` in the iOS checkout. Start both simulators and run from the Core checkout.
+
+```sh
+python3 -B tests/integration/test_dinero_light_wallet.py /path/to/dinerod /path/to/migrate_shielded_datadir \
+  --ios-driver /path/to/ios-light-wallet-test --simulator SIMULATOR_UUID \
+  --adb /path/to/adb --android-serial emulator-5554
+```
+
+Optional `--sim-set` and `--adb-port` select isolated simulator and adb services. The runner prints both evidence directories and each transaction ID.
+
 ## Production qualification
 
 Mainnet and public testnet have no activation height for the Dinero protocol. The new two-circuit composition needs independent cryptographic review. Production work includes native transparent funding, independent review of withdrawal authorization and accounting, historical witness and mobile compact-sync recovery at chain scale, watch-only and external signers, authenticated snapshot qualification, and coordinated signed wallet releases. The regtest mobile wallets use the full-block profile and local selected-chain data.

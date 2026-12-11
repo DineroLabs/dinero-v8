@@ -21,7 +21,7 @@ def reviewed_defaults(root=ROOT, private_regtest=False):
     actual = {name: hashlib.sha256((root/name).read_bytes()).hexdigest() for name in REVIEWED}
     if actual != REVIEWED:
         raise ValueError('unreviewed chainparams source: review SDK consensus declarations before packaging')
-    return dict(schema=2, authority='compiled ChainParams; packaging cannot activate consensus',
+    declaration = dict(schema=2, authority='compiled ChainParams; packaging cannot activate consensus',
                 evidence='reviewed source defaults, NOT runtime attestation', source_sha256=actual,
                 dnorst02_activation_height=dict(mainnet=150000, testnet=4294967295, regtest=4294967295),
                 orchard_activation_height=dict(mainnet=150000, testnet=4294967295, regtest=102 if private_regtest else 4294967295),
@@ -29,6 +29,11 @@ def reviewed_defaults(root=ROOT, private_regtest=False):
                 private_withdrawal_height=dict(mainnet=4294967295, testnet=4294967295, regtest=122 if private_regtest else 4294967295),
                 coinbase_structure_activation_height=dict(mainnet=1, testnet=4294967295, regtest=1),
                 never_activation_height=4294967295)
+    if private_regtest:
+        # Runtime profile selected by the stateless SDK or dinerod --dinero-light-regtest.
+        declaration['private_light_regtest'] = dict(dnorst02_activation_height=102,
+                                                    state_commitment_burial_depth=8)
+    return declaration
 
 
 def source_receipt(root=ROOT, private_regtest=False):
