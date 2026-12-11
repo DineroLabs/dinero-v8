@@ -236,6 +236,24 @@ def check_withdrawal(sender, miner, widget):
         recipient.wait(
             spendable_recipient_coin, "withdrawal found by the recipient wallet"
         )
+        # Sign the same confirmed outpoint through the raw wallet API. 0.0006 DIN
+        # used to truncate to 59,999 una in the signing digest.
+        unsigned = recipient.rpc(
+            "wallet.createrawtransaction",
+            [[{"txid": txid, "vout": 0}], {miner: 0.00059}],
+        )
+        prevout = {
+            "txid": txid,
+            "vout": 0,
+            "scriptPubKey": script,
+            "amount": amount / 100000000,
+        }
+        manual = recipient.rpc(
+            "wallet.signrawtransaction", [unsigned["hex"], [prevout]]
+        )
+        assert manual["complete"]
+        acceptance = sender.rpc("mempool.testmempoolaccept", [manual["hex"]])
+        assert acceptance[0]["allowed"], acceptance
         # The recipient's ordinary Send uses its selected, indexed coin in integer base units.
         paid = recipient.rpc(
             "wallet.sendtoaddress", {"address": miner, "amount_una": amount - 10000}
