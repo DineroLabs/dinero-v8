@@ -148,6 +148,7 @@ DineroWalletView ReadDineroWallet(const RuntimeAccountReplay &replay, const Orch
         digest.Write(reinterpret_cast<const uint8_t *>(label.data()), label.size())
             .Write(domain.genesis_wire.data(), 32)
             .Write(key.data(), key.size());
+        digest.Write(point.checkpoint.anchor.begin(), 32);
         BindDestination(digest, *result.payment);
         AmountHash(digest, result.fee);
         for (const auto &n : result.native_inputs)
@@ -164,24 +165,46 @@ DineroWalletView ReadDineroWallet(const RuntimeAccountReplay &replay, const Orch
     std::erase_if(eligible, [&](const auto &item) {
         return reserved.contains(Key(item.note->Facts().nullifier));
     });
-    std::sort(eligible.begin(), eligible.end(), [](const auto &a, const auto &b) {
-        return Key(a.note->Facts().nullifier) < Key(b.note->Facts().nullifier);
+    std::sort(eligible.begin(), eligible.end(), [](const auto &left, const auto &right) {
+        const auto &a = left.note->Facts();
+        const auto &b = right.note->Facts();
+        if (a.amount != b.amount)
+            return a.amount > b.amount;
+        return Key(a.nullifier) < Key(b.nullifier);
     });
-    if (eligible.size() > 8)
-        eligible.resize(8);
-    result.inputs = std::move(eligible);
+    // Sweep as many notes as can cover their own proof fee. Pair small notes
+    // with larger ones so affordable notes cannot get stuck behind dust.
+    for (size_t count = std::min<size_t>(8, eligible.size()); count > 0 && result.inputs.empty();
+         --count) {
+        const uint64_t actions = std::max<size_t>(2, count);
+        const uint64_t bytes = 19 + 9 + 8 + 64 + 2 * (8 + 4 + 32 + 2720) + (actions + 2) * (884 + 2272);
+        const auto fee = FeeAtRate(rate, bytes);
+        for (size_t large = 0; large <= count; ++large) {
+            const auto small = count - large;
+            uint64_t value = 0;
+            const auto add = [&](const auto &note) {
+                const auto amount = note.note->Facts().amount;
+                Check(amount <= orchard::kMaxMoneyUna - value, "Invalid historical note value");
+                value += amount;
+            };
+            std::for_each(eligible.begin(), eligible.begin() + large, add);
+            std::for_each(eligible.end() - small, eligible.end(), add);
+            if (value <= fee)
+                continue;
+            result.inputs.assign(eligible.begin(), eligible.begin() + large);
+            result.inputs.insert(result.inputs.end(), eligible.end() - small, eligible.end());
+            result.fee = fee;
+            break;
+        }
+    }
     if (result.inputs.empty())
         return result;
-    // Each leg has at least two actions after padding. Its wire uses a 44-byte
-    // header, signed 884-byte actions and the count-dependent Halo 2 proof.
-    const uint64_t exit_actions = std::max<size_t>(2, result.inputs.size());
-    const uint64_t bytes = 19 + 9 + 8 + 64 + 2 * (8 + 4 + 32 + 2720) + (exit_actions + 2) * (884 + 2272);
-    result.fee = FeeAtRate(rate, bytes);
     crypto::CSHA256 digest;
     constexpr std::string_view label = "DIN/wallet/migration-quote/v1";
     digest.Write(reinterpret_cast<const uint8_t *>(label.data()), label.size())
         .Write(domain.genesis_wire.data(), 32)
         .Write(key.data(), key.size());
+    digest.Write(result.inputs.front().witness->Facts().root, 32);
     AmountHash(digest, result.fee);
     for (const auto &item : result.inputs) {
         const auto &facts = item.note->Facts();

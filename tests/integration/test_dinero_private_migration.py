@@ -138,6 +138,11 @@ def main():
         ]
         for a in accounts:
             node.synced(a)
+        small_account = 21
+        small = node.rpc("wallet.orchard.createaccount", {"account": small_account})[
+            "address"
+        ]
+        node.synced(small_account)
         values = (430123, 731789)
         req = node.operation(
             3,
@@ -145,8 +150,13 @@ def main():
             [
                 {"address": first, "amount_una": values[0]},
                 {"address": second, "amount_una": values[1]},
+                *[
+                    {"address": small, "amount_una": value}
+                    for value in (20000, 1, 2, 3)
+                ],
             ],
         )
+        req["fee_una"] = 50000
         node.ready("shield", req)
         node.mine(miner)
         for a in accounts:
@@ -173,6 +183,10 @@ def main():
             node.refresh_wallet_binding()
             for a in accounts:
                 node.synced(a)
+        node.synced(small_account)
+        small_quote = info(small_account)
+        assert small_quote["orchard_balance_una"] == 20006
+        assert small_quote["fee_una"] + small_quote["receiving_una"] == 20001
         quotes = [info(a) for a in accounts]
         ids = []
         shapes = []
