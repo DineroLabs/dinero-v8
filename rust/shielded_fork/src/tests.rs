@@ -206,7 +206,7 @@ macro_rules! vk_fingerprint {
 }
 
 #[test]
-fn fingerprints_and_receivers() {
+fn migration_verifier_fingerprints() {
     let legacy_vk = vk_fingerprint!(orchard, halo2_proofs);
     let candidate_vk = vk_fingerprint!(dinero_orchard, dinero_halo2);
     let exit_vk = vk_fingerprint!(exit_orchard, dinero_halo2);
@@ -222,6 +222,10 @@ fn fingerprints_and_receivers() {
         candidate_vk,
         "7f57ef289a0d4bba0d2159d3d2f557773976a23a398c797e68b8616240fa12c4"
     );
+}
+
+#[test]
+fn fingerprints_and_receivers() {
     let old =
         orchard::keys::SpendingKey::from_zip32_seed(&PUBLIC_SEED, 1448, zip32::AccountId::ZERO)
             .unwrap();
@@ -333,12 +337,7 @@ fn frozen_transactions_require_exact_framing_amounts_and_domains() {
 #[test]
 fn each_migration_leg_requires_its_own_circuit_and_role() {
     let tx = Transaction::decode(MIGRATION).unwrap();
-    let Body::Migration {
-        exit,
-        credit,
-        binding,
-    } = &tx.body
-    else {
+    let Body::Migration { exit, credit, .. } = &tx.body else {
         panic!()
     };
     let mut exit_bytes = exit.encode();
@@ -365,15 +364,76 @@ fn each_migration_leg_requires_its_own_circuit_and_role() {
         hex::encode(digest),
         "8f2a28607896044706c07198d2121040b4267361076db309bfde05b258e11702"
     );
-    // Fix the authorization message and vary only the value-commitment equation.
+}
+
+#[test]
+fn migration_fee_equation_with_fixed_message() {
+    let tx = Transaction::decode(MIGRATION).unwrap();
+    let digest = tx.digest(domain()).unwrap();
+    let Body::Migration {
+        exit,
+        credit,
+        binding,
+    } = &tx.body
+    else {
+        panic!("expected a migration");
+    };
+    // Both role-specific proofs and all spend signatures are genuine for this message.
+    exit.verify(&digest).unwrap();
+    credit.verify(&digest).unwrap();
     migration_binding_key(exit, credit, tx.fee)
         .unwrap()
         .verify(&digest, binding)
         .unwrap();
-    assert!(migration_binding_key(exit, credit, tx.fee + 1)
-        .unwrap()
-        .verify(&digest, binding)
-        .is_err());
+    for wrong_fee in [0, tx.fee - 1, tx.fee + 1, MAX_MONEY] {
+        assert!(
+            migration_binding_key(exit, credit, wrong_fee)
+                .unwrap()
+                .verify(&digest, binding)
+                .is_err(),
+            "fee {wrong_fee} verified for the original message"
+        );
+    }
+}
+
+#[test]
+fn migration_value_bases_agree_across_roles() {
+    use candidate::{primitives::redpallas, value as native_value};
+    use exit_orchard::value as exit_value;
+    use group::{ff::PrimeField, Group, GroupEncoding};
+    use pasta_curves::{arithmetic::CurveExt, pallas};
+
+    let hash = pallas::Point::hash_to_curve("dinero:v2:value");
+    let v = hash(b"v");
+    let r = hash(b"r");
+    assert!(!bool::from(v.is_identity()) && !bool::from(r.is_identity()));
+    assert_ne!(v, r);
+    let one = pallas::Scalar::one().to_repr();
+    let bsk = redpallas::SigningKey::<redpallas::Binding>::try_from(one).unwrap();
+    let binding_base: [u8; 32] = (&redpallas::VerificationKey::from(&bsk)).into();
+    assert_eq!(binding_base, r.to_bytes());
+
+    for (spent, received, blind) in [
+        (0, 0, 1),
+        (1, 0, 0),
+        (0, 1, 0),
+        (u64::MAX, 0, 7),
+        (0, u64::MAX, 11),
+    ] {
+        let blind = pallas::Scalar::from(blind as u64);
+        let expected =
+            v * (pallas::Scalar::from(spent) - pallas::Scalar::from(received)) + r * blind;
+        let exit = exit_value::ValueCommitment::derive(
+            exit_value::NoteValue::from_raw(spent) - exit_value::NoteValue::from_raw(received),
+            exit_value::ValueCommitTrapdoor::from_bytes(blind.to_repr()).unwrap(),
+        );
+        let native = native_value::ValueCommitment::derive(
+            native_value::NoteValue::from_raw(spent) - native_value::NoteValue::from_raw(received),
+            native_value::ValueCommitTrapdoor::from_bytes(blind.to_repr()).unwrap(),
+        );
+        assert_eq!(exit.to_bytes(), expected.to_bytes());
+        assert_eq!(native.to_bytes(), expected.to_bytes());
+    }
 }
 
 fn parent_state(snapshot: state::LegacySnapshot) -> state::ForkState {
@@ -458,7 +518,6 @@ fn funded_blocks_reject_replays_and_disconnect_atomically() {
 #[test]
 fn activation_and_historical_state_are_required() {
     use state::{ConnectError::*, Rules};
-    let tx = Transaction::decode(MIGRATION).unwrap();
     let rules = Rules::regtest(domain(), 10).unwrap();
     assert!(!rules.active(9) && rules.active(10));
     let main = ChainDomain {
@@ -478,6 +537,12 @@ fn activation_and_historical_state_are_required() {
         ),
         Err(Inactive)
     ));
+}
+
+#[test]
+fn migration_requires_unspent_historical_notes_and_a_funded_parent() {
+    use state::ConnectError::*;
+    let tx = Transaction::decode(MIGRATION).unwrap();
     let mut old_state = snapshot();
     old_state.nullifiers.insert(*include_bytes!(
         "../../orchard_backend/tests/fixtures/combined-spend.note-nullifier"

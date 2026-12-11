@@ -98,6 +98,8 @@ python3 -B tests/integration/test_dinero_light_wallet.py /path/to/dinerod /path/
 
 Optional `--sim-set` and `--adb-port` select isolated simulator and adb services. The runner prints both evidence directories and each transaction ID.
 
+The independent review handoff includes the conservation argument, open soundness questions and an exact one-extra-una regression against the same funded note as a balanced control. [Migration balance review](audit/REVIEW.md) · [Reproduction instructions](audit/REPRODUCE.md)
+
 ## Production qualification
 
 Mainnet and public testnet have no activation height for the Dinero protocol. The new two-circuit composition needs independent cryptographic review. Production work includes native transparent funding, independent review of withdrawal authorization and accounting, historical witness and mobile compact-sync recovery at chain scale, watch-only and external signers, authenticated snapshot qualification, and coordinated signed wallet releases. The regtest mobile wallets use the full-block profile and local selected-chain data.

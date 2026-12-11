@@ -359,9 +359,17 @@ mod tests {
 
     #[test]
     fn individually_authorized_legs_cannot_create_one_extra_unit() {
+        let (_, historic, witness) = crate::tests::funding();
+        rejected_extra_una(historic, witness, 100);
+    }
+
+    fn rejected_extra_una(
+        historic: orchard::Note,
+        witness: orchard::tree::MerklePath,
+        fee: u64,
+    ) -> Transaction {
         let chain = crate::tests::domain();
-        let (key, historic, witness) = crate::tests::funding();
-        let key = exit_orchard::keys::SpendingKey::from_bytes(*key.to_bytes()).unwrap();
+        let key = exit_orchard::keys::SpendingKey::from_bytes([7; 32]).unwrap();
         let (note, path) = exit_witness(&historic, &witness).unwrap();
         let mut debit = exit_orchard::builder::Builder::new(
             exit_orchard::builder::BundleType::DEFAULT,
@@ -375,8 +383,7 @@ mod tests {
             .unwrap();
         let mut credit = credit_builder().unwrap();
         let dest = receive_address(&spending_key(&[0x42; 32], 0).unwrap(), 0);
-        const FEE: u64 = 100;
-        let excess = historic.value().inner() - FEE + 1;
+        let excess = historic.value().inner() - fee + 1;
         credit
             .add_output(
                 None,
@@ -386,14 +393,14 @@ mod tests {
             )
             .unwrap();
         let mut rng = StdRng::from_seed([0x49; 32]);
-        let signed = sign_migration(chain, FEE, debit, credit, &key, &mut rng).unwrap();
+        let signed = sign_migration(chain, fee, debit, credit, &key, &mut rng).unwrap();
         let tx = Transaction::decode(&signed.encode().unwrap()).unwrap();
         let crate::Body::Migration { exit, credit, .. } = &tx.body else {
             panic!()
         };
         let digest = signing_digest(
             chain,
-            FEE,
+            fee,
             crate::Intent::Migration(exit::leg::effect(exit.anchor, &exit.actions)),
             native::leg::effect(credit.anchor, &credit.actions),
         );
@@ -403,5 +410,137 @@ mod tests {
             tx.verify_authorizations(chain),
             Err(Status::BindingSignature)
         );
+        let viewer = candidate::keys::FullViewingKey::from(&spending_key(&[0x42; 32], 0).unwrap());
+        let received = scan(&tx, &viewer);
+        assert_eq!(received.len(), 1);
+        assert_eq!(received[0].1.value().inner(), excess);
+        tx
+    }
+
+    fn fixture_directory() -> std::path::PathBuf {
+        std::env::var_os("DINERO_AUDIT_REGTEST_FIXTURES")
+            .unwrap()
+            .into()
+    }
+
+    fn fixture_note(
+        dir: &std::path::Path,
+    ) -> (
+        orchard::keys::SpendingKey,
+        orchard::Note,
+        orchard::tree::MerklePath,
+    ) {
+        use incrementalmerkletree::Hashable;
+        use orchard::{
+            keys::{FullViewingKey, Scope, SpendingKey},
+            tree::{MerkleHashOrchard, MerklePath},
+        };
+        let source =
+            crate::legacy::codec::decode(&std::fs::read(dir.join("funding.bundle")).unwrap())
+                .unwrap();
+        let sk = SpendingKey::from_bytes([7; 32]).unwrap();
+        let fvk = FullViewingKey::from(&sk);
+        assert_eq!(source.actions().len(), 2);
+        let outputs = source.decrypt_outputs_with_keys(&[fvk.to_ivk(Scope::External)]);
+        assert_eq!(outputs.len(), 1);
+        let (index, _, note, _, _) = outputs[0];
+        assert_eq!(note.value().inner(), 50_000);
+        let path = MerklePath::from_parts(
+            index as u32,
+            std::array::from_fn(|level| {
+                if level == 0 {
+                    MerkleHashOrchard::from_cmx(source.actions()[1 - index].cmx())
+                } else {
+                    MerkleHashOrchard::empty_root((level as u8).into())
+                }
+            }),
+        );
+        (sk, note, path)
+    }
+
+    #[test]
+    #[ignore = "uses the isolated regtest daemon's first historical funding transaction"]
+    fn paired_migrations_from_live_regtest_funding() {
+        let dir = fixture_directory();
+        let (sk, note, path) = fixture_note(&dir);
+        let destination = spending_key(&[0x42; 32], 0).unwrap();
+        let accepted = migrate(
+            crate::tests::domain(),
+            &sk,
+            &[(note, path.clone())],
+            receive_address(&destination, 0),
+            18_252,
+            &mut StdRng::from_seed([0x78; 32]),
+        )
+        .unwrap();
+        accepted
+            .verify_authorizations(crate::tests::domain())
+            .unwrap();
+        let rejected = rejected_extra_una(note, path, 18_252);
+        for (tx, name) in [(accepted, "balanced.bin"), (rejected, "extra-una.bin")] {
+            std::fs::write(dir.join(name), tx.encode().unwrap()).unwrap();
+        }
+        verify_fixture_pair(&dir);
+    }
+
+    #[test]
+    #[ignore = "reads the public regtest fixtures supplied with the audit"]
+    fn verify_archived_migration_pair() {
+        verify_fixture_pair(&fixture_directory());
+    }
+
+    fn verify_fixture_pair(dir: &std::path::Path) {
+        let (sk, note, path) = fixture_note(dir);
+        let root = path.root(note.commitment().into()).to_bytes();
+        let nf = note
+            .nullifier(&orchard::keys::FullViewingKey::from(&sk))
+            .to_bytes();
+        let viewer = candidate::keys::FullViewingKey::from(&spending_key(&[0x42; 32], 0).unwrap());
+        for (name, amount, status) in [
+            ("balanced.bin", 31_748, Ok(())),
+            ("extra-una.bin", 31_749, Err(Status::BindingSignature)),
+        ] {
+            let bytes = std::fs::read(dir.join(name)).unwrap();
+            assert_eq!(bytes.len(), 18_252);
+            let tx = Transaction::decode(&bytes).unwrap();
+            let crate::Body::Migration { exit, credit, .. } = &tx.body else {
+                panic!()
+            };
+            assert_eq!(tx.fee(), 18_252);
+            assert_eq!(exit.anchor.to_bytes(), root);
+            assert_eq!(
+                exit.actions
+                    .iter()
+                    .filter(|a| a.nullifier().to_bytes() == nf)
+                    .count(),
+                1
+            );
+            let received = scan(&tx, &viewer);
+            assert_eq!(received.len(), 1);
+            assert_eq!(received[0].1.value().inner(), amount);
+            let digest = tx.digest(crate::tests::domain()).unwrap();
+            exit.verify(&digest).unwrap();
+            credit.verify(&digest).unwrap();
+            let chain = crate::tests::domain();
+            let expected_ffi_status = status.as_ref().err().map_or(0, |s| *s as i32);
+            assert_eq!(tx.verify_authorizations(chain), status);
+            let mut ffi_digest = [0u8; 32];
+            // Core calls this byte-oriented entry point with verify=1.
+            let ffi_status = unsafe {
+                crate::consensus::dinero_shielded_v2_authorize(
+                    bytes.as_ptr(),
+                    bytes.len(),
+                    chain.network as u8,
+                    &chain.genesis,
+                    chain.upgrade,
+                    1,
+                    &mut ffi_digest,
+                )
+            };
+            assert_eq!(ffi_status, expected_ffi_status);
+            if ffi_status == 0 {
+                assert_eq!(ffi_digest, digest);
+            }
+        }
     }
 }
