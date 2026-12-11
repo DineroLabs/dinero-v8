@@ -6,6 +6,29 @@
 QString normalizeWalletName(const QString& rawName);
 QString validateWalletNameInput(const QString& rawName, QString* normalizedName = nullptr);
 
+// A wallet name as it goes into a per-wallet file name or settings key:
+// ASCII is left as it is (each caller then applies its own character rule,
+// unchanged, so English names keep the keys they always had), and every
+// other character becomes ".u<hex code point>." so names in any script stay
+// apart. Wallet names never contain '.', so no name can collide with one.
+QString encodeWalletNameForScope(const QString& name);
+
+// A scope that fits in maxLength: returned as it is when short enough,
+// otherwise its start plus '-' and 16 hex characters of its SHA-256, so
+// long names stay distinct. ASCII wallet names (64 characters at most)
+// never reach the limits used, so their files and keys are unchanged.
+QString capWalletScope(const QString& scope, int maxLength);
+
+// A wallet name as it goes into a per-wallet file name (the transaction
+// tracker's and the advisory banner's files): encoded as above, anything but
+// [A-Za-z0-9._-] made '_', capped at 200 characters to leave room for the
+// longest prefix and ".json" within the 255-byte file name limit. Empty for
+// an empty name. One function, so both keep naming the same files.
+QString walletScopeFileComponent(const QString& walletScope);
+
+// Key of a wallet's vault withdrawal journal in the settings.
+QString vaultJournalKeyForWalletName(const QString& walletName);
+
 // Restoring never replaces a wallet. Returns base (normalized) when it is free,
 // otherwise "base restored", "base restored 2", ... within the 64-character limit.
 // Names are compared case-insensitively after normalization.
