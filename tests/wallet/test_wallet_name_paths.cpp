@@ -87,6 +87,32 @@ TEST(WalletNamePaths, WalletsReopenUnderTheirNamesAfterARestart) {
     fs::remove_all(root, ec);
 }
 
+// Renamed from one non-English name to another, its files move with it and
+// it reopens under the new name after a restart.
+TEST(WalletNamePaths, RenamedWalletsReopenUnderTheNewName) {
+    const auto root = TempRoot("din_wallet_name_rename_");
+    const std::string from = kNames[0];
+    const std::string to = "\xE8\xB2\xAF\xE9\x87\x91 \xC4\x8Cuva";  // 貯金 Čuva
+    {
+        dinero::WalletManager wallet(root);
+        wallet.createFromGeneratedBip39(from, dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("other", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open("other");
+        ASSERT_NO_THROW(wallet.rename(from, to));
+        EXPECT_FALSE(fs::exists(WalletFile(root, from)));
+        EXPECT_TRUE(fs::exists(WalletFile(root, to))) << "the wallet file did not move to the new name";
+    }
+    {
+        dinero::WalletManager wallet(root);
+        EXPECT_FALSE(wallet.exists(from));
+        EXPECT_TRUE(wallet.exists(to));
+        ASSERT_NO_THROW(wallet.open(to));
+        EXPECT_EQ(wallet.current(), to);
+    }
+    std::error_code ec;
+    fs::remove_all(root, ec);
+}
+
 // A registry row whose path is not valid UTF-8 (written by an older build in
 // the ANSI code page) cannot be checked: it is kept, and the registry still
 // opens. The startup cleanup of rows left by the old name rule looks at
