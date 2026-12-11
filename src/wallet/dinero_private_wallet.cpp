@@ -30,6 +30,10 @@ uint64_t FeeAtRate(double rate, uint64_t bytes) {
     return std::max<uint64_t>(1, static_cast<uint64_t>(std::ceil(rate * bytes)));
 }
 void BindDestination(crypto::CSHA256 &digest, const DineroPayment &payment) {
+    if (!payment.payout_script.empty()) {
+        AmountHash(digest, payment.payout_script.size());
+        digest.Write(payment.payout_script.data(), payment.payout_script.size());
+    }
     AmountHash(digest, payment.amount);
     digest.Write(reinterpret_cast<const uint8_t *>(payment.address.data()), payment.address.size());
 }
@@ -72,8 +76,8 @@ DineroWalletView ReadDineroWallet(const RuntimeAccountReplay &replay, const Orch
         const auto &pay = *result.payment;
         Check(
             pay.amount && pay.amount <= orchard::kMaxMoneyUna &&
-                dinero_shielded_v2_check_receiver(reinterpret_cast<const uint8_t *>(pay.address.data()),
-                                                  pay.address.size(), domain.network_code) == 0,
+                (!pay.payout_script.empty() || dinero_shielded_v2_check_receiver(reinterpret_cast<const uint8_t *>(pay.address.data()),
+                                                  pay.address.size(), domain.network_code) == 0),
             "Invalid Dinero shielded destination or amount");
     }
     const auto hashes = replay.SelectedHashes(head);
@@ -133,7 +137,9 @@ DineroWalletView ReadDineroWallet(const RuntimeAccountReplay &replay, const Orch
             result.native_inputs.push_back(n);
             result.selected += n.amount;
             const auto actions = std::max<size_t>(2, result.native_inputs.size());
-            result.fee = FeeAtRate(rate, 19 + 9 + 4 + orchard::BundleBytesForActions(actions));
+            const auto &script = result.payment->payout_script;
+            const auto payout_bytes = script.empty() ? 0 : 12 + script.size();
+            result.fee = FeeAtRate(rate, 19 + 9 + payout_bytes + 4 + orchard::BundleBytesForActions(actions));
             if (result.selected >= result.payment->amount &&
                 result.selected - result.payment->amount >= result.fee)
                 break;
@@ -144,7 +150,7 @@ DineroWalletView ReadDineroWallet(const RuntimeAccountReplay &replay, const Orch
             result.selected - result.payment->amount < result.fee)
             return result;
         crypto::CSHA256 digest;
-        constexpr std::string_view label = "DIN/wallet/payment-quote/v1";
+        const std::string_view label = result.payment->payout_script.empty() ? "DIN/wallet/payment-quote/v1" : "DIN/wallet/withdrawal-quote/v1";
         digest.Write(reinterpret_cast<const uint8_t *>(label.data()), label.size())
             .Write(domain.genesis_wire.data(), 32)
             .Write(key.data(), key.size());
@@ -221,6 +227,9 @@ std::vector<uint8_t> SignDineroWalletTransaction(WalletManager::DatabaseLease &l
                                                  const Hash &requested, const DineroWalletView &view) {
     Check(consensus::DineroShieldedActive(domain.network_code, view.height + 1),
           "Dinero shielded migration is not active");
+    const bool withdraw = view.payment && !view.payment->payout_script.empty();
+    Check(!withdraw || consensus::DineroWithdrawalActive(domain.network_code, view.height + 1),
+          "Dinero withdrawals are not active at this height");
     Check(requested != Hash{}, "Invalid migration quote");
     using Store = orchard::WalletSnapshotStore;
     Transaction transaction(lease.Database());
@@ -249,7 +258,7 @@ std::vector<uint8_t> SignDineroWalletTransaction(WalletManager::DatabaseLease &l
     request.seed_len = seed.size();
     request.account = number;
     request.network = domain.network_code;
-    request.kind = view.payment ? 2 : 1;
+    request.kind = withdraw ? 3 : view.payment ? 2 : 1;
     request.upgrade = consensus::kDineroShieldedUpgrade;
     std::copy(domain.genesis_wire.begin(), domain.genesis_wire.end(), request.genesis);
     request.fee = view.fee;
@@ -293,7 +302,8 @@ std::vector<uint8_t> SignDineroWalletTransaction(WalletManager::DatabaseLease &l
             Check(std::equal(root.begin(), root.end(), request.anchor), "Dinero witnesses disagree");
             witnesses.push_back(input);
         }
-        add_output(view.payment->address, view.payment->amount);
+        if (!withdraw)
+            add_output(view.payment->address, view.payment->amount);
         const auto change = view.selected - view.fee - view.payment->amount;
         if (change)
             add_output(view.address, change);
@@ -305,8 +315,9 @@ std::vector<uint8_t> SignDineroWalletTransaction(WalletManager::DatabaseLease &l
     request.outputs = payments.data();
     request.output_count = payments.size();
     auto built = std::make_unique<dinero_shielded_v2_transaction>();
-    Check(dinero_shielded_v2_build(&request, built.get()) == 0,
-          "Cannot prove Dinero shielded transaction");
+    const auto status = withdraw ? dinero_shielded_v2_withdraw(&request, view.payment->payout_script.data(),
+        view.payment->payout_script.size(), view.payment->amount, built.get()) : dinero_shielded_v2_build(&request, built.get());
+    Check(status == 0, "Cannot prove Dinero shielded transaction");
     Check(built->len <= sizeof(built->bytes), "Invalid migration encoding");
     std::vector<uint8_t> bytes(built->bytes, built->bytes + built->len);
     (void)store.StageReplace(0, orchard::WalletStateBytes(bytes));

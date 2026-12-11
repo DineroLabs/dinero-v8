@@ -7,6 +7,8 @@ VerifiedOrchardAuthorizations VerifyOrchardAuthorizations(
     uint32_t candidate_height, const OrchardBranchMtpLookup& branch_mtp) {
     if (snapshot.Transaction().IsDinero() != DineroShieldedActive(domain.network_code,candidate_height))
         throw std::invalid_argument("shielded transaction profile inactive at this height");
+    if (snapshot.Transaction().IsDineroWithdrawal() && !DineroWithdrawalActive(domain.network_code,candidate_height))
+        throw std::invalid_argument("Dinero withdrawal inactive at this height");
     auto transparent = VerifyOrchardTransparentInputs(snapshot, domain, candidate_height, branch_mtp);
     // Verify the Orchard proof/signatures using that exact owned snapshot.
     // No independently supplied digest, cached effects verdict or second view.

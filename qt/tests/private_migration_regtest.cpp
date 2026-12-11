@@ -4,6 +4,7 @@
 #include <QComboBox>
 #include <QLabel>
 #include <QMessageBox>
+#include <QLineEdit>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QTimer>
@@ -11,7 +12,8 @@
 
 // Exercise the actual widget, its modal review and its authenticated HTTP client.
 int main(int argc, char **argv) {
-    if (argc != 5)
+    const bool withdrawal = argc == 7; // amount, fee, public receiver, private change
+    if (argc != 5 && !withdrawal)
         return 2;
     QApplication app(argc, argv);
     RpcClient rpc;
@@ -24,7 +26,7 @@ int main(int argc, char **argv) {
     wallet.setWalletScope(QStringLiteral("orchard-cycle"));
     wallet.setWalletUnlocked(true);
 
-    auto *button = wallet.findChild<QPushButton *>("orchardPrivateMigration");
+    auto *button = wallet.findChild<QPushButton *>(withdrawal ? "dineroWithdrawal" : "orchardPrivateMigration");
     auto *accounts = wallet.findChild<QComboBox *>("orchardAccountSelector");
     auto *status = wallet.findChild<QLabel *>("orchardStatus");
     if (!button || !accounts || !status)
@@ -34,7 +36,9 @@ int main(int argc, char **argv) {
     QObject::connect(&watch, &QTimer::timeout, &app, [&] {
         if (auto *dialog = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
             if (dialog->parentWidget() != &wallet || !dialog->button(QMessageBox::Yes) ||
-                !dialog->text().contains(argv[3]) || !dialog->text().contains(argv[4])) {
+                !dialog->text().contains(argv[3]) || !dialog->text().contains(argv[4]) ||
+                (withdrawal && (!dialog->text().contains(argv[5]) || !dialog->text().contains(argv[6]) ||
+                                !dialog->text().contains("public")))) {
                 std::cerr << "Unexpected dialog: " << dialog->windowTitle().toStdString() << " / "
                           << dialog->text().toStdString() << " expected " << argv[3] << " and "
                           << argv[4] << std::endl;
@@ -46,15 +50,19 @@ int main(int argc, char **argv) {
             dialog->button(QMessageBox::Yes)->click();
             return;
         }
+        if (withdrawal && !requested && button->isVisible() && accounts->currentData().toInt() == 3) {
+            wallet.findChild<QLineEdit *>("dineroWithdrawalAddress")->setText(argv[5]);
+            wallet.findChild<QLineEdit *>("dineroWithdrawalAmount")->setText(argv[3]);
+        }
         if (!requested && button->isVisible() && button->isEnabled() &&
             accounts->currentData().toInt() == 3) {
             requested = true;
             button->click();
         }
-        const auto match = QRegularExpression("Private migration submitted. Transaction ([0-9a-f]{64})")
+        const auto match = QRegularExpression(withdrawal ? "Withdrawal submitted. Transaction ([0-9a-f]{64})" : "Private migration submitted. Transaction ([0-9a-f]{64})")
                                .match(status->text());
         if (confirmed && match.hasMatch()) {
-            std::cout << "MIGRATED " << match.captured(1).toStdString() << std::endl;
+            std::cout << (withdrawal ? "WITHDREW " : "MIGRATED ") << match.captured(1).toStdString() << std::endl;
             app.quit();
         }
     });

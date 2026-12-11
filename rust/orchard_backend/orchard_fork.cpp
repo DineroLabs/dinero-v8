@@ -13,12 +13,14 @@ Hash Copy(const uint8_t *data) {
     std::copy_n(data, 32, h.begin());
     return h;
 }
-DineroOrchardFacts PublicFacts(const dinero_shielded_v2_effects &e) {
+DineroOrchardFacts PublicFacts(const dinero_shielded_v2_effects &e, const std::vector<TransparentOutput> &outputs) {
     DineroOrchardFacts facts{};
     Require(e.native_count && e.native_count <= kMaxActionsV1 && e.exit_count <= kMaxActionsV1);
     facts.action_count = e.native_count;
     facts.flags = 3;
-    facts.value_balance = static_cast<int64_t>(e.fee);
+    const uint64_t payout = outputs.empty() ? 0 : outputs.front().amount_una;
+    Require(outputs.size() <= 1 && payout <= kMaxMoneyUna && e.fee <= kMaxMoneyUna - payout);
+    facts.value_balance = static_cast<int64_t>(payout + e.fee);
     std::copy_n(e.anchor, 32, facts.anchor);
     for (uint32_t i = 0; i < e.native_count; ++i) {
         std::copy_n(e.native_nullifiers[i], 32, facts.nullifiers[i]);
@@ -46,9 +48,9 @@ Parts Split(std::span<const uint8_t> bytes) {
 }
 }
 TransactionEnvelope::TransactionEnvelope(std::shared_ptr<const dinero_shielded_v2_effects> effects,
-                                         std::span<const uint8_t> bytes)
-    : native_(std::move(effects)), lock_time_(0), fee_(native_->fee),
-      bundle_(nullptr, PublicFacts(*native_)), bytes_(bytes.begin(), bytes.end()) {}
+                                         std::vector<TransparentOutput> outputs, std::span<const uint8_t> bytes)
+    : native_(std::move(effects)), lock_time_(0), outputs_(std::move(outputs)), fee_(native_->fee),
+      bundle_(nullptr, PublicFacts(*native_, outputs_)), bytes_(bytes.begin(), bytes.end()) {}
 Hash TransactionEnvelope::NativeDigest(SigningDomain domain, bool verify) const {
 #ifdef DINERO_SHIELDED_REGTEST_FORK
     Require(domain.network_code == 2);

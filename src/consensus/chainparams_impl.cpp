@@ -572,6 +572,7 @@ std::string ConsensusChecksum(const ChainParams& params) {
 #ifdef DINERO_SHIELDED_REGTEST_FORK
     if (params.name == "regtest")
         ss << "dinero_shielded_private_height=" << consensus::kDineroRegtestHeight << '\n'
+           << "dinero_shielded_withdrawal_height=" << consensus::kDineroWithdrawalHeight << '\n'
            << "dinero_shielded_private_upgrade=" << consensus::kDineroShieldedUpgrade << '\n';
 #endif
     if (params.orchard_activation_height != UINT32_MAX) {

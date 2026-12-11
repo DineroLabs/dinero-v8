@@ -159,8 +159,15 @@ std::pair<TransactionEnvelope,std::size_t> TransactionEnvelope::DecodePrefix(std
 #ifdef DINERO_SHIELDED_REGTEST_FORK
         auto effects=std::make_shared<dinero_shielded_v2_effects>();
         const auto wire=bytes.first(kHeaderSize+payload);
-        if (dinero_shielded_v2_effect(wire.data(),wire.size(),effects.get())!=0) Invalid();
-        return {TransactionEnvelope(effects,wire),wire.size()};
+        dinero_shielded_v2_payout payout{};
+        const auto status = dinero_shielded_v2_effect_with_payout(wire.data(),wire.size(),effects.get(),&payout);
+        if (status) throw BackendError(status);
+        std::vector<TransparentOutput> outputs;
+        if (payout.len) {
+            if (payout.len > sizeof(payout.script)) Invalid();
+            outputs.push_back({payout.amount,{payout.script,payout.script+payout.len}});
+        }
+        return {TransactionEnvelope(effects,std::move(outputs),wire),wire.size()};
 #else
         Invalid();
 #endif

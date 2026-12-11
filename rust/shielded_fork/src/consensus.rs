@@ -2,7 +2,6 @@
 use crate::{
     candidate,
     ffi::network,
-    signing_digest,
     wire::{boundary, Reader},
     Body, ChainDomain, Status, Transaction, MAX_TRANSACTION_BYTES,
 };
@@ -48,11 +47,42 @@ pub unsafe extern "C" fn dinero_shielded_v2_effect(
     n: usize,
     out: *mut Effects,
 ) -> i32 {
+    unsafe { dinero_shielded_v2_effect_with_payout(p, n, out, std::ptr::null_mut()) }
+}
+
+#[repr(C)]
+pub struct PublicPayout {
+    amount: u64,
+    len: u32,
+    script: [u8; 34],
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dinero_shielded_v2_effect_with_payout(
+    p: *const u8,
+    n: usize,
+    out: *mut Effects,
+    payout: *mut PublicPayout,
+) -> i32 {
     boundary(|| {
         if out.is_null() {
             return Err(Status::NullArgument);
         }
         let tx = Transaction::decode(unsafe { frame(p, n)? })?;
+        let mut public = PublicPayout {
+            amount: 0,
+            len: 0,
+            script: [0; 34],
+        };
+        if let Some(output) = tx.payout() {
+            // Consumers of the original ABI cannot account for a transparent payout.
+            if payout.is_null() {
+                return Err(Status::Format);
+            }
+            public.amount = output.amount;
+            public.len = output.script.len() as u32;
+            public.script[..output.script.len()].copy_from_slice(&output.script);
+        }
         let mut effects = Effects {
             fee: tx.fee(),
             native_count: tx.new_actions().len() as u32,
@@ -66,11 +96,14 @@ pub unsafe extern "C" fn dinero_shielded_v2_effect(
                     effects.exit_nullifiers[i] = a.nullifier().to_bytes();
                 }
             }
-            Body::Payment(b) => effects.anchor = anchor(b.anchor().to_bytes()),
+            Body::Spend(b, _) => effects.anchor = anchor(b.anchor().to_bytes()),
         }
         for (i, a) in tx.new_actions().iter().enumerate() {
             effects.native_nullifiers[i] = nullifier(a.nullifier().to_bytes());
             effects.commitments[i] = a.cmx().to_bytes();
+        }
+        if !payout.is_null() {
+            unsafe { payout.write(public) };
         }
         unsafe { out.write(effects) };
         Ok(())
@@ -102,19 +135,7 @@ pub unsafe extern "C" fn dinero_shielded_v2_authorize(
         if verify == 1 {
             tx.verify_authorizations(domain)?;
         }
-        let (old, new) = match &tx.body {
-            Body::Migration { exit, credit, .. } => (
-                Some(crate::exit::leg::effect(exit.anchor, &exit.actions)),
-                crate::native::leg::effect(credit.anchor, &credit.actions),
-            ),
-            Body::Payment(b) => (
-                None,
-                b.commitment(candidate::bundle::TxVersion::V5)
-                    .map_err(|_| Status::Format)?
-                    .into(),
-            ),
-        };
-        unsafe { out.write(signing_digest(domain, tx.fee(), old, new)) };
+        unsafe { out.write(tx.digest(domain)?) };
         Ok(())
     })
 }

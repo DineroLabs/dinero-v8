@@ -165,6 +165,33 @@ void OrchardWidget::setupUi() {
         migrationPending_=true;updateForm();
         send("migrationInfo","wallet.orchard.migrationinfo",{{"account",qint64(account_)}});
     });
+    withdrawalForm_ = new QWidget(balanceCard);
+    auto* withdrawalLayout = new QVBoxLayout(withdrawalForm_);
+    withdrawalLayout->setContentsMargins(0, 0, 0, 0);
+    withdrawalAddress_ = new QLineEdit(withdrawalForm_);
+    withdrawalAddress_->setObjectName("dineroWithdrawalAddress");
+    withdrawalAddress_->setPlaceholderText(tr("Transparent DIN address"));
+    withdrawalAddress_->setMaxLength(90);
+    withdrawalAmount_ = new QLineEdit(withdrawalForm_);
+    withdrawalAmount_->setObjectName("dineroWithdrawalAmount");
+    withdrawalAmount_->setPlaceholderText(tr("Withdrawal amount in DIN"));
+    withdraw_ = ChromeButton(tr("Review transparent withdrawal"), tr("Spend from this Dinero shielded account."),
+                             "dineroWithdrawal", withdrawalForm_);
+    withdrawalLayout->addWidget(withdrawalAddress_);
+    withdrawalLayout->addWidget(withdrawalAmount_);
+    withdrawalLayout->addWidget(withdraw_);
+    balanceLayout->addWidget(withdrawalForm_);
+    withdrawalForm_->hide();
+    for (auto *field : {withdrawalAddress_, withdrawalAmount_})
+        connect(field, &QLineEdit::textChanged, this, &OrchardWidget::updateForm);
+    connect(withdraw_, &QPushButton::clicked, this, [this] {
+        const auto amount = OF::ParseDin(withdrawalAmount_->text());
+        if (!amount || !withdrawalAvailable_ || migrationPending_ || !unlocked_ || !accountKnown()) return;
+        migrationPending_ = true;
+        updateForm();
+        send("withdrawInfo", "wallet.orchard.withdrawalinfo", {{"account", qint64(account_)},
+             {"address", withdrawalAddress_->text().trimmed()}, {"amount_una", qint64(*amount)}});
+    });
     auto* row1 = new QHBoxLayout;
     ShareRow(row1, account, balanceCard);
     root->addLayout(row1);
@@ -374,7 +401,9 @@ void OrchardWidget::setWalletScope(const QString& walletName) {
     accountDiscoveryElapsed_.invalidate();
     {QSignalBlocker blocked(accountSelector_);accountSelector_->clear();}
     activationObserved_ = false;
-    migrationAvailable_=migrationPending_=false;
+    withdrawalAvailable_=migrationAvailable_=migrationPending_=false;
+    withdrawalAddress_->clear();
+    withdrawalAmount_->clear();
     dineroAddress_->clear();
     chain_.clear();
     revision_ = 0;
@@ -471,6 +500,8 @@ bool OrchardWidget::canChooseAccount() const {
     return !callInFlight_ && !creatingAccount_ && (!payment_ || OF::IsFinal(payment_->state()));
 }
 void OrchardWidget::clearAccountView() {
+    withdrawalAddress_->clear();
+    withdrawalAmount_->clear();
     dineroAddress_->clear();
     clearHistory("History unknown");
     revision_=balanceRevision_=0;operationsSnapshot_.reset();
@@ -699,6 +730,11 @@ void OrchardWidget::onEstimateDue() {
     send("estimate", OC::kEstimateFee, OC::EstimateParams(r));
 }
 void OrchardWidget::updateForm() {
+    withdrawalForm_->setVisible(withdrawalAvailable_ && chain_ == "regtest");
+    const bool canWithdraw = withdrawalAvailable_ && !migrationPending_ && unlocked_ && accountKnown() && OC::ValidBinding(walletBinding_);
+    withdraw_->setEnabled(canWithdraw && !withdrawalAddress_->text().trimmed().isEmpty() && OF::ParseDin(withdrawalAmount_->text()).value_or(0) > 0);
+    withdrawalAddress_->setEnabled(!migrationPending_);
+    withdrawalAmount_->setEnabled(!migrationPending_);
     migrate_->setVisible(migrationAvailable_ && chain_=="regtest");
     migrate_->setEnabled(migrationAvailable_ && !migrationPending_ && unlocked_ && accountKnown() && OC::ValidBinding(walletBinding_));
     const QString mode = mode_->currentData().toString();
@@ -994,6 +1030,49 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
         updateForm();return;
     }
 
+    if (shortName == "withdrawInfo" || shortName == "withdraw") {
+        migrationPending_ = false;
+        updateForm();
+        if (!unlocked_ || !accountKnown()) return;
+        if (const auto error = OC::InBandError(result)) { showStatus(FriendlyError(*error), true); return; }
+        if (shortName == "withdraw") {
+            const auto txid = object.value("txid").toString();
+            if (!OC::ValidBinding(txid) || !(object.value("admitted").toBool() || object.value("confirmed").toBool())) {
+                showStatus(tr("Withdrawal submission could not be verified."), true); return;
+            }
+            withdrawalAmount_->clear();
+            showStatus(tr("Withdrawal submitted. Transaction %1").arg(txid), false);
+            refreshBalance();
+            return;
+        }
+        const auto quote = object.value("quote").toString();
+        if (!object.value("active").toBool() || quote.isEmpty()) {
+            showStatus(tr("No withdrawal quote is available for this amount and fee."), true); return;
+        }
+        const auto address = object.value("receiver").toString();
+        const auto amount = OC::ReadUna(object.value("amount_una")), fee = OC::ReadUna(object.value("fee_una")),
+                   change = OC::ReadUna(object.value("change_una"));
+        if (!amount || !fee || !change || !OC::ValidBinding(quote) || address != withdrawalAddress_->text().trimmed() ||
+            amount != OF::ParseDin(withdrawalAmount_->text())) { showStatus(tr("Withdrawal details changed. Review again."), true); return; }
+        const auto generation = generation_;
+        const auto account = account_;
+        const auto binding = walletBinding_;
+        QMessageBox review(QMessageBox::Question, tr("Confirm transparent withdrawal"),
+            tr("The public transaction pays %1 DIN to %2. The public fee is %3 DIN. %4 DIN returns as shielded change to account %5.")
+                .arg(OF::FormatDin(*amount), address, OF::FormatDin(*fee), OF::FormatDin(*change)).arg(account),
+            QMessageBox::Yes | QMessageBox::Cancel, this);
+        review.setTextFormat(Qt::PlainText);
+        review.setDefaultButton(QMessageBox::Cancel);
+        if (review.exec() == QMessageBox::Yes && generation == generation_ && binding == walletBinding_ &&
+            account == account_ && unlocked_ && withdrawalAvailable_ && address == withdrawalAddress_->text().trimmed() &&
+            amount == OF::ParseDin(withdrawalAmount_->text())) {
+            migrationPending_ = true;
+            updateForm();
+            send("withdraw", "wallet.orchard.withdraw", {{"account", qint64(account)}, {"address", address},
+                 {"amount_una", qint64(*amount)}, {"quote", quote}});
+        }
+        return;
+    }
     if(shortName=="migrationInfo" || shortName=="migrate") {
         migrationPending_=false;updateForm();
         if(!unlocked_ || !accountKnown())return;
@@ -1163,6 +1242,7 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
         updateForm();return;
     }
     if (shortName=="activation") {
+        withdrawalAvailable_=chain_=="regtest" && object.value("dinero_withdrawal_active").toBool();
         migrationAvailable_=chain_=="regtest" && object.value("dinero_migration_active").toBool();
         const auto observed=OC::ParseActivation(result,chain_);
         const auto state=observed?observed->state:QString();

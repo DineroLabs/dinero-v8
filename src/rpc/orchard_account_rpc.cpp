@@ -1237,6 +1237,8 @@ din::Json rpc_context_orchard_getactivationstatus(const ExecutionContext& ctx,co
 #if DINERO_WALLET_RAW_ORCHARD && defined(DINERO_SHIELDED_REGTEST_FORK)
         if(profile.name=="regtest"){
             result["dinero_migration_height"]=Json::UInt(dinero::consensus::kDineroRegtestHeight);
+            result["dinero_withdrawal_height"]=Json::UInt(dinero::consensus::kDineroWithdrawalHeight);
+            result["dinero_withdrawal_active"]=dinero::consensus::DineroWithdrawalActive(2,next);
             result["dinero_migration_active"]=dinero::consensus::DineroShieldedActive(2,next);
         }
 #endif
@@ -1262,7 +1264,10 @@ din::Json rpc_context_orchard_getactivationstatus(const ExecutionContext& ctx,co
 
 #if DINERO_WALLET_RAW_ORCHARD && defined(DINERO_SHIELDED_REGTEST_FORK)
 namespace {
-din::Json DineroWalletRpc(const ExecutionContext& ctx,const din::Json& params,bool submit,bool payment=false) {
+enum class DineroOperation { Migration, Payment, Withdrawal };
+din::Json DineroWalletRpc(const ExecutionContext& ctx,const din::Json& params,bool submit,DineroOperation operation=DineroOperation::Migration) {
+    const bool payment = operation != DineroOperation::Migration;
+    const bool withdraw = operation == DineroOperation::Withdrawal;
     using namespace dinero;
     din::Json result;
     try {
@@ -1277,6 +1282,7 @@ din::Json DineroWalletRpc(const ExecutionContext& ctx,const din::Json& params,bo
         if (payment) {
             destination = wallet::DineroPayment{SpendText(params["address"], "address", 90),
                                                 SpendInteger(params["amount_una"], "amount_una", true)};
+            if (withdraw) destination->payout_script = SpendOutputScript(destination->address, 2);
         }
         orchard::Hash requested{};
         if (submit) {
@@ -1324,7 +1330,7 @@ din::Json DineroWalletRpc(const ExecutionContext& ctx,const din::Json& params,bo
                                                           account, requested, inventory);
         }
         if (!submit) {
-            result["active"] = consensus::DineroShieldedActive(2, inventory.height + 1);
+            result["active"] = withdraw ? consensus::DineroWithdrawalActive(2, inventory.height + 1) : consensus::DineroShieldedActive(2, inventory.height + 1);
             result["height"] = Json::UInt(inventory.height);
             result["address"] = inventory.address;
             result["dinero_balance_una"] = Json::UInt64(inventory.balance);
@@ -1376,11 +1382,19 @@ void RegisterOrchardAccountRpc(){
     RegisterBoundOrchard({"wallet.orchard.dineropaymentinfo","wallet","Review a payment from migrated Dinero notes.",
         {{"account","integer","Shielded account number.",true},{"address","string","Dinero shielded receiver.",true},{"amount_una","integer","Amount in base units.",true}},
         {"object","Wallet-private receiver, amount, change, public fee and reviewed quote."},"Uses confirmed notes and returns change to this account."},
-        [](const ExecutionContext& ctx,const din::Json& p){return DineroWalletRpc(ctx,p,false,true);});
+        [](const ExecutionContext& ctx,const din::Json& p){return DineroWalletRpc(ctx,p,false,DineroOperation::Payment);});
     RegisterBoundOrchard({"wallet.orchard.senddinero","wallet","Sign and submit a reviewed Dinero shielded payment.",
         {{"account","integer","Shielded account number.",true},{"address","string","Reviewed receiver.",true},{"amount_una","integer","Reviewed amount.",true},{"quote","string","Reviewed payment quote.",true}},
         {"object","Transaction identity and admission or confirmation."},"Retries use the original signed bytes."},
-        [](const ExecutionContext& ctx,const din::Json& p){return DineroWalletRpc(ctx,p,true,true);});
+        [](const ExecutionContext& ctx,const din::Json& p){return DineroWalletRpc(ctx,p,true,DineroOperation::Payment);});
+    RegisterBoundOrchard({"wallet.orchard.withdrawalinfo","wallet","Review a transparent withdrawal from Dinero shielded notes.",
+        {{"account","integer","Shielded account number.",true},{"address","string","Transparent DIN destination.",true},{"amount_una","integer","Payout in base units.",true}},
+        {"object","Wallet-bound quote, public destination, payout, fee and private change."},"Change goes to the same shielded account."},
+        [](const ExecutionContext& ctx,const din::Json& p){return DineroWalletRpc(ctx,p,false,DineroOperation::Withdrawal);});
+    RegisterBoundOrchard({"wallet.orchard.withdraw","wallet","Sign and submit a reviewed transparent withdrawal.",
+        {{"account","integer","Shielded account number.",true},{"address","string","Reviewed transparent address.",true},{"amount_una","integer","Reviewed payout.",true},{"quote","string","Withdrawal quote.",true}},
+        {"object","Transaction identity and admission or confirmation."},"Exact retries return the original signed transaction."},
+        [](const ExecutionContext& ctx,const din::Json& p){return DineroWalletRpc(ctx,p,true,DineroOperation::Withdrawal);});
 #endif
     const RpcMethodMeta activation{
         "orchard.getactivationstatus","blockchain",

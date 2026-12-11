@@ -6,6 +6,7 @@ namespace dinero::wallet {
 struct DineroPayment {
     std::string address;
     uint64_t amount;
+    std::vector<uint8_t> payout_script{}; // Present only for a reviewed transparent withdrawal.
 };
 struct DineroOwnedNote {
     uint64_t amount;

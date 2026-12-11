@@ -61,6 +61,12 @@ impl Rules {
     pub fn active(&self, height: u32) -> bool {
         self.height.is_some_and(|start| height >= start)
     }
+
+    fn withdrawals_active(&self, height: u32) -> bool {
+        self.height
+            .and_then(|h| h.checked_add(2))
+            .is_some_and(|start| height >= start)
+    }
 }
 
 struct Undo {
@@ -159,6 +165,9 @@ impl ForkState {
         let mut new_nullifiers = BTreeSet::new();
         let mut fees = 0u64;
         for tx in txs {
+            if tx.payout().is_some() && !self.rules.withdrawals_active(height) {
+                return Err(ConnectError::Inactive);
+            }
             match &tx.body {
                 Body::Migration { exit, .. } => {
                     if !self.old_anchors.contains(&exit.anchor.to_bytes()) {
@@ -170,21 +179,21 @@ impl ForkState {
                         exit.actions.iter().map(|a| a.nullifier().to_bytes()),
                     )?;
                 }
-                Body::Payment(bundle)
+                Body::Spend(bundle, _)
                     if !self.new_anchors.contains(&bundle.anchor().to_bytes()) =>
                 {
                     return Err(ConnectError::UnknownAnchor)
                 }
-                Body::Payment(_) => (),
+                Body::Spend(_, _) => (),
             }
             stage_nullifiers(
                 &self.new_nullifiers,
                 &mut new_nullifiers,
                 tx.new_actions().iter().map(|a| a.nullifier().to_bytes()),
             )?;
-            // The verified joint binding signature enforces conservation; only public
-            // fees leave the combined shielded reserve. Per-pool totals would disclose the transfer.
-            supply = supply.checked_sub(tx.fee()).ok_or(ConnectError::Supply)?;
+            // Only the explicit fee and any transparent payout leave the combined reserve.
+            let debit = tx.fee() + tx.payout().map_or(0, |p| p.amount);
+            supply = supply.checked_sub(debit).ok_or(ConnectError::Supply)?;
             fees = fees
                 .checked_add(tx.fee())
                 .filter(|v| *v <= MAX_MONEY)

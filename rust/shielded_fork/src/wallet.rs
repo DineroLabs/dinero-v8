@@ -146,7 +146,7 @@ fn sign_migration(
         .ok_or(Status::Format)?;
     let old_effect = exit::leg::effect(*old.anchor(), old.actions());
     let new_effect = native::leg::effect(*new.anchor(), new.actions());
-    let digest = signing_digest(chain, fee, Some(old_effect), new_effect);
+    let digest = signing_digest(chain, fee, super::Intent::Migration(old_effect), new_effect);
     use group::ff::PrimeField;
     use pasta_curves::pallas::Scalar;
     use zeroize::Zeroizing;
@@ -205,7 +205,22 @@ pub fn pay(
     fee: u64,
     rng: &mut impl CryptoRng,
 ) -> Result<Transaction, Status> {
-    if notes.is_empty() || outputs.is_empty() || notes.len().max(outputs.len()) > MAX_ACTIONS {
+    spend(chain, key, notes, outputs, fee, None, rng)
+}
+
+pub(super) fn spend(
+    chain: ChainDomain,
+    key: &candidate::keys::SpendingKey,
+    notes: &[(candidate::Note, candidate::tree::MerklePath)],
+    outputs: &[(candidate::Address, u64)],
+    fee: u64,
+    payout: Option<super::Payout>,
+    rng: &mut impl CryptoRng,
+) -> Result<Transaction, Status> {
+    if notes.is_empty()
+        || (outputs.is_empty() && payout.is_none())
+        || notes.len().max(outputs.len()) > MAX_ACTIONS
+    {
         return Err(Status::Limit);
     }
     let fvk = candidate::keys::FullViewingKey::from(key);
@@ -231,7 +246,10 @@ pub fn pay(
             .add_spend(fvk.clone(), *note, witness.clone())
             .map_err(|_| Status::Format)?;
     }
-    let mut required = fee;
+    let mut required = fee
+        .checked_add(payout.as_ref().map_or(0, |p| p.amount))
+        .filter(|v| *v <= MAX_MONEY)
+        .ok_or(Status::Money)?;
     let ovk = fvk.to_ovk(candidate::keys::Scope::External);
     for &(receiver, amount) in outputs {
         if amount == 0 {
@@ -261,14 +279,14 @@ pub fn pay(
         .commitment(candidate::bundle::TxVersion::V5)
         .map_err(|_| Status::Format)?
         .into();
-    let digest = signing_digest(chain, fee, None, effect);
+    let digest = signing_digest(chain, fee, super::Intent::Spend(payout.as_ref()), effect);
     let new = authorize(
         plan,
         digest,
         &[candidate::keys::SpendAuthorizingKey::from(key)],
         rng,
     )?;
-    Transaction::payment(new, fee)
+    Transaction::spend(new, fee, payout)
 }
 
 /// Translate a historical note into the exit circuit, preserving its commitment, root, and position.
@@ -376,7 +394,7 @@ mod tests {
         let digest = signing_digest(
             chain,
             FEE,
-            Some(exit::leg::effect(exit.anchor, &exit.actions)),
+            crate::Intent::Migration(exit::leg::effect(exit.anchor, &exit.actions)),
             native::leg::effect(credit.anchor, &credit.actions),
         );
         exit.verify(&digest).unwrap();

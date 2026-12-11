@@ -23,6 +23,10 @@ typedef struct {
     uint8_t anchor[32], exit_nullifiers[8][32], native_nullifiers[8][32], commitments[8][32];
 } dinero_shielded_v2_effects;
 int32_t dinero_shielded_v2_effect(const uint8_t*, size_t, dinero_shielded_v2_effects*);
+/* The original effect API rejects withdrawals. A zero length here means no public output. */
+typedef struct { uint64_t amount; uint32_t len; uint8_t script[34]; } dinero_shielded_v2_payout;
+int32_t dinero_shielded_v2_effect_with_payout(const uint8_t*, size_t, dinero_shielded_v2_effects*,
+                                            dinero_shielded_v2_payout*);
 int32_t dinero_shielded_v2_authorize(const uint8_t*, size_t, uint8_t network,
                                     const uint8_t genesis[32], uint32_t upgrade,
                                     uint8_t verify, uint8_t digest[32]);
@@ -94,6 +98,9 @@ typedef struct { uint32_t len; uint8_t bytes[100000]; } dinero_shielded_v2_trans
 int32_t dinero_shielded_v2_build(const dinero_shielded_v2_build_request *request,
                                  dinero_shielded_v2_transaction *out);
 
+/* Kind 3 spends native notes and returns optional shielded change in outputs. */
+int32_t dinero_shielded_v2_withdraw(const dinero_shielded_v2_build_request*, const uint8_t *script,
+                                    size_t len, uint64_t amount, dinero_shielded_v2_transaction*);
 #ifdef __cplusplus
 }
 #endif

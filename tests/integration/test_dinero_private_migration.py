@@ -104,6 +104,193 @@ def check_observer(sender, ids, quotes):
         shutil.rmtree(observer.root)
 
 
+def widget_submit(node, binary, amount, fee, recipient=None, change=None):
+    def display(una):
+        return f"{una//100000000}.{una%100000000:08d}"
+
+    home = node.root / "qt-home"
+    home.mkdir(mode=0o700, exist_ok=True)
+    args = [
+        str(binary.resolve()),
+        str(node.datadir),
+        str(node.ports[0]),
+        display(amount),
+        display(fee),
+    ]
+    if recipient:
+        args.extend([recipient, display(change)])
+    proc = subprocess.run(
+        args,
+        env={
+            **os.environ,
+            "QT_QPA_PLATFORM": "offscreen",
+            "HOME": str(home),
+            "XDG_CONFIG_HOME": str(home),
+            "DINERO_RPC_URL": f"http://127.0.0.1:{node.ports[0]}/",
+        },
+        text=True,
+        capture_output=True,
+        timeout=140,
+    )
+    assert proc.returncode == 0, f"Qt exit {proc.returncode}: {proc.stderr[-3500:]}"
+    action = "WITHDREW" if recipient else "MIGRATED"
+    return re.search(rf"^{action} ([0-9a-f]{{64}})$", proc.stdout, re.M).group(1)
+
+
+def check_withdrawal(sender, miner, widget):
+    # This independent node owns only its transparent wallet and has never seen the withdrawal.
+    recipient = ForkNode(sender.binary, sender.migrator)
+    amount = 60000
+    owner_balance = lambda: sender.rpc("wallet.orchard.migrationinfo", {"account": 3})[
+        "dinero_balance_una"
+    ]
+
+    def follow(height):
+        block_hash = sender.rpc("getblockhash", [height])
+        assert (
+            recipient.rpc("submitblock", [sender.rpc("getblock", [block_hash, 0])])
+            == {}
+        )
+        assert recipient.rpc("getbestblockhash") == block_hash
+
+    try:
+        recipient.start()
+        assert recipient.rpc(
+            "wallet.createhd", ["withdrawal-recipient", 12, "", recipient.password]
+        )["success"]
+        assert recipient.rpc("wallet.unlock", [recipient.password, 1800])["success"]
+        address = recipient.rpc("wallet.getnewaddress", ["taproot", "regtest"])[
+            "address"
+        ]
+        for height in range(1, 122):
+            follow(height)
+        before = owner_balance()
+        params = {"account": 3, "address": address, "amount_una": amount}
+        offer = sender.rpc("wallet.orchard.withdrawalinfo", params)
+        assert (
+            offer["active"]
+            and offer["receiver"] == address
+            and offer["amount_una"] == amount
+        )
+        fee = offer["fee_una"]
+        assert offer["change_una"] == before - amount - fee
+        reviewed = {**params, "quote": offer["quote"]}
+        qt_id = (
+            widget_submit(sender, widget, amount, fee, address, offer["change_una"])
+            if widget
+            else None
+        )
+        sent = sender.rpc("wallet.orchard.withdraw", reviewed)
+        txid = sent["txid"]
+        assert sent["admitted"] and (not widget or qt_id == txid)
+        assert sender.rpc("wallet.orchard.withdraw", reviewed)["txid"] == txid
+        desc = sender.rpc("wallet.getrawtransaction", [txid, True])
+        assert desc["format"] == "dinero_private_withdrawal" and desc["fee_una"] == fee
+        assert (
+            desc["vin"] == []
+            and len(desc["vout"]) == 1
+            and desc["vout"][0]["value_una"] == amount
+        )
+        raw = bytes.fromhex(desc["hex"])
+        assert struct.unpack_from("<BQQ", raw, 19) == (3, fee, amount)
+        assert fee == len(raw)  # the private regtest fixture relays at 1 una/vbyte
+
+        overclaim = bytearray(raw)
+        struct.pack_into("<Q", overclaim, 28, amount + 1)
+        try:
+            recipient.rpc("mempool.sendrawtransaction", [overclaim.hex()])
+        except RpcError as err:
+            assert "status 13" in str(err), str(err)  # Rust Status::BalanceMismatch
+        else:
+            raise AssertionError("one-unit overclaim admitted")
+        assert not recipient.rpc("getrawmempool")
+        # The exact original is admissible on that same unspent parent.
+        assert txid in str(recipient.rpc("mempool.sendrawtransaction", [raw.hex()]))
+        print(
+            f"PASS one-unit overclaim: {amount + 1} rejected for balance mismatch, original {amount} accepted",
+            flush=True,
+        )
+
+        block = sender.mine(miner)
+        follow(122)
+        sender.synced(3)
+        assert owner_balance() == before - amount - fee
+        coin = recipient.rpc("gettxout", [txid, 0])
+        assert (
+            coin["value_una"] == amount
+            and coin["height"] == 122
+            and not coin["coinbase"]
+        )
+        script = coin["scriptPubKey"]["hex"]
+        assert script == desc["vout"][0]["scriptPubKey"]["hex"]
+
+        def spendable_recipient_coin():
+            return any(
+                c["txid"] == txid
+                and c["vout"] == 0
+                and c["amount_una"] == amount
+                and c["spendable"]
+                for c in recipient.rpc("wallet.listunspent", [1])
+            )
+
+        recipient.wait(
+            spendable_recipient_coin, "withdrawal found by the recipient wallet"
+        )
+        unsigned = recipient.rpc(
+            "wallet.createrawtransaction",
+            [[{"txid": txid, "vout": 0}], {miner: (amount - 1000) / 100000000}],
+        )
+        prevout = {
+            "txid": txid,
+            "vout": 0,
+            "scriptPubKey": script,
+            "amount": amount / 100000000,
+        }
+        signed = recipient.rpc(
+            "wallet.signrawtransaction", [unsigned["hex"], [prevout]]
+        )
+        assert signed["complete"], signed.get("errors")
+        spend = recipient.rpc("wallet.decoderawtransaction", [signed["hex"]])
+        assert (
+            len(spend["vin"]) == 1
+            and spend["vin"][0]["txid"] == txid
+            and spend["vin"][0]["vout"] == 0
+        )
+        assert spend["txid"] in str(
+            sender.rpc("mempool.sendrawtransaction", [signed["hex"]])
+        )
+        spend_block = sender.mine(miner)
+        follow(123)
+        assert spend["txid"] in sender.rpc("getblock", [spend_block, 1])["tx"]
+        assert not recipient.rpc("gettxout", [txid, 0])
+        print(
+            f"PASS recipient independently signed and spent withdrawal {txid}:0 ({amount} una) in block 123",
+            flush=True,
+        )
+
+        sender.rpc("blockchain.invalidateblock", [spend_block])
+        assert sender.rpc("gettxout", [txid, 0])["value_una"] == amount
+        sender.rpc("blockchain.invalidateblock", [block])
+        sender.synced(3)
+        assert sender.rpc("getblockcount") == 121 and owner_balance() == before
+        assert not sender.rpc("gettxout", [txid, 0])
+        assert not sender.rpc("gettxout", [spend["txid"], 0])
+        recipient.rpc("blockchain.invalidateblock", [block])
+        assert recipient.rpc("getblockcount") == 121
+        assert not recipient.rpc("gettxout", [txid, 0])
+        recipient.wait(
+            lambda: not spendable_recipient_coin(),
+            "recipient wallet removed disconnected payout",
+        )
+        print(
+            f"PASS rollback: restored shielded balance {before} una, removed payout and descendant; fee {fee} una",
+            flush=True,
+        )
+    finally:
+        recipient.stop()
+        shutil.rmtree(recipient.root)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("daemon")
@@ -200,39 +387,9 @@ def main():
             params = {"account": a, "quote": q["quote"]}
             qt_txid = None
             if args.qt_widget and a == 3:
-                qt_home = node.root / "qt-home"
-                qt_home.mkdir(mode=0o700)
-                env = {
-                    **os.environ,
-                    "QT_QPA_PLATFORM": "offscreen",
-                    "HOME": str(qt_home),
-                    "XDG_CONFIG_HOME": str(qt_home),
-                    "DINERO_RPC_URL": f"http://127.0.0.1:{node.ports[0]}/",
-                }
-
-                def display(una):
-                    return f"{una//100000000}.{una%100000000:08d}"
-
-                proc = subprocess.run(
-                    [
-                        str(args.qt_widget.resolve()),
-                        str(node.datadir),
-                        str(node.ports[0]),
-                        display(q["receiving_una"]),
-                        display(q["fee_una"]),
-                    ],
-                    env=env,
-                    text=True,
-                    capture_output=True,
-                    timeout=140,
+                qt_txid = widget_submit(
+                    node, args.qt_widget, q["receiving_una"], q["fee_una"]
                 )
-                if proc.returncode:
-                    raise AssertionError(
-                        f"Qt exit {proc.returncode}: {proc.stderr[-3500:]}"
-                    )
-                qt_txid = re.search(
-                    r"^MIGRATED ([0-9a-f]{64})$", proc.stdout, re.M
-                ).group(1)
                 print(
                     "Qt reviewed the private amount and fee and submitted account 3",
                     flush=True,
@@ -321,6 +478,7 @@ def main():
             flush=True,
         )
         print("Restart, rollback and resubmission passed", flush=True)
+        check_withdrawal(node, miner, args.qt_widget)
         node.stop()
     except BaseException:
         if node.process and node.process.poll() is None:

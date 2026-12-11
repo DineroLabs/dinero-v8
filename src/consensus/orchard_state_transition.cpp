@@ -82,6 +82,7 @@ CheckedOrchardTransactions CheckOrchardTransactions(const OrchardTransactionCont
         const auto& transparent = verified.Transparent();
         const auto& tx = verified.Transaction();
         if (tx.IsDinero()!=DineroShieldedActive(context.domain.network_code,context.height)) Fail(Error::Inactive);
+        if (tx.IsDineroWithdrawal() && !DineroWithdrawalActive(context.domain.network_code,context.height)) Fail(Error::Inactive);
         if (transparent.CandidateHeight() != context.height ||
             transparent.Snapshot().ViewHeight() != context.height - 1 ||
             transparent.Snapshot().SigningDigest(context.domain) != transparent.OrchardIntent())

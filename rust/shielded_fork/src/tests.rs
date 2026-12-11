@@ -76,18 +76,7 @@ fn migrate_existing_note_and_spend_restored_credit() {
     let (index, received) = &found[0];
     assert_eq!(received.value().inner(), 4900);
     assert_eq!(migration.new_actions().len(), 2);
-    let witness = candidate::tree::MerklePath::from_parts(
-        *index as u32,
-        std::array::from_fn(|level| {
-            if level == 0 {
-                candidate::tree::MerkleHashOrchard::from_cmx(
-                    migration.new_actions()[1 - index].cmx(),
-                )
-            } else {
-                candidate::tree::MerkleHashOrchard::empty_root((level as u8).into())
-            }
-        }),
-    );
+    let witness = two_action_witness(&migration, *index);
     let recipient_key = wallet::spending_key(&[0x22; 32], 0).unwrap();
     let recipient = wallet::receive_address(&recipient_key, 2);
     let pay = wallet::pay(
@@ -107,6 +96,65 @@ fn migrate_existing_note_and_spend_restored_credit() {
         4800
     );
     assert!(wallet::scan(&migration, &recipient_fvk).is_empty());
+}
+
+fn two_action_witness(tx: &Transaction, index: usize) -> candidate::tree::MerklePath {
+    assert_eq!(tx.new_actions().len(), 2);
+    candidate::tree::MerklePath::from_parts(
+        index as u32,
+        std::array::from_fn(|level| {
+            if level == 0 {
+                candidate::tree::MerkleHashOrchard::from_cmx(tx.new_actions()[1 - index].cmx())
+            } else {
+                candidate::tree::MerkleHashOrchard::empty_root((level as u8).into())
+            }
+        }),
+    )
+}
+
+#[test]
+fn entire_note_withdrawal_binds_the_destination_and_debits_the_reserve() {
+    let migration = Transaction::decode(MIGRATION).unwrap();
+    let key = wallet::spending_key(&PUBLIC_SEED, 0).unwrap();
+    let fvk = candidate::keys::FullViewingKey::from(&key);
+    let (index, note) = wallet::scan(&migration, &fvk).pop().unwrap();
+    let mut script = vec![0, 20];
+    script.extend([0x97; 20]);
+    let payout = Payout::new(4800, &script).unwrap();
+    let tx = wallet::spend(
+        domain(),
+        &key,
+        &[(note, two_action_witness(&migration, index))],
+        &[],
+        100,
+        Some(payout),
+        &mut StdRng::from_seed([0x71; 32]),
+    )
+    .unwrap();
+    let bytes = tx.encode().unwrap();
+    assert!(wallet::scan(&tx, &fvk)
+        .iter()
+        .all(|(_, n)| n.value().inner() == 0));
+    let original = || Transaction::decode(&bytes).unwrap();
+    original().verify_authorizations(domain()).unwrap();
+    let mut redirected = bytes.clone();
+    redirected[19 + 1 + 8 + 8 + 4 + 2] ^= 1;
+    assert!(Transaction::decode(&redirected)
+        .unwrap()
+        .verify_authorizations(domain())
+        .is_err());
+
+    let mut state = parent_state(snapshot());
+    state.connect(state.tip(), [1; 32], &[migration]).unwrap();
+    assert_eq!(
+        state.connect(state.tip(), [2; 32], &[original()]),
+        Err(state::ConnectError::Inactive)
+    );
+    state.connect(state.tip(), [2; 32], &[]).unwrap();
+    assert_eq!(state.connect(state.tip(), [3; 32], &[original()]), Ok(100));
+    assert_eq!(state.shielded_supply(), 0);
+    state.disconnect(state.tip()).unwrap();
+    assert_eq!(state.shielded_supply(), 4900);
 }
 
 // Pin the exact same VK representation as the Dinero qualification workflow.
@@ -302,7 +350,7 @@ fn each_migration_leg_requires_its_own_circuit_and_role() {
     let digest = signing_digest(
         domain(),
         tx.fee,
-        Some(exit::leg::effect(exit.anchor, &exit.actions)),
+        Intent::Migration(exit::leg::effect(exit.anchor, &exit.actions)),
         native::leg::effect(credit.anchor, &credit.actions),
     );
     assert!(native::leg::Leg::decode(&exit_bytes)
@@ -373,7 +421,7 @@ fn funded_blocks_reject_replays_and_disconnect_atomically() {
     assert_eq!(state.connect(parent, first, &[migration()]), Ok(100));
     let funded = state.root();
     assert_ne!(funded, empty_root);
-    let Body::Payment(spend) = payment().body else {
+    let Body::Spend(spend, None) = payment().body else {
         panic!()
     };
     assert_eq!(funded, spend.anchor().to_bytes());

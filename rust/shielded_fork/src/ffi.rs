@@ -211,14 +211,21 @@ fn prove_on_wallet_pool(
 
 // The host supplies validated funding data and the selected parent anchor. Trial
 // decryption and recomputing each root bind the wallet's note to those inputs.
-unsafe fn build_for_wallet(request: &BuildRequest) -> Result<Transaction, Status> {
+unsafe fn build_for_wallet(
+    request: &BuildRequest,
+    payout: Option<super::Payout>,
+) -> Result<Transaction, Status> {
     use crate::wire::{MAX_ACTIONS, MAX_MONEY};
-    if request.seed.is_null() || request.inputs.is_null() || request.outputs.is_null() {
+    if request.seed.is_null()
+        || request.inputs.is_null()
+        || (request.output_count != 0 && request.outputs.is_null())
+    {
         return Err(Status::NullArgument);
     }
     if !(32..=252).contains(&request.seed_len)
         || !(1..=MAX_ACTIONS).contains(&request.input_count)
-        || !(1..=MAX_ACTIONS).contains(&request.output_count)
+        || request.output_count > MAX_ACTIONS
+        || (request.output_count == 0 && payout.is_none())
         || request.fee > MAX_MONEY
     {
         return Err(Status::Limit);
@@ -228,23 +235,32 @@ unsafe fn build_for_wallet(request: &BuildRequest) -> Result<Transaction, Status
         genesis: request.genesis,
         upgrade: request.upgrade,
     };
+    if (request.kind == super::Kind::Withdrawal as u8) != payout.is_some()
+        || (payout.is_some() && chain.network != Network::Regtest)
+    {
+        return Err(Status::Format);
+    }
     let fee = request.fee;
     let seed = unsafe { std::slice::from_raw_parts(request.seed, request.seed_len) };
     let sources = unsafe { std::slice::from_raw_parts(request.inputs, request.input_count) };
-    let outputs = unsafe { std::slice::from_raw_parts(request.outputs, request.output_count) }
-        .iter()
-        .map(|payment| {
-            let address = std::ffi::CStr::from_bytes_until_nul(&payment.address)
-                .map_err(|_| Status::Encoding)?;
-            Ok((
-                wallet::decode_address(
-                    address.to_str().map_err(|_| Status::Encoding)?,
-                    chain.network,
-                )?,
-                payment.amount,
-            ))
-        })
-        .collect::<Result<Vec<_>, Status>>()?;
+    let outputs = if request.output_count == 0 {
+        &[]
+    } else {
+        unsafe { std::slice::from_raw_parts(request.outputs, request.output_count) }
+    }
+    .iter()
+    .map(|payment| {
+        let address =
+            std::ffi::CStr::from_bytes_until_nul(&payment.address).map_err(|_| Status::Encoding)?;
+        Ok((
+            wallet::decode_address(
+                address.to_str().map_err(|_| Status::Encoding)?,
+                chain.network,
+            )?,
+            payment.amount,
+        ))
+    })
+    .collect::<Result<Vec<_>, Status>>()?;
     if request.kind == super::Kind::Migration as u8 {
         if outputs.len() != 1 {
             return Err(Status::Format);
@@ -282,7 +298,7 @@ unsafe fn build_for_wallet(request: &BuildRequest) -> Result<Transaction, Status
             return Err(Status::BalanceMismatch);
         }
         prove_on_wallet_pool(move |rng| wallet::migrate(chain, &key, &notes, dest, fee, rng))
-    } else if request.kind == super::Kind::Payment as u8 {
+    } else if request.kind == super::Kind::Payment as u8 || payout.is_some() {
         let key = wallet::spending_key(seed, request.account)?;
         let fvk = FullViewingKey::from(&key);
         let mut notes = Vec::with_capacity(sources.len());
@@ -300,7 +316,9 @@ unsafe fn build_for_wallet(request: &BuildRequest) -> Result<Transaction, Status
             }
             notes.push((note, path));
         }
-        prove_on_wallet_pool(move |rng| wallet::pay(chain, &key, &notes, &outputs, fee, rng))
+        prove_on_wallet_pool(move |rng| {
+            wallet::spend(chain, &key, &notes, &outputs, fee, payout, rng)
+        })
     } else {
         Err(Status::Format)
     }
@@ -311,20 +329,44 @@ pub unsafe extern "C" fn dinero_shielded_v2_build(
     request: *const BuildRequest,
     out: *mut BuiltTransaction,
 ) -> i32 {
+    boundary(|| unsafe { build_into(request, None, out) })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dinero_shielded_v2_withdraw(
+    request: *const BuildRequest,
+    script: *const u8,
+    len: usize,
+    amount: u64,
+    out: *mut BuiltTransaction,
+) -> i32 {
     boundary(|| {
-        if request.is_null() || out.is_null() {
-            return Err(Status::NullArgument);
+        if script.is_null() || len > 34 {
+            return Err(Status::Format);
         }
-        let tx = unsafe { build_for_wallet(&*request) }?;
-        let frame = tx.encode()?;
-        unsafe {
-            std::ptr::copy_nonoverlapping(
-                frame.as_ptr(),
-                std::ptr::addr_of_mut!((*out).bytes).cast::<u8>(),
-                frame.len(),
-            );
-            std::ptr::addr_of_mut!((*out).len).write(frame.len() as u32);
-        }
-        Ok(())
+        let payout =
+            super::Payout::new(amount, unsafe { std::slice::from_raw_parts(script, len) })?;
+        unsafe { build_into(request, Some(payout), out) }
     })
+}
+
+unsafe fn build_into(
+    request: *const BuildRequest,
+    payout: Option<super::Payout>,
+    out: *mut BuiltTransaction,
+) -> Result<(), Status> {
+    if request.is_null() || out.is_null() {
+        return Err(Status::NullArgument);
+    }
+    let tx = unsafe { build_for_wallet(&*request, payout) }?;
+    let frame = tx.encode()?;
+    unsafe {
+        std::ptr::copy_nonoverlapping(
+            frame.as_ptr(),
+            std::ptr::addr_of_mut!((*out).bytes).cast::<u8>(),
+            frame.len(),
+        );
+        std::ptr::addr_of_mut!((*out).len).write(frame.len() as u32);
+    }
+    Ok(())
 }

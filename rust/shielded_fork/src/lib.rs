@@ -46,28 +46,75 @@ pub struct ChainDomain {
 enum Kind {
     Migration = 1,
     Payment = 2,
+    Withdrawal = 3,
 }
 
-fn signing_digest(
-    chain: ChainDomain,
-    fee: u64,
-    legacy: Option<[u8; 32]>,
-    native: [u8; 32],
-) -> [u8; 32] {
+#[derive(Clone, Debug)]
+struct Payout {
+    amount: u64,
+    script: Vec<u8>,
+}
+
+impl Payout {
+    fn new(amount: u64, script: &[u8]) -> Result<Self, Status> {
+        if amount == 0 || amount > MAX_MONEY {
+            return Err(Status::Money);
+        }
+        let standard = match script {
+            [0x76, 0xa9, 0x14, hash @ .., 0x88, 0xac] | [0xa9, 0x14, hash @ .., 0x87] => {
+                hash.len() == 20
+            }
+            [0, 20, hash @ ..] => hash.len() == 20,
+            [0 | 0x51 | 0x53, 32, hash @ ..] => hash.len() == 32,
+            _ => false,
+        };
+        if !standard {
+            return Err(Status::Format);
+        }
+        Ok(Self {
+            amount,
+            script: script.to_vec(),
+        })
+    }
+
+    fn encode(&self, out: &mut Vec<u8>) {
+        out.extend_from_slice(&self.amount.to_le_bytes());
+        put_bundle(out, &self.script);
+    }
+}
+
+enum Intent<'a> {
+    Migration([u8; 32]),
+    Spend(Option<&'a Payout>),
+}
+
+impl Intent<'_> {
+    fn kind(&self) -> Kind {
+        match self {
+            Self::Migration(_) => Kind::Migration,
+            Self::Spend(None) => Kind::Payment,
+            Self::Spend(Some(_)) => Kind::Withdrawal,
+        }
+    }
+}
+
+fn signing_digest(chain: ChainDomain, fee: u64, intent: Intent<'_>, native: [u8; 32]) -> [u8; 32] {
     let mut hash = Sha256::new();
     hash.update(b"DIN/shielded/private/v1/authorization\0");
     hash.update([chain.network as u8]);
     hash.update(chain.genesis);
     hash.update(chain.upgrade.to_le_bytes());
     hash.update(HEADER);
-    hash.update([if legacy.is_some() {
-        Kind::Migration
-    } else {
-        Kind::Payment
-    } as u8]);
+    hash.update([intent.kind() as u8]);
     hash.update(fee.to_le_bytes());
-    if let Some(effect) = legacy {
-        hash.update(effect);
+    match intent {
+        Intent::Migration(effect) => hash.update(effect),
+        Intent::Spend(Some(output)) => {
+            let mut bytes = Vec::new();
+            output.encode(&mut bytes);
+            hash.update(bytes);
+        }
+        Intent::Spend(None) => (),
     }
     hash.update(native);
     hash.finalize().into()
@@ -98,7 +145,7 @@ enum Body {
         credit: native::leg::Leg,
         binding: BindingSignature,
     },
-    Payment(NativeBundle),
+    Spend(NativeBundle, Option<Payout>),
 }
 
 pub struct Transaction {
@@ -107,18 +154,22 @@ pub struct Transaction {
 }
 
 impl Transaction {
-    fn payment(bundle: NativeBundle, fee: u64) -> Result<Self, Status> {
+    fn spend(bundle: NativeBundle, fee: u64, payout: Option<Payout>) -> Result<Self, Status> {
         if fee > MAX_MONEY {
             return Err(Status::Money);
         }
         if bundle.flags() != &native::BUNDLE_VERSION.default_flags() {
             return Err(Status::Format);
         }
-        if *bundle.value_balance() != fee as i64 {
+        let debit = fee
+            .checked_add(payout.as_ref().map_or(0, |p| p.amount))
+            .filter(|debit| *debit <= MAX_MONEY)
+            .ok_or(Status::Money)?;
+        if *bundle.value_balance() != debit as i64 {
             return Err(Status::BalanceMismatch);
         }
         Ok(Self {
-            body: Body::Payment(bundle),
+            body: Body::Spend(bundle, payout),
             fee,
         })
     }
@@ -170,7 +221,12 @@ impl Transaction {
                 )?
             }
             k if k == Kind::Payment as u8 => {
-                Self::payment(native::codec::decode(sized(&mut body)?)?, fee)?
+                Self::spend(native::codec::decode(sized(&mut body)?)?, fee, None)?
+            }
+            k if k == Kind::Withdrawal as u8 => {
+                let amount = u64::from_le_bytes(body.array()?);
+                let payout = Payout::new(amount, sized(&mut body)?)?;
+                Self::spend(native::codec::decode(sized(&mut body)?)?, fee, Some(payout))?
             }
             _ => return Err(Status::Format),
         };
@@ -181,7 +237,7 @@ impl Transaction {
     pub fn encode(&self) -> Result<Vec<u8>, Status> {
         let kind = match self.body {
             Body::Migration { .. } => Kind::Migration,
-            Body::Payment(_) => Kind::Payment,
+            Body::Spend(_, ref p) => Intent::Spend(p.as_ref()).kind(),
         };
         let mut body = vec![kind as u8];
         body.extend_from_slice(&self.fee.to_le_bytes());
@@ -196,7 +252,12 @@ impl Transaction {
                 let sig: [u8; 64] = binding.into();
                 body.extend_from_slice(&sig);
             }
-            Body::Payment(bundle) => put_bundle(&mut body, &native::codec::encode(bundle)?),
+            Body::Spend(bundle, payout) => {
+                if let Some(output) = payout {
+                    output.encode(&mut body);
+                }
+                put_bundle(&mut body, &native::codec::encode(bundle)?);
+            }
         }
         if HEADER.len() + 4 + body.len() > MAX_TRANSACTION_BYTES {
             return Err(Status::Limit);
@@ -211,29 +272,45 @@ impl Transaction {
         Ok(Sha256::digest(Sha256::digest(self.encode()?)).into())
     }
 
+    fn digest(&self, chain: ChainDomain) -> Result<[u8; 32], Status> {
+        let (intent, native) = match &self.body {
+            Body::Migration { exit, credit, .. } => (
+                Intent::Migration(exit::leg::effect(exit.anchor, &exit.actions)),
+                native::leg::effect(credit.anchor, &credit.actions),
+            ),
+            Body::Spend(bundle, payout) => (
+                Intent::Spend(payout.as_ref()),
+                bundle
+                    .commitment(candidate::bundle::TxVersion::V5)
+                    .map_err(|_| Status::Format)?
+                    .into(),
+            ),
+        };
+        Ok(signing_digest(chain, self.fee, intent, native))
+    }
+
     pub fn verify_authorizations(&self, chain: ChainDomain) -> Result<(), Status> {
+        let digest = self.digest(chain)?;
         match &self.body {
             Body::Migration {
                 exit,
                 credit,
                 binding,
             } => {
-                let a = exit::leg::effect(exit.anchor, &exit.actions);
-                let b = native::leg::effect(credit.anchor, &credit.actions);
-                let digest = signing_digest(chain, self.fee, Some(a), b);
-                let key = migration_binding_key(exit, credit, self.fee)?;
-                key.verify(&digest, binding)
+                migration_binding_key(exit, credit, self.fee)?
+                    .verify(&digest, binding)
                     .map_err(|_| Status::BindingSignature)?;
                 exit.verify(&digest)?;
                 credit.verify(&digest)
             }
-            Body::Payment(bundle) => {
-                let effect = bundle
-                    .commitment(candidate::bundle::TxVersion::V5)
-                    .map_err(|_| Status::Format)?
-                    .into();
-                native::codec::verify(bundle, &signing_digest(chain, self.fee, None, effect))
-            }
+            Body::Spend(bundle, _) => native::codec::verify(bundle, &digest),
+        }
+    }
+
+    fn payout(&self) -> Option<&Payout> {
+        match &self.body {
+            Body::Spend(_, output) => output.as_ref(),
+            Body::Migration { .. } => None,
         }
     }
 
@@ -244,7 +321,7 @@ impl Transaction {
     pub fn new_actions(&self) -> &nonempty::NonEmpty<NewAction> {
         match &self.body {
             Body::Migration { credit, .. } => &credit.actions,
-            Body::Payment(b) => b.actions(),
+            Body::Spend(b, _) => b.actions(),
         }
     }
 }
