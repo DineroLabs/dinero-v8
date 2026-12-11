@@ -32,8 +32,8 @@ Use the project's ordinary C++ prerequisites and pinned submodules. The audit re
 
 ```sh
 cmake -S full-core -B audit-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DBUILD_TESTING=ON -DDINERO_SHIELDED_SOURCE_ARCHIVE="$packet_dir/dinero-rust-sources.tar.gz"
-cmake --build audit-build --target dinerod migrate_shielded_datadir
+  -DBUILD_TESTING=ON -DDINERO_ENABLE_COMPACT_REGTEST=ON -DDINERO_SHIELDED_SOURCE_ARCHIVE="$packet_dir/dinero-rust-sources.tar.gz"
+cmake --build audit-build --target dinerod migrate_shielded_datadir dinero_migration_block_fixture
 ```
 
 ## Replay the captured histories on fresh regtest nodes
@@ -44,6 +44,18 @@ python3 -Bu source/tests/integration/replay_dinero_migration_audit.py \
 ```
 
 The replay starts offline, enforced-PoW regtest daemons with the authenticated Orchard catalog profile. Each accepts its own history from genesis. The 123-block history checks reserve changes across two migrations, a payment and a withdrawal. In the 120-block history the replay submits the saved excess candidate first at height 119, checks Core’s refusal and the unchanged reserve, admits the saved balanced candidate, and validates the recorded block. Neither replay requires the original wallet or a running peer. [Replay code](../../../tests/integration/replay_dinero_migration_audit.py)
+
+## Submit the recorded one-extra-una block directly
+
+From the packet root, run the following command with the three executables from the full Core build.
+
+```sh
+python3 -Bu source/tests/integration/test_dinero_one_extra_una_block.py \
+  audit-build/dinerod audit-build/migrate_shielded_datadir audit-build/dinero_migration_block_fixture \
+  evidence/one-extra-una --check-evidence evidence/one-extra-una/block
+```
+
+The runner starts a fresh, isolated regtest daemon with enforced proof of work, replays the recorded parent, and obtains its full state snapshot. The fixture rebuilds both blocks and checks the original signed frames with Core’s block-coin verifier. The runner submits the excess block first and compares the rejected bytes and the observed outcomes to the files in `evidence/one-extra-una/block/`. It requires the exact RPC error, a 50,000 una reserve before rejection, after rejection and after restarting the node, and acceptance of the original balanced block on the same parent. It checks the final 31,748 una reserve and the miner’s 18,252 una fee. The two migrations enter through direct block submission. [Direct submission test](../../../tests/integration/test_dinero_one_extra_una_block.py) · [Block fixture](migration_block_fixture.cpp)
 
 ## Generate fresh money flows and a fresh paired test
 

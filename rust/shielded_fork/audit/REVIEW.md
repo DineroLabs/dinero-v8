@@ -21,6 +21,23 @@ A real historical deposit created a 50,000 una note on a private chain. A second
 
 Core’s public RPC reports `txn-validation-failed: Orchard authorization refused`. The typed error comes from the cryptographic verifier and its verifying C ABI on the same signed bytes. The rejection was tested first. Two nodes subsequently accepted the balanced block and checked the fee in its coinbase. The handoff includes the funding bundle, both signed frames, observed decisions and all public blocks needed for replay. [Paired proof checks](../src/wallet.rs) · [Live Core test](../../../tests/integration/test_dinero_one_extra_una.py)
 
+## Direct block admission at height 120
+
+An offline, enforced-PoW Core node replayed the 119 recorded blocks. Both height-120 candidates extended parent `47319eba90ad768717a3fd119e9817014a269faf486ee8ac09d589ce88c91980`. Each block was 18,687 bytes and contained one coinbase and one of the original signed migrations. Both went directly to `submitblock` with an empty mempool.
+
+| Observation | Selected height | Combined reserve, una |
+| --- | ---: | ---: |
+| Before the one-extra-una block | 119 | 50,000 |
+| After Core rejected that block | 119 | 50,000 |
+| After restarting the same node | 119 | 50,000 |
+| After Core accepted the balanced block on that parent | 120 | 31,748 |
+
+Core rejected block `47d00c9c5fa5000e45de295ae1c31e08ef41cb44c3de2992a684959c070f1ea4` with JSON-RPC error `-32603` and message `Orchard detached verification unavailable`. The RPC combines several possible validation failures into this message. To identify the failing check, the audit fixture separately passed the identical block and parent catalog to Core’s block-coin verifier. It returned the typed error `BindingSignature`, status 8. The earlier proof checks on the same migration had already verified both leg proofs and their spend signatures. [Direct block test](../../../tests/integration/test_dinero_one_extra_una_block.py) · [Block-coin verifier](../../../src/consensus/orchard_block_coins.cpp) · [Daemon error handling](../../../src/daemon/services/chainstate_service.cpp)
+
+The fixture rebuilt the public commitments, coinbase, accumulator and proof of work from the full parent snapshot. It reproduced the recorded balanced block byte for byte with the same procedure. Core confirmed the control as block `335c49ca543839c3f904fdea6ab1eed5f7e3dedc0a6620cfc5021d4284b60635`. The miner received the 18,252 una fee, exactly matching the reserve decrease. The runner checked the selected tip and the reserve in a checksummed v6 snapshot at every checkpoint. The private debit and credit figures in this report come from the synthetic fixture. [Block fixture](migration_block_fixture.cpp) · [Reproduction instructions](REPRODUCE.md)
+
+This establishes rejection of this signed one-una excess through direct block admission. A soundness argument for all prover-chosen commitments, the proof keys and historical spentness remains open. An unbacked private note accepted through another defect could still claim part of the combined reserve.
+
 ## Conservation argument to examine
 
 Let `X` be the sum of old note values spent, `Y` the sum of native note values created, and `f` the public fee, all in una. Let `V` and `R` be the Dinero Pallas value and blinding bases. A valid action statement must bind its public commitment to its private old and new note values and blind `rᵢ`. The exit circuit disables outputs, forcing their values to zero. The credit circuit disables spends, forcing their values to zero. Zero-value padding still contributes its public commitment and blinding.

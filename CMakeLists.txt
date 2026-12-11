@@ -1451,6 +1451,9 @@ include(cmake/MempoolConsumers.cmake)
 
 
 if(BUILD_TESTING AND DINERO_SHIELDED_SOURCE_ARCHIVE AND TARGET dinerod AND TARGET migrate_shielded_datadir)
+  add_executable(dinero_migration_block_fixture EXCLUDE_FROM_ALL
+    rust/shielded_fork/audit/migration_block_fixture.cpp)
+  target_link_libraries(dinero_migration_block_fixture PRIVATE dinero_orchard_snapshot dinero_orchard_block_context)
   if(TARGET qt_private_migration_regtest)
     set(DINERO_PRIVATE_MIGRATION_TEST_ARGS --qt-widget $<TARGET_FILE:qt_private_migration_regtest>)
   endif()
