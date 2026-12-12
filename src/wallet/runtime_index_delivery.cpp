@@ -1125,45 +1125,96 @@ std::string SetAsideCoin(sqlite3_stmt* q,const char* reason) {
         ",\"is_spent\":"+SetAsideColumn(q,7)+",\"spent_txid\":"+SetAsideColumn(q,8)+
         ",\"spent_height\":"+SetAsideColumn(q,9)+"}";
 }
-// Durable new file: temp, sync, then move into a name that does not exist
-// yet. Never replaces a file.
-void WriteNewFileDurably(const std::filesystem::path& target,const std::string& text) {
-    const auto tmp=std::filesystem::path(target).concat(u8".tmp");
-    std::error_code ec;std::filesystem::remove(tmp,ec);
+// Flush a written file to the drive (F_FULLFSYNC where available).
+bool SyncPath(const std::filesystem::path& path) {
 #ifdef _WIN32
-    const int fd=::_wopen(tmp.c_str(),_O_WRONLY|_O_CREAT|_O_EXCL|_O_BINARY,_S_IREAD|_S_IWRITE);
+    const int fd=::_wopen(path.c_str(),_O_RDWR|_O_BINARY);
+    if(fd<0)return false;
+    const bool ok=::_commit(fd)==0;::_close(fd);return ok;
 #else
-    const int fd=::open(tmp.c_str(),O_WRONLY|O_CREAT|O_EXCL,0600);
-#endif
-    if(fd<0)Fail("Wallet set-aside file unavailable");
-    size_t off=0;bool ok=true;
-    while(ok&&off<text.size()) {
-#ifdef _WIN32
-        const int n=::_write(fd,text.data()+off,unsigned(text.size()-off));
-#else
-        const auto n=::write(fd,text.data()+off,text.size()-off);
-#endif
-        if(n<=0)ok=false;else off+=size_t(n);
-    }
-#ifdef _WIN32
-    ok=ok&&::_commit(fd)==0;::_close(fd);
-    ok=ok&&::MoveFileExW(tmp.c_str(),target.c_str(),MOVEFILE_WRITE_THROUGH);
-#else
+    const int fd=::open(path.c_str(),O_RDONLY);
+    if(fd<0)return false;
 #ifdef F_FULLFSYNC
-    ok=ok&&(::fcntl(fd,F_FULLFSYNC)==0||::fsync(fd)==0);
+    const bool ok=::fcntl(fd,F_FULLFSYNC)==0||::fsync(fd)==0;
 #else
-    ok=ok&&::fsync(fd)==0;
+    const bool ok=::fsync(fd)==0;
 #endif
-    ::close(fd);
+    ::close(fd);return ok;
+#endif
+}
+// Move a synced temp file into a name that does not exist yet; never replaces.
+bool PublishNewFile(const std::filesystem::path& tmp,const std::filesystem::path& target) {
+    std::error_code ec;
+#ifdef _WIN32
+    const bool ok=::MoveFileExW(tmp.c_str(),target.c_str(),MOVEFILE_WRITE_THROUGH);
+#else
     // link() refuses an existing target, so nothing is ever replaced.
-    ok=ok&&::link(tmp.c_str(),target.c_str())==0;
-    std::filesystem::remove(tmp,ec);
+    const bool ok=::link(tmp.c_str(),target.c_str())==0;
     if(ok) {
         const int dir=::open(target.parent_path().c_str(),O_RDONLY);
         if(dir>=0){(void)::fsync(dir);::close(dir);}
     }
 #endif
-    if(!ok){std::filesystem::remove(tmp,ec);Fail("Wallet set-aside file write failed");}
+    std::filesystem::remove(tmp,ec);
+    return ok;
+}
+std::filesystem::path TempBeside(const std::filesystem::path& target) {
+    auto tmp=target;tmp+=u8".tmp";
+    std::error_code ec;std::filesystem::remove(tmp,ec);
+    return tmp;
+}
+void WriteNewFileDurably(const std::filesystem::path& target,const std::string& text) {
+    const auto tmp=TempBeside(target);
+    bool ok=false;
+    {
+        std::ofstream out(tmp,std::ios::binary|std::ios::trunc);
+        out.write(text.data(),std::streamsize(text.size()));out.flush();ok=bool(out);
+    }
+#ifndef _WIN32
+    std::error_code perms;
+    std::filesystem::permissions(tmp,std::filesystem::perms::owner_read|std::filesystem::perms::owner_write,
+        std::filesystem::perm_options::replace,perms);
+#endif
+    if(!ok||!SyncPath(tmp)||!PublishNewFile(tmp,target)) {
+        std::error_code ec;std::filesystem::remove(tmp,ec);Fail("Wallet set-aside file write failed");
+    }
+}
+std::string WalletFileOf(sqlite3* db) {
+    const char* wallet_file=sqlite3_db_filename(db,"main");
+    if(!wallet_file||!*wallet_file)Fail("Wallet set-aside location unavailable");
+    return wallet_file;
+}
+// Owner policy: before the first row is removed, a complete copy of the
+// wallet as it is on disk (the last committed state, read through a separate
+// connection) is kept next to it. One copy per checked tip; an existing one is
+// kept. Never overwritten or deleted. Returns its path (UTF-8).
+std::string BackUpWalletBeforeSetAside(sqlite3* db,const RuntimeWalletCoverageProjection& source) {
+    const auto wallet_file=WalletFileOf(db);
+    const auto name=wallet_file+".backup-before-set-aside-"+source.TipHash().GetHex().substr(0,16)+".sqlite";
+    const auto target=wallet::Utf8Path(name);
+    std::error_code ec;
+    if(std::filesystem::exists(target,ec))return name;
+    if(ec)Fail("Wallet backup location unavailable");
+    const auto tmp=TempBeside(target);
+    sqlite3* from=nullptr;sqlite3* to=nullptr;bool ok=false;
+    if(sqlite3_open_v2(wallet_file.c_str(),&from,SQLITE_OPEN_READONLY,nullptr)==SQLITE_OK&&
+       sqlite3_open_v2(wallet::Utf8String(tmp).c_str(),&to,SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE,nullptr)==SQLITE_OK) {
+        sqlite3_busy_timeout(from,5000);
+        if(auto* copy=sqlite3_backup_init(to,"main",from,"main")) {
+            const int rc=sqlite3_backup_step(copy,-1);
+            ok=sqlite3_backup_finish(copy)==SQLITE_OK&&rc==SQLITE_DONE;
+        }
+    }
+    if(from)sqlite3_close(from);
+    if(to)ok=sqlite3_close(to)==SQLITE_OK&&ok;
+#ifndef _WIN32
+    std::filesystem::permissions(tmp,std::filesystem::perms::owner_read|std::filesystem::perms::owner_write,
+        std::filesystem::perm_options::replace,ec);
+#endif
+    if(!ok||!SyncPath(tmp)||!PublishNewFile(tmp,target)) {
+        std::filesystem::remove(tmp,ec);Fail("Wallet backup before set-aside failed");
+    }
+    return name;
 }
 // The rows a legacy reconcile removes, next to the wallet file, synced before
 // the commit that removes them. A retry with the same rows at the same tip
@@ -1171,18 +1222,17 @@ void WriteNewFileDurably(const std::filesystem::path& target,const std::string& 
 // deleted. Row identifiers, amounts and heights only: no keys or bodies.
 // Returns the file's path (UTF-8).
 std::string WriteSetAsideFile(sqlite3* db,const std::vector<std::string>& rows,
-        const RuntimeWalletCoverageProjection& source) {
-    const char* wallet_file=sqlite3_db_filename(db,"main");
-    if(!wallet_file||!*wallet_file)Fail("Wallet set-aside location unavailable");
+        const RuntimeWalletCoverageProjection& source,const std::string& backup) {
+    const auto wallet_file=WalletFileOf(db);
     std::string text="{\"kind\":\"header\",\"note\":"+SetAsideJsonText(
-        "Records this wallet held that the node's chain does not contain. They were removed when "
-        "this wallet was set up on this node; its keys are unchanged, and the original wallet in "
-        "the old data folder was not modified.")+
+        "Records this wallet held that the node's chain does not contain. Setting up the wallet "
+        "on this node removes them from the wallet; the wallet's keys are unchanged. A complete "
+        "copy of the wallet from before the removal is kept in the backup file named here.")+
+        ",\"backup\":"+SetAsideJsonText(wallet::Utf8String(wallet::Utf8Path(backup).filename()))+
         ",\"tip_height\":"+std::to_string(source.TipHeight())+
         ",\"tip_hash\":"+SetAsideJsonText(source.TipHash().GetHex())+"}\n";
     for(const auto& row:rows)text+=row+"\n";
-    const auto base=wallet::Utf8String(wallet::Utf8Path(wallet_file))+".recovery-set-aside-"+
-        source.TipHash().GetHex().substr(0,16);
+    const auto base=wallet_file+".recovery-set-aside-"+source.TipHash().GetHex().substr(0,16);
     for(int n=1;n<1000;++n) {
         const auto name=base+(n==1?std::string():"-"+std::to_string(n))+".jsonl";
         const auto path=wallet::Utf8Path(name);
@@ -1231,7 +1281,10 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
         // show: behind the headers the spend may still be synced; at a known
         // tip the chain's spend state replaces the recorded one.
         const auto unseen_spend=[&](int64_t row_height) {
-            if(row_height>findings->tip_height||!cancel_unconfirmed){++findings->above_tip;return;}
+            const auto row_spend=sqlite3_column_type(q,9)==SQLITE_NULL?0:CoverageInt(q,9);
+            if(row_height>findings->tip_height||row_spend>findings->tip_height||!cancel_unconfirmed) {
+                ++findings->above_tip;return;
+            }
             plan.set_aside.push_back(SetAsideCoin(q,"recorded spend not on this chain"));
         };
         if(CoverageInt(q,0)!=wallet_id)Fail("Coverage ordinary row outside proved history");
@@ -2298,7 +2351,8 @@ void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(WalletManager
         source_commit([&] {
             if(wallet_committed)Fail("Coverage v3 ordinary source commit already used");
             // The dropped rows reach the disk before the commit removes them.
-            if(!plan.set_aside.empty())(void)WriteSetAsideFile(db,plan.set_aside,source);
+            if(!plan.set_aside.empty())
+                (void)WriteSetAsideFile(db,plan.set_aside,source,BackUpWalletBeforeSetAside(db,source));
             WriteCoverageOrdinary(db,wallet.current_wallet_id_,scripts,source,plan,true,true);
             // The sync_meta trigger revokes older receipts. Seal only after
             // the scan height and all ordinary rows are in this transaction.
