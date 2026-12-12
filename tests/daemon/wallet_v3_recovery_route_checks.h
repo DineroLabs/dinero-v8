@@ -2630,35 +2630,106 @@ WalletManager::LegacyTransparentState LegacyStateOf(CanonicalRecoveryFixture& f)
 }
 } // namespace
 
-// A copied legacy wallet whose rows the full-archive chain cannot prove is a
-// permanent stop at this tip, not "catching up": the RPC says so in a fixed
-// text the desktop app matches. The background worker does not replay the
-// chain again for it until the tip moves; an explicit recovery call always
-// re-checks. The index rows the refused attempt's first commit wrote do not
-// block a later successful reconcile once the wallet's rows are provable.
-TEST(WalletV3RecoveryRoute, HistoryNotOnChainStopsWithTypedRefusalAndWorkerWaitsForANewBlock) {
+// The chain wins: a copied legacy wallet's rows this chain does not contain
+// (a coin, a history entry, a recorded spend) are set aside once the node
+// knows it is at the tip, and setup completes with the chain's balance. The
+// removed rows are written first to a file next to the wallet. Until the tip
+// is known nothing is removed and the answer is the retryable catch-up.
+TEST(WalletV3RecoveryRoute, HistoryNotOnChainIsSetAsideAtAKnownTip) {
+    CanonicalRecoveryFixture f(false,true);
+    const auto [historical_amount,historical_total]=f.PrepareFundedHistoricalWallet();
+    (void)historical_amount;
+    f.DowngradeToPreIdentityTransparentWallet();
+    const auto mined=f.MineToWallet();
+    ASSERT_EQ(f.f.service->GetActiveTip()->height,102u);
+    NativeV3IndexScope scope(f,"v3-history-not-on-chain-index");
+    const std::string coin(64,'e'),history(64,'d'),spender(64,'f');
+    LegacyWalletSql(f,ForgedLegacyCoin(coin,101));
+    LegacyWalletSql(f,"INSERT INTO transactions(wallet_id,txid,address,amount,category,height) "
+        "SELECT wallet_id,'"+history+"',address,0.04,'receive',101 FROM utxos ORDER BY id LIMIT 1");
+    LegacyWalletSql(f,"UPDATE utxos SET is_spent=1,spent_txid='"+spender+"',spent_height=101 "
+        "WHERE id=(SELECT id FROM utxos WHERE is_spent=0 AND height>0 AND txid<>'"+coin+"' ORDER BY id LIMIT 1)");
+    const auto rows=[&](const std::string& sql) {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        return NativeTestCount(use->Wallet(),sql);
+    };
+    const auto local_rows=[&] {
+        return rows("SELECT count(*) FROM utxos WHERE txid='"+coin+"'")+
+            rows("SELECT count(*) FROM transactions WHERE txid='"+history+"'")+
+            rows("SELECT count(*) FROM utxos WHERE spent_txid='"+spender+"'");
+    };
+    ASSERT_EQ(local_rows(),3);
+    std::string wallet_file;
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        wallet_file=sqlite3_db_filename(use->Wallet().AcquireDatabaseLease()->Database(),"main");
+    }
+    const auto set_aside_files=[&] {
+        std::vector<std::filesystem::path> found;
+        const auto wallet_path=std::filesystem::path(wallet_file);
+        for(const auto& entry:std::filesystem::directory_iterator(wallet_path.parent_path()))
+            if(entry.path().filename().string().rfind(wallet_path.filename().string()+".recovery-set-aside-",0)==0)
+                found.push_back(entry.path());
+        return found;
+    };
+
+    std::string error;
+    // No peer height: not known to be at the tip.
+    EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::Deferred);
+    const auto waiting=LegacyBalanceReply(f);
+    EXPECT_EQ(waiting["error_code"].asString(),"wallet_balance_not_current") << waiting.toStyledString();
+    EXPECT_TRUE(waiting["retryable"].asBool());
+    EXPECT_EQ(local_rows(),3);
+    EXPECT_TRUE(set_aside_files().empty());
+
+    f.f.service->SetBestHeaderHeightForTest(102);
+    error.clear();
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    f.f.service->SetBestHeaderHeightForTest(std::nullopt);
+    EXPECT_EQ(LegacyStateOf(f),WalletManager::LegacyTransparentState::Complete);
+    const auto balance=LegacyBalanceReply(f);
+    EXPECT_FALSE(balance.isMember("error_code")) << balance.toStyledString();
+    EXPECT_EQ(local_rows(),0);
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        EXPECT_NEAR(use->Wallet().getBalance().total,
+            historical_total+double(mined)/100000000.0,0.00000001);
+    }
+    const auto files=set_aside_files();
+    ASSERT_EQ(files.size(),1u);
+    std::ifstream in(files.front());std::stringstream text;text<<in.rdbuf();
+    const auto body=text.str();
+    EXPECT_NE(body.find("\"kind\":\"header\""),std::string::npos) << body;
+    EXPECT_NE(body.find("\"tip_height\":102"),std::string::npos) << body;
+    EXPECT_NE(body.find("\"txid\":\""+coin+"\""),std::string::npos) << body;
+    EXPECT_NE(body.find("\"txid\":\""+history+"\""),std::string::npos) << body;
+    EXPECT_NE(body.find("\"spent_txid\":\""+spender+"\""),std::string::npos) << body;
+    EXPECT_NE(body.find("\"reason\":\"not on this chain\""),std::string::npos) << body;
+    EXPECT_NE(body.find("\"reason\":\"recorded spend not on this chain\""),std::string::npos) << body;
+    EXPECT_EQ(std::count(body.begin(),body.end(),'\n'),4) << body;
+}
+
+// A wallet the reconcile still refuses (here a never-mined shield) is not
+// replayed again by the background worker at the same tip; a new block makes
+// it re-check, and an explicit recovery always does.
+TEST(WalletV3RecoveryRoute, RefusedWalletWorkerWaitsForANewBlock) {
     CanonicalRecoveryFixture f(false,true);
     const auto [historical_amount,historical_total]=f.PrepareFundedHistoricalWallet();
     (void)historical_amount;
     f.DowngradeToPreIdentityTransparentWallet();
     const auto first_mined=f.MineToWallet();
     ASSERT_EQ(f.f.service->GetActiveTip()->height,102u);
-    NativeV3IndexScope scope(f,"v3-history-not-on-chain-index");
-    LegacyWalletSql(f,ForgedLegacyCoin(std::string(64,'e'),101));
-
+    NativeV3IndexScope scope(f,"v3-refused-worker-index");
+    const std::string shield(64,'9');
+    LegacyWalletSql(f,"INSERT INTO transactions(wallet_id,txid,address,amount,category,height) "
+        "SELECT wallet_id,'"+shield+"',address,-0.02,'shield',0 FROM utxos ORDER BY id LIMIT 1");
+    f.f.service->SetBestHeaderHeightForTest(102);
     std::string error;
     EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
         WalletService::CanonicalRecovery::Deferred);
-    EXPECT_EQ(LegacyStateOf(f),WalletManager::LegacyTransparentState::Pending);
-    const std::string expected="Wallet setup stopped: this wallet records history that is not on this chain "
-        "(1 entry, first at block 101). The wallet's keys are unchanged. Contact Dinero support.";
-    const auto refused=LegacyBalanceReply(f);
-    EXPECT_EQ(refused["error_code"].asString(),"wallet_history_unprovable") << refused.toStyledString();
-    EXPECT_EQ(refused["error"].asString(),expected);
-    EXPECT_FALSE(refused["retryable"].asBool());
-    const auto info=LegacyWalletInfoReply(f);
-    EXPECT_EQ(info["balance_status"].asString(),"history_unprovable") << info.toStyledString();
-    EXPECT_EQ(info["error_code"].asString(),"wallet_history_unprovable");
+    EXPECT_EQ(LegacyBalanceReply(f)["error_code"].asString(),"wallet_unconfirmed_sends");
 
     const auto run_worker=[&](uint64_t slices) {
         RuntimeDeliveryWorker worker(f.f.service,f.wallet,
@@ -2670,30 +2741,24 @@ TEST(WalletV3RecoveryRoute, HistoryNotOnChainStopsWithTypedRefusalAndWorkerWaits
         worker.Stop();
         return worker.Snapshot();
     };
-    // Same tip: periodic wakes keep the stored answer without a replay.
     const auto same_tip=run_worker(3);
     ASSERT_GE(same_tip.slices,3u);
     EXPECT_EQ(same_tip.wallet_recovery_attempts,0u)
         << "a refused wallet must not repeat the full v3 origin replay at the same tip";
-    EXPECT_EQ(LegacyBalanceReply(f)["error_code"].asString(),"wallet_history_unprovable");
+    EXPECT_EQ(LegacyBalanceReply(f)["error_code"].asString(),"wallet_unconfirmed_sends");
 
-    // A new block: the worker re-checks (the row is still not on the chain).
     const auto second_mined=f.MineToWallet();
     const auto new_tip=run_worker(3);
     EXPECT_GE(new_tip.wallet_recovery_attempts,1u) << "a moved tip must be re-checked";
     EXPECT_EQ(LegacyStateOf(f),WalletManager::LegacyTransparentState::Pending);
-    const auto again=LegacyBalanceReply(f);
-    EXPECT_EQ(again["error_code"].asString(),"wallet_history_unprovable") << again.toStyledString();
+    EXPECT_EQ(LegacyBalanceReply(f)["error_code"].asString(),"wallet_unconfirmed_sends");
 
-    // Once the row is gone, an explicit recovery at the same tip succeeds and
-    // clears the refusal.
-    LegacyWalletSql(f,"DELETE FROM utxos WHERE txid='"+std::string(64,'e')+"'");
+    LegacyWalletSql(f,"DELETE FROM transactions WHERE txid='"+shield+"'");
     error.clear();
     ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
         WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    f.f.service->SetBestHeaderHeightForTest(std::nullopt);
     EXPECT_EQ(LegacyStateOf(f),WalletManager::LegacyTransparentState::Complete);
-    const auto balance=LegacyBalanceReply(f);
-    EXPECT_FALSE(balance.isMember("error_code")) << balance.toStyledString();
     auto use=WalletService::AcquireWalletUse(f.wallet);
     EXPECT_FALSE(use->Wallet().LegacyReconcileRefusalFor(use->Wallet().AcquireDatabaseLease()->Session()));
     EXPECT_NEAR(use->Wallet().getBalance().total,
@@ -2816,6 +2881,38 @@ TEST(WalletV3RecoveryRoute, UnconfirmedLegacySendsAreCancelledOnlyAtAKnownTip) {
     EXPECT_NEAR(use->Wallet().getBalance().total,
         historical_total+double(mined)/100000000.0,0.00000001);
     f.f.service->SetBestHeaderHeightForTest(std::nullopt);
+}
+
+// Only a coin row, no history: an unconfirmed creation the chain does not
+// contain is kept while the node is behind its headers (retryable), and set
+// aside only once the tip is known.
+TEST(WalletV3RecoveryRoute, UnconfirmedCoinWithoutHistoryIsKeptWhileBehind) {
+    CanonicalRecoveryFixture f(false,true);
+    (void)f.PrepareFundedHistoricalWallet();
+    f.DowngradeToPreIdentityTransparentWallet();
+    (void)f.MineToWallet();
+    ASSERT_EQ(f.f.service->GetActiveTip()->height,102u);
+    NativeV3IndexScope scope(f,"v3-unconfirmed-coin-only-index");
+    const std::string change(64,'b');
+    LegacyWalletSql(f,ForgedLegacyCoin(change,0));
+    const auto coin_rows=[&] {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        return NativeTestCount(use->Wallet(),"SELECT count(*) FROM utxos WHERE txid='"+change+"'");
+    };
+    f.f.service->SetBestHeaderHeightForTest(150);
+    std::string error;
+    EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::Deferred);
+    const auto reply=LegacyBalanceReply(f);
+    EXPECT_EQ(reply["error_code"].asString(),"wallet_balance_not_current") << reply.toStyledString();
+    EXPECT_TRUE(reply["retryable"].asBool());
+    EXPECT_EQ(coin_rows(),1) << "nothing is dropped behind the headers";
+    f.f.service->SetBestHeaderHeightForTest(102);
+    error.clear();
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    f.f.service->SetBestHeaderHeightForTest(std::nullopt);
+    EXPECT_EQ(coin_rows(),0);
 }
 
 // The audit case: the wallet was copied minutes after a send, which then
@@ -3043,24 +3140,27 @@ TEST(WalletV3RecoveryRoute, LegacySpendWithoutHeightIsNotSyncedYetOrCancelled) {
 }
 
 // A refusal belongs to the attempt that made it. When a later attempt ends
-// any other way (here: a row above the new tip, which is retryable), the old
-// "contact support" answer must not stay behind.
+// any other way (here: behind the headers, which is retryable), the old
+// refusal must not stay behind.
 TEST(WalletV3RecoveryRoute, StoredRefusalClearsWhenALaterAttemptFailsOtherwise) {
     CanonicalRecoveryFixture f(false,true);
     (void)f.PrepareFundedHistoricalWallet();
     f.DowngradeToPreIdentityTransparentWallet();
     (void)f.MineToWallet();
     NativeV3IndexScope scope(f,"v3-stale-refusal-index");
-    LegacyWalletSql(f,ForgedLegacyCoin(std::string(64,'e'),101));
+    LegacyWalletSql(f,"INSERT INTO transactions(wallet_id,txid,address,amount,category,height) "
+        "SELECT wallet_id,'"+std::string(64,'9')+"',address,-0.02,'shield',0 FROM utxos ORDER BY id LIMIT 1");
+    f.f.service->SetBestHeaderHeightForTest(102);
     std::string error;
     EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
         WalletService::CanonicalRecovery::Deferred);
-    ASSERT_EQ(LegacyBalanceReply(f)["error_code"].asString(),"wallet_history_unprovable");
+    ASSERT_EQ(LegacyBalanceReply(f)["error_code"].asString(),"wallet_unconfirmed_sends");
 
     (void)f.MineToWallet();
-    LegacyWalletSql(f,ForgedLegacyCoin(std::string(64,'a'),200));
+    f.f.service->SetBestHeaderHeightForTest(150);
     EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
         WalletService::CanonicalRecovery::Deferred);
+    f.f.service->SetBestHeaderHeightForTest(std::nullopt);
     const auto reply=LegacyBalanceReply(f);
     EXPECT_EQ(reply["error_code"].asString(),"wallet_balance_not_current") << reply.toStyledString();
     EXPECT_TRUE(reply["retryable"].asBool());
