@@ -1,2 +1,3 @@
 PASS Core rejected the one-una miner overclaim and kept the 50,000 una reserve
 PASS balanced control accepted at the same parent
+PASS 5 frozen miner evidence files reproduce byte-for-byte on clean Core

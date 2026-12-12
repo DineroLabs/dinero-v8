@@ -11,7 +11,8 @@ at 122. Option A's checkout and build are outside this candidate.
 | Check | Observed result | Frozen evidence |
 | --- | --- | --- |
 | First Orchard boundary | Twelve `OrchardParentService` tests passed, including eight threads preparing one uncached parent. Three fresh regtest nodes each served eight concurrent height-102 jobs and mined block 102. Each captured daemon log has one accepted height-102 block and zero `Orchard detached ingress unavailable` messages. | [Result and logs](evidence/first-boundary/result.json) · [parent service log](evidence/final-parent-service.log) |
-| Historical component fixtures | `OrchardStateTransition`, `OrchardTransactionContext` and `OrchardStateStorage` passed with the new pre-fork regtest fixtures. | [CTest result](evidence/final-component-tests.log) |
+| Historical component fixtures | `OrchardStateTransition`, `OrchardTransactionContext` and `OrchardStateStorage` passed with the new pre-fork regtest fixtures. All 12 generated fixture files reproduced byte-for-byte. | [CTest result](evidence/final-component-tests.log) · [generator log](evidence/final-prefork-generator.log) |
+| Activation fence | `OrchardReleaseProfile` passed on the committed Core build; the source declares Option B active only on regtest. | [CTest result](evidence/final-release-profile.log) |
 | Private value conservation | A block with one extra una of native credit failed `BindingSignature` (status 8); height remained 119 and the reserve remained 50,000 una before rejection, after rejection and after restart. The balanced block was accepted on that same parent at height 120, with a 31,748 una reserve. | [Block result](evidence/final-one-extra-block/result.json) |
 | Public miner claim | A block claiming one extra una of coinbase reward was rejected; the reserve stayed 50,000 una. The balanced control passed on the same parent. | [Miner result](evidence/final-miner-overclaim/result.json) |
 | Snapshot-started validators | Full and stateless compact nodes independently rejected the excess-credit block and accepted the balanced control. | [Snapshot result](evidence/final-snapshot.json) |
@@ -20,7 +21,7 @@ at 122. Option A's checkout and build are outside this candidate.
 | iOS and Android light wallets | Both restored from a compact snapshot at height 102, migrated at 120, exchanged shielded payments at 121 and withdrew to spendable transparent DIN outputs at 122. The bridge and both wallet processes restarted and recovered their expected balances. The final run used SDKs built from this remediation checkout. | [Joint run](evidence/final-light-wallet.log) · [runtime logs](evidence/final-light-runtime/) |
 
 The compact snapshot in the final mobile run had SHA-256
-`3c0105b1d128d88019151ca77b5e80c6917ac01ed61f1768030b42b052099bba`.
+`34a84f4a3290b8749f1dcba41661bbe611ee893d8cc6b5587fd8c95d05c4220a`.
 The joint run used two unequal migration totals, 430,123 and 731,789 una;
 both public migration frames were 18,252 bytes and exposed the same fee of
 18,252 una. The tests checked private account balances locally and checked
