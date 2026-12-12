@@ -2,7 +2,7 @@
 import re
 
 FLOOR_VERSION = (8, 2, 9)
-CORE_TAG = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)(?:-r([1-9][0-9]*))?")
+CORE_TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-r([1-9][0-9]*))?")
 
 def version(tag):
     match = CORE_TAG.fullmatch(tag)

@@ -21,7 +21,8 @@ class PackageTests(unittest.TestCase):
             return dict(dict(tag_name=tag, published_at="published", draft=False, prerelease=False), **flags)
         stable = [release(tag) for tag in tags]
         self.assertTrue(archive_eligible("v8.2.9-r1"))
-        for bad in ("v8.2.8-r8", "v8.2.9-r0", "v8.2.9-rc1", "v8.2.9-r01", "v8.2.9-r1-extra"):
+        for bad in ("v8.2.8-r8", "v8.2.9-r0", "v8.2.9-rc1", "v8.2.9-r01", "v8.2.9-r1-extra",
+                    "v08.2.9", "v8.02.9", "v8.2.09"):
             self.assertFalse(archive_eligible(bad), bad)
         for flags in (dict(draft=True), dict(prerelease=True), dict(published_at=None)):
             self.assertIsNone(decisions([release("v8.2.9-r1", **flags)], 5, tags.__getitem__, int.__lt__))
