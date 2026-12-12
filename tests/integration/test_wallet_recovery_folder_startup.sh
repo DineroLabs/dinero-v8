@@ -49,6 +49,7 @@ start_and_stop() {  # $1 datadir, $2 log; waits until the node says it is runnin
         sleep 1
     done
     grep -a -q "Dinero daemon is running" "$2" || { tail -20 "$2"; fail "node did not start in $1"; }
+    if [ -n "${WHILE_RUNNING:-}" ]; then eval "$WHILE_RUNNING"; fi
     kill -INT "$NODE_PID"
     for _ in $(seq 1 90); do kill -0 "$NODE_PID" 2>/dev/null || break; sleep 1; done
     kill -0 "$NODE_PID" 2>/dev/null && fail "node did not stop"
@@ -274,6 +275,22 @@ kill "$HOLDER" 2>/dev/null; wait "$HOLDER" 2>/dev/null
 start_and_stop "$T/busy" "$T/busy2.log"
 grep -a -q "Wallet index v3 full-archive metadata-only route" "$T/busy2.log" || fail "folder unusable after a failed first start"; ok
 "$D" --wallet-index-v3-status --datadir "$T/busy" 2>/dev/null | grep -q '^wallet_index_v3_status=ready$' || fail "folder not v3 after recovering from a failed first start"; ok
+
+# 13. A snapshot cannot be loaded into a running recovery folder by RPC
+#     either; an ordinary folder gets past that refusal to the usual checks.
+printf 'not a snapshot' > "$T/fake.snapshot"
+ask_load() {  # $1 datadir, $2 output file
+    curl -s --max-time 20 --user "$(cat "$1/.cookie")" -H 'content-type: application/json' \
+        --data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"loadtxoutset\",\"params\":[\"$T/fake.snapshot\"]}" \
+        "http://127.0.0.1:$RPC/" > "$2" 2>&1
+}
+WHILE_RUNNING='ask_load "$T/good" "$T/load-recovery.out"' start_and_stop "$T/good" "$T/good3.log"
+grep -q "wallet recovery folder" "$T/load-recovery.out" || { cat "$T/load-recovery.out"; fail "loadtxoutset on a recovery folder was not refused as one"; }; ok
+"$D" --wallet-index-v3-status --datadir "$T/good" 2>/dev/null | grep -q '^wallet_index_v3_status=ready$' || fail "recovery folder changed by a refused snapshot load"; ok
+mkdir "$T/plain6"
+WHILE_RUNNING='ask_load "$T/plain6" "$T/load-plain.out"' start_and_stop "$T/plain6" "$T/plain6.log"
+[ -s "$T/load-plain.out" ] || fail "loadtxoutset on an ordinary folder gave no answer"; ok
+grep -q "wallet recovery folder" "$T/load-plain.out" && fail "an ordinary folder was refused as a recovery folder"; ok
 
 # The old folder still holds exactly what it held (plus the node's lock file).
 [ "$(ls "$T/old" | sort | tr '\n' ' ')" = "dinerod.lock wallet_registry.db wallets " ] || fail "old folder changed: $(ls "$T/old" | tr '\n' ' ')"; ok

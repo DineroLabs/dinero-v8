@@ -24,6 +24,7 @@
 #include "consensus/utreexo_maturity_leaf_activation.h"
 #include "consensus/csn_replay_data.h"
 #include "daemon/services/chainstate_service.h"
+#include "daemon/wallet_adoption.h"
 #include "daemon/runtime_replay_cancellation.h"
 #include "consensus/candidate_ancestry.h"
 #include "daemon/runtime_reorg_readmission.h"
@@ -17286,6 +17287,19 @@ consensus::SnapshotImportResult ChainstateService::LoadSnapshotFromRpc(
         return result;
     };
 
+    // A wallet recovery folder exists to rebuild wallet history from the
+    // first block. A snapshot loaded into it would make that impossible and
+    // would leave the folder refused at its next start. The start-up
+    // settings are already refused; this closes the same door at runtime.
+    if (!datadir_.empty()) {
+        std::error_code marker_error;
+        const auto marker = std::filesystem::symlink_status(
+            std::filesystem::path(datadir_) / daemon::kRecoveryTargetMarker, marker_error);
+        if (marker_error ? marker_error != std::errc::no_such_file_or_directory
+                         : marker.type() != std::filesystem::file_type::not_found)
+            return refuse("This is a wallet recovery folder: it rebuilds wallet history from the first block "
+                          "and cannot load a snapshot");
+    }
     const auto state = snapshot_bootstrap_state_.load();
     if (state == State::Loading)
         return refuse("Configured snapshot bootstrap is already loading; retry after it finishes");
