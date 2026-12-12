@@ -23,7 +23,7 @@ python3 scripts/ci/shielded_stack/review.py --owner-payload
 uv run --with yubikey-manager python scripts/ci/shielded_stack/review.py --sign-with-yubikey > orchard-approval.txt
 ```
 
-The premerge `--owner-status` check is informational while the signature is pending. Sealing release evidence requires a valid signature posted after the recorded review and before merge, an unedited owner comment, and resolution of trusted change requests. A formal GitHub approval alone cannot issue a receipt. A new Orchard head or edited report requires a fresh review, updated pins and a new hardware signature. CI retains the review and signed comment in `fork-review.json`.
+The hosted premerge check runs `--require-owner-approval` and fails if the pinned owner’s signature is missing or invalid. The pinned numeric GitHub account ID and hardware key work with a read-only cross-repository token even when GitHub hides organization membership. `--owner-status` remains available to inspect a pending review locally. Sealing release evidence also requires a merged PR, an unedited owner comment posted after the recorded review and before merge, and resolution of trusted change requests. A new Orchard head or edited report requires a fresh review, updated pins and a new hardware signature. CI retains the review and signed comment in `fork-review.json`.
 
 ## Wallet and consensus evidence
 

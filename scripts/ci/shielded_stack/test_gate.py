@@ -1,9 +1,29 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
 import unittest
 
 from release_gate import decisions
 from mobile_pins import ios_pin
 
 class ReleaseGate(unittest.TestCase):
+    def test_orchard_reads_the_first_stable_floor_across_github_pages(self):
+        first = "2027-01-04T12:00:00Z"
+        later = "2027-01-05T12:00:00Z"
+        repack = dict(tag_name="v8.2.9-r1", published_at=first, draft=False, prerelease=False)
+        excluded = [repack | change for change in (
+            dict(tag_name="v8.2.8"), dict(tag_name="v8.2.10"), dict(tag_name="v8.2.9-rc.1"),
+            dict(tag_name="v8.2.9-r0"), dict(tag_name="v8.2.9-r01"), dict(draft=True),
+            dict(prerelease=True), dict(published_at=None))]
+        stable = repack | dict(tag_name="v8.2.9", published_at=later)
+        script = Path(__file__).with_name("release_policy.py")
+        for pages, expected in (([excluded], ""), ([excluded, [stable]], later),
+                                ([excluded, [repack]], first), ([[stable], excluded, [repack]], first)):
+            with self.subTest(expected=expected):
+                output = subprocess.check_output([sys.executable, script], input=json.dumps(pages), text=True)
+                self.assertEqual(output, "published_at=" + expected + "\n")
+
     def test_funding_release(self):
         def release(n, **flags):
             return dict(dict(tag_name=f"v8.2.{n}", draft=False, prerelease=False, published_at="published"), **flags)

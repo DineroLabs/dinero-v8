@@ -78,7 +78,7 @@ class OrchardApproval(unittest.TestCase):
     def test_attestation_requires_personal_account_exact_text_and_timing(self):
         body = self.approval["body"]
         for changes in (dict(user=dict(self.owner, id=42)), dict(user=dict(self.owner, type="Bot")),
-                        dict(author_association="NONE"), dict(performed_via_github_app={"id": 10}),
+                        dict(performed_via_github_app={"id": 10}),
                         dict(body=body.replace(self.head, self.head[:7])), dict(body=body.replace(self.head, "0"*40)),
                         dict(body=body.replace(str(self.report["id"]), "42")), dict(body="Owner: baseline approved"), dict(body=review.owner_payload()),
                         dict(body=body[:-5] + "AAAA"),
@@ -127,6 +127,26 @@ class OrchardApproval(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.reviews[:] = [dict(other, state="APPROVED") | changes]
                 self.denied()
+
+    def test_cross_repository_view_requires_the_same_owner_and_signature(self):
+        self.approval["author_association"] = "NONE"
+        self.assertEqual(review.release_receipt()["owner_attestation"]["html_url"], self.approval["html_url"])
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            review.show_owner_status(require_signature=True)
+        self.assertIn("Verified hardware signature: " + self.approval["html_url"], out.getvalue())
+        for change in (dict(user=dict(self.owner, id=42)), dict(body=review.owner_payload())):
+            with self.subTest(change=change), patch.dict(self.approval, change), contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaisesRegex(SystemExit, "hardware signature missing or invalid"):
+                    review.show_owner_status(require_signature=True)
+                self.denied()
+        self.reviews.append(dict(user=self.owner, state="CHANGES_REQUESTED", commit_id=self.head, author_association="NONE"))
+        self.denied()
+
+    def test_required_premerge_check_fails_without_an_attestation(self):
+        self.pr["merged_at"] = None
+        self.comments[:] = [self.report]
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(SystemExit, "hardware signature missing"):
+            review.show_owner_status(require_signature=True)
 
     def test_signature_on_another_review_or_pin_is_refused(self):
         for field in ("vendored_archive_sha256", "vendored_lock_sha256"):

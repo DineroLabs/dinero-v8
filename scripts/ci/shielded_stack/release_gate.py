@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from release_policy import FLOOR_VERSION, stable_core, version
+from release_policy import first_published_floor, stable_core, version
 
 REPO = "DineroLabs/dinero-v8"
 def git(*args):
@@ -14,11 +14,10 @@ def git(*args):
 
 def decisions(releases, candidate, peel, ancestor):
     stable = {r["tag_name"]: r for r in releases if stable_core(r)}
-    floors = [tag for tag in stable if version(tag)[:3] == FLOOR_VERSION]
-    if not floors:
+    first = first_published_floor(stable.values())
+    if first is None:
         return None
-    first = min(floors, key=lambda tag: (stable[tag]["published_at"], version(tag)))
-    floor = peel(first)
+    floor = peel(first["tag_name"])
     if candidate == floor or ancestor(candidate, floor):
         return None
     if not ancestor(floor, candidate):

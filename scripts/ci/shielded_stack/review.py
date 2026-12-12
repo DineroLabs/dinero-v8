@@ -85,9 +85,10 @@ def owner_review(pr):
             or hashlib.sha256(report["body"].encode()).hexdigest() != rule["body_sha256"]):
         return None
 
+    # A cross-repository Actions token can see NONE for a private org member.
+    # The pinned user ID and hardware signature bind the owner in either API view.
     attestation = next((c for c in comments
                         if c["user"]["id"] == rule["owner_user_id"] and c["user"]["type"] == "User"
-                        and c["author_association"] in ("OWNER", "MEMBER")
                         and c.get("performed_via_github_app") is None
                         and c["created_at"] == c["updated_at"]
                         and report["updated_at"] <= c["created_at"]
@@ -98,7 +99,7 @@ def owner_review(pr):
                                         body_sha256=rule["body_sha256"]),
                 owner_attestation=comment_evidence(attestation) if attestation else None)
 
-def show_owner_status():
+def show_owner_status(*, require_signature=False):
     rule = PIN["owner_review"]
     pr = get(f"pulls/{rule['pull_request']}")
     evidence = owner_review(pr)
@@ -107,6 +108,8 @@ def show_owner_status():
     print("Verified recorded AI review:", evidence["recorded_review"]["html_url"])
     if evidence["owner_attestation"]:
         print("Verified hardware signature:", evidence["owner_attestation"]["html_url"])
+    elif require_signature:
+        raise SystemExit("owner hardware signature missing or invalid for the pinned Orchard review")
     else:
         print("Informational: awaiting the owner’s hardware signature on the recorded review.")
 
@@ -155,7 +158,8 @@ def release_receipt():
             if item["state"] != "COMMENTED":
                 states[item["user"]["login"]] = item
         blocked = any(r["state"] == "CHANGES_REQUESTED" and r["commit_id"] == head
-                      and r["author_association"] in TRUSTED for r in states.values())
+                      and (r["user"].get("id") == rule["owner_user_id"] or r["author_association"] in TRUSTED)
+                      for r in states.values())
         evidence = owner_review(pr)
         if not blocked and evidence and evidence["owner_attestation"]:
             return dict(revision=rev, reviewed_commit=head, pull_request=pr["html_url"], **evidence)
@@ -168,12 +172,14 @@ if __name__ == "__main__":
     modes.add_argument("--owner-payload", action="store_true", help="print the exact approval bytes for owner signing")
     modes.add_argument("--owner-status", action="store_true",
                         help="show the recorded review and pending or posted owner comment before merge")
+    modes.add_argument("--require-owner-approval", action="store_true",
+                       help="require the hardware-signed owner approval for the reviewed revision before merge")
     args = parser.parse_args()
     if args.sign_with_yubikey:
         sign_with_yubikey()
     elif args.owner_payload:
         print(owner_payload(), end="")
-    elif args.owner_status:
-        show_owner_status()
+    elif args.owner_status or args.require_owner_approval:
+        show_owner_status(require_signature=args.require_owner_approval)
     else:
         print(json.dumps(release_receipt(), indent=2))
