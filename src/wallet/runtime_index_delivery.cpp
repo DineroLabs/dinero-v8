@@ -1041,10 +1041,14 @@ std::optional<Receipt> V3Receipt(sqlite3* db,const WalletIndexV3OwnerToken& owne
 void CurrentBalanceReceipt(const std::optional<Receipt>& receipt,const RuntimeWalletCoverageProjection& source);
 // Legacy v3 reconcile only: rows the checked source does not prove, sorted by
 // their STORED heights. A row created (or recorded spent) above the checked
-// tip is not synced yet; a height-0 row is unconfirmed; anything else at or
-// below the tip is history this chain does not contain.
+// tip is not synced yet; anything else at or below the tip is history this
+// chain does not contain. Height-0 (unconfirmed) rows are judged by the chain
+// in CoverageOrdinaryRows instead: confirmed since, or, once the node knows it
+// is at the tip, a send that never confirmed and is dropped as cancelled.
 struct CoverageRowFindings {
     int64_t tip_height=0;
+    // True unless the node knows its best header is at the checked tip: an
+    // unknown best header counts as behind, so nothing is dropped as cancelled.
     bool source_behind_headers=false;
     uint64_t not_on_chain=0,unconfirmed=0,above_tip=0;
     int64_t first_height=0;
@@ -1053,13 +1057,13 @@ struct CoverageRowFindings {
         else if(height<=0)++unconfirmed;
         else{if(!not_on_chain||height<first_height)first_height=height;++not_on_chain;}
     }
-    // A legacy row marked spent without spender or height, whose coin the
-    // chain shows created but unspent at the checked tip: the spend is not
-    // synced yet while the node is behind its headers, otherwise it never
-    // confirmed. The coin itself is on the chain, so never "not on chain".
+    // A legacy row marked spent without a confirmed spend, whose coin the
+    // chain shows created but not spent that way at the checked tip: the spend
+    // is not synced yet while the node is behind its headers. At the tip it
+    // never confirmed: it is cancelled and the chain's (unspent) state wins.
+    // The coin itself is on the chain, so never "not on chain".
     void NoteUnseenSpend(int64_t height) {
         if(height>tip_height||source_behind_headers)++above_tip;
-        else ++unconfirmed;
     }
     bool Any() const {return not_on_chain||unconfirmed||above_tip;}
 };
@@ -1068,18 +1072,30 @@ struct CoverageOrdinaryPlan {
     std::set<std::string> existing_history;
     std::set<std::string> unconfirm_history;
     std::set<std::string> approved_pre_origin_spends;
+    // Legacy v3 reconcile at a known tip: unconfirmed rows the chain does not
+    // contain. The writer deletes them before applying the chain's rows.
+    std::set<TxOutPoint> cancelled_coins;
+    std::set<std::string> cancelled_history;
 };
 CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const OrdinaryOwnership& scripts,
         const RuntimeWalletCoverageProjection& source,bool recover_missing_originated=false,
         bool allow_legacy_spenderless_spent=false,bool allow_proved_pre_origin_spend=false,
         CoverageRowFindings* findings=nullptr) {
     CoverageOrdinaryPlan plan;int rc;
+    const bool cancel_unconfirmed=findings&&!findings->source_behind_headers;
     Statement coins(db,"SELECT wallet_id,txid,vout,amount,script_pubkey,height,is_coinbase,is_spent,spent_txid,spent_height FROM utxos");
     while((rc=sqlite3_step(coins.value))==SQLITE_ROW) {
         auto* q=coins.value;const auto point=CoveragePoint(q,1,2);const auto found=source.ObservedCoins().find(point);
         // Without findings every unproved row fails at once, as before.
         const auto unproved=[&](const char* reason) {
             if(!findings)Fail(reason);
+            if(CoverageInt(q,5)<=0) {
+                // An unconfirmed creation the chain does not contain (for
+                // example change of a send that never mined).
+                if(cancel_unconfirmed){plan.existing_coins.erase(point);plan.cancelled_coins.insert(point);}
+                else ++findings->above_tip;
+                return;
+            }
             findings->Note(CoverageInt(q,5),sqlite3_column_type(q,9)==SQLITE_NULL?0:CoverageInt(q,9));
         };
         if(CoverageInt(q,0)!=wallet_id)Fail("Coverage ordinary row outside proved history");
@@ -1098,9 +1114,12 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
         if(spent&&!legacy_spenderless){spender=CoverageText(q,8);spend_height=CoverageInt(q,9);}
         else if(sqlite3_column_type(q,8)!=SQLITE_NULL||sqlite3_column_type(q,9)!=SQLITE_NULL)
             Fail("Coverage ordinary unspent row has spender metadata");
+        // An unconfirmed (height-0) row matches the chain's creation at any
+        // height: it confirmed after the wallet was written; the writer
+        // records the chain's height.
         const auto matches_creation=[&](const auto& coin) {
             return script==coin.output.scriptPubKey&&amount==int64_t(coin.output.value.GetUna())&&
-                height==coin.height&&coinbase==coin.coinbase;
+                (height==coin.height||(findings&&height<=0))&&coinbase==coin.coinbase;
         };
         if(legacy_spenderless) {
             // The old spendUTXO writer only set is_spent. Accept that exact
@@ -1121,6 +1140,17 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
                 if(findings&&creation_proved){findings->NoteUnseenSpend(height);continue;}
                 unproved("Coverage ordinary legacy spend lacks a proved version");continue;
             }
+        } else if(findings&&spent&&spend_height<=0) {
+            // A recorded spend that was unconfirmed when the wallet was
+            // written. The chain decides: the same spender confirmed since,
+            // or (at a known tip) it never mined and the coin stays unspent.
+            if(!std::any_of(found->second.begin(),found->second.end(),matches_creation)) {
+                unproved("Coverage ordinary row lacks a proved version");continue;
+            }
+            const bool confirmed=std::any_of(found->second.begin(),found->second.end(),[&](const auto& coin) {
+                return matches_creation(coin)&&coin.spent&&spender==coin.spent->txid.AsUint256().GetHex();
+            });
+            if(!confirmed)findings->NoteUnseenSpend(height);
         } else {
             const bool proved=std::any_of(found->second.begin(),found->second.end(),[&](const auto& coin) {
                 return matches_creation(coin)&&
@@ -1131,7 +1161,7 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
         }
     }
     if(rc!=SQLITE_DONE)Fail("Coverage ordinary inventory incomplete");
-    Statement history(db,"SELECT wallet_id,txid,height,is_coinbase,confirmations FROM transactions");
+    Statement history(db,"SELECT wallet_id,txid,height,is_coinbase,confirmations,category FROM transactions");
     while((rc=sqlite3_step(history.value))==SQLITE_ROW) {
         auto* q=history.value;const auto id=CoverageText(q,1);const auto height=CoverageInt(q,2),coinbase=CoverageInt(q,3);
         if(CoverageInt(q,0)!=wallet_id||id.size()!=64||height<0||height>UINT32_MAX||
@@ -1147,6 +1177,20 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
                 findings->Note(height,0);continue;
             }
             if(found==source.Transactions().end())plan.unconfirm_history.insert(id);
+        }
+        if(findings&&height==0&&found==source.Transactions().end()&&sqlite3_column_type(q,5)==SQLITE_TEXT) {
+            const auto category=CoverageText(q,5);
+            if(category=="send"||category=="shield"||category=="unshield") {
+                // An outgoing transaction that has not confirmed on this
+                // chain. Behind the headers it may still be in a later block.
+                // At a known tip a plain send never mined and is dropped as
+                // cancelled; a shield or unshield also has shielded-side state
+                // this reconcile does not own, so it keeps the typed refusal.
+                if(findings->source_behind_headers)++findings->above_tip;
+                else if(category=="send")plan.cancelled_history.insert(id);
+                else ++findings->unconfirmed;
+                continue;
+            }
         }
         if(found!=source.Transactions().end()&&found->second.coinbase!=bool(coinbase)) {
             if(!findings)Fail("Coverage history kind mismatch");
@@ -1190,6 +1234,16 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
 void WriteCoverageOrdinary(sqlite3* db,int wallet_id,const OrdinaryOwnership& scripts,
         const RuntimeWalletCoverageProjection& source,const CoverageOrdinaryPlan& plan,
         bool recover_missing_originated=false,bool allow_proved_pre_origin_spend=false) {
+    for(const auto& point:plan.cancelled_coins) {
+        Statement remove(db,"DELETE FROM utxos WHERE wallet_id=? AND txid=? AND vout=?");
+        remove.Int(1,wallet_id);remove.Text(2,point.txid.AsUint256().GetHex());remove.Int(3,point.vout);remove.Done();
+        if(sqlite3_changes(db)!=1)Fail("Coverage ordinary cancelled coin removal failed");
+    }
+    for(const auto& id:plan.cancelled_history) {
+        Statement remove(db,"DELETE FROM transactions WHERE wallet_id=? AND txid=? AND height=0");
+        remove.Int(1,wallet_id);remove.Text(2,id);remove.Done();
+        if(sqlite3_changes(db)<1)Fail("Coverage ordinary cancelled history removal failed");
+    }
     for(const auto& point:plan.existing_coins)if(!source.Coins().contains(point)) {
         // Only a matched, proved former creation can be removed.
         Statement remove(db,"DELETE FROM utxos WHERE wallet_id=? AND txid=? AND vout=?");
@@ -2059,14 +2113,10 @@ void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(WalletManager
     const auto index_scripts=IndexScripts(paths,scripts.historical);
     auto pin=lease->CopyRecoverySeed(origin.session_);
     lease->ValidateRecoveryInventoryInTransaction(*pin);
-    // Sends that never confirmed: a v3 node cannot finish them, so they keep
-    // the wallet Pending for good unless something else is still syncing.
+    // Payments this wallet staged itself own authenticated reservations this
+    // reconcile does not release: they keep the typed refusal. Unconfirmed
+    // history and coin rows are judged by the chain in CoverageOrdinaryRows.
     uint64_t unconfirmed=lease->ReadPendingPaymentsInTransaction(*pin).size();
-    {
-        Statement pending(db,"SELECT count(*) FROM transactions WHERE height=0 AND category IN ('send','shield','unshield')");
-        if(sqlite3_step(pending.value)!=SQLITE_ROW)Fail("Coverage v3 ordinary local history unavailable");
-        unconfirmed+=uint64_t(CoverageInt(pending.value,0));
-    }
     CoverageRowFindings findings;findings.tip_height=int64_t(source.TipHeight());
     findings.source_behind_headers=source_behind_headers;
     const auto plan=CoverageOrdinaryRows(db,wallet.current_wallet_id_,scripts,source,true,true,true,&findings);

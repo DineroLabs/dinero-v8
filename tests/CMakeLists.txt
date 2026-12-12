@@ -6315,10 +6315,12 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
     add_test(NAME WalletV3HeightPublication COMMAND test_assumeutxo_replay
       --gtest_filter=WalletV3RecoveryRoute.HeightPublicationPendingReportsCatchingUp)
     set_tests_properties(WalletV3HeightPublication PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
-    # Typed reconcile refusal: history not on this chain / unconfirmed transactions,
-    # rows above the checked tip keep catching up, a no-coins wallet reconciles.
+    # Typed reconcile refusal: history not on this chain / unconfirmed shields,
+    # rows above the checked tip keep catching up, never-mined sends cancel only
+    # at a known tip, sends confirmed after the copy record their height, a
+    # no-coins wallet reconciles.
     add_test(NAME WalletV3ReconcileRefusal COMMAND test_assumeutxo_replay
-      --gtest_filter=WalletV3RecoveryRoute.HistoryNotOnChainStopsWithTypedRefusalAndWorkerWaitsForANewBlock:WalletV3RecoveryRoute.LegacyRowsAboveTheCheckedTipKeepCatchingUp:WalletV3RecoveryRoute.UnconfirmedLegacySendsStopWithTypedRefusal:WalletV3RecoveryRoute.LegacyWalletWithHistoryButNoCoinRowsGetsTheChainBalance:WalletV3RecoveryRoute.LegacySpendWithoutHeightIsNotSyncedYetOrUnconfirmed:WalletV3RecoveryRoute.StoredRefusalClearsWhenALaterAttemptFailsOtherwise:WalletV3RecoveryRoute.StaleUnspentRowTakesTheChainsSpend)
+      --gtest_filter=WalletV3RecoveryRoute.HistoryNotOnChainStopsWithTypedRefusalAndWorkerWaitsForANewBlock:WalletV3RecoveryRoute.LegacyRowsAboveTheCheckedTipKeepCatchingUp:WalletV3RecoveryRoute.UnconfirmedLegacySendsAreCancelledOnlyAtAKnownTip:WalletV3RecoveryRoute.SendConfirmedAfterTheCopyIsRecordedAtItsHeight:WalletV3RecoveryRoute.CancelledSendsInputSpentElsewhereStaysSpent:WalletV3RecoveryRoute.LegacyWalletWithHistoryButNoCoinRowsGetsTheChainBalance:WalletV3RecoveryRoute.LegacySpendWithoutHeightIsNotSyncedYetOrCancelled:WalletV3RecoveryRoute.StoredRefusalClearsWhenALaterAttemptFailsOtherwise:WalletV3RecoveryRoute.StaleUnspentRowTakesTheChainsSpend)
     set_tests_properties(WalletV3ReconcileRefusal PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
     # #939 interim: native (Orchard-owner) wallets on v3 report honestly.
     add_test(NAME WalletV3NativeInterim COMMAND test_assumeutxo_replay
