@@ -77,7 +77,9 @@ class AndroidFixture:
                 for part in chain.iterdir():
                     archive.add(part, arcname=part.name)
             with packed.open("rb") as stream:
-                subprocess.run([*self.app, "tar", "-xf", "-", "-C", wallet], stdin=stream, check=True)
+                # Android 9/10 tar otherwise tries to chown every entry to the host runner.
+                subprocess.run([*self.app, "tar", "--no-same-owner", "-xf", "-", "-C", wallet],
+                               stdin=stream, check=True)
         self.forward = subprocess.check_output([*self.adb, "forward", "tcp:0",
                                                 "localabstract:" + self.package + ".wallet"], text=True).strip()
         self.instrument = subprocess.Popen([*self.adb, "shell", "am", "instrument", "-w", self.package +
