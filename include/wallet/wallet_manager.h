@@ -106,6 +106,10 @@ public:
     std::vector<std::string> listWallets() const;
     std::string getMostRecentlyOpenedWallet() const;
     bool exists(const std::string& name) const;
+    // The name a wallet is stored under for a requested name: its registry
+    // row and its file wallets/wallet_<name>.db. Keeps letters in any script;
+    // empty when nothing usable is left.
+    static std::string canonicalWalletName(const std::string& name);
 
     // A move-only identity generated here, never reconstructed from recovery input.
     class GeneratedBip39Identity {
@@ -1564,6 +1568,7 @@ private:
     void close();
     void closeRegistry();
     static std::string sanitize(const std::string& name);
+    void removeRowsLeftByOldNameRule();
     int getWalletId(const std::string& name) const;
 
     // ═══════════════════════════════════════════════════════════════
