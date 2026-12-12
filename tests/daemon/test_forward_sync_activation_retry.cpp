@@ -111,6 +111,10 @@ struct ActivationRetryTestAccess {
     static void AttachLogger(ChainstateService& svc) {
         svc.logger_ = std::make_shared<LoggerService>("");
     }
+    static uint64_t FullBranchWalks(const ChainstateService& svc) { return svc.branch_data_full_walks_; }
+    static bool ImportMemoIsClear(const ChainstateService& svc) {
+        return svc.import_pass_branch_data_proven_ == nullptr;
+    }
     static size_t TrackedMissing(ChainstateService& svc) {
         std::lock_guard<std::mutex> lock(svc.header_announcement_mutex_);
         return svc.stalled_missing_block_hashes_.size();
@@ -320,6 +324,133 @@ void RunHeaderGapBound(const std::filesystem::path& root, bool competing) {
             Require(ActivationRetryTestAccess::TrackedMissing(svc) == 1 &&
                         ActivationRetryTestAccess::TracksMissing(svc, branch.front()),
                     "forward continuation tracks only the next needed body");
+        }
+    }
+    db.close();
+    g_candidates.clear();
+    g_orphan_pool.clear();
+    g_block_index.clear();
+    InvalidateAncestryCache();
+}
+
+// A node that has downloaded far ahead of what it has connected (a full sync
+// on a fast connection, after private payments begin and blocks connect one
+// at a time) offers every stored block again on each activation pass. Asking
+// "does this block's branch have its bodies down to a connected base" walked
+// each block's whole ancestry: with N stored blocks, N*N/2 steps per pass.
+// The pass must cost one such walk, not one per stored block, and must leave
+// exactly the same candidates. `gap_at` leaves one body out of a competing
+// branch: nothing above the gap may become a candidate.
+void RunForwardImportCost(const std::filesystem::path& root, bool competing, uint32_t gap_at) {
+    using namespace dinero;
+    using namespace dinero::consensus;
+    constexpr uint32_t kStored = 300;
+    ChainDB db;
+    Require(db.init(root / "chaindb") == Status::Ok, "import-cost ChainDB opens");
+    auto files = std::make_shared<BlockStorage>();
+    Require(files->init(root) == Status::Ok, "import-cost flatfiles open");
+    auto selector = std::make_shared<HeaderChainSelector>();
+    auto make_block = [](const uint256& parent, uint32_t height, uint32_t salt) {
+        Transaction coinbase;
+        TxInput input;
+        input.prevout.txid = TxId();
+        input.prevout.vout = UINT32_MAX;
+        input.scriptSig = {uint8_t(height & 0xff), uint8_t((height >> 8) & 0xff), 1};
+        input.sequence = UINT32_MAX;
+        coinbase.vin.push_back(input);
+        TxOutput output;
+        output.value = AmountUna::Una(1);
+        output.scriptPubKey = {0x51};
+        coinbase.vout.push_back(output);
+        Block block;
+        block.vtx = {coinbase};
+        block.header.version = 1;
+        block.header.timestamp = 1000000 + height;
+        block.header.difficulty = 0x207fffff;
+        block.header.nonce = height + 1 + salt;
+        block.header.prev_block_hash = parent;
+        block.header.merkle_root = consensus::ComputeMerkleRoot(block.vtx);
+        return block;
+    };
+    const Block genesis = make_block(uint256(), 0, 0);
+    const Block tip = make_block(genesis.GetHash(), 1, 0);
+    Require(selector->AddHeader(genesis.header) && selector->AddHeader(tip.header),
+            "import-cost active headers admitted");
+    auto* genesis_index = AddBlockIndex(genesis.header, 0);
+    auto* tip_index = AddBlockIndex(tip.header, 1);
+    Require(genesis_index && tip_index, "import-cost active index created");
+    genesis_index->status |= BLOCK_HAVE_DATA | BLOCK_VALID_CHAIN;
+    tip_index->status |= BLOCK_HAVE_DATA | BLOCK_VALID_CHAIN;
+    const auto token = ChainWriteToken::CreateForTesting();
+    Require(db.setTip(token, tip_index->hash, 1, arith_uint256()) == Status::Ok,
+            "import-cost database tip staged");
+    {
+        ChainstateService svc;
+        svc.setChainDB(&db);
+        svc.setBlockStorage(files);
+        svc.setHeaderChainSelector(selector);
+        ActivationRetryTestAccess::AttachLogger(svc);
+        ActivationRetryTestAccess::Prepare(svc, tip_index, db);
+        // The branch: headers known, bodies stored as the download scheduler
+        // stores them, statuses as persisted for a block not yet connected.
+        std::vector<uint256> branch;
+        uint256 parent = competing ? genesis.GetHash() : tip.GetHash();
+        const uint32_t first = competing ? 1 : 2;
+        for (uint32_t height = first; height < first + kStored; ++height) {
+            const Block block = make_block(parent, height, competing ? 7777 : 0);
+            Require(selector->AddHeader(block.header), "import-cost branch header admitted");
+            const uint256 hash = block.GetHash();
+            const bool stored = !(gap_at && height == gap_at);
+            Require(db.putHeader(token, hash, block.header, height, arith_uint256(height + 2)) == Status::Ok,
+                    "import-cost header staged");
+            ChainDB::PersistedHeaderMetadata metadata;
+            metadata.parent_hash = parent;
+            metadata.height = height;
+            metadata.chainwork = arith_uint256(height + 2);
+            metadata.status_flags = BLOCK_VALID_HEADER | (stored ? uint32_t(BLOCK_HAVE_DATA) : 0u);
+            Require(db.putHeaderMetadata(token, hash, metadata) == Status::Ok, "import-cost metadata staged");
+            if (stored) {
+                const auto pos = files->writeBlock(hash, block);
+                Require(pos.status() == Status::Ok, "import-cost body written");
+                svc.PersistStoredBodyPosition(hash, pos.value());
+            }
+            parent = hash;
+            branch.push_back(hash);
+        }
+        const uint64_t walks_before = ActivationRetryTestAccess::FullBranchWalks(svc);
+        svc.ActivateBestChain();
+        const uint64_t walks = ActivationRetryTestAccess::FullBranchWalks(svc) - walks_before;
+        std::cout << "import-cost: " << walks << " full branch walks for " << kStored << " stored blocks\n";
+        Require(ActivationRetryTestAccess::ImportMemoIsClear(svc),
+                "nothing remembered from the import outlives the pass");
+        auto* top = FindBlockIndex(branch.back());
+        Require(top != nullptr, "import-cost branch tip indexed");
+        if (!gap_at) {
+            Require(walks <= 16, "one pass over stored blocks costs a handful of branch walks, not one per block");
+            Require(ActivationRetryTestAccess::Contains(svc, top),
+                    "the stored branch tip is still offered as the candidate");
+            Require(svc.IsReorgCandidateEligible(top), "the stored branch tip is eligible by the full check");
+        } else {
+            const size_t gap_index = gap_at - first;
+            auto* below = FindBlockIndex(branch[gap_index - 1]);
+            Require(below != nullptr, "import-cost block below the gap indexed");
+            Require(ActivationRetryTestAccess::Contains(svc, below),
+                    "the block below a missing body is the candidate");
+            // Every entry above the gap, not a sample: none is a candidate and
+            // none is eligible by the full check.
+            size_t above_count = 0;
+            for (size_t i = gap_index + 1; i < branch.size(); ++i) {
+                auto* above = FindBlockIndex(branch[i]);
+                if (!above) throw std::runtime_error("import-cost entry above the gap not indexed");
+                if (ActivationRetryTestAccess::Contains(svc, above))
+                    throw std::runtime_error("an entry above a missing body became a candidate");
+                ++above_count;
+            }
+            Require(above_count == kStored - gap_index - 1, "every entry above the gap was examined");
+            Require(!svc.IsReorgCandidateEligible(top), "the branch tip above a gap is not eligible");
+            // Above a gap nothing is remembered, so each entry there costs one
+            // full walk, as before this change, and not two.
+            Require(walks <= above_count + 16, "entries above a missing body cost one full walk each, not two");
         }
     }
     db.close();
@@ -1572,6 +1703,14 @@ int main(int argc, char** argv) {
         if (argc == 2 && std::string(argv[1]) == "--csn-direct-malformed") {
             RunCsnInvalidSignatureReplay(root / "csn-direct-malformed",
                                          false, false, false, true);
+            std::filesystem::remove_all(root);
+            std::cout << "ALL PASSED\n";
+            return 0;
+        }
+        if (argc == 2 && std::string(argv[1]) == "--forward-import-cost") {
+            RunForwardImportCost(root / "forward", false, 0);
+            RunForwardImportCost(root / "competing", true, 0);
+            RunForwardImportCost(root / "competing-gap", true, 3);
             std::filesystem::remove_all(root);
             std::cout << "ALL PASSED\n";
             return 0;
