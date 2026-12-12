@@ -13435,7 +13435,17 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                 // fetching in both modes. A competing branch keeps the full walk.
                 const bool stop_at_first_gap = !importing_competing_branch;
 
+                // See HasBranchDataToConnectedBase. Cleared on every way out
+                // of the loop, and for any entry that is not offered.
+                struct ProvenReset {
+                    const CBlockIndex*& proven;
+                    ~ProvenReset() { proven = nullptr; }
+                } proven_reset{import_pass_branch_data_proven_};
+                import_pass_branch_data_proven_ = nullptr;
+
                 for (const auto& entry : branch_path) {
+                    const CBlockIndex* const proven_parent = import_pass_branch_data_proven_;
+                    import_pass_branch_data_proven_ = nullptr;
                     CBlockIndex* idx = FindBlockIndex(entry.hash);
                     if (!idx) {
                         idx = AddBlockIndex(entry.header, entry.height);
@@ -13545,7 +13555,14 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                         return;
                     }
                     idx->status |= BLOCK_HAVE_DATA;
-                    AddCandidate(idx);
+                    import_pass_branch_data_proven_ = proven_parent;
+                    // Hand this entry's answer to its child. AddCandidate has
+                    // just evaluated it (with the parent's answer in place):
+                    // an entry it accepted is eligible, and an eligible entry
+                    // has its branch data down to a connected base. Asking
+                    // again here would repeat the whole walk for every entry
+                    // that is NOT eligible (a branch above a missing body).
+                    import_pass_branch_data_proven_ = AddCandidate(idx) ? idx : nullptr;
                     if (!IsEligibleForCandidacy(idx->status) && logger_) {
                         logger_->debug("[ActivateBestChain] Block at height " +
                                       std::to_string(idx->height) +
@@ -13554,6 +13571,8 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                     }
                     imported_blocks++;
                 }
+                // The loop is over: nothing below may see what it remembered.
+                import_pass_branch_data_proven_ = nullptr;
 
                 if (!missing_block_bodies.empty()) {
                     if (logger_) {
@@ -18828,9 +18847,9 @@ void ChainstateService::UpdateChainwork(CBlockIndex* block_index) {
     }
 }
 
-void ChainstateService::AddCandidate(CBlockIndex* block_index) {
+bool ChainstateService::AddCandidate(CBlockIndex* block_index) {
     std::lock_guard<AnnotatedRecursiveMutex> lock(activation_mutex_);
-    if (!block_index) return;
+    if (!block_index) return false;
 
     // P0 invariant: single eligibility gate for all candidate paths.
     // #309: a not-yet-connected side branch with whole-branch data is a valid
@@ -18842,14 +18861,14 @@ void ChainstateService::AddCandidate(CBlockIndex* block_index) {
                           " height=" + std::to_string(block_index->height) +
                           " (needs BLOCK_VALID_CHAIN + BLOCK_HAVE_DATA, no failure flags)");
         }
-        return;
+        return false;
     }
     if (HasInvalidAncestor(block_index)) {
         if (logger_) {
             logger_->debug("[AddCandidate] Rejected: height=" + std::to_string(block_index->height) +
                            " has invalid ancestor");
         }
-        return;
+        return false;
     }
 
     // Remove parent from candidates (no longer a tip)
@@ -18860,11 +18879,14 @@ void ChainstateService::AddCandidate(CBlockIndex* block_index) {
     // Add this block as a new tip
     candidates_.insert(block_index);
 
+    // Debug, not info: the branch import offers every stored block again on
+    // each pass, and at info this line alone wrote gigabytes during one sync.
     if (logger_) {
-        logger_->info("[AddCandidate] Added: height=" + std::to_string(block_index->height) +
+        logger_->debug("[AddCandidate] Added: height=" + std::to_string(block_index->height) +
                      ", chainwork=..." + block_index->chainwork.substr(48, 16) +
                      ", status=" + std::to_string(block_index->status));
     }
+    return true;
 }
 
 void ChainstateService::RemoveCandidate(CBlockIndex* block_index) {
@@ -18879,6 +18901,21 @@ void ChainstateService::RemoveCandidate(CBlockIndex* block_index) {
 // a body gap above the base or if the branch never roots in the valid chain.
 bool ChainstateService::HasBranchDataToConnectedBase(CBlockIndex* block_index) {
     std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+    // The header-branch import offers a branch bottom-up, so each entry's
+    // parent was checked a moment earlier in the same pass. Both walks below
+    // answer "this block's own conditions hold, and the parent's answer is
+    // yes"; with the parent's answer in hand the walk is one step. Without
+    // this the import walked every stored block's whole ancestry on every
+    // pass: with 38,000 downloaded blocks waiting, about 700 million steps
+    // for each block connected, which slowed a full sync to a crawl.
+    if (import_pass_branch_data_proven_ && block_index &&
+        block_index->pprev == import_pass_branch_data_proven_ &&
+        !(block_index->status & (BLOCK_FAILED_VALID | BLOCK_FAILED_CHILD)) &&
+        (block_index->status & BLOCK_HAVE_DATA) &&
+        block_index->prev_hash == block_index->pprev->hash &&
+        uint64_t(block_index->pprev->height) + 1 == block_index->height)
+        return true;
+    ++branch_data_full_walks_;
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     if(orchard_snapshot_startup_) {
         const auto& floor=orchard_snapshot_startup_->base;
