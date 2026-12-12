@@ -1248,6 +1248,25 @@ std::string WriteSetAsideFile(sqlite3* db,const std::vector<std::string>& rows,
     }
     Fail("Wallet set-aside file names exhausted");
 }
+std::string SetAsideHex(const uint8_t* data,size_t size) {
+    static const char* digits="0123456789abcdef";std::string out;
+    for(size_t i=0;i<size;++i){out+=digits[data[i]>>4];out+=digits[data[i]&15];}
+    return out;
+}
+// A prepared payment: its identity and request, never its signed body.
+std::string SetAsidePayment(const PendingPayment& p,const char* reason) {
+    std::string out=std::string("{\"kind\":\"payment\",\"reason\":")+SetAsideJsonText(reason)+
+        ",\"txid\":"+SetAsideJsonText(p.txid)+",\"address\":"+SetAsideJsonText(p.intent.address)+
+        ",\"amount_una\":"+std::to_string(p.intent.amount_una)+",\"fee_una\":"+std::to_string(p.fee_una)+
+        ",\"created_at\":"+std::to_string(p.created_at);
+    if(p.intent.request) {
+        const auto& r=*p.intent.request;
+        out+=",\"request_domain\":"+std::to_string(static_cast<uint64_t>(r.domain))+
+            ",\"request_owner\":"+SetAsideJsonText(SetAsideHex(r.owner.data(),r.owner.size()))+
+            ",\"request_id\":"+SetAsideJsonText(SetAsideHex(r.id.data(),r.id.size()));
+    }
+    return out+"}";
+}
 // transactions columns as selected in CoverageOrdinaryRows.
 std::string SetAsideHistory(sqlite3_stmt* q,const char* reason) {
     return std::string("{\"kind\":\"history\",\"reason\":")+SetAsideJsonText(reason)+
@@ -1381,12 +1400,10 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
             // A transaction that has not confirmed on this chain. Behind the
             // headers it may still be in a later block. At a known tip it
             // never mined and is dropped as cancelled (any category, also an
-            // unconfirmed receive). A shield or unshield also has shielded-side
-            // state this reconcile does not own, so it keeps the typed refusal.
-            const auto category=sqlite3_column_type(q,5)==SQLITE_TEXT?CoverageText(q,5):std::string();
-            if(findings->source_behind_headers)++findings->above_tip;
-            else if(category=="shield"||category=="unshield")++findings->unconfirmed;
-            else drop_history("never confirmed",0);
+            // unconfirmed receive, a shield or an unshield: the legacy note
+            // store neither counts a pending note nor keeps a pending spend
+            // across a reopen).
+            drop_history("never confirmed",0);
             continue;
         }
         if(found!=source.Transactions().end()&&found->second.coinbase!=bool(coinbase)) {
@@ -2311,15 +2328,25 @@ void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(WalletManager
     const auto index_scripts=IndexScripts(paths,scripts.historical);
     auto pin=lease->CopyRecoverySeed(origin.session_);
     lease->ValidateRecoveryInventoryInTransaction(*pin);
-    // Payments this wallet staged itself own authenticated reservations this
-    // reconcile does not release: they keep the typed refusal. Unconfirmed
-    // history and coin rows are judged by the chain in CoverageOrdinaryRows.
-    uint64_t unconfirmed=lease->ReadPendingPaymentsInTransaction(*pin).size();
+    // Payments this wallet staged itself (owner policy): a signed payment has
+    // no expiry, so waiting does not settle it. At a known tip every one is
+    // set aside: its inputs are freed and its request is blocked from being
+    // issued again (so it can never pay twice); one the chain contains is
+    // recorded from the chain as usual. Behind the headers they wait.
+    // Unconfirmed history and coin rows are judged in CoverageOrdinaryRows.
+    const auto payments=lease->ReadPendingPaymentsInTransaction(*pin);
+    std::set<std::string> payment_txids;
+    for(const auto& p:payments)payment_txids.insert(p.txid);
+    uint64_t unconfirmed=0;
     CoverageRowFindings findings;findings.tip_height=int64_t(source.TipHeight());
     findings.source_behind_headers=source_behind_headers;
-    const auto plan=CoverageOrdinaryRows(db,wallet.current_wallet_id_,scripts,source,true,true,true,&findings);
+    auto plan=CoverageOrdinaryRows(db,wallet.current_wallet_id_,scripts,source,true,true,true,&findings);
+    if(!payments.empty()&&source_behind_headers)++findings.above_tip;
     // Rows above the checked tip may still be proved by later blocks.
     if(findings.above_tip)Fail("Coverage v3 ordinary rows above the checked tip");
+    for(const auto& p:payments)
+        plan.set_aside.push_back(SetAsidePayment(p,source.Transactions().contains(TxId(uint256::FromHexUnsafe(p.txid)))?
+            "prepared payment confirmed on this chain":"prepared payment never confirmed"));
     if(findings.not_on_chain)
         throw LegacyReconcileRefused({WalletManager::LegacyReconcileRefusal::Kind::HistoryNotOnChain,
             findings.not_on_chain,uint32_t(findings.first_height),source.TipHash().GetHex()});
@@ -2353,6 +2380,8 @@ void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(WalletManager
             // The dropped rows reach the disk before the commit removes them.
             if(!plan.set_aside.empty())
                 (void)WriteSetAsideFile(db,plan.set_aside,source,BackUpWalletBeforeSetAside(db,source));
+            // Before the history rows go: the payment owner checks them.
+            if(!payment_txids.empty())(void)lease->SetAsidePendingPaymentsInTransaction(*pin,payment_txids);
             WriteCoverageOrdinary(db,wallet.current_wallet_id_,scripts,source,plan,true,true);
             // The sync_meta trigger revokes older receipts. Seal only after
             // the scan height and all ordinary rows are in this transaction.

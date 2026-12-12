@@ -561,6 +561,13 @@ public:
         // The caller retains the lease/seed through its own checked completion.
         [[nodiscard]] std::vector<PendingPayment> ReadPendingPaymentsInTransaction(
             const RecoverySeed&);
+        // Legacy v3 recovery only, inside the caller's transaction: removes
+        // the named payments from the retained owner (their inputs become
+        // spendable) and keeps them in a sealed set-aside list that every
+        // later request lookup still consults, so a request whose payment was
+        // set aside is never issued again. Returns the removed payments.
+        std::vector<PendingPayment> SetAsidePendingPaymentsInTransaction(
+            const RecoverySeed&,const std::set<std::string>& txids);
         // Read-only current-wallet coin and ordinary-reservation check under
         // the caller's transaction/seed pin. Does not establish selected-chain
         // unspentness, maturity or admission; that remains the source owner's job.
@@ -1406,6 +1413,7 @@ private:
     BalanceSummary ReadBalanceSummaryInTransaction(DatabaseLease&,int64_t,
         const std::set<std::string>& additional_reservations,const RecoverySeed* existing_seed = nullptr) const;
     std::vector<PendingPayment> ReadPendingPaymentsOwned(std::span<const uint8_t> seed) const;
+    std::vector<PendingPayment> ReadSetAsidePaymentsOwned(std::span<const uint8_t> seed) const;
     std::optional<std::vector<uint8_t>> deriveKeyForScriptPubKeyOwned(
         const std::string& script_pubkey, SigningKeyPolicy* policy, bool pinned_signing = false, bool owned_transaction = false);
     void rewriteEncryptionPolicy(const std::string& old_passphrase,
