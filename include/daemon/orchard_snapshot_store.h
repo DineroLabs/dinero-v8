@@ -81,7 +81,8 @@ private:
     static void CheckCompletedActivationRoot(const daemon::DatadirGuard&,const CompletedOrchardActivationStartup&);
     static std::unique_ptr<OrchardCompactStartup> OpenCompletedActivationRoot(
         const daemon::DatadirGuard&,AnnotatedRecursiveMutex&,const ChainWriteToken&,const BlockStorage&,
-        std::shared_ptr<const consensus::HeaderChainSelector>,CompletedOrchardActivationStartup&);
+        std::shared_ptr<const consensus::HeaderChainSelector>,CompletedOrchardActivationStartup&,
+        const std::function<void()>& before_writable={},const std::function<void(ChainDB&)>& after_writable={});
     // Read-only state audit, NOT root selection, lifecycle or owner authority.
     // Replays ALL activation-to-tip bodies, compares complete active Orchard/
     // retirement namespaces and exact archives/indexes/catalog closure. Caller

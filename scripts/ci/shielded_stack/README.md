@@ -6,7 +6,7 @@ On publication of v8.2.9 and later stable releases, the Rust source archive work
 
 ## Hosted development wallet rehearsal
 
-The Core qualification draft PR runs the same offline build and funded-wallet jobs used by release CI on GitHub-hosted Linux, macOS, iOS simulator and Android emulator runners. It tests the pushed Core revision against both candidate stacks. The development funding SDK uses the v8.2.8 source and its verified CI Rust archive. If GitHub expires that artifact, the runner rebuilds it from the pinned source and requires the same SHA-256. Each platform uploads wallet receipts and signed transaction bytes. The rehearsal has read permissions and only the separately gated release workflow can publish qualification evidence.
+Relevant same-repository Core PRs run the same offline build and funded-wallet jobs used by release CI on GitHub-hosted Linux, macOS, iOS simulator and Android emulator runners. The rehearsal tests the pushed Core revision against both candidate stacks. The development funding SDK uses the v8.2.8 source and its verified CI Rust archive. If GitHub expires that artifact, the runner rebuilds it from the pinned source and requires the same SHA-256. Each platform uploads wallet receipts and signed transaction bytes. The rehearsal has read permissions and only the separately gated release workflow can publish qualification evidence.
 
 ## Source custody
 
@@ -14,21 +14,22 @@ The Core qualification draft PR runs the same offline build and funded-wallet jo
 
 The Orchard fix preserves the source of nested proving errors. The Halo 2 fix corrects the suggested ConstraintSystem method in a diagnostic. Both leave proof and wallet operations intact. Each single-fix control builds successfully and must return the expected regression exit code for exactly one probe.
 
-The release receipt requires a merged fork PR. It accepts an independent trusted GitHub review approving the exact PR head. For Orchard #1, the owner can also personally attest to that head after reading Claude's recorded independent AI review. The report was posted through the owner's account. Its comment ID, exact body SHA-256, and full reviewed commit are pinned together in `stack.json`. The pinned source commit must be the reviewed head or its ancestor with identical `src` and `dinero-qualification` trees. [Recorded review](https://github.com/DineroLabs/orchard/pull/1#issuecomment-7598098694)
+The Orchard #1 release receipt requires the merged fork PR, Claude’s pinned AI review and the owner’s hardware signature. Both GitHub comments use the owner’s account. The independently verifiable owner action is a PIV P-256 signature from the enrolled YubiKey, which requires a PIN and physical touch for each signature. Enrollment verified the manufacturer attestation, the per-use policies and the SHA-256 of the DER-encoded public key, `55f4b9c724ca2940b2c9ac31691c7fc9e078d155b83f2b9080ded3e5a57fca5e`. CI uses the checked-in public key. The signed bytes identify the repository, pull request, base, reviewed head, patch revision, owner, AI report ID and digest, archive and lock. [Recorded review](https://github.com/DineroLabs/orchard/pull/1#issuecomment-7598098694)
 
-Before merging Orchard #1 into `maint/0.16.x`, Trucker2827 personally posts the following line as a new standalone comment.
+Before merging, the owner reads the report and inspects the payload from the reviewed Core checkout. The following commands create a signed comment locally. The owner then posts the exact contents of `orchard-approval.txt` as a new standalone comment on Orchard #1.
 
-```text
-I personally approve Orchard and Halo 2 at 592c2d60f8a4ddf234ec314af52616999917d3c3 for qualification after review 7598098694.
+```sh
+python3 scripts/ci/shielded_stack/review.py --owner-payload
+uv run --with yubikey-manager python scripts/ci/shielded_stack/review.py --sign-with-yubikey > orchard-approval.txt
 ```
 
-`python3 scripts/ci/shielded_stack/review.py --owner-status` checks the live review and reports whether the owner's comment is present. The release invocation checks the merged PR, the owner's GitHub user ID, the unedited statement, and the order of the review, attestation, and merge. It retains both comment bodies and permalinks in `fork-review.json`. A new head or a changed review requires fresh evidence.
+The premerge `--owner-status` check is informational while the signature is pending. Sealing release evidence requires a valid signature posted after the recorded review and before merge, an unedited owner comment, and resolution of trusted change requests. A formal GitHub approval alone cannot issue a receipt. A new Orchard head or edited report requires a fresh review, updated pins and a new hardware signature. CI retains the review and signed comment in `fork-review.json`.
 
 ## Wallet and consensus evidence
 
 Both positive jobs build all three release Rust projects from the archive. The separate Zcash swap library links the same Orchard revision as the DIN backend in the vendored job. Its own Cargo.lock is checked and retained. The legacy Bulletproofs library builds with its recorded dependency lock.
 
-Core builds the prior release and both candidate graphs. The wallet cycle uses an isolated, enforced-PoW regtest and retains the exact signed bytes, parent and accepted block for each spend. The recorded viewing key and external and internal index-zero addresses belong to the public BIP39 test phrase. The device tests use a dedicated regtest executable linked with each target NodeCore implementation. They launch inside the iOS simulator and Android emulator and reopen one persistent wallet directory across binary replacements. Each job saves the release-profile SDK separately before building its regtest driver. On Android the prior SDK creates and enrolls the wallet at the activation parent. The candidate publishes and archives the activation journal inside the app sandbox. The prior SDK then reopens the same directory and confirms the funded balance before the in-place upgrade. The funding transaction also pays the separate recovery wallet. The receipt records the funding SDK and the two journal hashes.
+Core builds the prior release and both candidate graphs. The wallet cycle uses an isolated, enforced-PoW regtest and retains the exact signed bytes, parent and accepted block for each spend. The recorded viewing key and external and internal index-zero addresses belong to the public BIP39 test phrase. The device tests use a dedicated regtest executable linked with each target NodeCore implementation. They launch inside the iOS simulator and Android emulator and reopen one persistent wallet directory across binary replacements. Each job saves the release-profile SDK separately before building its regtest driver. On Android the prior SDK creates and enrolls the wallet at the activation parent. The candidate publishes and archives the activation journal inside the app sandbox on Android APIs 28, 29 and 35. The seal requires separate receipts from each runtime. The prior SDK then reopens the same directory and confirms the funded balance before the in-place upgrade. The funding transaction also pays the separate recovery wallet. The receipt records the funding SDK and the two journal hashes.
 
 The historical suites replay committed mainnet headers and exercise Orchard state-transition and block-staging decisions. The live upgrade test also reindexes the prior-release history on both full nodes. Proof producers use distinct deterministic public inputs. Each verifier checks the opposite producer's proof, signatures, note value and complete memo. Both derive the selected circuit's pinned Halo 2 verifying key and compare its SHA-256 with the committed reference.
 
@@ -39,3 +40,10 @@ Failed candidates retain the available binaries, source archives and test result
 ## Production selection
 
 The shipping Cargo manifest and its upstream-only dependency check continue to select the published crates. Qualification and the evidence image grant no release authority. A future switch requires a signed release that records the exact qualified fork commit, vendored Cargo.lock and SHA-256 of the standalone source tar, and binds the Core and mobile build inputs to that evidence. Rollback uses the upstream graph from a signed release after verifying the reverse wallet test for that release pair.
+
+
+## Manual package recovery
+
+A stable Core release uses `vX.Y.Z` or `vX.Y.Z-rN` with a positive numeric revision. The first published stable member of the 8.2.9 version line establishes the floor. A draft, prerelease, RC, or a tag without a published release cannot activate it. A candidate must strictly descend from that floor. Prior-release selection orders revisions numerically and checks the candidate’s own history.
+
+After the gate activates, run the standalone **Shielded stack qualification** workflow once from the Core default branch for the selected candidate, or use the qualification jobs of its **Qualify and package Core release tags** run. Enter the same `RUN_ID/ATTEMPT` in each manual packager and dispatch it at the same tooling revision. The packager verifies the producer, successful jobs, immutable artifact digest, exact source, prior release, tooling and stack pins, and the retained registry digest. A tag run can supply the receipt even if a subsequent packaging job failed. If its small GitHub artifact has expired, rerun standalone qualification once. Packaging a candidate before the floor uses the existing ancestry gate.

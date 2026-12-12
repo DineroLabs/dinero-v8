@@ -11,12 +11,17 @@ from publish_rust_source_assets import ARCHIVE, attach
 class ReleaseAssets(unittest.TestCase):
     def test_older_and_prerelease_tags_make_no_requests(self):
         with patch("publish_rust_source_assets.subprocess.check_output") as query:
-            for tag in ("v8.2.8", "v8.2.9-rc.1", "not-a-tag"):
+            for tag in ("v8.2.8", "v8.2.8-r2", "v8.2.9-r0", "v8.2.9-rc.1", "not-a-tag"):
                 attach(tag, Path("unused"))
             query.assert_not_called()
 
     def test_retries_complete_only_matching_assets(self):
-        tag, commit = "v8.2.9", "1" * 40
+        for tag in ("v8.2.9", "v8.2.9-r1", "v8.2.10-r12"):
+            with self.subTest(tag=tag):
+                self.check_retry(tag)
+
+    def check_retry(self, tag):
+        commit = "1" * 40
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "source-commit.txt").write_text(commit)

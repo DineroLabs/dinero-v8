@@ -120,7 +120,8 @@ class AndroidFixture:
             raise ValueError("Android activation journal was not sealed")
         sums = subprocess.check_output([*self.app, "sha256sum", wallet + "/" + marker, journal + "/candidates.sealed"],
                                        text=True).splitlines()
-        return dict(completed_sha256=sums[0].split()[0], sealed_sha256=sums[1].split()[0])
+        api = int(subprocess.check_output([*self.adb, "shell", "getprop", "ro.build.version.sdk"], text=True))
+        return dict(android_api=api, completed_sha256=sums[0].split()[0], sealed_sha256=sums[1].split()[0])
 
     def close(self):
         if self.installed:

@@ -1,10 +1,18 @@
 """Verify approval of the pinned Orchard and Halo 2 patches before sealing a release."""
 import argparse
+import base64
+import binascii
 import hashlib
 import json
+import re
 import subprocess
+import sys
+import tempfile
+from pathlib import Path
 from stack import PIN
 
+OWNER_KEY = Path(__file__).with_name("orchard-owner.spki")
+SIGNATURE_PREFIX = "PIV-P256-SHA256 "
 TRUSTED = ("OWNER", "MEMBER", "COLLABORATOR")
 
 def pages(path):
@@ -26,8 +34,34 @@ def matches_source(revision, head):
     relation = get(f"compare/{revision}...{head}")
     return relation["behind_by"] == 0 and patch_trees(head) == patch_trees(revision)
 
-def owner_statement(head, comment_id):
-    return f"I personally approve Orchard and Halo 2 at {head} for qualification after review {comment_id}."
+def owner_payload():
+    rule = PIN["owner_review"]
+    fields = {"action": "approve-orchard-and-halo2", "schema": "org.dinerolabs.orchard-approval.v1",
+              "repository": PIN["repository"], "pull_request": rule["pull_request"], "base": rule["base"],
+              "owner_id": rule["owner_user_id"], "head": rule["head"], "source": PIN["revision"],
+              "review_id": rule["comment_id"], "review_sha256": rule["body_sha256"],
+              "vendored_archive_sha256": PIN["vendored_archive_sha256"],
+              "vendored_lock_sha256": PIN["vendored_lock_sha256"]}
+    return json.dumps(fields, sort_keys=True, separators=(",", ":")) + "\n"
+
+def signed_comment(body):
+    statement = owner_payload()
+    prefix = statement + SIGNATURE_PREFIX
+    if not body.startswith(prefix):
+        return False
+    encoded = body[len(prefix):].removesuffix("\n")
+    if not re.fullmatch(r"[A-Za-z0-9+/=]{12,100}", encoded):
+        return False
+    try:
+        signature = base64.b64decode(encoded, validate=True)
+    except binascii.Error:
+        return False
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "signature.der"
+        path.write_bytes(signature)
+        result = subprocess.run(["openssl", "dgst", "-sha256", "-verify", OWNER_KEY, "-signature", path],
+                                input=statement.encode(), capture_output=True, check=False)
+    return result.returncode == 0
 
 def comment_evidence(comment):
     fields = {key: comment[key] for key in ("html_url", "created_at", "updated_at", "body")}
@@ -51,16 +85,16 @@ def owner_review(pr):
             or hashlib.sha256(report["body"].encode()).hexdigest() != rule["body_sha256"]):
         return None
 
-    statement = owner_statement(head, review_id)
     attestation = next((c for c in comments
                         if c["user"]["id"] == rule["owner_user_id"] and c["user"]["type"] == "User"
                         and c["author_association"] in ("OWNER", "MEMBER")
                         and c.get("performed_via_github_app") is None
-                        and c["body"].strip() == statement and c["created_at"] == c["updated_at"]
+                        and c["created_at"] == c["updated_at"]
                         and report["updated_at"] <= c["created_at"]
-                        and (not pr["merged_at"] or c["created_at"] <= pr["merged_at"])), None)
-    return dict(method="owner_attestation_and_recorded_review",
-                independent_review=dict(comment_evidence(report), reviewer=rule["reviewer"],
+                        and (not pr["merged_at"] or c["created_at"] <= pr["merged_at"])
+                        and signed_comment(c["body"])), None)
+    return dict(method="hardware_owner_signature_and_recorded_ai_review",
+                recorded_review=dict(comment_evidence(report), reviewer=rule["reviewer"],
                                         body_sha256=rule["body_sha256"]),
                 owner_attestation=comment_evidence(attestation) if attestation else None)
 
@@ -70,42 +104,76 @@ def show_owner_status():
     evidence = owner_review(pr)
     if not evidence or not matches_source(PIN["revision"], pr["head"]["sha"]):
         raise SystemExit("recorded review does not match the pinned source and current Orchard PR head")
-    print("Verified independent review:", evidence["independent_review"]["html_url"])
+    print("Verified recorded AI review:", evidence["recorded_review"]["html_url"])
     if evidence["owner_attestation"]:
-        print("Verified owner attestation:", evidence["owner_attestation"]["html_url"])
+        print("Verified hardware signature:", evidence["owner_attestation"]["html_url"])
     else:
-        print("Awaiting the owner's personal PR comment:")
-        print(owner_statement(rule["head"], rule["comment_id"]))
+        print("Informational: awaiting the owner’s hardware signature on the recorded review.")
+
+def sign_with_yubikey():
+    """Interactive owner action. Print a comment for the owner to inspect and post."""
+    from getpass import getpass
+    from cryptography.hazmat.primitives import hashes, serialization
+    from ykman.device import list_all_devices
+    from yubikit.core.smartcard import SmartCardConnection
+    from yubikit.piv import KEY_TYPE, PIN_POLICY, PivSession, SLOT, TOUCH_POLICY
+
+    if not sys.stdin.isatty():
+        raise SystemExit("Run in your own terminal with your YubiKey present.")
+    rule = PIN["owner_review"]
+    pr = get(f"pulls/{rule['pull_request']}")
+    if pr["merged_at"] or not owner_review(pr) or not matches_source(PIN["revision"], pr["head"]["sha"]):
+        raise SystemExit("The open PR and recorded review must match the pinned source.")
+    payload = owner_payload()
+    print("Review the approval payload and recorded report before using your key.", file=sys.stderr)
+    print(payload, pr["html_url"] + "#issuecomment-" + str(rule["comment_id"]), file=sys.stderr)
+    (device, _), = list_all_devices([SmartCardConnection])
+    with device.open_connection(SmartCardConnection) as connection:
+        piv = PivSession(connection)
+        slot = piv.get_slot_metadata(SLOT.SIGNATURE)
+        public = slot.public_key.public_bytes(serialization.Encoding.PEM,
+                                              serialization.PublicFormat.SubjectPublicKeyInfo)
+        if (public != OWNER_KEY.read_bytes() or not slot.generated or slot.pin_policy != PIN_POLICY.ALWAYS
+                or slot.touch_policy != TOUCH_POLICY.ALWAYS):
+            raise SystemExit("The inserted key or its per-signature PIN/touch policy differs from enrollment.")
+        piv.verify_pin(getpass("PIV PIN for approving the displayed revision: "))
+        print("Touch your YubiKey to sign.", file=sys.stderr)
+        signature = piv.sign(SLOT.SIGNATURE, KEY_TYPE.ECCP256, payload.encode(), hashes.SHA256())
+    body = payload + SIGNATURE_PREFIX + base64.b64encode(signature).decode()
+    if not signed_comment(body):
+        raise SystemExit("Signature verification failed.")
+    print(body)
 
 def release_receipt():
     rev = PIN["revision"]
-    for pr in pages(f"commits/{rev}/pulls"):
-        reviewed = pr["head"]["sha"]
-        if not pr["merged_at"] or not matches_source(rev, reviewed):
-            continue
+    rule = PIN["owner_review"]
+    pr = get(f"pulls/{rule['pull_request']}")
+    head = pr["head"]["sha"]
+    if pr["merged_at"] and head == rule["head"] and matches_source(rev, head):
         states = {}
-        for r in pages(f"pulls/{pr['number']}/reviews"):
-            if r["state"] != "COMMENTED":
-                states[r["user"]["login"]] = r
-        approved = [r["user"]["login"] for r in states.values() if r["state"] == "APPROVED"
-                    and r["commit_id"] == reviewed and r["user"]["login"] != pr["user"]["login"]
-                    and r["author_association"] in TRUSTED]
-        receipt = dict(revision=rev, reviewed_commit=reviewed, pull_request=pr["html_url"])
-        if approved:
-            return dict(receipt, method="independent_github_review", reviewers=approved)
-        if any(r["state"] == "CHANGES_REQUESTED" and r["commit_id"] == reviewed
-               and r["author_association"] in TRUSTED for r in states.values()):
-            continue
+        for item in pages(f"pulls/{pr['number']}/reviews"):
+            if item["state"] != "COMMENTED":
+                states[item["user"]["login"]] = item
+        blocked = any(r["state"] == "CHANGES_REQUESTED" and r["commit_id"] == head
+                      and r["author_association"] in TRUSTED for r in states.values())
         evidence = owner_review(pr)
-        if evidence and evidence["owner_attestation"]:
-            return dict(receipt, **evidence)
-    raise SystemExit("pinned Orchard and Halo 2 patches await a merged PR with exact-revision approval")
+        if not blocked and evidence and evidence["owner_attestation"]:
+            return dict(revision=rev, reviewed_commit=head, pull_request=pr["html_url"], **evidence)
+    raise SystemExit("pinned patches require a merged PR with exact-revision approval signed by the owner's hardware key")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--owner-status", action="store_true",
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--sign-with-yubikey", action="store_true", help="interactively sign the displayed approval using PIV slot 9c")
+    modes.add_argument("--owner-payload", action="store_true", help="print the exact approval bytes for owner signing")
+    modes.add_argument("--owner-status", action="store_true",
                         help="show the recorded review and pending or posted owner comment before merge")
-    if parser.parse_args().owner_status:
+    args = parser.parse_args()
+    if args.sign_with_yubikey:
+        sign_with_yubikey()
+    elif args.owner_payload:
+        print(owner_payload(), end="")
+    elif args.owner_status:
         show_owner_status()
     else:
         print(json.dumps(release_receipt(), indent=2))

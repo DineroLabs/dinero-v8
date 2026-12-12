@@ -15,6 +15,7 @@ on:
       - 'rust/orchard_backend/rust-toolchain.toml'
       - 'scripts/ci/make_rust_source_archive.py'
       - 'scripts/ci/publish_rust_source_assets.py'
+      - 'scripts/ci/shielded_stack/release_policy.py'
       - 'scripts/ci/test_publish_rust_source_assets.py'
       - 'scripts/ci/test_make_rust_source_archive.py'
       - '.github/workflows/rust-source-archive.yml'

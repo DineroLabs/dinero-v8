@@ -6,26 +6,26 @@ from pathlib import Path
 import re
 import subprocess
 
-REPO = "DineroLabs/dinero-v8"
-FLOOR = "v8.2.9"
-VERSION = re.compile(r"v(\d+)\.(\d+)\.(\d+)$")
+from release_policy import FLOOR_VERSION, stable_core, version
 
+REPO = "DineroLabs/dinero-v8"
 def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
 
 def decisions(releases, candidate, peel, ancestor):
-    stable = {r["tag_name"]: r for r in releases if not r["draft"] and not r["prerelease"]
-              and r["published_at"] and VERSION.fullmatch(r["tag_name"])}
-    if FLOOR not in stable:
+    stable = {r["tag_name"]: r for r in releases if stable_core(r)}
+    floors = [tag for tag in stable if version(tag)[:3] == FLOOR_VERSION]
+    if not floors:
         return None
-    floor = peel(FLOOR)
+    first = min(floors, key=lambda tag: (stable[tag]["published_at"], version(tag)))
+    floor = peel(first)
     if candidate == floor or ancestor(candidate, floor):
         return None
     if not ancestor(floor, candidate):
         raise ValueError("candidate does not descend from the published v8.2.9 release")
     # The tag being built might already be marked published. Never fund the
     # old wallet with the candidate itself or a release on another branch.
-    for tag in sorted(stable, key=lambda t: tuple(map(int, VERSION.fullmatch(t).groups())), reverse=True):
+    for tag in sorted(stable, key=version, reverse=True):
         commit = peel(tag)
         if commit != candidate and ancestor(commit, candidate):
             return tag, commit
@@ -49,10 +49,9 @@ def main():
             raise RuntimeError("cannot determine release ancestry")
         return result.returncode == 0
     releases = [r for page in pages for r in page]
-    prior = decisions(releases, candidate, lambda tag: git("rev-parse", "--verify", tag + "^{commit}"), ancestor)
+    prior = decisions(releases, candidate, lambda tag: git("rev-parse", "--verify", "refs/tags/" + tag + "^{commit}"), ancestor)
     if a.mobile and prior is not None:
-        published = [r for r in releases if not r["draft"] and not r["prerelease"] and
-                     r["published_at"] and VERSION.fullmatch(r["tag_name"])]
+        published = [r for r in releases if stable_core(r)]
         if not a.prior_sdk or not re.fullmatch("[0-9a-f]{40}", a.prior_sdk):
             raise ValueError("mobile qualification needs the previous shipped SDK source SHA")
         old = git("rev-parse", a.prior_sdk + "^{commit}")
@@ -63,8 +62,8 @@ def main():
             raise ValueError("the previous shipped mobile SDK predates Orchard and cannot fund an old shielded wallet")
         # Receipt-only commits can follow a release. Source code is still built
         # at the app's actual commit; the archive is checked against its locks.
-        versions = sorted(published, key=lambda r: tuple(map(int, VERSION.fullmatch(r["tag_name"]).groups())), reverse=True)
-        tag = next((r["tag_name"] for r in versions if ancestor(git("rev-parse", r["tag_name"] + "^{commit}"), old)), None)
+        versions = sorted(published, key=lambda r: version(r["tag_name"]), reverse=True)
+        tag = next((r["tag_name"] for r in versions if ancestor(git("rev-parse", "refs/tags/" + r["tag_name"] + "^{commit}"), old)), None)
         if not tag:
             raise ValueError("previous mobile SDK has no published Core ancestor")
         prior = (tag, old)

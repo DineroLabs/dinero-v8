@@ -134,14 +134,7 @@ bool Absent(int root,const char* name){
     Require(errno==ENOENT);return true;
 }
 void PublishJournalFile(int directory, const char* from, const char* to) {
-#ifdef __ANDROID__
-    // The Android app sandbox disallows hard links in private app storage.
-    // The sealed inode moves atomically and an existing destination survives.
     Require(util::RenameNoReplaceAt(directory, from, to));
-#else
-    Require(::linkat(directory, from, directory, to, 0) == 0);
-    Require(::unlinkat(directory, from, 0) == 0);
-#endif
 }
 void WalletName(const std::string& name){
     Require(name.size()<=255&&name.find('\0')==std::string::npos&&

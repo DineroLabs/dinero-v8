@@ -613,9 +613,10 @@ std::shared_ptr<consensus::HeaderChainSelector> OrchardSnapshotStore::CompletedA
 }
 std::unique_ptr<OrchardCompactStartup> OrchardSnapshotStore::OpenCompletedActivationRoot(
     const daemon::DatadirGuard& guard,AnnotatedRecursiveMutex& mutex,const ChainWriteToken& token,const BlockStorage& files,
-    std::shared_ptr<const consensus::HeaderChainSelector> headers,CompletedOrchardActivationStartup& prepared){
+    std::shared_ptr<const consensus::HeaderChainSelector> headers,CompletedOrchardActivationStartup& prepared,
+    const std::function<void()>& before_writable,const std::function<void(ChainDB&)>& after_writable){
 #ifdef _WIN32
-    (void)guard;(void)mutex;(void)token;(void)files;(void)headers;(void)prepared;Require(false);return {};
+    (void)guard;(void)mutex;(void)token;(void)files;(void)headers;(void)prepared;(void)before_writable;(void)after_writable;Require(false);return {};
 #else
     using namespace consensus;mutex.AssertHeld("completed selected activation startup");
     Require(bool(headers));CheckCompletedActivationRoot(guard,prepared);auto& d=*prepared.data_;auto& db=*d.candidate;
@@ -672,6 +673,7 @@ std::unique_ptr<OrchardCompactStartup> OrchardSnapshotStore::OpenCompletedActiva
     Require(!result->selected_index_.empty()&&result->selected_index_.back()->hash==audited.block);
     VerifyCatalogTransferProof(*retained,*headers);
     const auto rows=HandoffStoreDigest(db,{});
+    if(before_writable)before_writable();
     // The entire replay and index reconstruction used the read-only engine.
     // Recheck its physical inventory immediately before authorizing write access.
     CheckCompletedActivationRoot(guard,prepared);
@@ -679,6 +681,7 @@ std::unique_ptr<OrchardCompactStartup> OrchardSnapshotStore::OpenCompletedActiva
     const ChainDB::SelectedHandoffOpen permit(d.candidate_path);
     db.dir_=d.candidate_path;
     Need(db.initAttempt(d.candidate_path,false,false,&permit));
+    if(after_writable)after_writable(db);
     // RocksDB can rotate logs, flush and compact as soon as writable Open
     // returns. Authenticate the held directories, controls, immutable original
     // and every selected row across this boundary while admission is closed.

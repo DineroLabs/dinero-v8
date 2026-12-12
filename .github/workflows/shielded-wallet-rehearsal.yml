@@ -9,6 +9,9 @@ on:
       - '.github/workflows/*release.yml'
       - '.github/workflows/macos-desktop-candidate.yml'
       - 'scripts/ci/shielded_stack/**'
+      - 'scripts/ci/publish_rust_source_assets.py'
+      - '.github/workflows/rust-source-archive.yml'
+      - '.github/workflows/manual-package-admission.yml'
       - 'src/**'
       - 'include/**'
       - 'rust/**'
@@ -28,8 +31,7 @@ jobs:
     if: >-
       github.repository == 'DineroLabs/dinero-v8' &&
       (github.event_name == 'workflow_dispatch' ||
-       (github.event.pull_request.head.repo.full_name == github.repository &&
-        github.head_ref == 'codex/shielded-stack-qualification'))
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     outputs:
       candidate: ${{ steps.pins.outputs.candidate }}

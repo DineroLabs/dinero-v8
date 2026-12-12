@@ -44,6 +44,10 @@ on:
         type: string
   workflow_dispatch:       # manual run from the Actions UI (uses the chosen ref)
     inputs:
+      qualification_run:
+        description: 'After v8.2.9 ships, completed Core qualification RUN_ID/ATTEMPT for these exact inputs'
+        type: string
+        required: false
       release_tag:
         description: 'Release tag to attach artifacts to (blank = artifacts only)'
         required: false
@@ -62,12 +66,15 @@ permissions:
 jobs:
   shielded-candidate:
     if: github.event_name == 'workflow_dispatch'
-    uses: ./.github/workflows/shielded-stack-qualification.yml
+    uses: ./.github/workflows/manual-package-admission.yml
     permissions:
       contents: read
-      packages: write
+      actions: read
+      packages: read
     with:
-      candidate: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
+      packager: macos
+      qualification_run: ${{ inputs.qualification_run }}
+      release_tag: ${{ inputs.release_tag }}
 
   macos-build:
     needs: shielded-candidate

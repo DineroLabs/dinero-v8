@@ -15,6 +15,10 @@ on:
       - 'scripts/ci/test_macos_desktop_payload.py'
   workflow_dispatch:
     inputs:
+      qualification_run:
+        description: 'After v8.2.9 ships, completed Core qualification RUN_ID/ATTEMPT for these exact inputs'
+        type: string
+        required: false
       candidate_source:
         description: 'Full reviewed Core source SHA; artifact-only, no publication'
         required: true
@@ -38,12 +42,15 @@ env:
 jobs:
   shielded-candidate:
     if: github.event_name == 'workflow_dispatch' && inputs.candidate_source != ''
-    uses: ./.github/workflows/shielded-stack-qualification.yml
+    uses: ./.github/workflows/manual-package-admission.yml
     permissions:
       contents: read
-      packages: write
+      actions: read
+      packages: read
     with:
-      candidate: ${{ inputs.candidate_source }}
+      packager: macos-desktop
+      qualification_run: ${{ inputs.qualification_run }}
+      candidate_source: ${{ inputs.candidate_source }}
 
   contract:
     runs-on: ubuntu-24.04

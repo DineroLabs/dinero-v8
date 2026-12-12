@@ -14,6 +14,7 @@ import time
 from exercise import MNEMONIC
 from android_fixture import AndroidFixture
 from stack import HERE, digest
+from wallet_cleanup import clean_wallets, finish
 from wallet_cycle import Follower, WalletMiner, acceptance, confirmed_bytes, follow
 
 class RpcPaused(RuntimeError):
@@ -56,13 +57,18 @@ class Device:
         else:
             cmd = ["xcrun", "simctl", "spawn", self.serial, str(executable)]
         self.process = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.logs, text=True)
+        self.transport_open = True
         self.answers = queue.Queue()
         # Bind the reader to this process; no old reader can consume a new reply.
         def read(stream, answers):
-            for line in stream:
-                if line.startswith("DINERO_REPLY "):
-                    answers.put(json.loads(line.removeprefix("DINERO_REPLY ")))
-            answers.put(None)
+            try:
+                for line in stream:
+                    if line.startswith("DINERO_REPLY "):
+                        answers.put(json.loads(line.removeprefix("DINERO_REPLY ")))
+            except (OSError, ValueError):
+                pass
+            finally:
+                answers.put(None)
         threading.Thread(target=read, args=(self.process.stdout, self.answers), daemon=True).start()
         config = dict(network="regtest", sync_profile="ios_utreexo", max_peers=1,
                       addnode="127.0.0.1:" + str(self.port), verbose_logging=True)
@@ -76,14 +82,26 @@ class Device:
             raise RuntimeError("regtest NodeCore startup failed")
 
     def call(self, op, **fields):
-        self.process.stdin.write(json.dumps(dict(op=op, **fields)) + "\n")
-        self.process.stdin.flush()
-        value = self.answers.get(timeout=240)
-        if value is None and self.platform == "android":
-            self.require_worker()
+        if not self.transport_open:
+            raise ConnectionError("mobile driver connection is closed")
+        try:
+            self.process.stdin.write(json.dumps(dict(op=op, **fields)) + "\n")
+            self.process.stdin.flush()
+            value = self.answers.get(timeout=240)
+        except queue.Empty as error:
+            self.transport_open = False
+            raise TimeoutError(f"mobile {op} timed out") from error
+        except (OSError, ValueError) as error:
+            self.transport_open = False
+            raise ConnectionError(f"mobile {op} request failed") from error
+        if value is None:
+            self.transport_open = False
+            if self.platform == "android":
+                self.require_worker()
+            raise ConnectionError(f"mobile driver closed during {op}")
         if value == {"driver_error": "RPC returned no response"}:
             raise RpcPaused("NodeCore did not admit the RPC")
-        if value is None or isinstance(value, dict) and "driver_error" in value:
+        if isinstance(value, dict) and "driver_error" in value:
             raise RuntimeError(f"mobile {op} failed: {value}")
         return value
 
@@ -125,19 +143,16 @@ class Device:
                     self.android.stop()
 
     def close(self):
-        try:
-            self.stop()
-        finally:
-            self.logs.close()
-            if self.platform == "android":
-                subprocess.run([*self.android.adb, "reverse", "--remove", f"tcp:{self.port}"], capture_output=True)
-                self.android.close()
+        actions = [self.stop, self.logs.close]
+        if self.platform == "android":
+            actions.extend((lambda: subprocess.run([*self.android.adb, "reverse", "--remove", f"tcp:{self.port}"],
+                                                   capture_output=True, timeout=15), self.android.close))
+        finish(actions)
 
 def run(args):
     os.environ["DINERO_TEST_AUTOMATIC_STORAGE_UPGRADE"] = "1"
     destination = args.output.resolve()
     destination.mkdir(parents=True, exist_ok=False)
-    work = Path(tempfile.mkdtemp(prefix="dinero-sdk-cycle-")).resolve()
     prior, new, rollback = (p.resolve() for p in (args.prior, args.candidate, args.rollback))
     reports = []
     for product in (prior, new, rollback):
@@ -146,14 +161,15 @@ def run(args):
         if "shielded_wallet_driver" not in drivers or drivers != report["regtest_binaries"]:
             raise ValueError("regtest binaries differ from build receipt: " + str(product))
         reports.append(report)
-    miner = WalletMiner(args.old_node, args.old_node)
-    miner.coupled_release, miner.accounts = True, (3, 17)
-    peer = bootstrap = device = None
+    miner = peer = bootstrap = device = None
     records = []
     checks = {}
     activation = funding = None
     fixed_key, fixed_receive, fixed_change, change_receiver = (HERE / "zip32-regtest.txt").read_text().splitlines()
+    work = Path(tempfile.mkdtemp(prefix="dinero-sdk-cycle-")).resolve()
     try:
+        miner = WalletMiner(args.old_node, args.old_node)
+        miner.coupled_release, miner.accounts = True, (3, 17)
         print(f"Starting prior full node for {args.platform}/{reports[1]['variant']}", flush=True)
         miner.start(readiness_timeout=300)
         peer = Follower(args.new_node, "candidate", miner.ports[1])
@@ -341,40 +357,36 @@ def run(args):
         failure = dict(platform=args.platform, phase=device.phase if device else "setup",
                        failure=type(error).__name__, reason=str(error), prior_funding=funding, candidate_activation=activation,
                        checks=checks, completed_transactions=records)
-        if device is None and miner.process is not None:
-            node_log = miner.root / f"process-{miner.starts}.log"
-            failure["host_startup"] = dict(exit_code=miner.process.poll(),
-                storage_upgraded="Shielded-state storage upgraded" in node_log.read_text(errors="replace"),
-                rpc_cookie_present=any((miner.datadir / name).is_file() for name in (".cookie", "regtest/.cookie")))
-        log = work / "device.log"
-        if log.exists():
-            # Keep actionable startup diagnostics; wallet data stays on the target.
-            lines = log.read_text(errors="replace").splitlines()
-            if device and args.platform == "android":
-                lines.extend(device.android.diagnostics())
-            failure["node_diagnostics"] = [line[:400] for line in lines if
-                re.search(r"\[(ERROR|FATAL)\]|refused|CANNOT LINK EXECUTABLE|Permission denied", line, re.I)
-                and not re.search(r"mnemonic|pass(word|phrase)|private key|seed phrase", line, re.I)][-12:]
-        if device and device.process and device.process.poll() is None:
-            try:
-                info = device.rpc("getblockchaininfo", [])
-                failure["device_chain"] = {k: info[k] for k in ("blocks", "headers", "bestblockhash", "initialblockdownload") if k in info}
-                failure["expected_parent"] = miner.rpc("getbestblockhash")
-            except (RuntimeError, ValueError, TimeoutError):
-                pass
-        (destination / "mobile-failure.json").write_text(json.dumps(failure, indent=2) + "\n")
+        report = destination / "mobile-failure.json"
+        report.write_text(json.dumps(failure, indent=2) + "\n")
+        try:
+            if device is None and miner and miner.process is not None:
+                node_log = miner.root / f"process-{miner.starts}.log"
+                failure["host_startup"] = dict(exit_code=miner.process.poll(),
+                    storage_upgraded="Shielded-state storage upgraded" in (node_log.read_text(errors="replace") if node_log.is_file() else ""),
+                    rpc_cookie_present=any((miner.datadir / name).is_file() for name in (".cookie", "regtest/.cookie")))
+            log = work / "device.log"
+            if log.exists():
+                # Keep actionable startup diagnostics; wallet data stays on the target.
+                lines = log.read_text(errors="replace").splitlines()
+                if device and args.platform == "android":
+                    lines.extend(device.android.diagnostics())
+                failure["node_diagnostics"] = [line[:400] for line in lines if
+                    re.search(r"\[(ERROR|FATAL)\]|refused|CANNOT LINK EXECUTABLE|Permission denied", line, re.I)
+                    and not re.search(r"mnemonic|pass(word|phrase)|private key|seed phrase", line, re.I)][-12:]
+            if device and device.process and device.transport_open and device.process.poll() is None:
+                try:
+                    info = device.rpc("getblockchaininfo", [])
+                    failure["device_chain"] = {k: info[k] for k in ("blocks", "headers", "bestblockhash", "initialblockdownload") if k in info}
+                    failure["expected_parent"] = miner.rpc("getbestblockhash")
+                except (RuntimeError, ValueError, OSError, subprocess.SubprocessError):
+                    pass
+        except Exception as diagnostic_error:
+            failure["diagnostic_error"] = type(diagnostic_error).__name__
+        report.write_text(json.dumps(failure, indent=2) + "\n")
         raise
     finally:
-        try:
-            if device:
-                device.close()
-        finally:
-            for node in (bootstrap, peer, miner):
-                if node:
-                    if node.process and node.process.poll() is None:
-                        node.stop()
-                    shutil.rmtree(node.root, ignore_errors=True)
-            shutil.rmtree(work, ignore_errors=True)
+        clean_wallets((bootstrap, peer, miner), device, work)
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)

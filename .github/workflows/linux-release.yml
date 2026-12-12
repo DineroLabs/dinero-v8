@@ -30,6 +30,10 @@ on:
         type: string
   workflow_dispatch:
     inputs:
+      qualification_run:
+        description: 'After v8.2.9 ships, completed Core qualification RUN_ID/ATTEMPT for these exact inputs'
+        type: string
+        required: false
       release_tag:
         description: 'Release tag to attach artifacts to (or set candidate_source for artifacts only)'
         required: false
@@ -46,12 +50,16 @@ permissions:
 jobs:
   shielded-candidate:
     if: github.event_name == 'workflow_dispatch'
-    uses: ./.github/workflows/shielded-stack-qualification.yml
+    uses: ./.github/workflows/manual-package-admission.yml
     permissions:
       contents: read
-      packages: write
+      actions: read
+      packages: read
     with:
-      candidate: ${{ inputs.candidate_source || inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
+      packager: linux
+      qualification_run: ${{ inputs.qualification_run }}
+      candidate_source: ${{ inputs.candidate_source }}
+      release_tag: ${{ inputs.release_tag }}
 
   linux-release:
     needs: shielded-candidate

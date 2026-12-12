@@ -4,10 +4,10 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
 import sys
 
 from exercise import MNEMONIC
+from wallet_cleanup import clean_wallets
 from stack import CORE, HERE, digest
 
 sys.path.insert(0, str(CORE / "tests/integration"))
@@ -140,16 +140,7 @@ def run(prior, candidate, rollback, destination):
                           ("prior", prior), ("candidate", candidate), ("rollback", rollback))})
         (destination / "core-wallet.json").write_text(json.dumps(report, indent=2) + "\n")
     finally:
-        for node in [*nodes, wallet]:
-            if node.process is not None and node.process.poll() is None:
-                try:
-                    node.stop()
-                finally:
-                    if node.process is not None and node.process.poll() is None:
-                        node.process.kill()
-                        node.process.wait()
-            # Never upload test-wallet databases, logs or generated phrases.
-            shutil.rmtree(node.root, ignore_errors=True)
+        clean_wallets([*nodes, wallet])
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)

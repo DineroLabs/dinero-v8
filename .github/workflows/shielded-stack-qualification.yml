@@ -216,6 +216,22 @@ jobs:
           echo "$digest" >> "$GITHUB_STEP_SUMMARY"
           echo "evidence=$digest" >> "$GITHUB_OUTPUT"
 
+      - name: Write the small receipt for manual Core packagers
+        if: github.repository == 'DineroLabs/dinero-v8'
+        env:
+          EVIDENCE: ${{ steps.retain.outputs.evidence }}
+        run: |
+          jq -n --slurpfile q evidence/qualification.json --arg evidence "$EVIDENCE" \
+            --argjson run "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" \
+            '{qualification:$q[0], evidence:$evidence, run_id:$run, attempt:$attempt}' > admission.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.repository == 'DineroLabs/dinero-v8'
+        with:
+          name: core-qualification-${{ github.run_attempt }}
+          path: admission.json
+          if-no-files-found: error
+          retention-days: 90
+
   retain-failure:
     needs: [resolve, sources, crypto, cross-verify, wallets, qualify]
     if: always() && !cancelled() && needs.resolve.outputs.active == 'true' && contains(needs.*.result, 'failure')

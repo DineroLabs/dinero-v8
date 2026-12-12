@@ -21,6 +21,7 @@ jobs:
     uses: ./.github/workflows/linux-release.yml
     permissions:
       contents: write
+      actions: read
       packages: write
     with:
       qualified_source: ${{ needs.qualification.outputs.candidate }}
@@ -31,6 +32,7 @@ jobs:
     uses: ./.github/workflows/macos-release.yml
     permissions:
       contents: write
+      actions: read
       packages: write
     with:
       qualified_source: ${{ needs.qualification.outputs.candidate }}
@@ -41,6 +43,7 @@ jobs:
     uses: ./.github/workflows/windows-release.yml
     permissions:
       contents: write
+      actions: read
       packages: write
       id-token: write
     with:

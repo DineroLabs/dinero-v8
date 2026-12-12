@@ -6,6 +6,8 @@ from pathlib import Path
 import re
 import subprocess
 
+from release_policy import published
+
 def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
 
@@ -36,7 +38,7 @@ def main():
     current = git("rev-parse", "HEAD")
     repo = {"ios": "DineroLabs/DineroDPI", "android": "DineroLabs/DineroDPIAndroid"}[a.platform]
     pages = json.loads(subprocess.check_output(["gh", "api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"]))
-    stable = sorted((r for page in pages for r in page if r["published_at"] and not r["draft"] and not r["prerelease"]),
+    stable = sorted((r for page in pages for r in page if published(r)),
                     key=lambda r: r["published_at"], reverse=True)
     for r in stable:
         tag = "refs/tags/" + r["tag_name"]

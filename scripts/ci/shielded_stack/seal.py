@@ -21,7 +21,7 @@ def main():
     required += [f"crypto-{stack}/crypto-{stack}.tar.gz" for stack in VARIANTS]
     required += [f"build-{p}-{s}/{p}-{s}.tar.gz" for p in ("linux", "macos", "ios", "android") for s in ("prior", "upstream", "vendored")]
     required += [f"build-{p}-{s}/{p}-{s}.tar.gz" for p in ("ios-device", "android-arm64") for s in ("upstream", "vendored")]
-    for platform in ("core", "ios", "android"):
+    for platform, api in (("core", None), ("ios", None), ("android", 35), ("android-api28", 28), ("android-api29", 29)):
         result = "core-wallet" if platform == "core" else "mobile-wallet"
         for stack in ("upstream", "vendored"):
             name = f"wallets-{platform}/{stack}/{result}.json"
@@ -44,9 +44,9 @@ def main():
                         funding != dict(txid=txs[0]["txid"], prior_sdk_sha256=prior["sdk_sha256"],
                                         owner_una=200000, recovery_una=70000)):
                     raise ValueError(f"incomplete mobile compatibility checks in {name}")
-                if platform == "android":
+                if api is not None:
                     activation = record["candidate_activation"]
-                    if (not activation or activation["height"] != 103 or activation["parent"] == activation["tip"] or
+                    if (not activation or activation["android_api"] != api or activation["height"] != 103 or activation["parent"] == activation["tip"] or
                             activation["tip"] != txs[0]["parent"] or not all(
                                 re.fullmatch(r"[0-9a-f]{64}", activation[k])
                                 for k in ("parent", "tip", "sealed_sha256", "completed_sha256"))):

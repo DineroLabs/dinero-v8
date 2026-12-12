@@ -3,18 +3,15 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-import re
 import subprocess
+
+from shielded_stack.release_policy import archive_eligible, stable_core
 
 REPO = "DineroLabs/dinero-v8"
 ARCHIVE = "dinero-rust-sources.tar.gz"
 
-def eligible(tag):
-    version = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", tag)
-    return bool(version and tuple(map(int, version.groups())) >= (8, 2, 9))
-
 def attach(tag, directory):
-    if not eligible(tag):
+    if not archive_eligible(tag):
         return
     source = subprocess.check_output(["git", "rev-parse", "--verify", "refs/tags/" + tag + "^{commit}"], text=True).strip()
     if (directory / "source-commit.txt").read_text().strip() != source:
@@ -29,7 +26,7 @@ def attach(tag, directory):
 
     def assets():
         release = json.loads(subprocess.check_output(["gh", "api", f"repos/{REPO}/releases/tags/{tag}"]))
-        if release["tag_name"] != tag or release["draft"] or release["prerelease"] or not release["published_at"]:
+        if release["tag_name"] != tag or not stable_core(release):
             raise ValueError("a published stable release is required")
         return {a["name"]: a.get("digest") for a in release["assets"]}
 

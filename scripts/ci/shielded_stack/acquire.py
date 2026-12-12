@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from release_policy import stable_core
 from stack import PIN, REGISTRY, digest, require_digest
 
 def gh(*args):
@@ -40,7 +41,7 @@ def main():
     old = out / "prior"
     old.mkdir()
     release = json.loads(gh("api", "repos/DineroLabs/dinero-v8/releases/tags/" + a.prior_tag))
-    if release["draft"] or release["prerelease"] or not release["published_at"]:
+    if release["tag_name"] != a.prior_tag or not stable_core(release):
         raise ValueError("previous archive must belong to a published stable release")
     assets = {a["name"]: a for a in release["assets"]}
     gh("release", "download", a.prior_tag, "--repo", "DineroLabs/dinero-v8", "--dir", str(old),
