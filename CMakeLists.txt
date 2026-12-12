@@ -209,6 +209,21 @@ function(dinero_attach_win32_versioninfo target description)
     @ONLY
   )
   target_sources(${target} PRIVATE "${_gen}")
+  # Every program that gets version info is a shipped program, so it also
+  # gets the UTF-8 code page.
+  dinero_attach_win32_utf8_manifest(${target})
+endfunction()
+
+# Helper: run a Windows executable with UTF-8 as its code page, so command
+# line arguments, environment variables and narrow-string paths with
+# non-English letters (a data folder under the user's profile folder) reach
+# it intact. See cmake/dinero_utf8.manifest. MSVC merges a .manifest source
+# into the linker's own manifest; other Windows toolchains are left as they
+# are (the release builds use MSVC).
+function(dinero_attach_win32_utf8_manifest target)
+  if(WIN32 AND MSVC)
+    target_sources(${target} PRIVATE "${CMAKE_SOURCE_DIR}/cmake/dinero_utf8.manifest")
+  endif()
 endfunction()
 
 # Fail configuration if first-party CMake files reintroduce an older language
