@@ -392,6 +392,15 @@ int RunWalletAdoption(int argc, char* argv[]) {
         return refuse("bad_arguments", arg);
     }
     if (adopt == status || from.empty() || target.empty()) return refuse("bad_arguments");
+    // A ".." after a link means two different places: where the path leads on
+    // disk (the lock, and any later node start) and where it leads as text
+    // (the copy). Neither folder may be named that way.
+    const auto has_parent_reference = [](const std::string& text) {
+        for (const auto& part : std::filesystem::path(text)) if (part == "..") return true;
+        return false;
+    };
+    if (has_parent_reference(from)) return refuse("bad_arguments", "--from");
+    if (has_parent_reference(target)) return refuse("bad_arguments", "--datadir");
     try {
         std::error_code error;
         // Before any lock file is created anywhere: the new folder must not be

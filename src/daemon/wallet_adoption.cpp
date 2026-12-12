@@ -553,14 +553,23 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
 }
 
 bool IsSameOrInside(const fs::path& inner, const fs::path& outer) {
-    std::error_code error;
     // Walk up from `inner`: any existing ancestor that is the same folder as
     // `outer` (whatever its spelling, letter case or links) settles it.
-    for (fs::path at = fs::absolute(inner).lexically_normal();; at = at.parent_path()) {
-        if (fs::exists(at, error) && !error && fs::equivalent(at, outer, error) && !error) return true;
-        error.clear();
-        if (!at.has_relative_path() || at == at.parent_path()) return false;
-    }
+    const auto walk = [&](fs::path at) {
+        std::error_code error;
+        for (;; at = at.parent_path()) {
+            if (fs::exists(at, error) && !error && fs::equivalent(at, outer, error) && !error) return true;
+            error.clear();
+            if (!at.has_relative_path() || at == at.parent_path()) return false;
+        }
+    };
+    // Twice: as written, and from where the path really leads. A link part
+    // way along (links/sub -> old/extra, target links/sub/new) has no written
+    // ancestor inside `outer`, but its real location does.
+    if (walk(fs::absolute(inner).lexically_normal())) return true;
+    std::error_code error;
+    const auto real = fs::weakly_canonical(fs::absolute(inner), error);
+    return !error && walk(real);
 }
 
 AdoptionReport Fail(Plan* plan, const Refusal& refusal, const fs::path& target) {

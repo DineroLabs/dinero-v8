@@ -86,6 +86,16 @@ for inside in "$T/old/wallets" "$T/old/recovery"; do
     done
 done
 [ "$(ls -A "$T/old/wallets")" = "wallet_Carried.db" ] || fail "something was created in the old wallets folder"; ok
+#    A ".." in either path is refused: after a link it names two places.
+mkdir "$T/links"; ln -s "$T/old/wallets" "$T/links/w"
+for mode in --adopt-wallets-status --adopt-wallets; do
+    "$D" $mode --from "$T/old" --datadir "$T/links/w/../new2" > "$T/dots.out" 2>&1
+    grep -q '^reason=bad_arguments$' "$T/dots.out" || { cat "$T/dots.out"; fail "$mode with .. in the new folder's path not refused"; }; ok
+    "$D" $mode --from "$T/old/wallets/.." --datadir "$T/dots-new" > "$T/dots.out" 2>&1
+    grep -q '^reason=bad_arguments$' "$T/dots.out" || { cat "$T/dots.out"; fail "$mode with .. in the old folder's path not refused"; }; ok
+done
+[ ! -e "$T/old/new2" ] && [ ! -e "$T/links/new2" ] && [ ! -e "$T/dots-new" ] || fail "a folder was created for a refused path"; ok
+rm -rf "$T/links"
 [ ! -e "$T/old/recovery" ] || fail "a folder was created inside the old folder"; ok
 
 # 1. An unfinished copy: the node must not start there.

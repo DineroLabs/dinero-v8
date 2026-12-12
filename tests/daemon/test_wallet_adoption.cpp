@@ -235,6 +235,16 @@ void RefusalsHappenBeforeAnythingIsWritten() {
       refused(s.path, s.path / "wallets" / "deep" / "er", "target_inside_source");
       refused(s.path, s.path / "blockchain" / ".." / "wallets" / "x", "target_inside_source");
       CHECK_EQ(AdoptionPathConflict(s.path, s.path / "wallets"), std::string("target_inside_source"));
+      // Through a link that leads into the old folder part way along the path.
+      { Folder links("links"); std::error_code link_error;
+        fs::create_directories(s.path / "extra");
+        fs::create_directory_symlink(s.path / "extra", links.path / "sub", link_error);
+        if (!link_error) {
+            refused(s.path, links.path / "sub" / "new", "target_inside_source");
+            CHECK(!fs::exists(s.path / "extra" / "new"));
+            refused(s.path, links.path / "sub" / "deeper" / "new", "target_inside_source");
+        }
+        fs::remove_all(s.path / "extra"); }
       CHECK_EQ(AdoptionPathConflict(s.path, s.path), std::string("source_is_target"));
       CHECK_EQ(AdoptionPathConflict(s.path, target), std::string()); }
     { Folder around("around"); MakeSource(around.path / "old");
