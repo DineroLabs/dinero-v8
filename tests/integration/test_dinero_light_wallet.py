@@ -87,11 +87,15 @@ class Phone:
                     "regtest", "ios_utreexo", True, "compact", height, block)
         return self.until("status", same)
 
+    def stop(self):
+        if self.process is not None and self.process.poll() is None:
+            self.require("stop")
+            assert self.process.wait(timeout=40) == 0
+        self.process = None
+
     def close(self):
         try:
-            if self.process.poll() is None:
-                self.require("stop")
-                self.process.wait(timeout=40)
+            self.stop()
         finally:
             self.log.close()
 
@@ -102,11 +106,19 @@ class IOS(Phone):
         self.folder = root / "ios"
         self.folder.mkdir()
         self.log = (root / "ios.log").open("wb")
+        self.bridge, self.args = bridge, args
+        self.spawn()
+
+    def spawn(self):
         sim = ["xcrun", "simctl"]
-        if args.sim_set:
-            sim += ["--set", str(args.sim_set.resolve())]
-        self.process = subprocess.Popen(sim + ["spawn", args.simulator, str(args.ios_driver.resolve()),
-            str(self.folder), str(bridge.snapshot), str(bridge.ports[1])], stdout=self.log, stderr=self.log)
+        if self.args.sim_set:
+            sim += ["--set", str(self.args.sim_set.resolve())]
+        self.process = subprocess.Popen(sim + ["spawn", self.args.simulator, str(self.args.ios_driver.resolve()),
+            str(self.folder), str(self.bridge.snapshot), str(self.bridge.ports[1])], stdout=self.log, stderr=self.log)
+
+    def restart(self):
+        self.stop()
+        self.spawn()
 
     def write(self, name, data):
         tmp = self.folder / "request.tmp"
@@ -131,10 +143,18 @@ class Android(Phone):
         self.run("shell", "run-as", self.package, "mkdir", "-p", self.folder)
         self.write("compact.snapshot", bridge.snapshot.read_bytes())
         self.log = (root / "android.log").open("wb")
+        self.bridge, self.name = bridge, name
+        self.spawn()
+
+    def spawn(self):
         self.process = subprocess.Popen(self.adb + ["shell", "am", "instrument", "-w", "-e", "class",
-            "org.dinerolabs.dinerodpi.node.LightWalletRegtest", "-e", "bridgePort", str(bridge.ports[1]),
-            "-e", "controlName", name, self.package + ".test/androidx.test.runner.AndroidJUnitRunner"],
+            "org.dinerolabs.dinerodpi.node.LightWalletRegtest", "-e", "bridgePort", str(self.bridge.ports[1]),
+            "-e", "controlName", self.name, self.package + ".test/androidx.test.runner.AndroidJUnitRunner"],
             stdout=self.log, stderr=self.log)
+
+    def restart(self):
+        self.stop()
+        self.spawn()
 
     def run(self, *args, **kw):
         return subprocess.run(self.adb + list(args), check=True, capture_output=True, timeout=30, **kw)
@@ -241,8 +261,20 @@ def run_cycle(bridge, phones):
         phones[i].until("review", lambda v: v.get("balance") == expected[i])
     print("PASS transparent withdrawal", dict(payouts=payout, fees=fees, balances=expected, txids=ids), flush=True)
 
+    tip = bridge.rpc("getbestblockhash")
+    bridge.restart(accounts=(3,))
+    assert bridge.rpc("getbestblockhash") == tip
+    for phone, balance in zip(phones, expected):
+        phone.restart()
+        phone.at_tip(122, tip)
+        assert phone.require("resume")["resumed"]
+        phone.until("review", lambda value: value.get("balance") == balance)
+    print("PASS bridge and both light wallets recovered after restart", flush=True)
+
 
 def main():
+    if not __debug__:
+        raise SystemExit("run without Python optimized mode; assertions are required")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("daemon")
     parser.add_argument("migrator")

@@ -13,7 +13,7 @@ argument and its independent-review obligation remain in [REVIEW.md](REVIEW.md).
 | Competing migrations leave a stale pending reservation | Block connection now carries both historical exit and new-pool nullifiers into mempool conflict removal. | Two valid migrations of the same old note were placed on separate nodes. After one was mined at height 120, the observer removed the other and admitted and mined an independent private migration at 121. [Running-node result](evidence/stale-migration.json) · [test](../../../tests/integration/test_dinero_stale_migration_mempool.py). |
 | An old Orchard transaction waits at the Option B fork | Height-120 connection now evicts pending old Orchard bodies and descendants, while keeping new-format bodies eligible. The pre-Orchard height-102 retirement remains covered. | `OrchardPoolConflicts` has eight passing cases, including both boundaries. The running-node test reproduced the old behavior against the prior daemon, then passed with the fix: the old transaction remained at 119, left at 120, and a new migration was mined at 121. [Result](evidence/fork-pending-orchard.json) · [test](../../../tests/integration/test_dinero_fork_pending_orchard.py). |
 | Valid blocks can be reported as unavailable | Detached verification now distinguishes failed authorization and coin rules from selected-state and lookup faults. Direct RPC and queued ingress retry local connection failures after a fresh capture, up to three attempts. | The one-extra-una block returns `Orchard authorization refused`; a miner overclaim returns `Orchard block coin rules refused`. Both are terminal, and the balanced block is accepted. The earlier intermittent local failure was not deterministically reproduced. Persistent local faults can still exhaust the bounded retry and require recovery or resubmission. |
-| First Orchard block preparation may lose a race | Concurrent preparation now waits for the boundary-parent cache instead of returning unavailable on lock contention. | Code-path correction only. The original failing block and daemon log were not captured, so this does not establish that the reported intermittent failure had this cause. Capture block hash, height, RPC result and daemon log if it recurs. |
+| First Orchard block preparation may lose a race | Concurrent preparation now waits for the boundary-parent cache instead of returning unavailable on lock contention. | Twelve `OrchardParentService` cases pass, including an eight-thread first-cache build. Three fresh regtest nodes each served eight concurrent height-102 mining jobs and accepted the first Orchard block; their [result](evidence/first-boundary/result.json) and compressed daemon logs are saved. The original intermittent failure and its original log were not captured, so its exact cause remains unconfirmed. |
 | Verifying keys were checked only in tests | Runtime verification computes the historical, exit and native pinned VK fingerprints once before accepting a private frame. A mismatch is a local verifier fault. | `cargo test --release --frozen --lib` passed 14 tests, including the fingerprint check. This pins the build's keys; it does not independently prove the circuits implement the intended statements. |
 | Some named reserve controls were a model | The five Rust cases for historical spentness, funded replay/undo, equal public fields, post-migration spend and withdrawal are still model tests. The handoff labels them accordingly. | Node-level evidence now covers two migration conflicts, one-extra-una direct block rejection, miner overclaim and snapshot-started full and stateless rejection. These are samples of real node paths, not an exhaustive cryptographic proof. |
 | Missing value-conservation and bootstrap cases | Added an excessive coinbase block, a storage-stage underflow with a later compensating deposit, and full and compact snapshot-started block replays. Python audit runners fail fast under `python -O`. | Core rejected the one-una miner overclaim at the same height-119 parent; reserve stayed 50,000 una and the balanced control ended at 31,748. A full snapshot node and a root-only stateless compact node independently rejected the one-extra-una block with the same reserve outcome. `OrchardStateStorage` passed. No node-level block with a valid proof and a debit exceeding a genuinely conserved reserve was constructed. [Miner result](evidence/miner-overclaim.json) · [snapshot result](evidence/snapshot-block-admission.json). |
@@ -75,18 +75,17 @@ is complete.
 Before any production decision, the external reviewer should independently
 derive all three verifier statements and keys, assess the chosen-key balance
 signature composition, and obtain the hashes of the binaries that validated
-historical deposits on the live chain. A deterministic fault-injection or
-captured-log replay is still needed to close the first-block reliability
-observation. The iOS and Android light wallets were not rebuilt by this Core
-remediation and need a regression pass with the final Core build.
+historical deposits on the live chain. A captured-log replay of the original
+intermittent failure is still needed to prove its exact cause. The concurrent
+cache regression and three live boundary logs narrow the known race. The final
+light-wallet regression and artifact hashes are recorded in
+[RELEASE_CANDIDATE.md](RELEASE_CANDIDATE.md).
 
-Two older C++ component suites, `OrchardStateTransition` and
-`OrchardTransactionContext`, still use old-format regtest transactions signed
-for synthetic height 20,001. The Option B gate makes those transactions
-inactive after height 120, so those suites fail with
-`shielded transaction profile inactive at this height`. Their fixtures need a
-pre-fork signing context before they can serve as passing Option B regression
-tests. No pass from those suites is claimed here.
+The older C++ component suites `OrchardStateTransition` and
+`OrchardTransactionContext` now use independently signed lock-time-zero
+regtest fixtures at pre-fork heights 111 and 112. Both pass on the remediation
+build, together with `OrchardStateStorage`. The original fixtures remain in
+place for the other component tests.
 
 ## Reproduction on the remediation checkout
 
@@ -98,7 +97,9 @@ isolated datadirs and enforced-PoW regtest. From the checkout root:
 CARGO_NET_OFFLINE=true CARGO_HOME="$PWD/rust/shielded_fork/build/cargo-home" \
   CARGO_TARGET_DIR="$PWD/rust/shielded_fork/build/target" \
   cargo test --release --frozen --lib --manifest-path rust/shielded_fork/Cargo.toml
-ctest --test-dir build -R '^OrchardStateStorage$' --output-on-failure
+ctest --test-dir build -R '^Orchard(StateTransition|TransactionContext|StateStorage)$' --output-on-failure
+build/test_assumeutxo_replay --gtest_filter='OrchardParentService.*'
+python3 -B tests/integration/test_dinero_first_boundary_race.py build/dinerod build/migrate_shielded_datadir first-boundary --rounds 3
 build/test_mempool_typed_package --gtest_filter='OrchardPoolConflicts.*'
 python3 -B tests/integration/test_dinero_stale_migration_mempool.py build/dinerod build/migrate_shielded_datadir
 python3 -B tests/integration/test_dinero_fork_pending_orchard.py build/dinerod build/migrate_shielded_datadir
