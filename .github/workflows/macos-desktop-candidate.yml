@@ -15,6 +15,10 @@ on:
       - 'scripts/ci/test_macos_desktop_payload.py'
   workflow_dispatch:
     inputs:
+      qualification_run:
+        description: 'After v8.2.9 ships, completed Core qualification RUN_ID/ATTEMPT for these exact inputs'
+        type: string
+        required: false
       candidate_source:
         description: 'Full reviewed Core source SHA; artifact-only, no publication'
         required: true
@@ -36,6 +40,18 @@ concurrency:
 env:
   SV2_REF: 4f3d0c64b903c521c1fedbd4b7f22ab9394f677f
 jobs:
+  shielded-candidate:
+    if: github.event_name == 'workflow_dispatch' && inputs.candidate_source != ''
+    uses: ./.github/workflows/manual-package-admission.yml
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    with:
+      packager: macos-desktop
+      qualification_run: ${{ inputs.qualification_run }}
+      candidate_source: ${{ inputs.candidate_source }}
+
   contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -57,7 +73,7 @@ jobs:
   macos-desktop:
     name: macOS ${{ matrix.variant }} — native desktop candidate
     if: github.event_name == 'workflow_dispatch'
-    needs: contract
+    needs: [contract, shielded-candidate]
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -85,7 +101,7 @@ jobs:
       - name: Checkout immutable release source
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.candidate_source }}
+          ref: ${{ needs.shielded-candidate.outputs.candidate }}
           path: source
           submodules: recursive
           fetch-depth: 1

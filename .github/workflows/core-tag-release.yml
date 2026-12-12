@@ -1,0 +1,54 @@
+name: Qualify and package Core release tags
+on:
+  push:
+    tags: ['v8.*', 'v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  qualification:
+    uses: ./.github/workflows/shielded-stack-qualification.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      candidate: ${{ github.sha }}
+
+  linux:
+    needs: qualification
+    if: startsWith(github.ref, 'refs/tags/v8.')
+    uses: ./.github/workflows/linux-release.yml
+    permissions:
+      contents: write
+      actions: read
+      packages: write
+    with:
+      qualified_source: ${{ needs.qualification.outputs.candidate }}
+
+  macos:
+    needs: qualification
+    if: startsWith(github.ref, 'refs/tags/v8.')
+    uses: ./.github/workflows/macos-release.yml
+    permissions:
+      contents: write
+      actions: read
+      packages: write
+    with:
+      qualified_source: ${{ needs.qualification.outputs.candidate }}
+
+  windows:
+    needs: qualification
+    if: startsWith(github.ref, 'refs/tags/v8.')
+    uses: ./.github/workflows/windows-release.yml
+    permissions:
+      contents: write
+      actions: read
+      packages: write
+      id-token: write
+    with:
+      qualified_source: ${{ needs.qualification.outputs.candidate }}
+    secrets:
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}

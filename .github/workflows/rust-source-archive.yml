@@ -14,9 +14,19 @@ on:
       - '**/Cargo.toml'
       - 'rust/orchard_backend/rust-toolchain.toml'
       - 'scripts/ci/make_rust_source_archive.py'
+      - 'scripts/ci/publish_rust_source_assets.py'
+      - 'scripts/ci/shielded_stack/release_policy.py'
+      - 'scripts/ci/test_publish_rust_source_assets.py'
       - 'scripts/ci/test_make_rust_source_archive.py'
       - '.github/workflows/rust-source-archive.yml'
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      attach_to_published_tag:
+        description: Attach the verified assets when rerunning on a published stable tag from v8.2.9
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -64,6 +74,8 @@ jobs:
           python3 -m unittest discover -s scripts/ci -p test_make_rust_source_archive.py -v 2>&1 | tee tamper.log
           grep -q '^Ran 5 tests' tamper.log
           grep -q '^OK$' tamper.log
+      - name: Check protected tags and partial upload retries
+        run: python3 -m unittest discover -s scripts/ci -p test_publish_rust_source_assets.py -v
       - name: Build everything from the archive with the network off
         run: |
           set -euo pipefail
@@ -99,3 +111,25 @@ jobs:
           path: rust-source-archive/
           if-no-files-found: error
           retention-days: 90
+
+  attach:
+    needs: archive
+    if: >-
+      github.repository == 'DineroLabs/dinero-v8' && github.ref_type == 'tag' &&
+      ((github.event_name == 'release' && !github.event.release.prerelease) ||
+       (github.event_name == 'workflow_dispatch' && inputs.attach_to_published_tag))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: dinero-rust-sources-${{ github.sha }}
+          path: verified
+      - name: Attach the verified archive and its checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/publish_rust_source_assets.py "$GITHUB_REF_NAME" verified

@@ -66,6 +66,19 @@ struct OrchardSnapshotStoreTestAccess {
     static void CheckHandoff(const daemon::DatadirGuard& root,const PreparedOrchardActivationHandoff& prepared){
         OrchardSnapshotStore::CheckActivationHandoff(root,prepared);}
 #ifdef DINERO_TEST_REAL_CORE_HANDOFF
+    static auto ReadCompleted(const daemon::DatadirGuard& guard){
+        return OrchardSnapshotStore::ReadCompletedActivationRoot(guard);
+    }
+    template<typename Fixture>
+    static auto OpenCompleted(Fixture& f,CompletedOrchardActivationStartup& prepared,
+            const std::function<void()>& before={},const std::function<void(ChainDB&)>& after={}){
+        std::lock_guard<AnnotatedRecursiveMutex> lock(f.mutex);
+        return OrchardSnapshotStore::OpenCompletedActivationRoot(f.guard,f.mutex,f.full.f.token,
+            *f.full.files,f.headers,prepared,before,after);
+    }
+    static auto CompletedDatabase(CompletedOrchardActivationStartup& prepared){
+        return OrchardSnapshotStore::CompletedActivationDatabase(prepared);
+    }
     static auto SelectHandoff(const daemon::DatadirGuard& root,const CoreReopenReceipt& receipt,
         std::unique_ptr<PreparedOrchardActivationHandoff> prepared,const std::function<bool()>& cancel={}){
         return OrchardSnapshotStore::SelectActivationHandoff(root,receipt.ClosedForHandoff(root),std::move(prepared),cancel);}
@@ -396,6 +409,13 @@ TEST(OrchardReopenIntent, OnlyExplicitCurrentCaptureIsSelectedAndSurvivesGuardRe
     // A failed/rejected readmission retains the exact selected candidates.
     EXPECT_ANY_THROW(pending->ForEach(guard,[](const auto&){throw std::runtime_error("normal admission unavailable");}));
     auto again=Journal::OpenPending(guard,wallet);ASSERT_TRUE(again);EXPECT_EQ(again->Name(),name);
+    const auto marker=path/".core-reopen-pending-v1";
+    const auto archive=path/(".core-reopen-pending-v1.completed-"+name.substr(name.size()-32));
+    {std::ofstream collision(archive); ASSERT_TRUE(collision); collision<<"existing";}
+    EXPECT_ANY_THROW(Access::Archive(*again,guard,wallet));
+    EXPECT_TRUE(std::filesystem::is_regular_file(marker));
+    std::string preserved;{std::ifstream input(archive);input>>preserved;}EXPECT_EQ(preserved,"existing");
+    ASSERT_TRUE(std::filesystem::remove(archive));
     Access::Archive(*pending,guard,wallet);EXPECT_FALSE(Journal::OpenPending(guard,wallet));
     EXPECT_TRUE(std::filesystem::is_regular_file(path/(std::string(".core-reopen-pending-v1.completed-")+name.substr(std::string(".core-reopen-candidates-v1-").size()))));
     EXPECT_TRUE(std::filesystem::is_regular_file(path/name/"candidates.sealed"));
@@ -1258,6 +1278,32 @@ TEST(OrchardActivationSuffix, MissingBodyBadDeltaAndCancellationNeverRepairOrPub
     EXPECT_EQ(ChainDBTransactionReadTestPeer::HandoffRows(db),before);
     EXPECT_EQ(f.Audit().block,f.full.second->Header().GetHash());
     EXPECT_EQ(db.getValidatedTip()->height,0);EXPECT_FALSE(f.gate->Allows(f.gate->Snapshot()));
+}
+TEST(OrchardSelectedConsistency, SelectedFilesStayFixedThroughoutReadOnlyStartup){
+    ActivationSuffixFixture f(true);
+    f.Connect(f.full.first);
+    f.Connect(f.full.second);
+    f.live.compact.reset();
+    f.live.database.reset();
+    const auto before=ActivationHandoffFixture::Files(f.original_path);
+    auto prepared=OrchardSnapshotStoreTestAccess::ReadCompleted(f.guard);
+    const auto extra=f.path/"changed-during-read-only-audit";
+    bool audited=false,opened=false;
+    EXPECT_ANY_THROW(OrchardSnapshotStoreTestAccess::OpenCompleted(f,*prepared,[&]{
+        std::ofstream file(extra); ASSERT_TRUE(file); file<<"additional entry"; audited=true;
+    },[&](ChainDB&){opened=true;}));
+    ASSERT_TRUE(audited);
+    EXPECT_FALSE(opened);
+    ASSERT_TRUE(std::filesystem::remove(extra));
+    prepared.reset();
+    prepared=OrchardSnapshotStoreTestAccess::ReadCompleted(f.guard);
+    EXPECT_ANY_THROW(OrchardSnapshotStoreTestAccess::OpenCompleted(f,*prepared,{},[&](ChainDB& db){
+        rocksdb::WriteBatch batch;batch.Put("qualification-reopen-test-row","changed");
+        ASSERT_EQ(db.writeBatch(f.full.f.token,std::move(batch),true),Status::Ok);
+        opened=true;
+    }));
+    EXPECT_TRUE(opened);
+    EXPECT_EQ(ActivationHandoffFixture::Files(f.original_path),before);
 }
 TEST(OrchardSelectedConsistency, CompletedParentOpensWithoutAdvancingIndependentAnchor){
     ActivationHandoffFixture f(true);AnnotatedRecursiveMutex mutex;

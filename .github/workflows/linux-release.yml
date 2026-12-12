@@ -22,10 +22,18 @@ name: Linux Release
 # because a package was installed on whichever machine did the build.
 
 on:
-  push:
-    tags: ['v8.*']
+  workflow_call:
+    inputs:
+      qualified_source:
+        description: Commit admitted by the shared tag qualification job
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
+      qualification_run:
+        description: 'After v8.2.9 ships, completed Core qualification RUN_ID/ATTEMPT for these exact inputs'
+        type: string
+        required: false
       release_tag:
         description: 'Release tag to attach artifacts to (or set candidate_source for artifacts only)'
         required: false
@@ -40,7 +48,26 @@ permissions:
   contents: write
 
 jobs:
+  shielded-candidate:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/manual-package-admission.yml
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    with:
+      packager: linux
+      qualification_run: ${{ inputs.qualification_run }}
+      candidate_source: ${{ inputs.candidate_source }}
+      release_tag: ${{ inputs.release_tag }}
+
   linux-release:
+    needs: shielded-candidate
+    if: >-
+      !cancelled() &&
+      (needs.shielded-candidate.result == 'success' ||
+       (needs.shielded-candidate.result == 'skipped' && github.event_name == 'push' &&
+        github.ref_type == 'tag' && inputs.qualified_source != ''))
     name: Linux x86_64 — release daemon
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -49,7 +76,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.candidate_source || inputs.release_tag || github.ref }}
+          ref: ${{ needs.shielded-candidate.outputs.candidate || inputs.qualified_source }}
           submodules: recursive
           fetch-depth: 0
 

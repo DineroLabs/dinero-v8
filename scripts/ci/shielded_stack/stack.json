@@ -1,0 +1,20 @@
+{
+  "repository": "DineroLabs/orchard",
+  "revision": "9ae2b60c4707b6a080c5b2a2f7457164412a4080",
+  "owner_review": {
+    "pull_request": 1,
+    "base": "maint/0.16.x",
+    "head": "592c2d60f8a4ddf234ec314af52616999917d3c3",
+    "owner_user_id": 185523629,
+    "reviewer": "Claude (AI)",
+    "comment_id": 7598098694,
+    "body_sha256": "6979d21e9cee5c1e1f57342d424e893c9d170a26c2dc06f83b88472eba4b24b1"
+  },
+  "orchard_base": "8190e4d9b7e9c0140964e88b71f95276d2b50470",
+  "upstream_archive_sha256": "99724230d5e1d43fe1a5df14f2a5a0258b441daa5a78a33c2e7d2f186e7d7167",
+  "vendored_archive_sha256": "0cdb859855c3aed9964bd27412575ba106444f5064fb9cf70f0fbdb5fffc1e19",
+  "upstream_lock_sha256": "c707375d1abf0df6c50a0f2fe1e4b45a5521d957572a55c744f873656619af20",
+  "vendored_lock_sha256": "0f2e46be9f28b651ea5fa44ab61d1f1f6443c36fb512c9c5c7e2bc280d1c33ef",
+  "vendored_swap_lock_sha256": "b45ddf49924a177fd22aa438eaa9b0eeacdeb4485d2c5e0a788598af54adbac1",
+  "fixed_vk_sha256": "e51a737b95b741a323c65b94745429f95bbbc13643198a0a7e985573bd7bcf6e"
+}

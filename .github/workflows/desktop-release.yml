@@ -25,6 +25,10 @@ on:
       - 'scripts/ci/test_windows_miner_payload.py'
   workflow_dispatch:
     inputs:
+      qualification_run:
+        description: 'After v8.2.9 ships, completed Core qualification RUN_ID/ATTEMPT for these exact inputs'
+        type: string
+        required: false
       release_tag:
         description: 'Immutable Dinero release tag to package'
         required: false
@@ -62,6 +66,19 @@ env:
   LINUXDEPLOY_QT_SHA256: 15106be885c1c48a021198e7e1e9a48ce9d02a86dd0a1848f00bdbf3c1c92724
 
 jobs:
+  shielded-candidate:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/manual-package-admission.yml
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    with:
+      packager: desktop
+      qualification_run: ${{ inputs.qualification_run }}
+      candidate_source: ${{ inputs.candidate_source }}
+      release_tag: ${{ inputs.release_tag }}
+
   tooling-contract:
     name: Desktop release tooling contract
     runs-on: ubuntu-24.04
@@ -125,6 +142,7 @@ jobs:
           python3 -B packaging/snapshot/test_desktop_primary_profile.py -v
 
   linux-desktop:
+    needs: shielded-candidate
     name: Linux x86_64 — Qt desktop packages
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-22.04
@@ -138,7 +156,7 @@ jobs:
       - name: Checkout immutable release source
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.candidate_source || inputs.release_tag }}
+          ref: ${{ needs.shielded-candidate.outputs.candidate }}
           path: source
           submodules: recursive
           fetch-depth: 1
@@ -161,18 +179,12 @@ jobs:
       - name: Record provenance
         id: provenance
         env:
+          ADMITTED: ${{ needs.shielded-candidate.outputs.candidate }}
           CANDIDATE_SOURCE: ${{ inputs.candidate_source }}
           RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          if [ -n "$CANDIDATE_SOURCE" ]; then
-            [[ "$CANDIDATE_SOURCE" =~ ^[0-9a-f]{40}$ ]] || exit 1
-            test -z "$RELEASE_TAG_INPUT"
-            test "$(git rev-parse HEAD)" = "$CANDIDATE_SOURCE"
-          else
-            test -n "$RELEASE_TAG_INPUT"
-            test "$(git describe --tags --exact-match HEAD)" = "$RELEASE_TAG_INPUT"
-          fi
+          python3 "$GITHUB_WORKSPACE/tooling/scripts/ci/shielded_stack/package_admission.py" provenance
           SOURCE_HEAD=$(git rev-parse HEAD)
           TOOLING_HEAD=$(git -C "${GITHUB_WORKSPACE}/tooling" rev-parse HEAD)
           SV2_HEAD=$(git -C "${GITHUB_WORKSPACE}/dinero-sv2" rev-parse HEAD)
@@ -514,6 +526,7 @@ jobs:
           retention-days: 14
 
   macos-intel-desktop:
+    needs: shielded-candidate
     name: macOS Intel — unsigned Qt release stage
     if: github.event_name == 'workflow_dispatch' && inputs.candidate_source == ''
     runs-on: macos-26-intel
@@ -527,7 +540,7 @@ jobs:
       - name: Checkout immutable release source
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag }}
+          ref: ${{ needs.shielded-candidate.outputs.candidate }}
           path: source
           submodules: recursive
           fetch-depth: 1
@@ -549,9 +562,13 @@ jobs:
 
       - name: Record and verify provenance
         id: provenance
+        env:
+          ADMITTED: ${{ needs.shielded-candidate.outputs.candidate }}
+          CANDIDATE_SOURCE: ${{ inputs.candidate_source }}
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          test "$(git describe --tags --exact-match HEAD)" = "${{ inputs.release_tag }}"
+          python3 "$GITHUB_WORKSPACE/tooling/scripts/ci/shielded_stack/package_admission.py" provenance
           SOURCE_HEAD=$(git rev-parse HEAD)
           TOOLING_HEAD=$(git -C "${GITHUB_WORKSPACE}/tooling" rev-parse HEAD)
           SV2_HEAD=$(git -C "${GITHUB_WORKSPACE}/dinero-sv2" rev-parse HEAD)

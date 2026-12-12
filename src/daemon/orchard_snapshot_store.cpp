@@ -27,6 +27,7 @@
 #include "crypto/sha256.h"
 #include "consensus/utxo_set_digest.h"
 #include "util/hex.h"
+#include "util/rename_no_replace.h"
 #include "common/serialization.h"
 #include <rocksdb/iterator.h>
 #include <map>
@@ -41,10 +42,6 @@
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <unistd.h>
-#ifdef __linux__
-#include <sys/syscall.h>
-#include <linux/fs.h>
-#endif
 #endif
 
 namespace dinero {
@@ -263,13 +260,7 @@ bool HandoffAbsent(int parent,const std::string& name){
 void HandoffRename(int parent,const std::string& from,const std::string& to){
     // The retained datadir guard is not a license to overwrite another name.
     // Require a kernel no-replace primitive; no exists()/rename() fallback.
-#ifdef __APPLE__
-    Require(::renameatx_np(parent,from.c_str(),parent,to.c_str(),RENAME_EXCL)==0);
-#elif defined(__linux__) && defined(SYS_renameat2)
-    Require(::syscall(SYS_renameat2,parent,from.c_str(),parent,to.c_str(),RENAME_NOREPLACE)==0);
-#else
-    (void)parent;(void)from;(void)to;Require(false);
-#endif
+    Require(util::RenameNoReplaceAt(parent,from.c_str(),to.c_str()));
     HandoffSync(parent);
 }
 uint256 HandoffFilesDigest(const HandoffFiles& files){
@@ -566,6 +557,16 @@ std::shared_ptr<ChainDB> OrchardSnapshotStore::CompletedActivationDatabase(const
 }
 void OrchardSnapshotStore::CheckCompletedActivationRoot(const daemon::DatadirGuard& guard,
     const CompletedOrchardActivationStartup& prepared){
+#ifndef _WIN32
+    CheckCompletedActivationBinding(guard,prepared);
+    const auto& d=*prepared.data_;
+    Require(InspectHandoffFiles(d.candidate_path,{},{})==d.candidate_files);
+#else
+    (void)guard;(void)prepared;Require(false);
+#endif
+}
+void OrchardSnapshotStore::CheckCompletedActivationBinding(const daemon::DatadirGuard& guard,
+    const CompletedOrchardActivationStartup& prepared){
 #ifdef _WIN32
     (void)guard;(void)prepared;Require(false);
 #else
@@ -586,7 +587,7 @@ void OrchardSnapshotStore::CheckCompletedActivationRoot(const daemon::DatadirGua
         HandoffControl(d.blockchain.value,HandoffDone)==HandoffSeal("DNODONE1"+storage::catalog::Hash(d.selection).GetHex())&&
         HandoffAbsent(d.blockchain.value,std::string(HandoffIntent)+".partial")&&HandoffAbsent(d.blockchain.value,std::string(HandoffDone)+".partial")&&
         InspectHandoffFiles(d.source_path,d.paired_sst,{})==d.source_files&&HandoffFilesDigest(d.source_files)==r.source_files&&
-        InspectHandoffFiles(d.candidate_path,{},{})==d.candidate_files&&HandoffStoreDigest(*d.source,{})==r.origin.source);
+        HandoffStoreDigest(*d.source,{})==r.origin.source);
     const auto origin=storage::ReadOrchardActivationOrigin(*d.candidate);
     std::string selection;Need(d.candidate->getRaw(storage::OrchardActivationSelectionKey,selection));
     Require(origin&&origin->Encode()==r.origin.Encode()&&selection==r.origin.Selection());
@@ -612,9 +613,10 @@ std::shared_ptr<consensus::HeaderChainSelector> OrchardSnapshotStore::CompletedA
 }
 std::unique_ptr<OrchardCompactStartup> OrchardSnapshotStore::OpenCompletedActivationRoot(
     const daemon::DatadirGuard& guard,AnnotatedRecursiveMutex& mutex,const ChainWriteToken& token,const BlockStorage& files,
-    std::shared_ptr<const consensus::HeaderChainSelector> headers,CompletedOrchardActivationStartup& prepared){
+    std::shared_ptr<const consensus::HeaderChainSelector> headers,CompletedOrchardActivationStartup& prepared,
+    const std::function<void()>& before_writable,const std::function<void(ChainDB&)>& after_writable){
 #ifdef _WIN32
-    (void)guard;(void)mutex;(void)token;(void)files;(void)headers;(void)prepared;Require(false);return {};
+    (void)guard;(void)mutex;(void)token;(void)files;(void)headers;(void)prepared;(void)before_writable;(void)after_writable;Require(false);return {};
 #else
     using namespace consensus;mutex.AssertHeld("completed selected activation startup");
     Require(bool(headers));CheckCompletedActivationRoot(guard,prepared);auto& d=*prepared.data_;auto& db=*d.candidate;
@@ -622,25 +624,15 @@ std::unique_ptr<OrchardCompactStartup> OrchardSnapshotStore::OpenCompletedActiva
     auto retained=std::make_shared<const OrchardSnapshotSection>(std::move(*proof));
     const auto audited=AuditActivationStore(mutex,*d.source,db,token,files,d.record.copy_rows,headers,retained);
     Require(AuditActivationSuffix(mutex,db,token,files,headers,retained).Encode()==audited.Encode());
-    CheckCompletedActivationRoot(guard,prepared);const auto rows=HandoffStoreDigest(db,{});
+    CheckCompletedActivationRoot(guard,prepared);
     const auto profile=Authenticate(*retained,*headers,Params().state_commitment_burial_depth);
     const auto delivery_origin=ReadRuntimeOutboxUnderLock(*d.source,profile,{},1).head;
-    db.close();const ChainDB::SelectedHandoffOpen permit(d.candidate_path);db.dir_=d.candidate_path;
-    Need(db.initAttempt(d.candidate_path,false,false,&permit));
-    // Writable Open may change RocksDB LOG/MANIFEST bookkeeping, never logical
-    // rows, original files, completed choice or held directory identity.
-    Require(HandoffStoreDigest(db,{})==rows);d.candidate_files=InspectHandoffFiles(d.candidate_path,{},{});
-    CheckCompletedActivationRoot(guard,prepared);VerifyCatalogTransferProof(*retained,*headers);
     const auto original_binding=CheckActivationSource(*d.source,*headers,*retained,{});
     auto result=std::unique_ptr<OrchardCompactStartup>(new OrchardCompactStartup());
     if(original_binding->imported)result->imported_header_prefix_=OrchardCompactStartup::ImportedHeaderPrefix{
         retained->parent_catalog.block,retained->parent_catalog.height};
     result->source_=&db;result->mutex_=&mutex;
-    result->selected_consistency_=std::shared_ptr<const OrchardSelectedConsistency>(new OrchardSelectedConsistency(db,mutex,d.record.origin));
     result->activation_delivery_origin_=delivery_origin;
-    result->owner_=std::make_unique<OrchardCompactChainstate>();
-    result->owner_->selected_=std::make_shared<const OrchardCompactChainstate::Selected>(
-        &db,&mutex,audited,retained->retirement.record,result->selected_consistency_);
     const auto tip=Need(db.getTip());result->selected_undo_.resize(uint64_t(tip.height)+1);
     for(uint64_t h=0;h<=uint64_t(tip.height);++h){
         HeaderIndexEntry checked;Require(headers->GetHeaderAtHeightCopy(uint32_t(h),checked));
@@ -679,7 +671,28 @@ std::unique_ptr<OrchardCompactStartup> OrchardSnapshotStore::OpenCompletedActiva
         result->selected_index_.push_back(std::move(index));
     }
     Require(!result->selected_index_.empty()&&result->selected_index_.back()->hash==audited.block);
-    result->selected_consistency_->Check(db);CheckCompletedActivationRoot(guard,prepared);VerifyCatalogTransferProof(*retained,*headers);
+    VerifyCatalogTransferProof(*retained,*headers);
+    const auto rows=HandoffStoreDigest(db,{});
+    if(before_writable)before_writable();
+    // The entire replay and index reconstruction used the read-only engine.
+    // Recheck its physical inventory immediately before authorizing write access.
+    CheckCompletedActivationRoot(guard,prepared);
+    db.close();
+    const ChainDB::SelectedHandoffOpen permit(d.candidate_path);
+    db.dir_=d.candidate_path;
+    Need(db.initAttempt(d.candidate_path,false,false,&permit));
+    if(after_writable)after_writable(db);
+    // RocksDB can rotate logs, flush and compact as soon as writable Open
+    // returns. Authenticate the held directories, controls, immutable original
+    // and every selected row across this boundary while admission is closed.
+    CheckCompletedActivationBinding(guard,prepared);
+    Require(HandoffStoreDigest(db,{})==rows);
+    // The consistency owner binds to the opened engine generation.
+    result->selected_consistency_=std::shared_ptr<const OrchardSelectedConsistency>(
+        new OrchardSelectedConsistency(db,mutex,d.record.origin));
+    result->owner_=std::make_unique<OrchardCompactChainstate>();
+    result->owner_->selected_=std::make_shared<const OrchardCompactChainstate::Selected>(
+        &db,&mutex,audited,retained->retirement.record,result->selected_consistency_);
     return result; // Unpublished service startup material, not admission or a tip.
 #endif
 }
