@@ -8,6 +8,7 @@
 pub use dinero_orchard_backend as historical_backend;
 mod consensus;
 mod exit;
+mod fingerprint;
 mod ffi;
 mod legacy;
 mod native;

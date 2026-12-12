@@ -24,8 +24,8 @@ sha2 = "=0.10.9"
 bech32 = "=0.11.1"
 rand = "=0.10.3"
 rayon = "=1.12.0"
+halo2_proofs = "=0.4.0"
+dinero_halo2 = { package = "dinero-v2-halo2_proofs", path = "build/deps/halo2_proofs" }
 
 [dev-dependencies]
 hex = "=0.4.3"
-halo2_proofs = "=0.4.0"
-dinero_halo2 = { package = "dinero-v2-halo2_proofs", path = "build/deps/halo2_proofs" }

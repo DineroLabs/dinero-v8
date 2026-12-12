@@ -4,6 +4,7 @@
 #include "consensus/block_index.h"
 #include "consensus/shielded/resource_limits.h"
 #include "daemon/mempool.h"
+#include "orchard_transaction.h"
 #include "daemon/relay_transaction_reader.h"
 #include "dinero/compat/int128.hpp"
 #include "primitives/block.h"  // Block type for onBlockConnected/onBlockDisconnected
@@ -24,6 +25,7 @@
 #include "consensus/pq/p2mr_consensus.h"   // Phase 8 Commit 2: ComputeVWU for fee/eviction/RBF ordering
 #include "consensus/chainparams.h"
 #include "consensus/orchard_profile.h"
+#include "consensus/dinero_shielded_profile.h"
 #include "consensus/interfaces/iconsensus_utxo_set.h"
 #include "consensus/shielded/binding_sig.h"
 #include "consensus/shielded/shielded_serialization.h"
@@ -3237,19 +3239,23 @@ size_t Mempool::applyBlockConnectedLocked(const ConnectedBlockEffects& effects, 
     std::vector<uint256> conflict_queue;
     std::vector<uint256> to_remove;
     const bool legacy_retired = consensus::OrchardActiveForHeight(Params(), height);
+    const bool orchard_v2_retired = Params().name=="regtest" &&
+        consensus::DineroShieldedActive(2,height);
     to_remove.reserve(m_transactions.size());
     for (const auto& [txid, entry] : m_transactions) {
         if (confirmed_txids.count(txid)) {
             to_remove.push_back(txid);
             continue;
         }
-        // A spend admitted for the last historical block cannot remain
-        // pending after the legacy pool retires. Remove it and its descendants
-        // in the same block-connected update as ordinary conflicts; template
-        // exclusion alone would leave an unmineable payment in the mempool.
-        bool conflict = legacy_retired && entry.tx.HasBody() &&
-            !entry.tx.IsOrchard() &&
-            UsesShieldedValueSemantics(entry.tx.Historical());
+        // Both profile transitions retire pending bodies that can no longer
+        // be mined. Remove them and their descendants with block conflicts;
+        // template exclusion alone leaves an unmineable private transaction
+        // reserving the mempool until its ordinary expiry.
+        bool conflict = entry.tx.HasBody() &&
+            ((legacy_retired && !entry.tx.IsOrchard() &&
+              UsesShieldedValueSemantics(entry.tx.Historical())) ||
+             (orchard_v2_retired && entry.tx.IsOrchard() &&
+              !entry.tx.Orchard().IsDinero()));
         for (const auto& spent : entry.tx.Inputs()) {
             if (block_spends.count(spent)) { conflict = true; break; }
         }

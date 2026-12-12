@@ -1,5 +1,9 @@
 # Dinero Option B migration balance review
 
+The original packet below records the earlier audit target. See
+[REMEDIATION.md](REMEDIATION.md) for the later Core fixes, new regtest block
+evidence, released-circuit provenance and remaining review obligations.
+
 **Review target** — Dinero Core `546ebdca5e341a846154fc9ff9722750a0a57610`, private regtest upgrade `DN02`, migration transaction kind 1. The accompanying audit revision adds tests and review material. The consensus implementation under review is the target revision. The independent cryptographic assessment is open.
 
 **Question for the reviewer** — Can any accepted migration create spendable Dinero notes whose total value, plus its public fee, exceeds the value of the historically spendable Orchard notes it consumes? A prover can choose its own keys, both sets of actions, witnesses, randomness, public key and transactions. Validators must establish conservation without help from the wallet or disclosure of the transfer total.

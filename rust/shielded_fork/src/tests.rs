@@ -157,59 +157,10 @@ fn entire_note_withdrawal_binds_the_destination_and_debits_the_reserve() {
     assert_eq!(state.shielded_supply(), 4900);
 }
 
-// Pin the exact same VK representation as the Dinero qualification workflow.
-// Only the witness-independent circuit shape enters this key-generation probe.
-macro_rules! vk_fingerprint {
-    ($suite:ident, $halo:ident) => {{
-        use pasta_curves::{pallas, vesta};
-        use $suite::{
-            builder::SpendInfo,
-            bundle::BundleVersion,
-            circuit::Circuit,
-            keys::{FullViewingKey, Scope, SpendingKey},
-            note::{NoteVersion, RandomSeed, Rho},
-            tree::{MerkleHashOrchard, MerklePath},
-            value::{NoteValue, ValueCommitTrapdoor},
-            Note,
-        };
-        let sk = SpendingKey::from_bytes([7; 32]).unwrap();
-        let fvk = FullViewingKey::from(&sk);
-        let addr = fvk.address_at(0u32, Scope::External);
-        let note = |rho| {
-            Note::from_parts(
-                addr,
-                NoteValue::from_raw(1),
-                rho,
-                RandomSeed::from_bytes([1; 32], &rho).unwrap(),
-                NoteVersion::V2,
-            )
-            .unwrap()
-        };
-        let input = note(Rho::from_bytes(&[0; 32]).unwrap());
-        let output = note(Rho::from_bytes(&input.nullifier(&fvk).to_bytes()).unwrap());
-        let path = MerklePath::from_parts(
-            0,
-            std::array::from_fn(|l| MerkleHashOrchard::empty_root((l as u8).into())),
-        );
-        let circuit = Circuit::from_action_context(
-            SpendInfo::new(fvk, input, path).unwrap(),
-            output,
-            pallas::Scalar::one(),
-            ValueCommitTrapdoor::from_bytes([0; 32]).unwrap(),
-            BundleVersion::orchard_v2().circuit_version(),
-        )
-        .unwrap();
-        let params = $halo::poly::commitment::Params::<vesta::Affine>::new(11);
-        let vk = $halo::plonk::keygen_vk(&params, &circuit).unwrap();
-        hex::encode(Sha256::digest(format!("{:#?}\n", vk.pinned()).as_bytes()))
-    }};
-}
-
 #[test]
 fn migration_verifier_fingerprints() {
-    let legacy_vk = vk_fingerprint!(orchard, halo2_proofs);
-    let candidate_vk = vk_fingerprint!(dinero_orchard, dinero_halo2);
-    let exit_vk = vk_fingerprint!(exit_orchard, dinero_halo2);
+    let [legacy_vk, exit_vk, candidate_vk] = crate::fingerprint::actual();
+    assert_eq!(crate::fingerprint::check(), Ok(()));
     assert_eq!(
         exit_vk,
         "54fda8af4ff49013866794b4772f5ddd806471caaafc5dde8a43524bafdc9894"

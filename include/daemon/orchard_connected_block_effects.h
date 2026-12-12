@@ -16,13 +16,10 @@ inline ConnectedBlockEffects BuildOrchardConnectedBlockEffects(
     for (const auto& parsed : block.Transactions()) {
         effects.confirmed_txids.push_back(parsed.GetTxid().AsUint256());
         if (parsed.IsOrchard()) {
-            const auto& facts = parsed.Orchard().UnverifiedFacts();
-            // Consensus consumes every action nullifier, including dummy spends.
-            for (size_t i = 0; i < facts.action_count; ++i) {
-                std::array<uint8_t, 32> nullifier;
-                std::copy_n(facts.nullifiers[i], nullifier.size(), nullifier.begin());
+            // Include historical exit and native action nullifiers. The native
+            // facts alone omit the old note spent by a private migration.
+            for (const auto& nullifier : parsed.Orchard().Nullifiers())
                 effects.orchard_nullifiers.push_back(nullifier);
-            }
             for (const auto& input : parsed.Orchard().Inputs()) {
                 uint256 hash;
                 std::copy(input.txid_wire.begin(), input.txid_wire.end(), hash.begin());

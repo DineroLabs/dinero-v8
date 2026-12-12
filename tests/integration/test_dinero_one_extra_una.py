@@ -14,6 +14,9 @@ import tempfile
 from test_dinero_migration_conservation import CatalogNode, coinbase_amount, follow, read_reserve, write_public_blocks
 from test_orchard_daemon_wallet_cycle import RpcError
 
+if not __debug__:
+    raise RuntimeError("Regtest audit assertions require unoptimized Python")
+
 # First external Orchard receiver for the published test spending key [7; 32].
 RECEIVER = "rdinorch1q9z4jq5updwml9quttgcrf073azmx33s72wserwcmswvx4ensm6pdjejgye32mtj8h67vtght5qdw"
 SUITE = Path(__file__).resolve().parents[2] / "rust/shielded_fork"

@@ -85,13 +85,17 @@ uint256 MigrationStateRoot(const OrchardSnapshotSection& parent, const OrchardBl
 }
 
 OrchardBlockCandidate Assemble(const OrchardSnapshotSection& parent, const OrchardBlockCandidate& control,
-                               const Bytes& frame) {
+                               const Bytes& frame, uint64_t coinbase_bonus = 0) {
     auto header = control.Header();
     const auto context = SelectedOrchardBlockContext(header, height).value();
     const auto tx = ParsedTransaction::DecodeExact(frame, TransactionReadMode::StagedOrchard);
     auto coinbase = control.Transactions().front().Historical();
     Check(coinbase.IsCoinbase() && coinbase.vout.size() == 4 && control.Utreexo().has_value(),
           "unexpected control block shape");
+    if (coinbase_bonus) {
+        coinbase.vout.front().value = AmountUna::Una(
+            coinbase.vout.front().value.GetUna() + coinbase_bonus);
+    }
 
     const auto state = MigrationStateRoot(parent, context, tx.Orchard());
     const std::array<WTxId, 2> witnesses{WTxId(uint256{}), tx.GetWtxid()};
@@ -150,11 +154,25 @@ void CheckAuthorization(const OrchardSnapshotSection& snapshot, const OrchardBlo
         std::cout << "block_coin_binding_status=" << e.Status() << '\n';
     }
 }
+void CheckRewardOverclaim(const OrchardSnapshotSection& snapshot, const OrchardBlockCandidate& block) {
+    const auto parent = OrchardBlockCandidate::DecodeExact(snapshot.base_body).Header();
+    const auto context = SelectedOrchardBlockContext(block.Header(), height).value();
+    const auto view = CaptureOrchardCatalogCoins(block, context, parent, snapshot.base_catalog,
+        [&](const uint256& key) { return ReadOrchardSnapshotNode(snapshot, key); });
+    try {
+        (void)PrepareOrchardBlockCoinsUnderChainstateLock(block, context, view, {}, true);
+        throw std::runtime_error("Core block coins accepted an excessive miner reward");
+    } catch (const OrchardBlockCoinError& error) {
+        Check(error.Code() == OrchardBlockCoinErrorCode::Reward, "unexpected excessive-reward failure");
+        std::cout << "block_coin_reward_status=Reward\n";
+    }
+}
 } // namespace
 
 int main(int argc, char** argv) {
     try {
-        Check(argc == 6, "usage: dinero_migration_block_fixture parent.snapshot balanced-block.bin balanced.bin extra-una.bin output.bin");
+        Check(argc == 6 || argc == 7,
+              "usage: dinero_migration_block_fixture parent.snapshot balanced-block.bin balanced.bin extra-una.bin output.bin [overclaim-output.bin]");
         SelectParams(Chain::REGTEST);
         auto& params = MutableParams();
         params.regtest_enforce_pow = true;
@@ -186,6 +204,16 @@ int main(int argc, char** argv) {
         output.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
         output.close();
         Check(output.good(), "cannot write excess block");
+        if (argc == 7) {
+            const auto overclaim = Assemble(parent, recorded, balanced_frame, 1);
+            CheckRewardOverclaim(parent, overclaim);
+            std::ofstream extra_output(argv[6], std::ios::binary);
+            const auto& extra_bytes = overclaim.WireBytes();
+            extra_output.write(reinterpret_cast<const char*>(extra_bytes.data()), extra_bytes.size());
+            extra_output.close();
+            Check(extra_output.good(), "cannot write overclaim block");
+            std::cout << "overclaim_block=" << overclaim.Header().GetHash().GetHex() << '\n';
+        }
         std::cout << "balanced_block_reproduced=" << balanced.Header().GetHash().GetHex()
                   << "\nexcess_block=" << excess.Header().GetHash().GetHex() << '\n';
         return 0;

@@ -476,8 +476,29 @@ mod tests {
         accepted
             .verify_authorizations(crate::tests::domain())
             .unwrap();
+        let alternate = migrate(
+            crate::tests::domain(),
+            &sk,
+            &[(note, path.clone())],
+            receive_address(&destination, 0),
+            18_252,
+            &mut StdRng::from_seed([0x79; 32]),
+        )
+        .unwrap();
+        alternate
+            .verify_authorizations(crate::tests::domain())
+            .unwrap();
+        assert_ne!(accepted.encode().unwrap(), alternate.encode().unwrap());
+        let (crate::Body::Migration { exit: first, .. },
+             crate::Body::Migration { exit: second, .. }) = (&accepted.body, &alternate.body)
+        else { panic!("expected two migrations") };
+        assert_eq!(first.actions[0].nullifier(), second.actions[0].nullifier());
         let rejected = rejected_extra_una(note, path, 18_252);
-        for (tx, name) in [(accepted, "balanced.bin"), (rejected, "extra-una.bin")] {
+        for (tx, name) in [
+            (accepted, "balanced.bin"),
+            (alternate, "alternate.bin"),
+            (rejected, "extra-una.bin"),
+        ] {
             std::fs::write(dir.join(name), tx.encode().unwrap()).unwrap();
         }
         verify_fixture_pair(&dir);

@@ -1,5 +1,9 @@
 # Reproduce the Option B migration audit
 
+This file reproduces the original audit packet. The later remediation checkout
+and its additional running-node tests are described in
+[REMEDIATION.md](REMEDIATION.md).
+
 The packet contains the reviewed Rust and C++ sources, the pinned Rust dependency archive, the Option B Git series, recorded public regtest blocks, and the two signed migration candidates. Start in the extracted packet directory. The working directory can be anywhere writable. The examples use Python with assertions enabled. The Rust toolchain is 1.91.1. The recorded runs used Python 3.14.7 and an Apple arm64 Release build.
 
 ## Verify the files and the saved proof statements

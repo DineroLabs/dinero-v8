@@ -68,6 +68,7 @@ pub unsafe extern "C" fn dinero_shielded_v2_effect_with_payout(
         if out.is_null() {
             return Err(Status::NullArgument);
         }
+        crate::fingerprint::check()?;
         let tx = Transaction::decode(unsafe { frame(p, n)? })?;
         let mut public = PublicPayout {
             amount: 0,
@@ -123,6 +124,7 @@ pub unsafe extern "C" fn dinero_shielded_v2_authorize(
         if genesis.is_null() || out.is_null() {
             return Err(Status::NullArgument);
         }
+        crate::fingerprint::check()?;
         if verify > 1 {
             return Err(Status::Format);
         }

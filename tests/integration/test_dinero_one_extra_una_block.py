@@ -12,6 +12,9 @@ import tempfile
 from test_dinero_migration_conservation import CatalogNode, coinbase_amount, read_reserve
 from test_orchard_daemon_wallet_cycle import RpcError
 
+if not __debug__:
+    raise RuntimeError("Regtest audit assertions require unoptimized Python")
+
 
 def block_id(raw):
     return sha256(sha256(raw[:128]).digest()).hexdigest()
@@ -64,7 +67,7 @@ def run(node, builder, pair, temp):
     try:
         reply = node.raw("submitblock", [candidate.hex()])
     except RpcError as error:
-        assert (error.code, error.rpc_message) == (-32603, "Orchard detached verification unavailable"), str(error)
+        assert (error.code, error.rpc_message) == (-32603, "Orchard authorization refused"), str(error)
         rejected = dict(code=error.code, message=error.rpc_message)
     else:
         raise AssertionError(f"expected Core to reject the one-extra-una block, received {reply!r}")
