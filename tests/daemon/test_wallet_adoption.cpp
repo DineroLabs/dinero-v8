@@ -3,6 +3,9 @@
 #include "daemon/wallet_adoption.h"
 
 #include <sqlite3.h>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -19,6 +22,7 @@ namespace {
 int g_checks = 0;
 // SQLite takes UTF-8 file names; path::string() is the ANSI code page on Windows.
 static std::string Utf8(const std::filesystem::path& file) { const auto u = file.u8string(); return std::string(u.begin(), u.end()); }
+static std::filesystem::path Utf8Path(const std::string& text) { return std::filesystem::path(std::u8string(text.begin(), text.end())); }
 #define CHECK(condition) do { ++g_checks; if (!(condition)) { \
     std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #condition); std::exit(1); } } while (0)
 #define CHECK_EQ(a, b) do { ++g_checks; if (!((a) == (b))) { \
@@ -338,9 +342,24 @@ void RefusalsHappenBeforeAnythingIsWritten() {
     // An empty swaps folder is nothing to lose.
     { Folder s("src"); MakeSource(s.path); fs::create_directories(s.path / "swaps");
       CHECK_EQ(InspectWalletAdoption(s.path, target, kSmallChain).reason, std::string()); }
-    // Something unexpected inside the seed folder is refused, not skipped.
-    { Folder s("src"); MakeSource(s.path); fs::create_directories(s.path / "hd_wallet" / "nested");
-      refused(s.path, target, "source_unregistered_wallet_file"); }
+    // A swaps folder holding only the public Bitcoin header cache is fine;
+    // the cache beside anything else is still a swap folder.
+    { Folder s("src"); MakeSource(s.path); fs::create_directories(s.path / "swaps");
+      std::ofstream(s.path / "swaps" / "btc_headers.bin") << "headers";
+      CHECK_EQ(InspectWalletAdoption(s.path, target, kSmallChain).reason, std::string());
+      std::ofstream(s.path / "swaps" / "offer-1.json") << "{}";
+      refused(s.path, target, "source_has_swaps"); }
+    // A path with a line break could write a second state line into the marker.
+    { Folder s("src"); MakeSource(s.path);
+      CHECK_EQ(InspectWalletAdoption(s.path, parent.path / "new\nstate=complete", kSmallChain).reason,
+               std::string("target_not_writable"));
+      CHECK_EQ(InspectWalletAdoption(s.path / "x\ny", target, kSmallChain).reason, std::string("source_missing")); }
+#ifndef _WIN32
+    // A link inside the seed folder's subfolders is refused, not followed.
+    { Folder s("src"); MakeSource(s.path); fs::create_directories(s.path / "hd_wallet" / "backups");
+      fs::create_symlink(s.path / "wallet_registry.db", s.path / "hd_wallet" / "backups" / "link");
+      refused(s.path, target, "source_linked_path"); }
+#endif
 #ifndef _WIN32
     { Folder s("src"); MakeSource(s.path);
       const auto real = s.path / "elsewhere.db"; fs::rename(s.path / "wallets" / "wallet_Savings.db", real);
@@ -477,6 +496,99 @@ void SideStoresOfADeletedWalletAreLeftBehindNotCopied() {
     CHECK_EQ(InspectWalletAdoption(other.path, parent.path / "o2", kSmallChain).reason, std::string("source_unregistered_wallet_file"));
 }
 
+// The seed folder travels whole, subfolders included: the node keeps backups
+// of an imported seed file in hd_wallet/backups/.
+void TheSeedFolderIsCopiedWithItsSubfolders() {
+    Folder old_data("src"), parent("dst");
+    MakeSource(old_data.path);
+    fs::create_directories(old_data.path / "hd_wallet" / "backups" / "older");
+    std::ofstream(old_data.path / "hd_wallet" / "backups" / "wallet.conf.1700000000.bak", std::ios::binary) << "seed-backup-1";
+    std::ofstream(old_data.path / "hd_wallet" / "backups" / "older" / "wallet.conf.1600000000.bak", std::ios::binary) << "seed-backup-0";
+    const auto before = Snapshot(old_data.path);
+    const auto target = parent.path / "Dinero-full";
+    CHECK_EQ(AdoptWallets(old_data.path, target, kSmallChain).reason, std::string());
+    const auto bytes = [](const fs::path& file) { std::ifstream in(file, std::ios::binary); std::ostringstream o; o << in.rdbuf(); return o.str(); };
+    CHECK_EQ(bytes(target / "hd_wallet" / "wallet_state.db"), std::string("encrypted-folder-seed"));
+    CHECK_EQ(bytes(target / "hd_wallet" / "backups" / "wallet.conf.1700000000.bak"), std::string("seed-backup-1"));
+    CHECK_EQ(bytes(target / "hd_wallet" / "backups" / "older" / "wallet.conf.1600000000.bak"), std::string("seed-backup-0"));
+    CHECK(Snapshot(old_data.path) == before);
+}
+
+// "Already copied" is only true for the wallets that were copied. The same
+// place holding a different wallet list (another disk at the same mount
+// point, a restored backup, a wallet created since) must not pass for done.
+void ADifferentWalletListAtTheSamePlaceIsNotAlreadyCopied() {
+    Folder old_data("src"), parent("dst");
+    MakeSource(old_data.path);
+    const auto target = parent.path / "Dinero-full";
+    CHECK_EQ(AdoptWallets(old_data.path, target, kSmallChain).reason, std::string());
+    CHECK(InspectWalletAdoption(old_data.path, target, kSmallChain).already_adopted);
+    const auto copied = Snapshot(target);
+    // A wallet appears in the old folder afterwards.
+    Sql(old_data.path / "wallets" / "wallet_Later.db", "CREATE TABLE keys(k TEXT);INSERT INTO keys VALUES('later-seed');");
+    Sql(old_data.path / "wallet_registry.db", "INSERT INTO wallets(id,name,path) VALUES(12,'Later','" +
+        Utf8(old_data.path / "wallets" / "wallet_Later.db") + "');PRAGMA wal_checkpoint(TRUNCATE);");
+    const auto seen = InspectWalletAdoption(old_data.path, target, kSmallChain);
+    CHECK_EQ(seen.reason, std::string("source_changed")); CHECK(!seen.already_adopted);
+    const auto again = AdoptWallets(old_data.path, target, kSmallChain);
+    CHECK_EQ(again.reason, std::string("source_changed"));
+    CHECK(Printed(again, true).find("result=refused\nreason=source_changed\n") != std::string::npos);
+    CHECK(Snapshot(target) == copied);
+    // A marker written before the list existed is accepted as before.
+    Folder legacy_old("src"), legacy_parent("dst");
+    MakeSource(legacy_old.path);
+    const auto legacy = legacy_parent.path / "Dinero-full";
+    CHECK_EQ(AdoptWallets(legacy_old.path, legacy, kSmallChain).reason, std::string());
+    std::ofstream(legacy / kRecoveryTargetMarker, std::ios::trunc)
+        << "wallet_recovery_target_version=1\nstate=complete\nsource="
+        << Utf8(fs::absolute(legacy_old.path).lexically_normal()) << "\n";
+    CHECK(InspectWalletAdoption(legacy_old.path, legacy, kSmallChain).already_adopted);
+}
+
+// A wallet whose "encrypted" setting is still only in its write-ahead log
+// (the node was killed, or is being copied from a backup taken while it ran):
+// the copy must report it locked. Reading the old file in place cannot see
+// the log; the settled copy can.
+void LockedIsReadFromTheSettledCopy() {
+    Folder old_data("src"), parent("dst");
+    MakeSource(old_data.path, false);
+    const auto wallet = old_data.path / "wallets" / "wallet_Late.db";
+    Sql(wallet, "PRAGMA journal_mode=WAL;CREATE TABLE keys(k TEXT);INSERT INTO keys VALUES('late-seed');PRAGMA wal_checkpoint(TRUNCATE);");
+    Sql(old_data.path / "wallet_registry.db", "INSERT INTO wallets(id,name,path,encrypted) VALUES(8,'Late','" +
+        Utf8(wallet) + "',0);PRAGMA wal_checkpoint(TRUNCATE);");
+    // A connection that stays open keeps its commit in the log, uncheckpointed.
+    sqlite3* open_wallet = nullptr;
+    CHECK(sqlite3_open(Utf8(wallet).c_str(), &open_wallet) == SQLITE_OK);
+    CHECK(sqlite3_exec(open_wallet, "PRAGMA wal_autocheckpoint=0;"
+        "CREATE TABLE encryption_metadata(id INTEGER PRIMARY KEY,encrypted INTEGER);"
+        "INSERT INTO encryption_metadata VALUES(1,1);", nullptr, nullptr, nullptr) == SQLITE_OK);
+    CHECK(fs::file_size(Utf8Path(Utf8(wallet) + "-wal")) > 0);
+    const auto target = parent.path / "Dinero-full";
+    const auto report = AdoptWallets(old_data.path, target, kSmallChain);
+    CHECK(sqlite3_close(open_wallet) == SQLITE_OK);
+    CHECK_EQ(report.reason, std::string());
+    bool found = false;
+    for (const auto& w : report.wallets) if (w.name == "Late") { found = true; CHECK(w.encrypted); }
+    CHECK(found);
+    CHECK(Printed(report, true).find("wallet=8 locked=1 ") != std::string::npos);
+    CHECK_EQ(Query(target / "wallets" / "wallet_Late.db", "SELECT encrypted FROM encryption_metadata WHERE id=1"), std::string("1|\n"));
+}
+
+#ifndef _WIN32
+// A marker that cannot even be examined is not "no marker".
+void AMarkerThatCannotBeExaminedIsUnfinished() {
+    if (::geteuid() == 0) return;   // permissions do not bind root
+    Folder folder("locked-dir");
+    const auto inner = folder.path / "data";
+    fs::create_directories(inner);
+    std::ofstream(inner / kRecoveryTargetMarker) << "wallet_recovery_target_version=1\nstate=complete\nsource=/x\n";
+    fs::permissions(inner, fs::perms::none);
+    const auto state = RecoveryTargetState(inner);
+    fs::permissions(inner, fs::perms::owner_all);
+    CHECK_EQ(state, std::string("unfinished"));
+}
+#endif
+
 // Folder names outside ASCII (a Windows profile with an accented name).
 void FoldersWithNonAsciiNamesWork() {
     Folder parent("dst");
@@ -503,6 +615,12 @@ int main() {
     TheSameSourceUnderAnotherSpellingIsRecognised();
     FoldersWithNonAsciiNamesWork();
     ARegistryRowThatNeverHadAFileDoesNotBlockTheCopy();
+    TheSeedFolderIsCopiedWithItsSubfolders();
+    ADifferentWalletListAtTheSamePlaceIsNotAlreadyCopied();
+    LockedIsReadFromTheSettledCopy();
+#ifndef _WIN32
+    AMarkerThatCannotBeExaminedIsUnfinished();
+#endif
     SideStoresOfADeletedWalletAreLeftBehindNotCopied();
     InspectChangesNothingAndListsWallets();
     AdoptCopiesRewritesPathsAndLeavesTheOldFolderAlone();

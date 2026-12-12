@@ -96,6 +96,22 @@ for mode in --adopt-wallets-status --adopt-wallets; do
 done
 [ ! -e "$T/old/new2" ] && [ ! -e "$T/links/new2" ] && [ ! -e "$T/dots-new" ] || fail "a folder was created for a refused path"; ok
 rm -rf "$T/links"
+#    An old folder that cannot be written (a read-only disk, a backup) cannot
+#    take the lock file, and no node can be running in it. It is copied, not
+#    reported as in use.
+cp -R "$T/old" "$T/readonly"; rm -f "$T/readonly/dinerod.lock" "$T/readonly/dinerod.pid"
+python3 - "$T/readonly" <<'PY' || fail "could not point the read-only fixture at itself"
+import sqlite3, sys
+r = sqlite3.connect(sys.argv[1] + "/wallet_registry.db")
+r.execute("UPDATE wallets SET path=?", (sys.argv[1] + "/wallets/wallet_Carried.db",)); r.commit(); r.close()
+PY
+chmod -R a-w "$T/readonly"
+if [ "$(id -u)" -ne 0 ]; then
+    "$D" --adopt-wallets-status --from "$T/readonly" --datadir "$T/from-readonly" > "$T/ro.out" 2>&1
+    grep -q '^result=ready$' "$T/ro.out" || { cat "$T/ro.out"; chmod -R u+w "$T/readonly"; fail "a read-only old folder was not accepted"; }; ok
+    [ "$(ls -A "$T/readonly" | sort | tr '\n' ' ')" = "wallet_registry.db wallets " ] || { chmod -R u+w "$T/readonly"; fail "something was created in a read-only old folder"; }; ok
+fi
+chmod -R u+w "$T/readonly"
 [ ! -e "$T/old/recovery" ] || fail "a folder was created inside the old folder"; ok
 
 # 1. An unfinished copy: the node must not start there.

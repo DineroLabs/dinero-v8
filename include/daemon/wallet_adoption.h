@@ -54,6 +54,8 @@ struct AdoptionReport {
     // Empty when adoption is possible (or already done). Otherwise one of:
     //   source_missing, source_is_target, target_inside_source,
     //   source_inside_target, source_has_legacy_seed_file, source_linked_path,
+    //   source_changed (the new folder holds a finished copy of this old
+    //   folder, but the old folder's wallet list is no longer the one copied),
     //   source_registry_missing, source_registry_unreadable,
     //   source_registry_unknown, source_no_wallets, source_wallet_name_unsafe,
     //   source_wallet_file_missing, source_unregistered_wallet_file,

@@ -1,4 +1,5 @@
 #include "daemon/wallet_adoption.h"
+#include "wallet/wallet_paths.h"
 
 #include <sqlite3.h>
 
@@ -23,6 +24,13 @@
 namespace dinero::daemon {
 namespace {
 namespace fs = std::filesystem;
+
+// Text for a path, and back, always UTF-8. path::string() is the ANSI code
+// page on Windows: it names another file for any non-English letter, and it
+// throws for a letter the code page does not have. Wallet names, SQLite file
+// names, the registry's stored paths and the marker are all UTF-8, as in the
+// node (wallet/wallet_paths.h).
+std::string Utf8(const fs::path& path) { return wallet::Utf8String(path); }
 
 struct Refusal {
     std::string reason, detail;
@@ -202,18 +210,18 @@ std::vector<RegistryRow> ReadRegistry(sqlite3* db) {
 void SyncFile(const fs::path& file) {
 #ifdef _WIN32
     const int fd = ::_wopen(file.c_str(), _O_RDWR | _O_BINARY);
-    if (fd < 0 || ::_commit(fd) != 0) { if (fd >= 0) ::_close(fd); Refuse("copy_failed", file.filename().string()); }
+    if (fd < 0 || ::_commit(fd) != 0) { if (fd >= 0) ::_close(fd); Refuse("copy_failed", Utf8(file.filename())); }
     ::_close(fd);
 #else
     const int fd = ::open(file.c_str(), O_RDONLY);
-    if (fd < 0 || ::fsync(fd) != 0) { if (fd >= 0) ::close(fd); Refuse("copy_failed", file.filename().string()); }
+    if (fd < 0 || ::fsync(fd) != 0) { if (fd >= 0) ::close(fd); Refuse("copy_failed", Utf8(file.filename())); }
     ::close(fd);
 #endif
 }
 void SyncDir(const fs::path& dir) {
 #ifndef _WIN32   // Windows has no handle-based folder flush; NTFS journals renames
     const int fd = ::open(dir.c_str(), O_RDONLY);
-    if (fd < 0 || ::fsync(fd) != 0) { if (fd >= 0) ::close(fd); Refuse("copy_failed", dir.filename().string()); }
+    if (fd < 0 || ::fsync(fd) != 0) { if (fd >= 0) ::close(fd); Refuse("copy_failed", Utf8(dir.filename())); }
     ::close(fd);
 #else
     (void)dir;
@@ -225,14 +233,14 @@ void SyncTree(const fs::path& root) {
         if (entry.is_regular_file()) SyncFile(entry.path());
         else if (entry.is_directory()) SyncDir(entry.path());
     }
-    if (error) Refuse("copy_failed", root.filename().string());
+    if (error) Refuse("copy_failed", Utf8(root.filename()));
     SyncDir(root);
 }
 
 void CopyExact(const fs::path& from, const fs::path& to) {
     std::error_code error;
     fs::copy_file(from, to, fs::copy_options::none, error);
-    if (error) Refuse("copy_failed", from.filename().string());
+    if (error) Refuse("copy_failed", Utf8(from.filename()));
 }
 // Copies a database and whichever sidecars exist, then proves each copy is
 // byte-identical to its source.
@@ -240,17 +248,17 @@ void CopyFamily(const fs::path& from_db, const fs::path& to_db) {
     for (const auto* suffix : kSidecars) {
         auto from = from_db, to = to_db; from += suffix; to += suffix;
         if (!Exists(from)) continue;
-        if (IsLink(from)) Refuse("source_linked_path", from.filename().string());
+        if (IsLink(from)) Refuse("source_linked_path", Utf8(from.filename()));
         CopyExact(from, to);
         std::ifstream a(from, std::ios::binary), b(to, std::ios::binary);
-        if (!a || !b) Refuse("verify_failed", from.filename().string());
+        if (!a || !b) Refuse("verify_failed", Utf8(from.filename()));
         std::vector<char> x(1 << 16), y(1 << 16);
         for (;;) {
             a.read(x.data(), std::streamsize(x.size()));
             b.read(y.data(), std::streamsize(y.size()));
             if (a.gcount() != b.gcount() ||
                 !std::equal(x.begin(), x.begin() + a.gcount(), y.begin()))
-                Refuse("verify_failed", from.filename().string());
+                Refuse("verify_failed", Utf8(from.filename()));
             if (a.gcount() == 0) break;
         }
     }
@@ -258,36 +266,33 @@ void CopyFamily(const fs::path& from_db, const fs::path& to_db) {
 // SQLite takes file names as UTF-8 on every platform. path::string() is the
 // ANSI code page on Windows, which SQLite misreads for any non-ASCII letter
 // (a profile folder with an accented name made every copy fail to verify).
-std::string SqliteFileName(const fs::path& file) {
-    const auto utf8 = file.u8string();
-    return std::string(utf8.begin(), utf8.end());
-}
+std::string SqliteFileName(const fs::path& file) { return Utf8(file); }
 // Folds a copied database's write-ahead log into the copy and checks it.
 void SettleCopy(const fs::path& db_path, sqlite3** keep = nullptr) {
     Db db;
     if (sqlite3_open_v2(SqliteFileName(db_path).c_str(), &db.raw, SQLITE_OPEN_READWRITE, nullptr) != SQLITE_OK)
-        Refuse("verify_failed", db_path.filename().string());
+        Refuse("verify_failed", Utf8(db_path.filename()));
     Statement check;
     if (sqlite3_exec(db.raw, "PRAGMA wal_checkpoint(TRUNCATE)", nullptr, nullptr, nullptr) != SQLITE_OK ||
         sqlite3_prepare_v2(db.raw, "PRAGMA quick_check", -1, &check.raw, nullptr) != SQLITE_OK ||
         sqlite3_step(check.raw) != SQLITE_ROW)
-        Refuse("verify_failed", db_path.filename().string());
+        Refuse("verify_failed", Utf8(db_path.filename()));
     const auto* verdict = sqlite3_column_text(check.raw, 0);
     if (!verdict || std::string(reinterpret_cast<const char*>(verdict)) != "ok")
-        Refuse("verify_failed", db_path.filename().string());
+        Refuse("verify_failed", Utf8(db_path.filename()));
     if (keep) { *keep = db.raw; db.raw = nullptr; }
 }
 
 fs::path WalletFile(const fs::path& datadir, const std::string& name) {
-    return datadir / "wallets" / ("wallet_" + name + ".db");
+    return datadir / "wallets" / wallet::Utf8Path("wallet_" + name + ".db");
 }
 fs::path P2mrFile(const fs::path& datadir, const std::string& name) {
-    return datadir / "wallets" / ("v7_p2mr_" + name + ".sqlite");
+    return datadir / "wallets" / wallet::Utf8Path("v7_p2mr_" + name + ".sqlite");
 }
 // The retired shielded pool's per-wallet note store. Wallets created before
 // Orchard have one beside the wallet database.
 fs::path NotesFile(const fs::path& datadir, const std::string& name) {
-    return datadir / "wallets" / ("shielded_notes_" + name + ".sqlite");
+    return datadir / "wallets" / wallet::Utf8Path("shielded_notes_" + name + ".sqlite");
 }
 // A wallet's optional side stores, copied with it when present.
 std::vector<fs::path> SideStores(const fs::path& datadir, const std::string& name) {
@@ -297,6 +302,10 @@ fs::path MarkerFile(const fs::path& datadir) { return datadir / kRecoveryTargetM
 
 struct Marker {
     std::string state, source;
+    // The old folder's registry rows ("<id> <name>", sorted) when the copy was
+    // made. Absent in a marker written before this list existed.
+    bool has_wallets = false;
+    std::vector<std::string> wallets;
 };
 Marker ReadMarker(const fs::path& datadir) {
     Marker marker;
@@ -305,14 +314,19 @@ Marker ReadMarker(const fs::path& datadir) {
     while (std::getline(in, line)) {
         if (line.rfind("state=", 0) == 0) marker.state = line.substr(6);
         if (line.rfind("source=", 0) == 0) marker.source = line.substr(7);
+        if (line.rfind("wallets=", 0) == 0) marker.has_wallets = true;
+        if (line.rfind("wallet=", 0) == 0) marker.wallets.push_back(line.substr(7));
     }
     return marker;
 }
-void WriteMarker(const fs::path& datadir, const std::string& state, const fs::path& source) {
+void WriteMarker(const fs::path& datadir, const std::string& state, const fs::path& source,
+                 const std::vector<std::string>& wallets) {
     const auto temp = datadir / (std::string(kRecoveryTargetMarker) + ".tmp");
     {
         std::ofstream out(temp, std::ios::trunc);
-        out << "wallet_recovery_target_version=1\nstate=" << state << "\nsource=" << source.string() << '\n';
+        out << "wallet_recovery_target_version=1\nstate=" << state << "\nsource=" << Utf8(source) << '\n';
+        out << "wallets=" << wallets.size() << '\n';
+        for (const auto& wallet : wallets) out << "wallet=" << wallet << '\n';
         out.flush();
         if (!out) Refuse("target_not_writable", kRecoveryTargetMarker);
     }
@@ -337,16 +351,23 @@ bool HasWalletMaterial(const fs::path& datadir) {
     return false;
 }
 // Files directly inside a folder (the data-folder-wide seed store has no subfolders).
+// Subfolders are included: the node keeps backups of an imported seed file in
+// hd_wallet/backups/. Links and anything that is not a file or folder refuse.
 std::vector<fs::path> PlainFiles(const fs::path& dir) {
     std::vector<fs::path> files;
     std::error_code error;
     if (!fs::is_directory(dir, error) || error) return files;
     for (const auto& entry : fs::directory_iterator(dir, error)) {
-        if (IsLink(entry.path())) Refuse("source_linked_path", entry.path().filename().string());
-        if (!entry.is_regular_file()) Refuse("source_unregistered_wallet_file", (dir.filename() / entry.path().filename()).string());
+        if (IsLink(entry.path())) Refuse("source_linked_path", Utf8(entry.path().filename()));
+        std::error_code kind;
+        if (entry.is_directory(kind) && !kind) {
+            for (auto& file : PlainFiles(entry.path())) files.push_back(std::move(file));
+            continue;
+        }
+        if (!entry.is_regular_file()) Refuse("source_unregistered_wallet_file", Utf8(dir.filename() / entry.path().filename()));
         files.push_back(entry.path());
     }
-    if (error) Refuse("source_registry_unreadable", dir.filename().string());
+    if (error) Refuse("source_registry_unreadable", Utf8(dir.filename()));
     std::sort(files.begin(), files.end());
     return files;
 }
@@ -365,7 +386,7 @@ std::string SideStoreOwner(const std::string& file_name) {
 }
 // Imported descriptor wallets keep their own database beside the others.
 bool IsDescriptorStore(const fs::path& file) {
-    const auto name = file.filename().string();
+    const auto name = Utf8(file.filename());
     for (const auto* suffix : kSidecars) {
         const std::string tail = std::string(".db") + suffix;
         if (name.rfind("descriptor_", 0) == 0 && name.size() > 11 + tail.size() &&
@@ -377,9 +398,9 @@ bool IsDescriptorStore(const fs::path& file) {
 // The folder a marker names and the one given now: the same place even when
 // spelled differently (a trailing separator, a relative path, a linked parent).
 bool SameFolder(const std::string& recorded, const fs::path& now) {
-    if (recorded == now.string()) return true;
+    if (recorded == Utf8(now)) return true;
     std::error_code error;
-    const fs::path then(recorded);
+    const fs::path then = wallet::Utf8Path(recorded);
     if (fs::equivalent(then, now, error) && !error) return true;
     error.clear();
     const auto a = fs::weakly_canonical(then, error);
@@ -389,6 +410,9 @@ bool SameFolder(const std::string& recorded, const fs::path& now) {
 }
 
 bool IsSameOrInside(const fs::path& inner, const fs::path& outer);
+
+struct Plan;
+std::vector<std::string> MarkerWallets(const Plan& plan);
 
 struct Plan {
     fs::path source, target;
@@ -407,6 +431,14 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
     plan.target = fs::absolute(target_in).lexically_normal();
     auto& report = plan.report;
     report.target_free_bytes = FreeBytes(plan.target);
+
+    // A line break in a path could write a second "state=" line into the marker.
+    const auto has_control = [](const fs::path& path) {
+        const auto text = Utf8(path);
+        return std::any_of(text.begin(), text.end(), [](unsigned char c) { return c < 0x20 || c == 0x7f; });
+    };
+    if (has_control(plan.source)) Refuse("source_missing");
+    if (has_control(plan.target)) Refuse("target_not_writable");
 
     std::error_code error;
     if (!fs::is_directory(plan.source, error) || error) Refuse("source_missing");
@@ -461,7 +493,7 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
         for (const auto& db : {file, p2mr, notes})
             for (const auto* suffix : kSidecars) {
                 auto part = db; part += suffix;
-                if (Exists(part) && IsLink(part)) Refuse("source_linked_path", part.filename().string());
+                if (Exists(part) && IsLink(part)) Refuse("source_linked_path", Utf8(part.filename()));
                 expected.insert(part);
             }
         AdoptionWallet wallet;
@@ -482,7 +514,7 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
     for (const auto& entry : fs::directory_iterator(plan.source / "wallets", error)) {
         if (expected.count(entry.path())) continue;
         if (IsDescriptorStore(entry.path())) {
-            if (IsLink(entry.path())) Refuse("source_linked_path", entry.path().filename().string());
+            if (IsLink(entry.path())) Refuse("source_linked_path", Utf8(entry.path().filename()));
             plan.descriptor_files.push_back(entry.path());
             continue;
         }
@@ -490,7 +522,7 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
         // its side stores. With no wallet database and no row they belong to
         // no wallet any more. They stay in the old folder and are not copied:
         // a new wallet under the same name must never take them over.
-        const auto owner = SideStoreOwner(entry.path().filename().string());
+        const auto owner = SideStoreOwner(Utf8(entry.path().filename()));
         if (!owner.empty() && !FamilyBytes(WalletFile(plan.source, owner)) && !Exists(WalletFile(plan.source, owner)) &&
             std::none_of(plan.rows.begin(), plan.rows.end(), [&](const RegistryRow& row) { return row.name == owner; })) {
             ++report.left_behind;
@@ -502,7 +534,7 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
             ++report.left_behind;
             continue;
         }
-        Refuse("source_unregistered_wallet_file", entry.path().filename().string());
+        Refuse("source_unregistered_wallet_file", Utf8(entry.path().filename()));
     }
     if (error) Refuse("source_registry_unreadable", "wallets");
     if (report.wallets.empty()) Refuse("source_no_wallets");
@@ -521,9 +553,14 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
     {
         std::error_code swaps_error;
         const auto swaps = plan.source / "swaps";
-        if (Exists(swaps) && (!fs::is_directory(swaps, swaps_error) || swaps_error ||
-                              fs::directory_iterator(swaps, swaps_error) != fs::directory_iterator() || swaps_error))
-            Refuse("source_has_swaps");
+        if (Exists(swaps)) {
+            if (!fs::is_directory(swaps, swaps_error) || swaps_error) Refuse("source_has_swaps");
+            // The Bitcoin header cache is public data any node downloads
+            // again; everything else here may be a swap's own secret.
+            for (const auto& entry : fs::directory_iterator(swaps, swaps_error))
+                if (entry.path().filename() != "btc_headers.bin") Refuse("source_has_swaps");
+            if (swaps_error) Refuse("source_has_swaps");
+        }
     }
     // A pool operator's ledger records payouts still owed to miners. That is
     // money state this command does not understand, so it does not move it
@@ -544,6 +581,10 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
 
     if (marker.state == "complete") {
         if (!SameFolder(marker.source, plan.source)) Refuse("target_other_source");
+        // The same place, but not the wallets that were copied: another disk
+        // at the same mount point, a restored backup, a wallet added since.
+        // Saying "already copied" would leave those wallets behind unnoticed.
+        if (marker.has_wallets && marker.wallets != MarkerWallets(plan)) Refuse("source_changed");
         report.already_adopted = true;
         return;
     }
@@ -570,6 +611,13 @@ bool IsSameOrInside(const fs::path& inner, const fs::path& outer) {
     std::error_code error;
     const auto real = fs::weakly_canonical(fs::absolute(inner), error);
     return !error && walk(real);
+}
+
+std::vector<std::string> MarkerWallets(const Plan& plan) {
+    std::vector<std::string> wallets;
+    for (const auto& row : plan.rows) wallets.push_back(std::to_string(row.id) + " " + row.name);
+    std::sort(wallets.begin(), wallets.end());
+    return wallets;
 }
 
 AdoptionReport Fail(Plan* plan, const Refusal& refusal, const fs::path& target) {
@@ -625,7 +673,7 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
         marker_was_absent = !Exists(MarkerFile(plan.target));
         // From here until "complete" the folder is unfinished: a node must not
         // start in it, and a second run starts over.
-        WriteMarker(plan.target, "unfinished", plan.source);
+        WriteMarker(plan.target, "unfinished", plan.source, MarkerWallets(plan));
         staged = true;
         const auto staging = plan.target / kStaging;
         fs::remove_all(staging, error);   // only ever this command's own folder
@@ -644,23 +692,38 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
         // imported descriptor wallets.
         const auto copy_plain = [](const fs::path& from, const fs::path& to) {
             CopyExact(from, to);
-            if (FileBytes(from) != FileBytes(to)) Refuse("verify_failed", from.filename().string());
+            if (FileBytes(from) != FileBytes(to)) Refuse("verify_failed", Utf8(from.filename()));
             std::ifstream a(from, std::ios::binary), b(to, std::ios::binary);
             if (!a || !b || !std::equal(std::istreambuf_iterator<char>(a), std::istreambuf_iterator<char>(),
                                         std::istreambuf_iterator<char>(b)))
-                Refuse("verify_failed", from.filename().string());
+                Refuse("verify_failed", Utf8(from.filename()));
         };
         for (const auto& file : plan.descriptor_files) copy_plain(file, staging / "wallets" / file.filename());
         if (!plan.seed_files.empty()) {
             fs::create_directories(staging / "hd_wallet", error);
             if (error) Refuse("target_not_writable");
-            for (const auto& file : plan.seed_files) copy_plain(file, staging / "hd_wallet" / file.filename());
+            for (const auto& file : plan.seed_files) {
+                const auto to = staging / "hd_wallet" / file.lexically_relative(plan.source / "hd_wallet");
+                fs::create_directories(to.parent_path(), error);
+                if (error) Refuse("target_not_writable");
+                copy_plain(file, to);
+            }
         }
         // Settle the copies (never the sources) and point the copied registry
         // at the copied wallet files.
+        size_t copied = 0;
         for (const auto& row : plan.rows) {
             if (row.empty) continue;
-            SettleCopy(WalletFile(staging, row.name));
+            {
+                // The settled copy is the authority on whether the wallet is
+                // locked: reading the old file in place cannot see a setting
+                // that is still only in its write-ahead log.
+                Db settled;
+                SettleCopy(WalletFile(staging, row.name), &settled.raw);
+                if (copied < plan.report.wallets.size() && WalletFileEncrypted(settled.raw))
+                    plan.report.wallets[copied].encrypted = true;
+            }
+            ++copied;
             for (const auto& store : SideStores(staging, row.name))
                 if (Exists(store)) SettleCopy(store);
         }
@@ -671,7 +734,7 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
                 Refuse("copy_failed", "wallet_registry.db");
             for (const auto& row : plan.rows) {
                 Statement update;
-                const auto path = WalletFile(plan.target, row.name).string();
+                const auto path = Utf8(WalletFile(plan.target, row.name));
                 if (sqlite3_prepare_v2(registry.raw, "UPDATE wallets SET path=? WHERE id=? AND name=?", -1,
                                        &update.raw, nullptr) != SQLITE_OK ||
                     sqlite3_bind_text(update.raw, 1, path.c_str(), -1, SQLITE_TRANSIENT) != SQLITE_OK ||
@@ -707,7 +770,7 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
                     if (aside.empty()) Refuse("target_not_writable", "wallet-files-set-aside");
                 }
                 fs::rename(item, aside / item.filename(), error);
-                if (error) Refuse("copy_failed", item.filename().string());
+                if (error) Refuse("copy_failed", Utf8(item.filename()));
             };
             set_aside(plan.target / "wallets");
             set_aside(plan.target / "hd_wallet");
@@ -732,7 +795,7 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
         }
         fs::remove_all(staging, error);
         SyncDir(plan.target);
-        WriteMarker(plan.target, "complete", plan.source);
+        WriteMarker(plan.target, "complete", plan.source, MarkerWallets(plan));
         plan.report.recovery_target = true;
         return plan.report;
     } catch (const Refusal& refusal) {
@@ -746,7 +809,15 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
 
 std::string RecoveryTargetState(const fs::path& datadir) {
     const auto marker = ReadMarker(datadir);
-    if (marker.state.empty()) return Exists(MarkerFile(datadir)) ? "unfinished" : "";
+    if (marker.state.empty()) {
+        // Only "there is no such file" means no marker. A marker that cannot
+        // be examined (permissions, an I/O error) is treated as unfinished.
+        std::error_code error;
+        const auto status = fs::symlink_status(MarkerFile(datadir), error);
+        if (error && error != std::errc::no_such_file_or_directory && error != std::errc::not_a_directory)
+            return "unfinished";
+        return status.type() != fs::file_type::not_found && status.type() != fs::file_type::none ? "unfinished" : "";
+    }
     return marker.state == "complete" ? "complete" : "unfinished";
 }
 

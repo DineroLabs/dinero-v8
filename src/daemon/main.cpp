@@ -413,8 +413,18 @@ int RunWalletAdoption(int argc, char* argv[]) {
             return refuse("target_is_snapshot");
         dinero::daemon::DatadirGuard source_guard, target_guard;
         std::string lock_error;
-        if (std::filesystem::is_directory(from, error) && !source_guard.Acquire(from, lock_error))
-            return refuse("source_in_use", lock_error);
+        if (std::filesystem::is_directory(from, error) && !source_guard.Acquire(from, lock_error)) {
+            // The lock is a file in the old folder. A folder this user cannot
+            // write (a read-only disk, a backup) cannot take it, and no node
+            // can be running there either: it would need to write. Only a
+            // folder that could have been locked and was not is "in use".
+#ifdef _WIN32
+            const bool writable = ::_waccess(std::filesystem::path(from).c_str(), 2) == 0;
+#else
+            const bool writable = ::access(from.c_str(), W_OK) == 0;
+#endif
+            if (writable) return refuse("source_in_use", lock_error);
+        }
         if (status) {
             if (std::filesystem::is_directory(target, error) && !target_guard.Acquire(target, lock_error))
                 return refuse("target_in_use", lock_error);
