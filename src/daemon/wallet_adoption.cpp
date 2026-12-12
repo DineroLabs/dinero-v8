@@ -602,24 +602,33 @@ AdoptionReport InspectWalletAdoption(const fs::path& source, const fs::path& tar
 
 AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint64_t full_history_bytes) {
     Plan plan;
+    // What a failure has to undo. Until the copies are published nothing in
+    // the new folder but the staging folder and the marker has been touched,
+    // so a failed copy puts both back and the folder is as it was: a folder
+    // with a chain still starts, and no partial wallet copy is left lying.
+    bool marker_was_absent = false, staged = false, publishing = false;
+    const auto undo_unpublished = [&] {
+        if (!staged || publishing) return;
+        std::error_code error;
+        fs::remove_all(plan.target / kStaging, error);
+        if (marker_was_absent) {
+            fs::remove(MarkerFile(plan.target), error);
+            fs::remove(plan.target / (std::string(kRecoveryTargetMarker) + ".tmp"), error);
+        }
+    };
     try {
         Prepare(plan, source, target, full_history_bytes);
         if (plan.report.already_adopted) return plan.report;
         std::error_code error;
         fs::create_directories(plan.target, error);
         if (error) Refuse("target_not_writable");
+        marker_was_absent = !Exists(MarkerFile(plan.target));
         // From here until "complete" the folder is unfinished: a node must not
         // start in it, and a second run starts over.
         WriteMarker(plan.target, "unfinished", plan.source);
+        staged = true;
         const auto staging = plan.target / kStaging;
-        fs::remove_all(staging, error);
-        for (const auto* suffix : kSidecars) {
-            auto registry = plan.target / "wallet_registry.db"; registry += suffix;
-            fs::remove(registry, error);
-        }
-        // Only ever our own unfinished copies: the marker was absent or ours.
-        fs::remove_all(plan.target / "wallets", error);
-        fs::remove_all(plan.target / "hd_wallet", error);
+        fs::remove_all(staging, error);   // only ever this command's own folder
         fs::create_directories(staging / "wallets", error);
         if (error) Refuse("target_not_writable");
 
@@ -681,6 +690,32 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
         }
         // Everything staged is forced to disk before any of it is published.
         SyncTree(staging);
+        // Wallet files already in the new folder can only be what an earlier
+        // run published before it was cut short, or something put there by
+        // hand since. Nothing is deleted: they are set aside inside the folder.
+        publishing = true;
+        {
+            fs::path aside;
+            const auto set_aside = [&](const fs::path& item) {
+                if (!Exists(item)) return;
+                if (aside.empty()) {
+                    for (int n = 1; n <= 10000 && aside.empty(); ++n) {
+                        auto candidate = plan.target / ("wallet-files-set-aside-" + std::to_string(n));
+                        if (!Exists(candidate) && fs::create_directory(candidate, error) && !error) aside = candidate;
+                        error.clear();
+                    }
+                    if (aside.empty()) Refuse("target_not_writable", "wallet-files-set-aside");
+                }
+                fs::rename(item, aside / item.filename(), error);
+                if (error) Refuse("copy_failed", item.filename().string());
+            };
+            set_aside(plan.target / "wallets");
+            set_aside(plan.target / "hd_wallet");
+            for (const auto* suffix : kSidecars) {
+                auto registry = plan.target / "wallet_registry.db"; registry += suffix;
+                set_aside(registry);
+            }
+        }
         // Publish: same volume, so each rename is atomic.
         fs::rename(staging / "wallets", plan.target / "wallets", error);
         if (error) Refuse("copy_failed", "wallets");
@@ -701,8 +736,10 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
         plan.report.recovery_target = true;
         return plan.report;
     } catch (const Refusal& refusal) {
+        undo_unpublished();
         return Fail(&plan, refusal, target);
     } catch (const std::exception&) {
+        undo_unpublished();
         return Fail(&plan, Refusal{"copy_failed", {}}, target);
     }
 }

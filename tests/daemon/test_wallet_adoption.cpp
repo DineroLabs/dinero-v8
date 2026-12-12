@@ -202,10 +202,56 @@ void AnInterruptedCopyIsRedoneAndNeverLooksFinished() {
     CHECK_EQ(Query(target / "wallets" / "wallet_Savings.db", "SELECT k FROM keys"), std::string("savings-seed|\n"));
     { std::ifstream in(target / "hd_wallet" / "wallet_state.db", std::ios::binary); std::ostringstream o; o << in.rdbuf();
       CHECK_EQ(o.str(), std::string("encrypted-folder-seed")); }
+    // Nothing that was in the new folder is deleted: what the earlier run (or
+    // a person) left there is set aside inside the folder, byte for byte.
+    { std::ifstream in(target / "wallet-files-set-aside-1" / "wallets" / "wallet_Savings.db", std::ios::binary);
+      std::ostringstream o; o << in.rdbuf(); CHECK_EQ(o.str(), std::string("half a file")); }
+    { std::ifstream in(target / "wallet-files-set-aside-1" / "hd_wallet" / "wallet_state.db", std::ios::binary);
+      std::ostringstream o; o << in.rdbuf(); CHECK_EQ(o.str(), std::string("half a seed")); }
+    CHECK(!fs::exists(target / ".wallet-adoption-staging"));
     // A marker file that cannot be read is treated as unfinished, never as absent.
     Folder torn("torn"); std::ofstream(torn.path / kRecoveryTargetMarker) << "garbage";
     CHECK_EQ(RecoveryTargetState(torn.path), std::string("unfinished"));
     Folder plain("plain"); CHECK_EQ(RecoveryTargetState(plain.path), std::string());
+}
+
+// A copy that fails part way (here: a wallet file that is not a database)
+// leaves the new folder as it was: no marker, no staging folder, no partial
+// copy. A folder that already had a chain can still be started.
+void AFailedCopyLeavesTheNewFolderAsItWas() {
+    Folder old_data("src"), parent("dst");
+    MakeSource(old_data.path);
+    { std::ofstream bad(old_data.path / "wallets" / "wallet_Savings.db", std::ios::binary | std::ios::trunc);
+      bad << "this is not a database, and never was one"; }
+    // A brand-new folder.
+    const auto fresh = parent.path / "fresh";
+    CHECK_EQ(InspectWalletAdoption(old_data.path, fresh, kSmallChain).reason, std::string());
+    const auto failed = AdoptWallets(old_data.path, fresh, kSmallChain);
+    CHECK_EQ(failed.reason, std::string("verify_failed"));
+    CHECK_EQ(RecoveryTargetState(fresh), std::string());
+    CHECK(Snapshot(fresh).empty());
+    // A folder that already has a chain.
+    const auto synced = parent.path / "synced";
+    fs::create_directories(synced / "blockchain" / "chaindb");
+    std::ofstream(synced / "blockchain" / "chaindb" / "CURRENT") << "MANIFEST-000001\n";
+    const auto before = Snapshot(synced);
+    CHECK_EQ(AdoptWallets(old_data.path, synced, kSmallChain).reason, std::string("verify_failed"));
+    CHECK_EQ(RecoveryTargetState(synced), std::string());
+    CHECK(Snapshot(synced) == before);
+    // A folder already marked unfinished stays unfinished (it must not start).
+    const auto unfinished = parent.path / "unfinished";
+    fs::create_directories(unfinished);
+    std::ofstream(unfinished / kRecoveryTargetMarker)
+        << "wallet_recovery_target_version=1\nstate=unfinished\nsource="
+        << fs::absolute(old_data.path).lexically_normal().string() << "\n";
+    CHECK_EQ(AdoptWallets(old_data.path, unfinished, kSmallChain).reason, std::string("verify_failed"));
+    CHECK_EQ(RecoveryTargetState(unfinished), std::string("unfinished"));
+    CHECK(!fs::exists(unfinished / ".wallet-adoption-staging"));
+    // The old folder is untouched by all three attempts, and a good copy still works afterwards.
+    Sql(old_data.path / "wallets" / "wallet_Savings.db.new", "CREATE TABLE keys(k TEXT);INSERT INTO keys VALUES('savings-seed');");
+    fs::rename(old_data.path / "wallets" / "wallet_Savings.db.new", old_data.path / "wallets" / "wallet_Savings.db");
+    CHECK_EQ(AdoptWallets(old_data.path, fresh, kSmallChain).reason, std::string());
+    CHECK_EQ(RecoveryTargetState(fresh), std::string("complete"));
 }
 
 void RefusalsHappenBeforeAnythingIsWritten() {
@@ -461,6 +507,7 @@ int main() {
     InspectChangesNothingAndListsWallets();
     AdoptCopiesRewritesPathsAndLeavesTheOldFolderAlone();
     AnInterruptedCopyIsRedoneAndNeverLooksFinished();
+    AFailedCopyLeavesTheNewFolderAsItWas();
     RefusalsHappenBeforeAnythingIsWritten();
     // Private copies of the registry and wallets were made to read them; none may remain.
     CHECK_EQ(ScratchFolders(), scratch_before);
