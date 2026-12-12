@@ -754,7 +754,7 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
                 Refuse("copy_failed", "wallet_registry.db");
             // No copied registry row may still name a file outside the target.
             for (const auto& row : ReadRegistry(registry.raw))
-                if (fs::path(row.path).lexically_normal() != WalletFile(plan.target, row.name).lexically_normal())
+                if (wallet::Utf8Path(row.path).lexically_normal() != WalletFile(plan.target, row.name).lexically_normal())
                     Refuse("verify_failed", row.name);
         }
         // Everything staged is forced to disk before any of it is published.
