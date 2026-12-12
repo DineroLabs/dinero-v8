@@ -7835,6 +7835,11 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
                     try {
                         RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(
                             wallet,metadata_index,source,fenced,source_behind_headers);
+                    } catch(const LegacyReconcileWaiting& waiting) {
+                        // Retryable: remember why, for the balance reply.
+                        wallet.ClearLegacyReconcileRefusal(session);
+                        wallet.NoteLegacyReconcileWait(session,waiting.reason);
+                        throw;
                     } catch(const LegacyReconcileRefused& refused) {
                         // Logged once per wallet session, so a support log
                         // shows the cause even though nothing is stored.

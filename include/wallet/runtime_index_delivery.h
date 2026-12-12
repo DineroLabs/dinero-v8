@@ -93,6 +93,16 @@ public:
     WalletManager::LegacyReconcileRefusal refusal;
 };
 
+// Thrown by ReconcileLegacyTransparentCoverageV3 when it must wait
+// (retryable): "node_behind" (the node does not know it is at the checked
+// tip; reported when both apply) or "rows_above_tip".
+class LegacyReconcileWaiting final : public std::runtime_error {
+public:
+    explicit LegacyReconcileWaiting(std::string why)
+        : std::runtime_error("Coverage v3 ordinary rows above the checked tip"), reason(std::move(why)) {}
+    std::string reason;
+};
+
 class RuntimeOrdinaryDelivery {
     friend struct RuntimeOriginProjectionTestAccess;
     static WalletManager::BalanceSummary ReadCoverageBalance(WalletManager&,UTXOIndex&,

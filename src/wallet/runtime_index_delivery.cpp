@@ -1267,6 +1267,28 @@ std::string SetAsidePayment(const PendingPayment& p,const char* reason) {
     }
     return out+"}";
 }
+// The notice the app shows once: counts and file names only (no folder,
+// which can hold the user's name). In this commit, so it exists exactly when
+// the rows are gone.
+void WriteRecoverySetAsideNotice(sqlite3* db,size_t count,size_t payments,const std::string& file,
+        const std::string& backup,uint32_t tip_height) {
+    bool present=false;
+    {
+        Statement columns(db,"PRAGMA table_info(wallet_meta)");int rc;
+        while((rc=sqlite3_step(columns.value))==SQLITE_ROW)
+            present|=sqlite3_column_type(columns.value,1)==SQLITE_TEXT&&
+                std::string_view(reinterpret_cast<const char*>(sqlite3_column_text(columns.value,1)))=="recovery_set_aside_notice";
+        if(rc!=SQLITE_DONE)Fail("Wallet set-aside notice schema unavailable");
+    }
+    if(!present)Exec(db,"ALTER TABLE wallet_meta ADD COLUMN recovery_set_aside_notice TEXT");
+    const auto name=[](const std::string& path){return wallet::Utf8String(wallet::Utf8Path(path).filename());};
+    const std::string notice="{\"count\":"+std::to_string(count)+",\"payments\":"+std::to_string(payments)+
+        ",\"file\":"+SetAsideJsonText(name(file))+",\"backup\":"+SetAsideJsonText(name(backup))+
+        ",\"tip_height\":"+std::to_string(tip_height)+"}";
+    Statement save(db,"UPDATE wallet_meta SET recovery_set_aside_notice=? WHERE id=1");
+    save.Text(1,notice);save.Done();
+    if(sqlite3_changes(db)!=1)Fail("Wallet set-aside notice unavailable");
+}
 // transactions columns as selected in CoverageOrdinaryRows.
 std::string SetAsideHistory(sqlite3_stmt* q,const char* reason) {
     return std::string("{\"kind\":\"history\",\"reason\":")+SetAsideJsonText(reason)+
@@ -2343,7 +2365,8 @@ void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(WalletManager
     auto plan=CoverageOrdinaryRows(db,wallet.current_wallet_id_,scripts,source,true,true,true,&findings);
     if(!payments.empty()&&source_behind_headers)++findings.above_tip;
     // Rows above the checked tip may still be proved by later blocks.
-    if(findings.above_tip)Fail("Coverage v3 ordinary rows above the checked tip");
+    if(findings.above_tip)
+        throw LegacyReconcileWaiting(source_behind_headers?"node_behind":"rows_above_tip");
     for(const auto& p:payments)
         plan.set_aside.push_back(SetAsidePayment(p,source.Transactions().contains(TxId(uint256::FromHexUnsafe(p.txid)))?
             "prepared payment confirmed on this chain":"prepared payment never confirmed"));
@@ -2378,8 +2401,11 @@ void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(WalletManager
         source_commit([&] {
             if(wallet_committed)Fail("Coverage v3 ordinary source commit already used");
             // The dropped rows reach the disk before the commit removes them.
-            if(!plan.set_aside.empty())
-                (void)WriteSetAsideFile(db,plan.set_aside,source,BackUpWalletBeforeSetAside(db,source));
+            if(!plan.set_aside.empty()) {
+                const auto backup=BackUpWalletBeforeSetAside(db,source);
+                const auto file=WriteSetAsideFile(db,plan.set_aside,source,backup);
+                WriteRecoverySetAsideNotice(db,plan.set_aside.size(),payments.size(),file,backup,source.TipHeight());
+            }
             // Before the history rows go: the payment owner checks them.
             if(!payment_txids.empty())(void)lease->SetAsidePendingPaymentsInTransaction(*pin,payment_txids);
             WriteCoverageOrdinary(db,wallet.current_wallet_id_,scripts,source,plan,true,true);

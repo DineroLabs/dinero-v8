@@ -2682,6 +2682,7 @@ TEST(WalletV3RecoveryRoute, HistoryNotOnChainIsSetAsideAtAKnownTip) {
     EXPECT_TRUE(waiting["retryable"].asBool());
     EXPECT_EQ(local_rows(),3);
     EXPECT_TRUE(set_aside_files().empty());
+    EXPECT_FALSE(LegacyWalletInfoReply(f).isMember("recovery_set_aside"));
 
     f.f.service->SetBestHeaderHeightForTest(102);
     error.clear();
@@ -2722,6 +2723,14 @@ TEST(WalletV3RecoveryRoute, HistoryNotOnChainIsSetAsideAtAKnownTip) {
     ASSERT_EQ(sqlite3_step(held),SQLITE_ROW);
     EXPECT_EQ(sqlite3_column_int(held,0),3) << "the backup holds the wallet as it was before the removal";
     sqlite3_finalize(held);sqlite3_close(copy);
+    // The notice the app shows once: counts and file names only.
+    const auto notice=LegacyWalletInfoReply(f)["recovery_set_aside"];
+    EXPECT_EQ(notice["count"].asUInt(),3u) << notice.toStyledString();
+    EXPECT_EQ(notice["payments"].asUInt(),0u);
+    EXPECT_EQ(notice["file"].asString(),files.front().filename().string());
+    EXPECT_EQ(notice["backup"].asString(),std::filesystem::path(backup).filename().string());
+    EXPECT_EQ(notice["tip_height"].asUInt(),102u);
+    EXPECT_FALSE(LegacyBalanceReply(f).isMember("recovery_set_aside")) << "not on the balance hot path";
 }
 
 // "The chain does not contain it" holds only on a node that has the chain
@@ -2879,11 +2888,22 @@ TEST(WalletV3RecoveryRoute, LegacyRowsAboveTheCheckedTipKeepCatchingUp) {
         const auto reply=LegacyBalanceReply(f);
         EXPECT_EQ(reply["error_code"].asString(),"wallet_balance_not_current") << phase << "\n" << reply.toStyledString();
         EXPECT_TRUE(reply["retryable"].asBool()) << phase;
+        EXPECT_EQ(reply["error"].asString(),"Legacy transparent wallet is catching up to the selected chain") << phase;
+        EXPECT_EQ(reply["wait_reason"].asString(),"rows_above_tip") << phase;
     };
     // An unproved coin created above the tip, next to an unproved one below it.
     LegacyWalletSql(f,ForgedLegacyCoin(std::string(64,'e'),110));
     LegacyWalletSql(f,ForgedLegacyCoin(std::string(64,'d'),101));
     expect_catching_up("coin above the tip");
+    {
+        // Both apply (behind the headers too): the node is behind.
+        f.f.service->SetBestHeaderHeightForTest(150);
+        std::string error;
+        EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+            WalletService::CanonicalRecovery::Deferred);
+        EXPECT_EQ(LegacyBalanceReply(f)["wait_reason"].asString(),"node_behind");
+        f.f.service->SetBestHeaderHeightForTest(102);
+    }
     LegacyWalletSql(f,"DELETE FROM utxos WHERE txid IN ('"+std::string(64,'e')+"','"+std::string(64,'d')+"')");
     // A real coin recorded as spent above the tip.
     LegacyWalletSql(f,"UPDATE utxos SET is_spent=1,spent_txid='"+std::string(64,'f')+"',spent_height=110 "
@@ -2992,6 +3012,7 @@ TEST(WalletV3RecoveryRoute, UnconfirmedCoinWithoutHistoryIsKeptWhileBehind) {
     EXPECT_EQ(reply["error_code"].asString(),"wallet_balance_not_current") << reply.toStyledString();
     EXPECT_TRUE(reply["retryable"].asBool());
     EXPECT_EQ(coin_rows(),1) << "nothing is dropped behind the headers";
+    EXPECT_EQ(reply["wait_reason"].asString(),"node_behind") << reply.toStyledString();
     f.f.service->SetBestHeaderHeightForTest(102);
     error.clear();
     ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
@@ -3101,6 +3122,7 @@ TEST(WalletV3RecoveryRoute, PreparedPaymentIsSetAsideAtAKnownTip) {
         recorded|=text.str().find("\"kind\":\"payment\",\"reason\":\"prepared payment never confirmed\",\"txid\":\""+txid+"\"")!=std::string::npos;
     }
     EXPECT_TRUE(recorded) << "the payment is written to the set-aside file";
+    EXPECT_EQ(LegacyWalletInfoReply(f)["recovery_set_aside"]["payments"].asUInt(),1u);
 }
 
 // The audit case: the wallet was copied minutes after a send, which then

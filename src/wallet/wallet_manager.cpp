@@ -427,6 +427,19 @@ void WalletManager::ClearLegacyReconcileRefusal(uint64_t session) {
     std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
     if (legacy_reconcile_refusal_ && legacy_reconcile_refusal_->first == session)
         legacy_reconcile_refusal_.reset();
+    if (legacy_reconcile_wait_ && legacy_reconcile_wait_->first == session)
+        legacy_reconcile_wait_.reset();
+}
+
+void WalletManager::NoteLegacyReconcileWait(uint64_t session, std::string reason) {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    legacy_reconcile_wait_.emplace(session, std::move(reason));
+}
+
+std::optional<std::string> WalletManager::LegacyReconcileWaitFor(uint64_t session) const {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    if (!legacy_reconcile_wait_ || legacy_reconcile_wait_->first != session) return std::nullopt;
+    return legacy_reconcile_wait_->second;
 }
 
 bool WalletManager::LegacyRescansDisabledForFullArchiveV3() const {
@@ -5678,6 +5691,18 @@ std::vector<PendingPayment> WalletManager::DatabaseLease::SetAsidePendingPayment
     save.Blob(1,owner_sealed.data(),int(owner_sealed.size()));save.Blob(2,aside_sealed.data(),int(aside_sealed.size()));
     save.Done(true);
     return removed;
+}
+
+std::optional<std::string> WalletManager::DatabaseLease::RecoverySetAsideNotice() const {
+    if(!db_ || !PaymentColumnNamed(db_,"recovery_set_aside_notice"))return std::nullopt;
+    IssuedStatement q(db_,"SELECT recovery_set_aside_notice FROM wallet_meta WHERE id=1");
+    IssuanceCheck(db_,sqlite3_step(q.value.get()),SQLITE_ROW);
+    if(sqlite3_column_type(q.value.get(),0)!=SQLITE_TEXT)return std::nullopt;
+    const auto* text=static_cast<const char*>(sqlite3_column_blob(q.value.get(),0));
+    const int n=sqlite3_column_bytes(q.value.get(),0);
+    std::string value=text&&n>0?std::string(text,size_t(n)):std::string();q.Done();
+    if(value.empty())return std::nullopt;
+    return value;
 }
 
 std::vector<PendingPayment> WalletManager::getPendingPayments() const {

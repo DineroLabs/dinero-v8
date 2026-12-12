@@ -724,6 +724,8 @@ public:
     bool native_unsupported = false;
     bool history_unprovable = false;
     bool unconfirmed_sends = false;
+    // Optional detail for the plain catch-up: "node_behind" or "rows_above_tip".
+    std::string wait_reason;
 };
 
 template <typename Read>
@@ -772,8 +774,11 @@ static auto ReadWithCurrentLegacyTransparentTip(
             if (const auto refused = wallet.LegacyReconcileRefusalFor(session))
                 throw LegacyBalanceNotCurrent(*refused);
     }
-    if (state == dinero::WalletManager::LegacyTransparentState::Pending)
-        throw LegacyBalanceNotCurrent();
+    if (state == dinero::WalletManager::LegacyTransparentState::Pending) {
+        LegacyBalanceNotCurrent waiting;
+        if (const auto reason = wallet.LegacyReconcileWaitFor(session)) waiting.wait_reason = *reason;
+        throw waiting;
+    }
     if (state == dinero::WalletManager::LegacyTransparentState::Absent) {
         // A v3 full-archive index begins with every v2 coin quarantined. An
         // unenrolled wallet has no owner-scoped index receipt, even when its
@@ -886,6 +891,7 @@ static void MarkLegacyBalanceNotCurrent(din::Json& result,
     result["retryable"] = !error.upgrade_required && !error.requires_full_archive &&
                           !error.unlock_required && !error.native_unsupported &&
                           !error.history_unprovable && !error.unconfirmed_sends;
+    if (!error.wait_reason.empty()) result["wait_reason"] = error.wait_reason;
 }
 
 bool RefuseIfLegacyTransparentTipNotCurrent(
@@ -1398,6 +1404,19 @@ din::Json rpc_context_wallet_getwalletinfo(const ExecutionContext& ctx, const di
         // Keep non-secret loaded-wallet metadata available without reporting
         // ordinary rows as a current mixed balance. This branch writes no
         // baseline/schema/identity, and still checks the requested wallet.
+        // Shown once by the app: a recovery set rows aside (file names only).
+        {
+            auto lease = mgr.AcquireDatabaseLease();
+            if (!lease->WalletName().empty() &&
+                (ctx.walletName.empty() || lease->WalletName() == ctx.walletName))
+                if (const auto notice = lease->RecoverySetAsideNotice()) {
+                    din::Json parsed;
+                    Json::CharReaderBuilder reader;std::string errors;
+                    std::istringstream in(*notice);
+                    if (Json::parseFromStream(reader, in, &parsed, &errors) && parsed.isObject())
+                        result["recovery_set_aside"] = parsed;
+                }
+        }
         if (const auto refusal = ImportedRuntimeBalanceRefusal(ctx)) {
             auto lease = mgr.AcquireDatabaseLease();
             if (lease->WalletName().empty() ||

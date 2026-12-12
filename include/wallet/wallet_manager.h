@@ -230,7 +230,13 @@ public:
     // callers can log the reason once.
     bool NoteLegacyReconcileRefusal(uint64_t session, const LegacyReconcileRefusal& refusal);
     [[nodiscard]] std::optional<LegacyReconcileRefusal> LegacyReconcileRefusalFor(uint64_t session) const;
+    // Also clears the wait reason below.
     void ClearLegacyReconcileRefusal(uint64_t session);
+    // Why the last legacy reconcile of this session waits (retryable):
+    // "node_behind" (the node does not know it is at the checked tip) or
+    // "rows_above_tip". Same lifetime as the refusal record.
+    void NoteLegacyReconcileWait(uint64_t session, std::string reason);
+    [[nodiscard]] std::optional<std::string> LegacyReconcileWaitFor(uint64_t session) const;
 // A full-archive v3 node has not yet enrolled this wallet, and enrollment
     // needs the wallet's seed: the wallet is locked. Only the user can clear it.
     // #939: a wallet with an Orchard owner that the native v3 route cannot
@@ -568,6 +574,9 @@ public:
         // set aside is never issued again. Returns the removed payments.
         std::vector<PendingPayment> SetAsidePendingPaymentsInTransaction(
             const RecoverySeed&,const std::set<std::string>& txids);
+        // The notice a legacy v3 recovery stored when it set rows aside (JSON:
+        // count, payments, file, backup, tip_height); nullopt when none.
+        [[nodiscard]] std::optional<std::string> RecoverySetAsideNotice() const;
         // Read-only current-wallet coin and ordinary-reservation check under
         // the caller's transaction/seed pin. Does not establish selected-chain
         // unspentness, maturity or admission; that remains the source owner's job.
@@ -1462,6 +1471,7 @@ private:
     bool full_archive_v2_legacy_source_ = false; // same lock; one-way per manager
     std::optional<uint64_t> legacy_full_archive_refused_session_; // same lock
     std::optional<std::pair<uint64_t, LegacyReconcileRefusal>> legacy_reconcile_refusal_; // same lock
+    std::optional<std::pair<uint64_t, std::string>> legacy_reconcile_wait_; // same lock
     size_t database_leases_ = 0; // protected by database_lifecycle_mutex_
     size_t recovery_seeds_ = 0; // same lock; recovery seed must die before last lease
     const std::shared_ptr<const uint8_t> instance_token_ = std::make_shared<const uint8_t>(0);
