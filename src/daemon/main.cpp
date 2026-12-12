@@ -1586,19 +1586,32 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
     // builds a fresh temporary ChainDB itself. Running it in the fresh-store
     // bootstrap would replay the full archive a second time, and a failed
     // first replay would be silently retried by the real application below.
-    if (!do_reindex && !do_reindex_chainstate) {
-        // A brand-new datadir: one short run writes the genesis records the
-        // storage upgrade needs, so the real start below upgrades it at once
-        // instead of reaching Orchard activation on the legacy layout.
+    // On a wallet recovery folder this short run stays off the network: the
+    // records it writes can only be written at height 0, and a block arriving
+    // in that window would leave the store without them for good.
+    const bool recovery_folder_start = !startup_datadir.empty() &&
+        !dinero::daemon::RecoveryTargetState(startup_datadir).empty();
+    const auto run_fresh_store_bootstrap = [&](bool repeat) {
+        std::vector<char*> args(argv, argv + argc);
+        std::string offline = "--p2p.offline=1";
+        if (recovery_folder_start) args.push_back(offline.data());
         dinero::DaemonApp bootstrap;
         if (datadir_guard.IsHeld()) bootstrap.SetLockedDatadir(datadir_guard);
         bootstrap.SetAutomaticStorageUpgrade(true);
         bootstrap.SetFreshStoreBootstrapOnly(true);
-        const bool bootstrap_ready = bootstrap.Init(argc, argv);
-        if (bootstrap_ready && bootstrap.FreshStoreCreated()) {
+        bootstrap.SetRepeatFreshStoreBootstrap(repeat);
+        const bool ready = bootstrap.Init(static_cast<int>(args.size()), args.data());
+        if (ready && bootstrap.FreshStoreCreated()) {
             if (bootstrap.Start()) (void)bootstrap.PersistFreshStoreGenesisRecords();
             bootstrap.Stop();
         }
+        return ready;
+    };
+    if (!do_reindex && !do_reindex_chainstate) {
+        // A brand-new datadir: one short run writes the genesis records the
+        // storage upgrade needs, so the real start below upgrades it at once
+        // instead of reaching Orchard activation on the legacy layout.
+        const bool bootstrap_ready = run_fresh_store_bootstrap(false);
         // On a wallet recovery folder a refused initialisation (for example
         // snapshot settings in its configuration) ends the start here, before
         // the conversion below can change anything in the folder.
@@ -1627,7 +1640,20 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
         // recovery folder stopped at the block before activation.)
         {
             std::string storage_detail;
-            const auto storage = dinero::DaemonApp::PrepareRecoveryFolderStorage(startup_datadir, storage_detail);
+            auto storage = dinero::DaemonApp::PrepareRecoveryFolderStorage(startup_datadir, storage_detail);
+            // An earlier first start created the store and then failed or was
+            // cut short before its genesis records were written (the old node
+            // still held the ports, a kill). The store is no longer brand-new,
+            // so nothing would ever write them and this folder could never
+            // start. Run that step once more, then ask again. It writes only
+            // at height 0, so a store with a chain is not touched.
+            if (storage == dinero::DaemonApp::RecoveryStorage::Refused &&
+                storage_detail.find("missing required record") != std::string::npos) {
+                std::cout << "[WalletRecovery] Finishing the first-start set-up of this folder's chain storage...\n";
+                (void)run_fresh_store_bootstrap(true);
+                storage_detail.clear();
+                storage = dinero::DaemonApp::PrepareRecoveryFolderStorage(startup_datadir, storage_detail);
+            }
             if (storage == dinero::DaemonApp::RecoveryStorage::Refused) {
                 std::cerr << "[FATAL] Wallet recovery folder: chain storage could not be prepared for "
                              "private payments (" << storage_detail << "); not starting.\n";

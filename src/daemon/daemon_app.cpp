@@ -1287,7 +1287,7 @@ bool DaemonApp::Init(int argc, char** argv) {
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
             fresh_store_created_ = automatic_storage_upgrade_ &&
                 Params().orchard_activation_height != UINT32_MAX &&
-                daemon::IsBrandNewStore(chain_db_path);
+                (repeat_fresh_store_bootstrap_ || daemon::IsBrandNewStore(chain_db_path));
 #else
             fresh_store_created_ = false;  // no upgrade without the Orchard backend
 #endif

@@ -231,6 +231,24 @@ must_exit "$T/plain5" "$T/plain5b.log"
 [ $? -ne 0 ] || fail "ordinary folder with a rollback copy: exit status 0"; ok
 grep -a -q "Wallet index v3 footprint remains" "$T/plain5b.log" || fail "ordinary folder with a rollback copy was not refused"; ok
 
+# 12. A first start that fails after it created the chain store (here: the
+#     RPC port is held by something else, as when the old node is still
+#     running) must not leave a folder that refuses every later start.
+adopt_into "$T/old" "$T/busy"
+python3 -c "
+import socket, time
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(('127.0.0.1', $RPC)); s.listen(1); time.sleep(150)" &
+HOLDER=$!
+sleep 1
+must_exit "$T/busy" "$T/busy.log"
+[ $? -ne 0 ] || { kill "$HOLDER" 2>/dev/null; fail "start with the RPC port taken: exit status 0"; }; ok
+kill "$HOLDER" 2>/dev/null; wait "$HOLDER" 2>/dev/null
+[ -e "$T/busy/blockchain/chaindb" ] || fail "port-taken fixture did not get as far as creating the chain store"; ok
+start_and_stop "$T/busy" "$T/busy2.log"
+grep -a -q "Wallet index v3 full-archive metadata-only route" "$T/busy2.log" || fail "folder unusable after a failed first start"; ok
+"$D" --wallet-index-v3-status --datadir "$T/busy" 2>/dev/null | grep -q '^wallet_index_v3_status=ready$' || fail "folder not v3 after recovering from a failed first start"; ok
+
 # The old folder still holds exactly what it held (plus the node's lock file).
 [ "$(ls "$T/old" | sort | tr '\n' ' ')" = "dinerod.lock wallet_registry.db wallets " ] || fail "old folder changed: $(ls "$T/old" | tr '\n' ' ')"; ok
 echo "wallet recovery folder start-up: all $checks checks passed"

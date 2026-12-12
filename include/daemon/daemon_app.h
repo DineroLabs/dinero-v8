@@ -82,6 +82,10 @@ public:
     // the storage upgrade needs. The caller then Start()s/Stop()s this
     // instance and starts the real one, which upgrades the store at genesis.
     void SetFreshStoreBootstrapOnly(bool enabled) { fresh_store_bootstrap_only_ = enabled; }
+    // Run the fresh-store pass on a store that already exists but never got
+    // its genesis records (an earlier first start created it and then failed
+    // or was cut short). The records are only ever written at height 0.
+    void SetRepeatFreshStoreBootstrap(bool enabled) { repeat_fresh_store_bootstrap_ = enabled; }
     // Wallet recovery folders only (daemon/wallet_adoption.h): put the chain
     // store on the separated shielded-state layout before the wallet index is
     // converted to v3, because a v3 start never runs the storage upgrade.
@@ -184,6 +188,7 @@ private:
     const daemon::DatadirGuard* locked_datadir_guard_=nullptr;
     bool automatic_storage_upgrade_ = false;
     bool fresh_store_bootstrap_only_ = false;
+    bool repeat_fresh_store_bootstrap_ = false;
     bool fresh_store_created_ = false;
     std::function<void(const char*)> storage_upgrade_after_phase_;
     std::optional<std::uintmax_t> storage_upgrade_available_bytes_;
