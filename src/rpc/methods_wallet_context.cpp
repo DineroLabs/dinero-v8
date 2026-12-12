@@ -851,11 +851,7 @@ static auto ReadWithCurrentLegacyTransparentTip(
             }
             if (!current) throw LegacyBalanceNotCurrent();
         }
-        try {
-            value.emplace(read(wallet, selected_name));
-        } catch (const dinero::WalletManager::HeightPublicationPending&) {
-            throw LegacyBalanceNotCurrent();
-        }
+        value.emplace(read(wallet, selected_name));
     }
     const auto after = source->getUtreexoRpcSnapshot();
     if (!after.ok() || after->height != before->height ||
