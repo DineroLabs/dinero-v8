@@ -62,10 +62,10 @@ std::string Query(const fs::path& file, const std::string& query) {
 std::map<std::string, std::string> Snapshot(const fs::path& root) {
     std::map<std::string, std::string> files;
     for (const auto& entry : fs::recursive_directory_iterator(root)) {
-        if (!entry.is_regular_file()) { files[entry.path().lexically_relative(root).string()] = "<dir-or-link>"; continue; }
+        if (!entry.is_regular_file()) { files[Utf8(entry.path().lexically_relative(root))] = "<dir-or-link>"; continue; }
         std::ifstream in(entry.path(), std::ios::binary);
         std::ostringstream bytes; bytes << in.rdbuf();
-        files[entry.path().lexically_relative(root).string()] = bytes.str();
+        files[Utf8(entry.path().lexically_relative(root))] = bytes.str();
     }
     return files;
 }
@@ -84,7 +84,7 @@ void MakeSource(const fs::path& root, bool second_wallet = true) {
     fs::create_directories(root / "wallets");
     fs::create_directories(root / "blockchain");
     std::ofstream(root / "blockchain" / "utxo") << "old index";
-    const auto path = [&](const std::string& name) { return (root / "wallets" / ("wallet_" + name + ".db")).string(); };
+    const auto path = [&](const std::string& name) { return Utf8(root / "wallets" / ("wallet_" + name + ".db")); };
     std::string rows = "INSERT INTO wallets(id,name,path,encrypted) VALUES(3,'Savings','" + path("Savings") + "',1);";
     if (second_wallet) rows += "INSERT INTO wallets(id,name,path,encrypted) VALUES(7,'mining wallet','" + path("mining wallet") + "',0);";
     Sql(root / "wallet_registry.db",
@@ -163,13 +163,13 @@ void AdoptCopiesRewritesPathsAndLeavesTheOldFolderAlone() {
     CHECK_EQ(bytes(target / "hd_wallet" / "wallet_state.db"), std::string("encrypted-folder-seed"));
     CHECK_EQ(bytes(target / "wallets" / "descriptor_Imported.db"), std::string("descriptor-wallet"));
     // Row ids, lock flags and the selection are kept; every path now names the copy.
-    const auto savings = (fs::absolute(target).lexically_normal() / "wallets" / "wallet_Savings.db").string();
-    const auto mining = (fs::absolute(target).lexically_normal() / "wallets" / "wallet_mining wallet.db").string();
+    const auto savings = Utf8(fs::absolute(target).lexically_normal() / "wallets" / "wallet_Savings.db");
+    const auto mining = Utf8(fs::absolute(target).lexically_normal() / "wallets" / "wallet_mining wallet.db");
     // The copied registry is left as it was apart from the paths.
     CHECK_EQ(Query(target / "wallet_registry.db", "SELECT id,name,path,encrypted FROM wallets ORDER BY id"),
              "3|Savings|" + savings + "|1|\n7|mining wallet|" + mining + "|0|\n");
     CHECK_EQ(Query(target / "wallet_registry.db", "SELECT wallet_id FROM wallet_selection"), std::string("3|\n"));
-    CHECK(Query(target / "wallet_registry.db", "SELECT path FROM wallets").find(old_data.path.string()) == std::string::npos);
+    CHECK(Query(target / "wallet_registry.db", "SELECT path FROM wallets").find(Utf8(old_data.path)) == std::string::npos);
     CHECK(Printed(report, true).find("result=adopted\n") != std::string::npos);
 
     // Again: nothing is copied twice, and another old folder is refused.
@@ -196,7 +196,7 @@ void AnInterruptedCopyIsRedoneAndNeverLooksFinished() {
     std::ofstream(target / "hd_wallet" / "wallet_state.db") << "half a seed";
     std::ofstream(target / kRecoveryTargetMarker)
         << "wallet_recovery_target_version=1\nstate=unfinished\nsource="
-        << fs::absolute(old_data.path).lexically_normal().string() << "\n";
+        << Utf8(fs::absolute(old_data.path).lexically_normal()) << "\n";
     CHECK_EQ(RecoveryTargetState(target), std::string("unfinished"));
     const auto inspected = InspectWalletAdoption(old_data.path, target, kSmallChain);
     CHECK_EQ(inspected.reason, std::string()); CHECK(inspected.recovery_target); CHECK(!inspected.already_adopted);
@@ -247,7 +247,7 @@ void AFailedCopyLeavesTheNewFolderAsItWas() {
     fs::create_directories(unfinished);
     std::ofstream(unfinished / kRecoveryTargetMarker)
         << "wallet_recovery_target_version=1\nstate=unfinished\nsource="
-        << fs::absolute(old_data.path).lexically_normal().string() << "\n";
+        << Utf8(fs::absolute(old_data.path).lexically_normal()) << "\n";
     CHECK_EQ(AdoptWallets(old_data.path, unfinished, kSmallChain).reason, std::string("verify_failed"));
     CHECK_EQ(RecoveryTargetState(unfinished), std::string("unfinished"));
     CHECK(!fs::exists(unfinished / ".wallet-adoption-staging"));
@@ -453,7 +453,7 @@ void RefusalsHappenBeforeAnythingIsWritten() {
 size_t ScratchFolders() {
     size_t n = 0;
     for (const auto& entry : fs::directory_iterator(fs::temp_directory_path()))
-        if (entry.path().filename().string().rfind("dinero-adopt-", 0) == 0) ++n;
+        if (Utf8(entry.path().filename()).rfind("dinero-adopt-", 0) == 0) ++n;
     return n;
 }
 
@@ -485,7 +485,7 @@ void ARegistryRowThatNeverHadAFileDoesNotBlockTheCopy() {
     // The wallet itself, as the older node stored it: row and file "tednja".
     Sql(old_data.path / "wallets" / "wallet_tednja.db", "CREATE TABLE keys(k TEXT);INSERT INTO keys VALUES('s');");
     Sql(old_data.path / "wallet_registry.db", "INSERT INTO wallets(id,name,path) VALUES(10,'tednja','" +
-        (old_data.path / "wallets" / "wallet_tednja.db").string() + "');");
+        Utf8(old_data.path / "wallets" / "wallet_tednja.db") + "');");
     const auto orphan_file = (old_data.path / "wallets" / Utf8Path("wallet_" + typed + ".db")); const auto orphan = Utf8(orphan_file);
     Sql(old_data.path / "wallet_registry.db",
         "INSERT INTO wallets(id,name,path) VALUES(11,'" + typed + "','" + orphan + "');PRAGMA wal_checkpoint(TRUNCATE);");
