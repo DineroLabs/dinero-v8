@@ -300,6 +300,12 @@ void RefusalsHappenBeforeAnythingIsWritten() {
     { Folder around("around"); MakeSource(around.path / "old");
       refused(around.path / "old", around.path, "source_inside_target");
       CHECK_EQ(AdoptionPathConflict(around.path / "old", around.path), std::string("source_inside_target")); }
+    // Old wallet stores or a key file at the top of the old folder.
+    for (const char* name : {"wallet.dat", "wallet.db", "mediator_key.dat"}) {
+        Folder s("src"); MakeSource(s.path); std::ofstream(s.path / name) << "old material";
+        refused(s.path, target, "source_unregistered_wallet_file");
+        CHECK(Printed(InspectWalletAdoption(s.path, target, kSmallChain), false).find(std::string("\ndetail=") + name + "\n") != std::string::npos);
+    }
     // A seed kept in the old sidecar file is not understood here.
     { Folder s("src"); MakeSource(s.path); std::ofstream(s.path / "wallet.conf") << "seed_hex=00";
       refused(s.path, target, "source_has_legacy_seed_file"); }

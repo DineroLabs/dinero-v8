@@ -50,6 +50,9 @@ for _, name, path in rows:
     assert os.path.normpath(path) == os.path.normpath(os.path.join(new, "wallets", "wallet_" + name + ".db")), path
     w = sqlite3.connect("file:" + path + "?mode=ro", uri=True)
     assert w.execute("SELECT length(v) FROM k").fetchall() == [(16 << 20,)], name
+    # The content, not only its size. The old file is read without touching it.
+    source = sqlite3.connect("file:" + os.path.join(old, "wallets", "wallet_" + name + ".db") + "?mode=ro&immutable=1", uri=True)
+    assert w.execute("SELECT v FROM k").fetchall() == source.execute("SELECT v FROM k").fetchall(), name
 assert open(new + "/hd_wallet/wallet_state.db", "rb").read() == open(old + "/hd_wallet/wallet_state.db", "rb").read()
 assert not os.path.exists(new + "/.wallet-adoption-staging")
 assert "state=complete" in open(new + "/wallet_recovery_target_v1").read()

@@ -301,6 +301,12 @@ cd_start "$T/cwd-complete" "$T/cwd-complete.log"
 [ $? -ne 0 ] || fail "start inside an unprepared recovery folder with no data folder named: exit status 0"; ok
 grep -a -q "has not been prepared to rebuild wallet history" "$T/cwd-complete.log" || { tail -5 "$T/cwd-complete.log"; fail "start inside an unprepared recovery folder was not refused for that reason"; }; ok
 
+# 15. The snapshot-option refusal looks at option names, not at values: a
+#     recovery folder whose own path contains the word still starts.
+adopt_into "$T/old" "$T/my-assumeutxo-test"
+start_and_stop "$T/my-assumeutxo-test" "$T/named.log"
+grep -a -q "Wallet index v3 full-archive metadata-only route" "$T/named.log" || fail "a recovery folder with 'assumeutxo' in its path did not start"; ok
+
 # 13. A snapshot cannot be loaded into a running recovery folder by RPC
 #     either; an ordinary folder gets past that refusal to the usual checks.
 printf 'not a snapshot' > "$T/fake.snapshot"

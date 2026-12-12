@@ -1272,6 +1272,9 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
         if (!recovery.empty()) {
             for (int i = 1; i < argc; ++i) {
                 const std::string arg = argv[i];
+                // Options only: a value such as a folder path may contain the
+                // word without being a snapshot setting.
+                if (arg.empty() || arg[0] != '-') continue;
                 const auto name = arg.substr(0, arg.find('='));
                 if (name.find("assumeutxo") != std::string::npos) {
                     std::cerr << "[FATAL] This data folder is rebuilding wallet history from the first block; "

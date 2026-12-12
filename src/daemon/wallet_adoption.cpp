@@ -448,6 +448,12 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
     // An old folder that never moved its seed into the seed store keeps it in
     // this file. It is not understood here, so it is not left behind silently.
     if (Exists(plan.source / "wallet.conf")) Refuse("source_has_legacy_seed_file");
+    // Names the node itself treats as wallet or key material at the top of a
+    // data folder (very old wallet stores, an escrow mediator's key). No
+    // current version writes them, so they are not understood here, and a
+    // folder that has one is not copied as if it had none.
+    for (const char* name : {"wallet.dat", "wallet.db", "mediator_key.dat"})
+        if (Exists(plan.source / name)) Refuse("source_unregistered_wallet_file", name);
 
     const auto registry = plan.source / "wallet_registry.db";
     if (!Exists(registry)) Refuse("source_registry_missing");
