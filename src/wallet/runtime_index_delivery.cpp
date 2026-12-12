@@ -1039,6 +1039,30 @@ std::optional<Receipt> V3Receipt(sqlite3* db,const WalletIndexV3OwnerToken& owne
     return result;
 }
 void CurrentBalanceReceipt(const std::optional<Receipt>& receipt,const RuntimeWalletCoverageProjection& source);
+// Legacy v3 reconcile only: rows the checked source does not prove, sorted by
+// their STORED heights. A row created (or recorded spent) above the checked
+// tip is not synced yet; a height-0 row is unconfirmed; anything else at or
+// below the tip is history this chain does not contain.
+struct CoverageRowFindings {
+    int64_t tip_height=0;
+    bool source_behind_headers=false;
+    uint64_t not_on_chain=0,unconfirmed=0,above_tip=0;
+    int64_t first_height=0;
+    void Note(int64_t height,int64_t spend_height) {
+        if(height>tip_height||spend_height>tip_height)++above_tip;
+        else if(height<=0)++unconfirmed;
+        else{if(!not_on_chain||height<first_height)first_height=height;++not_on_chain;}
+    }
+    // A legacy row marked spent without spender or height, whose coin the
+    // chain shows created but unspent at the checked tip: the spend is not
+    // synced yet while the node is behind its headers, otherwise it never
+    // confirmed. The coin itself is on the chain, so never "not on chain".
+    void NoteUnseenSpend(int64_t height) {
+        if(height>tip_height||source_behind_headers)++above_tip;
+        else ++unconfirmed;
+    }
+    bool Any() const {return not_on_chain||unconfirmed||above_tip;}
+};
 struct CoverageOrdinaryPlan {
     std::set<TxOutPoint> existing_coins;
     std::set<std::string> existing_history;
@@ -1047,13 +1071,20 @@ struct CoverageOrdinaryPlan {
 };
 CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const OrdinaryOwnership& scripts,
         const RuntimeWalletCoverageProjection& source,bool recover_missing_originated=false,
-        bool allow_legacy_spenderless_spent=false,bool allow_proved_pre_origin_spend=false) {
+        bool allow_legacy_spenderless_spent=false,bool allow_proved_pre_origin_spend=false,
+        CoverageRowFindings* findings=nullptr) {
     CoverageOrdinaryPlan plan;int rc;
     Statement coins(db,"SELECT wallet_id,txid,vout,amount,script_pubkey,height,is_coinbase,is_spent,spent_txid,spent_height FROM utxos");
     while((rc=sqlite3_step(coins.value))==SQLITE_ROW) {
         auto* q=coins.value;const auto point=CoveragePoint(q,1,2);const auto found=source.ObservedCoins().find(point);
-        if(CoverageInt(q,0)!=wallet_id||found==source.ObservedCoins().end()||!plan.existing_coins.insert(point).second)
-            Fail("Coverage ordinary row outside proved history");
+        // Without findings every unproved row fails at once, as before.
+        const auto unproved=[&](const char* reason) {
+            if(!findings)Fail(reason);
+            findings->Note(CoverageInt(q,5),sqlite3_column_type(q,9)==SQLITE_NULL?0:CoverageInt(q,9));
+        };
+        if(CoverageInt(q,0)!=wallet_id)Fail("Coverage ordinary row outside proved history");
+        if(found==source.ObservedCoins().end()){unproved("Coverage ordinary row outside proved history");continue;}
+        if(!plan.existing_coins.insert(point).second)Fail("Coverage ordinary row outside proved history");
         const auto script=Unhex(CoverageText(q,4));const auto spent=CoverageInt(q,7);
         const auto amount=CoverageInt(q,3),height=CoverageInt(q,5),coinbase=CoverageInt(q,6);
         if(!scripts.addresses.contains(script)||(spent!=0&&spent!=1))Fail("Coverage ordinary owner or spend flag invalid");
@@ -1085,14 +1116,18 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
                     Fail("Coverage ordinary legacy spend has ambiguous proved versions");
                 proved_spender=candidate;
             }
-            if(!proved_spender)Fail("Coverage ordinary legacy spend lacks a proved version");
+            if(!proved_spender) {
+                const bool creation_proved=std::any_of(found->second.begin(),found->second.end(),matches_creation);
+                if(findings&&creation_proved){findings->NoteUnseenSpend(height);continue;}
+                unproved("Coverage ordinary legacy spend lacks a proved version");continue;
+            }
         } else {
             const bool proved=std::any_of(found->second.begin(),found->second.end(),[&](const auto& coin) {
                 return matches_creation(coin)&&
                     (spent?(coin.spent&&spender==coin.spent->txid.AsUint256().GetHex()&&
                         spend_height==coin.spent->height):!coin.spent);
             });
-            if(!proved)Fail("Coverage ordinary row lacks a proved version");
+            if(!proved){unproved("Coverage ordinary row lacks a proved version");continue;}
         }
     }
     if(rc!=SQLITE_DONE)Fail("Coverage ordinary inventory incomplete");
@@ -1107,14 +1142,22 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
         if(height>0) {
             const auto observed=source.ObservedTransactions().find(txid);
             if(observed==source.ObservedTransactions().end()||
-               !std::any_of(observed->second.begin(),observed->second.end(),[&](const auto& h){return h.height==height&&h.coinbase==bool(coinbase);}))
-                Fail("Coverage confirmed history lacks a proved version");
+               !std::any_of(observed->second.begin(),observed->second.end(),[&](const auto& h){return h.height==height&&h.coinbase==bool(coinbase);})) {
+                if(!findings)Fail("Coverage confirmed history lacks a proved version");
+                findings->Note(height,0);continue;
+            }
             if(found==source.Transactions().end())plan.unconfirm_history.insert(id);
         }
-        if(found!=source.Transactions().end()&&found->second.coinbase!=bool(coinbase))Fail("Coverage history kind mismatch");
+        if(found!=source.Transactions().end()&&found->second.coinbase!=bool(coinbase)) {
+            if(!findings)Fail("Coverage history kind mismatch");
+            // The chain has this transaction, but not as recorded.
+            findings->Note(height>0?height:int64_t(found->second.height),0);continue;
+        }
         plan.existing_history.insert(id);
     }
     if(rc!=SQLITE_DONE)Fail("Coverage history inventory incomplete");
+    // The caller refuses the wallet; the rest of the plan is never used.
+    if(findings&&findings->Any())return plan;
     for(const auto& [id,versions]:source.ObservedTransactions())for(const auto& activity:versions) {
         bool spends=false;
         for(const auto& input:activity.inputs) {
@@ -1987,7 +2030,7 @@ void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverage(WalletManager& 
 
 void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(WalletManager& wallet,UTXOIndex& index,
         const RuntimeWalletCoverageProjection& source,
-        const RuntimeIndexDelivery::V3SourceCommit& source_commit) {
+        const RuntimeIndexDelivery::V3SourceCommit& source_commit,bool source_behind_headers) {
     const auto& origin=source.Origin();
     if(!source_commit || origin.imported_cohort_ || origin.index_scripts_ || !source.replay_ ||
        source.Head()!=source.replay_->Head())
@@ -2016,14 +2059,26 @@ void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(WalletManager
     const auto index_scripts=IndexScripts(paths,scripts.historical);
     auto pin=lease->CopyRecoverySeed(origin.session_);
     lease->ValidateRecoveryInventoryInTransaction(*pin);
-    if(!lease->ReadPendingPaymentsInTransaction(*pin).empty())
-        Fail("Coverage v3 ordinary has pending payments");
+    // Sends that never confirmed: a v3 node cannot finish them, so they keep
+    // the wallet Pending for good unless something else is still syncing.
+    uint64_t unconfirmed=lease->ReadPendingPaymentsInTransaction(*pin).size();
     {
-        Statement pending(db,"SELECT 1 FROM transactions WHERE height=0 AND category IN ('send','shield','unshield') LIMIT 1");
-        if(sqlite3_step(pending.value)!=SQLITE_DONE)
-            Fail("Coverage v3 ordinary has unresolved local history");
+        Statement pending(db,"SELECT count(*) FROM transactions WHERE height=0 AND category IN ('send','shield','unshield')");
+        if(sqlite3_step(pending.value)!=SQLITE_ROW)Fail("Coverage v3 ordinary local history unavailable");
+        unconfirmed+=uint64_t(CoverageInt(pending.value,0));
     }
-    const auto plan=CoverageOrdinaryRows(db,wallet.current_wallet_id_,scripts,source,true,true,true);
+    CoverageRowFindings findings;findings.tip_height=int64_t(source.TipHeight());
+    findings.source_behind_headers=source_behind_headers;
+    const auto plan=CoverageOrdinaryRows(db,wallet.current_wallet_id_,scripts,source,true,true,true,&findings);
+    // Rows above the checked tip may still be proved by later blocks.
+    if(findings.above_tip)Fail("Coverage v3 ordinary rows above the checked tip");
+    if(findings.not_on_chain)
+        throw LegacyReconcileRefused({WalletManager::LegacyReconcileRefusal::Kind::HistoryNotOnChain,
+            findings.not_on_chain,uint32_t(findings.first_height),source.TipHash().GetHex()});
+    unconfirmed+=findings.unconfirmed;
+    if(unconfirmed)
+        throw LegacyReconcileRefused({WalletManager::LegacyReconcileRefusal::Kind::UnconfirmedSends,
+            unconfirmed,0,source.TipHash().GetHex()});
     if(OrdinaryColumns(db)) {
         Statement q(db,"SELECT runtime_ordinary_receipt,runtime_ordinary_invalid FROM wallet_meta WHERE id=1");
         if(sqlite3_step(q.value)!=SQLITE_ROW)Fail("Coverage v3 ordinary metadata missing");

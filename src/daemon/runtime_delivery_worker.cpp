@@ -157,6 +157,14 @@ void RuntimeDeliveryWorker::RecoverWallet(Report& report,
             // receiving incremental delivery without an unlock.
             if(state!=WalletManager::LegacyTransparentState::Complete &&
                use->Wallet().isWalletLocked())return;
+            // A legacy wallet chainstate refused at this exact tip stays
+            // refused until the tip moves; periodic wakes must not replay its
+            // whole origin again. Explicit recovery calls still re-check. The
+            // unlocked tip read can only be one block stale, which costs one
+            // extra skip or one extra replay, never a wrong answer.
+            if(state==WalletManager::LegacyTransparentState::Pending)
+                if(const auto refused=use->Wallet().LegacyReconcileRefusalFor(session);
+                   refused && source_->getBestBlockHash()==refused->tip_hash)return;
         }
         const auto refuse_resource_limit=[&](Status status){
             if(status!=Status::ResourceLimit)return;

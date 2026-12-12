@@ -397,6 +397,38 @@ bool WalletManager::LegacyRecoveryRequiresFullArchive(uint64_t session) const {
     return legacy_full_archive_refused_session_ == session;
 }
 
+std::string WalletManager::LegacyReconcileRefusal::Message() const {
+    const std::string entries = std::to_string(count) + (count == 1 ? " entry" : " entries");
+    std::string text = kind == Kind::HistoryNotOnChain
+        ? std::string(kWalletHistoryNotOnChainPrefix) + " (" + entries + ", first at block " +
+              std::to_string(first_height) + ")."
+        : std::string(kWalletUnconfirmedSendsPrefix) + " (" + entries + ").";
+    return text + " The wallet's keys are unchanged. Contact Dinero support.";
+}
+
+bool WalletManager::NoteLegacyReconcileRefusal(uint64_t session, const LegacyReconcileRefusal& refusal) {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    const bool changed = !legacy_reconcile_refusal_ || legacy_reconcile_refusal_->first != session ||
+        legacy_reconcile_refusal_->second.kind != refusal.kind ||
+        legacy_reconcile_refusal_->second.count != refusal.count ||
+        legacy_reconcile_refusal_->second.first_height != refusal.first_height;
+    legacy_reconcile_refusal_.emplace(session, refusal);
+    return changed;
+}
+
+std::optional<WalletManager::LegacyReconcileRefusal>
+WalletManager::LegacyReconcileRefusalFor(uint64_t session) const {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    if (!legacy_reconcile_refusal_ || legacy_reconcile_refusal_->first != session) return std::nullopt;
+    return legacy_reconcile_refusal_->second;
+}
+
+void WalletManager::ClearLegacyReconcileRefusal(uint64_t session) {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    if (legacy_reconcile_refusal_ && legacy_reconcile_refusal_->first == session)
+        legacy_reconcile_refusal_.reset();
+}
+
 bool WalletManager::LegacyRescansDisabledForFullArchiveV3() const {
     std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
     return full_archive_v3_legacy_rescans_disabled_;

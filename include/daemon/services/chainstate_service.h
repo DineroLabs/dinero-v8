@@ -1181,6 +1181,9 @@ public:
     std::pair<uint32_t,uint32_t> FullReplayHeldRefusals() const{
         return {full_replay_worker_refusals_.load(),full_replay_reader_refusals_.load()};}
     void SetV3PendingReconcileHookForTest(std::function<void()> hook){test_after_v3_pending_reconcile_=std::move(hook);}
+    // Test seam: the best header height the legacy reconcile compares its
+    // checked tip with, in place of the header chain's. Never set in the daemon.
+    void SetBestHeaderHeightForTest(std::optional<uint32_t> height){test_best_header_height_=height;}
     std::pair<uint64_t,uint64_t> FullReplayCaptureCounts() const{
         return {full_replay_full_builds_.load(),full_replay_extensions_.load()};
     }
@@ -2364,6 +2367,7 @@ private:
     // the transparent reconcile and the Orchard delivery read, so a test can
     // land a block there.
     std::function<void()> test_after_v3_pending_reconcile_;
+    std::optional<uint32_t> test_best_header_height_;
     mutable std::atomic<uint64_t> full_replay_full_builds_{0},full_replay_extensions_{0};
     // Outbox head whose material needs the phone activation prefix while no
     // verified history is available. Until the head changes or history is

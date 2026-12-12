@@ -281,6 +281,19 @@ jobs:
         run: |
           ctest --test-dir build-orchard-root -R '^WalletV3ProvedHistoricalSpend$' \
             --verbose --no-tests=error --output-log wallet-v3-proved-historical-spend-execution.log
+      - name: Start a wallet recovery folder end to end
+        run: |
+          # The Linux full build has no private payments, so there this test
+          # only checks the refusal. This is the lane that runs the whole path.
+          # WalletV3ReconcileRefusal is registered only with private payments
+          # built in, so no other lane runs it either.
+          cmake --build build-orchard-root --target test_wallet_adoption --parallel 2
+          ctest --test-dir build-orchard-root -R '^(WalletAdoption|WalletRecoveryFolderStartup|WalletAdoptionInterrupted|WalletV3ReconcileRefusal)$' \
+            --verbose --no-tests=error --output-log wallet-recovery-folder-execution.log
+          grep -Eq '100% tests passed(, 0 tests failed)? out of 4$' wallet-recovery-folder-execution.log
+          grep -q 'wallet adoption: all [0-9]* checks passed' wallet-recovery-folder-execution.log
+          test "$(grep -c '\[       OK \] WalletV3RecoveryRoute\.' wallet-recovery-folder-execution.log)" -eq 7
+          grep -q 'wallet recovery folder start-up: all [0-9]* checks passed' wallet-recovery-folder-execution.log
       - name: Exercise real Orchard-enabled SDK runtime
         run: |
           ctest --test-dir build-orchard-root -R '^(NodeCoreRuntimeLifecycle|NodeCoreStorageReadiness|OrchardActivationRuntime|OrchardMigrationDatadirAlias)$' --verbose --no-tests=error --output-log orchard-sdk-runtime-execution.log

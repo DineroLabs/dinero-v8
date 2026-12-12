@@ -709,10 +709,21 @@ public:
     struct UnlockRequired {};
     explicit LegacyBalanceNotCurrent(UnlockRequired) : std::runtime_error(
         dinero::WalletManager::kWalletUnlockRequiredForV3Enrollment), unlock_required(true) {}
+    // Not a catch-up: this tip proves the legacy wallet's rows can never
+    // reconcile (history not on this chain, or sends that never confirmed).
+    // Chainstate re-checks when the tip moves; retrying the RPC alone does not.
+    explicit LegacyBalanceNotCurrent(const dinero::WalletManager::LegacyReconcileRefusal& refusal)
+        : std::runtime_error(refusal.Message()),
+          history_unprovable(refusal.kind ==
+              dinero::WalletManager::LegacyReconcileRefusal::Kind::HistoryNotOnChain),
+          unconfirmed_sends(refusal.kind ==
+              dinero::WalletManager::LegacyReconcileRefusal::Kind::UnconfirmedSends) {}
     bool upgrade_required = false;
     bool requires_full_archive = false;
     bool unlock_required = false;
     bool native_unsupported = false;
+    bool history_unprovable = false;
+    bool unconfirmed_sends = false;
 };
 
 template <typename Read>
@@ -757,6 +768,9 @@ static auto ReadWithCurrentLegacyTransparentTip(
             throw LegacyBalanceNotCurrent(LegacyBalanceNotCurrent::NativeUnsupported{});
         if (v3_source && v3_source->HasFullArchiveWalletIndexV3() && wallet.isWalletLocked())
             throw LegacyBalanceNotCurrent(LegacyBalanceNotCurrent::UnlockRequired{});
+        if (state == dinero::WalletManager::LegacyTransparentState::Pending)
+            if (const auto refused = wallet.LegacyReconcileRefusalFor(session))
+                throw LegacyBalanceNotCurrent(*refused);
     }
     if (state == dinero::WalletManager::LegacyTransparentState::Pending)
         throw LegacyBalanceNotCurrent();
@@ -860,9 +874,12 @@ static void MarkLegacyBalanceNotCurrent(din::Json& result,
                          : error.requires_full_archive ? "wallet_requires_full_archive"
                          : error.unlock_required ? "wallet_unlock_required"
                          : error.native_unsupported ? "wallet_native_unsupported_on_v3"
+                         : error.history_unprovable ? "wallet_history_unprovable"
+                         : error.unconfirmed_sends ? "wallet_unconfirmed_sends"
                                                     : "wallet_balance_not_current";
     result["retryable"] = !error.upgrade_required && !error.requires_full_archive &&
-                          !error.unlock_required && !error.native_unsupported;
+                          !error.unlock_required && !error.native_unsupported &&
+                          !error.history_unprovable && !error.unconfirmed_sends;
 }
 
 bool RefuseIfLegacyTransparentTipNotCurrent(
@@ -1500,6 +1517,8 @@ din::Json rpc_context_wallet_getwalletinfo(const ExecutionContext& ctx, const di
         result["balance_status"] = e.requires_full_archive ? "requires_full_archive"
                                  : e.unlock_required ? "unlock_required"
                                  : e.native_unsupported ? "native_unsupported_on_v3"
+                                 : e.history_unprovable ? "history_unprovable"
+                                 : e.unconfirmed_sends ? "unconfirmed_sends"
                                                         : "reconciliation_required";
         MarkLegacyBalanceNotCurrent(result, e);
     } catch (const std::exception& e) {

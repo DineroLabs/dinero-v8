@@ -2521,6 +2521,243 @@ TEST(WalletV3RecoveryRoute, MissingProvedHistoricalSpendRecoversWithoutInventing
         historical_total+double(mined_amount)/100000000.0,0.00000001);
 }
 
+namespace {
+void LegacyWalletSql(CanonicalRecoveryFixture& f,const std::string& sql) {
+    auto use=WalletService::AcquireWalletUse(f.wallet);
+    auto lease=use->Wallet().AcquireDatabaseLease();
+    char* message=nullptr;
+    const int rc=sqlite3_exec(lease->Database(),sql.c_str(),nullptr,nullptr,&message);
+    const std::string error=message?message:"";sqlite3_free(message);
+    OrchardAdmissionFixture::Require(rc==SQLITE_OK);
+    OrchardAdmissionFixture::Require(error.empty());
+}
+// Copies an owned script and address from a real row, so only the outpoint
+// (or height) differs from what the chain proves.
+std::string ForgedLegacyCoin(const std::string& txid,int height) {
+    return "INSERT INTO utxos(wallet_id,txid,vout,address,amount,script_pubkey,height,is_coinbase,is_spent) "
+        "SELECT wallet_id,'"+txid+"',0,address,amount,script_pubkey,"+std::to_string(height)+",0,0 "
+        "FROM utxos ORDER BY id LIMIT 1";
+}
+din::Json LegacyBalanceReply(CanonicalRecoveryFixture& f) {
+    ExecutionContext request;request.daemon=&f.context;request.walletName="canonical-recovery";
+    return rpc_context_wallet_getbalance(request,din::obj());
+}
+din::Json LegacyWalletInfoReply(CanonicalRecoveryFixture& f) {
+    ExecutionContext request;request.daemon=&f.context;request.walletName="canonical-recovery";
+    return rpc_context_wallet_getwalletinfo(request,din::obj());
+}
+WalletManager::LegacyTransparentState LegacyStateOf(CanonicalRecoveryFixture& f) {
+    auto use=WalletService::AcquireWalletUse(f.wallet);
+    return use->Wallet().AcquireDatabaseLease()->LegacyTransparentState();
+}
+} // namespace
+
+// A copied legacy wallet whose rows the full-archive chain cannot prove is a
+// permanent stop at this tip, not "catching up": the RPC says so in a fixed
+// text the desktop app matches. The background worker does not replay the
+// chain again for it until the tip moves; an explicit recovery call always
+// re-checks. The index rows the refused attempt's first commit wrote do not
+// block a later successful reconcile once the wallet's rows are provable.
+TEST(WalletV3RecoveryRoute, HistoryNotOnChainStopsWithTypedRefusalAndWorkerWaitsForANewBlock) {
+    CanonicalRecoveryFixture f(false,true);
+    const auto [historical_amount,historical_total]=f.PrepareFundedHistoricalWallet();
+    (void)historical_amount;
+    f.DowngradeToPreIdentityTransparentWallet();
+    const auto first_mined=f.MineToWallet();
+    ASSERT_EQ(f.f.service->GetActiveTip()->height,102u);
+    NativeV3IndexScope scope(f,"v3-history-not-on-chain-index");
+    LegacyWalletSql(f,ForgedLegacyCoin(std::string(64,'e'),101));
+
+    std::string error;
+    EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::Deferred);
+    EXPECT_EQ(LegacyStateOf(f),WalletManager::LegacyTransparentState::Pending);
+    const std::string expected="Wallet setup stopped: this wallet records history that is not on this chain "
+        "(1 entry, first at block 101). The wallet's keys are unchanged. Contact Dinero support.";
+    const auto refused=LegacyBalanceReply(f);
+    EXPECT_EQ(refused["error_code"].asString(),"wallet_history_unprovable") << refused.toStyledString();
+    EXPECT_EQ(refused["error"].asString(),expected);
+    EXPECT_FALSE(refused["retryable"].asBool());
+    const auto info=LegacyWalletInfoReply(f);
+    EXPECT_EQ(info["balance_status"].asString(),"history_unprovable") << info.toStyledString();
+    EXPECT_EQ(info["error_code"].asString(),"wallet_history_unprovable");
+
+    const auto run_worker=[&](uint64_t slices) {
+        RuntimeDeliveryWorker worker(f.f.service,f.wallet,
+            RuntimeDeliveryWorker::Limits{1,std::chrono::milliseconds(20)});
+        worker.Start();
+        const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(30);
+        while(worker.Snapshot().slices<slices && std::chrono::steady_clock::now()<deadline)
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        worker.Stop();
+        return worker.Snapshot();
+    };
+    // Same tip: periodic wakes keep the stored answer without a replay.
+    const auto same_tip=run_worker(3);
+    ASSERT_GE(same_tip.slices,3u);
+    EXPECT_EQ(same_tip.wallet_recovery_attempts,0u)
+        << "a refused wallet must not repeat the full v3 origin replay at the same tip";
+    EXPECT_EQ(LegacyBalanceReply(f)["error_code"].asString(),"wallet_history_unprovable");
+
+    // A new block: the worker re-checks (the row is still not on the chain).
+    const auto second_mined=f.MineToWallet();
+    const auto new_tip=run_worker(3);
+    EXPECT_GE(new_tip.wallet_recovery_attempts,1u) << "a moved tip must be re-checked";
+    EXPECT_EQ(LegacyStateOf(f),WalletManager::LegacyTransparentState::Pending);
+    const auto again=LegacyBalanceReply(f);
+    EXPECT_EQ(again["error_code"].asString(),"wallet_history_unprovable") << again.toStyledString();
+
+    // Once the row is gone, an explicit recovery at the same tip succeeds and
+    // clears the refusal.
+    LegacyWalletSql(f,"DELETE FROM utxos WHERE txid='"+std::string(64,'e')+"'");
+    error.clear();
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    EXPECT_EQ(LegacyStateOf(f),WalletManager::LegacyTransparentState::Complete);
+    const auto balance=LegacyBalanceReply(f);
+    EXPECT_FALSE(balance.isMember("error_code")) << balance.toStyledString();
+    auto use=WalletService::AcquireWalletUse(f.wallet);
+    EXPECT_FALSE(use->Wallet().LegacyReconcileRefusalFor(use->Wallet().AcquireDatabaseLease()->Session()));
+    EXPECT_NEAR(use->Wallet().getBalance().total,
+        historical_total+double(first_mined+second_mined)/100000000.0,0.00000001);
+}
+
+// Rows above the tip that was checked are "not synced yet", never "not on this
+// chain": a recovery folder still syncing must keep the retryable answer.
+TEST(WalletV3RecoveryRoute, LegacyRowsAboveTheCheckedTipKeepCatchingUp) {
+    CanonicalRecoveryFixture f(false,true);
+    (void)f.PrepareFundedHistoricalWallet();
+    f.DowngradeToPreIdentityTransparentWallet();
+    (void)f.MineToWallet();
+    ASSERT_EQ(f.f.service->GetActiveTip()->height,102u);
+    NativeV3IndexScope scope(f,"v3-rows-above-tip-index");
+    const auto expect_catching_up=[&](const char* phase) {
+        std::string error;
+        EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+            WalletService::CanonicalRecovery::Deferred) << phase;
+        EXPECT_EQ(LegacyStateOf(f),WalletManager::LegacyTransparentState::Pending) << phase;
+        const auto reply=LegacyBalanceReply(f);
+        EXPECT_EQ(reply["error_code"].asString(),"wallet_balance_not_current") << phase << "\n" << reply.toStyledString();
+        EXPECT_TRUE(reply["retryable"].asBool()) << phase;
+    };
+    // An unproved coin created above the tip, next to an unproved one below it.
+    LegacyWalletSql(f,ForgedLegacyCoin(std::string(64,'e'),110));
+    LegacyWalletSql(f,ForgedLegacyCoin(std::string(64,'d'),101));
+    expect_catching_up("coin above the tip");
+    LegacyWalletSql(f,"DELETE FROM utxos WHERE txid IN ('"+std::string(64,'e')+"','"+std::string(64,'d')+"')");
+    // A real coin recorded as spent above the tip.
+    LegacyWalletSql(f,"UPDATE utxos SET is_spent=1,spent_txid='"+std::string(64,'f')+"',spent_height=110 "
+        "WHERE id=(SELECT id FROM utxos WHERE is_spent=0 ORDER BY id LIMIT 1)");
+    expect_catching_up("spend above the tip");
+    LegacyWalletSql(f,"UPDATE utxos SET is_spent=0,spent_txid=NULL,spent_height=NULL WHERE spent_txid='"+std::string(64,'f')+"'");
+    std::string error;
+    EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::AppliedPrefix) << error;
+}
+
+// Sends that never confirmed cannot be finished by a v3 node; say so instead
+// of "catching up" forever. Unconfirmed coin rows count with them, never as
+// history "first at block 0".
+TEST(WalletV3RecoveryRoute, UnconfirmedLegacySendsStopWithTypedRefusal) {
+    CanonicalRecoveryFixture f(false,true);
+    (void)f.PrepareFundedHistoricalWallet();
+    f.DowngradeToPreIdentityTransparentWallet();
+    (void)f.MineToWallet();
+    NativeV3IndexScope scope(f,"v3-unconfirmed-sends-index");
+    LegacyWalletSql(f,"INSERT INTO transactions(wallet_id,txid,address,amount,category,height) "
+        "SELECT wallet_id,'"+std::string(64,'c')+"',address,-0.01,'send',0 FROM utxos ORDER BY id LIMIT 1");
+    LegacyWalletSql(f,ForgedLegacyCoin(std::string(64,'b'),0));
+    std::string error;
+    EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::Deferred);
+    EXPECT_EQ(LegacyStateOf(f),WalletManager::LegacyTransparentState::Pending);
+    const auto refused=LegacyBalanceReply(f);
+    EXPECT_EQ(refused["error_code"].asString(),"wallet_unconfirmed_sends") << refused.toStyledString();
+    EXPECT_EQ(refused["error"].asString(),
+        "Wallet setup stopped: this wallet has unconfirmed transactions this node cannot finish (2 entries). "
+        "The wallet's keys are unchanged. Contact Dinero support.");
+    EXPECT_FALSE(refused["retryable"].asBool());
+    EXPECT_EQ(LegacyWalletInfoReply(f)["balance_status"].asString(),"unconfirmed_sends");
+}
+
+// The old spendUTXO writer marked a coin spent without saying by what or at
+// which height. When the checked chain shows the coin created but not (yet)
+// spent, that spend is not synced yet while the node is still behind its
+// headers, and an unconfirmed transaction once it is at the tip. It is never
+// "history not on this chain": the coin itself is on the chain.
+TEST(WalletV3RecoveryRoute, LegacySpendWithoutHeightIsNotSyncedYetOrUnconfirmed) {
+    CanonicalRecoveryFixture f(false,true);
+    (void)f.PrepareFundedHistoricalWallet();
+    f.DowngradeToPreIdentityTransparentWallet();
+    (void)f.MineToWallet();
+    ASSERT_EQ(f.f.service->GetActiveTip()->height,102u);
+    NativeV3IndexScope scope(f,"v3-legacy-spend-unseen-index");
+    LegacyWalletSql(f,"UPDATE utxos SET is_spent=1,spent_txid=NULL,spent_height=NULL "
+        "WHERE id=(SELECT id FROM utxos WHERE is_spent=0 AND height>0 ORDER BY id LIMIT 1)");
+
+    f.f.service->SetBestHeaderHeightForTest(150);
+    std::string error;
+    EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::Deferred);
+    const auto syncing=LegacyBalanceReply(f);
+    EXPECT_EQ(syncing["error_code"].asString(),"wallet_balance_not_current") << syncing.toStyledString();
+    EXPECT_TRUE(syncing["retryable"].asBool());
+
+    f.f.service->SetBestHeaderHeightForTest(std::nullopt);
+    EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::Deferred);
+    const auto at_tip=LegacyBalanceReply(f);
+    EXPECT_EQ(at_tip["error_code"].asString(),"wallet_unconfirmed_sends") << at_tip.toStyledString();
+    EXPECT_EQ(at_tip["error"].asString(),
+        "Wallet setup stopped: this wallet has unconfirmed transactions this node cannot finish (1 entry). "
+        "The wallet's keys are unchanged. Contact Dinero support.");
+}
+
+// A refusal belongs to the attempt that made it. When a later attempt ends
+// any other way (here: a row above the new tip, which is retryable), the old
+// "contact support" answer must not stay behind.
+TEST(WalletV3RecoveryRoute, StoredRefusalClearsWhenALaterAttemptFailsOtherwise) {
+    CanonicalRecoveryFixture f(false,true);
+    (void)f.PrepareFundedHistoricalWallet();
+    f.DowngradeToPreIdentityTransparentWallet();
+    (void)f.MineToWallet();
+    NativeV3IndexScope scope(f,"v3-stale-refusal-index");
+    LegacyWalletSql(f,ForgedLegacyCoin(std::string(64,'e'),101));
+    std::string error;
+    EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::Deferred);
+    ASSERT_EQ(LegacyBalanceReply(f)["error_code"].asString(),"wallet_history_unprovable");
+
+    (void)f.MineToWallet();
+    LegacyWalletSql(f,ForgedLegacyCoin(std::string(64,'a'),200));
+    EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::Deferred);
+    const auto reply=LegacyBalanceReply(f);
+    EXPECT_EQ(reply["error_code"].asString(),"wallet_balance_not_current") << reply.toStyledString();
+    EXPECT_TRUE(reply["retryable"].asBool());
+    auto use=WalletService::AcquireWalletUse(f.wallet);
+    EXPECT_FALSE(use->Wallet().LegacyReconcileRefusalFor(use->Wallet().AcquireDatabaseLease()->Session()));
+}
+
+// The "history but no coins" shape of a real copied wallet: no utxos rows at
+// all. Reconcile inserts every chain coin, so the balance is the chain's.
+TEST(WalletV3RecoveryRoute, LegacyWalletWithHistoryButNoCoinRowsGetsTheChainBalance) {
+    CanonicalRecoveryFixture f(false,true);
+    const auto [historical_amount,historical_total]=f.PrepareFundedHistoricalWallet();
+    (void)historical_amount;
+    f.DowngradeToPreIdentityTransparentWallet();
+    const auto mined=f.MineToWallet();
+    NativeV3IndexScope scope(f,"v3-history-no-coins-index");
+    LegacyWalletSql(f,"DELETE FROM utxos");
+    std::string error;
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    EXPECT_EQ(LegacyStateOf(f),WalletManager::LegacyTransparentState::Complete);
+    auto use=WalletService::AcquireWalletUse(f.wallet);
+    EXPECT_NEAR(use->Wallet().getBalance().total,
+        historical_total+double(mined)/100000000.0,0.00000001);
+}
+
 // #939 native sends: a native-complete wallet on a v3 node sends transparent
 // funds through the recovered-v3 payment owner. Change goes to a pooled
 // change-chain script sealed at enrollment, staging preserves both receipts,
@@ -3536,3 +3773,41 @@ TEST(WalletV3NativePool, PrePoolEnrollmentAdoptsShownRowsAsIssued) {
 }
 
 } // namespace dinero
+
+
+// A stale old wallet: it still shows unspent a coin the chain spent at or
+// below the tip (the same keys were used elsewhere after the old node
+// stopped). The coin is on the chain, so this is not a refusal: the
+// reconcile records the chain's spend and the wallet completes.
+TEST(WalletV3RecoveryRoute, StaleUnspentRowTakesTheChainsSpend) {
+    CanonicalRecoveryFixture f(false,true);
+    (void)f.PrepareFundedHistoricalWallet();
+    f.DowngradeToPreIdentityTransparentWallet();
+    const auto receiver=orchard::WalletKeys::FromSeed(std::array<uint8_t,64>{53},0);
+    const auto shield=f.ShieldHistoricalWalletCoin(receiver);
+    const auto spender=shield.GetTxid().AsUint256().GetHex();
+    (void)f.Mine(shield);
+    (void)f.MineToWallet();
+    ASSERT_EQ(f.f.service->GetActiveTip()->height,103u);
+    const auto spent_txid=f.f.blocks.at(101).vtx.at(1).GetTxid().AsUint256().GetHex();
+    NativeV3IndexScope scope(f,"v3-stale-unspent-index");
+    LegacyWalletSql(f,"UPDATE utxos SET is_spent=0,spent_txid=NULL,spent_height=NULL "
+        "WHERE txid='"+spent_txid+"' AND vout=0");
+    LegacyWalletSql(f,"DELETE FROM transactions WHERE txid='"+spender+"'");
+    std::string error;
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    EXPECT_EQ(LegacyStateOf(f),WalletManager::LegacyTransparentState::Complete);
+    EXPECT_FALSE(LegacyBalanceReply(f).isMember("error_code"));
+    auto use=WalletService::AcquireWalletUse(f.wallet);
+    auto lease=use->Wallet().AcquireDatabaseLease();
+    sqlite3_stmt* row=nullptr;
+    ASSERT_EQ(sqlite3_prepare_v2(lease->Database(),
+        "SELECT is_spent,spent_txid,spent_height FROM utxos WHERE txid=? AND vout=0",-1,&row,nullptr),SQLITE_OK);
+    ASSERT_EQ(sqlite3_bind_text(row,1,spent_txid.c_str(),-1,SQLITE_TRANSIENT),SQLITE_OK);
+    ASSERT_EQ(sqlite3_step(row),SQLITE_ROW);
+    EXPECT_EQ(sqlite3_column_int(row,0),1);
+    EXPECT_STREQ(reinterpret_cast<const char*>(sqlite3_column_text(row,1)),spender.c_str());
+    EXPECT_EQ(sqlite3_column_int(row,2),102);
+    sqlite3_finalize(row);
+}

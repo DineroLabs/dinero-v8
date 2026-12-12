@@ -24,6 +24,7 @@
 #include "consensus/utreexo_maturity_leaf_activation.h"
 #include "consensus/csn_replay_data.h"
 #include "daemon/services/chainstate_service.h"
+#include "daemon/wallet_adoption.h"
 #include "daemon/runtime_replay_cancellation.h"
 #include "consensus/candidate_ancestry.h"
 #include "daemon/runtime_reorg_readmission.h"
@@ -7788,8 +7789,17 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
             std::optional<RuntimeOutboxCursor> observed_head;
             {
             const auto coverage=getRuntimeWalletCoverageV3(wallet,session,metadata_index,material_limit_bytes);
-            if(!coverage.ok())return coverage.status();
+            // A stored refusal belongs to the attempt that made it: any later
+            // attempt that does not end in a refusal clears it.
+            if(!coverage.ok()){wallet.ClearLegacyReconcileRefusal(session);return coverage.status();}
             const auto& source=**coverage;
+            bool source_behind_headers=false;
+            if(!native) {
+                const auto sync=GetSyncSnapshot();
+                const uint32_t best_header=test_best_header_height_ ? *test_best_header_height_
+                    : sync.has_best_header ? uint32_t(sync.best_header_height) : 0u;
+                source_behind_headers=best_header>source.TipHeight();
+            }
             // The expensive source replay above owns no selected or wallet
             // lock. Each durable wallet/index commit below holds selected
             // ownership in the established selected -> wallet -> index order.
@@ -7813,8 +7823,22 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
                 };
                 if(native)RuntimeOrdinaryDelivery::ReconcileNativeTransparentCoverageV3(
                     wallet,metadata_index,source,fenced);
-                else RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(
-                    wallet,metadata_index,source,fenced);
+                else {
+                    try {
+                        RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(
+                            wallet,metadata_index,source,fenced,source_behind_headers);
+                    } catch(const LegacyReconcileRefused& refused) {
+                        // Logged once per wallet session, so a support log
+                        // shows the cause even though nothing is stored.
+                        if(wallet.NoteLegacyReconcileRefusal(session,refused.refusal) && logger_)
+                            logger_->warning(std::string("[WalletRecovery] ")+refused.what());
+                        return Status::Invalid;
+                    } catch(...) {
+                        wallet.ClearLegacyReconcileRefusal(session);
+                        throw;
+                    }
+                    wallet.ClearLegacyReconcileRefusal(session);
+                }
             }
             applied_at.emplace(RuntimeIndexProgress{source.Head(),source.Origin().OriginHash(),
                 source.TipHash(),source.Origin().OriginHeight(),source.TipHeight()});
@@ -17263,6 +17287,19 @@ consensus::SnapshotImportResult ChainstateService::LoadSnapshotFromRpc(
         return result;
     };
 
+    // A wallet recovery folder exists to rebuild wallet history from the
+    // first block. A snapshot loaded into it would make that impossible and
+    // would leave the folder refused at its next start. The start-up
+    // settings are already refused; this closes the same door at runtime.
+    if (!datadir_.empty()) {
+        std::error_code marker_error;
+        const auto marker = std::filesystem::symlink_status(
+            std::filesystem::path(datadir_) / daemon::kRecoveryTargetMarker, marker_error);
+        if (marker_error ? marker_error != std::errc::no_such_file_or_directory
+                         : marker.type() != std::filesystem::file_type::not_found)
+            return refuse("This is a wallet recovery folder: it rebuilds wallet history from the first block "
+                          "and cannot load a snapshot");
+    }
     const auto state = snapshot_bootstrap_state_.load();
     if (state == State::Loading)
         return refuse("Configured snapshot bootstrap is already loading; retry after it finishes");
