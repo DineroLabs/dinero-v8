@@ -7795,13 +7795,18 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
             const auto& source=**coverage;
             bool source_behind_headers=false;
             if(!native) {
-                // Only a known best header at the checked tip says no later
-                // block can still hold this wallet's unconfirmed rows; with no
-                // best header the reconcile must not drop anything as cancelled.
+                // The reconcile drops a never-confirmed row as cancelled only
+                // with positive evidence that no later block can hold it: a
+                // best header at the checked tip AND a peer-reported network
+                // height no higher. An offline or just-restarted node has no
+                // peer height yet (or only its own stored headers), so it
+                // keeps the retryable catch-up instead.
                 const auto sync=GetSyncSnapshot();
-                source_behind_headers=test_best_header_height_
-                    ? *test_best_header_height_>source.TipHeight()
-                    : !sync.has_best_header || uint32_t(sync.best_header_height)>source.TipHeight();
+                const bool known_at_tip=test_best_header_height_
+                    ? *test_best_header_height_<=source.TipHeight()
+                    : sync.has_best_header && uint32_t(sync.best_header_height)<=source.TipHeight() &&
+                      ibd_network_height_>0 && ibd_network_height_<=source.TipHeight();
+                source_behind_headers=!known_at_tip;
             }
             // The expensive source replay above owns no selected or wallet
             // lock. Each durable wallet/index commit below holds selected

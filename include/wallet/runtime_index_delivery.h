@@ -127,9 +127,10 @@ public:
     // crash between them leaves Pending and resumes from proved source bytes.
     // Chainstate owns its activation lock before entering this call; this
     // preserves the established activation -> wallet -> index lock order.
-    // source_behind_headers: the node's best header is above the checked tip
-    // or unknown, so a row the chain does not show yet may simply not be
-    // synced. Only when it is false are never-confirmed sends cancelled.
+    // source_behind_headers: the node does not know it is at the checked tip
+    // (best header above it or unknown, or no peer height at or below it), so
+    // a row the chain does not show yet may simply not be synced. Only when it
+    // is false are never-confirmed sends cancelled.
     static void ReconcileLegacyTransparentCoverageV3(WalletManager&,UTXOIndex& metadata_index,
         const RuntimeWalletCoverageProjection&,const RuntimeIndexDelivery::V3SourceCommit& source_commit,
         bool source_behind_headers=false);

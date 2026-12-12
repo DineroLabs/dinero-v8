@@ -2747,7 +2747,7 @@ TEST(WalletV3RecoveryRoute, UnconfirmedLegacySendsAreCancelledOnlyAtAKnownTip) {
     const auto mined=f.MineToWallet();
     ASSERT_EQ(f.f.service->GetActiveTip()->height,102u);
     NativeV3IndexScope scope(f,"v3-unconfirmed-sends-index");
-    const std::string send(64,'c'),change(64,'b'),shield(64,'9');
+    const std::string send(64,'c'),change(64,'b'),shield(64,'9'),receive(64,'8');
     LegacyWalletSql(f,"INSERT INTO transactions(wallet_id,txid,address,amount,category,height) "
         "SELECT wallet_id,'"+send+"',address,-0.01,'send',0 FROM utxos ORDER BY id LIMIT 1");
     LegacyWalletSql(f,ForgedLegacyCoin(change,0));
@@ -2756,6 +2756,9 @@ TEST(WalletV3RecoveryRoute, UnconfirmedLegacySendsAreCancelledOnlyAtAKnownTip) {
         "WHERE id=(SELECT id FROM utxos WHERE is_spent=0 AND height>0 ORDER BY id LIMIT 1)");
     LegacyWalletSql(f,"INSERT INTO transactions(wallet_id,txid,address,amount,category,height) "
         "SELECT wallet_id,'"+shield+"',address,-0.02,'shield',0 FROM utxos ORDER BY id LIMIT 1");
+    // An unconfirmed receive the chain does not contain goes the same way.
+    LegacyWalletSql(f,"INSERT INTO transactions(wallet_id,txid,address,amount,category,height) "
+        "SELECT wallet_id,'"+receive+"',address,0.03,'receive',0 FROM utxos ORDER BY id LIMIT 1");
     const auto rows=[&](const std::string& sql) {
         auto use=WalletService::AcquireWalletUse(f.wallet);
         return NativeTestCount(use->Wallet(),sql);
@@ -2763,9 +2766,10 @@ TEST(WalletV3RecoveryRoute, UnconfirmedLegacySendsAreCancelledOnlyAtAKnownTip) {
     const auto local_rows=[&] {
         return rows("SELECT count(*) FROM transactions WHERE txid='"+send+"'")+
             rows("SELECT count(*) FROM utxos WHERE txid='"+change+"'")+
-            rows("SELECT count(*) FROM utxos WHERE spent_txid='"+send+"'");
+            rows("SELECT count(*) FROM utxos WHERE spent_txid='"+send+"'")+
+            rows("SELECT count(*) FROM transactions WHERE txid='"+receive+"'");
     };
-    ASSERT_EQ(local_rows(),3);
+    ASSERT_EQ(local_rows(),4);
     std::string error;
 
     // At the tip with a never-mined shield: the typed refusal, nothing written.
@@ -2779,7 +2783,7 @@ TEST(WalletV3RecoveryRoute, UnconfirmedLegacySendsAreCancelledOnlyAtAKnownTip) {
         "The wallet's keys are unchanged. Contact Dinero support.");
     EXPECT_FALSE(refused["retryable"].asBool());
     EXPECT_EQ(LegacyWalletInfoReply(f)["balance_status"].asString(),"unconfirmed_sends");
-    EXPECT_EQ(local_rows(),3);
+    EXPECT_EQ(local_rows(),4);
     LegacyWalletSql(f,"DELETE FROM transactions WHERE txid='"+shield+"'");
 
     const auto expect_waiting=[&](const char* phase) {
@@ -2789,10 +2793,15 @@ TEST(WalletV3RecoveryRoute, UnconfirmedLegacySendsAreCancelledOnlyAtAKnownTip) {
         const auto reply=LegacyBalanceReply(f);
         EXPECT_EQ(reply["error_code"].asString(),"wallet_balance_not_current") << phase << "\n" << reply.toStyledString();
         EXPECT_TRUE(reply["retryable"].asBool()) << phase;
-        EXPECT_EQ(local_rows(),3) << phase << ": nothing is dropped before the tip is known";
+        EXPECT_EQ(local_rows(),4) << phase << ": nothing is dropped before the tip is known";
     };
     f.f.service->SetBestHeaderHeightForTest(150);
     expect_waiting("behind the headers");
+    // The node's own signals: no peer has reported a height yet (an offline
+    // or just-restarted node), so the tip is not known even if the stored
+    // headers end here.
+    f.f.service->SetBestHeaderHeightForTest(std::nullopt);
+    expect_waiting("no peer height");
 
     // Known at the tip: the send is cancelled and the chain's coins count.
     f.f.service->SetBestHeaderHeightForTest(102);
@@ -2889,6 +2898,111 @@ TEST(WalletV3RecoveryRoute, CancelledSendsInputSpentElsewhereStaysSpent) {
     EXPECT_EQ(rows("SELECT count(*) FROM utxos WHERE txid='"+spent_txid+"' AND vout=0 AND is_spent=1 "
         "AND spent_txid='"+mined_spender+"' AND spent_height=102"),1);
     EXPECT_EQ(rows("SELECT count(*) FROM utxos WHERE txid='"+spent_txid+"' AND vout=0 AND is_spent=0"),0);
+}
+
+// A height-0 row, unspent in the wallet, for a coin the chain shows created
+// and then spent since the copy: the chain proves it, so it is updated in
+// place (local columns kept), never "cancelled" and re-inserted, and it does
+// not wait for the headers.
+TEST(WalletV3RecoveryRoute, HeightZeroCoinCreatedAndSpentOnChainIsProvedInPlace) {
+    CanonicalRecoveryFixture f(false,true);
+    (void)f.PrepareFundedHistoricalWallet();
+    f.DowngradeToPreIdentityTransparentWallet();
+    const auto receiver=orchard::WalletKeys::FromSeed(std::array<uint8_t,64>{53},0);
+    const auto shield=f.ShieldHistoricalWalletCoin(receiver);
+    const auto spender=shield.GetTxid().AsUint256().GetHex();
+    (void)f.Mine(shield);
+    (void)f.MineToWallet();
+    const auto coin_txid=f.f.blocks.at(101).vtx.at(1).GetTxid().AsUint256().GetHex();
+    NativeV3IndexScope scope(f,"v3-height-zero-proved-index");
+    LegacyWalletSql(f,"UPDATE utxos SET height=0,is_spent=0,spent_txid=NULL,spent_height=NULL,"
+        "address=address WHERE txid='"+coin_txid+"' AND vout=0");
+    const auto rows=[&](const std::string& sql) {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        return NativeTestCount(use->Wallet(),sql);
+    };
+    const int id=rows("SELECT id FROM utxos WHERE txid='"+coin_txid+"' AND vout=0");
+    f.f.service->SetBestHeaderHeightForTest(150);
+    std::string error;
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    f.f.service->SetBestHeaderHeightForTest(std::nullopt);
+    EXPECT_EQ(rows("SELECT count(*) FROM utxos WHERE id="+std::to_string(id)+" AND txid='"+coin_txid+
+        "' AND height=101 AND is_spent=1 AND spent_txid='"+spender+"' AND spent_height=102"),1);
+}
+
+namespace {
+// A copied wallet holds a send that had not mined: it is cancelled at a known
+// tip. The same signed send then mines. The wallet must follow the chain:
+// the restored coin spent, any change credited, no stuck state.
+void CancelledSendThatMinesLaterIsFollowed(bool transparent_change) {
+    CanonicalRecoveryFixture f(false,true);
+    const auto [historical_amount,historical_total]=f.PrepareFundedHistoricalWallet();
+    (void)historical_amount;
+    f.DowngradeToPreIdentityTransparentWallet();
+    const auto first_mined=f.MineToWallet();
+    ASSERT_EQ(f.f.service->GetActiveTip()->height,102u);
+    const auto receiver=orchard::WalletKeys::FromSeed(std::array<uint8_t,64>{53},0);
+    const auto send=f.ShieldHistoricalWalletCoin(receiver,transparent_change);
+    const auto spender=send.GetTxid().AsUint256().GetHex();
+    const auto coin_txid=f.f.blocks.at(101).vtx.at(1).GetTxid().AsUint256().GetHex();
+    NativeV3IndexScope scope(f,transparent_change?"v3-cancel-then-mine-index":"v3-cancel-then-mine-nochange-index");
+    const auto rows=[&](const std::string& sql) {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        return NativeTestCount(use->Wallet(),sql);
+    };
+    const int64_t coin_amount=rows("SELECT amount FROM utxos WHERE txid='"+coin_txid+"' AND vout=0");
+    ASSERT_GT(coin_amount,600000);
+    LegacyWalletSql(f,"INSERT INTO transactions(wallet_id,txid,address,amount,category,height) "
+        "SELECT wallet_id,'"+spender+"',address,-0.006,'send',0 FROM utxos ORDER BY id LIMIT 1");
+    LegacyWalletSql(f,"UPDATE utxos SET is_spent=1,spent_txid='"+spender+"',spent_height=0 "
+        "WHERE txid='"+coin_txid+"' AND vout=0");
+    if(transparent_change)
+        LegacyWalletSql(f,"INSERT INTO utxos(wallet_id,txid,vout,address,amount,script_pubkey,height,is_coinbase,is_spent) "
+            "SELECT wallet_id,'"+spender+"',0,address,amount-600000,script_pubkey,0,0,0 "
+            "FROM utxos WHERE txid='"+coin_txid+"' AND vout=0");
+    f.f.service->SetBestHeaderHeightForTest(102);
+    std::string error;
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    f.f.service->SetBestHeaderHeightForTest(std::nullopt);
+    ASSERT_EQ(LegacyStateOf(f),WalletManager::LegacyTransparentState::Complete);
+    EXPECT_EQ(rows("SELECT count(*) FROM transactions WHERE txid='"+spender+"'"),0);
+    EXPECT_EQ(rows("SELECT count(*) FROM utxos WHERE txid='"+coin_txid+"' AND vout=0 AND is_spent=0"),1);
+
+    // The cancelled send mines after all.
+    (void)f.Mine(send);
+    ASSERT_EQ(f.f.service->GetActiveTip()->height,103u);
+    error.clear();
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    const auto balance=LegacyBalanceReply(f);
+    EXPECT_FALSE(balance.isMember("error_code")) << balance.toStyledString();
+    EXPECT_EQ(rows("SELECT count(*) FROM utxos WHERE txid='"+coin_txid+"' AND vout=0 AND is_spent=1 "
+        "AND spent_txid='"+spender+"' AND spent_height=103"),1);
+    EXPECT_EQ(rows("SELECT count(*) FROM utxos WHERE txid='"+spender+"' AND height=103 AND is_spent=0"),
+        transparent_change?1:0);
+    const double change=transparent_change?double(coin_amount-600000)/100000000.0:0.0;
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        EXPECT_NEAR(use->Wallet().getBalance().total,
+            historical_total+double(first_mined)/100000000.0-double(coin_amount)/100000000.0+change,0.00000001);
+    }
+    // And it keeps following new blocks.
+    const auto later=f.MineToWallet();
+    (void)later;
+    error.clear();
+    EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    EXPECT_FALSE(LegacyBalanceReply(f).isMember("error_code"));
+}
+} // namespace
+
+TEST(WalletV3RecoveryRoute, CancelledSendThatMinesLaterIsFollowedWithChange) {
+    CancelledSendThatMinesLaterIsFollowed(true);
+}
+TEST(WalletV3RecoveryRoute, CancelledSendThatMinesLaterIsFollowedWithoutChange) {
+    CancelledSendThatMinesLaterIsFollowed(false);
 }
 
 // The old spendUTXO writer marked a coin spent without saying by what or at

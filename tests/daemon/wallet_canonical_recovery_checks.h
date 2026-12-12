@@ -214,7 +214,9 @@ struct CanonicalRecoveryFixture : OrchardCycleFixture {
         OrchardAdmissionFixture::Require(coin.ok()&&coin->coinbase&&coin->height==int(block->Height()));
         return coin->amount;
     }
-    MempoolTransaction ShieldHistoricalWalletCoin(const orchard::WalletKeys& receiver) {
+    // transparent_change=false sends the whole coin (less the fee) to Orchard,
+    // so the wallet knows the transaction only through its input.
+    MempoolTransaction ShieldHistoricalWalletCoin(const orchard::WalletKeys& receiver,bool transparent_change=true) {
         const OutPoint point(f.blocks.at(101).vtx.at(1).GetTxid(),0);
         const auto& coin=f.replay->ProvenUtxos().at(point);
         const auto decoded=DecodeWitnessAddress(receive_address,"rdin");
@@ -227,8 +229,10 @@ struct CanonicalRecoveryFixture : OrchardCycleFixture {
         orchard::EnvelopeInput input{};
         std::copy(point.txid.AsUint256().begin(),point.txid.AsUint256().end(),input.txid_wire.begin());
         input.output_index=0;input.sequence=UINT32_MAX;
-        constexpr uint64_t fee=100000,deposit=500000;
-        const std::vector<orchard::TransparentOutput> outputs{{coin.value.GetUna()-fee-deposit,coin.scriptPubKey}};
+        constexpr uint64_t fee=100000;
+        const uint64_t deposit=transparent_change?500000:coin.value.GetUna()-fee;
+        std::vector<orchard::TransparentOutput> outputs;
+        if(transparent_change)outputs.push_back({coin.value.GetUna()-fee-deposit,coin.scriptPubKey});
         const std::vector<orchard::WalletPayment> payments{{deposit,receiver.Receiver(orchard::WalletScope::External,{}),{}}};
         const std::vector<orchard::ResolvedInput> inputs{{input.txid_wire,0,input.sequence,coin.value.GetUna(),coin.scriptPubKey}};
         const auto bundle=orchard::WalletBundlePlan::PrepareShield(receiver,payments)

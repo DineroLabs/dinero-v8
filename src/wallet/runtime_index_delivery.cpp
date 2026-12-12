@@ -1178,19 +1178,17 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
             }
             if(found==source.Transactions().end())plan.unconfirm_history.insert(id);
         }
-        if(findings&&height==0&&found==source.Transactions().end()&&sqlite3_column_type(q,5)==SQLITE_TEXT) {
-            const auto category=CoverageText(q,5);
-            if(category=="send"||category=="shield"||category=="unshield") {
-                // An outgoing transaction that has not confirmed on this
-                // chain. Behind the headers it may still be in a later block.
-                // At a known tip a plain send never mined and is dropped as
-                // cancelled; a shield or unshield also has shielded-side state
-                // this reconcile does not own, so it keeps the typed refusal.
-                if(findings->source_behind_headers)++findings->above_tip;
-                else if(category=="send")plan.cancelled_history.insert(id);
-                else ++findings->unconfirmed;
-                continue;
-            }
+        if(findings&&height==0&&found==source.Transactions().end()) {
+            // A transaction that has not confirmed on this chain. Behind the
+            // headers it may still be in a later block. At a known tip it
+            // never mined and is dropped as cancelled (any category, also an
+            // unconfirmed receive). A shield or unshield also has shielded-side
+            // state this reconcile does not own, so it keeps the typed refusal.
+            const auto category=sqlite3_column_type(q,5)==SQLITE_TEXT?CoverageText(q,5):std::string();
+            if(findings->source_behind_headers)++findings->above_tip;
+            else if(category=="shield"||category=="unshield")++findings->unconfirmed;
+            else plan.cancelled_history.insert(id);
+            continue;
         }
         if(found!=source.Transactions().end()&&found->second.coinbase!=bool(coinbase)) {
             if(!findings)Fail("Coverage history kind mismatch");
