@@ -829,7 +829,13 @@ static auto ReadWithCurrentLegacyTransparentTip(
         if (lease->Session() != session || lease->WalletName() != selected_name ||
             lease->TypedTransparentState() != dinero::WalletManager::LegacyTransparentState::Complete)
             throw LegacyBalanceNotCurrent();
-        lease->RequireLegacyTransparentFinancialReady();
+        try {
+            lease->RequireLegacyTransparentFinancialReady();
+        } catch (const dinero::WalletManager::HeightPublicationPending&) {
+            // Delivery wrote this wallet's heights but has not published them
+            // yet: the same retryable state as any other catch-up.
+            throw LegacyBalanceNotCurrent();
+        }
         const auto ordinary = dinero::ReadRuntimeOrdinaryWalletTip(wallet, session);
         if (!ordinary || ordinary->second != before->height ||
             ordinary->first != before->block_hash)
@@ -845,7 +851,11 @@ static auto ReadWithCurrentLegacyTransparentTip(
             }
             if (!current) throw LegacyBalanceNotCurrent();
         }
-        value.emplace(read(wallet, selected_name));
+        try {
+            value.emplace(read(wallet, selected_name));
+        } catch (const dinero::WalletManager::HeightPublicationPending&) {
+            throw LegacyBalanceNotCurrent();
+        }
     }
     const auto after = source->getUtreexoRpcSnapshot();
     if (!after.ok() || after->height != before->height ||

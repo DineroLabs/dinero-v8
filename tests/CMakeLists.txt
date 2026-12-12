@@ -6310,6 +6310,11 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
     add_test(NAME WalletV3UnlockRequired COMMAND test_assumeutxo_replay
       --gtest_filter=WalletV3RecoveryRoute.LockedUnenrolledWalletReportsUnlockRequired)
     set_tests_properties(WalletV3UnlockRequired PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    # A complete wallet between durable and published heights reports the
+    # retryable catch-up on every balance route, not a bare error.
+    add_test(NAME WalletV3HeightPublication COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3RecoveryRoute.HeightPublicationPendingReportsCatchingUp)
+    set_tests_properties(WalletV3HeightPublication PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
     # Typed reconcile refusal: history not on this chain / unconfirmed transactions,
     # rows above the checked tip keep catching up, a no-coins wallet reconciles.
     add_test(NAME WalletV3ReconcileRefusal COMMAND test_assumeutxo_replay

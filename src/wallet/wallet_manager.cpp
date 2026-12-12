@@ -4714,7 +4714,7 @@ void WalletManager::DatabaseLease::RequireLegacyTransparentFinancialReady() cons
         const auto scan = LegacyMigrationHeight(db_,
             "SELECT last_scanned_height FROM sync_meta WHERE id=1");
         if (tip != scan || owner_.getBlockchainHeight() != tip)
-            throw std::runtime_error("Legacy transparent wallet height publication pending");
+            throw WalletManager::HeightPublicationPending();
     }
 }
 

@@ -708,6 +708,84 @@ TEST(WalletV3RecoveryRoute, LockedUnenrolledWalletReportsUnlockRequired) {
     EXPECT_TRUE(unlocked["retryable"].asBool());
 }
 
+// A complete legacy wallet, just unlocked on a node at the tip, whose delivery
+// has written its durable heights but not yet published the in-memory one.
+// Every balance route must report the agreed retryable catch-up, not a bare
+// "height publication pending" that the app shows as an error.
+TEST(WalletV3RecoveryRoute, HeightPublicationPendingReportsCatchingUp) {
+    CanonicalRecoveryFixture f(true,true);
+    (void)f.PrepareFundedHistoricalWallet();
+    f.DowngradeToPreIdentityTransparentWallet();
+    (void)f.MineToWallet();
+    const auto index_path=f.f.path/"v3-height-publication-index";
+    { UTXOIndex v2(index_path.string());ASSERT_TRUE(v2.Initialize()); }
+    (void)UpgradeFullArchiveWalletIndexSchemaToV3(index_path);
+    auto metadata=std::make_unique<UTXOIndex>(index_path.string());
+    ASSERT_TRUE(metadata->InitializeFullArchiveV3MetadataOnly());
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        use->Wallet().setUTXOIndex(nullptr);
+        use->Wallet().DisableLegacyRescansForFullArchiveV3();
+    }
+    struct RestoreIndex {
+        ChainstateService& source;
+        std::unique_ptr<UTXOIndex> original;
+        ~RestoreIndex() {
+            auto replacement=ShieldedStateStartupTestAccess::SwapWalletIndexForRpc(
+                source,std::move(original));
+            (void)replacement;
+        }
+    } restore{*f.f.service,ShieldedStateStartupTestAccess::SwapWalletIndexForRpc(
+        *f.f.service,std::move(metadata))};
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        use->Wallet().lockWallet();
+        use->Wallet().unlockWallet("canonical-fixture-pass",0);
+    }
+    std::string error;
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    ExecutionContext request;
+    request.daemon=&f.context;
+    request.walletName="canonical-recovery";
+    const auto ready=rpc_context_wallet_getbalance(request,din::obj());
+    ASSERT_FALSE(ready.isMember("error")) << ready.toStyledString();
+
+    {
+        // Durable heights one ahead of the published in-memory height.
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        auto lease=use->Wallet().AcquireDatabaseLease();
+        ASSERT_EQ(sqlite3_exec(lease->Database(),
+            "UPDATE tip SET height=height+1 WHERE rowid=1;"
+            "UPDATE sync_meta SET last_scanned_height=last_scanned_height+1 WHERE id=1",
+            nullptr,nullptr,nullptr),SQLITE_OK);
+    }
+    {
+        // Other callers keep the exact text.
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        auto lease=use->Wallet().AcquireDatabaseLease();
+        try {
+            lease->RequireLegacyTransparentFinancialReady();
+            ADD_FAILURE() << "the publication window must refuse";
+        } catch (const WalletManager::HeightPublicationPending& e) {
+            EXPECT_STREQ(e.what(),"Legacy transparent wallet height publication pending");
+        }
+    }
+    const auto expect_catching_up=[&](const char* method,const din::Json& reply) {
+        EXPECT_EQ(reply["error"].asString(),
+            "Legacy transparent wallet is catching up to the selected chain")
+            << method << "\n" << reply.toStyledString();
+        EXPECT_EQ(reply["error_code"].asString(),"wallet_balance_not_current") << method;
+        EXPECT_TRUE(reply["retryable"].asBool()) << method;
+    };
+    expect_catching_up("wallet.getbalance",rpc_context_wallet_getbalance(request,din::obj()));
+    expect_catching_up("wallet.listunspent",rpc_context_wallet_listunspent(request,din::obj()));
+    expect_catching_up("wallet.listtransactions",
+        rpc_context_wallet_listtransactions(request,din::obj()));
+    // No "current again" step here: the direct edit above trips the
+    // ordinary-delivery guard, which then needs a baseline reconcile.
+}
+
 namespace {
 // Installs a full-archive v3 metadata index for the enclosing scope and puts
 // the active wallet in the v3 configuration the daemon uses.

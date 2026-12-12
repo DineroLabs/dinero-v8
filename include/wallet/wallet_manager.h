@@ -291,6 +291,14 @@ public:
         "Wallet index upgrade required: stop dinerod and run "
         "`dinerod --upgrade-wallet-index-v3 --datadir=<dir>`, then restart. "
         "Balances stay unavailable until the upgrade completes.";
+    // A complete legacy wallet whose durable tip, scan height and in-memory
+    // height are not yet one published height (delivery is still finishing).
+    // Typed so balance readers can report the retryable catch-up state;
+    // what() is unchanged for every other caller.
+    struct HeightPublicationPending final : std::runtime_error {
+        HeightPublicationPending()
+            : std::runtime_error("Legacy transparent wallet height publication pending") {}
+    };
 
     // Descriptor Store integration (inject DescriptorStore pointer for descriptor-based address generation)
     void setDescriptorStore(din::DescriptorStore* descriptor_store) { descriptor_store_ = descriptor_store; }
