@@ -2,11 +2,11 @@
 import os
 import re
 from pathlib import Path
+import selectors
 import socket
 import subprocess
 import sys
 import tarfile
-import threading
 import time
 import uuid
 import zipfile
@@ -53,13 +53,12 @@ class AndroidFixture:
 
     def install(self, artifact, chain):
         # Package manager replacement retains private app data across all three
-        # binaries. The system installs the executable in its read-only lib dir.
+        # builds. Android's linker loads the libraries from the installed APK.
         apk = self.work / "subject.apk"
         apk.write_bytes(self.base.read_bytes())
         with zipfile.ZipFile(apk, "a", zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
             for p in (artifact / "regtest").iterdir():
-                name = "libshielded_wallet_driver.so" if p.name == "shielded_wallet_driver" else p.name
-                archive.write(p, f"lib/{self.abi}/{name}")
+                archive.write(p, f"lib/{self.abi}/{p.name}")
         aligned = self.work / "aligned.apk"
         subprocess.run([self.tools / "zipalign", "-f", "4", apk, aligned], check=True)
         subprocess.run([self.tools / "apksigner", "sign", "--ks", self.keystore,
@@ -110,6 +109,21 @@ class AndroidFixture:
                                 text=True, errors="replace", timeout=15)
         return result.stdout.splitlines()
 
+    def native_failure(self):
+        # Keep only this fixture's Java loader error, fatal signal and first frames.
+        # The device log and the wallet directory can contain unrelated private data.
+        def logcat(*filters):
+            return subprocess.run([*self.adb, "logcat", "-d", "-v", "raw", *filters],
+                                  capture_output=True, text=True, errors="replace", timeout=15).stdout.splitlines()
+        details = [line[:400] for line in logcat("-s", "DineroQualification:E") if line.startswith(self.package + ":")]
+        ours = False
+        for line in logcat("-b", "crash"):
+            if ">>> " in line:
+                ours = f">>> {self.package} <<<" in line
+            if ours and re.match(r"\s*(?:signal \d+ \(SIG|#0[0-4] pc )", line):
+                details.append(line.strip()[:400])
+        return details[-12:]
+
     def activation_journal(self, wallet):
         names = subprocess.check_output([*self.app, "ls", "-a", wallet], text=True).splitlines()
         pending = ".core-reopen-pending-v1"
@@ -133,30 +147,45 @@ class AndroidFixture:
 def relay(port):
     deadline = time.monotonic() + 40
     while time.monotonic() < deadline:
-        link = socket.create_connection(("127.0.0.1", port), timeout=3)
         try:
-            stream = link.makefile("rb")
-            if stream.readline() == b"DINERO-FIXTURE-1\n":
-                break
+            link = socket.create_connection(("127.0.0.1", port), timeout=3)
+        except OSError:
+            time.sleep(0.25)
+            continue
+        try:
+            with link.makefile("rb", buffering=0) as greeting:
+                if greeting.readline(64) == b"DINERO-FIXTURE-1\n":
+                    break
         except OSError:
             pass
-        stream.close()
         link.close()
         time.sleep(0.25)
     else:
         raise RuntimeError("Android app did not open its test socket")
     link.settimeout(None)
-    def requests():
-        try:
-            for line in sys.stdin.buffer:
-                link.sendall(line)
-        except OSError:
-            pass
-    threading.Thread(target=requests, daemon=True).start()
-    with link, stream:
-        for line in stream:
-            sys.stdout.buffer.write(line)
-            sys.stdout.buffer.flush()
+    # Read both descriptors in one loop. On a fast native stop, the peer can
+    # close while the host still owns stdin. No reader thread should survive it.
+    with link, selectors.DefaultSelector() as ready:
+        ready.register(link, selectors.EVENT_READ)
+        ready.register(sys.stdin, selectors.EVENT_READ)
+        while True:
+            for key, _ in ready.select():
+                try:
+                    if key.fileobj is link:
+                        data = link.recv(65536)
+                        if not data:
+                            return
+                        sys.stdout.buffer.write(data)
+                        sys.stdout.buffer.flush()
+                    else:
+                        data = os.read(key.fd, 65536)
+                        if data:
+                            link.sendall(data)
+                        else:
+                            ready.unregister(sys.stdin)
+                            link.shutdown(socket.SHUT_WR)
+                except (BrokenPipeError, ConnectionResetError):
+                    return
 
 if __name__ == "__main__":
     relay(int(sys.argv[1]))

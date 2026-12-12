@@ -6,25 +6,19 @@ import android.content.Context;
 import android.net.LocalServerSocket;
 import android.net.LocalSocket;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
+import android.util.Log;
 import java.io.File;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
-/** Launch the real native NodeCore driver as the Android app under test. */
+/** Load the NodeCore test library in the Android app process with its normal ABI and sandbox. */
 public class DriverInstrumentation extends Instrumentation {
+    private static native int runDriver(int socket, int log);
+
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
         start();
-    }
-
-    private static void copy(InputStream in, OutputStream out) throws Exception {
-        byte[] bytes = new byte[8192];
-        int count;
-        while ((count = in.read(bytes)) >= 0) {
-            out.write(bytes, 0, count);
-            out.flush();
-        }
     }
 
     @Override public void onStart() {
@@ -32,30 +26,21 @@ public class DriverInstrumentation extends Instrumentation {
         Bundle result = new Bundle();
         int status = Activity.RESULT_CANCELED;
         try (LocalServerSocket server = new LocalServerSocket(app.getPackageName() + ".wallet");
-             LocalSocket link = server.accept()) {
-            String lib = app.getApplicationInfo().nativeLibraryDir;
-            ProcessBuilder builder = new ProcessBuilder(lib + "/libshielded_wallet_driver.so");
-            builder.environment().put("LD_LIBRARY_PATH", lib);
-            builder.redirectError(ProcessBuilder.Redirect.appendTo(new File(app.getFilesDir(), "driver.log")));
-            Process child = builder.start();
-            try {
-                OutputStream replies = link.getOutputStream();
-                replies.write("DINERO-FIXTURE-1\n".getBytes(StandardCharsets.US_ASCII));
-                replies.flush();
-                Thread requests = new Thread(() -> {
-                    try (OutputStream stdin = child.getOutputStream()) {
-                        copy(link.getInputStream(), stdin);
-                    } catch (Exception ignored) { /* The client closes after Stop. */ }
-                });
-                requests.setDaemon(true);
-                requests.start();
-                copy(child.getInputStream(), replies);
-                if (child.waitFor() == 0) status = Activity.RESULT_OK;
-            } finally {
-                child.destroy();
-            }
-        } catch (Exception error) {
+             LocalSocket link = server.accept();
+             ParcelFileDescriptor socket = ParcelFileDescriptor.dup(link.getFileDescriptor());
+             ParcelFileDescriptor log = ParcelFileDescriptor.open(new File(app.getFilesDir(), "driver.log"),
+                     ParcelFileDescriptor.MODE_CREATE | ParcelFileDescriptor.MODE_APPEND |
+                     ParcelFileDescriptor.MODE_WRITE_ONLY)) {
+            OutputStream replies = link.getOutputStream();
+            replies.write("DINERO-FIXTURE-1\n".getBytes(StandardCharsets.US_ASCII));
+            replies.flush();
+            System.loadLibrary("shielded_wallet_driver");
+            int exit = runDriver(socket.getFd(), log.getFd());
+            result.putInt("native_exit", exit);
+            if (exit == 0) status = Activity.RESULT_OK;
+        } catch (Exception | LinkageError error) {
             result.putString("error", error.toString());
+            Log.e("DineroQualification", app.getPackageName() + ": " + error);
         }
         finish(status, result);
     }

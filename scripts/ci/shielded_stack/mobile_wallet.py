@@ -130,9 +130,13 @@ class Device:
             p = self.process
             try:
                 if p.poll() is None:
-                    assert self.call("stop") == 0
+                    native_status = self.call("stop")
+                    if native_status != 0:
+                        raise RuntimeError(f"mobile NodeCore stop returned {native_status}")
                     p.stdin.close()
-                assert p.wait(timeout=60) == 0
+                status = p.wait(timeout=60)
+                if status:
+                    raise RuntimeError(f"mobile driver transport exited with status {status}")
             finally:
                 if p.poll() is None:
                     p.kill()
@@ -158,7 +162,8 @@ def run(args):
     for product in (prior, new, rollback):
         report = json.loads((product / "build.json").read_text())
         drivers = {p.name: digest(p) for p in (product / "regtest").iterdir()}
-        if "shielded_wallet_driver" not in drivers or drivers != report["regtest_binaries"]:
+        driver = "libshielded_wallet_driver.so" if args.platform == "android" else "shielded_wallet_driver"
+        if driver not in drivers or drivers != report["regtest_binaries"]:
             raise ValueError("regtest binaries differ from build receipt: " + str(product))
         reports.append(report)
     miner = peer = bootstrap = device = None
@@ -371,6 +376,7 @@ def run(args):
                 lines = log.read_text(errors="replace").splitlines()
                 if device and args.platform == "android":
                     lines.extend(device.android.diagnostics())
+                    failure["native_diagnostics"] = device.android.native_failure()
                 failure["node_diagnostics"] = [line[:400] for line in lines if
                     re.search(r"\[(ERROR|FATAL)\]|refused|CANNOT LINK EXECUTABLE|Permission denied", line, re.I)
                     and not re.search(r"mnemonic|pass(word|phrase)|private key|seed phrase", line, re.I)][-12:]

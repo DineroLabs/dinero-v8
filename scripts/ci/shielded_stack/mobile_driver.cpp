@@ -1,11 +1,14 @@
-// Private to the qualification executable; JSON replies have a separate fd
-// because the linked daemon and its dependencies also write to stdout.
+// The qualification driver keeps protocol replies separate from native daemon logs.
 #include "nodecore/nodecore_ffi.h"
 #include "orchard_backend_ffi.h"
 #include <json/json.h>
 #include <array>
 #include <cstdio>
-#include <iostream>
+#include <cstdlib>
+#include <memory>
+#ifdef __ANDROID__
+#include <jni.h>
+#endif
 #include <sstream>
 #include <stdexcept>
 #include <unistd.h>
@@ -35,13 +38,13 @@ static Json::Value addresses(const std::string& viewing) {
     return result;
 }
 
-int main() {
-    FILE* replies = fdopen(dup(STDOUT_FILENO), "w");
-    if (!replies || dup2(STDERR_FILENO, STDOUT_FILENO) < 0) return 1;
+static int serve(FILE* input, FILE* replies) {
     Json::StreamWriterBuilder json;
     json["indentation"] = "";
-    std::string line;
-    while (std::getline(std::cin, line)) {
+    char* line = nullptr;
+    size_t capacity = 0;
+    int status = 1;
+    while (::getline(&line, &capacity, input) >= 0) {
         Json::Value value;
         bool stop = false;
         try {
@@ -67,7 +70,43 @@ int main() {
         }
         std::fprintf(replies, "DINERO_REPLY %s\n", Json::writeString(json, value).c_str());
         std::fflush(replies);
-        if (stop) return value.isInt() && value.asInt() == 0 ? 0 : 1;
+        if (stop) {
+            status = value.isInt() && value.asInt() == 0 ? 0 : 1;
+            break;
+        }
     }
-    return 1;
+    std::free(line);
+    return status;
 }
+
+#ifdef __ANDROID__
+// The instrumentation process owns the socket and log descriptors throughout this call.
+extern "C" JNIEXPORT jint JNICALL
+Java_org_dinerolabs_qualification_DriverInstrumentation_runDriver(JNIEnv*, jclass, jint socket, jint log) {
+    using File = std::unique_ptr<FILE, decltype(&std::fclose)>;
+    File input(fdopen(dup(socket), "r"), std::fclose);
+    File replies(fdopen(dup(socket), "w"), std::fclose);
+    if (!input || !replies) return 1;
+    // Daemon libraries write to both standard streams. Keep their diagnostics in
+    // private app storage and restore the instrumentation process streams on exit.
+    int saved_out = dup(STDOUT_FILENO), saved_err = dup(STDERR_FILENO);
+    int result = 1;
+    if (saved_out >= 0 && saved_err >= 0 &&
+        dup2(log, STDOUT_FILENO) >= 0 && dup2(log, STDERR_FILENO) >= 0) {
+        result = serve(input.get(), replies.get());
+        std::fflush(stdout);
+        std::fflush(stderr);
+    }
+    if (saved_out >= 0) { dup2(saved_out, STDOUT_FILENO); close(saved_out); }
+    if (saved_err >= 0) { dup2(saved_err, STDERR_FILENO); close(saved_err); }
+    return result;
+}
+#else
+int main() {
+    FILE* replies = fdopen(dup(STDOUT_FILENO), "w");
+    if (!replies || dup2(STDERR_FILENO, STDOUT_FILENO) < 0) return 1;
+    const int status = serve(stdin, replies);
+    std::fclose(replies);
+    return status;
+}
+#endif

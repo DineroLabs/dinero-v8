@@ -1,5 +1,8 @@
 from pathlib import Path
 import queue
+import socket
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import Mock
@@ -8,6 +11,31 @@ import mobile_wallet
 from wallet_cleanup import clean_wallets
 
 class WalletFailures(unittest.TestCase):
+    @unittest.skipIf(sys.platform == "win32", "Android rehearsal hosts are Linux or macOS")
+    def test_android_relay_exits_cleanly_after_stop_while_host_stdin_is_open(self):
+        relay = Path(__file__).with_name("android_fixture.py")
+        with socket.socket() as server:
+            server.bind(("127.0.0.1", 0))
+            server.listen()
+            server.settimeout(8)
+            with subprocess.Popen([sys.executable, relay, str(server.getsockname()[1])],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+                try:
+                    peer, _ = server.accept()
+                    with peer, peer.makefile("rb") as commands:
+                        peer.settimeout(8)
+                        peer.sendall(b"DINERO-FIXTURE-1\n")
+                        proc.stdin.write(b'{"op":"stop"}\n')
+                        proc.stdin.flush()
+                        self.assertEqual(commands.readline(), b'{"op":"stop"}\n')
+                        peer.sendall(b"DINERO_REPLY 0\n")
+                    status = proc.wait(timeout=8)
+                    self.assertEqual(status, 0, proc.stderr.read())
+                    self.assertEqual(proc.stdout.read(), b"DINERO_REPLY 0\n")
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+
     def test_dead_transport_cannot_consume_a_late_reply(self):
         for failure in (queue.Empty(), BrokenPipeError()):
             device = mobile_wallet.Device.__new__(mobile_wallet.Device)

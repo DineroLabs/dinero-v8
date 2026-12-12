@@ -17,19 +17,26 @@ def build_driver(source, build, out, env, jobs, runtime):
     try:
         ffi.write_bytes((HERE / "mobile_profile.h").read_bytes() +
                         b"\n#define SelectParams SelectShieldedQualification\n" + original)
+        driver_source = json.dumps(str(HERE / "mobile_driver.cpp"))
+        if runtime is None:
+            target = f"add_executable(shielded_wallet_driver {driver_source})"
+            product = "shielded_wallet_driver"
+        else:
+            target = f"add_library(shielded_wallet_driver SHARED {driver_source})"
+            product = "libshielded_wallet_driver.so"
         with cmake.open("a") as f:
-            f.write('\nadd_executable(shielded_wallet_driver ' + json.dumps(str(HERE / 'mobile_driver.cpp')) + ')\n'
+            f.write(f'\n{target}\n'
                     'set_target_properties(shielded_wallet_driver PROPERTIES MACOSX_BUNDLE FALSE)\n'
                     'target_include_directories(shielded_wallet_driver PRIVATE "${CMAKE_SOURCE_DIR}/rust/orchard_backend/include")\n'
                     'target_link_libraries(shielded_wallet_driver PRIVATE nodecore_ffi jsoncpp_static dinero_orchard_backend)\n')
         subprocess.run(["cmake", "--build", build, "--target", "shielded_wallet_driver", "--parallel", jobs], env=env, check=True)
-        driver, = (p for p in build.rglob("shielded_wallet_driver") if p.is_file())
+        driver, = (p for p in build.rglob(product) if p.is_file())
         subject = out / "regtest"
         subject.mkdir()
         shutil.copy2(driver, subject)
         if runtime is not None:
             shutil.copy2(build / "lib/libnodecore_ffi.so", subject)
-            # Shared libc++ is a runtime dependency of an NDK executable.
+            # Stage the C++ runtime with the native Android test libraries.
             shutil.copy2(runtime, subject)
     finally:
         ffi.write_bytes(original)
