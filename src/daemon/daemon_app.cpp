@@ -1168,8 +1168,13 @@ bool DaemonApp::Init(int argc, char** argv) {
         // upgrade remains the only way to convert an ordinary v2 installation.
         const auto startup_index_path = chain_db_path.parent_path() / "utxo";
         const auto startup_index_version = ReadWalletIndexSchemaVersionReadOnly(startup_index_path);
+        // See the same test in main.cpp: a recovery folder whose own
+        // conversion was cut short is still v2 with a rollback copy, and the
+        // start that follows resumes that conversion.
+        const bool resumable_recovery_conversion = startup_index_version && *startup_index_version == 2 &&
+            daemon::RecoveryTargetState(data_dir_path) == "complete";
         if ((!startup_index_version || *startup_index_version != 3) &&
-            WalletIndexHasFullArchiveV3FootprintReadOnly(startup_index_path))
+            WalletIndexHasFullArchiveV3FootprintReadOnly(startup_index_path, !resumable_recovery_conversion))
             throw std::runtime_error("Wallet index v3 footprint remains; refusing legacy startup");
         if (fresh_store_bootstrap_only_ && startup_index_version && *startup_index_version == 3) {
             // The preliminary pass only creates a genuinely new store. An

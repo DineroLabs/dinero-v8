@@ -206,6 +206,31 @@ expect_refusal "$T/plain4b.log" "chain storage could not be prepared for private
 [ "$(grep -a -c '\[WalletRecovery\] Preparing' "$T/plain4b.log")" -eq 0 ] || fail "index was converted although the storage step refused"; ok
 "$D" --wallet-index-v3-status --datadir "$T/plain4" 2>/dev/null | grep -q '^wallet_index_v3_status=upgrade_available$' || fail "refused storage step changed the index"; ok
 
+# 11. A conversion cut short (a kill or power loss after its rollback copy was
+#     written, before the index was committed) leaves a v2 index with that
+#     copy beside it. The next start must resume and finish, not refuse: a
+#     folder that can never start again is the worst outcome for its owner.
+#     The cut-short state is made exactly: a twin of the folder is converted
+#     with the offline command, and its rollback copy (a copy of the same v2
+#     index) is placed in the folder that was not converted.
+cp -R "$T/plain3" "$T/twin"
+"$D" --upgrade-wallet-index-v3 --datadir "$T/twin" > "$T/twin.out" 2>&1 || { cat "$T/twin.out"; fail "offline conversion of the twin failed"; }
+rollback="$(ls "$T/twin/blockchain"/utxo.v2-pre-v3-*.sqlite 2>/dev/null | head -1)"
+[ -n "$rollback" ] || fail "the twin's conversion left no rollback copy"; ok
+cp "$rollback" "$T/plain3/blockchain/"
+cp "$rollback" "$T/plain3/blockchain/$(basename "$rollback").staging-0123456789abcdef"
+"$D" --wallet-index-v3-status --datadir "$T/plain3" 2>/dev/null | grep -q '^wallet_index_v3_status=upgrade_available$' || fail "cut-short fixture is not a v2 index awaiting conversion"; ok
+start_and_stop "$T/plain3" "$T/plain3c.log"
+[ "$(grep -a -c '\[WalletRecovery\] Preparing' "$T/plain3c.log")" -eq 1 ] || fail "cut-short conversion was not resumed exactly once"; ok
+"$D" --wallet-index-v3-status --datadir "$T/plain3" 2>/dev/null | grep -q '^wallet_index_v3_status=ready$' || fail "folder is not v3 after resuming a cut-short conversion"; ok
+#     An ordinary folder in the same state is still refused: only a recovery
+#     folder converts itself.
+mkdir "$T/plain5"; start_and_stop "$T/plain5" "$T/plain5.log"
+cp "$rollback" "$T/plain5/blockchain/"
+must_exit "$T/plain5" "$T/plain5b.log"
+[ $? -ne 0 ] || fail "ordinary folder with a rollback copy: exit status 0"; ok
+grep -a -q "Wallet index v3 footprint remains" "$T/plain5b.log" || fail "ordinary folder with a rollback copy was not refused"; ok
+
 # The old folder still holds exactly what it held (plus the node's lock file).
 [ "$(ls "$T/old" | sort | tr '\n' ' ')" = "dinerod.lock wallet_registry.db wallets " ] || fail "old folder changed: $(ls "$T/old" | tr '\n' ' ')"; ok
 echo "wallet recovery folder start-up: all $checks checks passed"

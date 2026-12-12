@@ -1292,8 +1292,17 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
             const auto index_path = std::filesystem::path(startup_datadir) / "blockchain" / "utxo";
             const auto version = dinero::ReadWalletIndexSchemaVersionReadOnly(index_path);
             full_archive_wallet_index_v3 = version && *version == 3;
+            // A wallet recovery folder converts its own index on start. If
+            // that conversion was cut short (a kill or power loss after its
+            // rollback copy was written and before the index was committed),
+            // the index is still v2 with a rollback copy beside it. That is
+            // the state the conversion below resumes from, exactly as the
+            // offline upgrade command does; refusing it here would leave the
+            // folder unable to start again.
+            const bool resumable_recovery_conversion = version && *version == 2 &&
+                dinero::daemon::RecoveryTargetState(startup_datadir) == "complete";
             if (!full_archive_wallet_index_v3 &&
-                dinero::WalletIndexHasFullArchiveV3FootprintReadOnly(index_path))
+                dinero::WalletIndexHasFullArchiveV3FootprintReadOnly(index_path, !resumable_recovery_conversion))
                 throw std::runtime_error("Wallet index v3 footprint remains; refusing legacy startup and chain wipe");
         }
     } catch (const std::exception& error) {
