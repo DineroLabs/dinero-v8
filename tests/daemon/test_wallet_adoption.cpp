@@ -322,6 +322,27 @@ void RefusalsHappenBeforeAnythingIsWritten() {
     { Folder s("src"); MakeSource(s.path);
       Sql(s.path / "wallet_registry.db", "UPDATE wallets SET name='../escape' WHERE id=3;");
       refused(s.path, target, "source_wallet_name_unsafe"); }
+    // Every kind of name that could step outside wallets/ or break a path.
+    for (const char* name : {"a/b", "a\\b", "C:evil", ".", "..", "tab\there", "bell\x07"}) {
+        Folder s("src"); MakeSource(s.path);
+        Sql(s.path / "wallet_registry.db", std::string("UPDATE wallets SET name='") + name + "' WHERE id=3;");
+        refused(s.path, target, "source_wallet_name_unsafe");
+    }
+    { Folder s("src"); MakeSource(s.path);
+      Sql(s.path / "wallet_registry.db", "UPDATE wallets SET name='" + std::string(129, 'n') + "' WHERE id=3;");
+      refused(s.path, target, "source_wallet_name_unsafe"); }
+    // A wallet file that opens as a database but is damaged inside is caught
+    // by the check on the copy, and the new folder is left as it was.
+    { Folder s("src"); MakeSource(s.path);
+      const auto wallet = s.path / "wallets" / "wallet_Savings.db";
+      Sql(wallet, "CREATE TABLE filler(x BLOB);INSERT INTO filler VALUES(zeroblob(40000));");
+      { std::fstream damage(wallet, std::ios::in | std::ios::out | std::ios::binary);
+        damage.seekp(4096);   // the first table's root page
+        const std::string junk(200, '\x5a'); damage.write(junk.data(), std::streamsize(junk.size())); }
+      const auto broken = AdoptWallets(s.path, target, kSmallChain);
+      CHECK_EQ(broken.reason, std::string("verify_failed"));
+      CHECK_EQ(RecoveryTargetState(target), std::string());
+      std::error_code gone; fs::remove_all(target, gone); }
     { Folder s("src"), t("dst2"); MakeSource(s.path); fs::create_directories(t.path / "wallets");
       std::ofstream(t.path / "wallets" / "wallet_Mine.db") << "someone's wallet";
       refused(s.path, t.path, "target_has_wallets"); }
@@ -368,6 +389,39 @@ void RefusalsHappenBeforeAnythingIsWritten() {
       CHECK_EQ(InspectWalletAdoption(s.path, target, kSmallChain).reason, std::string("source_linked_path"));
       CHECK_EQ(AdoptWallets(s.path, target, kSmallChain).reason, std::string("source_linked_path"));
       CHECK(!fs::exists(target)); }
+    // Each other place a link could stand in for wallet material.
+    { Folder s("src"), away("away"); MakeSource(s.path);   // the registry
+      fs::rename(s.path / "wallet_registry.db", away.path / "registry.db");
+      fs::create_symlink(away.path / "registry.db", s.path / "wallet_registry.db");
+      refused(s.path, target, "source_linked_path"); }
+    { Folder s("src"), away("away"); MakeSource(s.path);   // the wallets folder
+      fs::rename(s.path / "wallets", away.path / "wallets");
+      fs::create_directory_symlink(away.path / "wallets", s.path / "wallets");
+      refused(s.path, target, "source_linked_path"); }
+    { Folder s("src"), away("away"); MakeSource(s.path);   // the seed folder
+      fs::rename(s.path / "hd_wallet", away.path / "hd_wallet");
+      fs::create_directory_symlink(away.path / "hd_wallet", s.path / "hd_wallet");
+      refused(s.path, target, "source_linked_path"); }
+    { Folder s("src"), away("away"); MakeSource(s.path);   // a file in the seed folder
+      fs::rename(s.path / "hd_wallet" / "wallet_state.db", away.path / "state.db");
+      fs::create_symlink(away.path / "state.db", s.path / "hd_wallet" / "wallet_state.db");
+      refused(s.path, target, "source_linked_path"); }
+    { Folder s("src"), away("away"); MakeSource(s.path);   // an imported descriptor wallet
+      fs::rename(s.path / "wallets" / "descriptor_Imported.db", away.path / "d.db");
+      fs::create_symlink(away.path / "d.db", s.path / "wallets" / "descriptor_Imported.db");
+      refused(s.path, target, "source_linked_path"); }
+    { Folder s("src"), away("away"); MakeSource(s.path);   // a side store
+      fs::rename(s.path / "wallets" / "v7_p2mr_Savings.sqlite", away.path / "p.sqlite");
+      fs::create_symlink(away.path / "p.sqlite", s.path / "wallets" / "v7_p2mr_Savings.sqlite");
+      refused(s.path, target, "source_linked_path"); }
+    { Folder s("src"), links("links"); MakeSource(s.path); // the old folder itself
+      fs::create_directory_symlink(s.path, links.path / "old");
+      CHECK_EQ(InspectWalletAdoption(links.path / "old", target, kSmallChain).reason, std::string("source_linked_path")); }
+    { Folder s("src"), links("links"), real("real"); MakeSource(s.path);   // the new folder itself
+      fs::create_directory_symlink(real.path, links.path / "new");
+      CHECK_EQ(InspectWalletAdoption(s.path, links.path / "new", kSmallChain).reason, std::string("target_linked_path"));
+      CHECK_EQ(AdoptWallets(s.path, links.path / "new", kSmallChain).reason, std::string("target_linked_path"));
+      CHECK(Snapshot(real.path).empty()); }
 #endif
     // Not enough room for the chain: refused, and the two numbers are reported.
     { Folder s("src"); MakeSource(s.path);
