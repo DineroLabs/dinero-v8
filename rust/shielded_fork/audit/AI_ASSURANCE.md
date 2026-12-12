@@ -69,9 +69,9 @@ hashes are in the original [reproduction report](REPRODUCE.md).
 | --- | --- | --- |
 | Genuine historical exit proof with a real output, relabelled as `OUTPUTS_DISABLED` | The original proof verifies under `ENABLED`; the migration-role verifier returns `Status::Proof`. | `wallet::tests::genuine_exit_output_proof_cannot_claim_exit_only_role` in [Rust log](evidence/assurance-rust-tests.log). |
 | Genuine native payment proof with a real spend, relabelled as `SPENDS_DISABLED` | The original proof verifies under its payment flags; the migration-role verifier returns `Status::Proof`. | `tests::genuine_native_spend_proof_cannot_claim_credit_only_role` in the same log. |
-| One extra private una in a direct block | Core rejects `BindingSignature` status 8 at the height-119 parent. The reserve is 50,000 una before rejection, after rejection and after restart; the balanced block at that same parent passes with reserve 31,748 una. | [Direct block replay](evidence/assurance-one-extra-block.log) and [frozen block result](evidence/final-one-extra-block/result.json). |
-| Miner claims one extra una | Core rejects the overclaim, leaves reserve at 50,000 una and accepts the balanced control at the same parent. | [Miner log](evidence/assurance-miner-overclaim.log) and [result](evidence/assurance-miner-overclaim/result.json). |
-| Full and compact snapshot validators | Both independently reject the extra-una block and keep the 50,000 una reserve; each accepts the balanced control and reaches 31,748 una. | [Snapshot log](evidence/assurance-snapshot.log) and [result](evidence/assurance-snapshot.json). |
+| One extra private una in a direct block | Core rejects `BindingSignature` status 8 at the height-119 parent. The reserve is 50,000 una before rejection, after rejection and after restart; the balanced block at that same parent passes with reserve 31,748 una. | [Final-daemon block replay](evidence/assurance-final-one-extra-block.log) and [frozen block result](evidence/final-one-extra-block/result.json). |
+| Miner claims one extra una | Core rejects the overclaim, leaves reserve at 50,000 una and accepts the balanced control at the same parent. | [Final-daemon miner log](evidence/assurance-final-miner-overclaim.log) and [result](evidence/assurance-final-miner-overclaim/result.json). |
+| Full and compact snapshot validators | Both independently reject the extra-una block and keep the 50,000 una reserve; each accepts the balanced control and reaches 31,748 una. | [Final-daemon snapshot log](evidence/assurance-final-snapshot.log) and [result](evidence/assurance-final-snapshot.json). |
 | Rust, Core component and parent-cache suites | 16 Rust tests pass (2 ignored); 4 selected CTest cases and 12 `OrchardParentService` cases pass. | [Rust](evidence/assurance-rust-tests.log), [Core](evidence/assurance-component-tests.log), [parent cache](evidence/assurance-parent-service.log). |
 
 The direct block check uses the signed one-extra-una packet. It does not try
@@ -90,21 +90,28 @@ captured at the start of that run; the earlier frozen daemon is identified in
 the release package.
 
 The RPC listener had a five-connection backlog although its explicit
-connection limit was 128. After setting the backlog to 128 and rebuilding
-`dinerod`, [20 fresh regtest nodes](evidence/assurance-boundary-20/result.json)
-each served eight concurrent height-102 mining jobs and accepted one
-height-102 block. There were no failed rounds or Orchard `unavailable`
-errors. The tested daemon SHA-256 is
-`3a5e23df395b158a3ed31234f6a2abccf0421aca92e37854c0d3340077745f4a`.
-This is consistent with a transport-backlog failure in the earlier run, but
-the earlier RPC reset was not captured at the socket layer and causation is
-not proven.
+connection limit was 128. After setting the backlog to 128, the first
+[20-node run](evidence/assurance-boundary-20/result.json) passed on daemon
+SHA-256 `3a5e23df395b158a3ed31234f6a2abccf0421aca92e37854c0d3340077745f4a`.
+The clean source-commit rebuild changed the daemon's version metadata and
+hash, so a [second 20-node run](evidence/assurance-boundary-final-20/result.json)
+used final daemon SHA-256
+`ced7065b7d37f8b97067c2941a4f2528428530a4dfbae638b5af9830c759dc18`.
+Every node in both runs served eight concurrent height-102 mining jobs and
+accepted a height-102 block, with no failed rounds or Orchard `unavailable`
+errors. This is consistent with a transport-backlog failure in the earlier
+run, but the reset was not captured at the socket layer and causation is not
+proven.
 
-The rebuilt daemon and desktop harness also passed [private migration,
-shielded payment, restart, rollback and transparent-withdrawal regtest](evidence/assurance-desktop-regtest.log).
-Two different migration amounts still produced 18,252-byte transactions
-with equal public fees. A mobile light-wallet recovery run follows after the
-matching SDK rebuild; its result must be recorded before freezing.
+The final daemon and desktop harness passed [private migration, shielded
+payment, restart, rollback and transparent withdrawal](evidence/assurance-final-desktop-regtest.log).
+Two different migration amounts still produced 18,252-byte transactions with
+equal public fees. Two fresh [iOS and Android light-mode cycles](evidence/assurance-light-wallet-1.log)
+([second run](evidence/assurance-light-wallet-2.log)) passed migration,
+shielded payment, transparent withdrawal and recovery after restarting both
+wallets and the bridge. Their [first](evidence/assurance-light-runtime-1/)
+and [second](evidence/assurance-light-runtime-2/) runtime logs and compact
+snapshots are preserved. These are regtest samples, not chain-scale recovery.
 
 The owner has elected to proceed without a paid independent cryptographic
 review. This is a recorded waiver of that review, not a proof that the
