@@ -3,23 +3,10 @@
 #include <QDir>
 #include <QFile>
 #include <QRegularExpression>
+#include "walletnameutils.h"
 #include <QSet>
 
 // ── Serialization helpers ──────────────────────────────────────────
-
-namespace {
-
-QString walletScopeFileComponent(const QString& walletScope) {
-    QString scope = walletScope.trimmed();
-    if (scope.isEmpty()) {
-        return QString();
-    }
-
-    scope.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]")), QStringLiteral("_"));
-    return scope;
-}
-
-} // namespace
 
 static QString statusToString(TxStatus s) {
     switch (s) {
