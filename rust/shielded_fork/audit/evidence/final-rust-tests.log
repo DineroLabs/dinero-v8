@@ -1,0 +1,22 @@
+    Finished `release` profile [optimized] target(s) in 0.18s
+     Running unittests src/lib.rs (/Users/haydarevich/src/dinero-option-b/build-remediation/rust/orchard_backend/cargo/release/deps/dinero_shielded_fork-b579b6ea55b1cfa7)
+
+running 16 tests
+test wallet::tests::paired_migrations_from_live_regtest_funding ... ignored, uses the isolated regtest daemon's first historical funding transaction
+test wallet::tests::verify_archived_migration_pair ... ignored, reads the public regtest fixtures supplied with the audit
+test tests::activation_and_historical_state_are_required ... ok
+test tests::migration_value_bases_agree_across_roles ... ok
+test tests::migration_requires_unspent_historical_notes_and_a_funded_parent ... ok
+test tests::frozen_transactions_require_exact_framing_amounts_and_domains ... ok
+test tests::each_migration_leg_requires_its_own_circuit_and_role ... ok
+test tests::fingerprints_and_receivers ... ok
+test tests::migration_fee_equation_with_fixed_message ... ok
+test tests::corrupt_authorization_in_either_leg_rejects_the_complete_migration ... ok
+test tests::funded_blocks_reject_replays_and_disconnect_atomically ... ok
+test tests::entire_note_withdrawal_binds_the_destination_and_debits_the_reserve ... ok
+test wallet::tests::individually_authorized_legs_cannot_create_one_extra_unit ... ok
+test tests::migration_verifier_fingerprints ... ok
+test tests::different_migration_amounts_have_the_same_public_fields_and_reserve_delta ... ok
+test tests::migrate_existing_note_and_spend_restored_credit ... ok
+
+test result: ok. 14 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 7.15s

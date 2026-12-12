@@ -1,0 +1,12 @@
+Test project /Users/haydarevich/src/dinero-option-b/build-remediation
+    Start 756: OrchardReleaseProfile
+1/1 Test #756: OrchardReleaseProfile ............   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+consensus    =   0.01 sec*proc (1 test)
+mandatory    =   0.01 sec*proc (1 test)
+orchard      =   0.01 sec*proc (1 test)
+
+Total Test time (real) =   0.03 sec

@@ -1,4 +1,5 @@
 #include "consensus/orchard_profile.h"
+#include "consensus/dinero_shielded_profile.h"
 #include "consensus/release_profile.h"
 // Canonical ChainParams implementation
 // This is the ONLY file that defines g_chainParams and implements Params()
@@ -481,7 +482,11 @@ static ChainParams g_regtest = {
     // PROVISIONAL test value — small enough for integration tests to mine past.
     .state_commitment_burial_depth = 8,
 
-    .genesis = CreateRegtestGenesis()
+    .genesis = CreateRegtestGenesis(),
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    .orchard_activation_height = 102,
+    .orchard_branch_id = 1,
+#endif
 };
 
 // ============================================================================
@@ -564,6 +569,12 @@ std::string ConsensusChecksum(const ChainParams& params) {
     // Orchard's signing domain is consensus-authoritative at a scheduled
     // boundary. Include both values in fleet drift detection while retaining
     // the exact historical checksum of dormant profiles.
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    if (params.name == "regtest")
+        ss << "dinero_shielded_private_height=" << consensus::kDineroRegtestHeight << '\n'
+           << "dinero_shielded_withdrawal_height=" << consensus::kDineroWithdrawalHeight << '\n'
+           << "dinero_shielded_private_upgrade=" << consensus::kDineroShieldedUpgrade << '\n';
+#endif
     if (params.orchard_activation_height != UINT32_MAX) {
         ss << "orchard_profile=v1\n"
            << "orchard_activation_height=" << params.orchard_activation_height << '\n'

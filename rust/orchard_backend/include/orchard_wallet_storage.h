@@ -23,7 +23,7 @@ public:
     // Its table names differ; ciphertext identity stays identical so the
     // service can atomically adopt fully verified tables without rewriting a
     // history-sized set under the selected-chain lock.
-    enum class Scope { Active, Recovery };
+    enum class Scope { Active, Recovery, DineroTransactions };
     static constexpr size_t kMaxStateBytes=WalletStateBytes::kMaxBytes;
     static void InitializeSchemaUnderTransaction(sqlite3*,Scope=Scope::Active);
     WalletSnapshotStore(sqlite3*,WalletStorageIdentity,std::span<const uint8_t> seed,Scope=Scope::Active);

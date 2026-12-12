@@ -11,7 +11,7 @@ namespace dinero {
 struct ConnectedBlockEffects {
     std::vector<uint256> confirmed_txids;
     std::vector<OutPoint> spent_transparent_inputs;
-    // Orchard action nullifiers only; never legacy shielded nullifiers.
+    // All Orchard-family action nullifiers, including migration exits.
     std::vector<std::array<uint8_t, 32>> orchard_nullifiers;
 };
 
