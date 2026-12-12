@@ -11,6 +11,27 @@ import mobile_wallet
 from wallet_cleanup import clean_wallets
 
 class WalletFailures(unittest.TestCase):
+    def test_seed_recovery_requires_the_restored_wallet_and_authenticated_tip(self):
+        device = Mock()
+        binding = {"wallet_binding": "recorded-test-binding"}
+        tip = "a" * 64
+        busy = {"error": "history unavailable", "error_code": "account0_recovery_unavailable"}
+        done = {"complete": True, "generated": False, "checkpoint_hash": tip}
+        device.call.side_effect = [busy, done]
+        device.rpc.return_value = {"walletname": "restored", "orchard_account0_recovery": {"state": "in_progress"}}
+        self.assertFalse(mobile_wallet.recovered_seed(device, "restored", binding, tip))
+        self.assertEqual(mobile_wallet.recovered_seed(device, "restored", binding, tip), done)
+        for info in ({"walletname": "other", "orchard_account0_recovery": {"state": "in_progress"}},
+                     {"walletname": "restored"}):
+            device.call.side_effect = [busy]
+            device.rpc.return_value = info
+            with self.assertRaisesRegex(RuntimeError, "history unavailable"):
+                mobile_wallet.recovered_seed(device, "restored", binding, tip)
+        for result in (dict(done, generated=True), dict(done, checkpoint_hash="b" * 64)):
+            device.call.side_effect = [result]
+            with self.assertRaisesRegex(ValueError, "origin or chain tip"):
+                mobile_wallet.recovered_seed(device, "restored", binding, tip)
+
     @unittest.skipIf(sys.platform == "win32", "Android rehearsal hosts are Linux or macOS")
     def test_android_relay_exits_cleanly_after_stop_while_host_stdin_is_open(self):
         relay = Path(__file__).with_name("android_fixture.py")

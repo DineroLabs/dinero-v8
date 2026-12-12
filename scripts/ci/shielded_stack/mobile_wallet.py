@@ -29,6 +29,23 @@ def until(function, label, timeout=240):
         time.sleep(0.5)
     raise RuntimeError("timeout: " + label)
 
+def recovered_seed(device, name, binding, expected_tip):
+    progress = device.call("rpc", method="wallet.orchard.recoveraccount0", params=binding)
+    if "error" in progress:
+        # wallet.restore starts its own authenticated recovery worker on unlock.
+        # A competing pass may refuse while that same wallet is still recovering.
+        if progress.get("error_code") == "account0_recovery_unavailable":
+            info = device.rpc("wallet.getwalletinfo", [])
+            pending = info.get("orchard_account0_recovery", {})
+            if info.get("walletname") == name and pending.get("state") == "in_progress":
+                return False
+        raise RuntimeError("fixed-seed account recovery failed: " + str(progress["error"]))
+    if not progress["complete"]:
+        return False
+    if progress["generated"] is not False or progress["checkpoint_hash"] != expected_tip:
+        raise ValueError("fixed-seed account recovery returned a different origin or chain tip")
+    return progress
+
 class Device:
     def __init__(self, platform, serial, work, port):
         self.platform = platform
@@ -326,20 +343,23 @@ def run(args):
         # independently of the reverse cold-open so each exposes its own result.
         try:
             restored = "restored-seed"
-            assert device.rpc("wallet.restore", {"name": restored, "mnemonic": MNEMONIC, "rescan": False})["success"]
+            restore = device.rpc("wallet.restore", {"name": restored, "mnemonic": MNEMONIC, "rescan": False})
+            assert restore["success"] and restore["orchard_account0_recovery"] == "automatic_after_unlock"
             assert device.rpc("wallet.encrypt", [password])["success"]
-            binding = device.open_wallet(restored, password)
-            until(lambda: device.rpc("wallet.orchard.recoveraccount0", binding).get("complete"),
-                  "recover historical account zero", 360)
+            assert device.rpc("wallet.unlock", [password, 3600])["success"]
+            binding = device.binding(restored)
+            restored_tip = miner.rpc("getbestblockhash")
+            until(lambda: recovered_seed(device, restored, binding, restored_tip), "recover historical account zero", 360)
             assert identity(binding, 70000) == (fixed_key, fixed_receive, fixed_change)
             pay(binding, 15, 50000)
-            until(lambda: device.rpc("wallet.orchard.recoveraccount0", binding).get("complete"),
+            change_tip = miner.rpc("getbestblockhash")
+            until(lambda: recovered_seed(device, restored, binding, change_tip),
                   "recover the internal change from the confirmed old-note spend")
             seen = device.rpc("wallet.orchard.listreceived", dict(binding, account=0))["received"]
             assert any(r["txid"] == records[-1]["txid"] and r["scope"] == "internal" and
                        r["amount_una"] == 10000 and r["recipient_hex"] == change_receiver for r in seen)
             checks["seed_recovery_and_spend"] = records[-1]["txid"]
-        except (RuntimeError, AssertionError) as error:
+        except (RuntimeError, AssertionError, ValueError) as error:
             checks["seed_recovery_failure"] = str(error) or type(error).__name__
         owner = device.open_wallet(name, password)
         fund(13, [{"address": first, "amount_una": 120000}])
