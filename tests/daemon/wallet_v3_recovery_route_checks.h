@@ -2726,7 +2726,10 @@ TEST(WalletV3RecoveryRoute, HistoryNotOnChainIsSetAsideAtAKnownTip) {
 
 // "The chain does not contain it" holds only on a node that has the chain
 // from the first block. A folder started from a snapshot (assumed or
-// promoted base) must never reach the set-aside: rows stay, no file.
+// promoted base) must never reach the set-aside: rows stay, no file. The
+// full-archive snapshot checks sit in three places on this path (the
+// reconcile entry and twice in getRuntimeWalletCoverageV3); this fails only
+// with all three removed.
 TEST(WalletV3RecoveryRoute, SnapshotStartedFolderNeverSetsRowsAside) {
     CanonicalRecoveryFixture f(false,true);
     (void)f.PrepareFundedHistoricalWallet();
@@ -2766,8 +2769,15 @@ TEST(WalletV3RecoveryRoute, SnapshotStartedFolderNeverSetsRowsAside) {
         EXPECT_EQ(rows(),2) << (promoted?"promoted":"assumed");
         EXPECT_EQ(files(),0u) << (promoted?"promoted":"assumed");
     }
+    // Positive control: the same wallet and rows with the snapshot base
+    // cleared are set aside, so the snapshot state is the difference.
     ShieldedStateStartupTestAccess::CacheSnapshotBase(*f.f.service,uint256{},0,true);
+    std::string error;
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::AppliedPrefix) << error;
     f.f.service->SetBestHeaderHeightForTest(std::nullopt);
+    EXPECT_EQ(rows(),0);
+    EXPECT_EQ(files(),2u) << "set-aside file and backup";
 }
 
 // The set-aside file never replaces an existing file, and a retry after a
