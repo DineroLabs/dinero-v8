@@ -8488,6 +8488,9 @@ din::Json rpc_context_wallet_delete(const ExecutionContext& ctx, const din::Json
         if (mgr.hasActiveWallet() && mgr.getCurrentWalletName() == wallet_name) {
             mgr.unload();
         }
+        // Close the process-wide shielded note store if it is this wallet's,
+        // so a later wallet under this name cannot be handed it.
+        dinero::wallet::shielded_ops::ReleaseRuntimeStoreOfWallet(wallet_name);
 
         mgr.remove(wallet_name);
         result["success"] = true;

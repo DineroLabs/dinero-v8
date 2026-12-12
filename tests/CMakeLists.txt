@@ -16675,6 +16675,10 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/wallet/test_wallet_mainnet_readiness.cpp)
     StagedUnlockLegacyCredentialsPreserved
     InitialOwnerPreservesGeneratedPqAcrossWrapperLoss
     InitialOwnerRecoveryNeverGeneratesHistoricalPq
+    DeleteRefusedByTheRegistryLeavesTheStoresInPlace
+    DeleteWhoseStoresCannotBeMovedStillDeletes
+    DeleteRefusedWhenTheWalletDatabaseCannotBeRead
+    StoresMovedAsideAllOrNothing
     InitialOwnerBindingAndConsumedGeneration
     InitialOwnerSeedAndRecordRollbackTogether
     RestoreRefusesUnencryptedAndUnregisteredTargets
@@ -18748,6 +18752,10 @@ if(UNIX AND TARGET dinerod)
   add_test(NAME WalletRename COMMAND python3
     ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_rename.py $<TARGET_FILE:dinerod>)
   set_tests_properties(WalletRename PROPERTIES
+    TIMEOUT 600 RUN_SERIAL TRUE LABELS "rpc;wallet;regression")
+  add_test(NAME WalletDeleteLeftovers COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_delete_leftovers.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(WalletDeleteLeftovers PROPERTIES
     TIMEOUT 600 RUN_SERIAL TRUE LABELS "rpc;wallet;regression")
 endif()
 

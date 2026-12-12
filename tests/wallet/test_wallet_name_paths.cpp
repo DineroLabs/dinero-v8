@@ -152,6 +152,32 @@ TEST(WalletNamePaths, RegistryRowWithAPathThatIsNotUtf8IsKept) {
     fs::remove_all(root, ec);
 }
 
+// Deleted, its wallet file is gone and its P2MR store is set aside under
+// wallets/leftover/, not left behind under its name.
+TEST(WalletNamePaths, DeletedWalletsSetTheirStoresAside) {
+    const auto root = TempRoot("din_wallet_name_delete_");
+    const std::string name = kNames[1];
+    const std::string store = "v7_p2mr_" + name + ".sqlite";
+    const auto store_path = root / "wallets" / fs::path(std::u8string(reinterpret_cast<const char8_t*>(store.data()), store.size()));
+    {
+        dinero::WalletManager wallet(root);
+        wallet.createFromGeneratedBip39(name, dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("other", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open("other");
+        { std::ofstream(store_path, std::ios::binary) << "p2mr keys"; }
+        ASSERT_NO_THROW(wallet.remove(name));
+        EXPECT_FALSE(wallet.exists(name));
+        EXPECT_FALSE(fs::exists(WalletFile(root, name)));
+        EXPECT_FALSE(fs::exists(store_path)) << "the P2MR store was left under the deleted wallet's name";
+        size_t kept = 0;
+        for (const auto& entry : fs::recursive_directory_iterator(root / "wallets" / "leftover"))
+            kept += entry.path().filename() == store_path.filename() ? 1 : 0;
+        EXPECT_EQ(kept, 1u);
+    }
+    std::error_code ec;
+    fs::remove_all(root, ec);
+}
+
 // Unlocking authenticates every key in the wallet's P2MR store, found under
 // the wallet's name. A store that cannot be read refuses the unlock; it is
 // not taken for "no P2MR keys".
