@@ -48,7 +48,10 @@ start_and_stop() {  # $1 datadir, $2 log; waits until the node says it is runnin
         kill -0 "$NODE_PID" 2>/dev/null || break
         sleep 1
     done
-    grep -a -q "Dinero daemon is running" "$2" || { tail -20 "$2"; fail "node did not start in $1"; }
+    grep -a -q "Dinero daemon is running" "$2" || {
+        # Enough to tell a refusal from a slow or stuck start afterwards.
+        grep -a -n '^\[FATAL\]\|\[WalletRecovery\]\|Fresh store\|Failed to start\|All services started' "$2" | tail -20
+        tail -20 "$2"; fail "node did not start in $1"; }
     if [ -n "${WHILE_RUNNING:-}" ]; then eval "$WHILE_RUNNING"; fi
     kill -INT "$NODE_PID"
     for _ in $(seq 1 90); do kill -0 "$NODE_PID" 2>/dev/null || break; sleep 1; done
@@ -275,6 +278,28 @@ kill "$HOLDER" 2>/dev/null; wait "$HOLDER" 2>/dev/null
 start_and_stop "$T/busy" "$T/busy2.log"
 grep -a -q "Wallet index v3 full-archive metadata-only route" "$T/busy2.log" || fail "folder unusable after a failed first start"; ok
 "$D" --wallet-index-v3-status --datadir "$T/busy" 2>/dev/null | grep -q '^wallet_index_v3_status=ready$' || fail "folder not v3 after recovering from a failed first start"; ok
+
+# 14. The same refusal when no data folder is named and the node is started
+#     inside one (the checks in front of the node do not see the folder then).
+cd_start() {  # $1 folder to start in, $2 log; the node must exit by itself
+    ( cd "$1" && exec "$D" --datadir= $RUN ) > "$2" 2>&1 &
+    NODE_PID=$!
+    for _ in $(seq 1 60); do kill -0 "$NODE_PID" 2>/dev/null || break; sleep 1; done
+    if kill -0 "$NODE_PID" 2>/dev/null; then
+        kill -KILL "$NODE_PID"; wait "$NODE_PID" 2>/dev/null; NODE_PID=""
+        fail "node kept running in $1 although it had to refuse"
+    fi
+    wait "$NODE_PID"; local status=$?; NODE_PID=""
+    return $status
+}
+cd_start "$T/unfinished" "$T/cwd-unfinished.log"
+[ $? -ne 0 ] || fail "start inside an unfinished folder with no data folder named: exit status 0"; ok
+grep -a -q "unfinished wallet copy" "$T/cwd-unfinished.log" || { tail -5 "$T/cwd-unfinished.log"; fail "start inside an unfinished folder was not refused for that reason"; }; ok
+[ ! -e "$T/unfinished/blockchain" ] || fail "a chain was created in an unfinished folder"; ok
+adopt_into "$T/old" "$T/cwd-complete"
+cd_start "$T/cwd-complete" "$T/cwd-complete.log"
+[ $? -ne 0 ] || fail "start inside an unprepared recovery folder with no data folder named: exit status 0"; ok
+grep -a -q "has not been prepared to rebuild wallet history" "$T/cwd-complete.log" || { tail -5 "$T/cwd-complete.log"; fail "start inside an unprepared recovery folder was not refused for that reason"; }; ok
 
 # 13. A snapshot cannot be loaded into a running recovery folder by RPC
 #     either; an ordinary folder gets past that refusal to the usual checks.

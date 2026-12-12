@@ -1176,6 +1176,22 @@ bool DaemonApp::Init(int argc, char** argv) {
         if ((!startup_index_version || *startup_index_version != 3) &&
             WalletIndexHasFullArchiveV3FootprintReadOnly(startup_index_path, !resumable_recovery_conversion))
             throw std::runtime_error("Wallet index v3 footprint remains; refusing legacy startup");
+        // dinerod checks a wallet recovery folder before it gets here. These
+        // are the same two rules for every other way in: a host that embeds
+        // the node, or a start with no data folder named (the current
+        // directory). An unfinished copy must not be run, and a finished one
+        // only on the v3 index, which is what rebuilds a copied wallet's
+        // history; on v2 it would sync for days and then refuse every wallet.
+        {
+            const auto recovery = daemon::RecoveryTargetState(data_dir_path);
+            if (recovery == "unfinished")
+                throw std::runtime_error("This data folder holds an unfinished wallet copy; "
+                                         "finish the copy before starting a node in it");
+            if (recovery == "complete" && !fresh_store_bootstrap_only_ &&
+                (!startup_index_version || *startup_index_version != 3))
+                throw std::runtime_error("This wallet recovery folder has not been prepared to rebuild wallet "
+                                         "history; start it with dinerod, which prepares it first");
+        }
         if (fresh_store_bootstrap_only_ && startup_index_version && *startup_index_version == 3) {
             // The preliminary pass only creates a genuinely new store. An
             // existing v3 source belongs to the real locked pass below;
