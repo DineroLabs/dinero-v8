@@ -384,6 +384,41 @@ std::string SideStoreOwner(const std::string& file_name) {
         }
     return {};
 }
+// A node that removes records its chain does not contain first writes, beside
+// the wallet, a full copy from before ("wallet_<name>.db.backup-before-set-
+// aside-<16 hex>.sqlite") and a list of what it removed ("wallet_<name>.db.
+// recovery-set-aside-<16 hex>[-N].jsonl"); a crash can leave either with
+// ".tmp" appended. Exactly those names, nothing close to them.
+bool IsSetAsideCompanion(const std::string& file_name) {
+    std::string name = file_name;
+    const auto ends_with = [&](const std::string& tail) {
+        return name.size() > tail.size() && name.compare(name.size() - tail.size(), tail.size(), tail) == 0;
+    };
+    const auto drop = [&](const std::string& tail) { name.resize(name.size() - tail.size()); };
+    if (ends_with(".tmp")) drop(".tmp");
+    bool list = false;
+    if (ends_with(".sqlite")) drop(".sqlite");
+    else if (ends_with(".jsonl")) { drop(".jsonl"); list = true; }
+    else return false;
+    if (list) {
+        // An optional "-N" (N = 2, 3, ...) after the 16 hex digits.
+        const auto dash = name.rfind('-');
+        if (dash != std::string::npos && dash + 1 < name.size() && name.size() - dash - 1 <= 3 &&
+            std::all_of(name.begin() + dash + 1, name.end(), [](unsigned char c) { return c >= '0' && c <= '9'; }) &&
+            name[dash + 1] != '0')
+            name.resize(dash);
+    }
+    if (name.size() < 16) return false;
+    const auto hex = name.substr(name.size() - 16);
+    if (!std::all_of(hex.begin(), hex.end(), [](unsigned char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); }))
+        return false;
+    name.resize(name.size() - 16);
+    const std::string marker = list ? ".recovery-set-aside-" : ".backup-before-set-aside-";
+    if (!ends_with(marker)) return false;
+    drop(marker);
+    const std::string head = "wallet_", tail = ".db";
+    return name.size() > head.size() + tail.size() && name.rfind(head, 0) == 0 && ends_with(tail);
+}
 // Imported descriptor wallets keep their own database beside the others.
 bool IsDescriptorStore(const fs::path& file) {
     const auto name = Utf8(file.filename());
@@ -533,6 +568,16 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
             std::none_of(plan.rows.begin(), plan.rows.end(), [&](const RegistryRow& row) { return row.name == owner; })) {
             ++report.left_behind;
             continue;
+        }
+        // Kept by a node beside a wallet it trimmed to its chain. The wallet
+        // itself is what gets copied; these stay in the old folder.
+        if (IsSetAsideCompanion(Utf8(entry.path().filename()))) {
+            if (IsLink(entry.path())) Refuse("source_linked_path", Utf8(entry.path().filename()));
+            std::error_code kind;
+            if (fs::is_regular_file(entry.path(), kind) && !kind) {
+                ++report.left_behind;
+                continue;
+            }
         }
         // Stores a node moved aside when a wallet was deleted or its name reused.
         std::error_code kind;

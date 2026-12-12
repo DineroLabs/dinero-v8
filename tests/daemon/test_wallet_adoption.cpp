@@ -556,6 +556,61 @@ void SideStoresOfADeletedWalletAreLeftBehindNotCopied() {
     CHECK_EQ(InspectWalletAdoption(other.path, parent.path / "o2", kSmallChain).reason, std::string("source_unregistered_wallet_file"));
 }
 
+// A node that removed records the chain does not contain keeps, beside the
+// wallet, a full copy from before and a list of what it removed. They must not
+// stop a later recovery from that folder, must not be copied, and are reported.
+void SetAsideFilesBesideAWalletAreLeftBehindNotCopied() {
+    Folder old_data("src"), parent("dst");
+    MakeSource(old_data.path);
+    const std::string tip = "0123456789abcdef";
+    const std::vector<std::string> passed = {
+        "wallet_Savings.db.backup-before-set-aside-" + tip + ".sqlite",
+        "wallet_Savings.db.recovery-set-aside-" + tip + ".jsonl",
+        "wallet_Savings.db.recovery-set-aside-" + tip + "-2.jsonl",
+        "wallet_Savings.db.recovery-set-aside-" + tip + "-2.jsonl.tmp",
+        "wallet_Savings.db.backup-before-set-aside-" + tip + ".sqlite.tmp",
+        // Its wallet was deleted since: still nothing to copy.
+        "wallet_Gone.db.backup-before-set-aside-" + tip + ".sqlite"};
+    for (const auto& name : passed) std::ofstream(old_data.path / "wallets" / name) << "kept by the node";
+    const auto before = Snapshot(old_data.path);
+    const auto target = parent.path / "Dinero-full";
+    const auto seen = InspectWalletAdoption(old_data.path, target, kSmallChain);
+    CHECK_EQ(seen.reason, std::string()); CHECK_EQ(seen.left_behind, passed.size());
+    CHECK_EQ(seen.wallets.size(), size_t(2));
+    const auto report = AdoptWallets(old_data.path, target, kSmallChain);
+    CHECK_EQ(report.reason, std::string());
+    for (const auto& name : passed) CHECK(!fs::exists(target / "wallets" / name));
+    CHECK(fs::exists(target / "wallets" / "wallet_Savings.db"));
+    CHECK(Snapshot(old_data.path) == before);
+    // Only those exact names: anything close to them is still refused.
+    int n = 0;
+    for (const std::string& name : std::vector<std::string>{
+            "wallet_Savings.db.backup-before-set-aside-" + tip + ".db",
+            "wallet_Savings.db.backup-before-set-aside-0123456789abcde.sqlite",
+            "wallet_Savings.db.backup-before-set-aside-0123456789ABCDEF.sqlite",
+            "wallet_Savings.db.recovery-set-aside-" + tip + "-.jsonl",
+            "wallet_Savings.db.recovery-set-aside-" + tip + "-x.jsonl",
+            "wallet_Savings.db.recovery-set-aside-" + tip + ".jsonl.tmp.tmp",
+            "Savings.backup-before-set-aside-" + tip + ".sqlite",
+            "wallet_.db.backup-before-set-aside-" + tip + ".sqlite",
+            "wallet_Savings.db.backup-before-set-aside-" + tip + ".sqlite-wal"}) {
+        Folder near("near" + std::to_string(n)); MakeSource(near.path);
+        std::ofstream(near.path / "wallets" / name) << "x";
+        CHECK_EQ(InspectWalletAdoption(near.path, parent.path / ("n" + std::to_string(n)), kSmallChain).reason,
+                 std::string("source_unregistered_wallet_file"));
+        ++n;
+    }
+    // A folder under one of the names is not a file the node wrote.
+    Folder dir("dir"); MakeSource(dir.path);
+    fs::create_directories(dir.path / "wallets" / passed[0]);
+    CHECK_EQ(InspectWalletAdoption(dir.path, parent.path / "d1", kSmallChain).reason, std::string("source_unregistered_wallet_file"));
+#ifndef _WIN32
+    Folder linked("linked"); MakeSource(linked.path);
+    fs::create_symlink(linked.path / "wallets" / "wallet_Savings.db", linked.path / "wallets" / passed[0]);
+    CHECK_EQ(InspectWalletAdoption(linked.path, parent.path / "l1", kSmallChain).reason, std::string("source_linked_path"));
+#endif
+}
+
 // The seed folder travels whole, subfolders included: the node keeps backups
 // of an imported seed file in hd_wallet/backups/.
 void TheSeedFolderIsCopiedWithItsSubfolders() {
@@ -682,6 +737,7 @@ int main() {
     AMarkerThatCannotBeExaminedIsUnfinished();
 #endif
     SideStoresOfADeletedWalletAreLeftBehindNotCopied();
+    SetAsideFilesBesideAWalletAreLeftBehindNotCopied();
     InspectChangesNothingAndListsWallets();
     AdoptCopiesRewritesPathsAndLeavesTheOldFolderAlone();
     AnInterruptedCopyIsRedoneAndNeverLooksFinished();
