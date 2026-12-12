@@ -363,6 +363,53 @@ mod tests {
         rejected_extra_una(historic, witness, 100);
     }
 
+    #[test]
+    fn genuine_exit_output_proof_cannot_claim_exit_only_role() {
+        let (historical_key, historic, witness) = crate::tests::funding();
+        let (note, path) = exit_witness(&historic, &witness).unwrap();
+        let key = exit_orchard::keys::SpendingKey::from_bytes(*historical_key.to_bytes()).unwrap();
+        let fvk = exit_orchard::keys::FullViewingKey::from(&key);
+        let anchor = path.root(note.commitment().into());
+        let mut builder = exit_orchard::builder::Builder::new(
+            exit_orchard::builder::BundleType::DEFAULT,
+            exit::BUNDLE_VERSION,
+            exit_orchard::bundle::Flags::ENABLED,
+            anchor,
+        )
+        .unwrap();
+        builder.add_spend(fvk.clone(), note, path).unwrap();
+        builder
+            .add_output(
+                None,
+                fvk.address_at(0u32, exit_orchard::keys::Scope::External),
+                exit_orchard::value::NoteValue::from_raw(1),
+                [0; 512],
+            )
+            .unwrap();
+        let mut rng = StdRng::from_seed([0x68; 32]);
+        let (bundle, _) = builder.build::<i64>(&mut rng).unwrap().unwrap();
+        let proving_key =
+            exit_orchard::circuit::ProvingKey::build(exit::BUNDLE_VERSION.circuit_version());
+        let digest = [0x69; 32];
+        let bundle = bundle
+            .create_proof(&proving_key, &mut rng)
+            .unwrap()
+            .apply_signatures(
+                &mut rng,
+                digest,
+                &[exit_orchard::keys::SpendAuthorizingKey::from(&key)],
+            )
+            .unwrap();
+        bundle
+            .verify_proof(&exit_orchard::circuit::VerifyingKey::build(
+                exit::BUNDLE_VERSION.circuit_version(),
+            ))
+            .unwrap();
+        let encoded = exit::leg::Leg::from_adversarial_bundle_for_test(bundle).encode();
+        let laundered = exit::leg::Leg::decode(&encoded).unwrap();
+        assert_eq!(laundered.verify(&digest), Err(Status::Proof));
+    }
+
     fn rejected_extra_una(
         historic: orchard::Note,
         witness: orchard::tree::MerklePath,

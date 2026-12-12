@@ -318,6 +318,20 @@ fn each_migration_leg_requires_its_own_circuit_and_role() {
 }
 
 #[test]
+fn genuine_native_spend_proof_cannot_claim_credit_only_role() {
+    let payment = Transaction::decode(PAYMENT).unwrap();
+    let digest = payment.digest(domain()).unwrap();
+    let Body::Spend(bundle, None) = payment.body else {
+        panic!("expected native payment");
+    };
+    native::codec::verify(&bundle, &digest).unwrap();
+    assert_ne!(bundle.flags(), &candidate::bundle::Flags::SPENDS_DISABLED);
+    let encoded = native::leg::Leg::from_adversarial_bundle_for_test(bundle).encode();
+    let laundered = native::leg::Leg::decode(&encoded).unwrap();
+    assert_eq!(laundered.verify(&digest), Err(Status::Proof));
+}
+
+#[test]
 fn migration_fee_equation_with_fixed_message() {
     let tx = Transaction::decode(MIGRATION).unwrap();
     let digest = tx.digest(domain()).unwrap();

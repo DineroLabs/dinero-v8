@@ -51,6 +51,7 @@ def one_round(daemon, migrator, evidence, number):
         print("PASS first Orchard boundary", json.dumps(outcome, sort_keys=True), flush=True)
         return outcome
     except BaseException as error:
+        daemon_alive_at_failure = node.process is not None and node.process.poll() is None
         if node.process is not None:
             try:
                 node.stop()
@@ -63,7 +64,9 @@ def one_round(daemon, migrator, evidence, number):
                 shutil.copyfileobj(original, compressed)
             captured.append(log.name)
         (evidence / f"boundary-{number}-failure.json").write_text(
-            json.dumps({"round": number, "error": str(error), "daemon_logs": captured}, indent=2) + "\n")
+            json.dumps({"round": number, "error_type": type(error).__name__,
+                        "error": str(error), "daemon_alive_at_failure": daemon_alive_at_failure,
+                        "daemon_logs": captured}, indent=2) + "\n")
         raise
     finally:
         if node.process is not None:
@@ -82,9 +85,18 @@ def main():
     args = parser.parse_args()
     assert 1 <= args.rounds <= 20
     args.evidence.mkdir(parents=True, exist_ok=True)
-    rounds = [one_round(args.daemon, args.migrator, args.evidence, n)
-              for n in range(1, args.rounds + 1)]
-    (args.evidence / "result.json").write_text(json.dumps({"network": "regtest", "rounds": rounds}, indent=2) + "\n")
+    rounds, failures = [], []
+    for number in range(1, args.rounds + 1):
+        try:
+            rounds.append(one_round(args.daemon, args.migrator, args.evidence, number))
+        except Exception as error:
+            failures.append({"round": number, "error_type": type(error).__name__,
+                             "error": str(error)})
+    (args.evidence / "result.json").write_text(
+        json.dumps({"network": "regtest", "requested_rounds": args.rounds,
+                    "rounds": rounds, "failures": failures}, indent=2) + "\n")
+    if failures:
+        raise AssertionError(f"{len(failures)} of {args.rounds} first-boundary rounds failed; see evidence")
 
 
 if __name__ == "__main__":

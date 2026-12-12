@@ -89,6 +89,12 @@ place for the other component tests.
 
 ## Reproduction on the remediation checkout
 
+The later [internal assurance record](AI_ASSURANCE.md) traces the joint
+balance proof, adds genuine-proof role-laundering tests, records a 20-node
+regtest boundary run and preserves the preceding RPC reset. The owner has
+waived a paid independent cryptographic review; the waiver does not close
+the cryptographic coin-creation risk described above.
+
 Use an offline Release build with `DINERO_SHIELDED_REGTEST_FORK=1`, the pinned
 Rust source archive and `DINERO_ENABLE_COMPACT_REGTEST=ON`. The scripts use
 isolated datadirs and enforced-PoW regtest. From the checkout root:

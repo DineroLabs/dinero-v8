@@ -48,6 +48,17 @@ impl Leg {
         })
     }
 
+    #[cfg(test)]
+    pub(crate) fn from_adversarial_bundle_for_test(bundle: Bundle<Authorized, i64>) -> Self {
+        // A hostile wire sender can omit the builder's flags and claim this
+        // leg's fixed role. Test that proof verification still enforces it.
+        Self {
+            anchor: *bundle.anchor(),
+            actions: bundle.actions().clone(),
+            proof: bundle.authorization().proof().clone(),
+        }
+    }
+
     pub(crate) fn decode(bytes: &[u8]) -> Result<Self, Status> {
         if bytes.len() > MAX_BUNDLE_BYTES {
             return Err(Status::Limit);
