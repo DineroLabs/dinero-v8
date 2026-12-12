@@ -1372,10 +1372,26 @@ TEST(WalletFreshBirth, FreshWalletEnrollsWithoutGenesisReplay) {
             else use->Wallet().createFromGeneratedBip39("fresh-v3",
                 WalletManager::GenerateBip39Identity(12,""),"",activation-1);
             ASSERT_FALSE(use->Wallet().getNewAddress().empty());
-            if(c.kind==Kind::TamperedFresh)
-                ASSERT_EQ(sqlite3_exec(use->Wallet().getCurrentDatabase(),
-                    "UPDATE settings SET value=substr(value,1,length(value)-2)||'00' "
+            if(c.kind==Kind::TamperedFresh) {
+                // Always CHANGE the last byte: a fixed '00' is a no-op when the
+                // seal already ends in '00' (~1/256), leaving a valid record.
+                auto* db=use->Wallet().getCurrentDatabase();
+                const auto sealed_value=[&] {
+                    sqlite3_stmt* q=nullptr;std::string v;
+                    if(sqlite3_prepare_v2(db,"SELECT value FROM settings WHERE key='wallet_fresh_birth_v1'",-1,&q,nullptr)==SQLITE_OK &&
+                       sqlite3_step(q)==SQLITE_ROW)
+                        v.assign(reinterpret_cast<const char*>(sqlite3_column_text(q,0)),sqlite3_column_bytes(q,0));
+                    sqlite3_finalize(q);return v;
+                };
+                const auto before_tamper=sealed_value();
+                ASSERT_FALSE(before_tamper.empty());
+                ASSERT_EQ(sqlite3_exec(db,
+                    "UPDATE settings SET value=substr(value,1,length(value)-2)||"
+                    "CASE WHEN substr(value,-2)='00' THEN '01' ELSE '00' END "
                     "WHERE key='wallet_fresh_birth_v1'",nullptr,nullptr,nullptr),SQLITE_OK);
+                ASSERT_EQ(sqlite3_changes(db),1);
+                ASSERT_NE(sealed_value(),before_tamper) << "tamper must change the sealed record";
+            }
         }
         std::string error;
         const auto outcome=RecoverActiveOnV3WithoutPreactivationBody(f,"fresh-v3-index",error);
