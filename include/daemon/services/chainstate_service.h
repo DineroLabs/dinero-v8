@@ -462,7 +462,8 @@ public:
     class CBlockIndex* FindBlockIndex(const uint256& hash);
     class CBlockIndex* AddBlockIndex(const BlockHeader& header, uint32_t height);
     void UpdateChainwork(class CBlockIndex* block_index);
-    void AddCandidate(class CBlockIndex* block_index);
+    // True when the block was eligible and is now in the candidate set.
+    bool AddCandidate(class CBlockIndex* block_index);
     void RemoveCandidate(class CBlockIndex* block_index);
     class CBlockIndex* GetBestCandidate();
 

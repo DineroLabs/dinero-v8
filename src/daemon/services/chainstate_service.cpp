@@ -13556,11 +13556,13 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                     }
                     idx->status |= BLOCK_HAVE_DATA;
                     import_pass_branch_data_proven_ = proven_parent;
-                    AddCandidate(idx);
-                    // Hand this entry's answer to its child; it is asked with
-                    // the parent's answer still in place, so it costs one step.
-                    import_pass_branch_data_proven_ =
-                        (IsReorgCandidateEligible(idx) && HasBranchDataToConnectedBase(idx)) ? idx : nullptr;
+                    // Hand this entry's answer to its child. AddCandidate has
+                    // just evaluated it (with the parent's answer in place):
+                    // an entry it accepted is eligible, and an eligible entry
+                    // has its branch data down to a connected base. Asking
+                    // again here would repeat the whole walk for every entry
+                    // that is NOT eligible (a branch above a missing body).
+                    import_pass_branch_data_proven_ = AddCandidate(idx) ? idx : nullptr;
                     if (!IsEligibleForCandidacy(idx->status) && logger_) {
                         logger_->debug("[ActivateBestChain] Block at height " +
                                       std::to_string(idx->height) +
@@ -18845,9 +18847,9 @@ void ChainstateService::UpdateChainwork(CBlockIndex* block_index) {
     }
 }
 
-void ChainstateService::AddCandidate(CBlockIndex* block_index) {
+bool ChainstateService::AddCandidate(CBlockIndex* block_index) {
     std::lock_guard<AnnotatedRecursiveMutex> lock(activation_mutex_);
-    if (!block_index) return;
+    if (!block_index) return false;
 
     // P0 invariant: single eligibility gate for all candidate paths.
     // #309: a not-yet-connected side branch with whole-branch data is a valid
@@ -18859,14 +18861,14 @@ void ChainstateService::AddCandidate(CBlockIndex* block_index) {
                           " height=" + std::to_string(block_index->height) +
                           " (needs BLOCK_VALID_CHAIN + BLOCK_HAVE_DATA, no failure flags)");
         }
-        return;
+        return false;
     }
     if (HasInvalidAncestor(block_index)) {
         if (logger_) {
             logger_->debug("[AddCandidate] Rejected: height=" + std::to_string(block_index->height) +
                            " has invalid ancestor");
         }
-        return;
+        return false;
     }
 
     // Remove parent from candidates (no longer a tip)
@@ -18884,6 +18886,7 @@ void ChainstateService::AddCandidate(CBlockIndex* block_index) {
                      ", chainwork=..." + block_index->chainwork.substr(48, 16) +
                      ", status=" + std::to_string(block_index->status));
     }
+    return true;
 }
 
 void ChainstateService::RemoveCandidate(CBlockIndex* block_index) {

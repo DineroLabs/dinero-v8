@@ -431,17 +431,26 @@ void RunForwardImportCost(const std::filesystem::path& root, bool competing, uin
                     "the stored branch tip is still offered as the candidate");
             Require(svc.IsReorgCandidateEligible(top), "the stored branch tip is eligible by the full check");
         } else {
-            auto* below = FindBlockIndex(branch[gap_at - first - 1]);
-            auto* above = FindBlockIndex(branch[gap_at - first + 1]);
-            Require(below && above, "import-cost gap neighbours indexed");
+            const size_t gap_index = gap_at - first;
+            auto* below = FindBlockIndex(branch[gap_index - 1]);
+            Require(below != nullptr, "import-cost block below the gap indexed");
             Require(ActivationRetryTestAccess::Contains(svc, below),
                     "the block below a missing body is the candidate");
-            Require(!ActivationRetryTestAccess::Contains(svc, top) && !ActivationRetryTestAccess::Contains(svc, above),
-                    "nothing above a missing body becomes a candidate");
+            // Every entry above the gap, not a sample: none is a candidate and
+            // none is eligible by the full check.
+            size_t above_count = 0;
+            for (size_t i = gap_index + 1; i < branch.size(); ++i) {
+                auto* above = FindBlockIndex(branch[i]);
+                if (!above) throw std::runtime_error("import-cost entry above the gap not indexed");
+                if (ActivationRetryTestAccess::Contains(svc, above))
+                    throw std::runtime_error("an entry above a missing body became a candidate");
+                ++above_count;
+            }
+            Require(above_count == kStored - gap_index - 1, "every entry above the gap was examined");
             Require(!svc.IsReorgCandidateEligible(top), "the branch tip above a gap is not eligible");
-            // Above a gap nothing is remembered, so each entry there is walked
-            // in full, as before this change: at most one walk per entry.
-            Require(walks <= kStored + 16, "entries above a missing body cost at most one full walk each");
+            // Above a gap nothing is remembered, so each entry there costs one
+            // full walk, as before this change, and not two.
+            Require(walks <= above_count + 16, "entries above a missing body cost one full walk each, not two");
         }
     }
     db.close();
@@ -1701,7 +1710,7 @@ int main(int argc, char** argv) {
         if (argc == 2 && std::string(argv[1]) == "--forward-import-cost") {
             RunForwardImportCost(root / "forward", false, 0);
             RunForwardImportCost(root / "competing", true, 0);
-            RunForwardImportCost(root / "competing-gap", true, 150);
+            RunForwardImportCost(root / "competing-gap", true, 3);
             std::filesystem::remove_all(root);
             std::cout << "ALL PASSED\n";
             return 0;
