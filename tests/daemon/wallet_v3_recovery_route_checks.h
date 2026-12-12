@@ -2731,6 +2731,12 @@ TEST(WalletV3RecoveryRoute, HistoryNotOnChainIsSetAsideAtAKnownTip) {
     EXPECT_EQ(notice["backup"].asString(),std::filesystem::path(backup).filename().string());
     EXPECT_EQ(notice["tip_height"].asUInt(),102u);
     EXPECT_FALSE(LegacyBalanceReply(f).isMember("recovery_set_aside")) << "not on the balance hot path";
+    // A damaged stored notice is display only: wallet info still answers.
+    LegacyWalletSql(f,"UPDATE wallet_meta SET recovery_set_aside_notice='{not json' WHERE id=1");
+    const auto damaged=LegacyWalletInfoReply(f);
+    EXPECT_FALSE(damaged.isMember("recovery_set_aside")) << damaged.toStyledString();
+    EXPECT_FALSE(damaged.isMember("error_code")) << damaged.toStyledString();
+    EXPECT_EQ(damaged["walletname"].asString(),"canonical-recovery");
 }
 
 // "The chain does not contain it" holds only on a node that has the chain

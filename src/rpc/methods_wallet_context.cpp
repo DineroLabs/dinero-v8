@@ -1405,7 +1405,9 @@ din::Json rpc_context_wallet_getwalletinfo(const ExecutionContext& ctx, const di
         // ordinary rows as a current mixed balance. This branch writes no
         // baseline/schema/identity, and still checks the requested wallet.
         // Shown once by the app: a recovery set rows aside (file names only).
-        {
+        // Display only: any failure to read it omits the field and never
+        // fails wallet info.
+        try {
             auto lease = mgr.AcquireDatabaseLease();
             if (!lease->WalletName().empty() &&
                 (ctx.walletName.empty() || lease->WalletName() == ctx.walletName))
@@ -1416,6 +1418,8 @@ din::Json rpc_context_wallet_getwalletinfo(const ExecutionContext& ctx, const di
                     if (Json::parseFromStream(reader, in, &parsed, &errors) && parsed.isObject())
                         result["recovery_set_aside"] = parsed;
                 }
+        } catch (const std::exception&) {
+            result.removeMember("recovery_set_aside");
         }
         if (const auto refusal = ImportedRuntimeBalanceRefusal(ctx)) {
             auto lease = mgr.AcquireDatabaseLease();
