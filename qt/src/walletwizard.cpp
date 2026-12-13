@@ -812,8 +812,8 @@ CreateSeedPage::CreateSeedPage(ConnectionManager* connMgr, QWidget* parent)
     "<b>Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.</b><br><br>"
     "✅ <b>Taproot lane:</b> BIP86 <code>din1p...</code> addresses for mobile-friendly payments<br>"
     "✅ <b>Quantum-safe lane:</b> purpose 88 P2MR <code>din1r...</code> addresses using ML-DSA-65 in Qt<br><br>"
-    "P2MR keys are generated separately. A seed phrase alone cannot restore them or their funds. "
-    "Keep a separate wallet backup before receiving to a P2MR address."
+    "P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. "
+    "Only P2MR keys imported from a separate seed need a wallet backup."
   ));
   compatInfo->setWordWrap(true);
   compatLayout->addWidget(compatInfo);
@@ -1479,13 +1479,7 @@ bool RestoreSeedPage::validatePage() {
   const auto confirmRestore = QMessageBox::warning(
     this,
     tr("Restore Wallet Confirmation"),
-    QString("Restore seed phrase into wallet '%1'?\n\n"
-            "This creates a new named wallet for migration or recovery.\n"
-            "If you already have this wallet locally, cancel and use Load + Unlock + Rescan instead.\n"
-            "A seed phrase does not recover separately generated P2MR keys or funds. "
-            "Use your full wallet backup if you received to P2MR addresses.\n\n"
-            "Continue with restore?")
-      .arg(walletName),
+    restoreConfirmationText(walletName),
     QMessageBox::Yes | QMessageBox::Cancel,
     QMessageBox::Cancel);
   if (confirmRestore != QMessageBox::Yes) {
@@ -1523,9 +1517,10 @@ bool RestoreSeedPage::validatePage() {
     bool success = false;
     bool responded = false;
     bool nameExists = false;
+    QString p2mrWarning;
     
     connect(walletWizard->rpcClient(), &RpcClient::rpcResult, &loop,
-      [this, walletWizard, walletName, &loop, &success, &responded, &nameExists](const QString& method, const QJsonValue& result) {
+      [this, walletWizard, walletName, &loop, &success, &responded, &nameExists, &p2mrWarning](const QString& method, const QJsonValue& result) {
         if (method != "wallet.restore") return;
         responded = true;
         
@@ -1547,7 +1542,10 @@ bool RestoreSeedPage::validatePage() {
             walletWizard->setProperty("provisionedWalletName", walletName);
             walletWizard->setProperty("provisionedMode", QStringLiteral("restore"));
             success = true;
-            lblStatus_->setText(QString("✅ Wallet '%1' restored successfully").arg(walletName));
+            p2mrWarning = restoreReplyWarning(walletName, obj);
+            lblStatus_->setText(p2mrWarning.isEmpty()
+                ? QString("✅ Wallet '%1' restored successfully").arg(walletName)
+                : QString("⚠️ Wallet '%1' restored, but not everything was recovered").arg(walletName));
           } else {
             const QString error = obj["error"].toString();
             nameExists = classifyRestoreError(error) == RestoreErrorKind::NameExists;
@@ -1585,9 +1583,13 @@ bool RestoreSeedPage::validatePage() {
       walletWizard->setProperty("walletRollbackCandidateName", QString());
     }
 
+    if (success && !p2mrWarning.isEmpty()) {
+      QMessageBox::warning(this, tr("Restore Not Complete"), p2mrWarning);
+    }
+
     if (!responded) {
-      lblStatus_->setText(tr("⏳ The node is still working on the restore. Check the wallet list in a moment "
-                          "before trying again."));
+      lblStatus_->setText(tr("⏳ The node is still working on the restore. The Wallet page shows its progress; "
+                          "check the wallet list in a moment before trying again."));
     } else if (nameExists) {
       // The daemon created nothing, so there is nothing to roll back. Send the user
       // back to the name field; the seed phrase stays filled in.
@@ -1654,8 +1656,8 @@ SetPasswordPage::SetPasswordPage(QWidget* parent) : QWizardPage(parent) {
   layout->addWidget(lblMatch_);
   
   auto* warning = new QLabel(tr(
-    "⚠️ <b>Important:</b> Keep your seed phrase and a separate wallet backup. "
-    "The seed can restore Taproot addresses, but not separately generated P2MR keys."
+    "⚠️ <b>Important:</b> Keep your seed phrase safe. It restores your Taproot and P2MR "
+    "addresses; only P2MR keys imported from a separate seed also need a wallet backup."
   ));
   warning->setWordWrap(true);
   warning->setStyleSheet("QLabel { background: #fab005; padding: 8px; border-radius: 4px; margin-top: 10px; }");

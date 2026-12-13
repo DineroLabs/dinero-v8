@@ -1,3 +1,4 @@
+#include "walletnameutils.h"
 #include "recoverywordspolicy.h"
 #include "privatecovenantwidget.h"
 #include "covenantformpolicy.h"
@@ -3360,6 +3361,14 @@ void MainWindow::setupUI() {
     reminderLayout->addWidget(btnShowWords);
     recoveryReminder_->setVisible(false);
     layout->addWidget(recoveryReminder_);
+    // Lasting status of a restore from the phrase (wallet.getrestorestatus
+    // restore_recovery): the restore call itself may finish long after the
+    // wizard stopped waiting, or (v3 nodes) only after the first unlock.
+    lblRestoreRecovery_ = new QLabel(wallet);
+    lblRestoreRecovery_->setObjectName("walletRestoreRecovery");
+    lblRestoreRecovery_->setWordWrap(true);
+    lblRestoreRecovery_->setVisible(false);
+    layout->addWidget(lblRestoreRecovery_);
     layout->addWidget(walletSetupGroup);
     
     // Cross-Platform Compatibility Banner
@@ -3369,8 +3378,8 @@ void MainWindow::setupUI() {
     
     auto *compatSummaryRow = new QHBoxLayout;
     auto *lblCompatSummary = new QLabel(tr(
-        "<b>Back up both key types:</b> your BIP39 seed restores Taproot addresses, "
-        "but P2MR keys need a separate wallet backup."));
+        "<b>One recovery phrase for every address type:</b> your BIP39 seed restores Taproot "
+        "and P2MR addresses. Only P2MR keys imported from a separate seed need a wallet backup."));
     lblCompatSummary->setWordWrap(true);
     compatSummaryRow->addWidget(lblCompatSummary, 1);
     auto *btnSeedAbout = new QPushButton(tr("About seed compatibility"));
@@ -3384,9 +3393,10 @@ void MainWindow::setupUI() {
         "<b>Keep a backup of your wallet and seed phrase.</b><br><br>"
         "<b>BIP39 seed phrase</b> restores BIP86 Taproot addresses (<code>din1p...</code>) "
         "on supported desktop and mobile wallets. "
-        "<b>P2MR</b> addresses (<code>din1r...</code>) use separately generated "
-        "quantum-safe keys. A seed phrase alone does not restore those keys or their funds; "
-        "preserve a separate wallet backup before receiving to P2MR addresses.<br><br>"
+        "<b>P2MR</b> addresses (<code>din1r...</code>) use quantum-safe keys derived from the "
+        "same seed phrase, so restoring the phrase restores them and their funds. A restore "
+        "keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: "
+        "keep a wallet backup for those.<br><br>"
         "✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend<br>"
         "✅ Mobile - seed-compatible Taproot payments on supported apps"
     ));
@@ -6678,6 +6688,8 @@ void MainWindow::refresh() {
     rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
   else if (selectedTab == QStringLiteral("Transactions"))
     loadTransactionHistory();
+  else if (selectedTab == QStringLiteral("Wallet") && restoreStatusUnfinished_ && !currentWalletName_.isEmpty())
+    rpc_->call("wallet.getrestorestatus", QJsonArray());  // until the restore has finished
   // Large mining wallets may contain thousands of UTXOs. Fetch them only
   // while their panel is visible instead of rebuilding a hidden table every
   // five seconds on Qt's UI thread.
@@ -7880,6 +7892,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         rpc_->getBalance();
         rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
         rpc_->call("wallet.listunspent", QJsonArray());
+        rpc_->call("wallet.getrestorestatus", QJsonArray());  // a full rescan may finish a restore
       } else {
         const QString error = obj.value("error").toString("Unknown error");
         if (isRescanSafeModeError(error)) {
@@ -8924,6 +8937,8 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         lblSyncProgress_->setText("");
       }
     }
+  } else if (method == "wallet.getrestorestatus") {
+    if (result.isObject()) updateRestoreRecoveryNotice(result.toObject());
   } else if (method == "wallet.getinfo" || method == "getwalletinfo") {
     // Check if HD wallet is enabled
     if (result.isObject()) {
@@ -9546,6 +9561,8 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
 }
 
 void MainWindow::onRpcError(const QString& method, int code, const QString& message) {
+  // The restore status is optional (older daemons do not have it): never an error bar.
+  if (method == QStringLiteral("wallet.getrestorestatus")) return;
   if (method == "wallet.sendtoaddress" || method == "sendtoaddress" || method == "wallet.covenant.ctvfund")
     sendSubmissionPending_ = false;
   if (!rpc_) return;  // Guard: shutting down
@@ -14778,6 +14795,7 @@ void MainWindow::onWalletCreated(const QString& walletName, const QString& finge
 
   // Always refresh wallet data first.
   rpc_->call("wallet.getinfo", QJsonArray());
+  rpc_->call("wallet.getrestorestatus", QJsonArray());  // restore status, once per open
   rpc_->getBalance();
   rpc_->call("wallet.listwallets", QJsonArray());
   rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
@@ -16025,6 +16043,7 @@ bool MainWindow::shouldIgnoreWalletScopedResult(const QString& method) const {
     QStringLiteral("wallet.rescanblockchain"),
     QStringLiteral("wallet.getinfo"),
     QStringLiteral("getwalletinfo"),
+    QStringLiteral("wallet.getrestorestatus"),
     QStringLiteral("mining.getaddress"),
   };
 
@@ -16071,6 +16090,8 @@ void MainWindow::clearWalletScopedUiState() {
   legacyShieldedBalanceUnsupported_ = false;
   walletSendUnavailableReason_ = "Waiting for the selected wallet balance";
   if (recoveryReminder_) recoveryReminder_->setVisible(false);
+  if (lblRestoreRecovery_) lblRestoreRecovery_->setVisible(false);
+  restoreStatusUnfinished_ = false;
   if (btnSend_) btnSend_->setEnabled(false);
   if (privateCovenantWidget_) privateCovenantWidget_->setWalletScope({});
   paymentRecipientDraft_.clear(); paymentAmountDraft_.clear();
@@ -16249,6 +16270,9 @@ void MainWindow::finishConfirmedWalletSwitchWithoutBalance(const QString& reason
 
   clearWalletScopedUiState();
   bindWalletScopedState(walletName);
+  // A restored wallet waiting for its unlock is bound here (its
+  // wallet.getinfo refuses): its restore status still answers.
+  rpc_->call("wallet.getrestorestatus", QJsonArray());
   refreshWalletMiningAddress();
   if (vaultPanel_) vaultPanel_->refresh();
   if (shieldedWidget_) shieldedWidget_->refresh();
@@ -16260,6 +16284,34 @@ void MainWindow::finishConfirmedWalletSwitchWithoutBalance(const QString& reason
       : "Wallet selected; balance syncing");
   lblConnectionStatus_->setStyleSheet(headerPillStyle());
   lblConnectionStatus_->setToolTip(QString("Active wallet: %1. %2").arg(walletName, reason));
+}
+
+void MainWindow::updateRestoreRecoveryNotice(const QJsonObject& walletInfo) {
+  if (!lblRestoreRecovery_) return;
+  // Only the selected wallet's answer; a reply from before a switch is stale.
+  if (walletSwitchInFlight_ || currentWalletName_.isEmpty() ||
+      walletInfo.value("walletname").toString() != currentWalletName_)
+    return;
+  const RestoreRecoveryNotice notice = restoreRecoveryNotice(walletInfo);
+  restoreStatusUnfinished_ = !notice.text.isEmpty() && !notice.complete;
+  if (notice.complete && !restoreCompleteShown_.contains(currentWalletName_)) {
+    // A completed restore is said once: in the session it is first seen.
+    QSettings settings;
+    const QString seenKey = restoreCompleteSeenKey(currentWalletName_);
+    if (settings.value(seenKey).toBool()) {
+      lblRestoreRecovery_->setVisible(false);
+      return;
+    }
+    settings.setValue(seenKey, true);
+    restoreCompleteShown_.insert(currentWalletName_);
+  }
+  lblRestoreRecovery_->setText(notice.text);
+  lblRestoreRecovery_->setStyleSheet(notice.warning
+      ? "QLabel#walletRestoreRecovery { background: #3a2f12; border: 1px solid #b8860b; border-radius: 8px;"
+        " color: #f3e3b0; padding: 8px; }"
+      : "QLabel#walletRestoreRecovery { background: #20252c; border: 1px solid #343b45; border-radius: 8px;"
+        " color: #e1e6ec; padding: 8px; }");
+  lblRestoreRecovery_->setVisible(!notice.text.isEmpty());
 }
 
 void MainWindow::checkRescanStatus() {
@@ -16343,6 +16395,9 @@ void MainWindow::checkRescanStatus() {
         // Clear the old scope before binding the newly reported wallet.
         clearWalletScopedUiState();
         bindWalletScopedState(currentWalletName_);
+        // Startup, a restart, or an open from the selector: the wallet's
+        // restore status (interrupted, waiting for unlock, incomplete).
+        if (!currentWalletName_.isEmpty()) rpc_->call("wallet.getrestorestatus", QJsonArray());
         refreshWalletMiningAddress();
         if (currentWalletName_.isEmpty() && changeAddrMgr_) {
           changeAddrMgr_->setWalletIdentityKey(QString());

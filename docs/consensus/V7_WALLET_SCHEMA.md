@@ -370,3 +370,7 @@ All other consensus-portability-critical decisions are now locked. Phase 4c (RPC
 ## Initialization ownership update (2026-09-27)
 
 The WalletManager initialization owner now distinguishes generated identities from mnemonic recovery. PQ randomness is generated only during genuine creation and sealed with the first seed, before registry publication. Unlock may wrap that existing master with the passphrase; missing storage alone never authorizes generation. See [initial identity and PQ ownership](../design/wallet-initial-owner-2026-09-27.md) for the format boundary, remaining staged-unlock limitations, and qualification contract. Earlier first-unlock generation text describes historical behavior.
+
+## Restored wallets and the PQ master (2026-12-08)
+
+A wallet restored from its phrase gets a PQ master of its own when nothing is sealed under any master yet. The master is stored in `wallet_recovered_pq_master_v1`, separate from the initial-owner envelope, which keeps saying "recovered". It is issued once and never replaces a master that existed. P2MR keys remain derived from the phrase, so a restore brings back P2MR addresses and their funds; only keys imported with `wallet.importp2mrseed` need a wallet backup. See [initial identity and PQ ownership](../design/wallet-initial-owner-2026-09-27.md#update-2026-12-08-a-restored-wallet-gets-a-master-of-its-own).

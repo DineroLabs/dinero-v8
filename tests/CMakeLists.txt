@@ -8906,6 +8906,7 @@ if(NOT WIN32)
   add_executable(test_wallet_database_lease
     tests/wallet/test_wallet_database_lease.cpp
     tests/wallet/test_wallet_name_letters.cpp
+    tests/wallet/test_restore_recovery.cpp
     src/wallet/wallet_worker.cpp
     src/daemon/config.cpp  # GetConfig() for chainstate members GNU ld pulls (Linux qualification fix)
     src/daemon/lightning_stubs.cpp
@@ -8947,6 +8948,9 @@ if(NOT WIN32)
   add_test(NAME WalletNameLetters
     COMMAND test_wallet_database_lease --gtest_filter=WalletNameLetters.*)
   set_tests_properties(WalletNameLetters PROPERTIES TIMEOUT 30 LABELS "wallet;regression")
+  add_test(NAME RestoreRecovery
+    COMMAND test_wallet_database_lease --gtest_filter=RestoreRecovery.*)
+  set_tests_properties(RestoreRecovery PROPERTIES TIMEOUT 30 LABELS "wallet;regression")
   add_test(NAME WalletSeedWrite
     COMMAND test_wallet_database_lease --gtest_filter=WalletSeedWriteTest.*)
   set_tests_properties(WalletSeedWrite PROPERTIES TIMEOUT 90 LABELS "wallet;persistence;recovery")
@@ -16675,6 +16679,9 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/wallet/test_wallet_mainnet_readiness.cpp)
     StagedUnlockLegacyCredentialsPreserved
     InitialOwnerPreservesGeneratedPqAcrossWrapperLoss
     InitialOwnerRecoveryNeverGeneratesHistoricalPq
+    RecoveredPqMasterOutcomeKeptWhileTheWalletIsOpen
+    RecoveredPqMasterIssuedAgainWhenRemovedWhileOpen
+    RecoveredPqMasterRetriedAfterPassingRefusal
     DeleteRefusedByTheRegistryLeavesTheStoresInPlace
     DeleteWhoseStoresCannotBeMovedStillDeletes
     DeleteRefusedWhenTheWalletDatabaseCannotBeRead
@@ -18757,6 +18764,10 @@ if(UNIX AND TARGET dinerod)
     ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_delete_leftovers.py $<TARGET_FILE:dinerod>)
   set_tests_properties(WalletDeleteLeftovers PROPERTIES
     TIMEOUT 600 RUN_SERIAL TRUE LABELS "rpc;wallet;regression")
+  add_test(NAME P2MRRestoreFromPhrase COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_p2mr_restore_from_phrase.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(P2MRRestoreFromPhrase PROPERTIES
+    TIMEOUT 2400 RUN_SERIAL TRUE LABELS "rpc;wallet;pq;regression")
 endif()
 
 # Reproduce wingdi.h's ERROR macro on every compiler, including non-Windows CI.

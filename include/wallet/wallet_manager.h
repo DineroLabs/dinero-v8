@@ -92,6 +92,10 @@ struct Bip39RecoveryMaterial {
 // This enables IsMine logic to query wallet keys for script ownership
 class WalletManager : public WalletNotifier, public dinero::wallet::WalletKeyStore {
 public:
+    // A per-wallet database holds one wallet, under this id (wallet_meta,
+    // the P2MR store). The open wallet's id, and every per-wallet read.
+    static constexpr int kOpenWalletId = 1;
+
 #ifdef FFI_WALLET_ONLY
     explicit WalletManager(const std::string& dataDir,
                            ILogger* logger = nullptr,
@@ -220,6 +224,8 @@ public:
     // v8.2.4 (#939): set by wallet.restore on a v3 node; the runtime worker
     // continues Orchard account-0 recovery for that wallet until it completes.
     static constexpr const char* kOrchardAccount0RestorePendingSetting = "orchard_account0_restore_pending_v1";
+    // The P2MR master a wallet restored from its phrase was given (sealed).
+    static constexpr const char* kRecoveredPqMasterSetting = "wallet_recovered_pq_master_v1";
     // v8.2.5: swaps bind to a wallet with an Orchard owner (a delivery
     // identity with binding authority); a legacy-class wallet has none.
     static constexpr const char* kSwapLegacyWalletUnsupported =
@@ -671,6 +677,16 @@ public:
      * JSON-RPC — callers must use it in-process only.
      */
     std::optional<std::array<uint8_t, 32>> GetV7PqMasterKey() const;
+
+    /**
+     * For the open unencrypted wallet, when it is a restored wallet with no
+     * PQ master and nothing sealed under one: issues its master, once, in its
+     * own transaction. Called when P2MR keys are first needed (a restore, a
+     * P2MR address request), never by open(): opening a wallet writes
+     * nothing. An encrypted wallet gets it at unlock instead. A failure
+     * leaves P2MR unavailable only.
+     */
+    void ensureRecoveredPqMaster();
 
     /**
      * Walk m/88'/1448'/account'/change/address_index against the
@@ -1385,6 +1401,16 @@ private:
                               bool reset_address_state, const std::string* initial_owner,
                               std::optional<InitialSeedKind> catalog_kind = std::nullopt);
     std::optional<std::array<uint8_t, 32>> loadInitialPqMaster(const std::vector<uint8_t>& seed) const;
+    // The PQ master of a wallet restored from its phrase (kept apart from the
+    // initial-owner envelope, which still says "recovered"); nullopt if none.
+    std::optional<std::array<uint8_t, 32>> loadRecoveredPqMaster(const std::vector<uint8_t>& seed) const;
+    // The wallet's PQ master from either owner: generated (envelope) or
+    // issued after a restore.
+    std::optional<std::array<uint8_t, 32>> loadOwnedPqMaster(const std::vector<uint8_t>& seed) const;
+    // For a restored wallet with no PQ master and nothing sealed under one:
+    // issues a new master, once. Must run inside the caller's transaction.
+    // Returns why it did not issue one ("" when issued or already present).
+    std::string issueRecoveredPqMasterIfEligible(const std::vector<uint8_t>& seed);
     void createWithInitialSeed(const std::string& name,
                                const std::vector<uint8_t>& initial_master_seed,
                                const std::string* authoritative_mnemonic,
@@ -1412,6 +1438,9 @@ private:
     friend class RuntimeWalletRecovery;
     friend class wallet::OrchardAccountDelivery;
     int current_wallet_id_ = -1;
+    // database_session_ in which ensureRecoveredPqMaster's answer became
+    // final (a master, or a lasting refusal); 0 = ask again.
+    uint64_t recovered_pq_master_settled_session_ = 0;
 
     // ═══════════════════════════════════════════════════════════════
     // Per-Wallet Database Architecture

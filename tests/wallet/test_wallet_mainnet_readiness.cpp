@@ -1791,16 +1791,133 @@ TEST(WalletMainnetReadiness, InitialOwnerRecoveryNeverGeneratesHistoricalPq) {
         dinero::WalletManager wallet(data);
         assert_rpc_success(dinero::rpc::RpcRestoreWallet(
             make_restore_params("recovered",mnemonic,"","password","bip86"), &wallet));
+        // A restore never recovers or invents the historical (generated)
+        // master: the initial owner stays "recovered", byte for byte. With
+        // nothing sealed under any master yet, the restored wallet gets a new
+        // master of its own (P2MR keys are derived from the phrase; the master
+        // only seals them at rest), issued once and kept apart from the owner.
         const auto owner = wallet.getSetting("wallet_initial_owner_v1");
         ASSERT_FALSE(owner.empty());
         wallet.unlockWallet("password");
-        EXPECT_FALSE(wallet.GetV7PqMasterKey());
-        EXPECT_TRUE(wallet.getSetting("v7_pq_master_key_encrypted").empty());
+        const auto first = wallet.GetV7PqMasterKey();
+        ASSERT_TRUE(first);
+        EXPECT_FALSE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+        EXPECT_FALSE(wallet.getSetting("v7_pq_master_key_encrypted").empty());
         wallet.open("recovered");
         wallet.unlockWallet("password");
-        EXPECT_FALSE(wallet.GetV7PqMasterKey());
+        const auto again = wallet.GetV7PqMasterKey();
+        ASSERT_TRUE(again);
+        EXPECT_EQ(*again, *first);  // the same master after reopening, never a second one
         EXPECT_EQ(wallet.getSetting("wallet_initial_owner_v1"), owner);
-        EXPECT_TRUE(wallet.getSetting("v7_pq_master_key_encrypted").empty());
+    }
+    fs::remove_all(root);
+}
+
+namespace {
+// Write transactions begun on `db` (IssuedAddressTransaction: BEGIN IMMEDIATE).
+struct WriteTransactionCount {
+    int value = 0;
+    explicit WriteTransactionCount(sqlite3* db) {
+        sqlite3_trace_v2(db, SQLITE_TRACE_STMT, [](unsigned, void* self, void*, void* sql) {
+            if (sql && std::strncmp(static_cast<const char*>(sql), "BEGIN IMMEDIATE", 15) == 0)
+                ++static_cast<WriteTransactionCount*>(self)->value;
+            return 0;
+        }, this);
+    }
+};
+}  // namespace
+
+// ensureRecoveredPqMaster runs on every P2MR request. Once a wallet's answer
+// cannot change while it is open (it has a master, or it is refused for good),
+// it is not asked again: no write transaction, no envelope decrypt, no log.
+TEST(WalletMainnetReadiness, RecoveredPqMasterOutcomeKeptWhileTheWalletIsOpen) {
+    const auto root = make_temp_dir("din_recovered_pq_outcome_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    const std::string mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    {
+        dinero::WalletManager wallet(data);
+        // A generated wallet: its initial owner carries the master.
+        wallet.createFromGeneratedBip39("generated", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        ASSERT_FALSE(wallet.isWalletEncrypted());
+        WriteTransactionCount generated(wallet.getCurrentDatabase());
+        for (int i = 0; i < 3; ++i) wallet.ensureRecoveredPqMaster();
+        EXPECT_LE(generated.value, 1);
+        EXPECT_TRUE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+
+        // A restored wallet refused for good (a passphrase wrapper exists).
+        assert_rpc_success(dinero::rpc::RpcRestoreWallet(
+            make_restore_params("refused", mnemonic, "", "", "bip86"), &wallet));
+        ASSERT_EQ(sqlite3_exec(wallet.getCurrentDatabase(),
+            "DELETE FROM settings WHERE key='wallet_recovered_pq_master_v1';"
+            "INSERT INTO settings(key,value,updated_at) VALUES('v7_pq_master_key_encrypted','00',0)",
+            nullptr, nullptr, nullptr), SQLITE_OK);
+        wallet.open("refused");
+        WriteTransactionCount refused(wallet.getCurrentDatabase());
+        for (int i = 0; i < 3; ++i) wallet.ensureRecoveredPqMaster();
+        EXPECT_LE(refused.value, 1);
+        EXPECT_TRUE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+
+        // The outcome lasts only while the wallet is open: reopened without
+        // the wrapper, it gets its master.
+        ASSERT_EQ(sqlite3_exec(wallet.getCurrentDatabase(),
+            "DELETE FROM settings WHERE key='v7_pq_master_key_encrypted'", nullptr, nullptr, nullptr), SQLITE_OK);
+        wallet.open("refused");
+        wallet.ensureRecoveredPqMaster();
+        EXPECT_FALSE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+    }
+    fs::remove_all(root);
+}
+
+// An issued master is not kept as an outcome (the setting itself answers):
+// removed while the wallet is open, as a wallet restored by an older release
+// lacks it, it is issued again at the next request.
+TEST(WalletMainnetReadiness, RecoveredPqMasterIssuedAgainWhenRemovedWhileOpen) {
+    const auto root = make_temp_dir("din_recovered_pq_removed_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    const std::string mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    {
+        dinero::WalletManager wallet(data);
+        assert_rpc_success(dinero::rpc::RpcRestoreWallet(
+            make_restore_params("restored", mnemonic, "", "", "bip86"), &wallet));
+        wallet.ensureRecoveredPqMaster();
+        ASSERT_FALSE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+        ASSERT_EQ(sqlite3_exec(wallet.getCurrentDatabase(),
+            "DELETE FROM settings WHERE key='wallet_recovered_pq_master_v1'", nullptr, nullptr, nullptr), SQLITE_OK);
+        wallet.ensureRecoveredPqMaster();
+        EXPECT_FALSE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+    }
+    fs::remove_all(root);
+}
+
+// A refusal that can clear while the wallet is open (its P2MR store is a link
+// to a volume that is not mounted) is asked again: the master is issued once
+// the store can be read.
+TEST(WalletMainnetReadiness, RecoveredPqMasterRetriedAfterPassingRefusal) {
+    const auto root = make_temp_dir("din_recovered_pq_retry_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    const std::string mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    {
+        dinero::WalletManager wallet(data);
+        assert_rpc_success(dinero::rpc::RpcRestoreWallet(
+            make_restore_params("restored", mnemonic, "", "", "bip86"), &wallet));
+        ASSERT_EQ(sqlite3_exec(wallet.getCurrentDatabase(),
+            "DELETE FROM settings WHERE key='wallet_recovered_pq_master_v1'", nullptr, nullptr, nullptr), SQLITE_OK);
+        wallet.open("restored");
+        const fs::path store = wallet.GetV7P2MRStorePath();
+        ASSERT_FALSE(store.empty());
+        ASSERT_FALSE(fs::exists(fs::symlink_status(store)));
+        fs::create_symlink(root / "unmounted" / "store.db", store);
+        wallet.ensureRecoveredPqMaster();
+        EXPECT_TRUE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+        fs::remove(store);
+        wallet.ensureRecoveredPqMaster();
+        EXPECT_FALSE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
     }
     fs::remove_all(root);
 }

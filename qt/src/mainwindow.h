@@ -124,6 +124,7 @@ private Q_SLOTS:
   void onDeriveNewAddress();
   void onUnlockCountdownTick();  // Update countdown timer display
   void checkRescanStatus();      // Check if wallet is rescanning
+  void updateRestoreRecoveryNotice(const QJsonObject& walletInfo);  // wallet.getrestorestatus
   void updateWalletUIState();    // Update all wallet-dependent UI elements
   bool isRescanSafeModeError(const QString& errorText) const;
   void scheduleSafeModeRescanRetry(const QString& errorText);
@@ -737,6 +738,9 @@ private:
   // Wallet lock/unlock (single toggle button with status in text)
   QPushButton* btnWalletLock_;      // Shows status + toggles Lock/Unlock
   QFrame* recoveryReminder_ = nullptr;  // "your recovery words are not confirmed" (recoverywordspolicy.h)
+  QLabel* lblRestoreRecovery_ = nullptr;  // lasting restore status (walletnameutils.h restoreRecoveryNotice)
+  QSet<QString> restoreCompleteShown_;  // wallets whose completed restore is shown this session
+  bool restoreStatusUnfinished_ = false;  // the open wallet's restore is not finished: keep asking
   QPushButton* btnEncryptWallet_;
   class QComboBox* cmbWalletSelector_;
   QPushButton* btnLoadWallet_;

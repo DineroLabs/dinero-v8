@@ -492,8 +492,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
 Brez te kopije denarnice ne boste mogli obnoviti, če izgubite ali poškodujete računalnik.</translation>
         </message>
         <message>
-            <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are generated separately. A seed phrase alone cannot restore them or their funds. Keep a separate wallet backup before receiving to a P2MR address.</source>
-            <translation>&lt;b&gt;Vaša obnovitvena fraza BIP39 obnovi naslove Taproot v podprtih denarnicah Dinero.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Veja Taproot:&lt;/b&gt; naslovi BIP86 &lt;code&gt;din1p...&lt;/code&gt; za plačila, primerna za mobilne naprave&lt;br&gt;✅ &lt;b&gt;Kvantno varna veja:&lt;/b&gt; naslovi P2MR &lt;code&gt;din1r...&lt;/code&gt; s potjo 88 in ML-DSA-65 v Qt&lt;br&gt;&lt;br&gt;Ključi P2MR se ustvarijo ločeno. Samo z obnovitveno frazo jih in sredstev na njih ni mogoče obnoviti. Pred prejemom na naslov P2MR shranite ločeno varnostno kopijo denarnice.</translation>
+            <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+            <translation>&lt;b&gt;Vaša obnovitvena fraza BIP39 obnovi naslove Taproot v podprtih denarnicah Dinero.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Veja Taproot:&lt;/b&gt; naslovi BIP86 &lt;code&gt;din1p...&lt;/code&gt; za plačila, primerna za mobilne naprave&lt;br&gt;✅ &lt;b&gt;Kvantno varna veja:&lt;/b&gt; naslovi P2MR &lt;code&gt;din1r...&lt;/code&gt; s potjo 88 in ML-DSA-65 v Qt&lt;br&gt;&lt;br&gt;Ključi P2MR so izpeljani iz iste obnovitvene fraze, zato obnova fraze obnovi njih in sredstva na njih. Varnostno kopijo denarnice potrebujejo le ključi P2MR, uvoženi iz ločenega semena.</translation>
         </message>
         <message>
             <source>Still verifying Orchard history. Keep this window open; the wallet creation request is still running.</source>
@@ -6543,8 +6543,8 @@ Preverite, ali ste vnesli veljavno frazo BIP-39 z 12, 15, 18, 21 ali 24 besedami
             <translation>⚠️ &lt;b&gt;Samo za obnovitev:&lt;/b&gt; Obnovitev iz obnovitvene fraze ustvari novo poimenovano denarnico.&lt;br&gt;&lt;br&gt;Nova denarnica se ustvari poleg obstoječih. Nič se ne prepiše.&lt;br&gt;&lt;br&gt;📱 Uvoz iz denarnice iOS: spodaj vnesite svojo 12-besedno obnovitveno frazo le pri selitvi ali obnovitvi.</translation>
         </message>
         <message>
-            <source>⏳ The node is still working on the restore. Check the wallet list in a moment before trying again.</source>
-            <translation>⏳ Vozlišče še obdeluje obnovitev. Pred ponovnim poskusom čez trenutek preverite seznam denarnic.</translation>
+            <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+            <translation>⏳ Vozlišče še obdeluje obnovitev. Napredek je prikazan na strani Denarnica; pred ponovnim poskusom čez trenutek preverite seznam denarnic.</translation>
         </message>
         <message>
             <source>Choose Another Name</source>
@@ -6638,8 +6638,8 @@ Please try again.</source>
 Poskusite znova.</translation>
         </message>
         <message>
-            <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase and a separate wallet backup. The seed can restore Taproot addresses, but not separately generated P2MR keys.</source>
-            <translation>⚠️ &lt;b&gt;Pomembno:&lt;/b&gt; Shranite obnovitveno frazo in ločeno varnostno kopijo denarnice. Fraza lahko obnovi naslove Taproot, ločeno ustvarjenih ključev P2MR pa ne.</translation>
+            <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+            <translation>⚠️ &lt;b&gt;Pomembno:&lt;/b&gt; obnovitveno frazo hranite na varnem. Obnovi vaše naslove Taproot in P2MR; varnostno kopijo denarnice potrebujejo le še ključi P2MR, uvoženi iz ločenega semena.</translation>
         </message>
     </context>
     <context>
