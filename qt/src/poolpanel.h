@@ -162,6 +162,7 @@ private:
     QLabel* lbl_window_;
     QLabel* lbl_producer_;
     QLabel* lbl_shares_;
+    QLabel* share_quality_ = nullptr;
     QLabel* lbl_blocks_;
     QLabel* lbl_health_;
     QLabel* lbl_health_detail_;

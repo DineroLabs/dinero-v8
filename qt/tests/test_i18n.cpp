@@ -18,6 +18,12 @@
 #include <QFileInfo>
 #include <QString>
 #include <QTranslator>
+#include <QRegularExpression>
+#include <QSettings>
+#include <QProcess>
+#include <QXmlStreamReader>
+#include <QSet>
+#include <QTemporaryDir>
 
 #include <cstdio>
 
@@ -39,15 +45,95 @@ void CheckEqual(const char* what, const QString& actual, const QString& expected
            : QStringLiteral("expected \"%1\", got \"%2\"").arg(expected, actual));
 }
 
+struct SourceText {
+  QByteArray context;
+  QByteArray source;
+};
+
+// Use the current sources, not another language's potentially outdated catalog.
+// lupdate writes only into a private test directory.
+QVector<SourceText> ExtractMessages(const QString& tool, const QString& sources,
+                                    const QString& output) {
+  QProcess scan;
+  scan.start(tool, {QStringLiteral("-locations"), QStringLiteral("none"),
+                    QStringLiteral("-no-obsolete"), sources, QStringLiteral("-ts"), output});
+  if (!scan.waitForFinished(60000) || scan.exitStatus() != QProcess::NormalExit ||
+      scan.exitCode() != 0) {
+    Check("lupdate succeeds", false, QString::fromUtf8(scan.readAllStandardError()));
+    return {};
+  }
+  QFile file(output);
+  if (!file.open(QIODevice::ReadOnly)) {
+    Check("source messages readable", false, file.errorString());
+    return {};
+  }
+  QXmlStreamReader xml(&file);
+  QVector<SourceText> messages;
+  QByteArray context;
+  while (!xml.atEnd()) {
+    xml.readNext();
+    if (!xml.isStartElement()) continue;
+    if (xml.name() == QLatin1String("name")) context = xml.readElementText().toUtf8();
+    if (xml.name() == QLatin1String("source"))
+      messages.push_back({context, xml.readElementText().toUtf8()});
+  }
+  Check("lupdate produced source messages", !xml.hasError() && !messages.isEmpty(),
+        xml.hasError() ? xml.errorString() : QString::number(messages.size()));
+  return messages;
+}
+
+QStringList Matches(const QString& text, const QRegularExpression& pattern) {
+  QStringList values;
+  auto it = pattern.globalMatch(text);
+  while (it.hasNext()) values << it.next().captured();
+  return values;
+}
+
+void CheckCatalog(const QString& language, const QTranslator& catalog,
+                  const QVector<SourceText>& messages) {
+  static const QRegularExpression parameters(QStringLiteral("%(?:L?[0-9]+|n)"));
+  // Keep commands, example values and markup intact. Translators may reorder
+  // numbered arguments as needed by the target language.
+  static const QRegularExpression fixed(QStringLiteral(
+      "<(?:pre|code)>[\\s\\S]*?</(?:pre|code)>|<[^>]+>|Label,Address|"
+      "abandon ability able about above absent absorb abstract absurd abuse access accident|"
+      "abandon\\nability\\nable|--payout-address|una/vB|wallet_registry\\.db|hd_wallet/|wallets/"));
+  bool complete = true;
+  for (const auto& msg : messages) {
+    const auto source = QString::fromUtf8(msg.source);
+    const auto value = catalog.translate(msg.context.constData(), msg.source.constData());
+    auto expected = Matches(source, parameters);
+    auto actual = Matches(value, parameters);
+    expected.sort();
+    actual.sort();
+    if (!value.trimmed().isEmpty() && expected == actual &&
+        Matches(source, fixed) == Matches(value, fixed)) continue;
+    complete = false;
+    Check("message coverage, placeholders and literals", false,
+          language + " / " + QString::fromUtf8(msg.context) + " / " + source.left(90));
+  }
+  Check("catalog matches the current interface", complete, language);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
   QCoreApplication app(argc, argv);
+  QTemporaryDir settingsDirectory;
+  if (!settingsDirectory.isValid()) return 2;
+  QCoreApplication::setOrganizationName("DineroQtTranslationTest");
+  QCoreApplication::setApplicationName("LanguagePicker");
+  QSettings::setDefaultFormat(QSettings::IniFormat);
+  QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDirectory.path());
 
-  if (argc < 3) {
-    std::fprintf(stderr, "usage: test_i18n <dinero_de.qm> <dinero_sl.qm>\n");
+  if (argc != 3 && argc != 5) {
+    std::fprintf(stderr, "usage: test_i18n <dinero_de.qm> <dinero_sl.qm> [lupdate src]\n");
     return 2;
   }
+  const auto messages = argc == 5
+      ? ExtractMessages(app.arguments().at(3), app.arguments().at(4),
+                        settingsDirectory.filePath(QStringLiteral("extracted.ts")))
+      : QVector<SourceText>{};
   const QString qm_path = QString::fromLocal8Bit(argv[1]);
   if (!QFileInfo::exists(qm_path)) {
     std::fprintf(stderr, "catalog not found: %s\n", qm_path.toUtf8().constData());
@@ -67,25 +153,33 @@ int main(int argc, char** argv) {
   CheckEqual("catalog resource path",
              dinero::qt::i18n::CatalogResourcePath(QStringLiteral("de")),
              QStringLiteral(":/i18n/dinero_de.qm"));
-  bool allFlagsEmbedded = true;
-  for (const char* country : {"gb", "es", "cn", "ru", "br", "de", "fr",
-                              "tr", "pl", "ua", "jp", "vn", "ba", "se", "si"}) {
-    allFlagsEmbedded &= QFile::exists(
-        QStringLiteral(":/language-flags/%1.png").arg(QString::fromLatin1(country)));
-  }
-  Check("flags for every offered language are embedded", allFlagsEmbedded);
+  namespace i18n = dinero::qt::i18n;
   Check("flag artwork license is embedded",
         QFile::exists(QStringLiteral(":/language-flags/LICENSE.flag-icons")));
-  bool sloveneAvailable = false;
-  bool allAvailableFlagsExist = true;
-  for (const auto& language : dinero::qt::i18n::AvailableLanguages()) {
-    sloveneAvailable |= language.code == QStringLiteral("sl");
-    allAvailableFlagsExist &= QFile::exists(language.flagIconPath);
+  CheckEqual("first run uses English", i18n::CurrentLanguageCode(), QStringLiteral("en"));
+  i18n::SetLanguageCode(QStringLiteral("unavailable"));
+  CheckEqual("unknown language falls back to English", i18n::CurrentLanguageCode(), QStringLiteral("en"));
+  const auto choices = i18n::AvailableLanguages();
+  Check("English is the first choice", !choices.isEmpty() && choices.first().code == "en");
+  QSet<QString> required{"en", "es", "zh_CN", "ru", "pt_BR", "de", "fr", "tr", "pl",
+                         "ja", "bs", "sl", "sv", "pt_PT", "ms", "id", "bn", "hu", "fi",
+                         "da", "nl", "am", "zu", "sw", "ar", "fa", "ur"};
+  QSet<QString> seen;
+  for (const auto& language : choices) {
+    Check("unique language code", !seen.contains(language.code), language.code);
+    seen.insert(language.code);
+    required.remove(language.code);
+    Check("native name and flag available", !language.nativeName.isEmpty() &&
+          QFile::exists(language.flagIconPath), language.code);
+    const bool rtl = language.code == "ar" || language.code == "fa" || language.code == "ur";
+    Check("language layout direction", i18n::TextDirection(language.code) ==
+          (rtl ? Qt::RightToLeft : Qt::LeftToRight), language.code);
+    i18n::SetLanguageCode(language.code);
+    CheckEqual("language choice persists", i18n::CurrentLanguageCode(), language.code);
   }
-  Check("Slovenian appears in the language picker", sloveneAvailable);
-  Check("every offered language has its flag", allAvailableFlagsExist);
-  Check("all ten shipped translations appear in the language picker",
-        dinero::qt::i18n::AvailableLanguages().size() >= 11);
+  Check("all supported languages available", required.isEmpty(), QStringList(required.values()).join(", "));
+  i18n::SetLanguageCode(QStringLiteral("en"));
+  Check("English needs no translator", !i18n::InstallTranslator(app));
 
   // The old-snapshot decision appears before the normal app translator is
   // installed. Every offered language must carry the safety-critical choices,
@@ -103,12 +197,71 @@ int main(int argc, char** argv) {
       "Keep your recovery words and ask Dinero support to help recover the existing wallet. "
       "You can reopen the app later to create a separate new wallet.",
   };
+  // Exercise shipped QM resources, including contexts used by custom-painted
+  // widgets. Exact identifiers and amounts must survive the translation.
+  struct Message {
+    const char* context;
+    const char* source;
+    const char* literal = nullptr;
+  };
+  const Message guidance[] = {
+      {"DesktopShell", "Hide wallet data in all Dinero windows"},
+      {"DesktopShell", "Unknown command. Enter help to list the local commands.", "help"},
+      {"DesktopShell", "The destination and amount are public. Check the full address before sending."},
+      {"DesktopShell", "Block candidate found  ·  Acceptance requires node confirmation"},
+      {"DesktopShell", "Local hashrate, most recent 90 samples", "90"},
+      {"DesktopShell", "Review public payment"},
+      {"MiningCinema", "BLOCK CANDIDATE"},
+      {"MiningCinema", "Found at height %1"},
+      {"MiningCinema", "Matrix Immersive mining display", "Matrix Immersive"},
+      {"MainWindow", "Estimated fee  %1 DIN at %2 una/vB\nEstimated total  %3 DIN", "una/vB"},
+      {"MainWindow", "The wallet, payment, or fee changed. Review the payment again."},
+      {"MainWindow", "Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.", "wallet_registry.db"},
+      {"MainWindow", "Confirming (%1/6)"},
+      {"RecoveryWordsPolicy", "Show my recovery words"},
+      {"RecoveryWordsPolicy", "I have written down these words and my passphrase"},
+      {"MainWindow", "The wallet did not record your backup. Please try again."},
+      {"WalletWizard", "Step %1 of %2"},
+      {"CreateSeedPage", "Retry wallet creation"},
+      {"WalletRecovery", "The wallet is still unlocked. Lock it now in Wallet."},
+      {"HardwareWalletWidget", "Next signing step"},
+      {"OrchardWidget", "An earlier request may still complete on the previous node."},
+      {"DpiWidget", "Confirm you were paid"},
+      {"PoolPanel", "Acceptance rate unavailable"},
+  };
+  auto parameters = [](const QString& value) {
+    static const QRegularExpression pattern(QStringLiteral("%(?:L?[0-9]+|n)"));
+    QStringList found;
+    auto matches = pattern.globalMatch(value);
+    while (matches.hasNext()) found << matches.next().captured();
+    found.sort();
+    return found;
+  };
   for (const auto& language : dinero::qt::i18n::AvailableLanguages()) {
     if (language.code == dinero::qt::i18n::SourceLanguageCode()) continue;
     QTranslator earlyDialogCatalog;
     Check("offered catalog loads for the old-snapshot dialog",
           earlyDialogCatalog.load(dinero::qt::i18n::CatalogResourcePath(language.code)),
           language.code);
+    if (!messages.isEmpty()) CheckCatalog(language.code, earlyDialogCatalog, messages);
+    for (const auto& msg : guidance) {
+      const auto source = QString::fromUtf8(msg.source);
+      const auto localized = earlyDialogCatalog.translate(msg.context, msg.source);
+      const auto detail = language.code + " / " + QString::fromLatin1(msg.context) + " / " + source.left(48);
+      Check("localized guidance available", !localized.isEmpty() && localized != source, detail);
+      Check("dynamic values preserved", parameters(source) == parameters(localized), detail);
+      if (msg.literal)
+        Check("literal preserved", localized.contains(QString::fromLatin1(msg.literal)), detail);
+    }
+    // "Send" is also the Danish imperative. The amount and currency are
+    // required in all languages, even when the whole heading is identical.
+    const auto heading = earlyDialogCatalog.translate("DesktopShell", "Send %1 DIN");
+    Check("payment heading includes the amount and unit",
+          heading.count("%1") == 1 && heading.count("DIN") == 1, language.code);
+    if (i18n::TextDirection(language.code) == Qt::RightToLeft) {
+      Check("amount and unit stay together left to right",
+            heading.contains(QStringLiteral("\u2066%1 DIN\u2069")), language.code);
+    }
     for (const char* source : legacyDialogSources) {
       const QString translated = earlyDialogCatalog.translate("LegacySnapshotDialog", source);
       Check("old-snapshot safety text is translated", !translated.isEmpty(),

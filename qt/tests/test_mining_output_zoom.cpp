@@ -13,7 +13,17 @@
 #include <QTemporaryDir>
 #include <QTextEdit>
 #include <QTimer>
+#include <QAction>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QGroupBox>
+#include <limits>
 #include "mainwindow.h"
+#include "miningcinema.h"
+#include "i18n.h"
+#include <QTranslator>
+#include <QScopeGuard>
+#include "responsiveuipolicy.h"
 #include "rpcclient.h"
 
 // The Mining tab must never start or clean up daemon processes.
@@ -59,7 +69,260 @@ private Q_SLOTS:
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir_.path());
         QSettings().setValue("updates/check_enabled", false);
     }
-    void init() { QSettings().remove("mining/outputFontPx"); }
+    void init() {
+        QSettings().remove("mining");
+        QSettings().setValue("desktop/reducedMotion", false);
+    }
+    void immersiveSettingsAndLog() {
+        QSettings().setValue("mining/cinemaFps", 0);
+        QSettings().setValue("mining/rainDensity", 101);
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto* w = window.get();
+        auto* mode = w->findChild<QComboBox*>("miningDisplayMode");
+        auto* log = w->findChild<QPushButton*>("miningLogToggle");
+        auto* cinema = w->miningCinema_;
+        QVERIFY(mode && log && cinema);
+        QCOMPARE(mode->currentIndex(), 0);
+        QVERIFY(!cinema->isVisible());
+        QCOMPARE(w->miningCinemaFps_, 12);
+        QCOMPARE(cinema->density(), 1);
+        auto* out = output(*w);
+        out->setPlainText("Isolated log marker");
+        mode->setCurrentIndex(1);
+        QTRY_VERIFY(cinema->isVisible() && !out->isVisible());
+        QVERIFY(!w->miningCinematicTimer_->isActive());
+        QVERIFY(!w->isMiningLocal() && !w->minerCtrl_->running());
+
+        // Only exercise the GUI. The controller stays stopped.
+        w->isMining_ = true;
+        w->activeMinerType_ = "sv2_pool";
+        w->updateSv2Display("new_job", {{"height", 123456}});
+        w->mining_stats_.mining_started = QDateTime::currentMSecsSinceEpoch() - 4528000;
+        w->mining_stats_.current_hashrate = 42850000.;
+        w->setMiningOutputCinematicEnabled(true);
+        QVERIFY(w->miningCinematicTimer_->isActive());
+        QCOMPARE(w->miningCinematicTimer_->interval(), 83);
+        QCOMPARE(w->findChild<QLabel*>("cinemaHashrate")->text(), "42.85");
+        QCOMPARE(w->findChild<QLabel*>("cinemaHeight")->text(), "123456");
+        QVERIFY(w->findChild<QLabel*>("cinemaSession")->text().startsWith("01:15:"));
+        const auto first = cinema->grab().toImage();
+        const auto count = w->miningCinematicFrame_;
+        QTRY_VERIFY(w->miningCinematicFrame_ > count);
+        QVERIFY(first != cinema->grab().toImage());
+        w->updateSv2Display("new_job", {});
+        w->updateMiningCinemaReadings();
+        QCOMPARE(w->findChild<QLabel*>("cinemaHeight")->text(), QStringLiteral("—"));
+        w->updateSv2Display("new_job", {{"height", "123457"}});
+        w->updateMiningCinemaReadings();
+        QCOMPARE(w->findChild<QLabel*>("cinemaHeight")->text(), "123457");
+        w->updateSv2Display("reconnect_wait", {});
+        w->updateMiningCinemaReadings();
+        QCOMPARE(w->findChild<QLabel*>("cinemaHeight")->text(), QStringLiteral("—"));
+        QCOMPARE(w->findChild<QLabel*>("cinemaHashrate")->text(), QStringLiteral("—"));
+        for (int fps : {5, 12, 30, 20}) {
+            auto* action = w->findChild<QAction*>(QString("miningFps%1").arg(fps));
+            QVERIFY(action);
+            action->trigger();
+            QCOMPARE(w->miningCinematicTimer_->interval(), qRound(1000. / fps));
+        }
+        auto* dense = w->findChild<QAction*>("miningDensity2");
+        QVERIFY(dense);
+        dense->trigger();
+        QCOMPARE(cinema->density(), 2);
+        log->click();
+        QVERIFY(!cinema->isVisible() && out->isVisible());
+        QCOMPARE(out->toPlainText(), "Isolated log marker");
+        QVERIFY(!w->miningCinematicTimer_->isActive());
+        log->click();
+        QVERIFY(w->miningCinematicTimer_->isActive());
+        QVERIFY(!w->minerCtrl_->running());
+        w->isMining_ = false;
+        w->setMiningOutputCinematicEnabled(false);
+        QCOMPARE(w->findChild<QLabel*>("cinemaHeight")->text(), QStringLiteral("—"));
+        window.reset();
+        window = makeWindow();
+        QVERIFY(window);
+        QCOMPARE(window->findChild<QComboBox*>("miningDisplayMode")->currentIndex(), 1);
+        QCOMPARE(window->miningCinemaFps_, 20);
+        QCOMPARE(window->miningCinema_->density(), 2);
+        QVERIFY(!window->isMiningLocal() && !window->minerCtrl_->running());
+    }
+
+    void detachedAndFullscreenFollowTheVisiblePage() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto* w = window.get();
+        auto* timer = w->miningCinematicTimer_;
+        auto* tabs = w->mainTabs_;
+        auto* mode = w->findChild<QComboBox*>("miningDisplayMode");
+        auto* detach = w->findChild<QPushButton*>("desktopDetach");
+        auto* full = w->findChild<QPushButton*>("desktopFullScreen");
+        auto* reduce = w->findChild<QCheckBox*>("desktopReduceMotion");
+        QVERIFY(mode && detach && full && reduce);
+        w->isMining_ = true;
+        w->setMiningOutputCinematicEnabled(true);
+        QVERIFY(timer->isActive());
+        detach->click();
+        auto* dialog = qobject_cast<QDialog*>(output(*w)->window());
+        QVERIFY(dialog && dialog->isVisible());
+        tabs->setCurrentIndex(0);
+        QVERIFY(output(*w)->isVisible());
+        const auto start = w->miningCinematicFrame_;
+        QTRY_VERIFY(w->miningCinematicFrame_ > start);
+        mode->setCurrentIndex(1);
+        auto* cinema = w->miningCinema_;
+        QTRY_VERIFY(cinema->isVisible() && timer->isActive());
+        dialog->showMinimized();
+        QTRY_VERIFY(!timer->isActive());
+        dialog->showNormal();
+        QTRY_VERIFY(timer->isActive());
+        reduce->setChecked(true);
+        QVERIFY(!timer->isActive());
+        w->showMiningCandidate(123456);
+        QVERIFY(!cinema->celebrating());
+        reduce->setChecked(false);
+        QTRY_VERIFY(timer->isActive());
+        full->click();
+        QTRY_VERIFY(dialog->isFullScreen() && !w->miningControlsGroup_->isVisible());
+        QVERIFY(cinema->isVisible() && timer->isActive());
+        QTest::keyClick(dialog, Qt::Key_Escape);
+        QTRY_VERIFY(dialog->isVisible() && !dialog->isFullScreen());
+        QVERIFY(w->miningControlsGroup_->isVisible());
+        detach->click();
+        QTRY_VERIFY(!timer->isActive());
+        tabs->setCurrentWidget(w->miningTabWidget_);
+        QTRY_VERIFY(timer->isActive());
+        full->click();
+        QTRY_VERIFY(cinema->window()->isFullScreen());
+        full->click();
+        QTRY_VERIFY(cinema->window() == w);
+        QVERIFY(w->miningControlsGroup_->isVisible());
+        QVERIFY(timer->isActive() && !w->minerCtrl_->running());
+        w->isMining_ = false;
+        w->setMiningOutputCinematicEnabled(false);
+    }
+
+    void discoveryIsBoundedAndSharesAreNotBlocks() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto* w = window.get();
+        auto* cinema = w->miningCinema_;
+        w->findChild<QComboBox*>("miningDisplayMode")->setCurrentIndex(1);
+        w->isMining_ = true;
+        w->setMiningOutputCinematicEnabled(true);
+        const auto accepted = w->lblBlocksFound_->text();
+        w->parseMiningOutput("Pool share accepted");
+        w->parseMiningOutput("No block found");
+        w->updateSv2Display("share_accepted", {{"accepted_count", 10}});
+        w->updateSv2Display("share_submitted", {{"meets_block_target", false}});
+        QVERIFY(!cinema->celebrating());
+        w->updateSv2Display("share_submitted", {{"meets_block_target", true}});
+        QVERIFY(cinema->celebrating());
+        cinema->present(w->miningCinemaClock_.elapsed() + dinero::qt::kBlockFoundHighlightMs);
+        QVERIFY(!cinema->celebrating());
+        Q_EMIT w->minerCtrl_->blockFound("test", 123456);
+        Q_EMIT w->minerCtrl_->blockFoundDetailed("test", 123456, 42, "prev", "merkle",
+                                                 "utreexo", 1, 2, 3);
+        QVERIFY(cinema->celebrating());
+        QCOMPARE(w->lblBlocksFound_->text(), accepted);
+        QCOMPARE(w->miningSessionFinds_.size(), 1);
+        QVERIFY(w->miningCinematicTimer_->isActive());
+        Q_EMIT w->minerCtrl_->logLine("Error: test-only diagnostic");
+        auto* notice = w->findChild<QLabel*>("desktopAward");
+        QVERIFY(notice && notice->isVisible() && notice->text().contains("Log"));
+        QVERIFY(!notice->text().contains("test-only diagnostic"));
+        cinema->candidate(1000, 123456);
+        cinema->present(1000 + dinero::qt::kBlockFoundHighlightMs - 1);
+        QVERIFY(cinema->celebrating());
+        cinema->present(1000 + dinero::qt::kBlockFoundHighlightMs);
+        QVERIFY(!cinema->celebrating());
+        w->mainTabs_->setCurrentIndex(0);
+        w->showMiningCandidate(123457);
+        QVERIFY(!cinema->celebrating());
+        QVERIFY(!w->minerCtrl_->running());
+        w->isMining_ = false;
+    }
+
+    void compactMiningCaptionsFitEveryLanguage() {
+        namespace i18n = dinero::qt::i18n;
+        for (const auto& language : i18n::AvailableLanguages()) {
+            QTranslator catalog;
+            if (language.code != i18n::SourceLanguageCode()) {
+                QVERIFY(catalog.load(i18n::CatalogResourcePath(language.code)));
+                QVERIFY(QCoreApplication::installTranslator(&catalog));
+            }
+            const auto remove = qScopeGuard([&] { QCoreApplication::removeTranslator(&catalog); });
+            MiningCinema display(nullptr);
+            display.setLayoutDirection(i18n::TextDirection(language.code));
+            display.resize(320, 250);
+            display.show();
+            MiningCinema::Readings sample;
+            sample.running = true;
+            sample.hashesPerSecond = 5000000;
+            display.setReadings(sample);
+            int captions = 0;
+            for (auto* label : display.findChildren<QLabel*>()) {
+                if (!label->buddy()) continue;
+                ++captions;
+                QVERIFY2(label->fontMetrics().horizontalAdvance(label->text()) <= label->width(),
+                         qPrintable(language.code + " / " + label->text()));
+            }
+            QCOMPARE(captions, 3);
+        }
+    }
+
+    void digitalRainAndScoreboard() {
+        MiningCinema display(nullptr);
+        display.resize(992, 540);
+        display.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&display));
+        MiningCinema::Readings sample;
+        sample.running = true;
+        sample.source = "SOLO  /  OFFLINE DEMO";
+        sample.hashesPerSecond = 42850000.;
+        sample.height = 123456;
+        sample.sessionSeconds = 100 * 3600 + 59;
+        sample.nonce = 42;
+        sample.hash = QString(64, QLatin1Char('a'));
+        display.setReadings(sample);
+        QCOMPARE(display.findChild<QLabel*>("cinemaSession")->text(), "100:00:59");
+        display.setDensity(0);
+        display.present(1000);
+        const auto sparse = display.grab().toImage();
+        display.setDensity(2);
+        const auto dense = display.grab().toImage();
+        const auto green = [](const QImage& image) {
+            int count = 0;
+            for (int y = 0; y < image.height()*3/4; y += 2)
+                for (int x = 0; x < image.width(); x += 2) {
+                    const auto c = image.pixelColor(x, y);
+                    if (c.green() > 70 && c.green() - c.red() > 20) ++count;
+                }
+            return count;
+        };
+        QVERIFY(green(sparse) > 100);
+        QVERIFY(green(dense) > green(sparse));
+        display.candidate(1000, 123456);
+        display.present(2200);
+        const auto discovery = display.grab().toImage();
+        const auto center = discovery.pixelColor(discovery.width()/2,
+                                                  qRound(discovery.height() * .415 * 5 / 6));
+        QVERIFY(center.red() > 225 && center.green() > 150 && center.blue() < 160);
+        sample.reducedMotion = true;
+        sample.hashesPerSecond = std::numeric_limits<double>::infinity();
+        sample.height = 0;
+        sample.sessionSeconds = -1;
+        display.setReadings(sample);
+        const auto still = display.grab().toImage();
+        display.candidate(2300, 123457);
+        display.present(2400);
+        QVERIFY(!display.celebrating());
+        QCOMPARE(display.grab().toImage(), still);
+        for (const char* name : {"cinemaHashrate", "cinemaHeight", "cinemaSession"})
+            QCOMPARE(display.findChild<QLabel*>(name)->text(), QStringLiteral("—"));
+    }
+
 
     // The status line is the tagline only, whatever the wallet's state: it
     // used to read "Not-Mining - … - Post-Quantum Native | No wallet - enter
