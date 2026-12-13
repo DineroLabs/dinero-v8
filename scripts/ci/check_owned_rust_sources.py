@@ -31,7 +31,7 @@ def check():
     for location, directory in (
         (ROOT / "rust/.cargo/config.toml", "owned_sources/materialized/dinero-rust-sources/vendor"),
         (ROOT / "third_party/bulletproofs_ffi/.cargo/config.toml",
-         "../../rust/owned_sources/materialized/dinero-rust-sources/vendor"),
+         "../../rust/owned_sources/materialized/bulletproofs-vendor"),
     ):
         config = tomllib.loads(location.read_text())
         require(config.get("net", {}).get("offline") is True, f"Cargo must be offline in {location}")
@@ -52,10 +52,11 @@ def check():
                 f"unqualified lock in {manifest.parent}")
     subprocess.run([sys.executable, str(OWNED / "materialize.py")], cwd=ROOT, check=True)
     base = OWNED / "materialized"
-    vendor = base / "dinero-rust-sources/vendor"
     with tempfile.TemporaryDirectory() as home:
         env = dict(os.environ, CARGO_HOME=home, CARGO_NET_OFFLINE="true")
         for manifest in MANIFESTS:
+            vendor = (base / "bulletproofs-vendor" if manifest == MANIFESTS[2]
+                      else base / "dinero-rust-sources/vendor")
             data = subprocess.check_output(["cargo", "metadata", "--locked", "--offline",
                                             "--format-version", "1", "--manifest-path", str(manifest)],
                                            env=env, cwd=manifest.parent)

@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -94,6 +95,16 @@ def materialize():
     with tempfile.TemporaryDirectory(prefix="materializing-", dir=HERE) as temp:
         stage = Path(temp)
         base = unpack_registry(payload["dinero-rust-sources.tar.gz"], stage)
+        # Cargo 1.75 (the Bulletproofs FFI MSRV) parses every manifest in a
+        # directory source, including unrelated newer edition-2024 crates.
+        # Give that project only the packages selected by its committed lock.
+        bulletproofs_lock = tomllib.loads((ROOT / "third_party/bulletproofs_ffi/Cargo.lock").read_text())
+        bulletproofs_vendor = stage / "bulletproofs-vendor"
+        bulletproofs_vendor.mkdir()
+        for package in bulletproofs_lock["package"]:
+            if package.get("source", "").startswith("registry+"):
+                name = f"{package['name']}-{package['version']}"
+                shutil.copytree(base / "vendor" / name, bulletproofs_vendor / name)
         for name, version in CRATES.items():
             override = stage / "overrides" / name
             shutil.copytree(base / "vendor" / f"{name}-{version}", override)
