@@ -43,12 +43,13 @@ jobs:
           persist-credentials: false
       - id: pins
         run: |
+          rustup toolchain install "$(awk -F'"' '/^channel/{print $2}' rust/orchard_backend/rust-toolchain.toml)" --profile minimal
           {
             echo "candidate=$(git rev-parse HEAD)"
             echo "fork=$(jq -r .revision scripts/ci/shielded_stack/stack.json)"
             PYTHONPATH=scripts/ci/shielded_stack python3 -c 'from development_sources import PRIOR; print("prior=" + PRIOR)'
           } >> "$GITHUB_OUTPUT"
-          python3 scripts/ci/check_orchard_unpatched.py
+          python3 scripts/ci/check_owned_rust_sources.py
           python3 -m unittest discover -s scripts/ci/shielded_stack -p 'test_*.py' -v
       - name: Require the signed Orchard approval for the current PR head
         env:

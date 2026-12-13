@@ -18,6 +18,11 @@ PIN = json.loads((HERE / "stack.json").read_text())
 CRATES = {"orchard": "0.16.0", "halo2_proofs": "0.4.0"}
 REGISTRY = "dinero-rust-sources.tar.gz"
 VARIANTS = ("upstream", "vendored", "revert-orchard", "revert-halo2_proofs")
+OWNED_PATCH = ('\n[patch.crates-io]\n'
+               'orchard = { path = "../owned_sources/materialized/overrides/orchard" }\n'
+               'halo2_proofs = { path = "../owned_sources/materialized/overrides/halo2_proofs" }\n')
+OWNED_SWAP_PATCH = ('\n[patch.crates-io]\n'
+                    'orchard = { path = "../owned_sources/materialized/overrides/orchard" }\n')
 
 def digest(path):
     with path.open("rb") as f:
@@ -39,6 +44,12 @@ def package_lock(path):
     return {(p["name"], p["version"]): (p.get("source"), p.get("checksum"))
             for p in tomllib.loads(path.read_text())["package"]}
 
+def remove_owned_patch(manifest, patch):
+    text = manifest.read_text()
+    if text.count(patch) != 1:
+        raise ValueError(f"production patch drift in {manifest}")
+    manifest.write_text(text.replace(patch, "\n"))
+
 def prepare(source, out, archive, variant, install=False):
     # Installing selects a build in a disposable checkout. Default use copies the
     # backend and never edits the checkout being qualified.
@@ -57,10 +68,22 @@ def prepare(source, out, archive, variant, install=False):
     base = out / "dinero-rust-sources"
     vendor = base / "vendor"
     original = source / BACKEND
-    stock_lock = original / "Cargo.lock"
+    release_lock = original / "Cargo.lock"
+    production = digest(release_lock) == PIN["vendored_lock_sha256"]
+    if production:
+        require_digest(source / "rust/owned_sources/dinero-shielded-stack.tar", PIN["vendored_archive_sha256"])
+        require_digest(source / SWAP / "Cargo.lock", PIN["vendored_swap_lock_sha256"])
+        if not (source / "rust/.cargo/config.toml").is_file():
+            raise ValueError("production source lacks its offline Cargo configuration")
+        stock_lock = base / "locks" / BACKEND / "Cargo.lock"
+    else:
+        stock_lock = release_lock
     require_digest(stock_lock, PIN["upstream_lock_sha256"])
     for locked in (base / "locks").rglob("Cargo.lock"):
-        if locked.read_bytes() != (source / locked.relative_to(base / "locks")).read_bytes():
+        rel = locked.relative_to(base / "locks")
+        if production and rel in (BACKEND / "Cargo.lock", SWAP / "Cargo.lock"):
+            continue
+        if locked.read_bytes() != (source / rel).read_bytes():
             raise ValueError(f"release lock drift in {locked.relative_to(base / 'locks')}")
     # Each variant starts with a fresh Cargo home and a new target directory.
     home = out / "cargo-home"
@@ -70,6 +93,14 @@ def prepare(source, out, archive, variant, install=False):
     backend = original if install else out / "backend"
     if not install:
         shutil.copytree(original, backend, ignore=shutil.ignore_patterns("target", ".git"))
+    if production:
+        remove_owned_patch(backend / "Cargo.toml", OWNED_PATCH)
+        shutil.copyfile(stock_lock, backend / "Cargo.lock")
+        # The qualification variants use the selected archive in a fresh
+        # CARGO_HOME. A disposable Core checkout must not override that graph.
+        if install:
+            (source / "rust/.cargo/config.toml").unlink()
+            (source / "third_party/bulletproofs_ffi/.cargo/config.toml").unlink()
     probe = out / "probe"
     shutil.copytree(HERE / "probe", probe)
     suffix = ""
@@ -126,6 +157,9 @@ def prepare(source, out, archive, variant, install=False):
             project = source / rel if install else out / rel
             if not install:
                 shutil.copytree(source / rel, project, ignore=shutil.ignore_patterns("target", ".git"))
+            if production and rel == SWAP:
+                remove_owned_patch(project / "Cargo.toml", OWNED_SWAP_PATCH)
+                shutil.copyfile(base / "locks" / rel / "Cargo.lock", project / "Cargo.lock")
             lock = project / "Cargo.lock"
             if rel == SWAP and variant == "vendored":
                 # The separate swap library consumes Orchard without Halo 2.

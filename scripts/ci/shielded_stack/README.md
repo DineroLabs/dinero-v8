@@ -39,7 +39,7 @@ Failed candidates retain the available binaries, source archives and test result
 
 ## Production selection
 
-The shipping Cargo manifest and its upstream-only dependency check continue to select the published crates. Qualification and the evidence image grant no release authority. A future switch requires a signed release that records the exact qualified fork commit, vendored Cargo.lock and SHA-256 of the standalone source tar, and binds the Core and mobile build inputs to that evidence. Rollback uses the upstream graph from a signed release after verifying the reverse wallet test for that release pair.
+The Option A release source now carries the SHA-256-pinned Dinero-owned source bundle. The shipping Orchard backend and swap manifests select the owned Orchard; the backend also selects the owned Halo 2. Their committed locks match the qualified owned graph. Cargo resolves the rest of the Rust graph only from the bundled registry and runs offline. `check_owned_rust_sources.py` checks all resolved package paths with an empty Cargo home. CMake verifies and materializes the bundle before building Core or the mobile SDK. Qualification still compares the stock and owned graphs in disposable checkouts. A release tag must contain this source and pass the tag qualification and package gates before it can ship. Rollback uses the previous signed release only after the reverse wallet test for that release pair.
 
 
 ## Manual package recovery

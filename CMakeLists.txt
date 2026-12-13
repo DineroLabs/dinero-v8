@@ -4,6 +4,22 @@ cmake_minimum_required(VERSION 3.20)
 # CLI, Qt GUI, and solo miner all derive their version from this
 # declaration; in-tree subprojects consume DINERO_MONOREPO_VERSION below.
 project(dinero VERSION 8.2.8 LANGUAGES C CXX)
+# Every shipping Rust dependency is staged from the pinned Dinero-owned
+# archive before CMake can invoke Cargo. A missing or changed source fails the
+# configure step; Cargo's repository config also forbids network fallback.
+if(NOT "$ENV{DINERO_SHIELDED_QUALIFICATION}" STREQUAL "1")
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  execute_process(
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/rust/owned_sources/materialize.py"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    RESULT_VARIABLE DINERO_OWNED_RUST_RESULT
+    OUTPUT_VARIABLE DINERO_OWNED_RUST_OUTPUT
+    ERROR_VARIABLE DINERO_OWNED_RUST_ERROR)
+  if(NOT DINERO_OWNED_RUST_RESULT EQUAL 0)
+    message(FATAL_ERROR "Dinero-owned Rust source verification failed: ${DINERO_OWNED_RUST_ERROR}")
+  endif()
+  message(STATUS "${DINERO_OWNED_RUST_OUTPUT}")
+endif()
 # In-tree subprojects consume this value instead of each independently deciding
 # the version of binaries shipped in the same release bundle. Standalone builds
 # retain a local fallback in their own CMakeLists.txt.

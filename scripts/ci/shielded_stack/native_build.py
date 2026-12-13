@@ -50,7 +50,8 @@ def stage(args):
     else:
         prepare(source, work, archive, args.variant, install=True)
     version = tomllib.loads((source / BACKEND / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
-    return dict(os.environ, CARGO_HOME=str(work / "cargo-home"), CARGO_NET_OFFLINE="true", RUSTUP_TOOLCHAIN=version)
+    return dict(os.environ, CARGO_HOME=str(work / "cargo-home"), CARGO_NET_OFFLINE="true",
+                RUSTUP_TOOLCHAIN=version, DINERO_SHIELDED_QUALIFICATION="1")
 
 def arguments(ap):
     ap.add_argument("variant", choices=("prior", "upstream", "vendored"))
