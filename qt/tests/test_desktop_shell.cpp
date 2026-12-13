@@ -14,6 +14,7 @@
 #include <QPlainTextEdit>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenuBar>
 #include <QPushButton>
 #include <QTabWidget>
 #include <QTabBar>
@@ -360,6 +361,30 @@ private Q_SLOTS:
             QApplication::setLayoutDirection(before);
         });
         QApplication::setLayoutDirection(i18n::TextDirection(code));
+        // The menu titles are translated at construction, as on restart.
+        // A height cap sends all three menus into overflow with taller fonts.
+        MainWindow localized(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        localized.rpc_->setDatadir(folder.path());
+        localized.rpc_->setEndpoint(QUrl(qEnvironmentVariable("DINERO_RPC_URL")));
+        auto* bar = localized.menuBar();
+        if (!bar->isNativeMenuBar()) {
+            QFont font = bar->font();
+            font.setPixelSize(22);
+            bar->setFont(font);
+            localized.resize(1000, 840);
+            localized.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&localized));
+            QVERIFY(bar->isRightToLeft());
+            int count = 0;
+            for (auto* action : bar->actions()) {
+                if (!action->isVisible() || action->isSeparator()) continue;
+                const auto bounds = bar->actionGeometry(action);
+                QVERIFY2(bar->rect().contains(bounds), qPrintable(action->text()));
+                QCOMPARE(bar->actionAt(bounds.center()), action);
+                ++count;
+            }
+            QVERIFY(count >= 3);
+        }
         const QString address = "din1pqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0jqg6t5y8";
         const auto fees = MainWindow::tr("Estimated fee  %1 DIN at %2 una/vB\nEstimated total  %3 DIN")
                               .arg("0.00001000", "5", "1.12346678");
@@ -379,7 +404,7 @@ private Q_SLOTS:
                     actions->button(QDialogButtonBox::Cancel)->isDefault();
             box->reject();
         });
-        QVERIFY(!window->desktop_->reviewPayment("Demo", address, "1.12345678", fees));
+        QVERIFY(!localized.desktop_->reviewPayment("Demo", address, "1.12345678", fees));
         QVERIFY(ready);
 
         // Status checks must be independent of the language of the visible text.

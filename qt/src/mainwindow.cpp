@@ -2494,11 +2494,12 @@ void MainWindow::setupUI() {
   // identify which preview/rc they are running. Added in rc6;
   // compact stylesheet added in rc7.1 to close the visual gap with
   // the Windows title bar.
+  // Let Qt measure the translated titles. A fixed height makes Qt move
+  // every item into the overflow menu when a script needs taller glyphs.
   auto *menuBar = new QMenuBar(this);
   menuBar->setStyleSheet(
     "QMenuBar { background: #181b20; color: #d6dde6; "
     "padding: 0px; spacing: 8px; "
-    "min-height: 0px; max-height: 22px; "
     "border-bottom: 1px solid #2f343c; } "
     "QMenuBar::item { padding: 2px 10px; background: transparent; color: #c8d0d9; } "
     "QMenuBar::item:selected { background: #2d323b; color: #eef2f6; } "
