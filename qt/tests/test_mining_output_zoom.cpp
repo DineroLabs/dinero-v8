@@ -6,7 +6,6 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QSettings>
-#include <QTabBar>
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QTcpServer>
@@ -16,7 +15,9 @@
 #include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QFile>
 #include <QGroupBox>
+#include <cstdio>
 #include <limits>
 #include "mainwindow.h"
 #include "miningcinema.h"
@@ -43,11 +44,7 @@ class MiningOutputZoomTest : public QObject {
         window->resize(1440, 1000);
         window->show();
         if (!QTest::qWaitForWindowExposed(window.get())) return nullptr;
-        auto* tabs = window->findChild<QTabWidget*>();
-        for (int i = 0; i < tabs->count(); ++i) {
-            const QString stored = tabs->tabBar()->tabData(i).toString();
-            if ((stored.isEmpty() ? tabs->tabText(i) : stored) == "Mining") tabs->setCurrentIndex(i);
-        }
+        window->mainTabs_->setCurrentWidget(window->miningTabWidget_);
         QCoreApplication::processEvents();
         return window;
     }
@@ -265,8 +262,16 @@ private Q_SLOTS:
             for (auto* label : display.findChildren<QLabel*>()) {
                 if (!label->buddy()) continue;
                 ++captions;
-                QVERIFY2(label->fontMetrics().horizontalAdvance(label->text()) <= label->width(),
-                         qPrintable(language.code + " / " + label->text()));
+                QVERIFY(!label->text().isEmpty());
+                const auto metrics = label->fontMetrics();
+                const auto room = label->contentsRect();
+                const QSize need = label->wordWrap()
+                    ? metrics.boundingRect(room, Qt::AlignCenter | Qt::TextWordWrap, label->text()).size()
+                    : QSize(metrics.horizontalAdvance(label->text()), metrics.height());
+                QVERIFY2(need.width() <= room.width() && need.height() <= room.height(),
+                         qPrintable(QString("%1 / %2 (%3x%4 in %5x%6, %7)")
+                             .arg(language.code, label->text()).arg(need.width()).arg(need.height())
+                             .arg(room.width()).arg(room.height()).arg(label->fontInfo().family())));
             }
             QCOMPARE(captions, 3);
         }
@@ -548,5 +553,27 @@ private Q_SLOTS:
         QCOMPARE(fontPx(out), 11);
     }
 };
+#ifdef Q_OS_WIN
+// QtTest can route its default Windows output to the debugger. Preserve
+// failed assertions for CTest even on runners without an attached console.
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    app.setAttribute(Qt::AA_Use96Dpi, true);
+    MiningOutputZoomTest test;
+    if (argc > 1) return QTest::qExec(&test, argc, argv);
+    QTemporaryDir dir;
+    if (!dir.isValid()) return QTest::qExec(&test, argc, argv);
+    QFile log(dir.filePath("mining.txt"));
+    auto args = app.arguments();
+    args << "-o" << log.fileName() + ",txt";
+    const int result = QTest::qExec(&test, args);
+    if (result != 0 && log.open(QIODevice::ReadOnly)) {
+        const auto data = log.readAll();
+        std::fwrite(data.constData(), 1, data.size(), stderr);
+    }
+    return result;
+}
+#else
 QTEST_MAIN(MiningOutputZoomTest)
+#endif
 #include "test_mining_output_zoom.moc"

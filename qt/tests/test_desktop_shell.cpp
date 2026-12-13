@@ -134,6 +134,28 @@ private Q_SLOTS:
         capture("compact");
         window->resize(1450,940);
     }
+    void sidebarYieldsToWidePages(){
+        auto* tabs=window->mainTabs_;
+        auto* rail=item<QScrollArea>("desktopNavigation");
+        auto* picker=item<QComboBox>("desktopPagePicker");
+        const int prior=tabs->minimumWidth();
+        const auto restore=qScopeGuard([&]{tabs->setMinimumWidth(prior);window->resize(1450,940);});
+        // Simulate a page with wide font metrics on a small display. The page
+        // fits at 1000 px on its own, but not alongside the navigation rail.
+        tabs->setMinimumWidth(910);
+        window->resize(1450,940);
+        QCoreApplication::processEvents();
+        QVERIFY(rail->isVisible());
+        QVERIFY(window->minimumSizeHint().width()<=1000);
+        window->resize(1000,900);
+        QCoreApplication::processEvents();
+        QCOMPARE(window->width(),1000);
+        QVERIFY(picker->isVisible() && !rail->isVisible());
+        QVERIFY(tabs->width()>=910);
+        window->resize(1450,940);
+        QCoreApplication::processEvents();
+        QVERIFY(rail->isVisible() && !picker->isVisible());
+    }
     void miningAndPrivacy(){
         click("desktopNav_Mining");
         auto* slot=item<QScrollArea>("miningScrollArea");

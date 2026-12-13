@@ -36,6 +36,20 @@
 #include <QWindow>
 #include <QDateTime>
 
+namespace {
+// A fixed minimum would prevent the window ever reaching its compact
+// breakpoint when a wide page and the sidebar both demand their full width.
+class NavigationRail final : public QScrollArea {
+public:
+    QSize sizeHint() const override {
+        return {maximumWidth(), QScrollArea::sizeHint().height()};
+    }
+    QSize minimumSizeHint() const override {
+        return {0, QScrollArea::minimumSizeHint().height()};
+    }
+};
+} // namespace
+
 QPushButton* DesktopShell::button(const QString& caption,const QString& id,std::function<void()> action) {
     auto* b=new QPushButton(caption);
     b->setObjectName(id);
@@ -160,7 +174,7 @@ void DesktopShell::buildRail(QHBoxLayout* content) {
         indexes.insert(key,i);
     }
     pages->tabBar()->setVisible(classic);
-    rail=new QScrollArea;
+    rail=new NavigationRail;
     rail->setObjectName("desktopNavigation");
     rail->setFrameShape(QFrame::NoFrame);
     rail->setWidgetResizable(true);
@@ -214,8 +228,9 @@ void DesktopShell::buildRail(QHBoxLayout* content) {
     stack->addStretch();
     addKey("Settings");
     rail->setWidget(box);
-    rail->setFixedWidth(qBound(182, box->sizeHint().width() +
-                              rail->style()->pixelMetric(QStyle::PM_ScrollBarExtent), 270));
+    rail->setMaximumWidth(qBound(182, box->sizeHint().width() +
+                                rail->style()->pixelMetric(QStyle::PM_ScrollBarExtent), 270));
+    rail->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Expanding);
     content->insertWidget(0,rail);
     content->setSpacing(9);
 }
@@ -238,7 +253,10 @@ void DesktopShell::syncNavigation(){
 }
 void DesktopShell::layoutShell() {
     const int available=win->width()-(win->cmdKPanel_->isPanelOpen()?520:0);
-    const bool wide=available>=1110;
+    const auto margins=win->centralWidget()->layout()->contentsMargins();
+    const int gutter=margins.left()+margins.right()+2*pages->parentWidget()->layout()->spacing();
+    const int pageWidth=qMax(pages->minimumWidth(),pages->minimumSizeHint().width());
+    const bool wide=available>=qMax(1110,pageWidth+rail->maximumWidth()+gutter);
     railToggle->setVisible(!classic&&wide);
     rail->setVisible(!classic&&pinned&&wide);
     picker->setVisible(!classic&&(!pinned||!wide));

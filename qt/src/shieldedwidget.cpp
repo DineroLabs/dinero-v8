@@ -80,6 +80,9 @@ void ShieldedWidget::setupUI() {
     // ── Status banner ──
     statusBanner_ = new QLabel(tr("Checking shielded pool status…"));
     statusBanner_->setObjectName("shieldedStatusBanner");
+    // The unavailable and locked states also contain full sentences. A
+    // hidden page must not force the whole tab stack to their one-line width.
+    statusBanner_->setWordWrap(true);
     statusBanner_->setStyleSheet(
         "QLabel { padding: 8px 12px; border-radius: 6px; background: #2f343c; "
         "color: #cfd3d8; font-weight: 600; }");
@@ -338,7 +341,6 @@ void ShieldedWidget::updateFundMovingUi() {
             : QString("This shielded pool was retired at block %1, when Orchard private "
                       "payments started. The notes below are kept as your record; they can no longer be moved.")
                   .arg(retiredAtHeight_));
-        statusBanner_->setWordWrap(true);
         statusBanner_->setStyleSheet(
             "QLabel { padding: 8px 12px; border-radius: 6px; background: #3a3424; "
             "color: #e0d2b8; font-weight: 600; }");

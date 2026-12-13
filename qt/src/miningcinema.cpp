@@ -137,10 +137,25 @@ void MiningCinema::layoutHud() {
         const int y = height() - hudHeight_;
         auto* value = values_[i];
         auto* caption = captions_[i];
-        caption->setFont(fittedFace(caption->text(), w - 4,
-                                    width() < 600 ? 9 : hudHeight_ >= 100 ? 12 : 10,
-                                    width() < 600 ? 0 : 1.8));
-        caption->setGeometry(x, y + 8, w, labelHeight);
+        auto font = fittedFace(caption->text(), w - 4,
+                               width() < 600 ? 9 : hudHeight_ >= 100 ? 12 : 10,
+                               width() < 600 ? 0 : 1.8);
+        // Some platform fonts ignore stretch. Use the spare space above
+        // the digits for a second line instead of clipping a word or unit.
+        const bool wrap = QFontMetrics(font).horizontalAdvance(caption->text()) > w - 4;
+        const QRect bounds(x, y + (wrap ? 3 : 8), w, labelHeight + (wrap ? 4 : 0));
+        if (wrap) {
+            font.setStretch(QFont::Unstretched);
+            while (font.pixelSize() > 7) {
+                const auto size = QFontMetrics(font).boundingRect(
+                    bounds, Qt::AlignCenter | Qt::TextWordWrap, caption->text()).size();
+                if (size.width() <= bounds.width() && size.height() <= bounds.height()) break;
+                font.setPixelSize(font.pixelSize() - 1);
+            }
+        }
+        caption->setWordWrap(wrap);
+        caption->setFont(font);
+        caption->setGeometry(bounds);
         value->setGlyphScale(qMin(hudHeight_ / 45., (w - 22) / 75.));
         value->setGeometry(x + 8, y + labelHeight + 7, w - 16, hudHeight_ - labelHeight - 16);
     }
