@@ -80,6 +80,25 @@ class ReleasePaths(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("differs from the triggering release tag", r.stderr)
 
+    def test_owned_sources_cannot_skip_the_first_funded_upgrade(self):
+        def git(*args):
+            return subprocess.check_output(["git", "-c", "user.name=CI", "-c", "user.email=ci@example.org",
+                "-c", "commit.gpgsign=false", *args], cwd=self.root, text=True).strip()
+        git("checkout", "-q", "release")
+        bundle = self.root / "rust/owned_sources/dinero-shielded-stack.tar"
+        bundle.parent.mkdir(parents=True)
+        bundle.write_bytes(b"pinned owned source fixture")
+        git("add", ".")
+        git("commit", "-qm", "owned source candidate")
+        owned = git("rev-parse", "HEAD")
+        for floor in (None, {"draft": True}):
+            result = self.gate(owned, floor=floor)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("previously published v8.2.9 baseline", result.stderr)
+        accepted = self.gate(owned, floor={})
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        self.assertIn("active=true", accepted.stdout)
+
     def test_all_tag_packagers_consume_the_same_admitted_sha(self):
         dispatcher = (WORKFLOWS / "core-tag-release.yml").read_text()
         for name in ("linux", "macos", "windows"):

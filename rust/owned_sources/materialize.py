@@ -92,6 +92,8 @@ def materialize():
         raise ValueError("wrong owned backend lock SHA-256")
     if payload["Cargo.lock"] != (ROOT / "rust/orchard_backend/Cargo.lock").read_bytes():
         raise ValueError("production backend lock differs from owned-source bundle")
+    if sha((ROOT / "rust/zcash_swap/Cargo.lock").read_bytes()) != PIN["vendored_swap_lock_sha256"]:
+        raise ValueError("production swap lock differs from qualified owned graph")
     with tempfile.TemporaryDirectory(prefix="materializing-", dir=HERE) as temp:
         stage = Path(temp)
         base = unpack_registry(payload["dinero-rust-sources.tar.gz"], stage)

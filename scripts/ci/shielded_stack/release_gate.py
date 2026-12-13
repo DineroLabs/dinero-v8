@@ -12,6 +12,11 @@ REPO = "DineroLabs/dinero-v8"
 def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
 
+def uses_owned_sources(candidate):
+    return subprocess.run(["git", "cat-file", "-e",
+                           candidate + ":rust/owned_sources/dinero-shielded-stack.tar"],
+                          stderr=subprocess.DEVNULL).returncode == 0
+
 def decisions(releases, candidate, peel, ancestor):
     stable = {r["tag_name"]: r for r in releases if stable_core(r)}
     first = first_published_floor(stable.values())
@@ -49,6 +54,8 @@ def main():
         return result.returncode == 0
     releases = [r for page in pages for r in page]
     prior = decisions(releases, candidate, lambda tag: git("rev-parse", "--verify", "refs/tags/" + tag + "^{commit}"), ancestor)
+    if prior is None and uses_owned_sources(candidate):
+        raise ValueError("Option A owned sources require a previously published v8.2.9 baseline and funded upgrade qualification")
     if a.mobile and prior is not None:
         published = [r for r in releases if stable_core(r)]
         if not a.prior_sdk or not re.fullmatch("[0-9a-f]{40}", a.prior_sdk):
