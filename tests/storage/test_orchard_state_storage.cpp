@@ -109,6 +109,14 @@ void RoundTrip() {
     CHECK(db.writeBatch(token, std::move(connect), true) == Status::Ok);
     db.close(); CHECK(db.init(temp.path) == Status::Ok); CheckNew(db);
     CHECK(RequiredValue(db.getOrchardNullifierOwner(H(32))) == H(10));
+    // A debit one una beyond the stored reserve cannot stage a block or
+    // mutate the selected state, even if a later flow would fund it.
+    rocksdb::WriteBatch overdraw;
+    const auto untouched_batch=overdraw.Data();
+    CHECK(db.stageOrchardConnect(token, State(10), State(20, 11), {}, {{0, 40, 1}, {1, 0, 0}}, overdraw)
+          == Status::Invalid);
+    CHECK(overdraw.Data()==untouched_batch);
+    CheckNew(db);
     // Repeated roots on a later empty block need reference counts, not a set.
     rocksdb::WriteBatch second;
     CHECK(db.stageOrchardConnect(token, State(10), State(20, 11), {}, {}, second) == Status::Ok);

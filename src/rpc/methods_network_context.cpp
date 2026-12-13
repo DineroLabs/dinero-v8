@@ -526,8 +526,16 @@ din::Json rpc_context_getnetworkinfo(const ExecutionContext& ctx, const din::Jso
     if (ctx.daemon) {
         if (auto chainstate = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate)) {
             if (const auto* tip = chainstate->GetActiveTip()) {
-                const auto notice = dinero::daemon::OrchardLightNodeNotice(
-                    dinero::Params(), GetConfig().utreexo_stateless, tip->height);
+                const uint32_t height = tip->height;
+                const bool stateless = GetConfig().utreexo_stateless;
+                bool compact = false;
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+                if (stateless && dinero::Params().name == "regtest") {
+                    const auto selected = chainstate->getUtreexoRpcSnapshot();
+                    compact = selected.ok() && selected->compact;
+                }
+#endif
+                const auto notice = dinero::daemon::OrchardLightNodeNotice(dinero::Params(), stateless, height, compact);
                 if (!notice.empty()) warning = warning.empty() ? notice : notice + " " + warning;
             }
         }

@@ -148,6 +148,29 @@ TEST(OrchardParentService, CompletedBoundaryCacheSharesOnlyFrozenEvidenceAcrossT
     EXPECT_NO_THROW(f.service.Stop());
 }
 
+TEST(OrchardParentService, ConcurrentFirstBoundaryPreparationWaitsForOneCacheBuild) {
+    OwnedSelectedParentFixture f(21);
+    const auto expected=f.Read();ASSERT_TRUE(expected);
+    const auto revision=f.db.readRevision();ASSERT_TRUE(revision);
+    std::atomic<unsigned> ready{0};
+    std::atomic<bool> go{false};
+    std::array<bool,8> accepted{};
+    std::vector<std::thread> workers;
+    for(size_t i=0;i<accepted.size();++i)workers.emplace_back([&,i] {
+        ready.fetch_add(1,std::memory_order_release);
+        while(!go.load(std::memory_order_acquire))std::this_thread::yield();
+        auto prepared=f.service.PrepareSelectedOrchardParent();
+        accepted[i]=prepared && prepared->Record()==*expected &&
+            f.service.CheckPreparedOrchardParent(*prepared)==*expected;
+    });
+    while(ready.load(std::memory_order_acquire)!=accepted.size())std::this_thread::yield();
+    go.store(true,std::memory_order_release);
+    for(auto& worker:workers)worker.join();
+    for(bool ok:accepted)EXPECT_TRUE(ok);
+    EXPECT_EQ(f.db.readRevision(),revision);
+    f.CheckUnpublished();
+}
+
 TEST(OrchardParentService, CachedBoundaryStillRejectsChangedCoinsAndHistoricalBodies) {
     OwnedSelectedParentFixture f;
     auto first=f.service.PrepareSelectedOrchardParent();ASSERT_TRUE(first);

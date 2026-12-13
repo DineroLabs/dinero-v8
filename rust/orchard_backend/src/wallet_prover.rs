@@ -1,13 +1,13 @@
 //! Owned one-use shield construction. Host transaction context is still required.
 use crate::{
-    boundary, free_owned, wallet::WalletKeys, wallet_note::ReceivedNote, BundleFacts, ParsedBundle,
-    Status, BUNDLE_VERSION, EFFECT_TX_VERSION, MAGIC, MAX_ACTIONS, MAX_BUNDLE_BYTES, MAX_MONEY,
-    WIRE_VERSION,
+    boundary, bundle_codec::encode, free_owned, wallet::WalletKeys, wallet_note::ReceivedNote,
+    BundleFacts, ParsedBundle, Status, BUNDLE_VERSION, EFFECT_TX_VERSION, MAX_ACTIONS,
+    MAX_BUNDLE_BYTES, MAX_MONEY,
 };
 use incrementalmerkletree::Hashable;
 use orchard::{
     builder::{Builder, BundleType, InProgress, Unauthorized, Unproven},
-    bundle::{Authorized, Flags},
+    bundle::Flags,
     circuit::ProvingKey,
     keys::{FullViewingKey, SpendAuthorizingKey, SpendingKey},
     tree::{MerkleHashOrchard, MerklePath},
@@ -216,41 +216,6 @@ fn prepare_spend_with_rng(
         prefix,
         rng,
     )
-}
-fn encode(bundle: &Bundle<Authorized, i64>) -> Result<Vec<u8>, Status> {
-    if bundle.actions().len() > MAX_ACTIONS {
-        return Err(Status::Limit);
-    }
-    let mut bytes = MAGIC.to_vec();
-    bytes.extend_from_slice(&[WIRE_VERSION, bundle.flag_byte()]);
-    bytes.extend_from_slice(&(bundle.actions().len() as u32).to_le_bytes());
-    bytes.extend_from_slice(&bundle.value_balance().to_le_bytes());
-    bytes.extend_from_slice(&bundle.anchor().to_bytes());
-    for action in bundle.actions() {
-        bytes.extend_from_slice(&action.cv_net().to_bytes());
-        bytes.extend_from_slice(&action.nullifier().to_bytes());
-        let rk: [u8; 32] = action.rk().into();
-        bytes.extend_from_slice(&rk);
-        bytes.extend_from_slice(&action.cmx().to_bytes());
-        let note = action.encrypted_note();
-        bytes.extend_from_slice(&note.epk_bytes);
-        bytes.extend_from_slice(&note.enc_ciphertext.0);
-        bytes.extend_from_slice(&note.out_ciphertext);
-        let sig: [u8; 64] = action.authorization().into();
-        bytes.extend_from_slice(&sig);
-    }
-    let proof = bundle.authorization().proof().as_ref();
-    if proof.len() > MAX_BUNDLE_BYTES {
-        return Err(Status::Limit);
-    }
-    bytes.extend_from_slice(&(proof.len() as u32).to_le_bytes());
-    bytes.extend_from_slice(proof);
-    let signature: [u8; 64] = bundle.authorization().binding_signature().into();
-    bytes.extend_from_slice(&signature);
-    if bytes.len() > MAX_BUNDLE_BYTES {
-        return Err(Status::Limit);
-    }
-    Ok(bytes)
 }
 fn prove(
     plan: &mut WalletPlan,

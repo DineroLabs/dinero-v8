@@ -138,6 +138,13 @@ private:
     QLabel* accountStatus_;
     QPushButton* createAccount_;
     QLabel* balance_;
+    QPushButton* migrate_;
+    QWidget* withdrawalForm_;
+    QLineEdit *withdrawalAddress_, *withdrawalAmount_;
+    QPushButton* withdraw_;
+    bool withdrawalAvailable_ = false;
+    QLabel* dineroAddress_;
+    bool migrationAvailable_=false, migrationPending_=false;
     QPushButton* newAddress_;
     QLineEdit* receiveAddress_;
     QPushButton* copyAddress_;

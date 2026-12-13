@@ -1,0 +1,73 @@
+{
+  "network": "regtest",
+  "requested_rounds": 20,
+  "completed_rounds": [
+    {
+      "accepted_block": "7a78525fdb047f9bd8af88a0b38d0d8bb4ede5196ed00df50a5844b32f59eff7",
+      "accepted_height": 102,
+      "accepted_log_entries": 1,
+      "daemon_log": "boundary-1.log.gz",
+      "parallel_jobs": 8,
+      "parent": "6faeacfcc0e1cfefeee2151f8a8907b4ee807b0101d50bcf05acdb67662d1899",
+      "parent_height": 101,
+      "round": 1,
+      "unavailable_errors": 0
+    },
+    {
+      "accepted_block": "169ddb8bf4c4eb2036619d6ef63771401eb0fe299ae28247be5961dd85108085",
+      "accepted_height": 102,
+      "accepted_log_entries": 1,
+      "daemon_log": "boundary-2.log.gz",
+      "parallel_jobs": 8,
+      "parent": "3f4e61cea14ae2cf3b2384a5cc0baec002aefcdb708084d7ccb5175a6af3988b",
+      "parent_height": 101,
+      "round": 2,
+      "unavailable_errors": 0
+    },
+    {
+      "accepted_block": "259b7bc3b6e6dc326f89d56bf6842b045d5510cb58c339f17a01d39e768475cf",
+      "accepted_height": 102,
+      "accepted_log_entries": 1,
+      "daemon_log": "boundary-3.log.gz",
+      "parallel_jobs": 8,
+      "parent": "5204747b00650809f73c9b20743a432aa06bd05ab387d1e59801e380580010e7",
+      "parent_height": 101,
+      "round": 3,
+      "unavailable_errors": 0
+    },
+    {
+      "accepted_block": "520f58b64537cfbd76e144d2292817900a2894ec3747225bc765953163ac1279",
+      "accepted_height": 102,
+      "accepted_log_entries": 1,
+      "daemon_log": "boundary-4.log.gz",
+      "parallel_jobs": 8,
+      "parent": "638fa21e01e3c38f9d397d1411b2b0b70a592ab8e736a4e730a8494bfa6342a5",
+      "parent_height": 101,
+      "round": 4,
+      "unavailable_errors": 0
+    },
+    {
+      "accepted_block": "1184fc468580877464d31543713a9fc12ac51d6f1c3c3a8f96cd0b336bcc5a19",
+      "accepted_height": 102,
+      "accepted_log_entries": 1,
+      "daemon_log": "boundary-5.log.gz",
+      "parallel_jobs": 8,
+      "parent": "716edfbef7d27c2ff717dfc66e0d3a311ea7cdfb3e51387d28493af70de3dcd1",
+      "parent_height": 101,
+      "round": 5,
+      "unavailable_errors": 0
+    }
+  ],
+  "failure": {
+    "round": 6,
+    "error": "<urlopen error [Errno 54] Connection reset by peer>",
+    "daemon_logs": [
+      "boundary-6-failure-process-1.log.gz"
+    ]
+  },
+  "interpretation": "round 6 eighth concurrent RPC connection reset before block submission; seven job requests reached Core; daemon remained alive and test requested SIGTERM; no Orchard unavailable rejection was logged",
+  "daemon_code_commit": "05d907e3c",
+  "daemon_sha256_at_run_start": null,
+  "prior_frozen_daemon_sha256": "a43528cbd18a5d8f3b8205c747e101a5b9d8fbd26be3be9cf5027654f8bee0d0",
+  "note": "The run-start binary hash was not recorded. The prior frozen package identifies the earlier daemon; do not treat that as an attestation of this run's executable."
+}

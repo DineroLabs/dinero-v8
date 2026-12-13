@@ -1416,8 +1416,10 @@ int HttpRpcServer::create_server_socket() {
         return -1;
     }
     
-    // Listen for connections
-    if (listen(server_socket, 5) < 0) {
+    // Admit the same burst that the connection limit allows. A five-socket
+    // backlog can reset concurrent localhost mining requests before the
+    // server has a chance to apply its explicit admission policy.
+    if (listen(server_socket, static_cast<int>(kMaxConcurrentConnections)) < 0) {
         std::cerr << "Failed to listen on socket" << std::endl;
         close_socket(server_socket);
         return -1;

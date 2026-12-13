@@ -1658,6 +1658,13 @@ if(BUILD_TESTING)
 
   if(DIN_ENABLE_ORCHARD_UI)
     # The Orchard preview screens, offline (no node).
+    if(DINERO_SHIELDED_SOURCE_ARCHIVE)
+      add_executable(qt_private_migration_regtest tests/private_migration_regtest.cpp
+        src/orchardwidget.cpp src/orchardwidget.h src/rpcclient.cpp src/rpcclient.h src/paycollectpolicy.cpp)
+      target_include_directories(qt_private_migration_regtest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+      target_link_libraries(qt_private_migration_regtest PRIVATE Qt6::Widgets Qt6::Network)
+      target_compile_definitions(qt_private_migration_regtest PRIVATE QT_NO_KEYWORDS)
+    endif()
     add_executable(test_orchard_tab tests/test_orchard_tab.cpp
       src/orchardwidget.cpp src/orchardwidget.h src/rpcclient.cpp src/rpcclient.h src/paycollectpolicy.cpp)
     target_include_directories(test_orchard_tab PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)

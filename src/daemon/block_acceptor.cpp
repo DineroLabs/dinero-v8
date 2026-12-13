@@ -54,6 +54,7 @@
 extern void notifyWalletNewBlock(int height, const std::string& blockHash, const std::vector<dinero::Transaction>& transactions);
 
 #include <sstream>
+#include <chrono>
 #include <iomanip>
 #include <algorithm>
 #include <cstring>
@@ -62,6 +63,7 @@ extern void notifyWalletNewBlock(int height, const std::string& blockHash, const
 #include <deque>
 #include <limits>
 #include <mutex>
+#include <thread>
 #include <unordered_set>
 #include <optional>
 #include <cstdlib>  // getenv, strtol — regtest fault-injection hook (#356 Task 3)
@@ -132,26 +134,30 @@ BlockAcceptResult BlockAcceptor::AcceptBlockFromRPC(const std::string& blockHex,
         auto activation_chainstate = std::dynamic_pointer_cast<dinero::ChainstateService>(
             activation_ctx ? activation_ctx->chainstate : nullptr);
         std::unique_ptr<dinero::ChainstateService::BlockIngressUse> activation_guard;
-        if (activation_chainstate) {
-            // This real ingress owner prepares history before taking the same
-            // canonical lock held through the historical or typed write path.
-            activation_guard = dinero::ChainstateService::AcquireBlockIngressUse(activation_chainstate,&blockHex);
-            if(!activation_guard) return BlockAcceptResult::Rejected(BlockRejectCode::CONNECT_FAILED,
-                "Selected ingress owner unavailable");
+        if (activation_chainstate) for (unsigned attempt=0;attempt<3;++attempt) {
+            // Every retry releases the previous selected owner and prepares
+            // again from the current parent. A proof or coin-rule rejection
+            // is terminal; only local connection failures are retried.
+            activation_guard=dinero::ChainstateService::AcquireBlockIngressUse(activation_chainstate,&blockHex);
+            if (!activation_guard) {
+                if (attempt==2) return BlockAcceptResult::Rejected(BlockRejectCode::CONNECT_FAILED,
+                    "Selected ingress owner unavailable");
+            } else {
+                const auto typed=activation_chainstate->TryAcceptOrchardBlockFromRPC(blockHex);
+                if (!typed) break; // Historical profile keeps its selected owner below.
+                if (typed->code!=BlockRejectCode::CONNECT_FAILED || attempt==2) {
+                    auto result=*typed;
+                    activation_guard.reset();
+                    result.relayed=AnnounceAcceptedOrchardBlock(activation_chainstate,result);
+                    return result;
+                }
+                activation_guard.reset();
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(25u << attempt));
         }
 
         LOG_INFO("🔍 BlockAcceptor: Processing " + std::to_string(blockHex.length()) + " hex chars from " + source);
         std::cout << "[ACCEPTOR-DEBUG] >>> AcceptBlockFromRPC ENTRY hex_size=" << blockHex.length() << " source=" << source << std::endl;
-
-        if (activation_chainstate) {
-            const auto typed = activation_chainstate->TryAcceptOrchardBlockFromRPC(blockHex);
-            if (typed) {
-                auto result=*typed;
-                activation_guard.reset();
-                result.relayed=AnnounceAcceptedOrchardBlock(activation_chainstate,result);
-                return result;
-            }
-        }
 
         // 1. Parse block from hex
         std::cout << "[ACCEPTOR-DEBUG] Step 1: Parsing block from hex..." << std::endl;

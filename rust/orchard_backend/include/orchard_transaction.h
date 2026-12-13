@@ -62,6 +62,11 @@ public:
     // Decode rejects any absent/incorrect fee marker before constructing us.
     std::uint64_t ExplicitFee() const noexcept { return fee_; }
     const DineroOrchardFacts& UnverifiedFacts() const noexcept { return bundle_.UnverifiedFacts(); }
+    bool IsDinero() const noexcept { return static_cast<bool>(native_); }
+    bool IsDineroWithdrawal() const noexcept { return IsDinero() && !outputs_.empty(); }
+    uint32_t ExitCount() const noexcept { return native_ ? native_->exit_count : 0; }
+    std::vector<Hash> Nullifiers() const;
+    std::span<const uint8_t> HistoricalBundle() const { return bundle_bytes_; }
     Hash Txid() const;
     Hash Wtxid() const;
     // Previous outputs MUST be resolved by the host's authenticated coin view,
@@ -77,6 +82,9 @@ private:
         std::vector<std::uint8_t> bundle_bytes, ParsedBundle bundle,
         std::vector<std::uint8_t> bytes);
     SigningContext Context(SigningDomain, std::span<const PreviousOutput>) const;
+    TransactionEnvelope(std::shared_ptr<const dinero_shielded_v2_effects>, std::vector<TransparentOutput>, std::span<const uint8_t>);
+    Hash NativeDigest(SigningDomain, bool verify) const;
+    const std::shared_ptr<const dinero_shielded_v2_effects> native_{};
     const std::uint32_t lock_time_;
     const std::vector<EnvelopeInput> inputs_;
     const std::vector<TransparentOutput> outputs_;

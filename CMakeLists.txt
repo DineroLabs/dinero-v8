@@ -10,6 +10,12 @@ project(dinero VERSION 8.2.8 LANGUAGES C CXX)
 set(DINERO_MONOREPO_VERSION "${PROJECT_VERSION}")
 
 # Isolated format experiment. Ordinary builds do not recognize its wire version.
+set(DINERO_SHIELDED_SOURCE_ARCHIVE "" CACHE FILEPATH "Pinned Option B offline source archive for the isolated regtest fork")
+if(DINERO_SHIELDED_SOURCE_ARCHIVE)
+  set(DINERO_BUILD_ORCHARD_BACKEND ON)
+  add_compile_definitions(DINERO_SHIELDED_REGTEST_FORK=1)
+endif()
+
 option(DINERO_ENABLE_COMPACT_REGTEST "Enable regtest-only compact activation overrides and qualification tools" OFF)
 if(DINERO_ENABLE_COMPACT_REGTEST)
   add_compile_definitions(DINERO_ENABLE_COMPACT_REGTEST=1)
@@ -1442,3 +1448,18 @@ if(DINERO_MEMPOOL_SEPARATION_GATES)
 endif()
 
 include(cmake/MempoolConsumers.cmake)
+
+
+if(BUILD_TESTING AND DINERO_SHIELDED_SOURCE_ARCHIVE AND TARGET dinerod AND TARGET migrate_shielded_datadir)
+  add_executable(dinero_migration_block_fixture EXCLUDE_FROM_ALL
+    rust/shielded_fork/audit/migration_block_fixture.cpp)
+  target_link_libraries(dinero_migration_block_fixture PRIVATE dinero_orchard_snapshot dinero_orchard_block_context)
+  if(TARGET qt_private_migration_regtest)
+    set(DINERO_PRIVATE_MIGRATION_TEST_ARGS --qt-widget $<TARGET_FILE:qt_private_migration_regtest>)
+  endif()
+  add_test(NAME DineroPrivateMigration COMMAND python3 -B
+    "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_private_migration.py"
+    $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> ${DINERO_PRIVATE_MIGRATION_TEST_ARGS})
+  set_tests_properties(DineroPrivateMigration PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
+    LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
+endif()
