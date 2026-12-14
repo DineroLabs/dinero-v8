@@ -471,7 +471,7 @@ WelcomePage::WelcomePage(RpcClient* rpc, QWidget* parent)
 
   edtWalletName_ = new QLineEdit;
   edtWalletName_->setPlaceholderText(tr("default"));
-  edtWalletName_->setText(tr("default"));
+  edtWalletName_->setText(QStringLiteral("default"));
   edtWalletName_->setClearButtonEnabled(true);
   walletNameLayout->addWidget(edtWalletName_);
   registerField("walletName", edtWalletName_);
@@ -768,6 +768,9 @@ CreateSeedPage::CreateSeedPage(ConnectionManager* connMgr, QWidget* parent)
 
   // Seed display; the person reveals the words when ready.
   lblSeed_ = new QLabel(tr("[Seed phrase will appear here]"));
+  // Numbered BIP39 words must retain their original reading order.
+  lblSeed_->setTextFormat(Qt::PlainText);
+  lblSeed_->setLayoutDirection(Qt::LeftToRight);
   lblSeed_->setAlignment(Qt::AlignCenter);
   lblSeed_->setStyleSheet(
     "QLabel { "
@@ -1111,13 +1114,13 @@ void CreateSeedPage::onGenerateSeed() {
               const QString exportError = exportPayload.value("error").toString().trimmed();
               QString rollbackError;
               rollbackProvisionedWallet(wizard(), &rollbackError);
-              lblSeed_->setText("❌ Error: Wallet was created, but no seed phrase was returned.\n\n"
+              lblSeed_->setText(tr("❌ Error: Wallet was created, but no seed phrase was returned.") + "\n\n"
                                 + (exportError.isEmpty()
-                                   ? QStringLiteral("Mnemonic export fallback also returned no seed.")
+                                   ? tr("Mnemonic export fallback also returned no seed.")
                                    : exportError)
                                 + (rollbackError.isEmpty()
                                    ? QString()
-                                   : "\n\nRollback warning:\n" + rollbackError));
+                                   : "\n\n" + tr("Rollback warning:\n%1").arg(rollbackError)));
               lblSeed_->setStyleSheet("QLabel { color: #ff6b6b; background: #ffe3e3; padding: 20px; }");
               btnReveal_->setEnabled(false);
               return;
@@ -1151,11 +1154,11 @@ void CreateSeedPage::onGenerateSeed() {
             if (!alive) return;
             QString rollbackError;
             rollbackProvisionedWallet(wizard(), &rollbackError);
-            lblSeed_->setText("❌ Error: Wallet was created, but no seed phrase was returned.\n\n"
-                              "Mnemonic export fallback failed: " + exportError
+            lblSeed_->setText(tr("❌ Error: Wallet was created, but no seed phrase was returned.") + "\n\n"
+                              + tr("Mnemonic export fallback failed: %1").arg(exportError)
                               + (rollbackError.isEmpty()
                                  ? QString()
-                                 : "\n\nRollback warning:\n" + rollbackError));
+                                 : "\n\n" + tr("Rollback warning:\n%1").arg(rollbackError)));
             lblSeed_->setStyleSheet("QLabel { color: #ff6b6b; background: #ffe3e3; padding: 20px; }");
             btnReveal_->setEnabled(false);
           }
@@ -1252,27 +1255,26 @@ ConfirmSeedPage::ConfirmSeedPage(QWidget* parent)
   
   auto* layout = new QVBoxLayout;
   
-  lblPrompt_ = new QLabel();
-  lblPrompt_->setStyleSheet("QLabel { font-weight: bold; font-size: 14px; }");
-  layout->addWidget(lblPrompt_);
-  
   auto* grid = new QGridLayout;
   
   edtWord1_ = new QLineEdit;
+  edtWord1_->setLayoutDirection(Qt::LeftToRight);
   edtWord2_ = new QLineEdit;
+  edtWord2_->setLayoutDirection(Qt::LeftToRight);
   edtWord3_ = new QLineEdit;
+  edtWord3_->setLayoutDirection(Qt::LeftToRight);
   
   edtWord1_->setPlaceholderText(tr("Enter word..."));
   edtWord2_->setPlaceholderText(tr("Enter word..."));
   edtWord3_->setPlaceholderText(tr("Enter word..."));
   
-  grid->addWidget(new QLabel(tr("Word #")), 0, 0);
-  grid->addWidget(edtWord1_, 0, 1);
-  grid->addWidget(new QLabel(tr("Word #")), 1, 0);
-  grid->addWidget(edtWord2_, 1, 1);
-  grid->addWidget(new QLabel(tr("Word #")), 2, 0);
-  grid->addWidget(edtWord3_, 2, 1);
-  
+  QLineEdit* fields[] = {edtWord1_, edtWord2_, edtWord3_};
+  for (int i = 0; i < 3; ++i) {
+    wordLabels_[i] = new QLabel;
+    wordLabels_[i]->setBuddy(fields[i]);
+    grid->addWidget(wordLabels_[i], i, 0);
+    grid->addWidget(fields[i], i, 1);
+  }
   layout->addLayout(grid);
   layout->addStretch();
   setLayout(layout);
@@ -1289,14 +1291,14 @@ void ConfirmSeedPage::initializePage() {
   while (index2_ == index1_) index2_ = gen->bounded(1, 13);
   while (index3_ == index1_ || index3_ == index2_) index3_ = gen->bounded(1, 13);
   
-  // Update prompts
-  qobject_cast<QLabel*>(layout()->itemAt(1)->layout()->itemAt(0)->widget())->setText(QString("Word #%1:").arg(index1_));
-  qobject_cast<QLabel*>(layout()->itemAt(1)->layout()->itemAt(2)->widget())->setText(QString("Word #%2:").arg(index2_));
-  qobject_cast<QLabel*>(layout()->itemAt(1)->layout()->itemAt(4)->widget())->setText(QString("Word #%3:").arg(index3_));
-  
-  lblPrompt_->setText(QString("Please enter words #%1, #%2, and #%3 from your seed phrase:")
-    .arg(index1_).arg(index2_).arg(index3_));
-  
+  // Only the labels are localized. The recovery words remain in BIP39 order.
+  const int positions[] = {index1_, index2_, index3_};
+  for (int i = 0; i < 3; ++i) {
+    const auto label = tr("Word #");
+    wordLabels_[i]->setText(label + (label.endsWith('#') ? "" : " ") +
+                            QString::number(positions[i]) + ":");
+  }
+
   edtWord1_->clear();
   edtWord2_->clear();
   edtWord3_->clear();
@@ -1364,6 +1366,8 @@ RestoreSeedPage::RestoreSeedPage(QWidget* parent) : QWizardPage(parent) {
   layout->addWidget(lblInstructions);
   
   txtSeed_ = new QTextEdit;
+  txtSeed_->setLayoutDirection(Qt::LeftToRight);
+  txtSeed_->setAcceptRichText(false);
   txtSeed_->setPlaceholderText(tr(
     "Example:\n"
     "abandon ability able about above absent absorb abstract absurd abuse access accident...\n\n"
@@ -2024,6 +2028,24 @@ WalletWizard::WalletWizard(ConnectionManager* connMgr, RpcClient* rpc, QWidget* 
   setPage(Page_Completion, new CompletionPage(rpc_, this));
   setPage(Page_ImportTaproot, new ImportTaprootPage(connMgr_, this));  // Taproot import
   
+  // Different setup routes have different lengths. Recalculate on Back
+  // instead of using QWizard page IDs as step numbers.
+  connect(this, &QWizard::currentIdChanged, this, [this](int id) {
+    if (id < 0 || !page(id)) return;
+    const auto path = visitedIds();
+    const int count = path.contains(Page_ImportTaproot) ? 3
+                    : path.contains(Page_RestoreSeed) ? 4 : 5;
+    const auto progress = id == Page_Welcome ? tr("Choose a setup method")
+                        : tr("Step %1 of %2").arg(path.size()).arg(count);
+    setWindowTitle(tr("Dinero Wallet Setup  ·  %1").arg(progress));
+    page(id)->setAccessibleName(page(id)->title());
+    page(id)->setAccessibleDescription(progress + ". " + page(id)->subTitle());
+    setButtonText(QWizard::BackButton, tr("Back"));
+    setButtonText(QWizard::FinishButton, tr("Finish"));
+    setButtonText(QWizard::NextButton, id == Page_CreateSeed ? tr("Check recovery words")
+                                     : id == Page_ConfirmSeed || id == Page_RestoreSeed ? tr("Set password")
+                                     : tr("Continue"));
+  });
   setStartId(Page_Welcome);
   
   connect(this, &QWizard::finished, this, &WalletWizard::onFinished);
@@ -2108,6 +2130,7 @@ ImportTaprootPage::ImportTaprootPage(ConnectionManager* connMgr, QWidget* parent
   layout->addWidget(descLabel);
 
   edtDescriptor_ = new QLineEdit;
+  edtDescriptor_->setLayoutDirection(Qt::LeftToRight);
   edtDescriptor_->setPlaceholderText("tr(<64-character-hex-private-key>)");
   edtDescriptor_->setMinimumWidth(500);
   edtDescriptor_->setStyleSheet("QLineEdit { font-family: monospace; padding: 8px; }");

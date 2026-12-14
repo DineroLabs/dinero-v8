@@ -211,6 +211,7 @@ void PoolPanel::setupUi() {
     form->addRow("Name:", pool_name_input_);
 
     ops_url_input_ = new QLineEdit("http://127.0.0.1:4445");
+    ops_url_input_->setLayoutDirection(Qt::LeftToRight);
     ops_url_input_->setObjectName("poolEndpoint");
     ops_url_input_->setPlaceholderText(tr("http://127.0.0.1:4445"));
     ops_url_input_->setMinimumWidth(320);
@@ -218,6 +219,7 @@ void PoolPanel::setupUi() {
 
     auto* tokenRow = new QHBoxLayout();
     ops_token_input_ = new QLineEdit();
+    ops_token_input_->setLayoutDirection(Qt::LeftToRight);
     ops_token_input_->setObjectName("poolToken");
     ops_token_input_->setEchoMode(QLineEdit::Password);
     ops_token_input_->setPlaceholderText(tr("contents of /etc/dinero-sv2/ops-token"));
@@ -339,6 +341,7 @@ void PoolPanel::setupUi() {
 
     auto* change_row = new QHBoxLayout();
     payout_input_ = new QLineEdit();
+    payout_input_->setLayoutDirection(Qt::LeftToRight);
     payout_input_->setPlaceholderText(tr("din1p\xE2\x80\xA6 new fee address"));
     change_row->addWidget(payout_input_, 1);
     btn_change_payout_ = new QPushButton(tr("Change"));
@@ -384,6 +387,11 @@ void PoolPanel::setupUi() {
 
     auto* history = new QGroupBox(tr("Share activity history (stored locally)"));
     auto* history_grid = new QGridLayout(history);
+    share_quality_ = new QLabel(tr("Waiting for share counts"));
+    share_quality_->setObjectName("poolShareQuality");
+    share_quality_->setTextFormat(Qt::PlainText);
+    share_quality_->setWordWrap(true);
+    history_grid->addWidget(share_quality_, 3, 0, 1, 2);
     lbl_history_5m_ = new QLabel("—");
     lbl_history_1h_ = new QLabel("—");
     lbl_history_24h_ = new QLabel("—");
@@ -444,6 +452,7 @@ void PoolPanel::setupUi() {
     auto* earn_row = new QHBoxLayout();
     earn_row->addWidget(new QLabel(tr("Fee address:")));
     fee_address_input_ = new QLineEdit();
+    fee_address_input_->setLayoutDirection(Qt::LeftToRight);
     fee_address_input_->setObjectName("poolFeeAddress");
     fee_address_input_->setPlaceholderText(tr("the din1p... you passed as --payout-address"));
     earn_row->addWidget(fee_address_input_);
@@ -1110,6 +1119,14 @@ void PoolPanel::applyStatus(const QJsonObject& s) {
     lbl_producer_->setText(QString("<span style='color:%1;'>%2</span>"
                                    "<span style='color:#9fb3c8; font-size:11px;'> (%3 ago)</span>")
                                .arg(colour, phase.toHtmlEscaped(), poolcockpit::formatDuration(age)));
+    const auto goodShares = strictInt(s.value("accepted_shares_total"));
+    const auto badShares = strictInt(s.value("rejected_shares_total"));
+    const double totalShares = double(goodShares.value_or(0)) + double(badShares.value_or(0));
+    share_quality_->setText(!goodShares || !badShares || *goodShares < 0 || *badShares < 0
+        ? tr("Acceptance rate unavailable") : totalShares == 0 ? tr("No shares reported")
+        : tr("%1% accepted   ·   %2% rejected   ·   Last reported pool totals")
+            .arg(100.0 * *goodShares / totalShares, 0, 'f', 2)
+            .arg(100.0 * *badShares / totalShares, 0, 'f', 2));
     lbl_shares_->setText(QString("%1 accepted / %2 rejected")
                              .arg(valueOrUnavailable(s, "accepted_shares_total"),
                                   valueOrUnavailable(s, "rejected_shares_total")));
@@ -1239,6 +1256,7 @@ void PoolPanel::renderHistory() {
             if (sample.value("at").toLongLong() < now - seconds) continue;
             const qint64 accepted = sample.value("accepted").toLongLong();
             if (first < 0) first = accepted;
+            if (last >= 0 && accepted < last) return tr("Counter reset during this period");
             last = accepted;
             values.append(accepted);
         }
