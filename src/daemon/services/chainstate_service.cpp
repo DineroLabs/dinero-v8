@@ -24,6 +24,7 @@
 #include "consensus/utreexo_maturity_leaf_activation.h"
 #include "consensus/csn_replay_data.h"
 #include "daemon/services/chainstate_service.h"
+#include "daemon/wallet_adoption.h"
 #include "daemon/runtime_replay_cancellation.h"
 #include "consensus/candidate_ancestry.h"
 #include "daemon/runtime_reorg_readmission.h"
@@ -7788,8 +7789,25 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
             std::optional<RuntimeOutboxCursor> observed_head;
             {
             const auto coverage=getRuntimeWalletCoverageV3(wallet,session,metadata_index,material_limit_bytes);
-            if(!coverage.ok())return coverage.status();
+            // A stored refusal belongs to the attempt that made it: any later
+            // attempt that does not end in a refusal clears it.
+            if(!coverage.ok()){wallet.ClearLegacyReconcileRefusal(session);return coverage.status();}
             const auto& source=**coverage;
+            bool source_behind_headers=false;
+            if(!native) {
+                // The reconcile drops a never-confirmed row as cancelled only
+                // with positive evidence that no later block can hold it: a
+                // best header at the checked tip AND a peer-reported network
+                // height no higher. An offline or just-restarted node has no
+                // peer height yet (or only its own stored headers), so it
+                // keeps the retryable catch-up instead.
+                const auto sync=GetSyncSnapshot();
+                const bool known_at_tip=test_best_header_height_
+                    ? *test_best_header_height_<=source.TipHeight()
+                    : sync.has_best_header && uint32_t(sync.best_header_height)<=source.TipHeight() &&
+                      ibd_network_height_>0 && ibd_network_height_<=source.TipHeight();
+                source_behind_headers=!known_at_tip;
+            }
             // The expensive source replay above owns no selected or wallet
             // lock. Each durable wallet/index commit below holds selected
             // ownership in the established selected -> wallet -> index order.
@@ -7813,8 +7831,27 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
                 };
                 if(native)RuntimeOrdinaryDelivery::ReconcileNativeTransparentCoverageV3(
                     wallet,metadata_index,source,fenced);
-                else RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(
-                    wallet,metadata_index,source,fenced);
+                else {
+                    try {
+                        RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(
+                            wallet,metadata_index,source,fenced,source_behind_headers);
+                    } catch(const LegacyReconcileWaiting& waiting) {
+                        // Retryable: remember why, for the balance reply.
+                        wallet.ClearLegacyReconcileRefusal(session);
+                        wallet.NoteLegacyReconcileWait(session,waiting.reason);
+                        throw;
+                    } catch(const LegacyReconcileRefused& refused) {
+                        // Logged once per wallet session, so a support log
+                        // shows the cause even though nothing is stored.
+                        if(wallet.NoteLegacyReconcileRefusal(session,refused.refusal) && logger_)
+                            logger_->warning(std::string("[WalletRecovery] ")+refused.what());
+                        return Status::Invalid;
+                    } catch(...) {
+                        wallet.ClearLegacyReconcileRefusal(session);
+                        throw;
+                    }
+                    wallet.ClearLegacyReconcileRefusal(session);
+                }
             }
             applied_at.emplace(RuntimeIndexProgress{source.Head(),source.Origin().OriginHash(),
                 source.TipHash(),source.Origin().OriginHeight(),source.TipHeight()});
@@ -13435,7 +13472,17 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                 // fetching in both modes. A competing branch keeps the full walk.
                 const bool stop_at_first_gap = !importing_competing_branch;
 
+                // See HasBranchDataToConnectedBase. Cleared on every way out
+                // of the loop, and for any entry that is not offered.
+                struct ProvenReset {
+                    const CBlockIndex*& proven;
+                    ~ProvenReset() { proven = nullptr; }
+                } proven_reset{import_pass_branch_data_proven_};
+                import_pass_branch_data_proven_ = nullptr;
+
                 for (const auto& entry : branch_path) {
+                    const CBlockIndex* const proven_parent = import_pass_branch_data_proven_;
+                    import_pass_branch_data_proven_ = nullptr;
                     CBlockIndex* idx = FindBlockIndex(entry.hash);
                     if (!idx) {
                         idx = AddBlockIndex(entry.header, entry.height);
@@ -13545,7 +13592,14 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                         return;
                     }
                     idx->status |= BLOCK_HAVE_DATA;
-                    AddCandidate(idx);
+                    import_pass_branch_data_proven_ = proven_parent;
+                    // Hand this entry's answer to its child. AddCandidate has
+                    // just evaluated it (with the parent's answer in place):
+                    // an entry it accepted is eligible, and an eligible entry
+                    // has its branch data down to a connected base. Asking
+                    // again here would repeat the whole walk for every entry
+                    // that is NOT eligible (a branch above a missing body).
+                    import_pass_branch_data_proven_ = AddCandidate(idx) ? idx : nullptr;
                     if (!IsEligibleForCandidacy(idx->status) && logger_) {
                         logger_->debug("[ActivateBestChain] Block at height " +
                                       std::to_string(idx->height) +
@@ -13554,6 +13608,8 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                     }
                     imported_blocks++;
                 }
+                // The loop is over: nothing below may see what it remembered.
+                import_pass_branch_data_proven_ = nullptr;
 
                 if (!missing_block_bodies.empty()) {
                     if (logger_) {
@@ -17263,6 +17319,19 @@ consensus::SnapshotImportResult ChainstateService::LoadSnapshotFromRpc(
         return result;
     };
 
+    // A wallet recovery folder exists to rebuild wallet history from the
+    // first block. A snapshot loaded into it would make that impossible and
+    // would leave the folder refused at its next start. The start-up
+    // settings are already refused; this closes the same door at runtime.
+    if (!datadir_.empty()) {
+        std::error_code marker_error;
+        const auto marker = std::filesystem::symlink_status(
+            std::filesystem::path(datadir_) / daemon::kRecoveryTargetMarker, marker_error);
+        if (marker_error ? marker_error != std::errc::no_such_file_or_directory
+                         : marker.type() != std::filesystem::file_type::not_found)
+            return refuse("This is a wallet recovery folder: it rebuilds wallet history from the first block "
+                          "and cannot load a snapshot");
+    }
     const auto state = snapshot_bootstrap_state_.load();
     if (state == State::Loading)
         return refuse("Configured snapshot bootstrap is already loading; retry after it finishes");
@@ -18828,9 +18897,9 @@ void ChainstateService::UpdateChainwork(CBlockIndex* block_index) {
     }
 }
 
-void ChainstateService::AddCandidate(CBlockIndex* block_index) {
+bool ChainstateService::AddCandidate(CBlockIndex* block_index) {
     std::lock_guard<AnnotatedRecursiveMutex> lock(activation_mutex_);
-    if (!block_index) return;
+    if (!block_index) return false;
 
     // P0 invariant: single eligibility gate for all candidate paths.
     // #309: a not-yet-connected side branch with whole-branch data is a valid
@@ -18842,14 +18911,14 @@ void ChainstateService::AddCandidate(CBlockIndex* block_index) {
                           " height=" + std::to_string(block_index->height) +
                           " (needs BLOCK_VALID_CHAIN + BLOCK_HAVE_DATA, no failure flags)");
         }
-        return;
+        return false;
     }
     if (HasInvalidAncestor(block_index)) {
         if (logger_) {
             logger_->debug("[AddCandidate] Rejected: height=" + std::to_string(block_index->height) +
                            " has invalid ancestor");
         }
-        return;
+        return false;
     }
 
     // Remove parent from candidates (no longer a tip)
@@ -18860,11 +18929,14 @@ void ChainstateService::AddCandidate(CBlockIndex* block_index) {
     // Add this block as a new tip
     candidates_.insert(block_index);
 
+    // Debug, not info: the branch import offers every stored block again on
+    // each pass, and at info this line alone wrote gigabytes during one sync.
     if (logger_) {
-        logger_->info("[AddCandidate] Added: height=" + std::to_string(block_index->height) +
+        logger_->debug("[AddCandidate] Added: height=" + std::to_string(block_index->height) +
                      ", chainwork=..." + block_index->chainwork.substr(48, 16) +
                      ", status=" + std::to_string(block_index->status));
     }
+    return true;
 }
 
 void ChainstateService::RemoveCandidate(CBlockIndex* block_index) {
@@ -18879,6 +18951,21 @@ void ChainstateService::RemoveCandidate(CBlockIndex* block_index) {
 // a body gap above the base or if the branch never roots in the valid chain.
 bool ChainstateService::HasBranchDataToConnectedBase(CBlockIndex* block_index) {
     std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+    // The header-branch import offers a branch bottom-up, so each entry's
+    // parent was checked a moment earlier in the same pass. Both walks below
+    // answer "this block's own conditions hold, and the parent's answer is
+    // yes"; with the parent's answer in hand the walk is one step. Without
+    // this the import walked every stored block's whole ancestry on every
+    // pass: with 38,000 downloaded blocks waiting, about 700 million steps
+    // for each block connected, which slowed a full sync to a crawl.
+    if (import_pass_branch_data_proven_ && block_index &&
+        block_index->pprev == import_pass_branch_data_proven_ &&
+        !(block_index->status & (BLOCK_FAILED_VALID | BLOCK_FAILED_CHILD)) &&
+        (block_index->status & BLOCK_HAVE_DATA) &&
+        block_index->prev_hash == block_index->pprev->hash &&
+        uint64_t(block_index->pprev->height) + 1 == block_index->height)
+        return true;
+    ++branch_data_full_walks_;
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     if(orchard_snapshot_startup_) {
         const auto& floor=orchard_snapshot_startup_->base;

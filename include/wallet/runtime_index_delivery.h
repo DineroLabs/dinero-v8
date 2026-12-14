@@ -2,6 +2,7 @@
 #include "daemon/runtime_block_outbox.h"
 #include "wallet/runtime_recovery_limits.h"
 #include <optional>
+#include <stdexcept>
 #include <memory>
 #include <string>
 #include <functional>
@@ -81,6 +82,27 @@ private:
 // a coordinator must reconcile every store before declaring wallet readiness.
 // Acquire the selected checked source before this call. Initial adoption does
 // not certify the pre-origin baseline or key ownership.
+// Thrown only by ReconcileLegacyTransparentCoverageV3 when the checked tip
+// proves the wallet's rows can never reconcile (see
+// WalletManager::LegacyReconcileRefusal). Every other reconcile failure stays
+// a plain std::runtime_error and remains retryable.
+class LegacyReconcileRefused final : public std::runtime_error {
+public:
+    explicit LegacyReconcileRefused(WalletManager::LegacyReconcileRefusal value)
+        : std::runtime_error(value.Message()), refusal(std::move(value)) {}
+    WalletManager::LegacyReconcileRefusal refusal;
+};
+
+// Thrown by ReconcileLegacyTransparentCoverageV3 when it must wait
+// (retryable): "node_behind" (the node does not know it is at the checked
+// tip; reported when both apply) or "rows_above_tip".
+class LegacyReconcileWaiting final : public std::runtime_error {
+public:
+    explicit LegacyReconcileWaiting(std::string why)
+        : std::runtime_error("Coverage v3 ordinary rows above the checked tip"), reason(std::move(why)) {}
+    std::string reason;
+};
+
 class RuntimeOrdinaryDelivery {
     friend struct RuntimeOriginProjectionTestAccess;
     static WalletManager::BalanceSummary ReadCoverageBalance(WalletManager&,UTXOIndex&,
@@ -115,8 +137,13 @@ public:
     // crash between them leaves Pending and resumes from proved source bytes.
     // Chainstate owns its activation lock before entering this call; this
     // preserves the established activation -> wallet -> index lock order.
+    // source_behind_headers: the node does not know it is at the checked tip
+    // (best header above it or unknown, or no peer height at or below it), so
+    // a row the chain does not show yet may simply not be synced. Only when it
+    // is false are never-confirmed sends cancelled.
     static void ReconcileLegacyTransparentCoverageV3(WalletManager&,UTXOIndex& metadata_index,
-        const RuntimeWalletCoverageProjection&,const RuntimeIndexDelivery::V3SourceCommit& source_commit);
+        const RuntimeWalletCoverageProjection&,const RuntimeIndexDelivery::V3SourceCommit& source_commit,
+        bool source_behind_headers=false);
     // #939 native variant (Orchard-owner wallets, native class column). Same
     // two-phase commit as the legacy V3 writer. It also captures the Orchard
     // ownership inventory before the index commit and re-authenticates it in

@@ -2,6 +2,9 @@
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTcpServer>
+#include <QTcpSocket>
+#include <QJsonDocument>
+#include <memory>
 #include <QComboBox>
 #include <QTabWidget>
 #include <QPushButton>
@@ -105,6 +108,96 @@ private Q_SLOTS:
             {"error_code", "wallet_balance_not_current"},
             {"retryable", true}});
         QVERIFY(error->text().contains("Unlock this wallet to finish recovery"));
+    }
+
+    // A restore's lasting status (interrupted, waiting for unlock, incomplete)
+    // is asked for whenever a wallet is bound: at startup, and on every open
+    // from the selector, whether or not its wallet.getinfo answers.
+    void restoreStatusIsAskedWhenAWalletIsBound() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QTcpServer endpoint;
+        QVERIFY(endpoint.listen(QHostAddress::LocalHost));
+        QStringList sent;
+        QObject::connect(&endpoint, &QTcpServer::newConnection, &endpoint, [&]() {
+            while (auto* socket = endpoint.nextPendingConnection()) {
+                auto pending = std::make_shared<QByteArray>();
+                QObject::connect(socket, &QTcpSocket::readyRead, socket, [&sent, socket, pending]() {
+                    pending->append(socket->readAll());
+                    const int split = pending->indexOf("\r\n\r\n");
+                    if (split < 0) return;
+                    int length = 0;
+                    for (const auto& line : pending->left(split).split('\n'))
+                        if (line.trimmed().toLower().startsWith("content-length:"))
+                            length = line.mid(line.indexOf(':') + 1).trimmed().toInt();
+                    if (pending->size() < split + 4 + length) return;
+                    const QString method = QJsonDocument::fromJson(pending->mid(split + 4, length)).object()
+                                               .value("method").toString();
+                    sent << method;
+                    // The test answers wallet.open itself; an empty reply
+                    // would be a failed load (a modal warning).
+                    if (method == "wallet.open" || method == "wallet.load") return;
+                    // Answered with no result: no handler acts on it.
+                    const QByteArray body = R"({"result":null,"error":null})";
+                    socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n"
+                                  "Content-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                    socket->disconnectFromHost();
+                });
+                QObject::connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            }
+        });
+        qputenv("DINERO_RPC_URL", QString("http://127.0.0.1:%1/").arg(endpoint.serverPort()).toUtf8());
+        QCoreApplication::setOrganizationName("DineroRestoreStatusTest");
+        QCoreApplication::setApplicationName("IsolatedRestoreStatus");
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        auto* rpc = window.findChild<RpcClient*>();
+        QVERIFY(rpc);
+        rpc->setDatadir(dir.path());
+        rpc->setEndpoint(QUrl(QString("http://127.0.0.1:%1/").arg(endpoint.serverPort())));
+        const QString status = QStringLiteral("wallet.getrestorestatus");
+        // Requests made so far reach the endpoint (pollers keep adding others;
+        // none of them asks for the restore status).
+        const auto settle = [&]() { QTest::qWait(1000); };
+
+        // Startup (or a restart): the daemon already has a wallet open.
+        settle();
+        sent.clear();
+        QVERIFY(QMetaObject::invokeMethod(&window, "checkRescanStatus", Qt::DirectConnection));
+        QTRY_VERIFY2(sent.contains("wallet.getinfo"), "the endpoint sees no requests");
+        Q_EMIT rpc->rpcResult("wallet.getinfo", QJsonObject{{"wallet_name", "AFA"}, {"locked", true}});
+        Q_EMIT rpc->rpcResult("wallet.listwallets", QJsonArray{QStringLiteral("AFA"), QStringLiteral("India")});
+        QTRY_VERIFY2(sent.contains(status), "no restore status asked for the wallet bound at startup");
+
+        QComboBox* selector = nullptr;
+        for (auto* candidate : window.findChildren<QComboBox*>())
+            if (candidate->findText("India") >= 0) selector = candidate;
+        auto* load = window.findChild<QPushButton*>("walletLoad");
+        QVERIFY(selector && load);
+
+        // Opened from the selector; its wallet.getinfo answers.
+        settle();
+        sent.clear();
+        selector->setCurrentText("India");
+        load->click();
+        Q_EMIT rpc->rpcResult("wallet.open", QJsonObject{{"success", true}, {"wallet_name", "India"}, {"locked", true}});
+        Q_EMIT rpc->rpcResult("wallet.getinfo", QJsonObject{{"wallet_name", "India"}, {"locked", true}});
+        QTRY_VERIFY2(sent.contains(status), "no restore status asked for a wallet opened from the selector");
+
+        // Opened from the selector while its wallet.getinfo refuses (a
+        // restored wallet waiting for its unlock).
+        settle();
+        sent.clear();
+        selector->setCurrentText("AFA");
+        load->click();
+        Q_EMIT rpc->rpcResult("wallet.open", QJsonObject{{"success", true}, {"wallet_name", "AFA"}, {"locked", true}});
+        Q_EMIT rpc->rpcResult("wallet.getinfo", QJsonObject{
+            {"error", "Legacy transparent wallet is catching up to the selected chain"},
+            {"error_code", "wallet_balance_not_current"},
+            {"retryable", true}});
+        QCOMPARE(load->text(), QStringLiteral("Unlock Wallet"));
+        QTRY_VERIFY2(sent.contains(status), "no restore status asked for a wallet whose wallet.getinfo refused");
     }
     void sharedCovenantComposerMovesWithoutDuplicatingState() {
         QTemporaryDir dir;
