@@ -432,10 +432,9 @@ void PaymentsWidget::appendPaymentRow(const QJsonObject& payment)
 
     // Use selected currency rate
     QString currency = selectedCurrency_;
-    QString symbol = getCurrencySymbol(currency);
     double rate = fiatRates_.value(currency, 1.0);
     double fiatValue = amount * rate;
-    paymentTable->setItem(row, 2, new QTableWidgetItem(symbol + formatFiatAmount(fiatValue)));
+    paymentTable->setItem(row, 2, new QTableWidgetItem(formatConvertedAmount(fiatValue, currency)));
 
     auto statusItem = new QTableWidgetItem("⏳ WAITING");
     statusItem->setForeground(QBrush(QColor("#FF9800")));
@@ -613,7 +612,7 @@ void PaymentsWidget::updateFiatValues()
     for (int row = 0; row < paymentTable->rowCount(); ++row) {
         double dnrAmount = paymentTable->item(row, 1)->text().toDouble();
         double fiatValue = dnrAmount * rate;
-        paymentTable->setItem(row, 2, new QTableWidgetItem(symbol + formatFiatAmount(fiatValue)));
+        paymentTable->setItem(row, 2, new QTableWidgetItem(formatConvertedAmount(fiatValue, currency)));
     }
 
     // Update selected invoice fiat value
@@ -631,6 +630,13 @@ void PaymentsWidget::updateFiatValues()
 QString PaymentsWidget::formatDnrAmount(double amount)
 {
     return QString::number(amount, 'f', 4);
+}
+
+QString PaymentsWidget::formatConvertedAmount(double amount, const QString& currency)
+{
+    const auto symbol = getCurrencySymbol(currency);
+    const auto value = formatFiatAmount(amount);
+    return symbol.isEmpty() ? value + " " + currency : symbol + value;
 }
 
 QString PaymentsWidget::formatFiatAmount(double amount)
@@ -722,7 +728,7 @@ QString PaymentsWidget::getCurrencySymbol(const QString& currency)
         {"BNB", "⚡"},
         {"XRP", "✕"},
         {"ADA", "₳"},
-        {"DOGE", "Ð"}
+        {"DOGE", ""}  // Display the ticker once, with no ambiguous prefix.
     };
 
     return symbols.value(currency, currency);
@@ -787,10 +793,10 @@ void PaymentsWidget::populateCurrencyCombo()
             else if (code == "BNB") { emoji = "⚡"; name = "Binance Coin"; }
             else if (code == "XRP") { emoji = "✕"; name = "Ripple"; }
             else if (code == "ADA") { emoji = "₳"; name = "Cardano"; }
-            else if (code == "DOGE") { emoji = "Ð"; name = "Dogecoin"; }
+            else if (code == "DOGE") { name = "Dogecoin"; }
             else continue;
 
-            currencyCombo->addItem(QString("⭐ %1 %2 - %3").arg(emoji, code, name), code);
+            currencyCombo->addItem(QString("⭐ %1%2 - %3").arg(emoji.isEmpty() ? QString() : emoji + " ", code, name), code);
         }
 
         currencyCombo->insertSeparator(currencyCombo->count());
@@ -833,7 +839,7 @@ void PaymentsWidget::populateCurrencyCombo()
     currencyCombo->addItem("⚡ BNB - Binance Coin", "BNB");
     currencyCombo->addItem("✕ XRP - Ripple", "XRP");
     currencyCombo->addItem("₳ ADA - Cardano", "ADA");
-    currencyCombo->addItem("Ð DOGE - Dogecoin", "DOGE");
+    currencyCombo->addItem("DOGE - Dogecoin", "DOGE");
 
     currencyCombo->setCurrentIndex(0);
 }

@@ -21,6 +21,25 @@
 #include <stdexcept>
 #include <set>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <cstdio>
+#include "wallet/wallet_paths.h"
+#ifdef _WIN32
+#include <io.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 namespace dinero {
 namespace {
@@ -1039,21 +1058,279 @@ std::optional<Receipt> V3Receipt(sqlite3* db,const WalletIndexV3OwnerToken& owne
     return result;
 }
 void CurrentBalanceReceipt(const std::optional<Receipt>& receipt,const RuntimeWalletCoverageProjection& source);
+// Legacy v3 reconcile only: rows the checked source does not prove, sorted by
+// their STORED heights. A row created (or recorded spent) above the checked
+// tip is not synced yet; anything else at or below the tip is history this
+// chain does not contain. Height-0 (unconfirmed) rows are judged by the chain
+// in CoverageOrdinaryRows instead: confirmed since, or, once the node knows it
+// is at the tip, a send that never confirmed and is dropped as cancelled.
+struct CoverageRowFindings {
+    int64_t tip_height=0;
+    // True unless the node knows its best header is at the checked tip: an
+    // unknown best header counts as behind, so nothing is dropped as cancelled.
+    bool source_behind_headers=false;
+    uint64_t not_on_chain=0,unconfirmed=0,above_tip=0;
+    int64_t first_height=0;
+    void Note(int64_t height,int64_t spend_height) {
+        if(height>tip_height||spend_height>tip_height)++above_tip;
+        else if(height<=0)++unconfirmed;
+        else{if(!not_on_chain||height<first_height)first_height=height;++not_on_chain;}
+    }
+    // A legacy row marked spent without a confirmed spend, whose coin the
+    // chain shows created but not spent that way at the checked tip: the spend
+    // is not synced yet while the node is behind its headers. At the tip it
+    // never confirmed: it is cancelled and the chain's (unspent) state wins.
+    // The coin itself is on the chain, so never "not on chain".
+    void NoteUnseenSpend(int64_t height) {
+        if(height>tip_height||source_behind_headers)++above_tip;
+    }
+    bool Any() const {return not_on_chain||unconfirmed||above_tip;}
+};
 struct CoverageOrdinaryPlan {
     std::set<TxOutPoint> existing_coins;
     std::set<std::string> existing_history;
     std::set<std::string> unconfirm_history;
     std::set<std::string> approved_pre_origin_spends;
+    // Legacy v3 reconcile at a known tip: unconfirmed rows the chain does not
+    // contain. The writer deletes them before applying the chain's rows.
+    std::set<TxOutPoint> cancelled_coins;
+    std::set<std::string> cancelled_history;
+    // One JSON object per dropped or overridden row, written to the
+    // set-aside file before the commit that removes it.
+    std::vector<std::string> set_aside;
 };
+std::string SetAsideJsonText(const std::string& value) {
+    std::string out="\"";
+    for(const unsigned char c:value) {
+        if(c=='"'||c=='\\'){out+='\\';out+=char(c);}
+        else if(c<0x20){char hex[8];std::snprintf(hex,sizeof(hex),"\\u%04x",c);out+=hex;}
+        else out+=char(c);
+    }
+    return out+"\"";
+}
+std::string SetAsideColumn(sqlite3_stmt* q,int column) {
+    switch(sqlite3_column_type(q,column)) {
+    case SQLITE_NULL:return "null";
+    case SQLITE_INTEGER:return std::to_string(sqlite3_column_int64(q,column));
+    case SQLITE_FLOAT:{char text[64];std::snprintf(text,sizeof(text),"%.8f",sqlite3_column_double(q,column));return text;}
+    default:{const auto* t=reinterpret_cast<const char*>(sqlite3_column_text(q,column));
+             return SetAsideJsonText(t?std::string(t,size_t(sqlite3_column_bytes(q,column))):std::string());}
+    }
+}
+// utxos columns as selected in CoverageOrdinaryRows.
+std::string SetAsideCoin(sqlite3_stmt* q,const char* reason) {
+    return std::string("{\"kind\":\"coin\",\"reason\":")+SetAsideJsonText(reason)+
+        ",\"txid\":"+SetAsideColumn(q,1)+",\"vout\":"+SetAsideColumn(q,2)+
+        ",\"amount_una\":"+SetAsideColumn(q,3)+",\"height\":"+SetAsideColumn(q,5)+
+        ",\"is_spent\":"+SetAsideColumn(q,7)+",\"spent_txid\":"+SetAsideColumn(q,8)+
+        ",\"spent_height\":"+SetAsideColumn(q,9)+"}";
+}
+// Flush a written file to the drive (F_FULLFSYNC where available).
+bool SyncPath(const std::filesystem::path& path) {
+#ifdef _WIN32
+    const int fd=::_wopen(path.c_str(),_O_RDWR|_O_BINARY);
+    if(fd<0)return false;
+    const bool ok=::_commit(fd)==0;::_close(fd);return ok;
+#else
+    const int fd=::open(path.c_str(),O_RDONLY);
+    if(fd<0)return false;
+#ifdef F_FULLFSYNC
+    const bool ok=::fcntl(fd,F_FULLFSYNC)==0||::fsync(fd)==0;
+#else
+    const bool ok=::fsync(fd)==0;
+#endif
+    ::close(fd);return ok;
+#endif
+}
+// Move a synced temp file into a name that does not exist yet; never replaces.
+bool PublishNewFile(const std::filesystem::path& tmp,const std::filesystem::path& target) {
+    std::error_code ec;
+#ifdef _WIN32
+    const bool ok=::MoveFileExW(tmp.c_str(),target.c_str(),MOVEFILE_WRITE_THROUGH);
+#else
+    // link() refuses an existing target, so nothing is ever replaced.
+    const bool ok=::link(tmp.c_str(),target.c_str())==0;
+    if(ok) {
+        const int dir=::open(target.parent_path().c_str(),O_RDONLY);
+        if(dir>=0){(void)::fsync(dir);::close(dir);}
+    }
+#endif
+    std::filesystem::remove(tmp,ec);
+    return ok;
+}
+std::filesystem::path TempBeside(const std::filesystem::path& target) {
+    auto tmp=target;tmp+=u8".tmp";
+    std::error_code ec;std::filesystem::remove(tmp,ec);
+    return tmp;
+}
+void WriteNewFileDurably(const std::filesystem::path& target,const std::string& text) {
+    const auto tmp=TempBeside(target);
+    bool ok=false;
+    {
+        std::ofstream out(tmp,std::ios::binary|std::ios::trunc);
+        out.write(text.data(),std::streamsize(text.size()));out.flush();ok=bool(out);
+    }
+#ifndef _WIN32
+    std::error_code perms;
+    std::filesystem::permissions(tmp,std::filesystem::perms::owner_read|std::filesystem::perms::owner_write,
+        std::filesystem::perm_options::replace,perms);
+#endif
+    if(!ok||!SyncPath(tmp)||!PublishNewFile(tmp,target)) {
+        std::error_code ec;std::filesystem::remove(tmp,ec);Fail("Wallet set-aside file write failed");
+    }
+}
+std::string WalletFileOf(sqlite3* db) {
+    const char* wallet_file=sqlite3_db_filename(db,"main");
+    if(!wallet_file||!*wallet_file)Fail("Wallet set-aside location unavailable");
+    return wallet_file;
+}
+// Owner policy: before the first row is removed, a complete copy of the
+// wallet as it is on disk (the last committed state, read through a separate
+// connection) is kept next to it. One copy per checked tip; an existing one is
+// kept. Never overwritten or deleted. Returns its path (UTF-8).
+std::string BackUpWalletBeforeSetAside(sqlite3* db,const RuntimeWalletCoverageProjection& source) {
+    const auto wallet_file=WalletFileOf(db);
+    const auto name=wallet_file+".backup-before-set-aside-"+source.TipHash().GetHex().substr(0,16)+".sqlite";
+    const auto target=wallet::Utf8Path(name);
+    std::error_code ec;
+    if(std::filesystem::exists(target,ec))return name;
+    if(ec)Fail("Wallet backup location unavailable");
+    const auto tmp=TempBeside(target);
+    sqlite3* from=nullptr;sqlite3* to=nullptr;bool ok=false;
+    if(sqlite3_open_v2(wallet_file.c_str(),&from,SQLITE_OPEN_READONLY,nullptr)==SQLITE_OK&&
+       sqlite3_open_v2(wallet::Utf8String(tmp).c_str(),&to,SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE,nullptr)==SQLITE_OK) {
+        sqlite3_busy_timeout(from,5000);
+        if(auto* copy=sqlite3_backup_init(to,"main",from,"main")) {
+            const int rc=sqlite3_backup_step(copy,-1);
+            ok=sqlite3_backup_finish(copy)==SQLITE_OK&&rc==SQLITE_DONE;
+        }
+    }
+    if(from)sqlite3_close(from);
+    if(to)ok=sqlite3_close(to)==SQLITE_OK&&ok;
+#ifndef _WIN32
+    std::filesystem::permissions(tmp,std::filesystem::perms::owner_read|std::filesystem::perms::owner_write,
+        std::filesystem::perm_options::replace,ec);
+#endif
+    if(!ok||!SyncPath(tmp)||!PublishNewFile(tmp,target)) {
+        std::filesystem::remove(tmp,ec);Fail("Wallet backup before set-aside failed");
+    }
+    return name;
+}
+// The rows a legacy reconcile removes, next to the wallet file, synced before
+// the commit that removes them. A retry with the same rows at the same tip
+// reuses its file; a different set gets the next number. Never overwritten or
+// deleted. Row identifiers, amounts and heights only: no keys or bodies.
+// Returns the file's path (UTF-8).
+std::string WriteSetAsideFile(sqlite3* db,const std::vector<std::string>& rows,
+        const RuntimeWalletCoverageProjection& source,const std::string& backup) {
+    const auto wallet_file=WalletFileOf(db);
+    std::string text="{\"kind\":\"header\",\"note\":"+SetAsideJsonText(
+        "Records this wallet held that the node's chain does not contain. Setting up the wallet "
+        "on this node removes them from the wallet; the wallet's keys are unchanged. A complete "
+        "copy of the wallet from before the removal is kept in the backup file named here.")+
+        ",\"backup\":"+SetAsideJsonText(wallet::Utf8String(wallet::Utf8Path(backup).filename()))+
+        ",\"tip_height\":"+std::to_string(source.TipHeight())+
+        ",\"tip_hash\":"+SetAsideJsonText(source.TipHash().GetHex())+"}\n";
+    for(const auto& row:rows)text+=row+"\n";
+    const auto base=wallet_file+".recovery-set-aside-"+source.TipHash().GetHex().substr(0,16);
+    for(int n=1;n<1000;++n) {
+        const auto name=base+(n==1?std::string():"-"+std::to_string(n))+".jsonl";
+        const auto path=wallet::Utf8Path(name);
+        std::error_code ec;
+        if(std::filesystem::exists(path,ec)) {
+            std::ifstream existing(path,std::ios::binary);std::stringstream held;held<<existing.rdbuf();
+            if(existing&&held.str()==text)return name;
+            continue;
+        }
+        if(ec)Fail("Wallet set-aside location unavailable");
+        WriteNewFileDurably(path,text);
+        return name;
+    }
+    Fail("Wallet set-aside file names exhausted");
+}
+std::string SetAsideHex(const uint8_t* data,size_t size) {
+    static const char* digits="0123456789abcdef";std::string out;
+    for(size_t i=0;i<size;++i){out+=digits[data[i]>>4];out+=digits[data[i]&15];}
+    return out;
+}
+// A prepared payment: its identity and request, never its signed body.
+std::string SetAsidePayment(const PendingPayment& p,const char* reason) {
+    std::string out=std::string("{\"kind\":\"payment\",\"reason\":")+SetAsideJsonText(reason)+
+        ",\"txid\":"+SetAsideJsonText(p.txid)+",\"address\":"+SetAsideJsonText(p.intent.address)+
+        ",\"amount_una\":"+std::to_string(p.intent.amount_una)+",\"fee_una\":"+std::to_string(p.fee_una)+
+        ",\"created_at\":"+std::to_string(p.created_at);
+    if(p.intent.request) {
+        const auto& r=*p.intent.request;
+        out+=",\"request_domain\":"+std::to_string(static_cast<uint64_t>(r.domain))+
+            ",\"request_owner\":"+SetAsideJsonText(SetAsideHex(r.owner.data(),r.owner.size()))+
+            ",\"request_id\":"+SetAsideJsonText(SetAsideHex(r.id.data(),r.id.size()));
+    }
+    return out+"}";
+}
+// The notice the app shows once: counts and file names only (no folder,
+// which can hold the user's name). In this commit, so it exists exactly when
+// the rows are gone.
+void WriteRecoverySetAsideNotice(sqlite3* db,size_t count,size_t payments,const std::string& file,
+        const std::string& backup,uint32_t tip_height) {
+    bool present=false;
+    {
+        Statement columns(db,"PRAGMA table_info(wallet_meta)");int rc;
+        while((rc=sqlite3_step(columns.value))==SQLITE_ROW)
+            present|=sqlite3_column_type(columns.value,1)==SQLITE_TEXT&&
+                std::string_view(reinterpret_cast<const char*>(sqlite3_column_text(columns.value,1)))=="recovery_set_aside_notice";
+        if(rc!=SQLITE_DONE)Fail("Wallet set-aside notice schema unavailable");
+    }
+    if(!present)Exec(db,"ALTER TABLE wallet_meta ADD COLUMN recovery_set_aside_notice TEXT");
+    const auto name=[](const std::string& path){return wallet::Utf8String(wallet::Utf8Path(path).filename());};
+    const std::string notice="{\"count\":"+std::to_string(count)+",\"payments\":"+std::to_string(payments)+
+        ",\"file\":"+SetAsideJsonText(name(file))+",\"backup\":"+SetAsideJsonText(name(backup))+
+        ",\"tip_height\":"+std::to_string(tip_height)+"}";
+    Statement save(db,"UPDATE wallet_meta SET recovery_set_aside_notice=? WHERE id=1");
+    save.Text(1,notice);save.Done();
+    if(sqlite3_changes(db)!=1)Fail("Wallet set-aside notice unavailable");
+}
+// transactions columns as selected in CoverageOrdinaryRows.
+std::string SetAsideHistory(sqlite3_stmt* q,const char* reason) {
+    return std::string("{\"kind\":\"history\",\"reason\":")+SetAsideJsonText(reason)+
+        ",\"txid\":"+SetAsideColumn(q,1)+",\"height\":"+SetAsideColumn(q,2)+
+        ",\"category\":"+SetAsideColumn(q,5)+",\"amount\":"+SetAsideColumn(q,6)+"}";
+}
 CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const OrdinaryOwnership& scripts,
         const RuntimeWalletCoverageProjection& source,bool recover_missing_originated=false,
-        bool allow_legacy_spenderless_spent=false,bool allow_proved_pre_origin_spend=false) {
+        bool allow_legacy_spenderless_spent=false,bool allow_proved_pre_origin_spend=false,
+        CoverageRowFindings* findings=nullptr) {
     CoverageOrdinaryPlan plan;int rc;
+    const bool cancel_unconfirmed=findings&&!findings->source_behind_headers;
     Statement coins(db,"SELECT wallet_id,txid,vout,amount,script_pubkey,height,is_coinbase,is_spent,spent_txid,spent_height FROM utxos");
     while((rc=sqlite3_step(coins.value))==SQLITE_ROW) {
         auto* q=coins.value;const auto point=CoveragePoint(q,1,2);const auto found=source.ObservedCoins().find(point);
-        if(CoverageInt(q,0)!=wallet_id||found==source.ObservedCoins().end()||!plan.existing_coins.insert(point).second)
-            Fail("Coverage ordinary row outside proved history");
+        // Without findings every unproved row fails at once, as before.
+        // With findings (the one-time legacy reconcile) the chain wins: a
+        // row it does not prove is set aside at a known tip; behind the
+        // headers or above the checked tip it may still be synced.
+        const auto unproved=[&](const char* reason) {
+            if(!findings)Fail(reason);
+            const auto row_height=CoverageInt(q,5);
+            const auto row_spend=sqlite3_column_type(q,9)==SQLITE_NULL?0:CoverageInt(q,9);
+            if(row_height>findings->tip_height||row_spend>findings->tip_height||!cancel_unconfirmed) {
+                ++findings->above_tip;return;
+            }
+            plan.existing_coins.erase(point);plan.cancelled_coins.insert(point);
+            plan.set_aside.push_back(SetAsideCoin(q,row_height<=0?"never confirmed":"not on this chain"));
+        };
+        // A coin the chain proves created, whose recorded spend it does not
+        // show: behind the headers the spend may still be synced; at a known
+        // tip the chain's spend state replaces the recorded one.
+        const auto unseen_spend=[&](int64_t row_height) {
+            const auto row_spend=sqlite3_column_type(q,9)==SQLITE_NULL?0:CoverageInt(q,9);
+            if(row_height>findings->tip_height||row_spend>findings->tip_height||!cancel_unconfirmed) {
+                ++findings->above_tip;return;
+            }
+            plan.set_aside.push_back(SetAsideCoin(q,"recorded spend not on this chain"));
+        };
+        if(CoverageInt(q,0)!=wallet_id)Fail("Coverage ordinary row outside proved history");
+        if(found==source.ObservedCoins().end()){unproved("Coverage ordinary row outside proved history");continue;}
+        if(!plan.existing_coins.insert(point).second)Fail("Coverage ordinary row outside proved history");
         const auto script=Unhex(CoverageText(q,4));const auto spent=CoverageInt(q,7);
         const auto amount=CoverageInt(q,3),height=CoverageInt(q,5),coinbase=CoverageInt(q,6);
         if(!scripts.addresses.contains(script)||(spent!=0&&spent!=1))Fail("Coverage ordinary owner or spend flag invalid");
@@ -1067,9 +1344,12 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
         if(spent&&!legacy_spenderless){spender=CoverageText(q,8);spend_height=CoverageInt(q,9);}
         else if(sqlite3_column_type(q,8)!=SQLITE_NULL||sqlite3_column_type(q,9)!=SQLITE_NULL)
             Fail("Coverage ordinary unspent row has spender metadata");
+        // An unconfirmed (height-0) row matches the chain's creation at any
+        // height: it confirmed after the wallet was written; the writer
+        // records the chain's height.
         const auto matches_creation=[&](const auto& coin) {
             return script==coin.output.scriptPubKey&&amount==int64_t(coin.output.value.GetUna())&&
-                height==coin.height&&coinbase==coin.coinbase;
+                (height==coin.height||(findings&&height<=0))&&coinbase==coin.coinbase;
         };
         if(legacy_spenderless) {
             // The old spendUTXO writer only set is_spent. Accept that exact
@@ -1085,18 +1365,36 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
                     Fail("Coverage ordinary legacy spend has ambiguous proved versions");
                 proved_spender=candidate;
             }
-            if(!proved_spender)Fail("Coverage ordinary legacy spend lacks a proved version");
+            if(!proved_spender) {
+                const bool creation_proved=std::any_of(found->second.begin(),found->second.end(),matches_creation);
+                if(findings&&creation_proved){unseen_spend(height);continue;}
+                unproved("Coverage ordinary legacy spend lacks a proved version");continue;
+            }
+        } else if(findings&&spent&&spend_height<=0) {
+            // A recorded spend that was unconfirmed when the wallet was
+            // written. The chain decides: the same spender confirmed since,
+            // or (at a known tip) it never mined and the coin stays unspent.
+            if(!std::any_of(found->second.begin(),found->second.end(),matches_creation)) {
+                unproved("Coverage ordinary row lacks a proved version");continue;
+            }
+            const bool confirmed=std::any_of(found->second.begin(),found->second.end(),[&](const auto& coin) {
+                return matches_creation(coin)&&coin.spent&&spender==coin.spent->txid.AsUint256().GetHex();
+            });
+            if(!confirmed)unseen_spend(height);
         } else {
             const bool proved=std::any_of(found->second.begin(),found->second.end(),[&](const auto& coin) {
                 return matches_creation(coin)&&
                     (spent?(coin.spent&&spender==coin.spent->txid.AsUint256().GetHex()&&
                         spend_height==coin.spent->height):!coin.spent);
             });
-            if(!proved)Fail("Coverage ordinary row lacks a proved version");
+            if(!proved&&findings&&std::any_of(found->second.begin(),found->second.end(),matches_creation)) {
+                unseen_spend(height);continue;
+            }
+            if(!proved){unproved("Coverage ordinary row lacks a proved version");continue;}
         }
     }
     if(rc!=SQLITE_DONE)Fail("Coverage ordinary inventory incomplete");
-    Statement history(db,"SELECT wallet_id,txid,height,is_coinbase,confirmations FROM transactions");
+    Statement history(db,"SELECT wallet_id,txid,height,is_coinbase,confirmations,category,amount FROM transactions");
     while((rc=sqlite3_step(history.value))==SQLITE_ROW) {
         auto* q=history.value;const auto id=CoverageText(q,1);const auto height=CoverageInt(q,2),coinbase=CoverageInt(q,3);
         if(CoverageInt(q,0)!=wallet_id||id.size()!=64||height<0||height>UINT32_MAX||
@@ -1104,17 +1402,43 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
             Fail("Coverage history row malformed");
         const auto txid=TxId(uint256::FromHexUnsafe(id));if(txid.AsUint256().GetHex()!=id)Fail("Coverage history identity malformed");
         const auto found=source.Transactions().find(txid);
+        // The chain wins (legacy reconcile only): a row it does not contain
+        // is dropped at a known tip and set aside; the writer re-creates any
+        // history the chain does contain.
+        const auto drop_history=[&](const char* reason,int64_t row_height) {
+            if(row_height>findings->tip_height||findings->source_behind_headers){++findings->above_tip;return;}
+            plan.cancelled_history.insert(id);plan.set_aside.push_back(SetAsideHistory(q,reason));
+        };
         if(height>0) {
             const auto observed=source.ObservedTransactions().find(txid);
             if(observed==source.ObservedTransactions().end()||
-               !std::any_of(observed->second.begin(),observed->second.end(),[&](const auto& h){return h.height==height&&h.coinbase==bool(coinbase);}))
-                Fail("Coverage confirmed history lacks a proved version");
+               !std::any_of(observed->second.begin(),observed->second.end(),[&](const auto& h){return h.height==height&&h.coinbase==bool(coinbase);})) {
+                if(!findings)Fail("Coverage confirmed history lacks a proved version");
+                drop_history("not on this chain",height);continue;
+            }
             if(found==source.Transactions().end())plan.unconfirm_history.insert(id);
         }
-        if(found!=source.Transactions().end()&&found->second.coinbase!=bool(coinbase))Fail("Coverage history kind mismatch");
+        if(findings&&height==0&&found==source.Transactions().end()) {
+            // A transaction that has not confirmed on this chain. Behind the
+            // headers it may still be in a later block. At a known tip it
+            // never mined and is dropped as cancelled (any category, also an
+            // unconfirmed receive, a shield or an unshield: the legacy note
+            // store neither counts a pending note nor keeps a pending spend
+            // across a reopen).
+            drop_history("never confirmed",0);
+            continue;
+        }
+        if(found!=source.Transactions().end()&&found->second.coinbase!=bool(coinbase)) {
+            if(!findings)Fail("Coverage history kind mismatch");
+            // The chain has this transaction, but not as recorded: the
+            // writer re-creates it from the chain.
+            drop_history("recorded differently from this chain",height);continue;
+        }
         plan.existing_history.insert(id);
     }
     if(rc!=SQLITE_DONE)Fail("Coverage history inventory incomplete");
+    // The caller refuses the wallet; the rest of the plan is never used.
+    if(findings&&findings->Any())return plan;
     for(const auto& [id,versions]:source.ObservedTransactions())for(const auto& activity:versions) {
         bool spends=false;
         for(const auto& input:activity.inputs) {
@@ -1147,6 +1471,16 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
 void WriteCoverageOrdinary(sqlite3* db,int wallet_id,const OrdinaryOwnership& scripts,
         const RuntimeWalletCoverageProjection& source,const CoverageOrdinaryPlan& plan,
         bool recover_missing_originated=false,bool allow_proved_pre_origin_spend=false) {
+    for(const auto& point:plan.cancelled_coins) {
+        Statement remove(db,"DELETE FROM utxos WHERE wallet_id=? AND txid=? AND vout=?");
+        remove.Int(1,wallet_id);remove.Text(2,point.txid.AsUint256().GetHex());remove.Int(3,point.vout);remove.Done();
+        if(sqlite3_changes(db)!=1)Fail("Coverage ordinary cancelled coin removal failed");
+    }
+    for(const auto& id:plan.cancelled_history) {
+        Statement remove(db,"DELETE FROM transactions WHERE wallet_id=? AND txid=?");
+        remove.Int(1,wallet_id);remove.Text(2,id);remove.Done();
+        if(sqlite3_changes(db)<1)Fail("Coverage ordinary cancelled history removal failed");
+    }
     for(const auto& point:plan.existing_coins)if(!source.Coins().contains(point)) {
         // Only a matched, proved former creation can be removed.
         Statement remove(db,"DELETE FROM utxos WHERE wallet_id=? AND txid=? AND vout=?");
@@ -1987,7 +2321,7 @@ void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverage(WalletManager& 
 
 void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(WalletManager& wallet,UTXOIndex& index,
         const RuntimeWalletCoverageProjection& source,
-        const RuntimeIndexDelivery::V3SourceCommit& source_commit) {
+        const RuntimeIndexDelivery::V3SourceCommit& source_commit,bool source_behind_headers) {
     const auto& origin=source.Origin();
     if(!source_commit || origin.imported_cohort_ || origin.index_scripts_ || !source.replay_ ||
        source.Head()!=source.replay_->Head())
@@ -2016,14 +2350,33 @@ void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(WalletManager
     const auto index_scripts=IndexScripts(paths,scripts.historical);
     auto pin=lease->CopyRecoverySeed(origin.session_);
     lease->ValidateRecoveryInventoryInTransaction(*pin);
-    if(!lease->ReadPendingPaymentsInTransaction(*pin).empty())
-        Fail("Coverage v3 ordinary has pending payments");
-    {
-        Statement pending(db,"SELECT 1 FROM transactions WHERE height=0 AND category IN ('send','shield','unshield') LIMIT 1");
-        if(sqlite3_step(pending.value)!=SQLITE_DONE)
-            Fail("Coverage v3 ordinary has unresolved local history");
-    }
-    const auto plan=CoverageOrdinaryRows(db,wallet.current_wallet_id_,scripts,source,true,true,true);
+    // Payments this wallet staged itself (owner policy): a signed payment has
+    // no expiry, so waiting does not settle it. At a known tip every one is
+    // set aside: its inputs are freed and its request is blocked from being
+    // issued again (so it can never pay twice); one the chain contains is
+    // recorded from the chain as usual. Behind the headers they wait.
+    // Unconfirmed history and coin rows are judged in CoverageOrdinaryRows.
+    const auto payments=lease->ReadPendingPaymentsInTransaction(*pin);
+    std::set<std::string> payment_txids;
+    for(const auto& p:payments)payment_txids.insert(p.txid);
+    uint64_t unconfirmed=0;
+    CoverageRowFindings findings;findings.tip_height=int64_t(source.TipHeight());
+    findings.source_behind_headers=source_behind_headers;
+    auto plan=CoverageOrdinaryRows(db,wallet.current_wallet_id_,scripts,source,true,true,true,&findings);
+    if(!payments.empty()&&source_behind_headers)++findings.above_tip;
+    // Rows above the checked tip may still be proved by later blocks.
+    if(findings.above_tip)
+        throw LegacyReconcileWaiting(source_behind_headers?"node_behind":"rows_above_tip");
+    for(const auto& p:payments)
+        plan.set_aside.push_back(SetAsidePayment(p,source.Transactions().contains(TxId(uint256::FromHexUnsafe(p.txid)))?
+            "prepared payment confirmed on this chain":"prepared payment never confirmed"));
+    if(findings.not_on_chain)
+        throw LegacyReconcileRefused({WalletManager::LegacyReconcileRefusal::Kind::HistoryNotOnChain,
+            findings.not_on_chain,uint32_t(findings.first_height),source.TipHash().GetHex()});
+    unconfirmed+=findings.unconfirmed;
+    if(unconfirmed)
+        throw LegacyReconcileRefused({WalletManager::LegacyReconcileRefusal::Kind::UnconfirmedSends,
+            unconfirmed,0,source.TipHash().GetHex()});
     if(OrdinaryColumns(db)) {
         Statement q(db,"SELECT runtime_ordinary_receipt,runtime_ordinary_invalid FROM wallet_meta WHERE id=1");
         if(sqlite3_step(q.value)!=SQLITE_ROW)Fail("Coverage v3 ordinary metadata missing");
@@ -2047,6 +2400,14 @@ void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(WalletManager
         bool wallet_committed=false;
         source_commit([&] {
             if(wallet_committed)Fail("Coverage v3 ordinary source commit already used");
+            // The dropped rows reach the disk before the commit removes them.
+            if(!plan.set_aside.empty()) {
+                const auto backup=BackUpWalletBeforeSetAside(db,source);
+                const auto file=WriteSetAsideFile(db,plan.set_aside,source,backup);
+                WriteRecoverySetAsideNotice(db,plan.set_aside.size(),payments.size(),file,backup,source.TipHeight());
+            }
+            // Before the history rows go: the payment owner checks them.
+            if(!payment_txids.empty())(void)lease->SetAsidePendingPaymentsInTransaction(*pin,payment_txids);
             WriteCoverageOrdinary(db,wallet.current_wallet_id_,scripts,source,plan,true,true);
             // The sync_meta trigger revokes older receipts. Seal only after
             // the scan height and all ordinary rows are in this transaction.

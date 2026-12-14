@@ -64,6 +64,7 @@
 #  endif
 #endif
 #include "mainwindow.h"
+#include "desktopstyle.h"
 #include "build_identity.h"
 #include "debugconsole.h"
 #include "portcheck.h"
@@ -1692,6 +1693,7 @@ static std::optional<QString> selectLegacySnapshotDataDir(const QString& origina
         QPoint(0, switchLanguage->height())));
     if (!selectedLanguage) { updateWording(); continue; }
     languageCode = selectedLanguage->data().toString();
+    QApplication::setLayoutDirection(dinero::qt::i18n::TextDirection(languageCode));
     loadCatalog();
     settings.setValue(dinero::qt::i18n::LanguageSettingsKey(), languageCode);
     settings.sync();
@@ -1910,6 +1912,9 @@ int main(int argc, char** argv) {
   app.setApplicationName("Dinero");
   app.setApplicationVersion(QStringLiteral(DINERO_RELEASE_TAG));
   app.setOrganizationName("Dinero");
+  QApplication::setLayoutDirection(dinero::qt::i18n::TextDirection(
+      dinero::qt::i18n::CurrentLanguageCode()));
+  DesktopStyle::install();
 
   // Install suppressing message handler early to prevent console output
   // This will be replaced with the full Debug Console handler later
@@ -1948,7 +1953,10 @@ int main(int argc, char** argv) {
   // The legacy-data dialog can change the language before the wallet opens.
   // Install its final choice now, before constructing the main UI. Locale,
   // amount formatting, and recovery words remain unchanged.
-  dinero::qt::i18n::InstallTranslator(app);
+  const bool localized = dinero::qt::i18n::InstallTranslator(app);
+  QApplication::setLayoutDirection(localized
+      ? dinero::qt::i18n::TextDirection(dinero::qt::i18n::CurrentLanguageCode())
+      : Qt::LeftToRight);
 
   // Single-instance guard. dinero-qt embeds and manages a dinerod bound to
   // fixed ports (RPC 20998 / P2P 20999) against this datadir. A second GUI

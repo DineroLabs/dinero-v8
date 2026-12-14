@@ -484,6 +484,11 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
 message(STATUS "Found Qt6: ${Qt6_VERSION}")
 find_package(Qt6 REQUIRED COMPONENTS LinguistTools)
 
+# Locale names and English translation keys must survive the Windows code page.
+if(MSVC)
+  add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/utf-8>")
+endif()
+
 if(BUILD_TESTING)
   find_package(Qt6 REQUIRED COMPONENTS Test)
 endif()
@@ -594,6 +599,15 @@ set(GUI_SOURCES
   src/connection_manager.h
   src/mainwindow.cpp
   src/mainwindow.h
+  src/desktopstyle.cpp
+  src/desktopstyle.h
+  src/desktopshell.cpp
+  src/desktopshell.h
+  src/desktopwallet.cpp
+  src/desktopoperations.cpp
+  src/dinerosign.h
+  src/miningcinema.cpp
+  src/miningcinema.h
   src/walletwizard.cpp
   src/walletwizard.h
   src/QrUtil.cpp
@@ -1508,7 +1522,8 @@ if(BUILD_TESTING)
       FILES ${DINERO_QT_QM_FILES})
     add_test(NAME QtI18nChain
              COMMAND test_i18n "${CMAKE_CURRENT_BINARY_DIR}/i18n/dinero_de.qm"
-                               "${CMAKE_CURRENT_BINARY_DIR}/i18n/dinero_sl.qm")
+                               "${CMAKE_CURRENT_BINARY_DIR}/i18n/dinero_sl.qm"
+                               "$<TARGET_FILE:Qt6::lupdate>" "${CMAKE_CURRENT_SOURCE_DIR}/src")
   endif()
 
   add_test(NAME QtSeedPhraseNeverTranslated
@@ -1533,6 +1548,27 @@ if(BUILD_TESTING)
     QT_NO_KEYWORDS $<TARGET_PROPERTY:dinero-qt,COMPILE_DEFINITIONS>)
   add_test(NAME WalletNavigation COMMAND test_wallet_navigation)
   set_tests_properties(WalletNavigation PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
+
+  add_executable(test_desktop_shell ${_wallet_test_sources} tests/test_desktop_shell.cpp)
+  target_link_libraries(test_desktop_shell PRIVATE
+    $<TARGET_PROPERTY:dinero-qt,LINK_LIBRARIES> Qt6::Test)
+  target_include_directories(test_desktop_shell PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src $<TARGET_PROPERTY:dinero-qt,INCLUDE_DIRECTORIES>)
+  target_compile_definitions(test_desktop_shell PRIVATE
+    QT_NO_KEYWORDS $<TARGET_PROPERTY:dinero-qt,COMPILE_DEFINITIONS>)
+  add_test(NAME DesktopShell COMMAND test_desktop_shell)
+  set_tests_properties(DesktopShell PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 90)
+
+  # Repeatable native Qt captures on the current host. Only the isolated test
+  # application runs. No live node or real wallet is used in these captures.
+  add_custom_target(desktop_visual_test DEPENDS test_desktop_shell)
+  foreach(_scale IN ITEMS 1 1.5 2)
+    add_custom_command(TARGET desktop_visual_test POST_BUILD
+      COMMAND "${CMAKE_COMMAND}" -E env "QT_QPA_PLATFORM=offscreen" "QT_SCALE_FACTOR=${_scale}"
+              "DINERO_DESKTOP_SHOTS=${CMAKE_CURRENT_BINARY_DIR}/desktop-shots/${CMAKE_SYSTEM_NAME}-${_scale}"
+              "$<TARGET_FILE:test_desktop_shell>" -silent
+      VERBATIM)
+  endforeach()
 
   # Overview columns: the right-hand cards share one left edge and width.
   add_executable(test_overview_columns ${_wallet_test_sources} tests/test_overview_columns.cpp)
