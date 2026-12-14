@@ -416,6 +416,51 @@ bool WalletManager::LegacyRecoveryRequiresFullArchive(uint64_t session) const {
     return legacy_full_archive_refused_session_ == session;
 }
 
+std::string WalletManager::LegacyReconcileRefusal::Message() const {
+    const std::string entries = std::to_string(count) + (count == 1 ? " entry" : " entries");
+    std::string text = kind == Kind::HistoryNotOnChain
+        ? std::string(kWalletHistoryNotOnChainPrefix) + " (" + entries + ", first at block " +
+              std::to_string(first_height) + ")."
+        : std::string(kWalletUnconfirmedSendsPrefix) + " (" + entries + ").";
+    return text + " The wallet's keys are unchanged. Contact Dinero support.";
+}
+
+bool WalletManager::NoteLegacyReconcileRefusal(uint64_t session, const LegacyReconcileRefusal& refusal) {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    const bool changed = !legacy_reconcile_refusal_ || legacy_reconcile_refusal_->first != session ||
+        legacy_reconcile_refusal_->second.kind != refusal.kind ||
+        legacy_reconcile_refusal_->second.count != refusal.count ||
+        legacy_reconcile_refusal_->second.first_height != refusal.first_height;
+    legacy_reconcile_refusal_.emplace(session, refusal);
+    return changed;
+}
+
+std::optional<WalletManager::LegacyReconcileRefusal>
+WalletManager::LegacyReconcileRefusalFor(uint64_t session) const {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    if (!legacy_reconcile_refusal_ || legacy_reconcile_refusal_->first != session) return std::nullopt;
+    return legacy_reconcile_refusal_->second;
+}
+
+void WalletManager::ClearLegacyReconcileRefusal(uint64_t session) {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    if (legacy_reconcile_refusal_ && legacy_reconcile_refusal_->first == session)
+        legacy_reconcile_refusal_.reset();
+    if (legacy_reconcile_wait_ && legacy_reconcile_wait_->first == session)
+        legacy_reconcile_wait_.reset();
+}
+
+void WalletManager::NoteLegacyReconcileWait(uint64_t session, std::string reason) {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    legacy_reconcile_wait_.emplace(session, std::move(reason));
+}
+
+std::optional<std::string> WalletManager::LegacyReconcileWaitFor(uint64_t session) const {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    if (!legacy_reconcile_wait_ || legacy_reconcile_wait_->first != session) return std::nullopt;
+    return legacy_reconcile_wait_->second;
+}
+
 bool WalletManager::LegacyRescansDisabledForFullArchiveV3() const {
     std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
     return full_archive_v3_legacy_rescans_disabled_;
@@ -4870,7 +4915,7 @@ void WalletManager::DatabaseLease::RequireLegacyTransparentFinancialReady() cons
         const auto scan = LegacyMigrationHeight(db_,
             "SELECT last_scanned_height FROM sync_meta WHERE id=1");
         if (tip != scan || owner_.getBlockchainHeight() != tip)
-            throw std::runtime_error("Legacy transparent wallet height publication pending");
+            throw WalletManager::HeightPublicationPending();
     }
 }
 
@@ -5443,6 +5488,21 @@ std::string PaymentKey(std::span<const uint8_t> seed) {
     std::string out(reinterpret_cast<const char*>(key.data()),key.size());
     OPENSSL_cleanse(key.data(),key.size());return out;
 }
+bool PaymentColumnNamed(sqlite3* db,std::string_view column) {
+    IssuedStatement q(db,"PRAGMA table_info(wallet_meta)");bool found=false;size_t rows=0;int rc;
+    while((rc=sqlite3_step(q.value.get()))==SQLITE_ROW) {
+        if(sqlite3_column_type(q.value.get(),1)!=SQLITE_TEXT)throw std::runtime_error("Payment schema unavailable");
+        const auto* p=static_cast<const char*>(sqlite3_column_blob(q.value.get(),1));
+        const int n=sqlite3_column_bytes(q.value.get(),1);
+        if(!p || n<=0)throw std::runtime_error("Payment schema malformed");
+        found|=std::string_view(p,n)==column;++rows;
+    }
+    IssuanceCheck(db,rc,SQLITE_DONE);
+    if(!rows)throw std::runtime_error("Payment wallet metadata missing");
+    return found;
+}
+// Payments a legacy v3 recovery set aside (sealed like the owner column).
+bool SetAsidePaymentColumn(sqlite3* db){return PaymentColumnNamed(db,"pending_payment_set_aside");}
 bool PaymentColumn(sqlite3* db) {
     IssuedStatement q(db,"PRAGMA table_info(wallet_meta)");bool found=false;size_t rows=0;int rc;
     while((rc=sqlite3_step(q.value.get()))==SQLITE_ROW) {
@@ -5677,7 +5737,17 @@ std::string EncodePayments(const std::string& identity,const std::vector<Pending
     }
     return out;
 }
+// The sealed "no retained payments" value: once installed the owner column
+// always holds an authenticated value, also after a recovery released every
+// payment.
+std::string EmptyPayments(const std::string& identity) {
+    std::string out="DNPP00";PaymentField(out,identity);return out;
+}
 std::vector<PendingPayment> DecodePayments(const std::string& plain,const std::string& identity) {
+    if(plain.substr(0,6)=="DNPP00") {
+        if(plain!=EmptyPayments(identity))throw std::runtime_error("Payment format invalid");
+        return {};
+    }
     const bool origins = plain.substr(0,6)=="DNPP04";
     const bool requests = origins || plain.substr(0,6)=="DNPP03";
     const bool batch = requests || plain.substr(0,6)=="DNPP02";
@@ -5766,6 +5836,61 @@ std::vector<PendingPayment> WalletManager::ReadPendingPaymentsOwned(std::span<co
         history.Done();
     }
     return records;
+}
+
+std::vector<PendingPayment> WalletManager::ReadSetAsidePaymentsOwned(std::span<const uint8_t> seed) const {
+    if(!db_ || sqlite3_get_autocommit(db_))throw std::logic_error("Payment read requires owned transaction");
+    if(!SetAsidePaymentColumn(db_))return {};
+    IssuedStatement q(db_,"SELECT pending_payment_set_aside FROM wallet_meta WHERE id=1");
+    IssuanceCheck(db_,sqlite3_step(q.value.get()),SQLITE_ROW);
+    if(sqlite3_column_type(q.value.get(),0)==SQLITE_NULL)return {};
+    const auto* bytes=static_cast<const char*>(sqlite3_column_blob(q.value.get(),0));
+    const int size=sqlite3_column_bytes(q.value.get(),0);
+    if(sqlite3_column_type(q.value.get(),0)!=SQLITE_BLOB || !bytes || size<28 || size>int(kPaymentBytes+28))
+        throw std::runtime_error("Set-aside payments malformed");
+    const std::string sealed(bytes,size);q.Done();
+    PaymentSecret key{PaymentKey(seed)},plain{decryptData(sealed,key.value)};
+    // No history cross-check: a set-aside payment's history row may be gone.
+    return DecodePayments(plain.value,PaymentIdentity(db_));
+}
+
+std::vector<PendingPayment> WalletManager::DatabaseLease::SetAsidePendingPaymentsInTransaction(
+    const RecoverySeed& pin,const std::set<std::string>& txids) {
+    if(thread_!=std::this_thread::get_id() || pin.thread_!=thread_ || &pin.owner_!=&owner_ ||
+       !db_ || db_!=owner_.db_ || session_!=owner_.database_session_ || owner_.recovery_seeds_!=1 ||
+       sqlite3_get_autocommit(db_))
+        throw std::runtime_error("Payment set-aside requires the caller's active wallet owner");
+    if(txids.empty())return {};
+    auto records=owner_.ReadPendingPaymentsOwned(pin.Bytes());
+    std::vector<PendingPayment> kept,removed;
+    for(auto& p:records)(txids.contains(p.txid)?removed:kept).push_back(std::move(p));
+    if(removed.size()!=txids.size())throw std::runtime_error("Payment set-aside names an unknown payment");
+    auto aside=owner_.ReadSetAsidePaymentsOwned(pin.Bytes());
+    aside.insert(aside.end(),removed.begin(),removed.end());
+    const auto identity=PaymentIdentity(db_);
+    PaymentSecret key{PaymentKey(pin.Bytes())};
+    PaymentSecret owner_plain{kept.empty()?EmptyPayments(identity):EncodePayments(identity,kept)};
+    PaymentSecret aside_plain{EncodePayments(identity,aside)};
+    const auto owner_sealed=owner_.encryptData(owner_plain.value,key.value);
+    const auto aside_sealed=owner_.encryptData(aside_plain.value,key.value);
+    if(!SetAsidePaymentColumn(db_))
+        IssuanceCheck(db_,sqlite3_exec(db_,"ALTER TABLE wallet_meta ADD COLUMN pending_payment_set_aside BLOB",nullptr,nullptr,nullptr),SQLITE_OK);
+    IssuedStatement save(db_,"UPDATE wallet_meta SET pending_payment_owner=?,pending_payment_set_aside=? WHERE id=1");
+    save.Blob(1,owner_sealed.data(),int(owner_sealed.size()));save.Blob(2,aside_sealed.data(),int(aside_sealed.size()));
+    save.Done(true);
+    return removed;
+}
+
+std::optional<std::string> WalletManager::DatabaseLease::RecoverySetAsideNotice() const {
+    if(!db_ || !PaymentColumnNamed(db_,"recovery_set_aside_notice"))return std::nullopt;
+    IssuedStatement q(db_,"SELECT recovery_set_aside_notice FROM wallet_meta WHERE id=1");
+    IssuanceCheck(db_,sqlite3_step(q.value.get()),SQLITE_ROW);
+    if(sqlite3_column_type(q.value.get(),0)!=SQLITE_TEXT)return std::nullopt;
+    const auto* text=static_cast<const char*>(sqlite3_column_blob(q.value.get(),0));
+    const int n=sqlite3_column_bytes(q.value.get(),0);
+    std::string value=text&&n>0?std::string(text,size_t(n)):std::string();q.Done();
+    if(value.empty())return std::nullopt;
+    return value;
 }
 
 std::vector<PendingPayment> WalletManager::getPendingPayments() const {
@@ -6214,7 +6339,10 @@ void WalletManager::DatabaseLease::ValidatePostBaseShieldOwnersInTransaction(
 std::optional<PendingPayment> WalletManager::DatabaseLease::FindPaymentRequestInTransaction(
     const RecoverySeed& pin,const PendingPaymentIntent& intent) {
     ValidatePaymentRequest(intent);
-    return FindPaymentRequestInRecords(ReadPendingPaymentsInTransaction(pin),intent);
+    auto records=ReadPendingPaymentsInTransaction(pin);
+    // A request whose payment a recovery set aside is never issued again.
+    for(auto& p:owner_.ReadSetAsidePaymentsOwned(pin.Bytes()))records.push_back(std::move(p));
+    return FindPaymentRequestInRecords(records,intent);
 }
 
 std::optional<PendingPayment> WalletManager::DatabaseLease::FindPaymentRequest(
@@ -6225,6 +6353,8 @@ std::optional<PendingPayment> WalletManager::DatabaseLease::FindPaymentRequest(
     ValidatePaymentRequest(intent);
     IssuedAddressTransaction transaction(db_);
     auto records = owner_.ReadPendingPaymentsOwned(pin.Bytes());
+    // A request whose payment a recovery set aside is never issued again.
+    for (auto& p : owner_.ReadSetAsidePaymentsOwned(pin.Bytes())) records.push_back(std::move(p));
     auto result = FindPaymentRequestInRecords(records, intent);
     transaction.Commit();
     return result;
@@ -6475,6 +6605,8 @@ void WalletManager::DatabaseLease::StagePaymentOwned(const RecoverySeed& pin,con
     auto records=owner_.ReadPendingPaymentsOwned(pin.Bytes());
     if (p.intent.request && FindPaymentRequestInRecords(records, p.intent))
         throw std::runtime_error("Payment request already retained; resolve its existing body");
+    if (p.intent.request && FindPaymentRequestInRecords(owner_.ReadSetAsidePaymentsOwned(pin.Bytes()), p.intent))
+        throw std::runtime_error("Payment request was set aside when this wallet was recovered; it is not issued again");
     for(const auto& c:p.inputs) {
         if(owner_.locked_utxos_.count(c.txid+":"+std::to_string(c.vout)))throw std::runtime_error("Payment input manually locked");
         IssuedStatement q(db_,"SELECT amount,script_pubkey,is_spent FROM utxos WHERE wallet_id=? AND txid=? AND vout=?");
