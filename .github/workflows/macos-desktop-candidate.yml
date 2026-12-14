@@ -154,9 +154,15 @@ jobs:
           cp "${GITHUB_WORKSPACE}/tooling/packaging/mac/assert-v8-release-lane.sh" packaging/mac/
           chmod +x packaging/mac/build-installer.sh packaging/mac/assert-v8-release-lane.sh
 
-      - name: Install Rust and build tools
+      # Intel Homebrew builds LLVM from source for ccache. These jobs have a
+      # fresh compiler cache and the runner already provides the required tools.
+      - name: Verify preinstalled macOS build tools
         run: |
-          brew install ninja ccache gnupg openssl@3
+          set -euo pipefail
+          cmake --version
+          ninja --version
+          gpg --version
+          "$(brew --prefix openssl@3)/bin/openssl" version | grep -E '^OpenSSL 3[.]'
 
       - name: Install the variant-specific Qt runtime
         uses: jurplel/install-qt-action@v4
@@ -312,9 +318,7 @@ jobs:
             -DDINERO_REQUIRE_REACHABILITY_STACK=ON \
             -DDINERO_RELEASE_TAG=${{ steps.provenance.outputs.version }} \
             -DDINERO_SV2_SOURCE_ROOT="$DINERO_SV2_SOURCE_ROOT" \
-            -DDINERO_TOR_BUNDLE_DIR="$DINERO_TOR_BUNDLE_DIR" \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+            -DDINERO_TOR_BUNDLE_DIR="$DINERO_TOR_BUNDLE_DIR"
 
       - name: Build complete ${{ matrix.variant }} desktop stack
         run: |
