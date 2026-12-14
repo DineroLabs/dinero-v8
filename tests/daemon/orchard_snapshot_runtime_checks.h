@@ -4038,6 +4038,139 @@ TEST(OrchardSnapshotRuntime, ImportedPrebirthKeyCannotUseFreshSnapshotOrigin) {
     EXPECT_FALSE(refused.ok())<<"an imported base-block coin cannot use the fresh snapshot origin";
 }
 
+TEST(OrchardSnapshotRuntime, BackfillsFirstOrchardBodyAndReportsUnreadableFile) {
+    using namespace consensus;
+    using Access = OrchardSnapshotStoreTestAccess;
+    using Validation = ChainstateService::BackgroundValidationStatus;
+    struct ConfigurationScope {
+        std::string profile = GetConfig().sync_profile;
+        bool stateless = GetConfig().utreexo_stateless;
+        ~ConfigurationScope() {
+            GetConfig().sync_profile = profile;
+            GetConfig().utreexo_stateless = stateless;
+        }
+    } configuration;
+    GetConfig().sync_profile.clear();
+    GetConfig().utreexo_stateless = false;
+    CanonicalPoolFixture source(true);
+    MutableParams().orchard_catalog_commitment_activation_height = 102;
+    MutableParams().state_commitment_burial_depth = 0;
+    source.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+    auto headers = std::make_shared<HeaderChainSelector>();
+    for (const auto& block : source.f.blocks) ASSERT_TRUE(headers->AddHeader(block.header));
+    source.f.service->setHeaderChainSelector(headers);
+
+    // Export one block beyond activation. The snapshot includes its own
+    // base body, so exporting at activation would bypass the missing block.
+    const auto first = SolveCatalogTemplate(source.Build());
+    ASSERT_TRUE(first);
+    ASSERT_TRUE(source.Submit(first->WireBytes()).connected);
+    ASSERT_TRUE(headers->AddHeader(first->Header()));
+    const auto hash = first->Header().GetHash();
+    BlockAssembler assembler(&source.f.db);
+    WireOrchardAssembler(assembler, source.f);
+    const auto base = SolveCatalogTemplate(assembler.CreateOrchardBlock(OrchardMiningPayout));
+    ASSERT_TRUE(base);
+    ASSERT_TRUE(source.Submit(base->WireBytes()).connected);
+    ASSERT_TRUE(headers->AddHeader(base->Header()));
+    shielded_store_fixture::TempDir exports;
+    const auto snapshot = exports.path / "snapshot.v6";
+    const auto exported = source.f.service->ExportSnapshot(snapshot);
+    ASSERT_TRUE(exported.success) << exported.error_message;
+
+    for (bool unreadable : {false, true}) {
+        SCOPED_TRACE(unreadable);
+        shielded_store_fixture::TempDir directory;
+        const auto path = directory.path / "chainstate";
+        Access::CreateFresh(path);
+        auto db = std::make_shared<ChainDB>();
+        ASSERT_EQ(db->init(path), Status::Ok);
+        DaemonContext context;
+        context.config = std::make_shared<ConfigService>();
+        context.config->Set("datadir", directory.path.string());
+        context.config->Set("assumeutxo_compact_bootstrap", "0");
+        context.logger = std::make_shared<LoggerService>("");
+        context.logger_interface = source.f.logger.get();
+        context.block_storage = std::make_shared<BlockStorage>();
+        ASSERT_EQ(context.block_storage->init(directory.path / "files"), Status::Ok);
+        auto service = std::make_shared<ChainstateService>();
+        context.chainstate = service;
+        auto downloads = std::make_shared<consensus::BlockDownloadScheduler>(headers.get(), context.block_storage.get());
+        context.block_download = downloads;
+        downloads->SetLocalTipHeight(103);
+        downloads->SetHasBlockBodyCallback([&](const auto& id, uint32_t) { return service->hasBlockByHash(id); });
+        downloads->SetPersistBodyPositionCallback([&](const auto& id, const FilePosition& pos) {
+            return service->PersistStoredBodyPosition(id, pos);
+        });
+        struct ContextScope {
+            DaemonContext* prior = DaemonContext::instance();
+            ~ContextScope() { BlockAcceptor::SetContext(prior); DaemonContext::setInstance(prior); }
+        } scope;
+        DaemonContext::setInstance(&context);
+        service->setOwnedChainDB(db);
+        ASSERT_TRUE(service->Init(context));
+        service->setHeaderChainSelector(headers);
+        service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+        ASSERT_TRUE(service->Start());
+        struct StopScope {
+            DaemonContext& context;
+            ~StopScope() { context.chainstate->Stop(); context.chainstate.reset(); }
+        } stop{context};
+        const auto loaded = service->LoadSnapshot(snapshot);
+        ASSERT_TRUE(loaded.success) << loaded.error_message;
+        auto row = db->getHeaderMetadata(hash);
+        ASSERT_TRUE(row.ok());
+        ASSERT_EQ(row->data_size, 0u);
+        if (unreadable) {
+            // A recorded position in a missing file can return NotFound too.
+            row->file_number = 9876;
+            row->data_size = first->WireBytes().size();
+            row->status_flags |= BLOCK_HAVE_DATA;
+            ASSERT_EQ(db->putHeaderMetadata(source.f.token, hash, *row), Status::Ok);
+        }
+        downloads->EnableBackfill(1, 103, base->Header().GetHash());
+        ASSERT_TRUE(downloads->GetBackfillProgress().enabled);
+        for (size_t h = 1; h < source.f.blocks.size(); ++h) {
+            ASSERT_TRUE(downloads->OnBackfillBodyReceived(source.f.blocks[h])) << h;
+        }
+        const auto wait_for_replay = [&](uint32_t through) {
+            for (unsigned attempt = 0; attempt < 2000; ++attempt) {
+                const auto progress = service->GetBackgroundValidationProgress();
+                if (progress.status != Validation::InProgress || progress.current_height >= through) break;
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+            return service->GetBackgroundValidationProgress();
+        };
+        if (!unreadable) {
+            const auto waiting = wait_for_replay(101);
+            ASSERT_EQ(waiting.status, Validation::InProgress) << waiting.error_message;
+            ASSERT_EQ(waiting.current_height, 101u);
+            ASSERT_TRUE(downloads->OnOrchardBlockReceived(first->WireBytes()));
+            const auto persisted = db->getHeaderMetadata(hash);
+            ASSERT_TRUE(persisted.ok());
+            EXPECT_EQ(persisted->data_size, first->WireBytes().size());
+        }
+        const auto progress = wait_for_replay(104);
+        const auto state = service->GetAssumeUtxoLifecycle()->GetStatus(std::chrono::steady_clock::now());
+        EXPECT_FALSE(state.fatal);
+        EXPECT_EQ(state.history_fully_validated, !unreadable);
+        EXPECT_EQ(service->GetActiveTip()->hash, base->Header().GetHash());
+        EXPECT_FALSE(service->IsInSafeMode());
+        if (unreadable) {
+            ASSERT_EQ(progress.status, Validation::Failed) << progress.error_message;
+            EXPECT_EQ(progress.current_height, 101u);
+            EXPECT_NE(progress.error_message.find("height 102"), std::string::npos);
+            EXPECT_NE(progress.error_message.find(hash.GetHex()), std::string::npos);
+            EXPECT_TRUE(service->IsAssumeUTXOActive());
+            EXPECT_FALSE(service->IsBackgroundValidationComplete());
+        } else {
+            ASSERT_EQ(progress.status, Validation::Completed) << progress.error_message;
+            EXPECT_TRUE(service->IsBackgroundValidationComplete());
+            EXPECT_FALSE(service->IsAssumeUTXOActive());
+        }
+    }
+}
+
 TEST(OrchardSnapshotRuntime, IndependentLaterRegtestGatePreservesRoot1ThenExportsRoot2) {
     using namespace consensus;using Access=OrchardSnapshotStoreTestAccess;
     CanonicalPoolFixture source(true);MutableParams().orchard_catalog_commitment_activation_height=103;

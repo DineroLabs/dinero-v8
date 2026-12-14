@@ -86,3 +86,8 @@
 # relay/mining policy CheckOrchardAnchorPolicy, which no block path calls.
 6 sha256 include/consensus/orchard_state_transition.h c323ccb020a32c461fa785d0a6b1bdb106b5efd3f815aa2deaeebe76cd8fba2e
 6 sha256 src/consensus/orchard_state_transition.cpp 0a0df2f0507eb424d737756abdca086ffab3f4c99d7e073fb8d75ce6c314b157
+
+# Store expected archival Orchard bodies for full v6 snapshot replay.
+# Only credit backfill after locator publication. Block validity is unchanged.
+6 sha256 include/consensus/block_download_scheduler.h 584684dce71ca5e2884d1efc07052d4cc0312f747ade44e920c5b8c4aa456423
+6 sha256 src/consensus/block_download_scheduler.cpp 93da2e163f262ab164f4b58d20433811859bdd150f011a77b22ff954d025c304

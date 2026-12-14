@@ -242,7 +242,7 @@ jobs:
           log=open('snapshot-shutdown-execution.log').read()
           assert sorted(re.findall(r'Test\s+#\d+:\s+(\S+)\s+\.+\s+Passed',log))==['NotifyDrainWorker','OrchardSnapshotRuntime']
           for suite,cases in {
-              'OrchardSnapshotRuntime': ['FullNodeRejectsBadDnorst02WithCompactBootstrapOff','RealRegtestActivationFullAndCompactImportReopenAndFloor','DeferredV5WaitsForBurialBeforeLoaderAttempt','StoredCompetitorAtOrBelowTheTipHeightDoesNotRefuseStartup','CompactPreloadedHeadersDeferImportUntilStart','ActualServiceBootstrapExportAndRestartBothProfiles','ImportedPrebirthKeyCannotUseFreshSnapshotOrigin','IndependentLaterRegtestGatePreservesRoot1ThenExportsRoot2','DormantCoinbaseProfileV6FileImportsUnderH1Schedule','QueuedDownloadedHeaderIsRevalidatedWithoutSelectedPublication','UnmarkedEmptyReadyStoreCannotSelfInitializeGenesis'],
+              'OrchardSnapshotRuntime': ['FullNodeRejectsBadDnorst02WithCompactBootstrapOff','RealRegtestActivationFullAndCompactImportReopenAndFloor','DeferredV5WaitsForBurialBeforeLoaderAttempt','StoredCompetitorAtOrBelowTheTipHeightDoesNotRefuseStartup','CompactPreloadedHeadersDeferImportUntilStart','ActualServiceBootstrapExportAndRestartBothProfiles','ImportedPrebirthKeyCannotUseFreshSnapshotOrigin','IndependentLaterRegtestGatePreservesRoot1ThenExportsRoot2','DormantCoinbaseProfileV6FileImportsUnderH1Schedule','QueuedDownloadedHeaderIsRevalidatedWithoutSelectedPublication','UnmarkedEmptyReadyStoreCannotSelfInitializeGenesis','BackfillsFirstOrchardBodyAndReportsUnreadableFile'],
               'NotifyDrainWorker': ['NotifierNeverBlocksOnSlowDrain','DrainRunsOnWorkerThread','NotifyDuringDrainIsNotLost','DrainsAllQueuedWorkWithoutFurtherNotifies','StopInterruptsContinuousProgress','StopJoinsPromptly'],
           }.items():
               assert sorted(re.findall(r'\[       OK \] '+suite+r'\.(\w+)',log))==sorted(cases),suite
@@ -2567,7 +2567,7 @@ jobs:
           python3 - <<'PYTEST'
           from pathlib import Path
           log=Path('orchard-download-drain-execution.log').read_text()
-          for case in ['MissingOwnerNeverAcknowledgesStorage','ActualStoredBodyQueueRetryAndReopen','ChangedInventoryCannotAcknowledgeCapturedOffer','ExactFramingAndTypedCallbackRequired']:
+          for case in ['MissingOwnerNeverAcknowledgesStorage','ActualStoredBodyQueueRetryAndReopen','ChangedInventoryCannotAcknowledgeCapturedOffer','ExactFramingAndTypedCallbackRequired','FirstOrchardBodyForSnapshotAndLiveSync']:
               assert log.count('[       OK ] OrchardDownloadDrain.'+case+' (')==1
           assert '100% tests passed, 0 tests failed out of 3' in log
           PYTEST
