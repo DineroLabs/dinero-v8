@@ -17,10 +17,25 @@ name: Windows Release
 # cutting a release.
 
 on:
-  push:
-    tags: ['v8.*']
+  workflow_call:
+    secrets:
+      AZURE_CLIENT_ID:
+        required: false
+      AZURE_TENANT_ID:
+        required: false
+      AZURE_SUBSCRIPTION_ID:
+        required: false
+    inputs:
+      qualified_source:
+        description: Commit admitted by the shared tag qualification job
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
+      qualification_run:
+        description: 'After v8.2.9 ships, completed Core qualification RUN_ID/ATTEMPT for these exact inputs'
+        type: string
+        required: false
       release_tag:
         description: 'Release tag to attach artifacts to (blank = artifacts only)'
         required: false
@@ -46,7 +61,26 @@ env:
   SV2_REF: 4f3d0c64b903c521c1fedbd4b7f22ab9394f677f
 
 jobs:
+  shielded-candidate:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/manual-package-admission.yml
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    with:
+      packager: windows
+      qualification_run: ${{ inputs.qualification_run }}
+      candidate_source: ${{ inputs.candidate_source }}
+      release_tag: ${{ inputs.release_tag }}
+
   windows-release:
+    needs: shielded-candidate
+    if: >-
+      !cancelled() &&
+      (needs.shielded-candidate.result == 'success' ||
+       (needs.shielded-candidate.result == 'skipped' && github.event_name == 'push' &&
+        github.ref_type == 'tag' && inputs.qualified_source != ''))
     name: Windows MSVC x86_64 — release installer
     runs-on: windows-2022
     # Cold builds and signing take over two hours. Allow the installed GUI
@@ -66,7 +100,7 @@ jobs:
         with:
           # A manual recovery run must still build the immutable release tag,
           # not whichever commit happens to be at the selected workflow ref.
-          ref: ${{ inputs.candidate_source || inputs.release_tag || github.ref }}
+          ref: ${{ needs.shielded-candidate.outputs.candidate || inputs.qualified_source }}
           submodules: recursive
           # Release-lineage validation needs the ancestry of the immutable tag.
           fetch-depth: 0
