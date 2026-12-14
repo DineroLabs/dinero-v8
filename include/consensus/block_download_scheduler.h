@@ -200,9 +200,9 @@ public:
     bool OnBlockReceived(const Block& block, FilePosition* stored_pos_out = nullptr);
 
     // Header-selected Orchard body storage only: exact framing/identity/size
-    // checks, never proof or canonical acceptance. Requires an expected tip
-    // download and real storage. Stateless mode requires the explicit compact
-    // typed callback; historical proof/backfill routing remains separate.
+    // checks, never proof or canonical acceptance. An expected archival
+    // backfill goes to storage only. Stateless mode supports tip downloads
+    // only, and requires the explicit compact typed callback.
     bool OnOrchardBlockReceived(std::span<const uint8_t> bytes);
 
     /**
@@ -670,10 +670,12 @@ public:
      * HasArchivalBlockBody / the import loop recognize the stored body and the
      * branch tip can become a reorg candidate. Unlike the probe above, this is
      * invoked OUTSIDE the scheduler mutex (after unlock in OnBlockReceived), so
-     * the callback MAY take application locks and write ChainDB.
+     * the callback MAY take application locks and write ChainDB. Return true
+     * once the locator is recorded or a readable copy was already present.
+     * A failed publication leaves the background request outstanding.
      */
     void SetPersistBodyPositionCallback(
-        std::function<void(const uint256&, const FilePosition&)> cb) {
+        std::function<bool(const uint256&, const FilePosition&)> cb) {
         persist_body_position_callback_ = std::move(cb);
     }
 
@@ -758,6 +760,10 @@ private:
     bool ConsumeExpectedBackfillLocked(const Block& block, const uint256& block_hash,
                                        std::unique_lock<std::mutex>& lock);
 
+    bool CompleteBackfillStoreLocked(const uint256& hash, const FilePosition& pos,
+                                     std::unique_lock<std::mutex>& lock);
+    size_t FindBackfillIndexLocked(const uint256& hash) const;
+
     // #371: escalates persistent drain TEMPORARY_FAIL at one height to an
     // ERROR log (once per stuck height) instead of infinite silent retries.
     DrainFailureStreak drain_failure_streak_;
@@ -839,7 +845,7 @@ private:
     // P2P callbacks
     SendGetDataCallback send_getdata_callback_;
     // #309: invoked outside mutex_ to persist a stored body's position metadata.
-    std::function<void(const uint256&, const FilePosition&)> persist_body_position_callback_;
+    std::function<bool(const uint256&, const FilePosition&)> persist_body_position_callback_;
     DisconnectPeerCallback disconnect_peer_callback_;
     ConnectBlockCallback connect_block_callback_;
     ConnectBlockBytesCallback connect_block_bytes_callback_;
@@ -955,7 +961,13 @@ private:
     // never pollute missing_blocks_, in_flight_blocks_, or expected_blocks_.
     std::vector<BlockFetchState> backfill_blocks_;
     size_t next_backfill_idx_ = 0;
-    std::unordered_set<uint256> backfill_expected_;  // routing in OnBlockReceived (Task 2)
+    // Pending hash -> stable window index. Completion and frontier updates
+    // must not scan the entire snapshot range for every delivered body.
+    std::unordered_map<uint256, size_t> backfill_expected_;
+    // Position publication drops mutex_. Reserve the hash across that call
+    // and never credit a different window if the snapshot changes meanwhile.
+    std::unordered_set<uint256> backfill_publishing_;
+    uint64_t backfill_generation_ = 0;
     // Index into backfill_blocks_ for the background validator's earliest
     // unreadable body. Vector entries are never erased while a window is live,
     // so the index is stable until DisableBackfillLocked resets it.

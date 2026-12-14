@@ -475,7 +475,7 @@ class Node:
             request["outputs"] = outputs
         return request
 
-    def ready(self, kind, request):
+    def ready(self, kind, request, *, check_restart=True):
         queued = self.rpc("wallet.orchard.queue" + kind, request)
         assert queued["operation_id"] == request["request_id"] and queued["durable_state"] == "reserved"
         result = None
@@ -513,7 +513,8 @@ class Node:
         assert entry["durable_state"] == "signed" and entry["txid"] == txid
         assert entry["chain_observation"] is None
         # Process restart must retain exact signed identity; retry cannot prove a replacement.
-        self.restart()
+        if check_restart:
+            self.restart()
         retry = self.rpc("wallet.orchard.finish" + kind, request)
         assert retry["txid"] == txid and (retry["admitted"] or retry["already_in_mempool"])
         assert self.status(request["account"], request["request_id"]) == entry

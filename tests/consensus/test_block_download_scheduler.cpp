@@ -190,7 +190,7 @@ int main() {
         scheduler.OnHeadersProcessed();
         int persisted = 0;
         scheduler.SetPersistBodyPositionCallback(
-            [&](const uint256&, const dinero::FilePosition&) { ++persisted; });
+            [&](const uint256&, const dinero::FilePosition&) { ++persisted; return true; });
 
         Block empty = MakeBlockForHash(selector, hashes[1]);
         empty.vtx.clear();
@@ -250,7 +250,7 @@ int main() {
         dcs::BlockDownloadScheduler scheduler(&selector, &storage);
         int persisted = 0;
         scheduler.SetPersistBodyPositionCallback(
-            [&](const uint256&, const dinero::FilePosition&) { ++persisted; });
+            [&](const uint256&, const dinero::FilePosition&) { ++persisted; return true; });
         if (!Require(!scheduler.OnBlockReceived(duplicate) && persisted == 0,
                      "mutated duplicate must be rejected before durable receipt")) return 1;
         if (!Require(scheduler.OnBlockReceived(correct) && persisted == 1,

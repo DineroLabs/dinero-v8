@@ -87,8 +87,10 @@
 6 sha256 include/consensus/orchard_state_transition.h c323ccb020a32c461fa785d0a6b1bdb106b5efd3f815aa2deaeebe76cd8fba2e
 6 sha256 src/consensus/orchard_state_transition.cpp 0a0df2f0507eb424d737756abdca086ffab3f4c99d7e073fb8d75ce6c314b157
 
-# Owner directive 2026-12-14: the block download scheduler no longer reports a
-# downloaded replacement branch as synchronized before it is the active chain.
-# Sync status reporting only. No block-validity change.
-6 sha256 include/consensus/block_download_scheduler.h 954527d805b635e734096e3b5b341a7c8102efdafa2aac62d2fe87b9b3e2cc52
-6 sha256 src/consensus/block_download_scheduler.cpp 21c59aee1b8f1f65c98727c146f9239c1a9c66f079641c6269952a5a95248e3f
+# Store expected archival Orchard bodies for full v6 snapshot replay.
+# Only credit backfill after locator publication. Block validity is unchanged.
+# Require connected tip blocks and an active height caught up with the
+# eligible headers before reporting synchronization. This also determines
+# when the scheduler and Orchard network handler leave sync mode.
+6 sha256 include/consensus/block_download_scheduler.h c837a014933f8032ce7ff6eaa6a02830175bf442e5593c92e8f5956b1016c409
+6 sha256 src/consensus/block_download_scheduler.cpp 653090b5ffbbffe8cff16185ad73ebdfeead433dc39c6fa404ffc04b61d5b576

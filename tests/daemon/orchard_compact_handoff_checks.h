@@ -1,5 +1,6 @@
 #pragma once
 #include <tuple>
+#include "consensus/orchard_selected_consistency.h"
 #ifdef DINERO_TEST_ORCHARD_ORIGIN
 namespace dinero {
 // Test access invokes the genuine reconstruction and only inspects its result.
@@ -13,11 +14,30 @@ struct OrchardCompactStartupTestAccess {
     static const auto& Headers(const OrchardCompactStartup& result) {return result.selected_headers_;}
     static const auto& Index(const OrchardCompactStartup& result) {return result.selected_index_;}
     static const auto& Undo(const OrchardCompactStartup& result) {return result.selected_undo_;}
+    static void CheckCompletedOwner(const OrchardCompactStartup& result,ChainDB& db,AnnotatedRecursiveMutex& mutex){
+        ASSERT_TRUE(BoundTo(result,db,mutex));
+        ASSERT_TRUE(result.selected_consistency_);
+        result.selected_consistency_->Check(db);
+        ASSERT_NE(result.owner_->SelectedUnderLock(mutex),nullptr);
+    }
     static bool BoundTo(const OrchardCompactStartup& result,ChainDB& source,AnnotatedRecursiveMutex& mutex) {
         return result.source_==&source && result.mutex_==&mutex && bool(result.owner_);
     }
 };
 }
+#if defined(DINERO_TEST_REAL_CORE_HANDOFF) && !defined(_WIN32)
+TEST(OrchardSelectedConsistency, CompletedOwnerBindsToWritableGeneration) {
+    ActivationSuffixFixture f(true);
+    f.Connect(f.full.first); f.Connect(f.full.second);
+    f.live.compact.reset(); f.live.database.reset();
+    auto prepared=OrchardSnapshotStoreTestAccess::ReadCompleted(f.guard);
+    auto db=OrchardSnapshotStoreTestAccess::CompletedDatabase(*prepared);
+    auto startup=OrchardSnapshotStoreTestAccess::OpenCompleted(f,*prepared);
+    ASSERT_TRUE(startup);
+    std::lock_guard<AnnotatedRecursiveMutex> lock(f.mutex);
+    EXPECT_NO_THROW(OrchardCompactStartupTestAccess::CheckCompletedOwner(*startup,*db,f.mutex));
+}
+#endif
 TEST(OrchardCompactHandoff, SelectedHistoryUsesOriginalLocationsAndSurvivesReopen) {
     CompactStartupFixture fixture;
     using Access=dinero::OrchardCompactStartupTestAccess;
