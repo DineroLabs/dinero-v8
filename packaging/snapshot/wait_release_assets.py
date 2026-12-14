@@ -14,44 +14,23 @@ import sys
 import time
 
 
-PRIMARY = "dinero-assumeutxo-169068-v6-full.dat"
-PREVIOUS_RELEASE = "dinero-assumeutxo-167856-v6-full.dat"
-IMMEDIATE_PREVIOUS = "dinero-assumeutxo-163965-v6-full.dat"
-PREVIOUS_PRIMARY = "dinero-assumeutxo-155650-v6-full.dat"
-PRIOR_FULL_V6 = "dinero-assumeutxo-153578-v6-full.dat"
-RECENT_FALLBACK = "dinero-assumeutxo-153051-v6-full.dat"
-REQUIRED = (
-    PRIMARY,
-    PRIMARY + ".manifest.json",
-    PRIMARY + ".publisher.manifest.json",
-    PRIMARY + ".publisher.manifest.sig",
-    "SHA256SUMS-assumeutxo-169068",
-    PREVIOUS_RELEASE,
-    PREVIOUS_RELEASE + ".manifest.json",
-    PREVIOUS_RELEASE + ".publisher.manifest.json",
-    PREVIOUS_RELEASE + ".publisher.manifest.sig",
-    "SHA256SUMS-assumeutxo-167856",
-    IMMEDIATE_PREVIOUS,
-    IMMEDIATE_PREVIOUS + ".manifest.json",
-    IMMEDIATE_PREVIOUS + ".publisher.manifest.json",
-    IMMEDIATE_PREVIOUS + ".publisher.manifest.sig",
-    "SHA256SUMS-assumeutxo-163965",
-    PREVIOUS_PRIMARY,
-    PREVIOUS_PRIMARY + ".manifest.json",
-    PREVIOUS_PRIMARY + ".publisher.manifest.json",
-    PREVIOUS_PRIMARY + ".publisher.manifest.sig",
-    "SHA256SUMS-assumeutxo-155650",
-    PRIOR_FULL_V6,
-    PRIOR_FULL_V6 + ".manifest.json",
-    PRIOR_FULL_V6 + ".publisher.manifest.json",
-    PRIOR_FULL_V6 + ".publisher.manifest.sig",
-    "SHA256SUMS-assumeutxo-153578",
-    RECENT_FALLBACK,
-    RECENT_FALLBACK + ".manifest.json",
-    RECENT_FALLBACK + ".publisher.manifest.json",
-    RECENT_FALLBACK + ".publisher.manifest.sig",
-    "SHA256SUMS-assumeutxo-153051",
-)
+# Keep the tag-time check independent of the download directory. The catalog
+# parity test covers each full-v6 release group, including recovery snapshots.
+FULL_V6_HEIGHTS = (195739, 169068, 167856, 163965, 155650, 153578, 153051)
+
+
+def release_group(height: int) -> tuple[str, ...]:
+    payload = f"dinero-assumeutxo-{height}-v6-full.dat"
+    return (
+        payload,
+        payload + ".manifest.json",
+        payload + ".publisher.manifest.json",
+        payload + ".publisher.manifest.sig",
+        f"SHA256SUMS-assumeutxo-{height}",
+    )
+
+
+REQUIRED = tuple(name for height in FULL_V6_HEIGHTS for name in release_group(height))
 
 
 def ready_names(tag: str, repo: str, query_timeout: float) -> set[str]:
