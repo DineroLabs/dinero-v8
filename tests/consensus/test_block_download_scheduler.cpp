@@ -206,6 +206,15 @@ int main() {
                      "correct body remains receivable for the same header")) return 1;
         if (!Require(persisted == 1 && scheduler.HasReceivedBlock(hashes[1]),
                      "only the correct body becomes a durable candidate receipt")) return 1;
+        if (!Require(!scheduler.IsFullySynchronized(),
+                     "stored replacement body must not count as an active synchronized tip")) return 1;
+        scheduler.SetLocalTipHeight(1);
+        if (!Require(!scheduler.IsFullySynchronized(),
+                     "a received body must not become connected from a height hint alone")) return 1;
+        if (!Require(scheduler.MarkBlockConnected(hashes[1]),
+                     "connected body remains tracked by the scheduler")) return 1;
+        if (!Require(scheduler.IsFullySynchronized(),
+                     "the synchronized state follows active connection")) return 1;
         storage.close();
         std::filesystem::remove_all(dir);
     }
@@ -1537,8 +1546,10 @@ int main() {
                      "backfill progress in_flight must track its staged requests")) {
             return 1;
         }
-        if (!Require(scheduler.IsFullySynchronized(),
-                     "backfill servicing must not flip IsFullySynchronized")) {
+        // Downloading all tip bodies has not activated heights 21..40. The
+        // backfill lane may use its full quota, but the node is not synced.
+        if (!Require(!scheduler.IsFullySynchronized(),
+                     "downloaded tip bodies must not report an active synchronized tip")) {
             return 1;
         }
 

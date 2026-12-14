@@ -247,7 +247,9 @@ public:
     // ========================================================================
 
     /**
-     * Check if all blocks for current header chain are downloaded.
+     * Check if queued tip blocks are connected and the active height has
+     * caught up with the best eligible header. Downloaded bodies alone do not
+     * make the active chain synchronized.
      */
     bool IsFullySynchronized() const;
 
