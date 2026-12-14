@@ -89,5 +89,8 @@
 
 # Store expected archival Orchard bodies for full v6 snapshot replay.
 # Only credit backfill after locator publication. Block validity is unchanged.
-6 sha256 include/consensus/block_download_scheduler.h 584684dce71ca5e2884d1efc07052d4cc0312f747ade44e920c5b8c4aa456423
-6 sha256 src/consensus/block_download_scheduler.cpp 93da2e163f262ab164f4b58d20433811859bdd150f011a77b22ff954d025c304
+# Require connected tip blocks and an active height caught up with the
+# eligible headers before reporting synchronization. This also determines
+# when the scheduler and Orchard network handler leave sync mode.
+6 sha256 include/consensus/block_download_scheduler.h c837a014933f8032ce7ff6eaa6a02830175bf442e5593c92e8f5956b1016c409
+6 sha256 src/consensus/block_download_scheduler.cpp 653090b5ffbbffe8cff16185ad73ebdfeead433dc39c6fa404ffc04b61d5b576
