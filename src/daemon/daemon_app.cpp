@@ -7,6 +7,7 @@
 #include "util/hex.h"
 #include "daemon/orchard_network_block.h"
 #include "daemon/datadir_guard.h"
+#include "daemon/wallet_adoption.h"
 #include "daemon/utreexo_tx_reader.h"
 #include "daemon/utreexo_tx_payload.h"
 #include "daemon/utreexo_block_payload.h"
@@ -674,6 +675,29 @@ DaemonApp::~DaemonApp() {
     #endif
 }
 
+DaemonApp::RecoveryStorage DaemonApp::PrepareRecoveryFolderStorage(
+        const std::filesystem::path& datadir, std::string& detail) {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    if (Params().orchard_activation_height == UINT32_MAX) { detail = "Orchard is not scheduled on this network"; return RecoveryStorage::NotNeeded; }
+    try {
+        const auto report = daemon::EnsureSeparatedShieldedLayout(datadir, datadir / "blockchain" / "chaindb");
+        detail = report.detail;
+        return report.outcome == daemon::StorageUpgradeOutcome::Upgraded ? RecoveryStorage::Upgraded
+             : report.outcome == daemon::StorageUpgradeOutcome::Refused ? RecoveryStorage::Refused
+                                                                        : RecoveryStorage::NotNeeded;
+    } catch (const std::exception& error) {
+        detail = error.what();
+        return RecoveryStorage::Refused;
+    }
+#else
+    // Without the private-payments backend there is no first-start store
+    // set-up and no way to follow the chain past activation, so a recovery
+    // folder cannot be served by this build at all.
+    (void)datadir; detail = "this build has no private payments support";
+    return RecoveryStorage::Refused;
+#endif
+}
+
 bool DaemonApp::Init(int argc, char** argv) {
     std::cout << "[DaemonApp] Initializing services..." << std::endl;
 
@@ -1031,6 +1055,28 @@ bool DaemonApp::Init(int argc, char** argv) {
 
     ApplySyncProfilePolicy();
 
+    // NOTE: this list of snapshot settings is repeated in the wallet index v3
+    // start-up check further down ("refuses configured snapshot bootstrap").
+    // A new snapshot setting must be added to BOTH lists.
+    // A wallet recovery folder rebuilds history from the first block. A
+    // snapshot from ANY source (command line or configuration file) must
+    // be refused before the fresh-store bootstrap can load it: once
+    // loaded, the folder is the kind being recovered from, for good.
+    {
+        const std::string recovery_datadir = config->GetString("datadir", "");
+        if (!recovery_datadir.empty() &&
+            !daemon::RecoveryTargetState(recovery_datadir).empty() &&
+            (!config->GetString("assumeutxo_snapshot", "").empty() ||
+             !config->GetString("assumeutxo-snapshot", "").empty() ||
+             !config->GetString("assumeutxo_snapshot_fallbacks", "").empty() ||
+             !config->GetString("assumeutxo-snapshot-fallbacks", "").empty() ||
+             GetConfig().assumeutxo_forward_connect)) {
+            std::cerr << "[FATAL] This data folder is rebuilding wallet history from the first block; "
+                         "it cannot start from a snapshot (snapshot settings found in its configuration).\n";
+            return false;
+        }
+    }
+
     auto ConfigurePoolAccountingRuntime = [&]() {
         const bool pool_requested = config->GetBool("pool.accounting.enable", false);
 
@@ -1122,9 +1168,30 @@ bool DaemonApp::Init(int argc, char** argv) {
         // upgrade remains the only way to convert an ordinary v2 installation.
         const auto startup_index_path = chain_db_path.parent_path() / "utxo";
         const auto startup_index_version = ReadWalletIndexSchemaVersionReadOnly(startup_index_path);
+        // See the same test in main.cpp: a recovery folder whose own
+        // conversion was cut short is still v2 with a rollback copy, and the
+        // start that follows resumes that conversion.
+        const bool resumable_recovery_conversion = startup_index_version && *startup_index_version == 2 &&
+            daemon::RecoveryTargetState(data_dir_path) == "complete";
         if ((!startup_index_version || *startup_index_version != 3) &&
-            WalletIndexHasFullArchiveV3FootprintReadOnly(startup_index_path))
+            WalletIndexHasFullArchiveV3FootprintReadOnly(startup_index_path, !resumable_recovery_conversion))
             throw std::runtime_error("Wallet index v3 footprint remains; refusing legacy startup");
+        // dinerod checks a wallet recovery folder before it gets here. These
+        // are the same two rules for every other way in: a host that embeds
+        // the node, or a start with no data folder named (the current
+        // directory). An unfinished copy must not be run, and a finished one
+        // only on the v3 index, which is what rebuilds a copied wallet's
+        // history; on v2 it would sync for days and then refuse every wallet.
+        {
+            const auto recovery = daemon::RecoveryTargetState(data_dir_path);
+            if (recovery == "unfinished")
+                throw std::runtime_error("This data folder holds an unfinished wallet copy; "
+                                         "finish the copy before starting a node in it");
+            if (recovery == "complete" && !fresh_store_bootstrap_only_ &&
+                (!startup_index_version || *startup_index_version != 3))
+                throw std::runtime_error("This wallet recovery folder has not been prepared to rebuild wallet "
+                                         "history; start it with dinerod, which prepares it first");
+        }
         if (fresh_store_bootstrap_only_ && startup_index_version && *startup_index_version == 3) {
             // The preliminary pass only creates a genuinely new store. An
             // existing v3 source belongs to the real locked pass below;
@@ -1146,6 +1213,7 @@ bool DaemonApp::Init(int argc, char** argv) {
                 !ctx_.config->GetString("assumeutxo_snapshot_fallbacks", "").empty() ||
                 !ctx_.config->GetString("assumeutxo-snapshot-fallbacks", "").empty() ||
                 GetConfig().assumeutxo_forward_connect)
+                // (Same list as the wallet recovery folder check above; keep both in step.)
                 throw std::runtime_error("Wallet index v3 startup refuses configured snapshot bootstrap");
             for (int i = 1; argv && i < argc; ++i) {
                 const std::string arg = argv[i];
@@ -1235,7 +1303,7 @@ bool DaemonApp::Init(int argc, char** argv) {
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
             fresh_store_created_ = automatic_storage_upgrade_ &&
                 Params().orchard_activation_height != UINT32_MAX &&
-                daemon::IsBrandNewStore(chain_db_path);
+                (repeat_fresh_store_bootstrap_ || daemon::IsBrandNewStore(chain_db_path));
 #else
             fresh_store_created_ = false;  // no upgrade without the Orchard backend
 #endif

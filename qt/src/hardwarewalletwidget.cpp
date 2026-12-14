@@ -304,6 +304,13 @@ void HardwareWalletWidget::setupUI() {
     desc->setWordWrap(true);
     desc->setStyleSheet(hwSubtleLabelStyle());
     mainLayout->addWidget(desc);
+    signingStep_ = new QLabel;
+    signingStep_->setObjectName("signingStep");
+    signingStep_->setAccessibleName(tr("Next signing step"));
+    signingStep_->setTextFormat(Qt::PlainText);
+    signingStep_->setWordWrap(true);
+    signingStep_->setStyleSheet("QLabel { padding:8px; background:#20252c; color:#efb573; border-radius:6px; }");
+    mainLayout->addWidget(signingStep_);
 
     // Tab widget for different transport methods
     tabs_ = new QTabWidget;
@@ -345,6 +352,7 @@ void HardwareWalletWidget::setupFileBasedTab() {
 
     auto* psbtLabel = new QLabel(tr("Dinero PSBT (Base64):"));
     psbtTextEdit_ = new QTextEdit;
+    psbtTextEdit_->setLayoutDirection(Qt::LeftToRight);
     psbtTextEdit_->setPlaceholderText(tr("Paste Partially Signed Dinero Transaction here or create one from the Send tab..."));
     psbtTextEdit_->setMaximumHeight(100);
     connect(psbtTextEdit_, &QTextEdit::textChanged, this, [this]() {
@@ -503,6 +511,7 @@ void HardwareWalletWidget::setupQRCodeTab() {
     auto* psbtGroup = new QGroupBox(tr("Partially Signed Dinero Transaction (PSBT)"));
     auto* psbtLayout = new QVBoxLayout(psbtGroup);
     qrPsbtEdit_ = new QTextEdit;
+    qrPsbtEdit_->setLayoutDirection(Qt::LeftToRight);
     qrPsbtEdit_->setPlaceholderText(tr("Paste Partially Signed Dinero Transaction here..."));
     qrPsbtEdit_->setMaximumHeight(80);
     connect(qrPsbtEdit_, &QTextEdit::textChanged, this, [this]() {
@@ -758,6 +767,7 @@ void HardwareWalletWidget::setupUSBTab() {
 
     auto* derivationLabel = new QLabel(tr("Derivation Path:"));
     usbDerivationPathEdit_ = new QLineEdit("m/86'/1448'/0'/0/0");
+    usbDerivationPathEdit_->setLayoutDirection(Qt::LeftToRight);
     usbDerivationPathEdit_->setPlaceholderText("m/86'/1448'/0'/0/0");
     connect(usbDerivationPathEdit_, &QLineEdit::textChanged, this, [this]() {
         updateUsbAddressButtons();
@@ -791,6 +801,7 @@ void HardwareWalletWidget::setupUSBTab() {
 
     auto* accountPathLabel = new QLabel(tr("Account Path:"));
     usbAccountPathEdit_ = new QLineEdit("m/86'/1448'/0'");
+    usbAccountPathEdit_->setLayoutDirection(Qt::LeftToRight);
     usbAccountPathEdit_->setPlaceholderText("m/86'/1448'/0'");
     connect(usbAccountPathEdit_, &QLineEdit::textChanged, this, [this]() {
         updateUsbDescriptorControls();
@@ -816,6 +827,7 @@ void HardwareWalletWidget::setupUSBTab() {
     connect(usbImportDescriptorBtn_, &QPushButton::clicked, this, &HardwareWalletWidget::onUsbImportAccountDescriptor);
 
     usbDescriptorResultEdit_ = new QTextEdit;
+    usbDescriptorResultEdit_->setLayoutDirection(Qt::LeftToRight);
     usbDescriptorResultEdit_->setReadOnly(true);
     usbDescriptorResultEdit_->setMaximumHeight(170);
     usbDescriptorResultEdit_->setPlaceholderText(tr("Exported receive/change descriptors will appear here."));
@@ -1526,6 +1538,7 @@ void HardwareWalletWidget::handleBroadcastResult(const QJsonObject& result) {
     updateFileActionButtons();
 
     if (!txid.isEmpty()) {
+        signingStep_->setText(tr("Broadcast submitted   ·   Check confirmations in Transactions."));
         const bool linkedSendFlow = linkedSendContext_;
         linkedSendContext_ = false;
         Q_EMIT transactionBroadcasted(txid, linkedSendFlow);
@@ -1721,6 +1734,12 @@ void HardwareWalletWidget::updateFileActionButtons() {
     usbSignBtn_->setEnabled(hasPsbt && !connectedUsbDeviceId_.isEmpty() && connectedUsbCanSign_);
     finalizeBtn_->setEnabled(hasPsbt);
     broadcastBtn_->setEnabled(!pendingBroadcastHex_.isEmpty());
+    if (signingStep_) {
+        signingStep_->setText(!pendingBroadcastHex_.isEmpty()
+            ? tr("3 of 3   ·   Ready to broadcast. Check the destination and fee once more.")
+            : hasPsbt ? tr("2 of 3   ·   Review on the device, collect signatures and finalize.")
+                      : tr("1 of 3   ·   Load a transaction by file, QR code or from Send."));
+    }
 }
 
 void HardwareWalletWidget::applySignedPsbtResult(const QJsonObject& result, const QString& actionLabel) {

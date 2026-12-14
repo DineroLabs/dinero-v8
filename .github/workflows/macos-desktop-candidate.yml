@@ -296,6 +296,7 @@ jobs:
             -DDINERO_SWAP_LIGHT_BTC=ON \
             -DDIN_ENABLE_ORCHARD_UI=ON \
             -DDINERO_BUILD_MINER=ON \
+            -DDINERO_QT_RELEASE_MINER_RECEIPTS=ON \
             -DDINERO_BUILD_SEEDER=ON \
             -DENABLE_GPU_MINING=ON \
             -DMINER_ENABLE_OPENCL=ON \
@@ -350,7 +351,9 @@ jobs:
           test -f "$APP/Contents/Resources/tor/DINERO_TOR_VERSION"
           "$APP/Contents/Resources/tor/tor/tor" --version | grep -F 'Tor version '
           python3 "$GITHUB_WORKSPACE/tooling/scripts/ci/check_macos_desktop_payload.py" \
-            packaging/mac/dist/stage --arch '${{ matrix.arch }}'
+            packaging/mac/dist/stage --arch '${{ matrix.arch }}' \
+            --build-dir build-desktop \
+            --sv2-dir "$GITHUB_WORKSPACE/dinero-sv2/target/release"
           python3 "$GITHUB_WORKSPACE/tooling/scripts/ci/check_macos_minimum.py" \
             "$APP" --arch '${{ matrix.arch }}' --maximum 13.0 --min-files 10 \
             | tee -a desktop-release-provenance-macos-${{ matrix.variant }}.txt

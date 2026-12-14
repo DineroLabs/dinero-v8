@@ -478,6 +478,15 @@ jobs:
             -SnapshotOldestFallbackPath 'packaging\windows\dist\utxo-snapshot-65300.dat' `
             -SnapshotOldestFallbackManifestPath 'packaging\windows\dist\utxo-snapshot-65300.dat.manifest.json'
 
+      - name: Verify unsigned Windows miner build receipts
+        shell: powershell
+        run: |
+          python -B scripts/ci/check_windows_miner_payload.py `
+            --stage packaging/windows/dist/installer-stage `
+            --build-dir build-msvc-native `
+            --sv2-dir dinero-sv2/target/release
+          if ($LASTEXITCODE -ne 0) { throw 'Windows miner stage differs from qualified build outputs' }
+
       # Policy pin. A release that silently linked a different OpenSSL than the
       # one the Linux/macOS lanes assert would be a supply-chain divergence.
       - name: Assert the linked OpenSSL version
@@ -633,6 +642,18 @@ jobs:
           if ($bad) { $bad.FullName | Write-Error; throw 'unsigned or invalid Windows release payload' }
           Write-Host "Verified $($targets.Count) Authenticode-signed PE files"
 
+      # All binaries and installers are built and signed from a clean tag.
+      # Replace only the installed-wallet test immediately before it runs.
+      - name: Use reviewed Windows gate for release recovery
+        if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$(git rev-list -n 1 '${{ inputs.release_tag }}')"
+          git diff --quiet HEAD --
+          git show "$GITHUB_SHA:scripts/ci/check_windows_installed_snapshot.ps1" > scripts/ci/check_windows_installed_snapshot.ps1
+          test "$(git diff --name-only)" = 'scripts/ci/check_windows_installed_snapshot.ps1'
+          git diff --check
+
       # Prove both final installers install their signed payloads and uninstall.
       - name: Silent GUI and server installer smoke
         shell: powershell
@@ -645,6 +666,12 @@ jobs:
             $install = Start-Process -FilePath (Resolve-Path $case.Installer) -ArgumentList '/S' -Wait -PassThru
             if ($install.ExitCode -ne 0) { throw "installer failed: $($case.Installer)" }
             foreach ($name in $case.Required) { if (-not (Test-Path (Join-Path $case.Dir $name))) { throw "missing installed $name" } }
+            if ($case.Gui) {
+              python -B scripts/ci/check_windows_miner_payload.py `
+                --stage packaging/windows/dist/installer-stage `
+                --installed-dir $case.Dir
+              if ($LASTEXITCODE -ne 0) { throw 'Installed miners differ from signed GUI stage' }
+            }
             $orchardArgs = @('scripts/verify-orchard-package.py', '--daemon', (Join-Path $case.Dir 'dinerod.exe'))
             if ($case.Gui) { $orchardArgs += @('--qt', (Join-Path $case.Dir 'dinero-qt.exe')) }
             & python @orchardArgs
@@ -741,6 +768,13 @@ jobs:
             $uninstall = Start-Process -FilePath (Join-Path $case.Dir 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
             if ($uninstall.ExitCode -ne 0) { throw "uninstall failed: $($case.Installer)" }
           }
+
+      - name: Restore clean tag after Windows gate
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.release_tag != '' }}
+        shell: bash
+        run: |
+          git restore -- scripts/ci/check_windows_installed_snapshot.ps1
+          git diff --quiet HEAD --
 
       - name: Preserve failed installer diagnostics and signed candidates
         if: failure()

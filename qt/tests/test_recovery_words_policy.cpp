@@ -47,7 +47,8 @@ private Q_SLOTS:
         const QJsonObject withPassphrase{{"passphrase_required", true}};
         QCOMPARE(confirmParams(words, withPassphrase).at(1).toBool(false), true);
         QVERIFY(confirmButton(withPassphrase).contains("passphrase"));
-        QVERIFY(reminderText().contains("only backup"));
+        QVERIFY(reminderText().contains("keep them offline"));
+        QVERIFY(reminderText().contains("imported keys separately"));
 
         const QJsonObject recorded{{"success", true}, {"backup_acknowledged", true},
                                    {"wallet_name", "hotel"}};

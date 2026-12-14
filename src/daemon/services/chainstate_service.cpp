@@ -24,6 +24,7 @@
 #include "consensus/utreexo_maturity_leaf_activation.h"
 #include "consensus/csn_replay_data.h"
 #include "daemon/services/chainstate_service.h"
+#include "daemon/wallet_adoption.h"
 #include "daemon/runtime_replay_cancellation.h"
 #include "consensus/candidate_ancestry.h"
 #include "daemon/runtime_reorg_readmission.h"
@@ -1042,6 +1043,18 @@ struct PreparedOrchardParent::State {
     std::vector<RuntimeReorgBlock> branch_bodies_;
     std::unique_ptr<OrchardBranchReplay> branch_replay_;
     std::optional<storage::OrchardSnapshotBase> snapshot_base_;
+    // Post-activation switch on a full node proved from fork block F: the
+    // selected path above F (tip first) at capture and, after completion, the
+    // exact live Orchard state the fork baseline was rolled back from.
+    struct ForkBase {
+        uint32_t height=0;uint256 hash;arith_uint256 work;
+        std::vector<uint256> outgoing;
+        std::optional<storage::OrchardStoredState> live;
+        // Completion refused because of the node's own inputs (capture, fork
+        // body, authentication, stored incoming headers), not an invalid block.
+        bool local_refusal=false;
+    };
+    std::optional<ForkBase> fork_base_;
     uint32_t branch_base_height_;
     State(std::unique_ptr<ChainstateService::SelectedReadUse> use, const ChainstateService* source, std::shared_ptr<ChainDB> db,
         std::shared_ptr<BlockStorage> blocks, OrchardParentReplay::Target target,
@@ -7776,8 +7789,25 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
             std::optional<RuntimeOutboxCursor> observed_head;
             {
             const auto coverage=getRuntimeWalletCoverageV3(wallet,session,metadata_index,material_limit_bytes);
-            if(!coverage.ok())return coverage.status();
+            // A stored refusal belongs to the attempt that made it: any later
+            // attempt that does not end in a refusal clears it.
+            if(!coverage.ok()){wallet.ClearLegacyReconcileRefusal(session);return coverage.status();}
             const auto& source=**coverage;
+            bool source_behind_headers=false;
+            if(!native) {
+                // The reconcile drops a never-confirmed row as cancelled only
+                // with positive evidence that no later block can hold it: a
+                // best header at the checked tip AND a peer-reported network
+                // height no higher. An offline or just-restarted node has no
+                // peer height yet (or only its own stored headers), so it
+                // keeps the retryable catch-up instead.
+                const auto sync=GetSyncSnapshot();
+                const bool known_at_tip=test_best_header_height_
+                    ? *test_best_header_height_<=source.TipHeight()
+                    : sync.has_best_header && uint32_t(sync.best_header_height)<=source.TipHeight() &&
+                      ibd_network_height_>0 && ibd_network_height_<=source.TipHeight();
+                source_behind_headers=!known_at_tip;
+            }
             // The expensive source replay above owns no selected or wallet
             // lock. Each durable wallet/index commit below holds selected
             // ownership in the established selected -> wallet -> index order.
@@ -7801,8 +7831,27 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
                 };
                 if(native)RuntimeOrdinaryDelivery::ReconcileNativeTransparentCoverageV3(
                     wallet,metadata_index,source,fenced);
-                else RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(
-                    wallet,metadata_index,source,fenced);
+                else {
+                    try {
+                        RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(
+                            wallet,metadata_index,source,fenced,source_behind_headers);
+                    } catch(const LegacyReconcileWaiting& waiting) {
+                        // Retryable: remember why, for the balance reply.
+                        wallet.ClearLegacyReconcileRefusal(session);
+                        wallet.NoteLegacyReconcileWait(session,waiting.reason);
+                        throw;
+                    } catch(const LegacyReconcileRefused& refused) {
+                        // Logged once per wallet session, so a support log
+                        // shows the cause even though nothing is stored.
+                        if(wallet.NoteLegacyReconcileRefusal(session,refused.refusal) && logger_)
+                            logger_->warning(std::string("[WalletRecovery] ")+refused.what());
+                        return Status::Invalid;
+                    } catch(...) {
+                        wallet.ClearLegacyReconcileRefusal(session);
+                        throw;
+                    }
+                    wallet.ClearLegacyReconcileRefusal(session);
+                }
             }
             applied_at.emplace(RuntimeIndexProgress{source.Head(),source.Origin().OriginHash(),
                 source.TipHash(),source.Origin().OriginHeight(),source.TipHeight()});
@@ -13012,6 +13061,22 @@ void ChainstateService::DispatchQueuedCsnBodyRefetches() {
 
 bool ChainstateService::CompleteActivationParentPlan(ActivationParentPlan& request) {
     if(activation_mutex_.HeldByCurrentThread() || ParentPreparationScope::current)return false;
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    if(request.parent && request.parent->state_->fork_base_) {
+        auto& base=*request.parent->state_->fork_base_;
+        const auto fork_hash=base.hash;const auto best=std::get<0>(request.snapshot.best);
+        const auto active=request.snapshot.active?std::get<0>(*request.snapshot.active):uint256{};
+        const bool completed=CompleteActivationParentPlanBody(request);
+        // A refusal caused by the node's own data would repeat on every
+        // retry; the next plan for this switch takes the existing path.
+        if(!completed && base.local_refusal)RecordForkPathRefusal(fork_hash,best,active);
+        return completed;
+    }
+#endif
+    return CompleteActivationParentPlanBody(request);
+}
+
+bool ChainstateService::CompleteActivationParentPlanBody(ActivationParentPlan& request) {
     if(request.outgoing && !CompleteOrchardOutgoing(*request.outgoing))return false;
     if(request.historical && !CompleteHistoricalBranch(*request.historical))return false;
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
@@ -13407,7 +13472,17 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                 // fetching in both modes. A competing branch keeps the full walk.
                 const bool stop_at_first_gap = !importing_competing_branch;
 
+                // See HasBranchDataToConnectedBase. Cleared on every way out
+                // of the loop, and for any entry that is not offered.
+                struct ProvenReset {
+                    const CBlockIndex*& proven;
+                    ~ProvenReset() { proven = nullptr; }
+                } proven_reset{import_pass_branch_data_proven_};
+                import_pass_branch_data_proven_ = nullptr;
+
                 for (const auto& entry : branch_path) {
+                    const CBlockIndex* const proven_parent = import_pass_branch_data_proven_;
+                    import_pass_branch_data_proven_ = nullptr;
                     CBlockIndex* idx = FindBlockIndex(entry.hash);
                     if (!idx) {
                         idx = AddBlockIndex(entry.header, entry.height);
@@ -13517,7 +13592,14 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                         return;
                     }
                     idx->status |= BLOCK_HAVE_DATA;
-                    AddCandidate(idx);
+                    import_pass_branch_data_proven_ = proven_parent;
+                    // Hand this entry's answer to its child. AddCandidate has
+                    // just evaluated it (with the parent's answer in place):
+                    // an entry it accepted is eligible, and an eligible entry
+                    // has its branch data down to a connected base. Asking
+                    // again here would repeat the whole walk for every entry
+                    // that is NOT eligible (a branch above a missing body).
+                    import_pass_branch_data_proven_ = AddCandidate(idx) ? idx : nullptr;
                     if (!IsEligibleForCandidacy(idx->status) && logger_) {
                         logger_->debug("[ActivateBestChain] Block at height " +
                                       std::to_string(idx->height) +
@@ -13526,6 +13608,8 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                     }
                     imported_blocks++;
                 }
+                // The loop is over: nothing below may see what it remembered.
+                import_pass_branch_data_proven_ = nullptr;
 
                 if (!missing_block_bodies.empty()) {
                     if (logger_) {
@@ -17235,6 +17319,19 @@ consensus::SnapshotImportResult ChainstateService::LoadSnapshotFromRpc(
         return result;
     };
 
+    // A wallet recovery folder exists to rebuild wallet history from the
+    // first block. A snapshot loaded into it would make that impossible and
+    // would leave the folder refused at its next start. The start-up
+    // settings are already refused; this closes the same door at runtime.
+    if (!datadir_.empty()) {
+        std::error_code marker_error;
+        const auto marker = std::filesystem::symlink_status(
+            std::filesystem::path(datadir_) / daemon::kRecoveryTargetMarker, marker_error);
+        if (marker_error ? marker_error != std::errc::no_such_file_or_directory
+                         : marker.type() != std::filesystem::file_type::not_found)
+            return refuse("This is a wallet recovery folder: it rebuilds wallet history from the first block "
+                          "and cannot load a snapshot");
+    }
     const auto state = snapshot_bootstrap_state_.load();
     if (state == State::Loading)
         return refuse("Configured snapshot bootstrap is already loading; retry after it finishes");
@@ -18800,9 +18897,9 @@ void ChainstateService::UpdateChainwork(CBlockIndex* block_index) {
     }
 }
 
-void ChainstateService::AddCandidate(CBlockIndex* block_index) {
+bool ChainstateService::AddCandidate(CBlockIndex* block_index) {
     std::lock_guard<AnnotatedRecursiveMutex> lock(activation_mutex_);
-    if (!block_index) return;
+    if (!block_index) return false;
 
     // P0 invariant: single eligibility gate for all candidate paths.
     // #309: a not-yet-connected side branch with whole-branch data is a valid
@@ -18814,14 +18911,14 @@ void ChainstateService::AddCandidate(CBlockIndex* block_index) {
                           " height=" + std::to_string(block_index->height) +
                           " (needs BLOCK_VALID_CHAIN + BLOCK_HAVE_DATA, no failure flags)");
         }
-        return;
+        return false;
     }
     if (HasInvalidAncestor(block_index)) {
         if (logger_) {
             logger_->debug("[AddCandidate] Rejected: height=" + std::to_string(block_index->height) +
                            " has invalid ancestor");
         }
-        return;
+        return false;
     }
 
     // Remove parent from candidates (no longer a tip)
@@ -18832,11 +18929,14 @@ void ChainstateService::AddCandidate(CBlockIndex* block_index) {
     // Add this block as a new tip
     candidates_.insert(block_index);
 
+    // Debug, not info: the branch import offers every stored block again on
+    // each pass, and at info this line alone wrote gigabytes during one sync.
     if (logger_) {
-        logger_->info("[AddCandidate] Added: height=" + std::to_string(block_index->height) +
+        logger_->debug("[AddCandidate] Added: height=" + std::to_string(block_index->height) +
                      ", chainwork=..." + block_index->chainwork.substr(48, 16) +
                      ", status=" + std::to_string(block_index->status));
     }
+    return true;
 }
 
 void ChainstateService::RemoveCandidate(CBlockIndex* block_index) {
@@ -18851,6 +18951,21 @@ void ChainstateService::RemoveCandidate(CBlockIndex* block_index) {
 // a body gap above the base or if the branch never roots in the valid chain.
 bool ChainstateService::HasBranchDataToConnectedBase(CBlockIndex* block_index) {
     std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+    // The header-branch import offers a branch bottom-up, so each entry's
+    // parent was checked a moment earlier in the same pass. Both walks below
+    // answer "this block's own conditions hold, and the parent's answer is
+    // yes"; with the parent's answer in hand the walk is one step. Without
+    // this the import walked every stored block's whole ancestry on every
+    // pass: with 38,000 downloaded blocks waiting, about 700 million steps
+    // for each block connected, which slowed a full sync to a crawl.
+    if (import_pass_branch_data_proven_ && block_index &&
+        block_index->pprev == import_pass_branch_data_proven_ &&
+        !(block_index->status & (BLOCK_FAILED_VALID | BLOCK_FAILED_CHILD)) &&
+        (block_index->status & BLOCK_HAVE_DATA) &&
+        block_index->prev_hash == block_index->pprev->hash &&
+        uint64_t(block_index->pprev->height) + 1 == block_index->height)
+        return true;
+    ++branch_data_full_walks_;
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     if(orchard_snapshot_startup_) {
         const auto& floor=orchard_snapshot_startup_->base;
@@ -21811,6 +21926,105 @@ std::unique_ptr<PreparedOrchardParent> ChainstateService::PrepareSelectedOrchard
 #endif
 }
 
+// Detached: proves the incoming branch from the node's own authenticated state
+// at fork block F (see OrchardBranchReplay::FromAuthenticatedForkBaseline).
+// Fails, and the next pass re-prepares, if the selected chain moved since the
+// plan was captured: the baseline is rolled back from the live state only
+// through the exact captured outgoing path.
+bool ChainstateService::ForkPathRefused(const uint256& fork,const uint256& best,const uint256& active) const {
+    std::lock_guard<std::mutex> lock(fork_path_refusals_mutex_);
+    return fork_path_refusals_.count({fork,best,active})!=0;
+}
+void ChainstateService::RecordForkPathRefusal(const uint256& fork,const uint256& best,const uint256& active) {
+    std::lock_guard<std::mutex> lock(fork_path_refusals_mutex_);
+    if(fork_path_refusals_.size()>=256)fork_path_refusals_.clear();
+    fork_path_refusals_.insert({fork,best,active});
+}
+bool ChainstateService::PlanUsesForkBase(const ActivationParentPlan& plan) {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    return plan.parent && plan.parent->state_->fork_base_.has_value();
+#else
+    (void)plan;return false;
+#endif
+}
+bool ChainstateService::CompleteOrchardForkBranch(PreparedOrchardParent& prepared) {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    auto& p=*prepared.state_;
+    const auto started=std::chrono::steady_clock::now();
+    const auto report=[&](const std::string& outcome) {
+        try {
+            if(!logger_ || !p.fork_base_)return;
+            const auto elapsed=std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now()-started).count();
+            const auto line="[OrchardForkBranch] fork="+std::to_string(p.fork_base_->height)+
+                " out="+std::to_string(p.fork_base_->outgoing.size())+
+                " in="+std::to_string(p.branch_target_?p.branch_target_->height-p.fork_base_->height:0)+
+                " prepare_ms="+std::to_string(elapsed)+" outcome="+outcome;
+            if(outcome=="ok")logger_->info(line);else logger_->warning(line);
+        } catch(...) {}
+    };
+    try {
+        if(!p.fork_base_ || !p.branch_target_ || p.historical_target_ || p.snapshot_base_ || p.branch_replay_)
+            {report("refused:plan");return false;}
+        constexpr auto limits=SelectedParentReplayWorkLimits();
+        const auto& base=*p.fork_base_;const auto endpoint=*p.branch_target_;
+        if(endpoint.height<=base.height || !OrchardBranchReplay::TargetWithinWorkPolicy(base.height,endpoint.height))
+            {report("refused:work-policy");return false;}
+        const auto baseline=CaptureOrchardForkBaseline(*p.db_,base.outgoing,base.height,base.hash,base.work);
+        if(!baseline.ok()) {
+            // A capture fails both on damaged rows and when the selected chain
+            // moved since the plan was taken. Only the first is the node's own
+            // data; a moved chain must not pin this switch to the slow path.
+            const auto live=p.db_->getOrchardState();
+            const auto& expected=base.outgoing.empty()?base.hash:base.outgoing.front();
+            const bool moved=live.ok() && live->block_hash!=expected;
+            if(!moved)p.fork_base_->local_refusal=true;
+            report(moved?"refused:capture:chain-moved":"refused:capture");return false;
+        }
+        const auto fork_body=ReadRuntimeBlockUnderLock(*p.db_,p.blocks_.get(),base.hash,base.height);
+        if(!fork_body.ok() || !fork_body->IsOrchardProfile()){p.fork_base_->local_refusal=true;report("refused:fork-body");return false;}
+        const char* stage=nullptr;
+        auto replay=OrchardBranchReplay::FromAuthenticatedForkBaseline(*baseline,fork_body->Orchard(),*p.db_,endpoint,&stage);
+        if(!replay){p.fork_base_->local_refusal=true;report(std::string("refused:fork-auth:")+(stage?stage:"unknown"));return false;}
+        p.branch_headers_.assign(endpoint.height-base.height,{});
+        auto hash=endpoint.hash;
+        for(size_t remaining=p.branch_headers_.size();remaining;--remaining) {
+            const auto height=uint32_t(base.height+remaining);
+            const auto header=p.db_->getHeader(hash);const auto work=p.db_->getBlockWork(hash);
+            const auto stored_height=p.db_->getBlockHeight(hash);
+            if(!header.ok()||header->GetHash()!=hash||!work.ok()||!stored_height.ok()||*stored_height!=int(height))
+                {p.fork_base_->local_refusal=true;report("refused:incoming-headers");return false;}
+            p.branch_headers_[remaining-1]={hash,*header,*work};hash=header->prev_block_hash;
+        }
+        if(hash!=base.hash){p.fork_base_->local_refusal=true;report("refused:incoming-ancestry");return false;}
+        size_t material=0;
+        const auto now=std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        p.branch_bodies_.clear();
+        for(size_t offset=0;offset<p.branch_headers_.size();++offset) {
+            const auto height=uint32_t(base.height+1+offset);const auto& row=p.branch_headers_[offset];
+            const auto body=ReadRuntimeBlockUnderLock(*p.db_,p.blocks_.get(),row.hash,height);
+            if(!body.ok()||!body->IsOrchardProfile()||body->Orchard().Header().SerializeForHash()!=row.header.SerializeForHash())
+                {report("refused:incoming-body");return false;}
+            const auto& wire=body->Orchard().WireBytes();
+            if(wire.size()>limits.serialized_bytes-material){report("refused:material");return false;}
+            material+=wire.size();replay->Append(body->Orchard(),height,row.work,uint64_t(now));
+            p.branch_bodies_.push_back({row.hash,height,*body});
+        }
+        replay->Finish();
+        p.fork_base_->live=baseline->live;p.branch_base_height_=base.height;p.branch_replay_=std::move(replay);
+        report("ok");return true;
+    } catch(const std::exception& e) {
+        // Not a local refusal: a replay refusal cannot tell a damaged seed from
+        // an invalid incoming block, and no path marks that block invalid, so
+        // falling back would make each retry of an invalid branch pay the
+        // activation-parent replay.
+        report(std::string("refused:replay:")+e.what());return false;
+    } catch(...) {report("refused:replay");return false;}
+#else
+    (void)prepared;return false;
+#endif
+}
+
 bool ChainstateService::CompletePreparedOrchardParent(PreparedOrchardParent& prepared,bool prepare_catalog,bool audit_canonical) {
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     if(activation_mutex_.HeldByCurrentThread() || ParentPreparationScope::current) return false;
@@ -21818,6 +22032,7 @@ bool ChainstateService::CompletePreparedOrchardParent(PreparedOrchardParent& pre
         if(prepared.state_->source_!=this || prepared.state_->history_) return false;
         constexpr auto limits=SelectedParentReplayWorkLimits();
         const auto target=prepared.state_->target_;
+        if(prepared.state_->fork_base_)return CompleteOrchardForkBranch(prepared);
         if(prepared.state_->snapshot_base_) {
             auto& p=*prepared.state_;const auto& floor=*p.snapshot_base_;
             if(!p.branch_target_||p.historical_target_||!header_chain_selector_||
@@ -22452,6 +22667,22 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
          (historical_plan && uint64_t(best->height)+1==activation));
     const bool single_extension=activation!=UINT32_MAX && best && best->height>=activation &&
         disconnects.empty() && connects.size()==1 && connects.front()==best;
+    // Full-profile switch above activation: prove the incoming branch from the
+    // fork block's own authenticated state, not from the activation parent.
+    // Compact, snapshot-started and deeper-than-limit switches keep the
+    // activation-parent path unchanged.
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    const bool fork_shape=whole_branch && best && fork && active_tip_ && activation!=UINT32_MAX &&
+        best->height>=activation && fork->height>=activation && active_tip_->height>=fork->height &&
+        !compact_startup_ && consensus_utxo_set_ && !GetConfig().utreexo_stateless && !orchard_snapshot_startup_ &&
+        // Full nodes store catalog states only while the catalog commitment
+        // is active; the seed needs them at F and at F-1.
+        consensus::OrchardCatalogCommitmentActive(Params(),fork->height) &&
+        (Params().orchard_catalog_commitment_activation_height==activation ||
+         consensus::OrchardCatalogCommitmentActive(Params(),fork->height-1));
+    const bool from_fork=fork_shape && uint64_t(active_tip_->height)-fork->height<=MaxForkReorgDepth() &&
+        !ForkPathRefused(fork->hash,best->hash,active_tip_->hash);
+#endif
     if(incoming==connects.end() && !whole_branch && !single_extension && !historical_plan) return true;
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     try {
@@ -22532,6 +22763,37 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
             if(parent.state_->source_!=this || parent.state_->db_!=chain_db_owner_ ||
                 parent.state_->blocks_!=block_storage_) return false;
             const auto& p=*parent.state_;
+            if(p.fork_base_) {
+                const auto& base=*p.fork_base_;
+                if(!from_fork||!fork||fork->hash!=base.hash||fork->height!=base.height||
+                    ChainworkFromHex(fork->chainwork)!=base.work||!base.live||!p.branch_replay_||!p.branch_target_||
+                    p.branch_base_height_!=base.height||p.branch_target_->hash!=best->hash||
+                    p.branch_target_->height!=best->height||p.branch_target_->chainwork!=ChainworkFromHex(best->chainwork)||
+                    p.branch_replay_->ProvenState().block_hash!=best->hash||
+                    p.branch_bodies_.size()!=p.branch_headers_.size()||
+                    disconnects.size()!=base.outgoing.size())return false;
+                // The baseline was rolled back from exactly this live state
+                // through exactly this selected path; neither may have moved.
+                for(size_t i=0;i<disconnects.size();++i)
+                    if(!disconnects[i]||disconnects[i]->hash!=base.outgoing[i])return false;
+                const auto live=chain_db_->getOrchardState();const auto tip=chain_db_->getTip();
+                if(!live.ok()||*live!=*base.live||live->block_hash!=active_tip_->hash||
+                    !tip.ok()||tip->hash!=active_tip_->hash)return false;
+                const auto* ancestor=best;
+                while(ancestor&&ancestor->height>base.height)ancestor=ancestor->pprev;
+                if(!ancestor||ancestor->hash!=base.hash)return false;
+                for(size_t i=0;i<p.branch_bodies_.size();++i) {
+                    const auto& captured=p.branch_bodies_[i];const auto& expected=p.branch_headers_[i];
+                    const auto header=chain_db_->getHeader(captured.hash);const auto work=chain_db_->getBlockWork(captured.hash);
+                    const auto height=chain_db_->getBlockHeight(captured.hash);
+                    const auto body=ReadRuntimeBlockUnderLock(*chain_db_,block_storage_.get(),captured.hash,captured.height);
+                    if(!header.ok()||header->SerializeForHash()!=expected.header.SerializeForHash()||!work.ok()||*work!=expected.work||
+                        !height.ok()||*height!=int(captured.height)||!body.ok()||!body->IsOrchardProfile()||
+                        !p.branch_replay_->ProvenBlock(captured.height,captured.hash).MatchesWire(body->Orchard())||
+                        body->Orchard().WireBytes()!=captured.body.Orchard().WireBytes())return false;
+                }
+                return true;
+            }
             if(p.snapshot_base_) {
                 if(!orchard_snapshot_startup_||!whole_branch||!fork||
                     *p.snapshot_base_!=orchard_snapshot_startup_->base||
@@ -22626,8 +22888,10 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
             if(!prepared->parent || !matches(*prepared->parent)) return false;
             if(single_extension && !prepared->extension)return false;
             if(prepared->outgoing && !BindOrchardOutgoingUnderLock(*prepared->outgoing,disconnects,fork))return false;
+            // A fork-seeded full-node switch has no outgoing proof: full
+            // disconnect takes none, and the live state was bound above.
             const bool outgoing_required=!disconnects.empty() && fork && active_tip_ &&
-                (compact_startup_ || active_tip_->height>=activation);
+                (compact_startup_ || active_tip_->height>=activation) && !prepared->parent->state_->fork_base_;
             if(outgoing_required!=bool(prepared->outgoing))return false;
             scope=std::make_unique<ParentPreparationScope>(*this,*prepared->parent,
                 prepared->extension.get(),prepared->outgoing.get());
@@ -22651,6 +22915,22 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
                     ChainworkFromHex(target->chainwork)})));
         if(whole_branch && best->height>=activation) next->parent->state_->branch_target_=OrchardParentReplay::Target{
             best->height,best->hash,ChainworkFromHex(best->chainwork)};
+        if(from_fork) {
+            PreparedOrchardParent::State::ForkBase base;
+            base.height=fork->height;base.hash=fork->hash;base.work=ChainworkFromHex(fork->chainwork);
+            for(const auto* n:disconnects){if(!n)return false;base.outgoing.push_back(n->hash);}
+            next->parent->state_->fork_base_=std::move(base);
+            request=std::move(next);
+            return false;
+        }
+        if(fork_shape && logger_) {
+            const auto depth=active_tip_->height-fork->height;
+            try {logger_->warning(depth>MaxForkReorgDepth()
+                ? "[OrchardForkBranch] deep reorg: disconnect depth "+std::to_string(depth)+" exceeds "+
+                    std::to_string(MaxForkReorgDepth())+"; using the activation-parent path"
+                : std::string("[OrchardForkBranch] fork path refused earlier for this switch; using the activation-parent path"));}
+            catch(...) {}
+        }
         if(orchard_snapshot_startup_) {
             if(!whole_branch||!fork||fork->height<orchard_snapshot_startup_->base.height)return false;
             next->parent->state_->snapshot_base_=orchard_snapshot_startup_->base;

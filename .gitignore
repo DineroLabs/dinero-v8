@@ -265,3 +265,6 @@ third_party/*/target/
 xcuserdata/
 *.xcuserdatad/
 packaging/mac/snapshot/
+
+# Qt AUTOGEN output from in-source configures
+*_autogen/
