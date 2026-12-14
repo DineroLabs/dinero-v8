@@ -2908,9 +2908,7 @@ bool DaemonApp::Init(int argc, char** argv) {
     // here is safe.
     block_download->SetPersistBodyPositionCallback(
         [this](const uint256& hash, const FilePosition& pos) {
-            if (ctx_.chainstate) {
-                ctx_.chainstate->PersistStoredBodyPosition(hash, pos);
-            }
+            return ctx_.chainstate && ctx_.chainstate->PersistStoredBodyPosition(hash, pos);
         });
 
     // Seed the scheduler from the validated active chain tip, not the raw

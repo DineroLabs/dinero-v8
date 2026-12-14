@@ -360,77 +360,69 @@ bool BlockDownloadScheduler::ConsumeExpectedBackfillLocked(
     const Block& block, const uint256& block_hash,
     std::unique_lock<std::mutex>& lock) {
 
-        FilePosition stored_pos;
-        if (!StoreVerifiedBlockLocked(block, stored_pos, /*track_received=*/false)) {
+    FilePosition pos;
+    if (backfill_publishing_.contains(block_hash) ||
+        !StoreVerifiedBlockLocked(block, pos, /*track_received=*/false)) {
+        return false;
+    }
+    return CompleteBackfillStoreLocked(block_hash, pos, lock);
+}
+
+// Both formats have verified identity and written the exact body at this point.
+// The worker needs a ChainDB locator, not just a successful flatfile write.
+// Keep the hash expected while publishing so a duplicate cannot reach tip sync.
+bool BlockDownloadScheduler::CompleteBackfillStoreLocked(
+    const uint256& hash, const FilePosition& pos, std::unique_lock<std::mutex>& lock) {
+    const auto persist = persist_body_position_callback_;
+    if (persist) {
+        const auto generation = backfill_generation_;
+        backfill_publishing_.insert(hash);
+        lock.unlock();
+        bool published = false;
+        try {
+            published = persist(hash, pos);
+        } catch (...) {
+            lock.lock();
+            backfill_publishing_.erase(hash);
+            throw;
+        }
+        lock.lock();
+        backfill_publishing_.erase(hash);
+        if (generation != backfill_generation_) return false;
+        if (!published) {
+            g_logger.error("[BlockDownloadScheduler] Failed to record backfill position for " + hash.GetHex());
             return false;
         }
-        for (auto& fs : backfill_blocks_) {
-            if (fs.block_hash == block_hash) {
-                if (fs.status == FetchStatus::REQUESTED &&
-                    backfill_progress_.in_flight > 0) {
-                    backfill_progress_.in_flight--;
-                }
-                fs.status = FetchStatus::RECEIVED;
-                fs.stored_pos = stored_pos;
-                break;
-            }
-        }
-        backfill_progress_.completed++;
-        backfill_last_progress_ = std::chrono::steady_clock::now();  // #298 diag
-        in_flight_blocks_.erase(block_hash);
-        backfill_expected_.erase(block_hash);
-        if (backfill_validation_frontier_idx_ &&
-            *backfill_validation_frontier_idx_ < backfill_blocks_.size() &&
-            backfill_blocks_[*backfill_validation_frontier_idx_].block_hash == block_hash) {
-            backfill_validation_frontier_idx_.reset();
-        }
-        g_logger.info("[BlockDownloadScheduler] Backfill body stored: " +
-                      block_hash.GetHex().substr(0, 16) + "... (" +
-                      std::to_string(backfill_progress_.completed) + "/" +
-                      std::to_string(backfill_progress_.total) + ")");
-
-        // #298: backfill window just reached completed==total → log a one-line
-        // snapshot of the idle transition (helps post-mortem a stalled backfill).
-        if (backfill_progress_.total > 0 &&
-            backfill_progress_.completed == backfill_progress_.total) {
-            LogBackfillDiagLocked();
-        }
-
-        // #353 bug-2 companion: persist the backfilled body's position to
-        // ChainDB (mirror the tip path's #309 persist below). Safety note: this
-        // makes a pre-base body readable but does NOT enqueue it as a reorg
-        // candidate (this path never calls AddCandidate); pre-base blocks are
-        // additionally excluded from activation by the below-base floor guard in
-        // ActivateBestChain, which relies on active_tip_ being pinned at the
-        // snapshot base — keep that invariant if the alignment logic changes.
-        // The background
-        // validation worker reads pre-base bodies via RequireFlatfiles, which
-        // needs getHeaderMetadata(hash).data_size > 0 — i.e. the persisted
-        // body position. A body that arrives ONLY via backfill and is never
-        // tip-connected (e.g. while the AssumeUTXO promotion hold keeps the
-        // canonical tip at the snapshot base) is stored in the flatfile but
-        // otherwise unreadable, so genesis->base replay livelocks. Persisting
-        // here makes backfilled bodies readable regardless of whether anything
-        // connects the pre-base range. Invoked OUTSIDE mutex_, like the wake
-        // and tip paths.
-        //
-        // #298 wake-on-store: notify the background validation worker that a
-        // pre-base body landed so it can re-attempt its read without polling.
-        // Copy the std::functions and invoke them AFTER releasing mutex_ — the
-        // callbacks touch their own mutex/condvar / write ChainDB, and we must
-        // never hold the scheduler lock across a foreign callback (re-entrancy /
-        // lock-order deadlock guard, same discipline as the #241 send path).
-        std::function<void()> wake = on_backfill_body_stored_;
-        auto persist = persist_body_position_callback_;
-        lock.unlock();
-        if (persist) {
-            persist(block_hash, stored_pos);
-        }
-        if (wake) {
-            wake();
-        }
-        return true;
     }
+
+    // No vector references survive an unlocked callback.
+    const auto pending = backfill_expected_.find(hash);
+    if (pending == backfill_expected_.end()) return false;
+    const size_t idx = pending->second;
+    auto& entry = backfill_blocks_[idx];
+    if (entry.status == FetchStatus::REQUESTED && backfill_progress_.in_flight > 0) {
+        --backfill_progress_.in_flight;
+    }
+    entry.status = FetchStatus::RECEIVED;
+    entry.stored_pos = pos;
+    ++backfill_progress_.completed;
+    backfill_last_progress_ = std::chrono::steady_clock::now();
+    in_flight_blocks_.erase(hash);
+    backfill_expected_.erase(pending);
+    if (backfill_validation_frontier_idx_ == idx) {
+        backfill_validation_frontier_idx_.reset();
+    }
+    g_logger.info("[BlockDownloadScheduler] Backfill body stored: " +
+                  hash.GetHex().substr(0, 16) + "... (" +
+                  std::to_string(backfill_progress_.completed) + "/" +
+                  std::to_string(backfill_progress_.total) + ")");
+    if (backfill_progress_.completed == backfill_progress_.total) LogBackfillDiagLocked();
+
+    auto wake = on_backfill_body_stored_;
+    lock.unlock();
+    if (wake) wake();
+    return true;
+}
 
 bool BlockDownloadScheduler::OnBackfillBodyReceived(const Block& block) {
     std::unique_lock<std::mutex> lock(mutex_);
@@ -522,15 +514,24 @@ bool BlockDownloadScheduler::OnOrchardBlockReceived(std::span<const uint8_t> byt
         std::unique_lock<std::mutex> lock(mutex_);
         HeaderIndexEntry header;
         if ((stateless_mode_ && !compact_orchard_connect_callback_) || !block_storage_ || !header_chain_ ||
-            backfill_expected_.count(hash) || !OrchardProfileConfigurationValid(Params()) ||
+            !OrchardProfileConfigurationValid(Params()) ||
             !header_chain_->GetHeaderCopy(hash, header) ||
             !OrchardActiveForHeight(Params(), header.height) || header.hash != hash)
             return false;
-        auto fetch = std::find_if(missing_blocks_.begin(), missing_blocks_.end(),
-            [&](const BlockFetchState& v) { return v.block_hash == hash && v.height == header.height; });
-        if (fetch == missing_blocks_.end() || fetch->status == FetchStatus::INVALID ||
-            fetch->status == FetchStatus::CONNECTED || fetch->status == FetchStatus::CONNECTING)
-            return false;
+        const auto pending = backfill_expected_.find(hash);
+        const bool backfill = pending != backfill_expected_.end();
+        auto fetch = missing_blocks_.end();
+        if (backfill) {
+            if (stateless_mode_ || backfill_blocks_[pending->second].height != header.height ||
+                backfill_publishing_.contains(hash) ||
+                !persist_body_position_callback_) return false;
+        } else {
+            fetch = std::find_if(missing_blocks_.begin(), missing_blocks_.end(),
+                [&](const BlockFetchState& v) { return v.block_hash == hash && v.height == header.height; });
+            if (fetch == missing_blocks_.end() || fetch->status == FetchStatus::INVALID ||
+                fetch->status == FetchStatus::CONNECTED || fetch->status == FetchStatus::CONNECTING)
+                return false;
+        }
         const auto body=OrchardBlockCandidate::DecodeExact(bytes);
         std::string error;
         const bool witness = Params().enforce_witness_commitment &&
@@ -542,6 +543,7 @@ bool BlockDownloadScheduler::OnOrchardBlockReceived(std::span<const uint8_t> byt
         const auto stored = block_storage_->writeBlockBytes(hash,raw);
         if (!stored.ok()) return false;
         ++dinero::daemon::g_durable_body_writes;
+        if (backfill) return CompleteBackfillStoreLocked(hash, *stored, lock);
         if (fetch->status != FetchStatus::RECEIVED) {
             fetch->received_time = std::chrono::steady_clock::now();
             CreditTipBodyReceiptLocked(fetch->chosen_peer);
@@ -1508,7 +1510,7 @@ void BlockDownloadScheduler::EnableBackfill(uint32_t start_height,
             continue;  // body already present; skip
         }
         backfill_blocks_.emplace_back(hash, height);
-        backfill_expected_.insert(hash);
+        backfill_expected_.emplace(hash, backfill_blocks_.size() - 1);
     }
     backfill_progress_.total = backfill_blocks_.size();
 
@@ -1537,6 +1539,7 @@ void BlockDownloadScheduler::DisableBackfillLocked() {
     for (const auto& fs : backfill_blocks_) {
         in_flight_blocks_.erase(fs.block_hash);
     }
+    ++backfill_generation_;
     backfill_blocks_.clear();
     backfill_expected_.clear();
     next_backfill_idx_ = 0;
@@ -1598,28 +1601,17 @@ size_t BlockDownloadScheduler::RequestMissingBackfillBodies(
 
         // Find the existing entry: the window may still hold it as RECEIVED
         // after reporting itself complete (the #298 false-complete scenario).
-        bool found = false;
-        for (auto& fs : backfill_blocks_) {
-            if (fs.block_hash == hash) {
-                if (fs.status == FetchStatus::REQUESTED &&
-                    backfill_progress_.in_flight > 0) {
-                    backfill_progress_.in_flight--;  // mirror in_flight bookkeeping
-                }
-                // A RECEIVED entry already counted toward completed; it is no
-                // longer durable, so uncount it — keeps the completed==total
-                // idle signal honest (the false-complete is exactly #298).
-                if (fs.status == FetchStatus::RECEIVED &&
-                    backfill_progress_.completed > 0) {
-                    backfill_progress_.completed--;
-                }
-                fs.status = FetchStatus::MISSING;
-                fs.stored_pos = FilePosition();
-                found = true;
-                break;
-            }
-        }
-
-        if (!found) {
+        const auto idx = FindBackfillIndexLocked(hash);
+        if (idx < backfill_blocks_.size()) {
+            auto& fs = backfill_blocks_[idx];
+            if (fs.status == FetchStatus::REQUESTED && backfill_progress_.in_flight > 0)
+                --backfill_progress_.in_flight;
+            // A RECEIVED entry already counted toward completed is no longer durable.
+            if (fs.status == FetchStatus::RECEIVED && backfill_progress_.completed > 0)
+                --backfill_progress_.completed;
+            fs.status = FetchStatus::MISSING;
+            fs.stored_pos = FilePosition();
+        } else {
             // Window already cleared: re-create a fresh MISSING entry so the
             // next service pass fetches it, and grow total to match.
             backfill_blocks_.emplace_back(hash, height);
@@ -1631,8 +1623,8 @@ size_t BlockDownloadScheduler::RequestMissingBackfillBodies(
         // without this the re-delivered block would fall through to the TIP path
         // — never re-counted, polluting received_blocks_, and looping forever as
         // ServiceBackfillLocked re-requests a never-completing entry. Inserting
-        // is a no-op for MISSING/REQUESTED entries (still in the set).
-        backfill_expected_.insert(hash);
+        // is a no-op for MISSING/REQUESTED entries (still in the map).
+        backfill_expected_.emplace(hash, idx);
         in_flight_blocks_.erase(hash);  // release any stale shared-window slot
 
         ++requeued;
@@ -1650,6 +1642,15 @@ size_t BlockDownloadScheduler::RequestMissingBackfillBodies(
     return requeued;
 }
 
+size_t BlockDownloadScheduler::FindBackfillIndexLocked(const uint256& hash) const {
+    const auto pending = backfill_expected_.find(hash);
+    if (pending != backfill_expected_.end()) return pending->second;
+    // Reconciliation can also refer to a completed entry or a cleared window.
+    const auto it = std::find_if(backfill_blocks_.begin(), backfill_blocks_.end(),
+        [&](const BlockFetchState& fs) { return fs.block_hash == hash; });
+    return static_cast<size_t>(it - backfill_blocks_.begin());
+}
+
 void BlockDownloadScheduler::SetBackfillValidationFrontier(
         const uint256& hash, uint32_t height) {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1659,34 +1660,20 @@ void BlockDownloadScheduler::SetBackfillValidationFrontier(
         return;
     }
 
-    size_t idx = backfill_blocks_.size();
-    for (size_t i = 0; i < backfill_blocks_.size(); ++i) {
-        if (backfill_blocks_[i].block_hash == hash) {
-            idx = i;
-            break;
-        }
-    }
+    const size_t idx = FindBackfillIndexLocked(hash);
 
     if (idx == backfill_blocks_.size()) {
         // The bulk window may have been rebuilt/cleared while validation was
         // scanning. Re-create just this canonical entry; the worker supplied a
         // snapshot-base-anchored hash, so never substitute a best-chain hash.
         backfill_blocks_.emplace_back(hash, height);
-        idx = backfill_blocks_.size() - 1;
         backfill_progress_.total++;
-        backfill_expected_.insert(hash);
     } else {
         auto& fs = backfill_blocks_[idx];
         // REQUESTED stays REQUESTED: resetting it every 30s recreates the
-        // reconciliation churn this lane is designed to avoid. A RECEIVED
-        // entry is also left alone here. ConsumeExpectedBackfillLocked marks it
-        // RECEIVED immediately before releasing the scheduler lock and then
-        // persists its ChainDB locator outside the lock; a validation scan that
-        // began in that narrow interval can report a stale "missing" result
-        // after the store has completed. Demoting here would undercount
-        // completed and fetch a duplicate. Complete-window #298 reconciliation
-        // remains the deliberate repair path for a body that is still strictly
-        // unreadable after persistence has settled.
+        // reconciliation churn this lane is designed to avoid. A validation
+        // scan can predate locator publication, so leave RECEIVED alone too.
+        // Complete-window #298 reconciliation handles genuinely stale entries.
         if (fs.status == FetchStatus::RECEIVED ||
             fs.status == FetchStatus::CONNECTING) {
             return;
@@ -1696,8 +1683,8 @@ void BlockDownloadScheduler::SetBackfillValidationFrontier(
             fs.stored_pos = FilePosition();
             in_flight_blocks_.erase(hash);
         }
-        backfill_expected_.insert(hash);
     }
+    backfill_expected_.emplace(hash, idx);
 
     const bool changed = !backfill_validation_frontier_idx_ ||
                          *backfill_validation_frontier_idx_ != idx;
