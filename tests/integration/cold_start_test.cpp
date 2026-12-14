@@ -14,6 +14,7 @@
 
 #include "e2e_test_harness.h"
 #include <gtest/gtest.h>
+#include <array>
 #include <iostream>
 #include <fstream>
 #include <filesystem>
@@ -24,6 +25,8 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
 #include <sys/wait.h>
 
 namespace fs = std::filesystem;
@@ -34,6 +37,36 @@ namespace test {
 // ═══════════════════════════════════════════════════════════════════════════
 // Extended Test Infrastructure for Multi-Node Testing
 // ═══════════════════════════════════════════════════════════════════════════
+
+// Hold all three bindings until the kernel has selected distinct RPC, P2P,
+// and wallet socket ports. Release them so the daemon can bind its listeners.
+static std::array<int, 3> AllocateDaemonPorts() {
+    std::array<int, 3> sockets{-1, -1, -1};
+    std::array<int, 3> ports{};
+    for (std::size_t i = 0; i < sockets.size(); ++i) {
+        sockets[i] = ::socket(AF_INET, SOCK_STREAM, 0);
+        if (sockets[i] < 0) {
+            break;
+        }
+
+        sockaddr_in address{};
+        address.sin_family = AF_INET;
+        address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        auto* socket_address = reinterpret_cast<sockaddr*>(&address);
+        socklen_t address_length = sizeof(address);
+        if (::bind(sockets[i], socket_address, address_length) != 0 ||
+            ::getsockname(sockets[i], socket_address, &address_length) != 0) {
+            break;
+        }
+        ports[i] = ntohs(address.sin_port);
+    }
+    for (int socket : sockets) {
+        if (socket >= 0) {
+            ::close(socket);
+        }
+    }
+    return ports;
+}
 
 /**
  * @brief Multi-node test daemon with P2P connection support
@@ -46,15 +79,19 @@ public:
     ~MultiNodeDaemon() { stop(); }
 
     bool start(const std::vector<std::string>& extra_args = {}) {
-        // Allocate unique ports
-        static int port_base = 30000 + (getpid() % 1000) * 10;
-        rpc_port_ = port_base++;
-        p2p_port_ = port_base++;
-
         // Create datadir
         datadir_ = fs::temp_directory_path() / ("dinero_coldstart_" + name_ + "_" + std::to_string(getpid()));
         fs::remove_all(datadir_);
         fs::create_directories(datadir_);
+
+        const auto [rpc_port, p2p_port, wallet_port] = AllocateDaemonPorts();
+        if (rpc_port == 0 || p2p_port == 0 || wallet_port == 0) {
+            std::cerr << "[" << name_ << "] could not allocate loopback ports" << std::endl;
+            return false;
+        }
+        rpc_port_ = rpc_port;
+        p2p_port_ = p2p_port;
+        wallet_port_ = wallet_port;
 
         // Build command
         std::vector<std::string> cmd_args;
@@ -63,6 +100,7 @@ public:
         cmd_args.push_back("--datadir=" + datadir_.string());
         cmd_args.push_back("--rpcport=" + std::to_string(rpc_port_));
         cmd_args.push_back("--port=" + std::to_string(p2p_port_));
+        cmd_args.push_back("--wallet-socket-port=" + std::to_string(wallet_port_));
         cmd_args.push_back("--listen=1");
 
         // Add extra args (like --connect)
@@ -161,6 +199,7 @@ public:
         cmd_args.push_back("--datadir=" + datadir_.string());
         cmd_args.push_back("--rpcport=" + std::to_string(rpc_port_));
         cmd_args.push_back("--port=" + std::to_string(p2p_port_));
+        cmd_args.push_back("--wallet-socket-port=" + std::to_string(wallet_port_));
         cmd_args.push_back("--listen=1");
         for (const auto& arg : extra_args_) {
             cmd_args.push_back(arg);
@@ -217,6 +256,7 @@ public:
         cmd_args.push_back("--datadir=" + datadir_.string());
         cmd_args.push_back("--rpcport=" + std::to_string(rpc_port_));
         cmd_args.push_back("--port=" + std::to_string(p2p_port_));
+        cmd_args.push_back("--wallet-socket-port=" + std::to_string(wallet_port_));
         cmd_args.push_back("--listen=1");
         cmd_args.push_back("--reindex");
         for (const auto& arg : extra_args_) {
@@ -357,6 +397,7 @@ private:
     fs::path datadir_;
     int rpc_port_ = 0;
     int p2p_port_ = 0;
+    int wallet_port_ = 0;
     pid_t daemon_pid_ = -1;
     std::vector<std::string> extra_args_;
 };
@@ -410,6 +451,50 @@ protected:
         // Cleanup handled by destructors
     }
 };
+
+/**
+ * @test Regression: a node starts while the ports the old allocator would
+ * have picked are already in use.
+ *
+ * The old allocator derived ports from the process ID
+ * (30000 + (pid % 1000) * 10, then +1, +2, ...) without checking that they
+ * were free, so a busy port on a shared CI runner made a node fail to bind.
+ * Holding that whole run of ports here makes the old scheme fail every time;
+ * kernel-selected ports avoid them. Declared first so it runs before any other
+ * test in this binary has started a node.
+ */
+TEST_F(ColdStartTest, StartsWhileOldPidDerivedPortsAreBusy) {
+    const int old_base = 30000 + (getpid() % 1000) * 10;
+    std::vector<int> held;
+    for (int port = old_base; port < old_base + 10; ++port) {
+        const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+        ASSERT_GE(fd, 0);
+        sockaddr_in address{};
+        address.sin_family = AF_INET;
+        address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        address.sin_port = htons(static_cast<uint16_t>(port));
+        // Bound, not listening: a daemon cannot bind the port, and a client
+        // probing it is refused at once instead of waiting on a silent peer.
+        if (::bind(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0) {
+            held.push_back(fd);
+        } else {
+            ::close(fd);  // already in use by something else: busy either way
+        }
+    }
+    std::cout << "  holding " << held.size() << " of the old ports "
+              << old_base << "-" << (old_base + 9) << std::endl;
+
+    MultiNodeDaemon node("busyports");
+    const bool started = node.start();
+    if (started) {
+        EXPECT_TRUE(node.getRpcPort() < old_base || node.getRpcPort() > old_base + 9);
+        EXPECT_TRUE(node.getP2pPort() < old_base || node.getP2pPort() > old_base + 9);
+        node.stop();
+    }
+    for (int fd : held) ::close(fd);
+    ASSERT_TRUE(started) << "node failed to start while the old pid-derived ports were busy";
+    std::cout << "  ✓ node started on ports outside the busy run" << std::endl;
+}
 
 /**
  * @test Full cold-start simulation
