@@ -31,7 +31,7 @@
     <message>
         <location filename="../src/aipanel.cpp" line="272"/>
         <source>/opt/homebrew/bin/claude</source>
-        <translation type="unfinished"></translation>
+        <translation>/opt/homebrew/bin/claude</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="300"/>
@@ -42,12 +42,12 @@
         <location filename="../src/aipanel.cpp" line="303"/>
         <location filename="../src/aipanel.cpp" line="408"/>
         <source>http://localhost:11434</source>
-        <translation type="unfinished"></translation>
+        <translation>http://localhost:11434</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="309"/>
         <source>llama3.2</source>
-        <translation type="unfinished"></translation>
+        <translation>llama3.2</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="323"/>
@@ -97,12 +97,12 @@
     <message>
         <location filename="../src/aipanel.cpp" line="401"/>
         <source>pip install mlx-lm  |  python -m mlx_lm.server --model &lt;model&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>pip install mlx-lm  |  python -m mlx_lm.server --model &lt;model&gt;</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="406"/>
         <source>http://localhost:8080</source>
-        <translation type="unfinished"></translation>
+        <translation>http://localhost:8080</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="421"/>
@@ -324,6 +324,22 @@
         <source>❌ No password provided</source>
         <translation>❌ Parola girilmedi</translation>
     </message>
+    <message>
+        <source>Taproot Address:</source>
+        <translation>Taproot adresi:</translation>
+    </message>
+    <message>
+        <source>Quantum-Safe (P2MR) Address:</source>
+        <translation>Kuantuma dayanıklı adres (P2MR):</translation>
+    </message>
+    <message>
+        <source>Private (Orchard) Address:</source>
+        <translation>Gizli adres (Orchard):</translation>
+    </message>
+    <message>
+        <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
+        <translation>Cüzdan oluşturuldu ve kilidi açıldı. Taproot ve P2MR ile alım hazır. Gizli alım için Korumalı → Orchard bölümünü açın ve düğme etkinleşince Orchard hesabını kurun.</translation>
+    </message>
 </context>
 <context>
     <name>ConfirmSeedPage</name>
@@ -480,6 +496,92 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <translation>Devam etmeden önce tohum ifadenizi yazmalısınız.
 
 Bu yedek olmadan, bilgisayarınız kaybolur veya zarar görürse cüzdanınızı kurtaramazsınız.</translation>
+    </message>
+    <message>
+        <source>Your node is still loading its starting snapshot. No wallet was created. Retry in a few minutes.</source>
+        <translation>Düğüm başlangıç anlık görüntüsünü hâlâ yüklüyor. Cüzdan oluşturulmadı. Birkaç dakika sonra yeniden deneyin.</translation>
+    </message>
+    <message>
+        <source>Orchard history is still downloading and verifying. No wallet was created.</source>
+        <translation>Orchard geçmişi hâlâ indiriliyor ve doğrulanıyor. Cüzdan oluşturulmadı.</translation>
+    </message>
+    <message>
+        <source>Error creating wallet: </source>
+        <translation>Cüzdan oluşturma hatası: </translation>
+    </message>
+    <message>
+        <source>Rollback warning:</source>
+        <translation>Geri alma uyarısı:</translation>
+    </message>
+    <message>
+        <source>Still verifying Orchard history. Keep this window open; the wallet creation request is still running.</source>
+        <translation>Orchard geçmişi hâlâ doğrulanıyor. Cüzdan oluşturma isteği işlenirken bu pencereyi açık tutun.</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Keep your recovery words private.&lt;/b&gt; Anyone who knows them can use your funds. Write them on paper and keep them safe. Avoid screenshots or digital copies.</source>
+        <translation>&lt;b&gt;Kurtarma kelimelerinizi gizli tutun.&lt;/b&gt; Bunları bilen herkes paranızı kullanabilir. Kâğıda yazıp güvenli bir yerde saklayın. Ekran görüntüsü veya dijital kopya almayın.</translation>
+    </message>
+    <message>
+        <source>Checking Orchard history before creating the wallet...</source>
+        <translation>Cüzdan oluşturulmadan önce Orchard geçmişi kontrol ediliyor…</translation>
+    </message>
+    <message>
+        <source>Retry wallet creation</source>
+        <translation>Cüzdan oluşturmayı yeniden dene</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;BIP39 ifadeniz desteklenen Dinero cüzdanlarında Taproot adreslerini geri yükler.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; — mobil ödemelere uygun adresler&lt;br&gt;✅ &lt;b&gt;Kuantuma dayanıklı:&lt;/b&gt; amaç 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; — Qt’de ML-DSA-65 kullanan adresler&lt;br&gt;&lt;br&gt;P2MR anahtarları aynı ifadeden türetilir. İfadeyi geri yüklemek bu anahtarları ve fonları da geri getirir. Yalnızca başka bir kurtarma ifadesinden içe aktarılan P2MR anahtarları için ayrıca cüzdan yedeği gerekir.</translation>
+    </message>
+    <message>
+        <source>Write down these 12 words for wallet &apos;%1&apos;. Keep them safe and NEVER share them.</source>
+        <translation>“%1” cüzdanı için bu 12 kelimeyi yazın. Güvende tutun ve ASLA paylaşmayın.</translation>
+    </message>
+    <message>
+        <source>Orchard history verified. Finalizing wallet setup...</source>
+        <translation>Orchard geçmişi doğrulandı. Cüzdan kurulumu tamamlanıyor…</translation>
+    </message>
+    <message>
+        <source>Orchard history: %1 of %2 blocks verified. Wallet setup will continue automatically.</source>
+        <translation>Orchard geçmişi · %2 bloktan %1 tanesi doğrulandı. Cüzdan kurulumu otomatik olarak devam edecek.</translation>
+    </message>
+    <message>
+        <source>Orchard blocks received. Verifying final history state before wallet setup...</source>
+        <translation>Orchard blokları alındı. Cüzdan kurulumundan önce geçmişin son durumu doğrulanıyor…</translation>
+    </message>
+    <message>
+        <source>Connecting to peers and checking Orchard history. Wallet setup will continue automatically.</source>
+        <translation>Eşlere bağlanılıyor ve Orchard geçmişi kontrol ediliyor. Cüzdan kurulumu otomatik olarak devam edecek.</translation>
+    </message>
+    <message>
+        <source>Waiting here and retrying automatically while the node catches up.</source>
+        <translation>Burada bekleyin. Düğüm eşitlenirken işlem otomatik olarak yeniden denenecek.</translation>
+    </message>
+    <message>
+        <source>Press Retry when the node is ready.</source>
+        <translation>Düğüm hazır olduğunda Yeniden dene’ye basın.</translation>
+    </message>
+    <message>
+        <source>Preparing wallet &apos;%1&apos;. Orchard history may continue loading after your wallet is ready...</source>
+        <translation>“%1” cüzdanı hazırlanıyor. Cüzdan hazır olduktan sonra Orchard geçmişi yüklenmeye devam edebilir…</translation>
+    </message>
+    <message>
+        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>❌ Hata: Cüzdan oluşturuldu ancak kurtarma ifadesi alınamadı.</translation>
+    </message>
+    <message>
+        <source>Mnemonic export fallback also returned no seed.</source>
+        <translation>Alternatif dışa aktarma yöntemi de kurtarma ifadesi döndürmedi.</translation>
+    </message>
+    <message>
+        <source>Rollback warning:
+%1</source>
+        <translation>Değişiklikler geri alınırken uyarı:
+%1</translation>
+    </message>
+    <message>
+        <source>Mnemonic export fallback failed: %1</source>
+        <translation>Kurtarma ifadesinin alternatif yöntemle dışa aktarılması başarısız oldu: %1</translation>
     </message>
 </context>
 <context>
@@ -722,6 +824,88 @@ Bu yedek olmadan, bilgisayarınız kaybolur veya zarar görürse cüzdanınızı
         <location filename="../src/dpiwidget.cpp" line="508"/>
         <location filename="../src/dpiwidget.cpp" line="773"/>
         <source>EXPIRED</source>
+        <translation>SÜRESİ DOLDU</translation>
+    </message>
+    <message>
+        <source>Request a payment</source>
+        <translation>Ödeme iste</translation>
+    </message>
+    <message>
+        <source>Expires in:</source>
+        <translation>Kalan süre:</translation>
+    </message>
+    <message>
+        <source>Your invoice</source>
+        <translation>Faturanız</translation>
+    </message>
+    <message>
+        <source>Your invoice and its QR code will appear here.
+Share it with the payer from the Dinero phone app (DineroDPI) or another Dinero wallet.</source>
+        <translation>Faturanız ve QR kodu burada görünecek.
+Faturayı DineroDPI mobil uygulamasından veya başka bir Dinero cüzdanından ödeyecek kişiyle paylaşın.</translation>
+    </message>
+    <message>
+        <source>Pays to:</source>
+        <translation>Alıcı:</translation>
+    </message>
+    <message>
+        <source>Invoice time remaining in seconds</source>
+        <translation>Faturanın kalan geçerlilik süresi (saniye)</translation>
+    </message>
+    <message>
+        <source>Copy invoice</source>
+        <translation>Faturayı kopyala</translation>
+    </message>
+    <message>
+        <source>Confirm you were paid</source>
+        <translation>Ödemeyi aldığınızı doğrulayın</translation>
+    </message>
+    <message>
+        <source>Paste the payment package the payer sent you:</source>
+        <translation>Ödeyenin gönderdiği ödeme paketini yapıştırın:</translation>
+    </message>
+    <message>
+        <source>Pay an invoice</source>
+        <translation>Fatura öde</translation>
+    </message>
+    <message>
+        <source>Paste an invoice, a dinero: payment link or a Dinero address, for example from the Dinero phone app (DineroDPI):</source>
+        <translation>Örneğin DineroDPI mobil uygulamasından aldığınız faturayı, dinero: ödeme bağlantısını veya Dinero adresini yapıştırın:</translation>
+    </message>
+    <message>
+        <source>Paste invoice, payment link or address here...</source>
+        <translation>Fatura, ödeme bağlantısı veya adresi buraya yapıştırın…</translation>
+    </message>
+    <message>
+        <source>Invoice details</source>
+        <translation>Fatura ayrıntıları</translation>
+    </message>
+    <message>
+        <source>Plain payment: no payment package is produced, so the recipient confirms it in their own wallet.</source>
+        <translation>Normal ödemede paket oluşturulmaz. Alıcı ödemeyi kendi cüzdanında doğrular.</translation>
+    </message>
+    <message>
+        <source>Payment package</source>
+        <translation>Ödeme paketi</translation>
+    </message>
+    <message>
+        <source>Send this to the person you paid, so they can confirm the payment:</source>
+        <translation>Ödemeyi doğrulayabilmesi için bunu alıcıya gönderin:</translation>
+    </message>
+    <message>
+        <source>Copy package</source>
+        <translation>Paketi kopyala</translation>
+    </message>
+    <message>
+        <source>Continue in Send</source>
+        <translation>Gönder bölümünde devam et</translation>
+    </message>
+    <message>
+        <source>Expires %1 (local time)</source>
+        <translation>Son geçerlilik %1 (yerel saat)</translation>
+    </message>
+    <message>
+        <source>Expired</source>
         <translation>SÜRESİ DOLDU</translation>
     </message>
 </context>
@@ -1334,7 +1518,7 @@ PSBT burada Kısmen İmzalanmış Dinero İşlemi anlamına gelir. Kopyala/yapı
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="278"/>
         <source>/Volumes/COLDCARD/unsigned.psbt</source>
-        <translation type="unfinished"></translation>
+        <translation>/Volumes/COLDCARD/unsigned.psbt</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="280"/>
@@ -1360,7 +1544,7 @@ PSBT burada Kısmen İmzalanmış Dinero İşlemi anlamına gelir. Kopyala/yapı
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="312"/>
         <source>/Volumes/COLDCARD/signed.psbt</source>
-        <translation type="unfinished"></translation>
+        <translation>/Volumes/COLDCARD/signed.psbt</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="328"/>
@@ -1869,6 +2053,254 @@ Bu arka plan süreci derlemesinin bağlı USB cüzdanlarını görüp göremedi�
         <location filename="../src/hardwarewalletwidget.cpp" line="1660"/>
         <source>Hardware Wallet</source>
         <translation>Donanım Cüzdanı</translation>
+    </message>
+    <message>
+        <source>Hardware Wallet Integration</source>
+        <translation>Donanım cüzdanı tümleştirmesi</translation>
+    </message>
+    <message>
+        <source>Next signing step</source>
+        <translation>Sonraki imzalama adımı</translation>
+    </message>
+    <message>
+        <source>How it works</source>
+        <translation>Nasıl çalışır</translation>
+    </message>
+    <message>
+        <source>Export to Hardware Wallet</source>
+        <translation>Donanım cüzdanına aktar</translation>
+    </message>
+    <message>
+        <source>Import from Hardware Wallet</source>
+        <translation>Donanım cüzdanından içe aktar</translation>
+    </message>
+    <message>
+        <source>Analyze Dinero PSBT</source>
+        <translation>Dinero PSBT&apos;yi çözümle</translation>
+    </message>
+    <message>
+        <source>Sign via Connected USB</source>
+        <translation>Bağlı USB ile imzala</translation>
+    </message>
+    <message>
+        <source>Finalize Dinero PSBT</source>
+        <translation>Dinero PSBT&apos;yi sonlandır</translation>
+    </message>
+    <message>
+        <source>Broadcast Transaction</source>
+        <translation>İşlemi yayınla</translation>
+    </message>
+    <message>
+        <source>QR Code Workflow</source>
+        <translation>QR kodu iş akışı</translation>
+    </message>
+    <message>
+        <source>QR Code Display</source>
+        <translation>QR kodu görüntüsü</translation>
+    </message>
+    <message>
+        <source>Show QR Code</source>
+        <translation>QR kodunu göster</translation>
+    </message>
+    <message>
+        <source>Scan Signed QR</source>
+        <translation>İmzalı QR&apos;ı tara</translation>
+    </message>
+    <message>
+        <source>USB Hardware Wallets</source>
+        <translation>USB donanım cüzdanları</translation>
+    </message>
+    <message>
+        <source>Device Detection</source>
+        <translation>Cihaz algılama</translation>
+    </message>
+    <message>
+        <source>Detect Devices</source>
+        <translation>Cihazları algıla</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Bağlan</translation>
+    </message>
+    <message>
+        <source>Address Verification</source>
+        <translation>Adres doğrulama</translation>
+    </message>
+    <message>
+        <source>Get Address</source>
+        <translation>Adresi al</translation>
+    </message>
+    <message>
+        <source>Verify on Device</source>
+        <translation>Cihazda doğrula</translation>
+    </message>
+    <message>
+        <source>Watch-Only Descriptor Export</source>
+        <translation>Yalnızca izleme tanımlayıcısı dışa aktarma</translation>
+    </message>
+    <message>
+        <source>Export Account Descriptors</source>
+        <translation>Hesap tanımlayıcılarını dışa aktar</translation>
+    </message>
+    <message>
+        <source>Import Into Active Wallet</source>
+        <translation>Etkin cüzdana içe aktar</translation>
+    </message>
+    <message>
+        <source>Activity Log</source>
+        <translation>Etkinlik günlüğü</translation>
+    </message>
+    <message>
+        <source>Detecting USB hardware wallets...</source>
+        <translation>USB donanım cüzdanları algılanıyor...</translation>
+    </message>
+    <message>
+        <source>Disconnecting active USB session...</source>
+        <translation>Etkin USB oturumu kapatılıyor...</translation>
+    </message>
+    <message>
+        <source>Opening USB session...</source>
+        <translation>USB oturumu açılıyor...</translation>
+    </message>
+    <message>
+        <source>Fetching address from active USB session...</source>
+        <translation>Etkin USB oturumundan adres alınıyor...</translation>
+    </message>
+    <message>
+        <source>Waiting for device address confirmation...</source>
+        <translation>Cihazda adres onayı bekleniyor...</translation>
+    </message>
+    <message>
+        <source>Exporting account descriptors...</source>
+        <translation>Hesap tanımlayıcıları dışa aktarılıyor...</translation>
+    </message>
+    <message>
+        <source>Importing watch-only descriptors into the active wallet...</source>
+        <translation>Yalnızca izleme tanımlayıcıları etkin cüzdana içe aktarılıyor...</translation>
+    </message>
+    <message>
+        <source>PSBT analysis failed; QR was not displayed.</source>
+        <translation>PSBT çözümlemesi başarısız oldu; QR kodu gösterilmedi.</translation>
+    </message>
+    <message>
+        <source>USB operation failed</source>
+        <translation>USB işlemi başarısız oldu</translation>
+    </message>
+    <message>
+        <source>USB signing failed</source>
+        <translation>USB imzalama başarısız oldu</translation>
+    </message>
+    <message>
+        <source>Operation failed</source>
+        <translation>İşlem başarısız oldu</translation>
+    </message>
+    <message>
+        <source>Export complete</source>
+        <translation>Dışa aktarma tamamlandı</translation>
+    </message>
+    <message>
+        <source>Export failed</source>
+        <translation>Dışa aktarma başarısız oldu</translation>
+    </message>
+    <message>
+        <source>Import failed</source>
+        <translation>İçe aktarma başarısız oldu</translation>
+    </message>
+    <message>
+        <source>Analysis complete; QR ready</source>
+        <translation>Çözümleme tamamlandı; QR kodu hazır</translation>
+    </message>
+    <message>
+        <source>Analysis complete</source>
+        <translation>Çözümleme tamamlandı</translation>
+    </message>
+    <message>
+        <source>Analysis failed</source>
+        <translation>Çözümleme başarısız oldu</translation>
+    </message>
+    <message>
+        <source>No address returned</source>
+        <translation>Adres döndürülmedi</translation>
+    </message>
+    <message>
+        <source>Account descriptors exported</source>
+        <translation>Hesap tanımlayıcıları dışa aktarıldı</translation>
+    </message>
+    <message>
+        <source>Descriptor import returned an unexpected response</source>
+        <translation>Tanımlayıcı içe aktarma beklenmeyen bir yanıt döndürdü</translation>
+    </message>
+    <message>
+        <source>Descriptor import returned incomplete results</source>
+        <translation>Tanımlayıcı içe aktarma eksik sonuçlar döndürdü</translation>
+    </message>
+    <message>
+        <source>Watch-only descriptor import failed</source>
+        <translation>Yalnızca izleme tanımlayıcılarını içe aktarma başarısız oldu</translation>
+    </message>
+    <message>
+        <source>Watch-only descriptors imported into the active wallet</source>
+        <translation>Yalnızca izleme tanımlayıcıları etkin cüzdana içe aktarıldı</translation>
+    </message>
+    <message>
+        <source>Finalize failed</source>
+        <translation>Sonlandırma başarısız oldu</translation>
+    </message>
+    <message>
+        <source>Finalized. Ready to broadcast</source>
+        <translation>Sonlandırıldı. Yayınlanmaya hazır</translation>
+    </message>
+    <message>
+        <source>Finalization incomplete</source>
+        <translation>Sonlandırma eksik</translation>
+    </message>
+    <message>
+        <source>Broadcast failed</source>
+        <translation>Yayınlama başarısız oldu</translation>
+    </message>
+    <message>
+        <source>Broadcast submitted   ·   Check confirmations in Transactions.</source>
+        <translation>Yayın isteği gönderildi · İşlemler bölümünden onayları kontrol edin.</translation>
+    </message>
+    <message>
+        <source>No USB hardware wallets found</source>
+        <translation>USB donanım cüzdanı bulunamadı</translation>
+    </message>
+    <message>
+        <source>Device detection failed</source>
+        <translation>Cihaz algılama başarısız oldu</translation>
+    </message>
+    <message>
+        <source>USB session closed</source>
+        <translation>USB oturumu kapatıldı</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Bağlantıyı kes</translation>
+    </message>
+    <message>
+        <source>3 of 3   ·   Ready to broadcast. Check the destination and fee once more.</source>
+        <translation>3/3 · Yayına hazır. Hedefi ve ücreti tekrar kontrol edin.</translation>
+    </message>
+    <message>
+        <source>2 of 3   ·   Review on the device, collect signatures and finalize.</source>
+        <translation>2/3 · Cihazda inceleyin, imzaları toplayın ve tamamlayın.</translation>
+    </message>
+    <message>
+        <source>1 of 3   ·   Load a transaction by file, QR code or from Send.</source>
+        <translation>1/3 · Dosyadan, QR kodundan veya Gönder bölümünden işlem yükleyin.</translation>
+    </message>
+    <message>
+        <source>Signed Dinero PSBT ready to broadcast</source>
+        <translation>İmzalanan Dinero PSBT yayınlanmaya hazır</translation>
+    </message>
+    <message>
+        <source>Signed Dinero PSBT imported</source>
+        <translation>İmzalanan Dinero PSBT içe aktarıldı</translation>
+    </message>
+    <message>
+        <source>Dinero PSBT still needs more signatures</source>
+        <translation>Dinero PSBT hâlâ daha fazla imzaya gereksinim duyuyor</translation>
     </message>
 </context>
 <context>
@@ -2411,13 +2843,6 @@ Doğrulama, o düğümün kimliği doğrulanmış blok zinciri RPC&apos;sini ger
         <translation>💰 Bakiye</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2937"/>
-        <location filename="../src/mainwindow.cpp" line="2999"/>
-        <location filename="../src/mainwindow.cpp" line="3004"/>
-        <source>0.00 DIN</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2940"/>
         <source>Total wallet balance: public and shielded funds, including covenant-locked value. See Shielded for funds available for ordinary private payments.</source>
         <translation>Toplam cüzdan bakiyesi: kamuya açık ve korumalı fonlar; ahit kilitli değer dâhil. Olağan özel ödemeler için kullanılabilir fonları Korumalı bölümünde görün.</translation>
@@ -2430,7 +2855,7 @@ Doğrulama, o düğümün kimliği doğrulanmış blok zinciri RPC&apos;sini ger
         <location filename="../src/mainwindow.cpp" line="5899"/>
         <location filename="../src/mainwindow.cpp" line="14200"/>
         <source>0.00000000 DIN</source>
-        <translation type="unfinished"></translation>
+        <translation>0.00000000 DIN</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2955"/>
@@ -2530,7 +2955,7 @@ Gizlilik bir gönderme kipidir, adres türü değildir.
     <message>
         <location filename="../src/mainwindow.cpp" line="3087"/>
         <source>din1...</source>
-        <translation type="unfinished"></translation>
+        <translation>din1...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3091"/>
@@ -2916,7 +3341,7 @@ Tutarlar ve alıcılar kamuya açıktır. Bir ya da iki sabit korumalı alıcıy
         <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
         <translation>&lt;h2&gt;⛏️ Madencilik&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Komut satırı madencisini kullanın:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Cüzdan sekmesinde adres oluşturun&lt;/p&gt;&lt;p&gt;2. Uçbirimde çalıştırın:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
-  --address ADRESİNİZ --threads 8&lt;/pre&gt;</translation>
+  --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4124"/>
@@ -4159,7 +4584,7 @@ Cüzdanınızın kilidini şimdi açmak ister misiniz?</translation>
 
 Please generate a new Taproot address first:
 1. Go to Receive tab
-2. Click &apos;New Transparent Address&apos; to generate a Taproot address
+2. Click &apos;New Taproot Address&apos; to generate a Taproot address
 3. Return here and click &apos;Use Wallet&apos; again</source>
         <translation>Cüzdanınızda adres bulunamadı.
 
@@ -4326,7 +4751,7 @@ Lütfen önce arka plan sürecini başlatın:
 Steps to set up mining:
 1. Go to the Receive tab
 2. Unlock your wallet (if encrypted)
-3. Click &apos;New Transparent Address&apos; to generate a Taproot address
+3. Click &apos;New Taproot Address&apos; to generate a Taproot address
 4. Return here and click &apos;Use Wallet&apos;
 
 Mining rewards will be sent to your wallet&apos;s Taproot address.</source>
@@ -4335,7 +4760,7 @@ Mining rewards will be sent to your wallet&apos;s Taproot address.</source>
 Madenciliği ayarlama adımları:
 1. Al sekmesine gidin
 2. Cüzdanınızın kilidini açın (şifreliyse)
-3. Bir Taproot adresi oluşturmak için &apos;Yeni şeffaf adres&apos;e tıklayın
+3. Bir Taproot adresi oluşturmak için &apos;Yeni Taproot adresi&apos;ne tıklayın
 4. Buraya dönün ve &apos;Cüzdanı kullan&apos;a tıklayın
 
 Madencilik ödülleri cüzdanınızın Taproot adresine gönderilecek.</translation>
@@ -4346,7 +4771,7 @@ Madencilik ödülleri cüzdanınızın Taproot adresine gönderilecek.</translat
         <location filename="../src/mainwindow.cpp" line="11988"/>
         <location filename="../src/mainwindow.cpp" line="12746"/>
         <source>0.00 MH/s</source>
-        <translation>0,00 MH/s</translation>
+        <translation>0.00 MH/s</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11678"/>
@@ -4631,7 +5056,7 @@ Kuantuma dayanıklı P2MR: m/88&apos;/1448&apos;/0&apos;/0/i, din1r...</translat
     <message>
         <location filename="../src/mainwindow.cpp" line="13089"/>
         <source>OK</source>
-        <translation>Tamam</translation>
+        <translation>OK</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="13102"/>
@@ -5075,7 +5500,7 @@ Kilit açma gerekmiyor.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
-• SAVE YOUR 12-WORD SEED PHRASE - it&apos;s the only backup!
+• SAVE YOUR 12-WORD SEED PHRASE and keep a separate wallet backup for imported keys.
 
 Make sure you have written down your seed phrase.
 
@@ -5084,7 +5509,7 @@ Do you want to continue?</source>
 
 • Kilidi açmak ve para harcamak için bir parolaya gereksinim duyacaksınız
 • Şifrelemeden sonra cüzdanınız kilitlenecek
-• 12 SÖZCÜKLÜK TOHUM İFADENİZİ SAKLAYIN — tek yedeğiniz odur!
+• 12 KELİMELİK KURTARMA İFADENİZİ SAKLAYIN ve içe aktarılan anahtarlar için ayrı bir cüzdan yedeği tutun.
 
 Tohum ifadenizi yazdığınızdan emin olun.
 
@@ -5206,11 +5631,6 @@ Fonları kendi özel hattınıza korumak için alıcı alanını boş bırakın.
         <location filename="../src/mainwindow.cpp" line="14943"/>
         <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
         <translation>❌ Donanım cüzdanı PSBT&apos;si henüz P2MR girdilerini harcayamıyor.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="14963"/>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware Wallet tab.</source>
-        <translation>✅ Donanım cüzdanıyla gönderim hazırlandı. Donanım cüzdanı sekmesinde devam edin.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15031"/>
@@ -5367,10 +5787,10 @@ Cüzdanınızın kilidini şimdi açmak ister misiniz?</translation>
         <location filename="../src/mainwindow.cpp" line="15620"/>
         <source>To request a block template, enter a Taproot mining address first.
 
-Tip: Wallet → Receive → New Transparent Address generates a Taproot (din1p/tdin1p/rdin1p) address by default.</source>
+Tip: Wallet → Receive → New Taproot Address generates a Taproot (din1p/tdin1p/rdin1p) address by default.</source>
         <translation>Blok şablonu istemek için önce bir Taproot madencilik adresi girin.
 
-İpucu: Cüzdan → Al → Yeni şeffaf adres, öntanımlı olarak bir Taproot (din1p/tdin1p/rdin1p) adresi oluşturur.</translation>
+İpucu: Cüzdan → Al → Yeni Taproot adresi, öntanımlı olarak bir Taproot (din1p/tdin1p/rdin1p) adresi oluşturur.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15641"/>
@@ -5430,7 +5850,7 @@ Label,Address</source>
         <translation>CSV dosyasında geçerli Dinero adresi bulunamadı.
 
 Beklenen biçim:
-Etiket,Adres</translation>
+Label,Address</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15746"/>
@@ -5512,6 +5932,876 @@ Etiket,Adres</translation>
         <location filename="../src/mainwindow.cpp" line="16880"/>
         <source>Connection failed</source>
         <translation>Bağlantı başarısız oldu</translation>
+    </message>
+    <message>
+        <source>Dinero Wallet</source>
+        <translation>Dinero Cüzdanı</translation>
+    </message>
+    <message>
+        <source>Starting Dinero.</source>
+        <translation>Dinero başlatılıyor.</translation>
+    </message>
+    <message>
+        <source>No pending transactions in this local node</source>
+        <translation>Bu yerel düğümde bekleyen işlem yok</translation>
+    </message>
+    <message>
+        <source>Validated chain height self-reported by the peer (extended ping).
+Shows — for peers on older builds that do not report it.</source>
+        <translation>Eşin kendi bildirdiği doğrulanmış zincir yüksekliği (genişletilmiş ping).
+Bunu bildirmeyen eski sürümlerde — görünür.</translation>
+    </message>
+    <message>
+        <source>My mining rewards</source>
+        <translation>Madencilik ödüllerim</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;One recovery phrase for every address type:&lt;/b&gt; your BIP39 seed restores Taproot and P2MR addresses. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;Tüm adres türleri için tek ifade.&lt;/b&gt; BIP39 ifadeniz Taproot ve P2MR adreslerini geri getirir. Yalnızca başka bir kurtarma ifadesinden içe aktarılan P2MR anahtarları için ayrıca cüzdan yedeği gerekir.</translation>
+    </message>
+    <message>
+        <source>About seed compatibility</source>
+        <translation>Kurtarma ifadesi uyumluluğu</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;Cüzdan yedeğinizi ve kurtarma ifadenizi saklayın.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 ifadesi&lt;/b&gt; BIP86 Taproot adreslerini (&lt;code&gt;din1p...&lt;/code&gt;) desteklenen masaüstü ve mobil cüzdanlarda geri yükler. &lt;b&gt;P2MR&lt;/b&gt; adresleri (&lt;code&gt;din1r...&lt;/code&gt;) kuantuma dayanıklı anahtarlar kullanır. P2MR anahtarları aynı ifadeden türetilir. İfadeyi geri yüklemek bu anahtarları ve fonları da geri getirir. Kurtarma işlemi art arda 20 kullanılmamış P2MR adresi bulana kadar adresleri kontrol eder. Başka bir ifadeden içe aktarılan P2MR anahtarları bu ifadede yoktur. Bunları cüzdan yedeğinden geri yükleyin.&lt;br&gt;&lt;br&gt;✅ Masaüstü (Qt Wallet) — tam düğüm, madencilik, Taproot, kuantuma dayanıklı P2MR ile alma ve harcama&lt;br&gt;✅ Mobil — desteklenen uygulamalarda aynı ifadeyle Taproot ödemeleri</translation>
+    </message>
+    <message>
+        <source>Awaiting wallet</source>
+        <translation>Cüzdan bekleniyor</translation>
+    </message>
+    <message>
+        <source>Share of public spendable funds held in quantum-safe P2MR outputs</source>
+        <translation>Harcanabilir açık bakiyenin kuantuma dayanıklı P2MR çıktılarındaki payı</translation>
+    </message>
+    <message>
+        <source>Orchard:</source>
+        <translation>Orchard:</translation>
+    </message>
+    <message>
+        <source>Retired pool:</source>
+        <translation>Eski havuz:</translation>
+    </message>
+    <message>
+        <source>The shielded pool Orchard replaced. Funds still in it are listed here.</source>
+        <translation>Orchard’ın yerine geçtiği korumalı havuz. Orada kalan bakiye burada listelenir.</translation>
+    </message>
+    <message>
+        <source>Not yet spendable:</source>
+        <translation>Henüz harcanamaz:</translation>
+    </message>
+    <message>
+        <source>Pending</source>
+        <translation>Beklemede</translation>
+    </message>
+    <message>
+        <source>Mining (maturing)</source>
+        <translation>Madencilik (olgunlaşıyor)</translation>
+    </message>
+    <message>
+        <source>Taproot</source>
+        <translation>Taproot</translation>
+    </message>
+    <message>
+        <source>Quantum-safe (P2MR)</source>
+        <translation>Kuantuma dayanıklı (P2MR)</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>İncele</translation>
+    </message>
+    <message>
+        <source>Public covenant</source>
+        <translation>Açık Covenant</translation>
+    </message>
+    <message>
+        <source>Amounts and recipients are visible on-chain</source>
+        <translation>Tutarlar ve alıcılar zincirde görünür</translation>
+    </message>
+    <message>
+        <source>Private covenant</source>
+        <translation>Gizli Covenant</translation>
+    </message>
+    <message>
+        <source>Funded from shielded notes; requires network activation</source>
+        <translation>Korumalı notlardan finanse edilir, ağda etkinleştirme gerekir</translation>
+    </message>
+    <message>
+        <source>Simple Lock: funds locked to one withdrawal address (CTV)
+Batch Payment: payment to multiple recipients (CTV)
+Recovery key, time lock and custom scripts are coming soon</source>
+        <translation>Basit kilit — fonlar tek çekim adresine kilitlenir (CTV)
+Toplu ödeme — birden çok alıcı (CTV)
+Kurtarma anahtarı, zaman kilidi ve özel betikler yakında</translation>
+    </message>
+    <message>
+        <source>Estimated from the network&apos;s current block time. The lock starts at funding confirmation and is enforced in blocks, not wall-clock time.</source>
+        <translation>Mevcut blok süresine göre tahmindir. Kilit, fonlama onaylanınca başlar ve geçen zamandan bağımsız olarak blok sayısıyla uygulanır.</translation>
+    </message>
+    <message>
+        <source>Send transaction</source>
+        <translation>İşlemi gönder</translation>
+    </message>
+    <message>
+        <source>Hardware wallet PSBT</source>
+        <translation>Donanım cüzdanı PSBT&apos;si</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Tümü</translation>
+    </message>
+    <message>
+        <source>New address</source>
+        <translation>Yeni adres</translation>
+    </message>
+    <message>
+        <source>Reload</source>
+        <translation>Yeniden yükle</translation>
+    </message>
+    <message>
+        <source>Transaction history</source>
+        <translation>İşlem geçmişi</translation>
+    </message>
+    <message>
+        <source>Show older</source>
+        <translation>Öncekileri göster</translation>
+    </message>
+    <message>
+        <source>Load more of this wallet&apos;s earlier transactions.</source>
+        <translation>Bu cüzdanın daha eski işlemlerini yükle.</translation>
+    </message>
+    <message>
+        <source>Unspent outputs (UTXOs)</source>
+        <translation>Harcanmamış çıktılar (UTXO&apos;lar)</translation>
+    </message>
+    <message>
+        <source>Hardware</source>
+        <translation>Donanım</translation>
+    </message>
+    <message>
+        <source>Swap</source>
+        <translation>Takas</translation>
+    </message>
+    <message>
+        <source>Use your wallet&apos;s first Taproot receive address (requires unlock)</source>
+        <translation>Cüzdanın ilk Taproot alma adresini kullan (kilit açılmalı)</translation>
+    </message>
+    <message>
+        <source>Block candidates:</source>
+        <translation>Blok adayları:</translation>
+    </message>
+    <message>
+        <source>Local block-target submissions. Pool and node acceptance is not confirmed here.</source>
+        <translation>Blok hedefini karşılayan yerel gönderimler. Burada havuzun veya düğümün kabulü doğrulanmaz.</translation>
+    </message>
+    <message>
+        <source>Target:</source>
+        <translation>Hedef:</translation>
+    </message>
+    <message>
+        <source>Compact proof-of-work target (nBits); this can stay at the network&apos;s easiest allowed target.</source>
+        <translation>Sıkıştırılmış iş ispatı hedefi (nBits), ağın izin verdiği en kolay düzeyde kalabilir.</translation>
+    </message>
+    <message>
+        <source>Blocks found this mining session</source>
+        <translation>Bu madencilik oturumunda bulunan bloklar</translation>
+    </message>
+    <message>
+        <source>Blocks Found This Session</source>
+        <translation>Bu oturumda bulunan bloklar</translation>
+    </message>
+    <message>
+        <source>Target bits:</source>
+        <translation>Hedef bitleri:</translation>
+    </message>
+    <message>
+        <source>Compact proof-of-work target (nBits).</source>
+        <translation>Sıkıştırılmış iş ispatı hedefi (nBits).</translation>
+    </message>
+    <message>
+        <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
+        <translation>Arka plan hizmetini durdurun ve veri dizinindeki wallets/, hd_wallet/ ve wallet_registry.db öğelerini yedekleyin.</translation>
+    </message>
+    <message>
+        <source>Stop Daemon Before Backup</source>
+        <translation>Yedeklemeden önce hizmeti durdurun</translation>
+    </message>
+    <message>
+        <source>Wallet databases can change while the daemon is running. Use Stop Daemon, wait for it to finish, then run Backup Wallet Data again.</source>
+        <translation>Hizmet çalışırken cüzdan veritabanları değişebilir. Hizmeti durdurun, tamamen kapanmasını bekleyin ve cüzdan verilerini yeniden yedekleyin.</translation>
+    </message>
+    <message>
+        <source>Could not resolve the wallet or backup directory.</source>
+        <translation>Cüzdan veya yedek dizini belirlenemedi.</translation>
+    </message>
+    <message>
+        <source>Choose Another Backup Location</source>
+        <translation>Başka bir yedekleme konumu seçin</translation>
+    </message>
+    <message>
+        <source>Save the backup outside the daemon&apos;s data directory.</source>
+        <translation>Yedeği hizmetin veri dizininin dışına kaydedin.</translation>
+    </message>
+    <message>
+        <source>The wallet registry is missing. No complete wallet backup can be made.</source>
+        <translation>Cüzdan kaydı eksik. Tam cüzdan yedeği alınamıyor.</translation>
+    </message>
+    <message>
+        <source>The selected data directory is in use or cannot be locked. Stop every daemon using it, then retry the backup.</source>
+        <translation>Veri dizini kullanımda veya kilitlenemiyor. Dizini kullanan tüm hizmetleri durdurup yedeklemeyi yeniden deneyin.</translation>
+    </message>
+    <message>
+        <source>Backup Incomplete</source>
+        <translation>Yedekleme eksik</translation>
+    </message>
+    <message>
+        <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
+        <translation>Hizmet durduktan sonra wallets/, hd_wallet/, cüzdan kaydı ve yerel SV2 havuz anahtarını kopyalar.</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Güncellemeler</translation>
+    </message>
+    <message>
+        <source>Check for updates and network upgrades</source>
+        <translation>Uygulama ve ağ güncellemelerini denetle</translation>
+    </message>
+    <message>
+        <source>Asks GitHub for the latest Dinero release and any scheduled network upgrade. Nothing about you or your wallet is sent.</source>
+        <translation>GitHub’dan son Dinero sürümünü ve planlı ağ yükseltmelerini sorgular. Size veya cüzdanınıza ilişkin bilgi gönderilmez.</translation>
+    </message>
+    <message>
+        <source>This recovered wallet supports public transfers only</source>
+        <translation>Bu kurtarılan cüzdan yalnızca açık transferleri destekler</translation>
+    </message>
+    <message>
+        <source>This recovered wallet supports public transfers only.</source>
+        <translation>Bu kurtarılan cüzdan yalnızca açık transferleri destekler.</translation>
+    </message>
+    <message>
+        <source>Funds can only go to the listed recipients, in exactly these amounts. Everything is visible on-chain.</source>
+        <translation>Fonlar yalnızca listedeki alıcılara tam olarak bu tutarlarda gidebilir. Her şey zincirde görünür.</translation>
+    </message>
+    <message>
+        <source>Only the address above can receive these funds, after the lock period. Everything is visible on-chain.</source>
+        <translation>Kilit süresi dolunca fonları yalnızca yukarıdaki adres alabilir. Her şey zincirde görünür.</translation>
+    </message>
+    <message>
+        <source>Ready. Create Contract shows a final confirmation before anything is sent.</source>
+        <translation>Hazır. Sözleşme oluştur seçeneği gönderimden önce son bir onay gösterir.</translation>
+    </message>
+    <message>
+        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
+        <translation>Açık bakiye kurtarıldı · Açık gönderim destekleniyor · Orchard ve gizli işlemler kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
+        <translation>Kurtarılan cüzdan, Orchard kaydı tamamlanana kadar mevcut adresleri kullanır.</translation>
+    </message>
+    <message>
+        <source>Mining Address Unavailable</source>
+        <translation>Madencilik adresi kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>No Taproot Wallet Address</source>
+        <translation>Cüzdanda Taproot adresi yok</translation>
+    </message>
+    <message>
+        <source>The wallet&apos;s first Taproot receive address is unavailable. Check the Receive tab before using this wallet for mining.</source>
+        <translation>İlk Taproot alma adresi kullanılamıyor. Bu cüzdanla madencilik yapmadan önce Al sekmesini kontrol edin.</translation>
+    </message>
+    <message>
+        <source>Wallet selected; balance current</source>
+        <translation>Cüzdan seçildi · Bakiye güncel</translation>
+    </message>
+    <message>
+        <source>Average fee rate, una per virtual byte</source>
+        <translation>Sanal bayt başına ortalama ücret (una)</translation>
+    </message>
+    <message>
+        <source>Transaction history is unavailable. Refresh to try again.</source>
+        <translation>İşlem geçmişine erişilemiyor. Tekrar denemek için yenileyin.</translation>
+    </message>
+    <message>
+        <source>UTXOs unavailable</source>
+        <translation>UTXOs kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Addresses are unavailable. Reload to try again.</source>
+        <translation>Adreslere erişilemiyor. Tekrar denemek için yeniden yükleyin.</translation>
+    </message>
+    <message>
+        <source>Wallet is catching up. Addresses will refresh automatically.</source>
+        <translation>Cüzdan eşitleniyor. Adresler otomatik yenilenecek.</translation>
+    </message>
+    <message>
+        <source>Wallet is catching up. Transaction history will refresh automatically.</source>
+        <translation>Cüzdan eşitleniyor. İşlem geçmişi otomatik yenilenecek.</translation>
+    </message>
+    <message>
+        <source>Wallet not supported on this node yet</source>
+        <translation>Bu düğüm henüz cüzdanı desteklemiyor</translation>
+    </message>
+    <message>
+        <source>Unlock wallet to finish setup</source>
+        <translation>Kurulumu bitirmek için cüzdan kilidini açın</translation>
+    </message>
+    <message>
+        <source>SOLO MINING</source>
+        <translation>TEKİL MADENCİLİK</translation>
+    </message>
+    <message>
+        <source>POOL  /  SV2</source>
+        <translation>HAVUZ / SV2</translation>
+    </message>
+    <message>
+        <source>DAEMON MINING</source>
+        <translation>HİZMET MADENCİLİĞİ</translation>
+    </message>
+    <message>
+        <source>POOL MINING</source>
+        <translation>HAVUZ MADENCİLİĞİ</translation>
+    </message>
+    <message>
+        <source>MINING</source>
+        <translation>MADENCİLİK</translation>
+    </message>
+    <message>
+        <source>Recovery Words Not Confirmed</source>
+        <translation>Kurtarma kelimeleri doğrulanmadı</translation>
+    </message>
+    <message>
+        <source>Node Still Starting</source>
+        <translation>Düğüm hâlâ başlatılıyor</translation>
+    </message>
+    <message>
+        <source>Dinero has not connected to its local node after five minutes.</source>
+        <translation>Dinero beş dakika sonra hâlâ yerel düğüme bağlanamadı.</translation>
+    </message>
+    <message>
+        <source>Wallet selected; history recovering</source>
+        <translation>Cüzdan seçildi · Geçmiş kurtarılıyor</translation>
+    </message>
+    <message>
+        <source>Use your wallet&apos;s first Taproot receive address</source>
+        <translation>Cüzdanın ilk Taproot alma adresini kullan</translation>
+    </message>
+    <message>
+        <source>Address Derivation Unavailable</source>
+        <translation>Adres türetme kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>This recovered wallet can send public transfers only.</source>
+        <translation>Bu kurtarılan cüzdan yalnızca açık transferleri destekler.</translation>
+    </message>
+    <message>
+        <source>Estimated fee  %1 DIN at %2 una/vB
+Estimated total  %3 DIN</source>
+        <translation>%2 una/vB ile tahmini ücret %1 DIN
+Tahmini toplam %3 DIN</translation>
+    </message>
+    <message>
+        <source>The node sets the fee. The fee and final total are unknown.</source>
+        <translation>Ücreti düğüm belirler. Ücret ve nihai toplam henüz bilinmiyor.</translation>
+    </message>
+    <message>
+        <source>The wallet, payment, or fee changed. Review the payment again.</source>
+        <translation>Cüzdan, ödeme veya ücret değişti. Ödemeyi yeniden inceleyin.</translation>
+    </message>
+    <message>
+        <source>Hardware-wallet sends are unavailable for this recovered wallet.</source>
+        <translation>Bu kurtarılan cüzdanda donanım cüzdanıyla gönderim yapılamaz.</translation>
+    </message>
+    <message>
+        <source>Consolidation is unavailable for this recovered wallet.</source>
+        <translation>Bu kurtarılan cüzdanda birleştirme kullanılamıyor.</translation>
+    </message>
+    <message>
+        <source>Node unavailable — retrying</source>
+        <translation>Düğüme erişilemiyor — yeniden deneniyor</translation>
+    </message>
+    <message>
+        <source>Public / Taproot</source>
+        <translation>Açık / Taproot</translation>
+    </message>
+    <message>
+        <source>descriptor tracked</source>
+        <translation>tanımlayıcı izleniyor</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Tracked</source>
+        <translation>İzleniyor</translation>
+    </message>
+    <message>
+        <source>%1 descriptor-backed contract(s). Spending is offered only when a confirmed matching covenant UTXO is discovered.</source>
+        <translation>Tanımlayıcılı sözleşme sayısı: %1. Harcama yalnızca eşleşen onaylı bir Covenant UTXO bulunduğunda sunulur.</translation>
+    </message>
+    <message>
+        <source>Simple Lock</source>
+        <translation>Basit kilit</translation>
+    </message>
+    <message>
+        <source>Private</source>
+        <translation>Gizli</translation>
+    </message>
+    <message>
+        <source>Confidential</source>
+        <translation>Gizli tutulan</translation>
+    </message>
+    <message>
+        <source>Public</source>
+        <translation>Açık</translation>
+    </message>
+    <message>
+        <source>confidential</source>
+        <translation>Gizli tutulan</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>Blok %1</translation>
+    </message>
+    <message>
+        <source>Unconfirmed</source>
+        <translation>Onaysız</translation>
+    </message>
+    <message>
+        <source>Confirming (%1/6)</source>
+        <translation>Onaylanıyor (%1/6)</translation>
+    </message>
+    <message>
+        <source>Spent</source>
+        <translation>Harcandı</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Etkin</translation>
+    </message>
+    <message>
+        <source>Spend Contract</source>
+        <translation>Sözleşme bakiyesini harca</translation>
+    </message>
+    <message>
+        <source>Contract: %1 vout:%2
+Amount: %3 DIN
+
+Enter destination address:</source>
+        <translation>Sözleşme: %1 vout:%2
+Tutar: %3 DIN
+
+Hedef adresi girin:</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Spend Contract&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Contract UTXO:&lt;/b&gt; %1:%2&lt;br&gt;&lt;b&gt;Amount:&lt;/b&gt; %3 DIN&lt;br&gt;&lt;b&gt;Destination:&lt;/b&gt; %4&lt;br&gt;&lt;br&gt;The full contract balance (minus network fee) will be sent to the destination.</source>
+        <translation>&lt;b&gt;Sözleşme bakiyesini harca&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Sözleşme UTXO:&lt;/b&gt; %1:%2&lt;br&gt;&lt;b&gt;Tutar:&lt;/b&gt; %3 DIN&lt;br&gt;&lt;b&gt;Hedef:&lt;/b&gt; %4&lt;br&gt;&lt;br&gt;Sözleşmenin tüm bakiyesi ağ ücreti düşüldükten sonra hedefe gönderilir.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Contracts found: %1.</source>
+        <translation>Bulunan sözleşme sayısı: %1.</translation>
+    </message>
+    <message>
+        <source>Total visible value: %1 DIN.</source>
+        <translation>Görünen toplam değer: %1 DIN.</translation>
+    </message>
+    <message>
+        <source>Contract locks are transparent on-chain.</source>
+        <translation>Sözleşme kilitleri zincirde herkese açıktır.</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Wallet backup:&lt;/b&gt; stop the daemon first, then copy wallet databases, HD wallet state, and wallet registry. Back up P2MR keys imported from a separate seed. This wallet&apos;s recovery phrase does not restore those keys. &lt;b&gt;Chain backup:&lt;/b&gt; optional; it can be large and can always be rebuilt by syncing again.</source>
+        <translation>&lt;b&gt;Cüzdan yedeği:&lt;/b&gt; önce arka plan hizmetini durdurun, ardından cüzdan veritabanlarını, HD cüzdan durumunu ve cüzdan kayıt dizinini kopyalayın. Başka bir ifadeden içe aktarılan P2MR anahtarları bu ifadede yoktur. Bunları cüzdan yedeğinden geri yükleyin. &lt;b&gt;Zincir yedeği:&lt;/b&gt; isteğe bağlıdır ve büyük olabilir. Yeniden eşitleyerek zinciri her zaman oluşturabilirsiniz.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Etkinlik</translation>
+    </message>
+    <message>
+        <source>Live node participation status. Manage Tor and relay controls in Settings → Network &amp; Privacy.</source>
+        <translation>Düğümün anlık katılım durumu. Tor ve aktarma seçeneklerini Ayarlar → Ağ ve Gizlilik bölümünden yönetin.</translation>
+    </message>
+    <message>
+        <source>Network settings</source>
+        <translation>Ağ ayarları</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Kontrol ediliyor…</translation>
+    </message>
+    <message>
+        <source>REACHABILITY</source>
+        <translation>ERİŞİLEBİLİRLİK</translation>
+    </message>
+    <message>
+        <source>CONTRIBUTION</source>
+        <translation>KATKI</translation>
+    </message>
+    <message>
+        <source>CONNECTIVITY</source>
+        <translation>BAĞLANTI</translation>
+    </message>
+    <message>
+        <source>Transaction</source>
+        <translation>İşlem</translation>
+    </message>
+    <message>
+        <source>Fee</source>
+        <translation>Ücret</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Boyut</translation>
+    </message>
+    <message>
+        <source>Age</source>
+        <translation>Geçen süre</translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation>Konum</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>Son görülme</translation>
+    </message>
+    <message>
+        <source>Blocks Adv.</source>
+        <translation>Duyurulan bloklar</translation>
+    </message>
+    <message>
+        <source>Headers Adv.</source>
+        <translation>Duyurulan başlıklar</translation>
+    </message>
+    <message>
+        <source>Validated</source>
+        <translation>Doğrulandı</translation>
+    </message>
+    <message>
+        <source>Client</source>
+        <translation>İstemci</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Tür</translation>
+    </message>
+    <message>
+        <source>Visibility</source>
+        <translation>Görünürlük</translation>
+    </message>
+    <message>
+        <source>Amount</source>
+        <translation>Tutar</translation>
+    </message>
+    <message>
+        <source>Created</source>
+        <translation>Oluşturulma</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Durum</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>İşlemler</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Adres</translation>
+    </message>
+    <message>
+        <source>Amount (DIN)</source>
+        <translation>Tutar (DIN)</translation>
+    </message>
+    <message>
+        <source>Index</source>
+        <translation>Dizin</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>Etiket</translation>
+    </message>
+    <message>
+        <source>Balance (DIN)</source>
+        <translation>Bakiye (DIN)</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>Yol</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Tarih</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Saat</translation>
+    </message>
+    <message>
+        <source>Confirmations</source>
+        <translation>Onaylar</translation>
+    </message>
+    <message>
+        <source>Maturity</source>
+        <translation>Olgunluk</translation>
+    </message>
+    <message>
+        <source>Spendable</source>
+        <translation>Harcanabilir</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Yükseklik</translation>
+    </message>
+    <message>
+        <source>Txns</source>
+        <translation>İşlemler</translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation>Girdiler</translation>
+    </message>
+    <message>
+        <source>Outputs</source>
+        <translation>Çıktılar</translation>
+    </message>
+    <message>
+        <source>Total Out</source>
+        <translation>Toplam çıktı</translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation>Girdi</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Çıktı</translation>
+    </message>
+    <message>
+        <source>Address / Script</source>
+        <translation>Adres / Betik</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Blok</translation>
+    </message>
+    <message>
+        <source>Extra</source>
+        <translation>Ek</translation>
+    </message>
+    <message>
+        <source>Solo Mining (Default)</source>
+        <translation>Tek başına madencilik (varsayılan)</translation>
+    </message>
+    <message>
+        <source>Pool Mining (Stratum V1)</source>
+        <translation>Havuz madenciliği (Stratum V1)</translation>
+    </message>
+    <message>
+        <source>Pool Mining (SV2)</source>
+        <translation>Havuz madenciliği (SV2)</translation>
+    </message>
+    <message>
+        <source>Pool Shared</source>
+        <translation>Paylaşımlı havuz ödülü</translation>
+    </message>
+    <message>
+        <source>Pool Solo</source>
+        <translation>Havuzda tek başına</translation>
+    </message>
+    <message>
+        <source>Solo CPU</source>
+        <translation>Tek başına CPU</translation>
+    </message>
+    <message>
+        <source>Solo GPU (NVIDIA CUDA)</source>
+        <translation>Tek başına GPU (NVIDIA CUDA)</translation>
+    </message>
+    <message>
+        <source>Solo GPU (Metal)</source>
+        <translation>Tek başına GPU (Metal)</translation>
+    </message>
+    <message>
+        <source>Session</source>
+        <translation>Oturum</translation>
+    </message>
+    <message>
+        <source>Target Bits</source>
+        <translation>Hedef bitleri</translation>
+    </message>
+    <message>
+        <source>Green mining hashes</source>
+        <translation>Yeşil madencilik hash değerleri</translation>
+    </message>
+    <message>
+        <source>Blue mining hashes</source>
+        <translation>Mavi madencilik hash değerleri</translation>
+    </message>
+    <message>
+        <source>White mining hashes</source>
+        <translation>Beyaz madencilik hash değerleri</translation>
+    </message>
+    <message>
+        <source>Red mining hashes</source>
+        <translation>Kırmızı madencilik hash değerleri</translation>
+    </message>
+    <message>
+        <source>Smaller text (%1)</source>
+        <translation>Metni küçült (%1)</translation>
+    </message>
+    <message>
+        <source>Larger text (%1)</source>
+        <translation>Metni büyüt (%1)</translation>
+    </message>
+    <message>
+        <source>Session (%1)</source>
+        <translation>Oturum (%1)</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Yön</translation>
+    </message>
+    <message>
+        <source>%1 peers</source>
+        <translation>Eş sayısı: %1</translation>
+    </message>
+    <message>
+        <source>The wallet did not record your backup. Please try again.</source>
+        <translation>Cüzdan yedekleme onayını kaydetmedi. Lütfen tekrar deneyin.</translation>
+    </message>
+    <message>
+        <source>Relay active</source>
+        <translation>Aktarma etkin</translation>
+    </message>
+    <message>
+        <source>Ordinary peer</source>
+        <translation>Normal eş</translation>
+    </message>
+    <message>
+        <source>%1 peers · %2 inbound</source>
+        <translation>Eş: %1 · Gelen: %2</translation>
+    </message>
+    <message>
+        <source>Batch Payment</source>
+        <translation>Toplu ödeme</translation>
+    </message>
+    <message>
+        <source>CPU (multi-thread)</source>
+        <translation>CPU (çok iş parçacıklı)</translation>
+    </message>
+    <message>
+        <source>Contract</source>
+        <translation>Sözleşme</translation>
+    </message>
+    <message>
+        <source>Create public covenant</source>
+        <translation>Herkese açık Covenant oluştur</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Özel</translation>
+    </message>
+    <message>
+        <source>Fee rate</source>
+        <translation>Ücret oranı</translation>
+    </message>
+    <message>
+        <source>GPU (Metal)</source>
+        <translation>GPU (Metal)</translation>
+    </message>
+    <message>
+        <source>High (2 blocks)</source>
+        <translation>Yüksek (2 blok)</translation>
+    </message>
+    <message>
+        <source>High (2 blocks, %1)</source>
+        <translation>Yüksek (2 blok, %1)</translation>
+    </message>
+    <message>
+        <source>Low (25+ blocks)</source>
+        <translation>Düşük (25+ blok)</translation>
+    </message>
+    <message>
+        <source>Low (25+ blocks, %1)</source>
+        <translation>Düşük (25+ blok, %1)</translation>
+    </message>
+    <message>
+        <source>Mined</source>
+        <translation>Madencilikle kazanılan</translation>
+    </message>
+    <message>
+        <source>No active contracts found. Open Covenants to create one.</source>
+        <translation>Etkin sözleşme yok. Oluşturmak için Covenants sekmesini açın.</translation>
+    </message>
+    <message>
+        <source>Normal (6 blocks)</source>
+        <translation>Normal (6 blok)</translation>
+    </message>
+    <message>
+        <source>Normal (6 blocks, %1)</source>
+        <translation>Normal (6 blok, %1)</translation>
+    </message>
+    <message>
+        <source>Oldest</source>
+        <translation>En eski</translation>
+    </message>
+    <message>
+        <source>Previous attempt failed: %1 (click to retry)</source>
+        <translation>Önceki deneme başarısız oldu: %1 (yeniden denemek için tıklayın)</translation>
+    </message>
+    <message>
+        <source>Private covenants</source>
+        <translation>Gizli Covenants</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <translation>Alınan</translation>
+    </message>
+    <message>
+        <source>Send privately / convert…</source>
+        <translation>Gizli gönder / dönüştür…</translation>
+    </message>
+    <message>
+        <source>Send publicly</source>
+        <translation>Herkese açık gönder</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <translation>Gönderilen</translation>
+    </message>
+    <message>
+        <source>Shield (into Orchard)</source>
+        <translation>Koru (Orchard içine)</translation>
+    </message>
+    <message>
+        <source>Unshield (out of Orchard)</source>
+        <translation>Korumayı kaldır (Orchard dışına)</translation>
+    </message>
+    <message>
+        <source>Wallet data folders</source>
+        <translation>Cüzdan veri klasörleri</translation>
+    </message>
+    <message>
+        <source>blocks</source>
+        <translation>blok</translation>
+    </message>
+    <message>
+        <source>days (estimated)</source>
+        <translation>gün (tahmini)</translation>
+    </message>
+    <message>
+        <source>hours (estimated)</source>
+        <translation>saat (tahmini)</translation>
+    </message>
+    <message>
+        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>✅ Donanım cüzdanıyla gönderim hazırlandı. Donanım sekmesinde devam edin.</translation>
     </message>
 </context>
 <context>
@@ -6009,12 +7299,12 @@ Etiket,Adres</translation>
         <location filename="../src/poolpanel.cpp" line="163"/>
         <location filename="../src/poolpanel.cpp" line="457"/>
         <source>Point this at your pool&apos;s read-only status endpoint. It is loopback-only on the pool host by design, so from another machine open an SSH tunnel first:&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 you@your.host&lt;/code&gt;</source>
-        <translation>Bunu havuzunuzun yalnızca okunabilir durum uç noktasına yöneltin. Tasarım gereği havuz makinesinde yalnızca geri döngü üzerinden erişilebilir; bu nedenle başka bir makineden önce bir SSH tüneli açın:&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 siz@sunucunuz&lt;/code&gt;</translation>
+        <translation>Bunu havuzunuzun yalnızca okunabilir durum uç noktasına yöneltin. Tasarım gereği havuz makinesinde yalnızca geri döngü üzerinden erişilebilir; bu nedenle başka bir makineden önce bir SSH tüneli açın:&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 you@your.host&lt;/code&gt;</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="180"/>
         <source>http://127.0.0.1:4445</source>
-        <translation type="unfinished"></translation>
+        <translation>http://127.0.0.1:4445</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="187"/>
@@ -6038,7 +7328,7 @@ Etiket,Adres</translation>
         <location filename="../src/poolpanel.cpp" line="398"/>
         <location filename="../src/poolpanel.cpp" line="404"/>
         <source>–</source>
-        <translation type="unfinished"></translation>
+        <translation>–</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="201"/>
@@ -6317,6 +7607,122 @@ Etiket,Adres</translation>
         <location filename="../src/poolpanel.cpp" line="1265"/>
         <source>&lt;span style=&apos;color:#e06c75;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style=&apos;color:#e06c75;&apos;&gt;Düğüm geçerli bir onaylanmış harcanmamış bakiye döndürmedi.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Pools you have connected to before</source>
+        <translation>Daha önce bağlandığınız havuzlar</translation>
+    </message>
+    <message>
+        <source>Forget</source>
+        <translation>Unut</translation>
+    </message>
+    <message>
+        <source>Remove this saved pool and its remembered token</source>
+        <translation>Bu kayıtlı havuzu ve saklanan belirtecini kaldır</translation>
+    </message>
+    <message>
+        <source>a name for this pool, e.g. SJ</source>
+        <translation>havuz adı, ör. SJ</translation>
+    </message>
+    <message>
+        <source>Remember the token on this Mac (stored in the Keychain)</source>
+        <translation>Belirteci bu Mac’te hatırla (Anahtar Zinciri)</translation>
+    </message>
+    <message>
+        <source>The token goes to your login Keychain, never to the app&apos;s settings. The pool then reconnects by itself when the wallet starts.</source>
+        <translation>Belirteç yalnızca oturum açma Anahtar Zinciri’ne kaydedilir, uygulama ayarlarına yazılmaz. Cüzdan başladığında havuza otomatik bağlanılır.</translation>
+    </message>
+    <message>
+        <source>Remember the token (not available on this platform yet)</source>
+        <translation>Belirteci hatırla (bu platformda henüz yok)</translation>
+    </message>
+    <message>
+        <source>Waiting for share counts</source>
+        <translation>Pay sayıları bekleniyor</translation>
+    </message>
+    <message>
+        <source>Read from your node, not from the pool — so it is still right when the pool is down, and it cannot be overstated by a pool reporting on itself.&lt;br/&gt;&lt;b&gt;Lifetime&lt;/b&gt; is available when the node confirms complete history on one chain. Otherwise receipts are marked observed, or the check asks you to retry. &lt;b&gt;Unspent&lt;/b&gt; is what is still sitting there, so it falls when you move funds out.</source>
+        <translation>Veriler düğümünüzden okunur. Havuz kapalıyken de doğrudur ve havuz bunları abartamaz.&lt;br/&gt;&lt;b&gt;Tüm zamanlar&lt;/b&gt; düğüm tek zincirde eksiksiz geçmişi doğruladığında görünür. Aksi halde ödemeler gözlemlendi olarak işaretlenir veya yeniden denemeniz istenir. &lt;b&gt;Harcanmamış&lt;/b&gt; kalan tutardır ve para çektikçe azalır.</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Use HTTPS, or plain HTTP only through a loopback/SSH-tunnel endpoint such as 127.0.0.1.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;HTTPS kullanın. Düz HTTP’yi yalnızca 127.0.0.1 gibi yerel döngü veya SSH tüneli uç noktalarında kullanın.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Connect to the pool before changing its fee.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Ücreti değiştirmeden önce havuza bağlanın.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Not sent: the local fee-policy journal could not be saved.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Gönderilmedi. Yerel ücret politikası günlüğü kaydedilemedi.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Runtime fee changes are disabled on this pool. Re-run its installer with &lt;code&gt;--allow-fee-change&lt;/code&gt;.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Havuz çalışırken ücret değişikliği kapalı. Kurucuyu &lt;code&gt;--allow-fee-change&lt;/code&gt; ile yeniden çalıştırın.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Rejected: wrong ops token.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Reddedildi. İşletmen belirteci yanlış.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Safety conflict: the pool did not confirm the exact fee you reviewed. Further changes are locked pending inspection.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Havuz incelediğiniz ücreti tam olarak doğrulamadı. Güvenlik için inceleme bitene kadar yeni değişiklikler kilitlendi.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Fee-change outcome uncertain. Reconnecting to reconcile the live policy.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Ücret değişikliğinin sonucu belirsiz. Geçerli politikayı kontrol etmek için yeniden bağlanılıyor.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Acceptance rate unavailable</source>
+        <translation>Kabul oranı kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>No shares reported</source>
+        <translation>Pay bildirilmedi</translation>
+    </message>
+    <message>
+        <source>%1% accepted   ·   %2% rejected   ·   Last reported pool totals</source>
+        <translation>Kabul %1% · Ret %2% · Havuzun son toplamları</translation>
+    </message>
+    <message>
+        <source>Counter reset during this period</source>
+        <translation>Sayaç bu dönemde sıfırlandı</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;A previous fee change has an uncertain outcome. Connect to reconcile it.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Önceki ücret değişikliğinin sonucu belirsiz. Kontrol etmek için bağlanın.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#51cf66;&apos;&gt;Reconciled: the requested operator fee is live.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#51cf66;&apos;&gt;Doğrulandı. İstenen işletmen ücreti yürürlükte.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Reconciled: the previous operator fee remains live.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Doğrulandı. Önceki işletmen ücreti hâlâ yürürlükte.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Fee-policy reconciliation conflict. Inspect the pool before changing it again.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Ücret politikası uyuşmuyor. Yeniden değiştirmeden önce havuzu inceleyin.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Enter your fee address.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Ücret alma adresinizi girin.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Unexpected history reply from the node.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Düğümden beklenmeyen geçmiş yanıtı.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node returned a balance for another address.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Düğüm başka bir adresin bakiyesini döndürdü.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Unexpected reply from the node.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Düğümden beklenmeyen yanıt.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Düğüm geçerli bir onaylanmış harcanmamış bakiye döndürmedi.&lt;/span&gt;</translation>
     </message>
 </context>
 <context>
@@ -6608,6 +8014,26 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
 
 Geçerli bir 12/15/18/21/24 sözcüklü BIP-39 tohum ifadesi girdiğinizi denetleyin.</translation>
     </message>
+    <message>
+        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>⚠️ &lt;b&gt;Yalnızca kurtarma için:&lt;/b&gt; ifadenizden yeni bir adlandırılmış cüzdan oluşturulur.&lt;br&gt;&lt;br&gt;Mevcut cüzdanlarınızın yanına eklenir. Hiçbirinin üzerine yazılmaz.&lt;br&gt;&lt;br&gt;📱 iOS cüzdanından aktarım — 12 kelimeyi yalnızca taşıma veya kurtarma için aşağıya girin.</translation>
+    </message>
+    <message>
+        <source>Restore Not Complete</source>
+        <translation>Kurtarma tamamlanmadı</translation>
+    </message>
+    <message>
+        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>⏳ Düğüm kurtarmaya devam ediyor. İlerlemeyi Cüzdan sayfasında izleyin. Yeniden denemeden önce biraz bekleyip cüzdan listesini kontrol edin.</translation>
+    </message>
+    <message>
+        <source>Choose Another Name</source>
+        <translation>Başka bir ad seçin</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
+        <translation>Bu adda bir cüzdan zaten var. Değişiklik yapılmadı. Kurtarılan cüzdan için yeni bir ad seçin.</translation>
+    </message>
 </context>
 <context>
     <name>SetPasswordPage</name>
@@ -6690,6 +8116,10 @@ Please try again.</source>
         <translation>Girdiğiniz parolalar eşleşmiyor.
 
 Lütfen yeniden deneyin.</translation>
+    </message>
+    <message>
+        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>⚠️ &lt;b&gt;Önemli:&lt;/b&gt; Kurtarma ifadenizi güvende tutun. Kurtarma ifadesi Taproot ve P2MR adreslerinizi ve bunlardaki fonları geri getirir. Yalnızca başka bir kurtarma ifadesinden içe aktarılan P2MR anahtarları için ayrıca cüzdan yedeği gerekir.</translation>
     </message>
 </context>
 <context>
@@ -7088,7 +8518,7 @@ Lütfen yeniden deneyin.</translation>
         <location filename="../src/vaultpanel.cpp" line="273"/>
         <location filename="../src/vaultpanel.cpp" line="331"/>
         <source>–</source>
-        <translation type="unfinished"></translation>
+        <translation>–</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="249"/>
@@ -7148,7 +8578,7 @@ Lütfen yeniden deneyin.</translation>
     <message>
         <location filename="../src/vaultpanel.cpp" line="327"/>
         <source>withdrawal_id</source>
-        <translation type="unfinished"></translation>
+        <translation>withdrawal_id</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="329"/>
@@ -7242,6 +8672,38 @@ Lütfen yeniden deneyin.</translation>
         <location filename="../src/walletwizard.cpp" line="1808"/>
         <source>Wallet Setup Rollback Failed</source>
         <translation>Cüzdan kurulumunu geri alma başarısız oldu</translation>
+    </message>
+    <message>
+        <source>Choose a setup method</source>
+        <translation>Kurulum yöntemini seçin</translation>
+    </message>
+    <message>
+        <source>Step %1 of %2</source>
+        <translation>Adım %1 / %2</translation>
+    </message>
+    <message>
+        <source>Dinero Wallet Setup  ·  %1</source>
+        <translation>Dinero cüzdan kurulumu · %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Geri</translation>
+    </message>
+    <message>
+        <source>Finish</source>
+        <translation>Bitir</translation>
+    </message>
+    <message>
+        <source>Check recovery words</source>
+        <translation>Kurtarma kelimelerini doğrula</translation>
+    </message>
+    <message>
+        <source>Set password</source>
+        <translation>Parola belirle</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Devam et</translation>
     </message>
 </context>
 <context>
@@ -7337,6 +8799,10 @@ Load a wallet first, or cancel this setup flow and reopen it when you are ready 
         <source>Unload Current Wallet</source>
         <translation>Geçerli cüzdanı kaldır</translation>
     </message>
+    <message>
+        <source>Wallet Name In Use</source>
+        <translation>Cüzdan adı kullanımda</translation>
+    </message>
 </context>
 <context>
     <name>dinero::DebugConsole</name>
@@ -7395,15 +8861,6 @@ Load a wallet first, or cancel this setup flow and reopen it when you are ready 
         <location filename="../src/lightningwidget.cpp" line="73"/>
         <source>Channel Statistics</source>
         <translation>Kanal istatistikleri</translation>
-    </message>
-    <message>
-        <location filename="../src/lightningwidget.cpp" line="77"/>
-        <location filename="../src/lightningwidget.cpp" line="78"/>
-        <location filename="../src/lightningwidget.cpp" line="79"/>
-        <location filename="../src/lightningwidget.cpp" line="415"/>
-        <location filename="../src/lightningwidget.cpp" line="416"/>
-        <source>0 DIN</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/lightningwidget.cpp" line="81"/>
@@ -8251,13 +9708,17 @@ Bu, yapılandırdığınız önyükleme eşlerinden biridir. Yalnızca hata ayı
         <source>Error: %1</source>
         <translation>Hata: %1</translation>
     </message>
+    <message>
+        <source>Seeder service unavailable on this node</source>
+        <translation>Bu düğümde Seeder hizmeti kullanılamıyor</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::DiscoverySection</name>
     <message>
         <location filename="../src/discoverysection.cpp" line="138"/>
         <source>Discovery — 0 targets known</source>
-        <translation>Keşif — bilinen hedef yok</translation>
+        <translation>Keşif — bilinen hedef sayısı: 0</translation>
     </message>
     <message>
         <location filename="../src/discoverysection.cpp" line="146"/>
@@ -8575,6 +10036,22 @@ Bu, yapılandırdığınız önyükleme eşlerinden biridir. Yalnızca hata ayı
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>Bu arka plan süreci daha eskidir ve canlı Tor denetimlerini desteklemez. Olağan P2P normal biçimde sürer.</translation>
     </message>
+    <message>
+        <source>Help other home nodes connect (relay, up to 20 GB a month)</source>
+        <translation>Diğer ev düğümlerinin bağlanmasına yardım et (aktarma, ayda en fazla 20 GB)</translation>
+    </message>
+    <message>
+        <source>Paused while this node catches up with the chain.</source>
+        <translation>Düğüm zincirle eşitlenene kadar duraklatıldı.</translation>
+    </message>
+    <message>
+        <source>Paused until next month: this month&apos;s relay allowance is used.</source>
+        <translation>Aylık aktarma kotası doldu. Gelecek aya kadar duraklatıldı.</translation>
+    </message>
+    <message>
+        <source>This month: %1 GB of %2 GB relayed.</source>
+        <translation>Bu ay %2 GB kotanın %1 GB kadarı aktarıldı.</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::PeersSection</name>
@@ -8786,6 +10263,1382 @@ Bu klasörü silmeyin. Mevcut anlık görüntüden önceki coinleri içeren bir 
     <message>
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero yeni veri klasörü konumunu kaydedemedi. Eski verilere dokunulmaz.</translation>
+    </message>
+</context>
+<context>
+    <name>DesktopShell</name>
+    <message>
+        <source>Recent lookups</source>
+        <translation>Son aramalar</translation>
+    </message>
+    <message>
+        <source>Explorer history for this session</source>
+        <translation>Bu oturumdaki gezgin geçmişi</translation>
+    </message>
+    <message>
+        <source>This session only</source>
+        <translation>Yalnızca bu oturum</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Temizle</translation>
+    </message>
+    <message>
+        <source>LOCAL MINING</source>
+        <translation>YEREL MADENCİLİK</translation>
+    </message>
+    <message>
+        <source>Mining display</source>
+        <translation>Madencilik görünümü</translation>
+    </message>
+    <message>
+        <source>Classic Matrix</source>
+        <translation>Classic Matrix</translation>
+    </message>
+    <message>
+        <source>Matrix Immersive</source>
+        <translation>Matrix Immersive</translation>
+    </message>
+    <message>
+        <source>Effects</source>
+        <translation>Efektler</translation>
+    </message>
+    <message>
+        <source>Digital rain density and frame rate</source>
+        <translation>Dijital yağmur yoğunluğu ve kare hızı</translation>
+    </message>
+    <message>
+        <source>Rain density</source>
+        <translation>Yağmur yoğunluğu</translation>
+    </message>
+    <message>
+        <source>Sparse</source>
+        <translation>Seyrek</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Dengeli</translation>
+    </message>
+    <message>
+        <source>Dense</source>
+        <translation>Yoğun</translation>
+    </message>
+    <message>
+        <source>Frame rate</source>
+        <translation>Kare hızı</translation>
+    </message>
+    <message>
+        <source>%1 fps</source>
+        <translation>%1 fps</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Günlük</translation>
+    </message>
+    <message>
+        <source>Show the original miner log without animation</source>
+        <translation>Madencinin özgün günlüğünü animasyonsuz göster</translation>
+    </message>
+    <message>
+        <source>Back to display</source>
+        <translation>Görünüme dön</translation>
+    </message>
+    <message>
+        <source>Detach</source>
+        <translation>Ayır</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>Tam ekran</translation>
+    </message>
+    <message>
+        <source>Block candidate found</source>
+        <translation>Blok adayı bulundu</translation>
+    </message>
+    <message>
+        <source>Block candidate found  ·  Acceptance requires node confirmation</source>
+        <translation>Blok adayı bulundu · Kabulü düğüm doğrulamalı</translation>
+    </message>
+    <message>
+        <source>Miner reported a problem  ·  Open Log for details</source>
+        <translation>Madenci sorun bildirdi · Ayrıntılar için günlüğü açın</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Bağlandı</translation>
+    </message>
+    <message>
+        <source>Disconnected</source>
+        <translation>Bağlantı kesildi</translation>
+    </message>
+    <message>
+        <source>Node reconnected</source>
+        <translation>Düğüme yeniden bağlanıldı</translation>
+    </message>
+    <message>
+        <source>Node disconnected</source>
+        <translation>Düğüm bağlantısı kesildi</translation>
+    </message>
+    <message>
+        <source>Block %1   ·   %2   ·   %3</source>
+        <translation>Blok %1   ·   %2   ·   %3</translation>
+    </message>
+    <message>
+        <source>Waiting for node data</source>
+        <translation>Düğüm verileri bekleniyor</translation>
+    </message>
+    <message>
+        <source>Switching wallet…</source>
+        <translation>Cüzdan değiştiriliyor…</translation>
+    </message>
+    <message>
+        <source>No wallet selected</source>
+        <translation>Cüzdan seçilmedi</translation>
+    </message>
+    <message>
+        <source>Default wallet</source>
+        <translation>Varsayılan cüzdan</translation>
+    </message>
+    <message>
+        <source>Awaiting wallet</source>
+        <translation>Cüzdan bekleniyor</translation>
+    </message>
+    <message>
+        <source>Balance unavailable</source>
+        <translation>Bakiye kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Checking balance…</source>
+        <translation>Bakiye kontrol ediliyor…</translation>
+    </message>
+    <message>
+        <source>Waiting for a current wallet balance</source>
+        <translation>Güncel cüzdan bakiyesi bekleniyor</translation>
+    </message>
+    <message>
+        <source>Open a wallet to view your balance</source>
+        <translation>Bakiyeyi görmek için cüzdan açın</translation>
+    </message>
+    <message>
+        <source>Open Activity to load transactions</source>
+        <translation>İşlemleri yüklemek için Etkinlik’i açın</translation>
+    </message>
+    <message>
+        <source>Idle</source>
+        <translation>Boşta</translation>
+    </message>
+    <message>
+        <source>Measuring…</source>
+        <translation>Ölçülüyor…</translation>
+    </message>
+    <message>
+        <source>%1 GH/s</source>
+        <translation>%1 GH/s</translation>
+    </message>
+    <message>
+        <source>%1 MH/s</source>
+        <translation>%1 MH/s</translation>
+    </message>
+    <message>
+        <source>%1 kH/s</source>
+        <translation>%1 kH/s</translation>
+    </message>
+    <message>
+        <source>%1 H/s</source>
+        <translation>%1 H/s</translation>
+    </message>
+    <message>
+        <source>Dinero · My node</source>
+        <translation>Dinero · Düğümüm</translation>
+    </message>
+    <message>
+        <source>Reattach</source>
+        <translation>Yeniden birleştir</translation>
+    </message>
+    <message>
+        <source>Exit full screen</source>
+        <translation>Tam ekrandan çık</translation>
+    </message>
+    <message>
+        <source>Exit full screen (Esc)</source>
+        <translation>Tam ekrandan çık (Esc)</translation>
+    </message>
+    <message>
+        <source>Dinero · Mining</source>
+        <translation>Dinero · Madencilik</translation>
+    </message>
+    <message>
+        <source>Return mining here</source>
+        <translation>Madenciliği buraya geri getir</translation>
+    </message>
+    <message>
+        <source>Dinero · Diagnostics</source>
+        <translation>Dinero · Tanılama</translation>
+    </message>
+    <message>
+        <source>Read-only local status. No wallet data or arguments. Use the arrow keys for this session’s history.</source>
+        <translation>Yerel durum salt okunurdur. Cüzdan verisi veya bağımsız değişken içermez. Oturum geçmişi için ok tuşlarını kullanın.</translation>
+    </message>
+    <message>
+        <source>Diagnostic results</source>
+        <translation>Tanılama sonuçları</translation>
+    </message>
+    <message>
+        <source>Diagnostic command</source>
+        <translation>Tanılama komutu</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Çalıştır</translation>
+    </message>
+    <message>
+        <source>Unknown command. Enter help to list the local commands.</source>
+        <translation>Bilinmeyen komut. Yerel komutları listelemek için help yazın.</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Node disconnected. Current data unavailable.</source>
+        <translation>Düğüm bağlantısı kesildi. Güncel verilere erişilemiyor.</translation>
+    </message>
+    <message>
+        <source>Blocks %1 · Headers %2 · %3</source>
+        <translation>Bloklar %1 · Başlıklar %2 · %3</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <translation>Menü</translation>
+    </message>
+    <message>
+        <source>Go to page</source>
+        <translation>Sayfaya git</translation>
+    </message>
+    <message>
+        <source>Notices</source>
+        <translation>Bildirimler</translation>
+    </message>
+    <message>
+        <source>Hide data</source>
+        <translation>Verileri gizle</translation>
+    </message>
+    <message>
+        <source>Hide wallet data in all Dinero windows</source>
+        <translation>Tüm Dinero pencerelerinde cüzdan verilerini gizle</translation>
+    </message>
+    <message>
+        <source>&amp;View</source>
+        <translation>&amp;Görünüm</translation>
+    </message>
+    <message>
+        <source>My node</source>
+        <translation>Düğümüm</translation>
+    </message>
+    <message>
+        <source>Open explorer</source>
+        <translation>Gezgini aç</translation>
+    </message>
+    <message>
+        <source>Detach mining</source>
+        <translation>Madencilik penceresini ayır</translation>
+    </message>
+    <message>
+        <source>Full-screen mining</source>
+        <translation>Tam ekran madencilik</translation>
+    </message>
+    <message>
+        <source>Diagnostics console</source>
+        <translation>Tanılama konsolu</translation>
+    </message>
+    <message>
+        <source>Notification history</source>
+        <translation>Bildirim geçmişi</translation>
+    </message>
+    <message>
+        <source>Toggle privacy screen</source>
+        <translation>Gizlilik ekranını aç veya kapat</translation>
+    </message>
+    <message>
+        <source>Payment replaced</source>
+        <translation>Ödeme değiştirildi</translation>
+    </message>
+    <message>
+        <source>Payment failed</source>
+        <translation>Ödeme başarısız</translation>
+    </message>
+    <message>
+        <source>Payment left the mempool</source>
+        <translation>Ödeme artık mempool içinde değil</translation>
+    </message>
+    <message>
+        <source>Payment status changed</source>
+        <translation>Ödeme durumu değişti</translation>
+    </message>
+    <message>
+        <source>WALLET</source>
+        <translation>CÜZDAN</translation>
+    </message>
+    <message>
+        <source>NETWORK</source>
+        <translation>AĞ</translation>
+    </message>
+    <message>
+        <source>Explorer</source>
+        <translation>Gezgin</translation>
+    </message>
+    <message>
+        <source>MANAGE</source>
+        <translation>YÖNETİM</translation>
+    </message>
+    <message>
+        <source>Fewer tools</source>
+        <translation>Daha az araç</translation>
+    </message>
+    <message>
+        <source>More tools</source>
+        <translation>Daha fazla araç</translation>
+    </message>
+    <message>
+        <source>Collapse</source>
+        <translation>Daralt</translation>
+    </message>
+    <message>
+        <source>Expand</source>
+        <translation>Genişlet</translation>
+    </message>
+    <message>
+        <source>Notices (%1)</source>
+        <translation>Bildirimler (%1)</translation>
+    </message>
+    <message>
+        <source>Recent events on this device</source>
+        <translation>Bu cihazdaki son olaylar</translation>
+    </message>
+    <message>
+        <source>Clear history</source>
+        <translation>Geçmişi temizle</translation>
+    </message>
+    <message>
+        <source>Show data</source>
+        <translation>Verileri göster</translation>
+    </message>
+    <message>
+        <source>Privacy screen · Wallet lock unchanged</source>
+        <translation>Gizlilik ekranı · Cüzdanın kilit durumu değişmedi</translation>
+    </message>
+    <message>
+        <source>Appearance and navigation</source>
+        <translation>Görünüm ve gezinme</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Tema</translation>
+    </message>
+    <message>
+        <source>Graphite and copper</source>
+        <translation>Grafit ve bakır</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Açık</translation>
+    </message>
+    <message>
+        <source>Follow system</source>
+        <translation>Sistemi izle</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>Görünüm</translation>
+    </message>
+    <message>
+        <source>Reduce motion</source>
+        <translation>Hareketi azalt</translation>
+    </message>
+    <message>
+        <source>Navigation mode</source>
+        <translation>Gezinme modu</translation>
+    </message>
+    <message>
+        <source>Simple</source>
+        <translation>Basit</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Gelişmiş</translation>
+    </message>
+    <message>
+        <source>Classic tabs</source>
+        <translation>Klasik sekmeler</translation>
+    </message>
+    <message>
+        <source>Navigation</source>
+        <translation>Gezinme</translation>
+    </message>
+    <message>
+        <source>Find a setting or category</source>
+        <translation>Ayar veya kategori ara</translation>
+    </message>
+    <message>
+        <source>No matching settings</source>
+        <translation>Eşleşen ayar yok</translation>
+    </message>
+    <message>
+        <source>WALLET TOTAL</source>
+        <translation>CÜZDAN TOPLAMI</translation>
+    </message>
+    <message>
+        <source>Reported wallet total</source>
+        <translation>Bildirilen toplam cüzdan bakiyesi</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Gönder</translation>
+    </message>
+    <message>
+        <source>Receive</source>
+        <translation>Al</translation>
+    </message>
+    <message>
+        <source>Balance details</source>
+        <translation>Bakiye ayrıntıları</translation>
+    </message>
+    <message>
+        <source>Customize</source>
+        <translation>Özelleştir</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Etkinlik</translation>
+    </message>
+    <message>
+        <source>Recent activity</source>
+        <translation>Son etkinlikler</translation>
+    </message>
+    <message>
+        <source>Network and consensus</source>
+        <translation>Ağ ve mutabakat</translation>
+    </message>
+    <message>
+        <source>Node and rewards</source>
+        <translation>Düğüm ve ödüller</translation>
+    </message>
+    <message>
+        <source>Blocks and resources</source>
+        <translation>Bloklar ve kaynaklar</translation>
+    </message>
+    <message>
+        <source>Recent alerts</source>
+        <translation>Son uyarılar</translation>
+    </message>
+    <message>
+        <source>Show panel</source>
+        <translation>Paneli göster</translation>
+    </message>
+    <message>
+        <source>Move to top</source>
+        <translation>En üste taşı</translation>
+    </message>
+    <message>
+        <source>Fit content</source>
+        <translation>İçeriğe sığdır</translation>
+    </message>
+    <message>
+        <source>Make taller</source>
+        <translation>Yüksekliği artır</translation>
+    </message>
+    <message>
+        <source>Review public payment</source>
+        <translation>Herkese açık ödemeyi incele</translation>
+    </message>
+    <message>
+        <source>Send %1 DIN</source>
+        <translation>%1 DIN gönder</translation>
+    </message>
+    <message>
+        <source>From  %1</source>
+        <translation>Kaynak %1</translation>
+    </message>
+    <message>
+        <source>Recipient address</source>
+        <translation>Alıcı adresi</translation>
+    </message>
+    <message>
+        <source>Full recipient address</source>
+        <translation>Alıcının tam adresi</translation>
+    </message>
+    <message>
+        <source>The destination and amount are public. Check the full address before sending.</source>
+        <translation>Hedef ve tutar herkese açıktır. Göndermeden önce adresin tamamını kontrol edin.</translation>
+    </message>
+    <message>
+        <source>Send payment</source>
+        <translation>Ödemeyi gönder</translation>
+    </message>
+    <message>
+        <source>Receive address</source>
+        <translation>Alma adresi</translation>
+    </message>
+    <message>
+        <source>Output details</source>
+        <translation>Çıktı ayrıntıları</translation>
+    </message>
+    <message>
+        <source>Transaction receipt</source>
+        <translation>İşlem makbuzu</translation>
+    </message>
+    <message>
+        <source>QR code for the full address below</source>
+        <translation>Aşağıdaki tam adresin QR kodu</translation>
+    </message>
+    <message>
+        <source>QR unavailable. Check the full address below.</source>
+        <translation>QR kodu kullanılamıyor. Aşağıdaki tam adresi kontrol edin.</translation>
+    </message>
+    <message>
+        <source>No QR backend in this build. Use the address below.</source>
+        <translation>Bu sürümde QR desteği yok. Aşağıdaki adresi kullanın.</translation>
+    </message>
+    <message>
+        <source>Public receive address · Check the network and address before sharing.</source>
+        <translation>Herkese açık alma adresi · Paylaşmadan önce ağı ve adresi kontrol edin.</translation>
+    </message>
+    <message>
+        <source>Copy address</source>
+        <translation>Adresi kopyala</translation>
+    </message>
+    <message>
+        <source>Open in Explorer</source>
+        <translation>Gezginde aç</translation>
+    </message>
+    <message>
+        <source>Show QR and address</source>
+        <translation>QR kodunu ve adresi göster</translation>
+    </message>
+    <message>
+        <source>View details</source>
+        <translation>Ayrıntıları göster</translation>
+    </message>
+    <message>
+        <source>No selection</source>
+        <translation>Seçim yok</translation>
+    </message>
+    <message>
+        <source>%1 selected · %2 DIN</source>
+        <translation>Seçilen %1 · %2 DIN</translation>
+    </message>
+    <message>
+        <source>Preview consolidation</source>
+        <translation>Birleştirmeyi önizle</translation>
+    </message>
+    <message>
+        <source>Daemon selects the inputs. Row selection is for comparison only.</source>
+        <translation>Girdileri arka plan hizmeti seçer. Satır seçimi yalnızca karşılaştırma içindir.</translation>
+    </message>
+    <message>
+        <source>Selection totals are for inspection. Consolidation chooses eligible coins automatically and previews its fee.</source>
+        <translation>Seçim toplamı yalnızca bilgi içindir. Birleştirme uygun coin’leri otomatik seçer ve ücreti önceden gösterir.</translation>
+    </message>
+    <message>
+        <source>Find an address or label</source>
+        <translation>Adres veya etiket ara</translation>
+    </message>
+    <message>
+        <source>Search loaded activity by transaction ID, address, date or amount</source>
+        <translation>Yüklenen işlemlerde kimlik, adres, tarih veya tutar ara</translation>
+    </message>
+    <message>
+        <source>Find an output on this page</source>
+        <translation>Bu sayfada çıktı ara</translation>
+    </message>
+    <message>
+        <source>Select a contract to see its current stage.</source>
+        <translation>Geçerli aşamayı görmek için sözleşme seçin.</translation>
+    </message>
+    <message>
+        <source>Descriptor saved. Inspect for a confirmed matching output.</source>
+        <translation>Tanımlayıcı kaydedildi. Eşleşen onaylı bir çıktı olup olmadığını inceleyin.</translation>
+    </message>
+    <message>
+        <source>The output has been spent.</source>
+        <translation>Çıktı harcandı.</translation>
+    </message>
+    <message>
+        <source>Review the spending conditions and any lock period.</source>
+        <translation>Harcama koşullarını ve varsa kilit süresini inceleyin.</translation>
+    </message>
+    <message>
+        <source>Waiting for confirmations.</source>
+        <translation>Onaylar bekleniyor.</translation>
+    </message>
+    <message>
+        <source>Spending conditions unverified.</source>
+        <translation>Harcama koşulları doğrulanmadı.</translation>
+    </message>
+    <message>
+        <source>Payment recipient</source>
+        <translation>Ödeme alıcısı</translation>
+    </message>
+    <message>
+        <source>Amount in DIN</source>
+        <translation>DIN cinsinden tutar</translation>
+    </message>
+    <message>
+        <source>Fee priority</source>
+        <translation>Ücret önceliği</translation>
+    </message>
+    <message>
+        <source>Receive address type</source>
+        <translation>Alma adresi türü</translation>
+    </message>
+    <message>
+        <source>Create invoice</source>
+        <translation>Fatura oluştur</translation>
+    </message>
+    <message>
+        <source>Private receiving</source>
+        <translation>Gizli alım</translation>
+    </message>
+    <message>
+        <source>Local hashrate, most recent 90 samples</source>
+        <translation>Yerel hash hızı, son 90 ölçüm</translation>
+    </message>
+    <message>
+        <source>Updated %1  ·  May include locked funds</source>
+        <translation>Güncelleme %1 · Kilitli fonları içerebilir</translation>
+    </message>
+    <message>
+        <source>Offline · Last checked %1  ·  May include locked funds</source>
+        <translation>Çevrimdışı · Son kontrol %1 · Kilitli fonları içerebilir</translation>
+    </message>
+    <message>
+        <source>Latest loaded   ·   %1</source>
+        <translation>Son yüklenen · %1</translation>
+    </message>
+    <message>
+        <source>Collapse navigation</source>
+        <translation>Gezinmeyi daralt</translation>
+    </message>
+    <message>
+        <source>Expand navigation</source>
+        <translation>Gezinmeyi genişlet</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Kapat</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+</context>
+<context>
+    <name>MiningCinema</name>
+    <message>
+        <source>Matrix Immersive mining display</source>
+        <translation>Matrix Immersive madencilik görünümü</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>BLOK YÜKSEKLİĞİ</translation>
+    </message>
+    <message>
+        <source>SESSION TIME</source>
+        <translation>OTURUM SÜRESİ</translation>
+    </message>
+    <message>
+        <source>HASHRATE  ·  %1</source>
+        <translation>HASH HIZI  ·  %1</translation>
+    </message>
+    <message>
+        <source>HASHRATE</source>
+        <translation>HASH HIZI</translation>
+    </message>
+    <message>
+        <source>BLOCK CANDIDATE</source>
+        <translation>BLOK ADAYI</translation>
+    </message>
+    <message>
+        <source>Found at height %1</source>
+        <translation>%1 yüksekliğinde bulundu</translation>
+    </message>
+    <message>
+        <source>Reported by miner</source>
+        <translation>Madenci bildirdi</translation>
+    </message>
+    <message>
+        <source>MINER IDLE</source>
+        <translation>MADENCİ BOŞTA</translation>
+    </message>
+    <message>
+        <source>STANDBY</source>
+        <translation>BEKLEMEDE</translation>
+    </message>
+    <message>
+        <source>REDUCED MOTION</source>
+        <translation>AZ HAREKET</translation>
+    </message>
+    <message>
+        <source>DIGITAL RAIN</source>
+        <translation>DİJİTAL YAĞMUR</translation>
+    </message>
+    <message>
+        <source>NONCE  %1     HASH  %2</source>
+        <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+</context>
+<context>
+    <name>OrchardWidget</name>
+    <message>
+        <source>Choose an existing account reported by this wallet. Account numbers need not be consecutive.</source>
+        <translation>Cüzdanın bildirdiği mevcut bir hesabı seçin. Hesap numaraları ardışık olmayabilir.</translation>
+    </message>
+    <message>
+        <source>Shown as Unknown until the node can report it; never assumed to be zero</source>
+        <translation>Düğüm değeri bildirene kadar “Bilinmiyor” görünür. Sıfır olduğu varsayılmaz.</translation>
+    </message>
+    <message>
+        <source>What this payment does</source>
+        <translation>Bu ödemenin etkisi</translation>
+    </message>
+    <message>
+        <source>Who receives it</source>
+        <translation>Ödemeyi kim alacak</translation>
+    </message>
+    <message>
+        <source>Amount in DIN (up to 8 decimals)</source>
+        <translation>DIN cinsinden tutar (en fazla 8 ondalık basamak)</translation>
+    </message>
+    <message>
+        <source>Network fee in DIN</source>
+        <translation>DIN cinsinden ağ ücreti</translation>
+    </message>
+    <message>
+        <source>Optional private note to the recipient</source>
+        <translation>Alıcıya özel not (isteğe bağlı)</translation>
+    </message>
+    <message>
+        <source>Only the recipient can read it (up to 512 bytes)</source>
+        <translation>Yalnızca alıcı okuyabilir (en fazla 512 bayt)</translation>
+    </message>
+    <message>
+        <source>Public → Orchard   ·   The public funding amount is visible.</source>
+        <translation>Açık → Orchard   ·   Açık kaynaktan yatırılan tutar görünür.</translation>
+    </message>
+    <message>
+        <source>Orchard → Public   ·   The destination and amount will be public.</source>
+        <translation>Orchard → Açık   ·   Hedef ve tutar herkese açık olacak.</translation>
+    </message>
+    <message>
+        <source>Orchard → Orchard   ·   Check the private address and note before review.</source>
+        <translation>Orchard → Orchard   ·   İncelemeden önce gizli adresi ve notu kontrol edin.</translation>
+    </message>
+    <message>
+        <source>Share this address to be paid privately</source>
+        <translation>Gizli ödeme almak için bu adresi paylaşın</translation>
+    </message>
+    <message>
+        <source>Complete this node&apos;s saved request using its original recipients and fee. This may submit the payment.</source>
+        <translation>Bu düğümde kayıtlı isteği ilk alıcılar ve ücretle tamamlayın. Bu işlem ödemeyi gönderebilir.</translation>
+    </message>
+    <message>
+        <source>Connection changed — check the original node</source>
+        <translation>Bağlantı değişti — ilk düğümü kontrol edin</translation>
+    </message>
+    <message>
+        <source>An earlier request may still complete on the previous node.</source>
+        <translation>Önceki istek eski düğümde hâlâ tamamlanabilir.</translation>
+    </message>
+    <message>
+        <source>Connection changed — reopen the wallet</source>
+        <translation>Bağlantı değişti — cüzdanı yeniden açın</translation>
+    </message>
+    <message>
+        <source>Loading receipt history…</source>
+        <translation>Makbuz geçmişi yükleniyor…</translation>
+    </message>
+    <message>
+        <source>Resume saved payment</source>
+        <translation>Kayıtlı ödemeye devam et</translation>
+    </message>
+    <message>
+        <source>Review payment</source>
+        <translation>Ödemeyi gözden geçir</translation>
+    </message>
+    <message>
+        <source>No payment in progress</source>
+        <translation>Devam eden ödeme yok</translation>
+    </message>
+    <message>
+        <source>Selected account is missing — reopen the wallet</source>
+        <translation>Seçilen hesap yok — cüzdanı yeniden açın</translation>
+    </message>
+    <message>
+        <source>No accounts in the authenticated catalog</source>
+        <translation>Doğrulanmış katalogda hesap yok</translation>
+    </message>
+    <message>
+        <source>Select an operation above to see its details.</source>
+        <translation>Ayrıntılar için yukarıdan bir işlem seçin.</translation>
+    </message>
+    <message>
+        <source>A finished proof is not a payment: it counts only once it is submitted and then confirmed in a block.</source>
+        <translation>Kanıtın hazırlanması ödemenin tamamlandığı anlamına gelmez. Ödeme ancak gönderilip bir blokta onaylandığında geçerli olur.</translation>
+    </message>
+    <message>
+        <source>A key that lets someone see every payment of this account. It cannot spend.</source>
+        <translation>Bu anahtar hesabın tüm ödemelerini görmeyi sağlar. Harcama yetkisi vermez.</translation>
+    </message>
+    <message>
+        <source>Account %1 — checking saved payments</source>
+        <translation>%1 numaralı hesap — kayıtlı ödemeler kontrol ediliyor</translation>
+    </message>
+    <message>
+        <source>Accounts unknown</source>
+        <translation>Hesaplar bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Address copied</source>
+        <translation>Adres kopyalandı</translation>
+    </message>
+    <message>
+        <source>Amount (DIN):</source>
+        <translation>Tutar (DIN):</translation>
+    </message>
+    <message>
+        <source>Anyone who has this key can see every payment this account has received and made, and every one it receives or makes from now on. It cannot be taken back once shared. The key cannot spend your money. Give it only to someone who should see all of that, such as an accountant.</source>
+        <translation>Bu anahtarı alan kişi bu hesabın geçmişte aldığı ve gönderdiği tüm ödemeleri ve gelecekteki ödemeleri görebilir. Paylaştıktan sonra bu erişimi geri alamazsınız. Anahtar, paranızı harcama yetkisi vermez. Yalnızca muhasebeciniz gibi tüm bu bilgileri görmesi gereken kişilerle paylaşın.</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Blok</translation>
+    </message>
+    <message>
+        <source>Building the private proof can take a while. The payment counts only once it is submitted and confirmed.</source>
+        <translation>Gizli kanıtın hazırlanması zaman alabilir. Ödeme ancak gönderilip onaylandığında geçerli olur.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Cancel selected request</source>
+        <translation>Seçili isteği iptal et</translation>
+    </message>
+    <message>
+        <source>Check the payment before anything is sent</source>
+        <translation>Göndermeden önce ödemeyi kontrol edin</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Kontrol ediliyor…</translation>
+    </message>
+    <message>
+        <source>Confirmed receipts, including notes already spent. Change is listed separately from incoming payments.</source>
+        <translation>Harcanmış notlar dâhil onaylanmış alımlar. Para üstü gelen ödemelerden ayrı gösterilir.</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopyala</translation>
+    </message>
+    <message>
+        <source>Copy the address to the clipboard</source>
+        <translation>Adresi panoya kopyala</translation>
+    </message>
+    <message>
+        <source>Copy the viewing key to the clipboard</source>
+        <translation>Görüntüleme anahtarını panoya kopyala</translation>
+    </message>
+    <message>
+        <source>Create a fresh private receiving address</source>
+        <translation>Gizli ödemeler almak için yeni bir adres oluştur</translation>
+    </message>
+    <message>
+        <source>Create the Orchard account in this wallet (account 0). Needs the wallet unlocked.</source>
+        <translation>Bu cüzdanda Orchard hesabı oluşturun (hesap 0). Cüzdan kilidi açık olmalıdır.</translation>
+    </message>
+    <message>
+        <source>Create the first private receiving account for this wallet.</source>
+        <translation>Bu cüzdanda gizli ödeme almak için ilk hesabı oluşturun.</translation>
+    </message>
+    <message>
+        <source>Current payment</source>
+        <translation>Geçerli ödeme</translation>
+    </message>
+    <message>
+        <source>DIN received</source>
+        <translation>Alınan DIN</translation>
+    </message>
+    <message>
+        <source>Fee (DIN):</source>
+        <translation>Ücret (DIN):</translation>
+    </message>
+    <message>
+        <source>Fee:</source>
+        <translation>Ücret:</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Gizle</translation>
+    </message>
+    <message>
+        <source>History unknown</source>
+        <translation>Geçmiş bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Keep it private</source>
+        <translation>Gizli tut</translation>
+    </message>
+    <message>
+        <source>Let someone see this account's payments</source>
+        <translation>Başkasının bu hesaptaki ödemeleri görmesine izin ver</translation>
+    </message>
+    <message>
+        <source>New Orchard address</source>
+        <translation>Yeni Orchard adresi</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Sonraki</translation>
+    </message>
+    <message>
+        <source>No Orchard operations yet.</source>
+        <translation>Henüz Orchard işlemi yok.</translation>
+    </message>
+    <message>
+        <source>No wallet loaded</source>
+        <translation>Yüklü cüzdan yok</translation>
+    </message>
+    <message>
+        <source>Note:</source>
+        <translation>Not:</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <translation>İşlem</translation>
+    </message>
+    <message>
+        <source>Orchard account</source>
+        <translation>Orchard hesabı</translation>
+    </message>
+    <message>
+        <source>Orchard balance</source>
+        <translation>Orchard bakiyesi</translation>
+    </message>
+    <message>
+        <source>Orchard rules are active.</source>
+        <translation>Orchard kuralları etkin.</translation>
+    </message>
+    <message>
+        <source>Orchard — checking activation status with the node…</source>
+        <translation>Orchard — etkinleştirme durumu düğümden kontrol ediliyor…</translation>
+    </message>
+    <message>
+        <source>Payment:</source>
+        <translation>Ödeme:</translation>
+    </message>
+    <message>
+        <source>Payments this wallet started. Incoming payments are not listed here.</source>
+        <translation>Bu cüzdandan başlatılan ödemeler. Gelen ödemeler burada listelenmez.</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Önceki</translation>
+    </message>
+    <message>
+        <source>Read the latest authenticated receipt history.</source>
+        <translation>Doğrulanmış son alım geçmişini oku.</translation>
+    </message>
+    <message>
+        <source>Read the next page from this account revision.</source>
+        <translation>Bu hesap sürümünün sonraki sayfasını oku.</translation>
+    </message>
+    <message>
+        <source>Read the previous page from this account revision.</source>
+        <translation>Bu hesap sürümünün önceki sayfasını oku.</translation>
+    </message>
+    <message>
+        <source>Ready. Review shows the payment before anything is sent.</source>
+        <translation>Hazır. Ödeme gönderilmeden önce İncele ile ayrıntıları görebilirsiniz.</translation>
+    </message>
+    <message>
+        <source>Receive privately</source>
+        <translation>Gizli ödeme al</translation>
+    </message>
+    <message>
+        <source>Received notes</source>
+        <translation>Alınan notlar</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Yenile</translation>
+    </message>
+    <message>
+        <source>Remove the viewing key from the screen</source>
+        <translation>Görüntüleme anahtarını ekrandan kaldır</translation>
+    </message>
+    <message>
+        <source>Resume selected</source>
+        <translation>Seçilene devam et</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Yeniden dene</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>İncele</translation>
+    </message>
+    <message>
+        <source>Send %1 DIN privately</source>
+        <translation>%1 DIN gizli gönder</translation>
+    </message>
+    <message>
+        <source>Send payment</source>
+        <translation>Ödemeyi gönder</translation>
+    </message>
+    <message>
+        <source>Send privately to an Orchard address</source>
+        <translation>Bir Orchard adresine gizli gönder</translation>
+    </message>
+    <message>
+        <source>Send the same request again. It can never create a second payment.</source>
+        <translation>Aynı isteği yeniden gönder. Bu işlem ikinci bir ödeme oluşturmaz.</translation>
+    </message>
+    <message>
+        <source>Set up Orchard account</source>
+        <translation>Orchard hesabı kur</translation>
+    </message>
+    <message>
+        <source>Shield %1 DIN</source>
+        <translation>%1 DIN korumaya al</translation>
+    </message>
+    <message>
+        <source>Shield, send or unshield</source>
+        <translation>Koru, gönder veya korumayı kaldır</translation>
+    </message>
+    <message>
+        <source>Shield: public DIN into Orchard</source>
+        <translation>Koru: herkese açık DIN tutarını Orchard içine aktar</translation>
+    </message>
+    <message>
+        <source>Show the key</source>
+        <translation>Anahtarı göster</translation>
+    </message>
+    <message>
+        <source>Show the viewing key of this private account?</source>
+        <translation>Bu gizli hesabın görüntüleme anahtarı gösterilsin mi?</translation>
+    </message>
+    <message>
+        <source>Show viewing key</source>
+        <translation>Görüntüleme anahtarını göster</translation>
+    </message>
+    <message>
+        <source>Show viewing key…</source>
+        <translation>Görüntüleme anahtarını göster…</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Durum</translation>
+    </message>
+    <message>
+        <source>To continue: %1</source>
+        <translation>Devam etmek için %1</translation>
+    </message>
+    <message>
+        <source>To:</source>
+        <translation>Alıcı:</translation>
+    </message>
+    <message>
+        <source>Transaction</source>
+        <translation>İşlem</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Tür</translation>
+    </message>
+    <message>
+        <source>Unshield %1 DIN</source>
+        <translation>%1 DIN tutarının korumasını kaldır</translation>
+    </message>
+    <message>
+        <source>Unshield: Orchard to a public address</source>
+        <translation>Korumayı kaldır: Orchard üzerinden herkese açık bir adrese</translation>
+    </message>
+    <message>
+        <source>Viewing key copied</source>
+        <translation>Görüntüleme anahtarı kopyalandı</translation>
+    </message>
+    <message>
+        <source>Waiting for verified Orchard history before account setup.</source>
+        <translation>Hesap kurulmadan önce doğrulanmış Orchard geçmişi bekleniyor.</translation>
+    </message>
+    <message>
+        <source>Wallet or account changed; ask for the viewing key again.</source>
+        <translation>Cüzdan veya hesap değişti. Görüntüleme anahtarını yeniden isteyin.</translation>
+    </message>
+    <message>
+        <source>Wallet selection changed; review the payment again.</source>
+        <translation>Seçili cüzdan değişti. Ödemeyi yeniden inceleyin.</translation>
+    </message>
+    <message>
+        <source>Your operations</source>
+        <translation>İşlemleriniz</translation>
+    </message>
+    <message>
+        <source>check the saved payments before starting another</source>
+        <translation>yeni bir ödeme başlatmadan önce kayıtlı ödemeleri kontrol edin</translation>
+    </message>
+    <message>
+        <source>discover and select an Orchard account</source>
+        <translation>bir Orchard hesabı bulup seçin</translation>
+    </message>
+    <message>
+        <source>enter a public address (%1…)</source>
+        <translation>herkese açık bir adres girin (%1…)</translation>
+    </message>
+    <message>
+        <source>enter an Orchard address (%1…)</source>
+        <translation>bir Orchard adresi girin (%1…)</translation>
+    </message>
+    <message>
+        <source>enter an amount in DIN (up to 8 decimals)</source>
+        <translation>DIN cinsinden tutarı girin (en fazla 8 ondalık basamak)</translation>
+    </message>
+    <message>
+        <source>enter the fee in DIN</source>
+        <translation>ücreti DIN cinsinden girin</translation>
+    </message>
+    <message>
+        <source>enter who receives it</source>
+        <translation>alıcıyı belirtin</translation>
+    </message>
+    <message>
+        <source>load a wallet</source>
+        <translation>bir cüzdan yükleyin</translation>
+    </message>
+    <message>
+        <source>lower the amount: this account cannot cover it plus the network fee</source>
+        <translation>tutarı düşürün. Hesaptaki bakiye ödeme ve ağ ücreti için yetersiz</translation>
+    </message>
+    <message>
+        <source>raise the fee to at least %1 DIN (the network minimum for this payment)</source>
+        <translation>ücreti en az %1 DIN tutarına yükseltin (bu ödeme için ağın alt sınırı)</translation>
+    </message>
+    <message>
+        <source>remove the note (public payments cannot carry one)</source>
+        <translation>notu kaldırın (herkese açık ödemelerde not kullanılamaz)</translation>
+    </message>
+    <message>
+        <source>shorten the note (512 bytes at most)</source>
+        <translation>notu kısaltın (en fazla 512 bayt)</translation>
+    </message>
+    <message>
+        <source>unlock the wallet</source>
+        <translation>cüzdan kilidini açın</translation>
+    </message>
+    <message>
+        <source>verify the selected wallet</source>
+        <translation>seçili cüzdanı doğrulayın</translation>
+    </message>
+    <message>
+        <source>wait for Orchard availability on this node</source>
+        <translation>Orchard hizmetinin bu düğümde kullanılabilir olmasını bekleyin</translation>
+    </message>
+    <message>
+        <source>wait for saved-payment discovery</source>
+        <translation>kayıtlı ödemelerin bulunmasını bekleyin</translation>
+    </message>
+    <message>
+        <source>wait for the account state</source>
+        <translation>hesap durumunun alınmasını bekleyin</translation>
+    </message>
+    <message>
+        <source>wait for the current payment to finish</source>
+        <translation>mevcut ödemenin tamamlanmasını bekleyin</translation>
+    </message>
+</context>
+<context>
+    <name>SwapWidget</name>
+    <message>
+        <source>Pin rate</source>
+        <translation>Kuru sabitle</translation>
+    </message>
+    <message>
+        <source>Compare your entries in this session</source>
+        <translation>Bu oturumdaki girişleri karşılaştır</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Sabitlemeyi kaldır</translation>
+    </message>
+    <message>
+        <source>Compare your entries here. No market feed.</source>
+        <translation>Girişlerinizi burada karşılaştırın. Piyasa verisi yoktur.</translation>
+    </message>
+    <message>
+        <source>Pinned entry  %1</source>
+        <translation>Sabitlenen giriş %1</translation>
+    </message>
+</context>
+<context>
+    <name>WalletRecovery</name>
+    <message>
+        <source>Enter a wallet name.</source>
+        <translation>Cüzdan adı girin.</translation>
+    </message>
+    <message>
+        <source>Wallet name must contain letters, numbers, spaces, &apos;-&apos; or &apos;_&apos;.</source>
+        <translation>Cüzdan adı için harf, rakam, boşluk, &apos;-&apos; veya &apos;_&apos; kullanın.</translation>
+    </message>
+    <message>
+        <source>Wallet name must be 64 characters or fewer.</source>
+        <translation>Cüzdan adı en çok 64 karakter olabilir.</translation>
+    </message>
+    <message>
+        <source>Restore seed phrase into wallet &apos;%1&apos;?
+
+This creates a new named wallet for migration or recovery.
+If you already have this wallet locally, cancel and use Load + Unlock + Rescan instead.
+The seed phrase restores your Taproot and P2MR addresses and their funds. The restore keeps checking P2MR addresses until it finds 20 unused in a row. P2MR keys imported from a separate seed are not in the phrase: restore those from your wallet backup.
+
+Continue with restore?</source>
+        <translation>“%1” cüzdanı kurtarma ifadesiyle geri yüklensin mi?
+
+Taşıma veya kurtarma için yeni bir adlandırılmış cüzdan oluşturulur.
+Cüzdan bu cihazda zaten varsa iptal edin, mevcut cüzdanı yükleyin, kilidini açın ve yeniden tarayın.
+Kurtarma ifadesi Taproot ve P2MR adreslerinizi ve bunlardaki fonları geri getirir. Kurtarma işlemi art arda 20 kullanılmamış P2MR adresi bulana kadar adresleri kontrol eder. Başka bir ifadeden içe aktarılan P2MR anahtarları bu ifadede yoktur. Bunları cüzdan yedeğinden geri yükleyin.
+
+Kurtarmaya devam edilsin mi?</translation>
+    </message>
+    <message>
+        <source>Wallet &apos;%1&apos; was restored, but its P2MR addresses were not recovered (%2).
+
+Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock it, then click Rescan Wallet.</source>
+        <translation>“%1” cüzdanı geri yüklendi ancak P2MR adresleri kurtarılamadı (%2).
+
+Taproot adresleri geri yüklendi. P2MR fonları için Cüzdan bölümünü açın, kilidi kaldırın ve Cüzdanı yeniden tara’ya tıklayın.</translation>
+    </message>
+    <message>
+        <source>The wallet is still unlocked. Lock it now in Wallet.</source>
+        <translation>Cüzdanın kilidi hâlâ açık. Cüzdan bölümünden şimdi kilitleyin.</translation>
+    </message>
+    <message>
+        <source>Wallet &apos;%1&apos; was restored, but its chain rescan failed%2, so its balance and history may be incomplete. Open Wallet and click Rescan Wallet.</source>
+        <translation>“%1” cüzdanı geri yüklendi ancak zincir yeniden taranamadı%2. Bakiye ve geçmiş eksik olabilir. Cüzdan bölümünde Cüzdanı yeniden tara’ya tıklayın.</translation>
+    </message>
+    <message>
+        <source>✅ Restore complete: this wallet&apos;s history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>✅ Kurtarma tamamlandı. Geçmiş ve P2MR adresleri art arda 20 kullanılmamış adres bulunana kadar kontrol edildi.</translation>
+    </message>
+    <message>
+        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>🔒 Kurtarma bitmedi. Geçmişi ve P2MR fonlarını bulmak için cüzdan kilidini açın. O zamana kadar bakiye eksik olabilir.</translation>
+    </message>
+    <message>
+        <source>⏳ Restore in progress: finding this wallet&apos;s history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>⏳ Kurtarma sürüyor. Geçmiş ve P2MR fonları aranıyor. Tamamlanana kadar bakiye eksik olabilir.</translation>
+    </message>
+    <message>
+        <source>⚠️ The restore stopped before it finished finding this wallet&apos;s funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>⚠️ Tüm fonlar bulunamadan kurtarma durdu. Cüzdan kilitliyse kilidi açın ve Cüzdanı yeniden tara’ya tıklayın.</translation>
+    </message>
+    <message>
+        <source>⚠️ This wallet&apos;s P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>⚠️ Cüzdanın ana P2MR anahtarı yok. Bu P2MR fonları ifadeyle kurtarılamaz. Cüzdan yedeğinden geri yükleyin.</translation>
+    </message>
+    <message>
+        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>⚠️ Her şey kurtarılamadı%1. Cüzdan kilitliyse kilidi açın ve Cüzdanı yeniden tara’ya tıklayın.</translation>
+    </message>
+</context>
+<context>
+    <name>RecoveryWordsPolicy</name>
+    <message>
+        <source>&lt;b&gt;Your recovery words are not confirmed.&lt;/b&gt; Write them on paper, keep them offline, then confirm. Back up imported keys separately.</source>
+        <translation>&lt;b&gt;Kurtarma sözcüklerinizi henüz onaylamadınız.&lt;/b&gt; Sözcükleri kâğıda yazın, çevrimdışı saklayın ve ardından onaylayın. İçe aktarılan anahtarları ayrıca yedekleyin.</translation>
+    </message>
+    <message>
+        <source>Show my recovery words</source>
+        <translation>Kurtarma sözcüklerimi göster</translation>
+    </message>
+    <message>
+        <source>I have written down these words and my passphrase</source>
+        <translation>Bu sözcükleri ve ek parolamı yazdım</translation>
+    </message>
+    <message>
+        <source>I have written these words down</source>
+        <translation>Bu sözcükleri yazdım</translation>
+    </message>
+</context>
+<context>
+    <name>ConnectionManager</name>
+    <message>
+        <source>All queued RPC calls processed</source>
+        <translation>Sıradaki tüm RPC çağrıları işlendi</translation>
+    </message>
+    <message>
+        <source>Connecting to daemon...</source>
+        <translation>Arka plan hizmetine bağlanılıyor…</translation>
+    </message>
+    <message>
+        <source>Disconnected from daemon</source>
+        <translation>Arka plan hizmetiyle bağlantı kesildi</translation>
+    </message>
+    <message>
+        <source>Lost connection to daemon</source>
+        <translation>Arka plan hizmetiyle bağlantı koptu</translation>
+    </message>
+    <message>
+        <source>Lost connection to daemon (cookie missing)</source>
+        <translation>Arka plan hizmetiyle bağlantı koptu (çerez eksik)</translation>
+    </message>
+    <message>
+        <source>Node is not ready yet; checking again every 30 seconds</source>
+        <translation>Düğüm henüz hazır değil. Her 30 saniyede bir yeniden kontrol ediliyor.</translation>
+    </message>
+    <message>
+        <source>RPC call '%1' queued (daemon not connected)</source>
+        <translation>RPC çağrısı “%1” sırada (arka plan hizmetine bağlı değil)</translation>
+    </message>
+    <message>
+        <source>Reconnecting in %1 s…</source>
+        <translation>%1 sn sonra yeniden bağlanılacak…</translation>
+    </message>
+    <message>
+        <source>Waiting for the daemon to finish starting…</source>
+        <translation>Arka plan hizmetinin başlatılması bekleniyor…</translation>
+    </message>
+    <message>
+        <source>✅ Connected to daemon</source>
+        <translation>✅ Arka plan hizmetine bağlanıldı</translation>
+    </message>
+</context>
+<context>
+    <name>InfoRow</name>
+    <message>
+        <source>Connections</source>
+        <translation>Bağlantılar</translation>
+    </message>
+    <message>
+        <source>Headers</source>
+        <translation>Başlıklar</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Yükseklik</translation>
+    </message>
+    <message>
+        <source>Next Reward</source>
+        <translation>Sonraki ödül</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>Sonraki yarılanma</translation>
+    </message>
+    <message>
+        <source>Supply</source>
+        <translation>Arz</translation>
     </message>
 </context>
 </TS>

@@ -700,6 +700,7 @@ private Q_SLOTS:
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
         QSettings().setValue("updates/check_enabled", false);
+        QSettings().setValue("desktop/classicTabs", true);
         MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
         if (auto* rpc = window.findChild<RpcClient*>()) {
             rpc->setDatadir(dir.path());

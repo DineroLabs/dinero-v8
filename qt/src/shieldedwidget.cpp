@@ -80,6 +80,9 @@ void ShieldedWidget::setupUI() {
     // ── Status banner ──
     statusBanner_ = new QLabel(tr("Checking shielded pool status…"));
     statusBanner_->setObjectName("shieldedStatusBanner");
+    // The unavailable and locked states also contain full sentences. A
+    // hidden page must not force the whole tab stack to their one-line width.
+    statusBanner_->setWordWrap(true);
     statusBanner_->setStyleSheet(
         "QLabel { padding: 8px 12px; border-radius: 6px; background: #2f343c; "
         "color: #cfd3d8; font-weight: 600; }");
@@ -165,10 +168,12 @@ void ShieldedWidget::setupUI() {
         auto* h = new QHBoxLayout(shieldBox);
         h->addWidget(new QLabel(tr("Amount (DIN):")));
         shieldAmountEdit_ = new QLineEdit;
+        shieldAmountEdit_->setLayoutDirection(Qt::LeftToRight);
         shieldAmountEdit_->setPlaceholderText("1.0");
         h->addWidget(shieldAmountEdit_);
         h->addWidget(new QLabel(tr("Fee (una):")));
         shieldFeeEdit_ = new QLineEdit;
+        shieldFeeEdit_->setLayoutDirection(Qt::LeftToRight);
         shieldFeeEdit_->setPlaceholderText(tr("Auto-sized"));
         shieldFeeEdit_->setMaximumWidth(120);
         h->addWidget(shieldFeeEdit_);
@@ -192,11 +197,13 @@ void ShieldedWidget::setupUI() {
         auto* g = new QGridLayout(transferBox);
         g->addWidget(new QLabel(tr("Recipient:")), 0, 0);
         transferAddressEdit_ = new QLineEdit;
+        transferAddressEdit_->setLayoutDirection(Qt::LeftToRight);
         transferAddressEdit_->setPlaceholderText(tr("shielded address"));
         g->addWidget(transferAddressEdit_, 0, 1, 1, 4);
 
         g->addWidget(new QLabel(tr("Amount (DIN):")), 1, 0);
         transferAmountDinEdit_ = new QLineEdit;
+        transferAmountDinEdit_->setLayoutDirection(Qt::LeftToRight);
         transferAmountDinEdit_->setPlaceholderText("0.7");
         connect(transferAmountDinEdit_, &QLineEdit::textEdited,
                 this, &ShieldedWidget::onAmountDinChanged);
@@ -204,6 +211,7 @@ void ShieldedWidget::setupUI() {
 
         g->addWidget(new QLabel(tr("Amount (una):")), 1, 2);
         transferAmountUnaEdit_ = new QLineEdit;
+        transferAmountUnaEdit_->setLayoutDirection(Qt::LeftToRight);
         transferAmountUnaEdit_->setPlaceholderText("70000000");
         connect(transferAmountUnaEdit_, &QLineEdit::textEdited,
                 this, &ShieldedWidget::onAmountUnaChanged);
@@ -211,6 +219,7 @@ void ShieldedWidget::setupUI() {
 
         g->addWidget(new QLabel(tr("Fee (una):")), 2, 0);
         transferFeeEdit_ = new QLineEdit;
+        transferFeeEdit_->setLayoutDirection(Qt::LeftToRight);
         transferFeeEdit_->setPlaceholderText(tr("Auto-sized"));
         transferFeeEdit_->setMaximumWidth(120);
         g->addWidget(transferFeeEdit_, 2, 1);
@@ -241,6 +250,7 @@ void ShieldedWidget::setupUI() {
         auto* h = new QHBoxLayout;
         h->addWidget(new QLabel(tr("Minimum note (DIN):")));
         unshieldAmountEdit_ = new QLineEdit;
+        unshieldAmountEdit_->setLayoutDirection(Qt::LeftToRight);
         unshieldAmountEdit_->setPlaceholderText("0.5");
         unshieldAmountEdit_->setToolTip(tr(
             "The daemon selects the smallest confirmed shielded note at least this large. "
@@ -248,6 +258,7 @@ void ShieldedWidget::setupUI() {
         h->addWidget(unshieldAmountEdit_);
         h->addWidget(new QLabel(tr("Fee (una):")));
         unshieldFeeEdit_ = new QLineEdit;
+        unshieldFeeEdit_->setLayoutDirection(Qt::LeftToRight);
         unshieldFeeEdit_->setPlaceholderText(tr("Auto-sized"));
         unshieldFeeEdit_->setMaximumWidth(120);
         h->addWidget(unshieldFeeEdit_);
@@ -330,7 +341,6 @@ void ShieldedWidget::updateFundMovingUi() {
             : QString("This shielded pool was retired at block %1, when Orchard private "
                       "payments started. The notes below are kept as your record; they can no longer be moved.")
                   .arg(retiredAtHeight_));
-        statusBanner_->setWordWrap(true);
         statusBanner_->setStyleSheet(
             "QLabel { padding: 8px 12px; border-radius: 6px; background: #3a3424; "
             "color: #e0d2b8; font-weight: 600; }");

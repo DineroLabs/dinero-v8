@@ -55,6 +55,7 @@ private:
     void callRpc(const QString& method, const QJsonArray& params = QJsonArray());
     QString formatDnrAmount(double amount);
     QString formatFiatAmount(double amount);
+    QString formatConvertedAmount(double amount, const QString& currency);
     QPixmap generateQrCode(const QString& data, int size = 300);
     QString getCurrencySymbol(const QString& currency);
     QStringList getSupportedCurrencies();

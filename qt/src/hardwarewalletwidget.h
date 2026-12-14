@@ -116,6 +116,7 @@ private:
     QPushButton* finalizeBtn_;
     QPushButton* broadcastBtn_;
     QLabel* fileStatusLabel_;
+    QLabel* signingStep_ = nullptr;
     QProgressBar* fileProgressBar_;
 
     // QR Code Tab (Keystone, Passport)
