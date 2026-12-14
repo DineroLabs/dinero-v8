@@ -49,10 +49,10 @@ jobs:
   windows-release:
     name: Windows MSVC x86_64 — release installer
     runs-on: windows-2022
-    # Cold builds and signing take over two hours. Allow the installed GUI
-    # another hour for header index creation, snapshot import and live sync,
-    # plus time for the installed restart and portable-wallet checks.
-    timeout-minutes: 260
+    # Cold builds and signing take over two hours. The installed wallet then
+    # downloads history and independently replays it after a cold restart.
+    # Leave room for both phases and the server and portable-wallet checks.
+    timeout-minutes: 355
     # `release` environment carries the Azure OIDC federation for Windows
     # code signing (subject repo:DineroLabs/dinero-v8:environment:release).
     environment: release
@@ -650,17 +650,16 @@ jobs:
           if ($bad) { $bad.FullName | Write-Error; throw 'unsigned or invalid Windows release payload' }
           Write-Host "Verified $($targets.Count) Authenticode-signed PE files"
 
-      # All binaries and installers are built and signed from a clean tag.
-      # Replace only the installed-wallet test immediately before it runs.
-      - name: Use reviewed Windows gate for release recovery
-        if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+      # The installer comes from the pinned source. Run the test from the
+      # workflow revision without overwriting files in that checkout.
+      - name: Stage the installed-wallet test outside the product checkout
         shell: bash
         run: |
-          test "$(git rev-parse HEAD)" = "$(git rev-list -n 1 '${{ inputs.release_tag }}')"
+          test "$(git rev-parse HEAD)" = '${{ steps.ver.outputs.source_sha }}'
           git diff --quiet HEAD --
-          git show "$GITHUB_SHA:scripts/ci/check_windows_installed_snapshot.ps1" > scripts/ci/check_windows_installed_snapshot.ps1
-          test "$(git diff --name-only)" = 'scripts/ci/check_windows_installed_snapshot.ps1'
-          git diff --check
+          gate=check_windows_installed_snapshot.ps1
+          git show "$GITHUB_SHA:scripts/ci/$gate" > "$RUNNER_TEMP/$gate"
+          test -s "$RUNNER_TEMP/$gate"
 
       # Prove both final installers install their signed payloads and uninstall.
       - name: Silent GUI and server installer smoke
@@ -710,7 +709,7 @@ jobs:
                 if (-not $daemonSeen) { throw 'dinero-qt stayed open but its embedded dinerod never started' }
                 $catalog = Get-Content -Raw packaging/snapshot/desktop-inputs-candidate.json | ConvertFrom-Json
                 $manifest = Join-Path $case.Dir "$($catalog.primary.filename).manifest.json"
-                .\scripts\ci\check_windows_installed_snapshot.ps1 -InstallDir $case.Dir -DataDir $dataDir -Manifest $manifest -InitialQt $qt
+                & (Join-Path $env:RUNNER_TEMP 'check_windows_installed_snapshot.ps1') -InstallDir $case.Dir -DataDir $dataDir -Manifest $manifest -InitialQt $qt
               } catch {
                 Write-Host "Installer smoke failed: $($_.Exception.Message)"
                 $qt.Refresh()
@@ -777,12 +776,10 @@ jobs:
             if ($uninstall.ExitCode -ne 0) { throw "uninstall failed: $($case.Installer)" }
           }
 
-      - name: Restore clean tag after Windows gate
-        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.release_tag != '' }}
+      - name: Verify clean source after Windows gate
+        if: always()
         shell: bash
-        run: |
-          git restore -- scripts/ci/check_windows_installed_snapshot.ps1
-          git diff --quiet HEAD --
+        run: git diff --quiet HEAD --
 
       - name: Preserve failed installer diagnostics and signed candidates
         if: failure()
