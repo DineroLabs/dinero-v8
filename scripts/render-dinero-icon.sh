@@ -11,7 +11,7 @@ small=resources/branding/symbols/dinero-symbol-small.svg
 pkg-config --exists Qt6Svg
 command -v magick >/dev/null
 # shellcheck disable=SC2046
-"${CXX:-c++}" -std=c++17 scripts/render-dinero-icon.cpp $(pkg-config --cflags --libs Qt6Svg) \
+"${CXX:-c++}" -std=c++20 scripts/render-dinero-icon.cpp $(pkg-config --cflags --libs Qt6Svg) \
     -Wl,-rpath,"$(pkg-config --variable=libdir Qt6Svg)" -o "$tmp/render"
 for n in 16 24 32 48 64 128 152 256 512 1024; do
     svg="$primary"
