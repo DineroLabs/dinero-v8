@@ -647,7 +647,7 @@ QString PaymentsWidget::formatFiatAmount(double amount)
 QPixmap PaymentsWidget::generateQrCode(const QString& data, int size)
 {
     // Use QrUtil to generate QR code with the Dinero logo
-    QImage qrImage = QrUtil::makeQrWithLogo(data, "Dinero-Coin.png", size, 2);
+    QImage qrImage = QrUtil::makeQr(data, size, 2, /*ecLevel=*/3);
     return QPixmap::fromImage(qrImage);
 }
 

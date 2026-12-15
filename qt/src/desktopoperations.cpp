@@ -216,13 +216,21 @@ void DesktopShell::buildOperations(){
     thermal->setProperty("muted", true);
     thermal->setWordWrap(true);
     grid->addWidget(thermal, 1, 0, 1, 6);
+    // The same candidate mark is visible in log and reduced-motion modes.
+    auto* notice = new QHBoxLayout;
+    awardMark = label({}, "desktopAwardMark");
+    awardMark->setPixmap(QPixmap(QStringLiteral(":/wallet-icons/dinero-small.png")));
+    awardMark->hide();
+    notice->addWidget(awardMark);
     award = label({}, "desktopAward");
     award->setWordWrap(true);
     award->hide();
     noticeExpiry = new QTimer(award);
     noticeExpiry->setSingleShot(true);
     connect(noticeExpiry, &QTimer::timeout, award.data(), &QLabel::hide);
-    grid->addWidget(award, 2, 0, 1, 6);
+    connect(noticeExpiry, &QTimer::timeout, awardMark.data(), &QLabel::hide);
+    notice->addWidget(award, 1);
+    grid->addLayout(notice, 2, 0, 1, 6);
     stack->insertWidget(0, bar);
 }
 
@@ -239,12 +247,14 @@ void DesktopShell::blockFound(){
     notify(tr("Block candidate found"));
     if(!award)return;
     award->setText(tr("Block candidate found  ·  Acceptance requires node confirmation"));
+    awardMark->show();
     award->setVisible(true);
     noticeExpiry->start(8500);
 }
 
 void DesktopShell::miningAlert() {
     if (!award) return;
+    awardMark->hide();
     // Do not project raw logs, payout addresses or local paths on screen.
     award->setText(tr("Miner reported a problem  ·  Open Log for details"));
     award->show();

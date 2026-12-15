@@ -64,6 +64,7 @@ private:
     QPointer<QLabel> thermal;
     QPointer<QLabel> latest;
     QPointer<QLabel> award;
+    QPointer<QLabel> awardMark;
     QTimer* noticeExpiry = nullptr;
     QPointer<QComboBox> lookups;
     QStringList notifications;

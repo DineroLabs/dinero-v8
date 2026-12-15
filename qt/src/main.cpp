@@ -1585,6 +1585,10 @@ int main(int argc, char** argv) {
 
   QApplication app(argc, argv);
   app.setApplicationName("Dinero");
+  QIcon appIcon(QStringLiteral(":/wallet-icons/dinero-large.png"));
+  appIcon.addFile(QStringLiteral(":/wallet-icons/dinero.png"));
+  appIcon.addFile(QStringLiteral(":/wallet-icons/dinero-small.png"));
+  app.setWindowIcon(appIcon);
   app.setApplicationVersion(QStringLiteral(DINERO_RELEASE_TAG));
   app.setOrganizationName("Dinero");
   QApplication::setLayoutDirection(dinero::qt::i18n::TextDirection(

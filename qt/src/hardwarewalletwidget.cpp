@@ -5,8 +5,6 @@
 #include <QGridLayout>
 #include <QMessageBox>
 #include <QFileInfo>
-#include <QDir>
-#include <QCoreApplication>
 #include <QDateTime>
 #include <QStandardPaths>
 #include <QJsonArray>
@@ -144,25 +142,6 @@ bool hwPathUsesRetiredCoinType(const QString& path)
 QString hwRetiredCoinTypeMessage()
 {
     return QStringLiteral("coin_type 1447 is permanently retired. Use coin_type 1448 paths such as m/86'/1448'/0'/0/0.");
-}
-
-QString dineroQrLogoPath()
-{
-    const QString appDir = QCoreApplication::applicationDirPath();
-    const QStringList candidates = {
-        appDir + QStringLiteral("/../Resources/Dinero-Coin.png"),
-        appDir + QStringLiteral("/Dinero-Coin.png"),
-        appDir + QStringLiteral("/../Dinero-Coin.png"),
-        QDir::currentPath() + QStringLiteral("/Dinero-Coin.png")
-    };
-
-    for (const QString& candidate : candidates) {
-        if (QFileInfo::exists(candidate)) {
-            return candidate;
-        }
-    }
-
-    return QString();
 }
 
 QString demoQrPayload()
@@ -606,11 +585,8 @@ void HardwareWalletWidget::renderDemoQrDisplay() {
     }
 
     try {
-        const QString logoPath = dineroQrLogoPath();
         const int qrSize = qMin(qrDisplayLabel_->width(), qrDisplayLabel_->height());
-        const QImage qrImage = logoPath.isEmpty()
-            ? QrUtil::makeQr(demoQrPayload(), qrSize, 4, /*ecLevel=*/3)
-            : QrUtil::makeQrWithLogo(demoQrPayload(), logoPath, qrSize, 4);
+        const QImage qrImage = QrUtil::makeQr(demoQrPayload(), qrSize, 4, /*ecLevel=*/3);
         if (qrImage.isNull()) {
             qrDisplayLabel_->setText(tr("Demo QR unavailable"));
             return;
@@ -618,12 +594,8 @@ void HardwareWalletWidget::renderDemoQrDisplay() {
 
         qrDisplayLabel_->setPixmap(QPixmap::fromImage(qrImage));
         if (qrStatusLabel_) {
-            const QString logoNote = logoPath.isEmpty()
-                ? QStringLiteral(" Logo file not found; demo generated without center logo.")
-                : QString();
             qrStatusLabel_->setText(
-                QStringLiteral("Demo QR only. A real signing QR appears after a Dinero PSBT is created or pasted.%1")
-                    .arg(logoNote));
+                QStringLiteral("Demo QR only. A real signing QR appears after a Dinero PSBT is created or pasted."));
             qrStatusLabel_->setStyleSheet(hwPanelStyle());
         }
     } catch (const std::exception& e) {
@@ -672,11 +644,8 @@ void HardwareWalletWidget::renderPsbtQrImage(const QString& psbt) {
     }
 
     try {
-        const QString logoPath = dineroQrLogoPath();
         const int qrSize = qMin(qrDisplayLabel_->width(), qrDisplayLabel_->height());
-        const QImage qrImage = logoPath.isEmpty()
-            ? QrUtil::makeQr(psbt, qrSize, 4, /*ecLevel=*/3)
-            : QrUtil::makeQrWithLogo(psbt, logoPath, qrSize, 4);
+        const QImage qrImage = QrUtil::makeQr(psbt, qrSize, 4, /*ecLevel=*/3);
         if (qrImage.isNull()) {
             showError("QR generation failed");
             return;
@@ -685,13 +654,9 @@ void HardwareWalletWidget::renderPsbtQrImage(const QString& psbt) {
         qrDisplayLabel_->setPixmap(QPixmap::fromImage(qrImage));
         if (qrStatusLabel_) {
             const int bytes = psbt.toUtf8().size();
-            const QString logoNote = logoPath.isEmpty()
-                ? QStringLiteral(" Logo file not found; generated without center logo.")
-                : QString();
             qrStatusLabel_->setText(
-                QStringLiteral("Dinero PSBT QR generated (%1 bytes). Scan with your hardware wallet.%2")
-                    .arg(bytes)
-                    .arg(logoNote));
+                QStringLiteral("Dinero PSBT QR generated (%1 bytes). Scan with your hardware wallet.")
+                    .arg(bytes));
             qrStatusLabel_->setStyleSheet(hwPanelStyle());
         }
     } catch (const std::exception& e) {
