@@ -1,6 +1,5 @@
 #include "QrUtil.h"
 #include <QPainter>
-#include <QPainterPath>
 #include <QColor>
 #include <QCoreApplication>
 #include <QDir>
@@ -101,6 +100,8 @@ QImage makePlainQr(const QString& text, int sizePx, int margin, int ecLevel) {
 }
 
 QString bundledLogoPath() {
+    const QString embedded = QStringLiteral(":/wallet-icons/dinero-large.png");
+    if (QFileInfo::exists(embedded)) return embedded;
     const QString appDir = QCoreApplication::applicationDirPath();
     const QStringList candidates{
         appDir + QStringLiteral("/../Resources/Dinero-Coin.png"),
@@ -142,20 +143,14 @@ QImage QrUtil::makeQrWithLogo(const QString& text, const QString& logoPath, int 
     double cx = sizePx / 2.0;
     double cy = sizePx / 2.0;
 
-    // White circle background with subtle shadow
+    // Clear the QR modules under the transparent mark.
     painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor(0, 0, 0, 30));
-    painter.drawEllipse(QPointF(cx, cy + 1.0), bgRadius + 1.0, bgRadius + 1.0);
-
     painter.setBrush(Qt::white);
     painter.drawEllipse(QPointF(cx, cy), bgRadius, bgRadius);
 
     // Draw logo precisely centered using floating-point rect
     QRectF logoRect(cx - logoSize / 2.0, cy - logoSize / 2.0, logoSize, logoSize);
 
-    QPainterPath clipPath;
-    clipPath.addEllipse(QPointF(cx, cy), logoSize / 2.0, logoSize / 2.0);
-    painter.setClipPath(clipPath);
     painter.drawImage(logoRect, logo);
 
     return qrImage;

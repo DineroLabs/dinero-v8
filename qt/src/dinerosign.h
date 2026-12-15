@@ -6,28 +6,33 @@
 #include <QPainter>
 #include <QPainterPath>
 
-// Geometry from resources/branding/symbols/dinero-symbol-small.svg.
-// Share the exact paths at every scale, including on builds without QtSvg.
-inline void paintDineroSign(QPainter& painter, const QRectF& box, const QColor& color) {
+// The two paths in resources/branding/symbols, also for builds without QtSvg.
+inline void paintDineroSign(QPainter& painter, const QRectF& box) {
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing);
+    const bool small = painter.deviceTransform().mapRect(box).height() <= 24;
+    const qreal left = small ? 256.25 : 260;
+    const qreal right = small ? 743.75 : 740;
+    const qreal tangent = small ? 601 : 599;
     painter.translate(box.topLeft());
     painter.scale(box.width() / 1000., box.height() / 1000.);
     painter.setBrush(Qt::NoBrush);
-    QPen pen(color, 140, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    QPen pen(QColor(255, 153, 61), small ? 112.5 : 120, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
     painter.setPen(pen);
     QPainterPath outline;
-    outline.moveTo(275, 155);
-    outline.lineTo(440, 155);
-    outline.cubicTo(655, 155, 810, 320, 810, 500);
-    outline.cubicTo(810, 680, 655, 845, 440, 845);
-    outline.lineTo(275, 845);
+    outline.moveTo(left, 170);
+    outline.lineTo(410, 170);
+    outline.cubicTo(tangent, 170, right, 315, right, 500);
+    outline.cubicTo(right, 685, tangent, 830, 410, 830);
+    outline.lineTo(left, 830);
     outline.closeSubpath();
     painter.drawPath(outline);
-    pen.setWidthF(96);
+    pen.setWidthF(small ? 62.5 : 80);
     painter.setPen(pen);
-    painter.drawLine(360, 70, 360, 930);
-    painter.drawLine(510, 70, 510, 930);
+    const qreal top = small ? 51.25 : 60;
+    for (const qreal x : {small ? 406.25 : 400., small ? 531.25 : 520.}) {
+        painter.drawLine(QLineF(x, top, x, 1000 - top));
+    }
     painter.restore();
 }
 
@@ -48,8 +53,7 @@ protected:
     void paintEvent(QPaintEvent* event) override {
         QLabel::paintEvent(event);
         QPainter painter(this);
-        paintDineroSign(painter, {0, (height() - markSize) / 2.0, markSize, markSize},
-                        palette().color(QPalette::WindowText));
+        paintDineroSign(painter, {0, (height() - markSize) / 2.0, markSize, markSize});
     }
 
 private:

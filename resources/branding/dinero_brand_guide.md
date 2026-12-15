@@ -2,19 +2,22 @@
 
 ## 🎨 **Visual Identity**
 
-### **Primary Logo**
-- **Main Logo**: `dinero_logo.svg` - Full color version with gold coin and blue ring
-- **Usage**: Headers, splash screens, marketing materials
-- **Minimum Size**: 32px width for digital, 1 inch for print
-- **Clear Space**: Minimum 1/2 logo width on all sides
+### Primary logo
 
-### **Color Palette**
+Use the orange D with two vertical strokes. Keep both gaps open, including the one between the left edge of the D and the first stroke. Preserve the square viewport and all transparent areas, including the counter inside the D.
 
-#### **Primary Colors**
-- **Dinero Gold**: `#FFD700` (Primary brand color)
-  - RGB: 255, 215, 0
-  - Usage: Logo, primary buttons, highlights, success states
-  
+- Use [the master vector](dinero-coin.svg) for app icons, QR marks and large artwork.
+- Use [the small vector](symbols/dinero-symbol-small.svg) for 16–24 px marks. Each slot occupies a full pixel at 16 px.
+- Keep the artwork flat and free of disks, outlines, glows and shadows. The operating system may add its own material to a launcher tile.
+- Maintain the DIN ticker wherever plain text is required.
+
+Run `scripts/render-dinero-icon.sh` to rebuild the desktop and installer icons. The renderer needs a C++17 compiler, Qt6Svg, pkg-config and ImageMagick. Run it on macOS to include ICNS. The previous coin filenames remain available to the installers.
+
+### Color palette
+
+#### Primary colors
+
+- **Dinero Orange** `#FF993D` (RGB 255, 153, 61) is the mark color. Currency units embedded in text may use the text tint.
 - **Dinero Blue**: `#0066CC` (Secondary brand color)  
   - RGB: 0, 102, 204
   - Usage: Links, secondary buttons, accents, professional elements
@@ -188,7 +191,7 @@ font-family: "SF Mono", Monaco, Consolas, "Liberation Mono", "Courier New", mono
 ### **CSS Custom Properties**
 ```css
 :root {
-  --dinero-gold: #FFD700;
+  --dinero-orange: #FF993D;
   --dinero-blue: #0066CC;
   --success: #28a745;
   --warning: #ffc107;

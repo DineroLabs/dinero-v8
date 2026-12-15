@@ -178,6 +178,8 @@ private Q_SLOTS:
         QVERIFY(!timer->isActive());
         w->showMiningCandidate(123456);
         QVERIFY(!cinema->celebrating());
+        auto* mark = w->findChild<QLabel*>("desktopAwardMark");
+        QVERIFY(mark && mark->isVisible() && !mark->pixmap().isNull());
         reduce->setChecked(false);
         QTRY_VERIFY(timer->isActive());
         full->click();
@@ -229,6 +231,8 @@ private Q_SLOTS:
         auto* notice = w->findChild<QLabel*>("desktopAward");
         QVERIFY(notice && notice->isVisible() && notice->text().contains("Log"));
         QVERIFY(!notice->text().contains("test-only diagnostic"));
+        auto* candidateMark = w->findChild<QLabel*>("desktopAwardMark");
+        QVERIFY(candidateMark && candidateMark->isHidden());
         cinema->candidate(1000, 123456);
         cinema->present(1000 + dinero::qt::kBlockFoundHighlightMs - 1);
         QVERIFY(cinema->celebrating());
@@ -479,8 +483,9 @@ private Q_SLOTS:
             QVERIFY(button->x() > out->width() / 2);
             QVERIFY(button->geometry().right() < minus->geometry().left());
             QCOMPARE(button->y(), zoom->y());
-            const QColor center = button->grab().toImage().pixelColor(button->width() / 2,
-                                                                       button->height() / 2);
+            // QImage uses physical pixels, including at 150% and 200% zoom.
+            const auto swatch = button->grab().toImage();
+            const QColor center = swatch.pixelColor(swatch.width() / 2, swatch.height() / 2);
             QCOMPARE(center.red(), int((choice.rgb >> 16) & 0xff));
             QCOMPARE(center.green(), int((choice.rgb >> 8) & 0xff));
             QCOMPARE(center.blue(), int(choice.rgb & 0xff));
