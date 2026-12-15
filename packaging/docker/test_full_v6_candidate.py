@@ -46,10 +46,10 @@ class FullV6DockerCandidateTest(unittest.TestCase):
         self.assertEqual(tracked.returncode, 0,
                          "publisher key exists locally but is absent from the source checkout")
 
-    def test_entrypoint_passes_all_nine_fallbacks_to_daemon(self):
+    def test_entrypoint_passes_all_ten_fallbacks_to_daemon(self):
         primary = self.root / "primary.dat"
         primary.touch()
-        fallbacks = [self.root / f"fallback-{i}.dat" for i in range(9)]
+        fallbacks = [self.root / f"fallback-{i}.dat" for i in range(10)]
         for path in fallbacks:
             path.touch()
         stub = self.root / "dinerod"
@@ -91,8 +91,9 @@ class FullV6DockerCandidateTest(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("fallback", result.stderr)
 
-    def test_recovery_manifest_checker_requires_all_nine_exact_payloads(self):
-        names = ["dinero-assumeutxo-167856-v6-full.dat",
+    def test_recovery_manifest_checker_requires_all_ten_exact_payloads(self):
+        names = ["dinero-assumeutxo-169068-v6-full.dat",
+                 "dinero-assumeutxo-167856-v6-full.dat",
                  "dinero-assumeutxo-163965-v6-full.dat",
                  "dinero-assumeutxo-155650-v6-full.dat",
                  "dinero-assumeutxo-153578-v6-full.dat",
@@ -101,8 +102,8 @@ class FullV6DockerCandidateTest(unittest.TestCase):
                  "dinero-assumeutxo-99677-v4.dat",
                  "dinero-assumeutxo-73035-v4.dat",
                  "utxo-snapshot-65300.dat"]
-        heights = [167856, 163965, 155650, 153578, 153051, 148375, 99677, 73035, 65300]
-        versions = [6, 6, 6, 6, 6, 5, 4, 4, 4]
+        heights = [169068, 167856, 163965, 155650, 153578, 153051, 148375, 99677, 73035, 65300]
+        versions = [6, 6, 6, 6, 6, 6, 5, 4, 4, 4]
         pins = []
         for name, height, version in zip(names, heights, versions):
             block_hash = f"{height:064x}"
@@ -135,13 +136,13 @@ class FullV6DockerCandidateTest(unittest.TestCase):
                 manifest["snapshot_profile"] = "full"
             (self.root / (name + ".manifest.json")).write_text(json.dumps(manifest))
         catalog = self.root / "catalog.json"
-        catalog.write_text(json.dumps({"fallbacks": [*pins[:7], pins[8]]}))
-        self.assertEqual(verify(self.root, catalog, pins[7]), names)
+        catalog.write_text(json.dumps({"fallbacks": [*pins[:-2], pins[-1]]}))
+        self.assertEqual(verify(self.root, catalog, pins[-2]), names)
         # A missing old recovery base fails image preparation, even though the
         # new primary may be present.
         (self.root / names[0]).unlink()
         with self.assertRaises(FileNotFoundError):
-            verify(self.root, catalog, pins[7])
+            verify(self.root, catalog, pins[-2])
 
     def test_live_image_uses_reviewed_full_v6_sources(self):
         self.assertEqual((ROOT / "Dockerfile").read_bytes(),
@@ -160,7 +161,7 @@ class FullV6DockerCandidateTest(unittest.TestCase):
 
     def test_release_revision_and_swap_runtime_are_present(self):
         source = (ROOT / "Dockerfile").read_text()
-        self.assertIn('ARG PRIMARY_SNAPSHOT_RELEASE=v8.2.7', source)
+        self.assertIn('ARG PRIMARY_SNAPSHOT_RELEASE=v8.2.9', source)
         self.assertIn('BASE="${PRIMARY}"', source)
         self.assertIn('libcurl4t64 ca-certificates', source)
         workflow = (ROOT / ".github/workflows/linux-release.yml").read_text()
@@ -177,6 +178,7 @@ class FullV6DockerCandidateTest(unittest.TestCase):
         self.assertNotIn('h153051-f7-05105aa3-20d87ae6/', release)
         for suffix in ('.dat', '.dat.publisher.manifest.json', '.dat.publisher.manifest.sig'):
             self.assertIn('${PRIMARY}/dinero-assumeutxo-153051-v6-full' + suffix, release)
+        self.assertIn('--fallback-height 169068', source)
         self.assertIn('--fallback-height 153578', source)
         for variable in ('PAYLOAD', 'MANIFEST', 'SIGNATURE'):
             self.assertIn('--' + ('payload' if variable == 'PAYLOAD' else 'manifest' if variable == 'MANIFEST' else 'signature') +
@@ -322,9 +324,9 @@ case "$1" in
   exec)
     case "$*" in
       *getsnapshotbootstrapstatus*)
-        echo '{"snapshot_bootstrap":{"assumeutxo_active":true,"fatal":false,"snapshot_base_height":169068,"snapshot_base_block":"0000001ce0d0785e142b8f72872423ba92922057ce1c2ffd38cf163d0d322818"}}' ;;
-      *getblockchaininfo*) echo '{"blocks":169069}' ;;
-      *getblockhash*) echo '"0000001ce0d0785e142b8f72872423ba92922057ce1c2ffd38cf163d0d322818"' ;;
+        echo '{"snapshot_bootstrap":{"assumeutxo_active":true,"fatal":false,"snapshot_base_height":196697,"snapshot_base_block":"00000011eb2a8dddd39856c163ec7ddc2981feb30de28fbd76149f9e06aa0c36"}}' ;;
+      *getblockchaininfo*) echo '{"blocks":196698}' ;;
+      *getblockhash*) echo '"00000011eb2a8dddd39856c163ec7ddc2981feb30de28fbd76149f9e06aa0c36"' ;;
       *) exit 1 ;;
     esac
     exit 0 ;;
@@ -348,7 +350,7 @@ exit 1
         self.assertIn('Docker restart daemon reached RPC readiness', result.stdout)
         starts = [line for line in calls.read_text().splitlines() if line.startswith('run -d ')]
         self.assertEqual(len(starts), 2)
-        for rpc in ('getsnapshotbootstrapstatus', 'getblockchaininfo', 'getblockhash 169068'):
+        for rpc in ('getsnapshotbootstrapstatus', 'getblockchaininfo', 'getblockhash 196697'):
             self.assertGreaterEqual(
                 sum(line.startswith('exec ') and rpc in line for line in calls.read_text().splitlines()),
                 2, f'{rpc} was not checked on both the fresh and restart passes')
@@ -396,13 +398,13 @@ exit 1
         for path in primary_sidecars:
             path.touch()
         primary_sidecars[-1].write_text('{"publisher_signature_verified": true}\n')
-        fallbacks = [self.root / f'fallback {i}-v6-full.dat' for i in range(5)]
-        fallbacks.extend(self.root / f'fallback {i}.dat' for i in range(5, 9))
+        fallbacks = [self.root / f'fallback {i}-v6-full.dat' for i in range(6)]
+        fallbacks.extend(self.root / f'fallback {i}.dat' for i in range(6, 10))
         for path in fallbacks:
             path.touch()
             Path(str(path) + '.manifest.json').touch()
         publisher_sidecars = []
-        for path in fallbacks[:5]:
+        for path in fallbacks[:6]:
             for suffix in ('.publisher.manifest.json', '.publisher.manifest.sig'):
                 sidecar = Path(str(path) + suffix)
                 sidecar.touch()
@@ -428,7 +430,7 @@ exit 1
         primary_sidecars[-1].write_text('{"publisher_signature_verified": false}\n')
         self.assertNotEqual(run_check().returncode, 0)
         primary_sidecars[-1].write_text('{"publisher_signature_verified": true}\n')
-        check_env['DINERO_SNAPSHOT_FALLBACKS'] = ';'.join(map(str, fallbacks[:8]))
+        check_env['DINERO_SNAPSHOT_FALLBACKS'] = ';'.join(map(str, fallbacks[:-1]))
         self.assertNotEqual(run_check().returncode, 0)
 
 

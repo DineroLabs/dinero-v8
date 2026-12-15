@@ -25,9 +25,9 @@
 !endif
 
 ; Bundled AssumeUTXO snapshot filename. Passed in by build-server-installer.ps1
-; (/DSNAPSHOT_FILE=...). Defaults to the height-169068 full-v6 snapshot.
+; (/DSNAPSHOT_FILE=...). Defaults to the height-196697 full-v6 snapshot.
 !ifndef SNAPSHOT_FILE
-  !define SNAPSHOT_FILE "dinero-assumeutxo-169068-v6-full.dat"
+  !define SNAPSHOT_FILE "dinero-assumeutxo-196697-v6-full.dat"
 !endif
 
 !define APP_NAME       "Dinero Server"
