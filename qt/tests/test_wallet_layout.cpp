@@ -590,7 +590,9 @@ private Q_SLOTS:
         auto* rpc = window->findChild<RpcClient*>();
         QVERIFY(rpc);
         QSignalBlocker connectionSignals(window->connectionMgr_);
-        window->syncRate_.Add(QDateTime::currentMSecsSinceEpoch() - 5 * 60 * 1000, 149960);
+        // Four minutes back, inside the five-minute window: a sample at exactly
+        // five minutes falls out of it if the reply is handled a millisecond later.
+        window->syncRate_.Add(QDateTime::currentMSecsSinceEpoch() - 4 * 60 * 1000, 149968);
         Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{
             {"blocks", 150000}, {"headers", 185000}});
         QCoreApplication::processEvents();
