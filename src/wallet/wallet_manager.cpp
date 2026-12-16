@@ -630,6 +630,22 @@ WalletStoresAside MoveWalletStoresAside(const std::filesystem::path& wallets_dir
         std::error_code ec;
         if (std::filesystem::exists(file, ec) || ec) present.push_back(file);
     }
+    // The copies a node kept when it trimmed this wallet to its chain: a later
+    // wallet under the name must not find a copy of this one as its own.
+    std::error_code folder_ec;
+    if (std::filesystem::exists(wallets_dir, folder_ec) || folder_ec) {  // no folder, nothing in it
+        const std::string db = "wallet_" + name + ".db";
+        std::error_code ec;
+        for (std::filesystem::directory_iterator it(wallets_dir, ec), end; !ec && it != end; it.increment(ec)) {
+            const std::string file = Utf8String(it->path().filename());
+            if (file.size() > db.size() && file.compare(0, db.size(), db) == 0 &&
+                (file.compare(db.size(), 25, ".backup-before-set-aside-") == 0 ||
+                 file.compare(db.size(), 20, ".recovery-set-aside-") == 0) &&
+                IsSetAsideCompanion(file))
+                present.push_back(it->path());
+        }
+        if (ec) throw std::runtime_error("Cannot list " + Utf8String(wallets_dir) + ": " + ec.message());
+    }
     if (present.empty()) return aside;
     const auto stamp = std::chrono::duration_cast<std::chrono::seconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
