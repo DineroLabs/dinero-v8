@@ -1,0 +1,293 @@
+name: Shielded stack qualification
+on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Core release candidate SHA or tag
+        type: string
+        required: true
+  workflow_call:
+    outputs:
+      candidate:
+        description: Exact Core commit admitted by the release gate
+        value: ${{ jobs.release-gate.outputs.candidate }}
+      active:
+        description: Whether this candidate required full release qualification
+        value: ${{ jobs.resolve.outputs.active }}
+      evidence:
+        description: Digest-qualified registry image of the successful evidence set
+        value: ${{ jobs.qualify.outputs.evidence }}
+    inputs:
+      candidate:
+        required: true
+        type: string
+      harness:
+        description: Immutable qualification tooling SHA when called by a mobile repository
+        type: string
+      prior_sdk:
+        description: Exact Core source of the previous published mobile SDK
+        type: string
+      prior_app:
+        description: Published mobile app tag containing the previous SDK
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    outputs:
+      active: ${{ steps.gate.outputs.active }}
+      candidate: ${{ steps.gate.outputs.candidate }}
+      prior: ${{ steps.gate.outputs.prior }}
+      prior_tag: ${{ steps.gate.outputs.prior_tag }}
+      harness: ${{ steps.pin.outputs.harness }}
+      fork: ${{ steps.pin.outputs.fork }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/dinero-v8
+          ref: ${{ inputs.harness || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: pin
+        run: |
+          echo "harness=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "fork=$(jq -r .revision scripts/ci/shielded_stack/stack.json)" >> "$GITHUB_OUTPUT"
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ inputs.candidate || github.sha }}
+          PRIOR_SDK: ${{ inputs.prior_sdk }}
+          CALLER: ${{ github.repository }}
+        run: |
+          case "$CALLER" in
+            DineroLabs/dinero-v8)
+              extra=()
+              if [[ "$GITHUB_REF_TYPE" == tag ]]; then extra=(--event-tag "$GITHUB_REF_NAME"); fi ;;
+            DineroLabs/DineroDPI|DineroLabs/DineroDPIAndroid)
+              extra=(--mobile --prior-sdk "$PRIOR_SDK") ;;
+            *) exit 1 ;;
+          esac
+          python3 scripts/ci/shielded_stack/release_gate.py "$CANDIDATE" "${extra[@]}"
+
+  sources:
+    needs: resolve
+    if: needs.resolve.outputs.active == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/dinero-v8
+          ref: ${{ needs.resolve.outputs.harness }}
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/orchard
+          ref: ${{ needs.resolve.outputs.fork }}
+          path: orchard
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.prior_tag }}
+        run: python3 tools/scripts/ci/shielded_stack/acquire.py orchard "$TAG" sources
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: shielded-sources
+          path: sources/
+          if-no-files-found: error
+
+  crypto:
+    needs: [resolve, sources]
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [upstream, vendored, revert-orchard, revert-halo2_proofs]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/dinero-v8
+          ref: ${{ needs.resolve.outputs.harness }}
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/dinero-v8
+          ref: ${{ needs.resolve.outputs.candidate }}
+          path: core
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: shielded-sources
+          path: sources
+      - env:
+          STACK: ${{ matrix.variant }}
+        run: |
+          rustup toolchain install "$(awk -F'"' '/^channel/{print $2}' core/rust/orchard_backend/rust-toolchain.toml)" --profile minimal
+          archive=sources/vendored/dinero-shielded-stack.tar
+          if [[ "$STACK" == upstream ]]; then archive=sources/upstream/dinero-rust-sources.tar.gz; fi
+          bash tools/scripts/ci/shielded_stack/offline.sh python3 tools/scripts/ci/shielded_stack/exercise.py "$STACK" \
+            --source core --archive "$archive" --work "$RUNNER_TEMP/builds" --artifacts "$RUNNER_TEMP/evidence"
+          tar czf "crypto-$STACK.tar.gz" -C "$RUNNER_TEMP/evidence" "$STACK"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: crypto-${{ matrix.variant }}
+          path: crypto-*.tar.gz
+          if-no-files-found: error
+
+  cross-verify:
+    needs: [resolve, crypto]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/dinero-v8
+          ref: ${{ needs.resolve.outputs.harness }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: crypto-*
+          path: results
+          merge-multiple: true
+      - run: |
+          for stack in upstream vendored; do tar xzf "results/crypto-$stack.tar.gz" -C results; done
+          python3 scripts/ci/shielded_stack/exercise.py compare --artifacts results
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cross-verification
+          path: results/cross-verification.json
+          if-no-files-found: error
+
+  wallets:
+    needs: [resolve, sources]
+    if: needs.resolve.outputs.active == 'true'
+    uses: ./.github/workflows/shielded-wallet-tests.yml
+    with:
+      candidate: ${{ needs.resolve.outputs.candidate }}
+      prior: ${{ needs.resolve.outputs.prior }}
+      harness: ${{ needs.resolve.outputs.harness }}
+      release_slices: true
+
+  qualify:
+    outputs:
+      evidence: ${{ steps.retain.outputs.evidence }}
+    needs: [resolve, wallets, cross-verify]
+    if: needs.resolve.outputs.active == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DineroLabs/dinero-v8
+          ref: ${{ needs.resolve.outputs.harness }}
+          path: tools
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/scripts/ci/shielded_stack/review.py > fork-review.json
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          path: evidence
+          pattern: '@(shielded-sources|cross-verification|crypto-*|wallets-*|build-@(linux|macos|ios|android|ios-device|android-arm64)-@(prior|upstream|vendored))'
+      - name: Retain binary, source and test evidence by digest
+        id: retain
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ needs.resolve.outputs.candidate }}
+          PRIOR: ${{ needs.resolve.outputs.prior }}
+          HARNESS: ${{ needs.resolve.outputs.harness }}
+          PRIOR_TAG: ${{ needs.resolve.outputs.prior_tag }}
+          PRIOR_APP: ${{ inputs.prior_app }}
+        run: |
+          cp fork-review.json evidence/
+          python3 tools/scripts/ci/shielded_stack/seal.py evidence "$CANDIDATE" "$PRIOR" "$HARNESS" \
+            --caller "$GITHUB_REPOSITORY" --caller-commit "$GITHUB_SHA" --prior-tag "$PRIOR_TAG" --prior-app "$PRIOR_APP"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-shielded-qualification:$CANDIDATE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          printf 'FROM scratch\nCOPY . /evidence/\n' | docker build -t "$image" -f - evidence
+          docker push "$image"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$image")
+          echo "$digest" >> "$GITHUB_STEP_SUMMARY"
+          echo "evidence=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Write the small receipt for manual Core packagers
+        if: github.repository == 'DineroLabs/dinero-v8'
+        env:
+          EVIDENCE: ${{ steps.retain.outputs.evidence }}
+        run: |
+          jq -n --slurpfile q evidence/qualification.json --arg evidence "$EVIDENCE" \
+            --argjson run "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" \
+            '{qualification:$q[0], evidence:$evidence, run_id:$run, attempt:$attempt}' > admission.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.repository == 'DineroLabs/dinero-v8'
+        with:
+          name: core-qualification-${{ github.run_attempt }}
+          path: admission.json
+          if-no-files-found: error
+          retention-days: 90
+
+  retain-failure:
+    needs: [resolve, sources, crypto, cross-verify, wallets, qualify]
+    if: always() && !cancelled() && needs.resolve.outputs.active == 'true' && contains(needs.*.result, 'failure')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          path: evidence
+          pattern: '@(shielded-sources|cross-verification|crypto-*|wallets-*|build-@(linux|macos|ios|android|ios-device|android-arm64)-@(prior|upstream|vendored))'
+      - name: Retain available evidence from the failed candidate by digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_RESULTS: ${{ toJSON(needs) }}
+          CANDIDATE: ${{ needs.resolve.outputs.candidate }}
+        run: |
+          mkdir -p evidence
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          root = Path("evidence")
+          jobs = json.loads(os.environ["JOB_RESULTS"])
+          row = dict(qualified=False, candidate=os.environ["CANDIDATE"],
+                     pins=jobs["resolve"]["outputs"], jobs={k: v["result"] for k, v in jobs.items()})
+          (root / "unqualified.json").write_text(json.dumps(row, indent=2) + "\n")
+          files = sorted(p for p in root.rglob("*") if p.is_file())
+          with (root / "SHA256SUMS").open("w") as sums:
+              for p in files:
+                  with p.open("rb") as f:
+                      print(hashlib.file_digest(f, "sha256").hexdigest(), " " + p.relative_to(root).as_posix(), file=sums)
+          PY
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-shielded-qualification:incomplete-$CANDIDATE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          printf 'FROM scratch\nCOPY . /evidence/\n' | docker build -t "$image" -f - evidence
+          docker push "$image"
+          docker inspect --format '{{index .RepoDigests 0}}' "$image" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  release-gate:
+    needs: [resolve, qualify]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    outputs:
+      candidate: ${{ steps.admit.outputs.candidate }}
+    steps:
+      - id: admit
+        env:
+          RESOLUTION: ${{ needs.resolve.result }}
+          ACTIVE: ${{ needs.resolve.outputs.active }}
+          QUALIFICATION: ${{ needs.qualify.result }}
+          CANDIDATE: ${{ needs.resolve.outputs.candidate }}
+        run: |
+          case "$RESOLUTION/$ACTIVE/$QUALIFICATION" in
+            success/false/skipped|success/true/success) ;;
+            *) echo "::error::Release qualification did not admit the candidate"; exit 1 ;;
+          esac
+          [[ "$CANDIDATE" =~ ^[0-9a-f]{40}$ ]]
+          echo "candidate=$CANDIDATE" >> "$GITHUB_OUTPUT"

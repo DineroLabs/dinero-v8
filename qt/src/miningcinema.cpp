@@ -267,7 +267,7 @@ void MiningCinema::drawDiscovery(QPainter& p, const QRect& field) const {
         p.drawEllipse(QPointF(), r, r);
     }
     const double size = unit * (.55 + expansion * .45);
-    paintDineroSign(p, {-size * .535, -size / 2, size, size}, QColor("#ffcd66"));
+    paintDineroSign(p, {-size / 2, -size / 2, size, size});
     p.restore();
     const int y = qRound(field.height() * .415 + unit * 1.03);
     // Keep the rays behind the caption from competing with its strokes.
@@ -307,7 +307,7 @@ void MiningCinema::paintEvent(QPaintEvent*) {
         p.fillRect(field, QColor(0, 10, 6, 156));
         const double side = qMin(66., field.height() * .205);
         const double y = field.height() * .47;
-        paintDineroSign(p, {width() / 2. - .535 * side, y - side * .5, side, side}, QColor("#ff993d"));
+        paintDineroSign(p, {(width() - side) / 2., y - side * .5, side, side});
         p.setFont(face(13, 2));
         p.setPen(QColor("#daeee3"));
         p.drawText(QRect(0, int(y + side * .5 + 13), width(), 20), Qt::AlignCenter, tr("MINER IDLE"));
