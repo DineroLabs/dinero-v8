@@ -4,10 +4,9 @@
 #
 # Cost model (READ THIS — see ci.yml for the full rationale):
 #
-#   macos-* runners are a 10x cost multiplier. This workflow is therefore
-#   gated to RELEASE TAGS ONLY (on: push: tags: [v8.*]) plus manual dispatch.
-#   It fires a few times a month, not on every PR — exactly the "separate
-#   release-gated workflow" ci.yml's header asks for.
+#   The release matrix only runs on admitted tags and manual dispatches.
+#   A same-repository PR changing this workflow exercises the Intel build
+#   steps once on a cold runner with read-only access and no packaging.
 #
 # What it does:
 #   Builds the HEADLESS macOS operator stack (dinerod + dinero-cli) NATIVELY
@@ -36,6 +35,8 @@
 name: macOS Release Build
 
 on:
+  pull_request:
+    paths: ['.github/workflows/macos-release.yml']
   workflow_call:
     inputs:
       qualified_source:
@@ -117,7 +118,7 @@ jobs:
 
       - name: Install the source-pinned Orchard compiler
         shell: bash
-        run: |
+        run: &rust_pin |
           python3 - <<'PY_ORCHARD_TOOLCHAIN'
           import pathlib, re, subprocess
           text = pathlib.Path('rust/orchard_backend/rust-toolchain.toml').read_text()
@@ -130,7 +131,7 @@ jobs:
       # Homebrew can rebuild LLVM from source on the Intel image. Both
       # runners ship the compiler and Ninja needed for these clean builds.
       - name: Check preinstalled native build tools
-        run: |
+        run: &native_tools |
           cmake --version
           ninja --version
           xcrun clang --version
@@ -179,16 +180,16 @@ jobs:
 
       # Native OpenSSL build for this runner's arch (script keys off uname -m).
       - name: Build vendored OpenSSL
-        run: OPENSSL_REBUILD=1 bash scripts/build-openssl-vendored.sh
+        run: &ssl_build OPENSSL_REBUILD=1 bash scripts/build-openssl-vendored.sh
 
       # depends/ provides miniupnpc + libnatpmp → port-mapping ON (native arch).
       - name: Build depends (miniupnpc + libnatpmp)
-        run: |
+        run: &dep_build |
           cmake -S depends -B depends/build
           cmake --build depends/build -j$(sysctl -n hw.ncpu)
 
       - name: CMake configure
-        run: |
+        run: &operator_config |
           cmake -S . -B build \
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
@@ -208,11 +209,11 @@ jobs:
         run: cmake --build build --target check_first_party_compile_commands_cxx20
 
       - name: Build daemon, CLI and swap tower
-        run: cmake --build build --target dinerod dinero-cli dinero-swap-tower -j$(sysctl -n hw.ncpu)
+        run: &operator_compile cmake --build build --target dinerod dinero-cli dinero-swap-tower -j$(sysctl -n hw.ncpu)
 
       # Fail loudly if the binary is the wrong arch, too-new min-OS, or doesn't run.
       - name: Verify + smoke-test
-        run: |
+        run: &operator_smoke |
           BIN=$(find build -maxdepth 3 -type f -name dinerod -perm +111 | head -1)
           echo "binary: $BIN"
           ARCH=$(lipo -archs "$BIN"); echo "arch: $ARCH"
@@ -286,3 +287,41 @@ jobs:
             "${{ steps.pkg.outputs.tarball }}" \
             "${{ steps.pkg.outputs.checksum }}" \
             --clobber
+
+
+  intel-cold-build:
+    name: Intel operator cold build
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+    runs-on: macos-26-intel
+    timeout-minutes: 180
+    strategy:
+      matrix:
+        arch: [x86_64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          submodules: recursive
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - id: ver
+        run: |
+          version=$(awk '/^project\(dinero VERSION / {print $3}' CMakeLists.txt)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Install the source-pinned Orchard compiler
+        run: *rust_pin
+      - name: Check preinstalled native build tools
+        run: *native_tools
+      - name: Build vendored OpenSSL
+        run: *ssl_build
+      - name: Build depends (miniupnpc + libnatpmp)
+        run: *dep_build
+      - name: CMake configure
+        run: *operator_config
+      - name: Build daemon, CLI and swap tower
+        run: *operator_compile
+      - name: Verify + smoke-test
+        run: *operator_smoke
