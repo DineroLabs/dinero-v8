@@ -85,7 +85,7 @@ jobs:
         github.ref_type == 'tag' && inputs.qualified_source != ''))
     name: macOS ${{ matrix.arch }} — operator build
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+    timeout-minutes: 180
 
     strategy:
       fail-fast: false
@@ -127,14 +127,13 @@ jobs:
           subprocess.run(['rustup', 'toolchain', 'install', pins[0], '--profile', 'minimal'], check=True)
           PY_ORCHARD_TOOLCHAIN
 
-      - name: Install build tools
-        run: brew install ninja ccache   # cmake is preinstalled on the image
-
-      - name: Set up ccache
-        uses: hendrikmuhs/ccache-action@v1.2
-        with:
-          key: macos-${{ matrix.arch }}
-          max-size: 500M
+      # Homebrew can rebuild LLVM from source on the Intel image. Both
+      # runners ship the compiler and Ninja needed for these clean builds.
+      - name: Check preinstalled native build tools
+        run: |
+          cmake --version
+          ninja --version
+          xcrun clang --version
 
       - name: Cache vendored prerequisites
         uses: actions/cache@v4
@@ -142,8 +141,6 @@ jobs:
           path: |
             third_party/openssl-3.5.7/prebuilt
             depends/sources
-            ~/.cargo/registry
-            ~/.cargo/git
             third_party/bulletproofs_ffi/target
           key: vendored-macos-${{ matrix.arch }}-${{ hashFiles('depends/CMakeLists.txt', 'scripts/build-openssl-vendored.sh', 'third_party/bulletproofs_ffi/Cargo.lock') }}
           restore-keys: |
@@ -205,9 +202,7 @@ jobs:
             -DDINERO_ENABLE_QUIC=ON \
             -DDINERO_REQUIRE_REACHABILITY_STACK=ON \
             -DDINERO_RELEASE_TAG=${{ steps.ver.outputs.version }} \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
 
       - name: Verify generated C++20 compile commands
         run: cmake --build build --target check_first_party_compile_commands_cxx20
