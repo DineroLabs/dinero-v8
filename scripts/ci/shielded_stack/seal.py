@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from stack import PIN, VARIANTS, digest
+from release_gate import FIRST_APPS, MOBILE_FLOOR, PRE_ORCHARD
 
 def verify_rollback(record, platform, stack, prior_source, candidate_source):
     """A stock build of new code is not a rollback to the funding version."""
@@ -25,7 +26,18 @@ def main():
         ap.add_argument(name)
     for name in ("caller", "caller-commit", "prior-tag", "prior-app"):
         ap.add_argument("--" + name, required=True)
+    ap.add_argument("--shipped-sdk", default="")
     a = ap.parse_args()
+    kind = "upgrade"
+    if a.prior == a.candidate and a.shipped_sdk != a.prior:
+        if (a.candidate != MOBILE_FLOOR or a.prior_tag != "v8.2.9" or a.caller not in FIRST_APPS or
+                a.prior_app != FIRST_APPS[a.caller] or a.shipped_sdk != PRE_ORCHARD):
+            raise ValueError("self-funding is restricted to the first mobile baseline control")
+        kind = "initial-mobile-control"
+    elif a.caller != "DineroLabs/dinero-v8" and a.shipped_sdk != a.prior:
+        raise ValueError("upgrade funding differs from the shipped SDK")
+    elif a.prior == a.candidate:
+        kind = "unchanged-mobile-sdk"
     if a.caller != "DineroLabs/dinero-v8" and not a.prior_app:
         raise ValueError("missing previous published mobile app")
     required = ["fork-review.json", "shielded-sources/provenance.json",
@@ -72,7 +84,8 @@ def main():
             raise ValueError("missing evidence: " + name)
     (a.root / "qualification.json").write_text(json.dumps(dict(candidate=a.candidate, prior=a.prior,
         harness=a.harness, caller=a.caller, caller_commit=a.caller_commit, previous_core_tag=a.prior_tag,
-        previous_app_tag=a.prior_app or None, vendored=PIN), indent=2) + "\n")
+        previous_app_tag=a.prior_app or None, previous_app_sdk=a.shipped_sdk or None,
+        qualification_kind=kind, vendored=PIN), indent=2) + "\n")
     hashes = [f"{digest(p)}  {p.relative_to(a.root).as_posix()}\n" for p in sorted(a.root.rglob("*"))
               if p.is_file() and p != a.root / "SHA256SUMS"]
     (a.root / "SHA256SUMS").write_text("".join(hashes))

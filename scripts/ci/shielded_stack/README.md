@@ -4,6 +4,18 @@ The release workflow becomes eligible after GitHub publishes the stable Core v8.
 
 On publication of v8.2.9 and later stable releases, the Rust source archive workflow attaches the archive that passed its offline build and the matching SHA-256 file. Rerunning it on the published tag with `attach_to_published_tag` completes a partial upload after checking any assets already present. The qualification workflow checks those release asset digests when building the previous version.
 
+## Initial mobile release after the Core floor
+
+The last published iOS v1.3.6 and Android android-v0.4.3 SDKs use Core v8.1.9.
+The first mobile release built at the exact published v8.2.9 commit runs the
+full suite with an independently built v8.2.9 funding control. Its evidence
+records the actual previous app and SDK and is labelled `initial-mobile-control`.
+It demonstrates reopening and spending on the first Orchard SDK. It cannot
+establish a shielded upgrade from a pre-Orchard app. Core releases and owned
+candidates cannot use that path. Publish the tested upstream apps first.
+The next app release requires an actual Orchard-capable predecessor and
+a rollback to that predecessor's SDK.
+
 ## Hosted development wallet rehearsal
 
 Relevant same-repository Core PRs run the same offline build and funded-wallet jobs used by release CI on GitHub-hosted Linux, macOS, iOS simulator and Android emulator runners. The rehearsal tests the pushed Core revision against both candidate stacks. The funding SDK uses the v8.2.9 tag commit and published Rust archive. Both the GitHub asset digest and the checked-in archive pin must agree. Each rollback reuses the exact funding binary or SDK and spends from the reopened wallet. These SDK rehearsals do not establish which build a mobile store shipped. Each platform uploads wallet receipts and signed transaction bytes. The rehearsal has read permissions and only the separately gated release workflow can publish qualification evidence.
