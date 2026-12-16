@@ -85,7 +85,9 @@ jobs:
           components: clippy
 
       - name: Bulletproofs FFI MSRV + clippy gate
-        run: cargo clippy --manifest-path third_party/bulletproofs_ffi/Cargo.toml --locked --all-targets -- -D warnings
+        run: |
+          python3 rust/owned_sources/materialize.py
+          (cd third_party/bulletproofs_ffi && cargo clippy --locked --all-targets -- -D warnings)
 
       # ─── ccache: caches compiled object files between runs ─────────────
       # Free, transparent, cuts a from-scratch 30-min build down to a

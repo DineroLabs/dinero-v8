@@ -6,9 +6,28 @@ from pathlib import Path
 import platform
 import shutil
 import subprocess
+import sys
 
 from native_build import arguments, stage
-from stack import BACKEND, HERE, digest
+from stack import BACKEND, CORE, HERE, digest
+
+sys.path.insert(0, str(CORE / "scripts/mobile"))
+from package_nodecore_android import strip_and_check
+
+
+def stage_release_sdk(source, manifest, out, platform_name, tools=None):
+    """Seal the bytes Gradle must preserve. Keep symbols in the builder's original."""
+    if digest(source) != manifest["sha256"] or manifest["platform"] != platform_name:
+        raise ValueError("SDK differs from its build receipt")
+    target = out / source.name
+    shutil.copy2(source, target)
+    if platform_name.startswith("android"):
+        abi = {"android-arm64": "arm64-v8a", "android-x86_64": "x86_64"}[platform_name]
+        strip_and_check(target, abi, tools)
+        manifest = dict(manifest, library=str(target), unstripped_sha256=manifest["sha256"],
+                        sha256=digest(target))
+    (out / "nodecore-sdk.manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+
 
 def build_driver(source, build, out, env, jobs, runtime):
     ffi = source / "src/nodecore/nodecore_ffi.cpp"
@@ -72,11 +91,8 @@ def main():
     subprocess.run(cmd, env=env, check=True)
     manifest = json.loads((build / "nodecore-sdk.manifest.json").read_text())
     sdk = Path(manifest.get("library") or manifest["archive"])
-    if digest(sdk) != manifest["sha256"]:
-        raise ValueError("packaged SDK checksum differs from build receipt")
-    # Save the real release-profile SDK before compiling the regtest subject.
-    shutil.copy2(sdk, out)
-    shutil.copy2(build / "nodecore-sdk.manifest.json", out)
+    # The regtest build below can replace the original shared object.
+    stage_release_sdk(sdk, manifest, out, a.platform, tools if a.platform.startswith("android") else None)
     runtime = tools.parent / "sysroot/usr/lib" / triple / "libc++_shared.so" if a.platform.startswith("android") else None
     if not a.release_only:
         build_driver(source, build, out, env, jobs, runtime)

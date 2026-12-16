@@ -11,12 +11,14 @@ if(NOT BUILD_CONFIG MATCHES "^(Release|RelWithDebInfo|MinSizeRel)$")
 endif()
 include("${CMAKE_CURRENT_LIST_DIR}/NativeRustPlatform.cmake")
 dinero_orchard_msvc_environment()
+get_filename_component(ORCHARD_MANIFEST_DIRECTORY "${MANIFEST}" DIRECTORY)
 execute_process(
   COMMAND "${CMAKE_COMMAND}" -E env RAYON_NUM_THREADS=2
     "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=-crt-static"
     "${CARGO}" "+${RUST_TOOLCHAIN}" rustc --color never --locked --release --jobs 2 --lib
     --target x86_64-pc-windows-msvc --manifest-path "${MANIFEST}"
     --target-dir "${TARGET_DIR}" -- --print native-static-libs
+  WORKING_DIRECTORY "${ORCHARD_MANIFEST_DIRECTORY}"
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE diagnostics)
 # Preserve captured streams before message rendering or native-list parsing.
 # These contain compiler/linker diagnostics, never wallet inputs.

@@ -12,6 +12,11 @@ REPO = "DineroLabs/dinero-v8"
 def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
 
+def uses_owned_sources(candidate):
+    return subprocess.run(["git", "cat-file", "-e",
+                           candidate + ":rust/owned_sources/dinero-shielded-stack.tar"],
+                          stderr=subprocess.DEVNULL).returncode == 0
+
 def decisions(releases, candidate, peel, ancestor):
     stable = {r["tag_name"]: r for r in releases if stable_core(r)}
     first = first_published_floor(stable.values())
@@ -30,12 +35,30 @@ def decisions(releases, candidate, peel, ancestor):
             return tag, commit
     raise ValueError("no previous released Core ancestor")
 
+# These are the last published mobile releases before Orchard. Only the
+# unmodified, published Core v8.2.9 SDK can establish the initial baseline.
+MOBILE_FLOOR = "c16d8a0a799a9305c8158c8c9c4915e3775aec62"
+PRE_ORCHARD = "a2f071fd3311ed7367be6d3cb1d0c4ffb8128314"
+FIRST_APPS = {"DineroLabs/DineroDPI": "v1.3.6", "DineroLabs/DineroDPIAndroid": "android-v0.4.3"}
+
+
+def baseline_control(releases, candidate, old, caller, app, peel):
+    if candidate != MOBILE_FLOOR:
+        return False
+    if (old != PRE_ORCHARD or caller not in FIRST_APPS or app != FIRST_APPS[caller] or
+            not any(stable_core(r) and r["tag_name"] == "v8.2.9" for r in releases) or
+            peel("v8.2.9") != MOBILE_FLOOR or peel("v8.1.9") != PRE_ORCHARD):
+        raise ValueError("initial Orchard control requires the published v8.2.9 SDK and original app pins")
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("candidate")
     ap.add_argument("--event-tag", help="Core tag being packaged by this run")
     ap.add_argument("--mobile", action="store_true")
     ap.add_argument("--prior-sdk")
+    ap.add_argument("--prior-app")
     a = ap.parse_args()
     candidate = git("rev-parse", "--verify", "--end-of-options", a.candidate + "^{commit}")
     if a.event_tag and git("rev-parse", "--verify", "refs/tags/" + a.event_tag + "^{commit}") != candidate:
@@ -49,7 +72,16 @@ def main():
         return result.returncode == 0
     releases = [r for page in pages for r in page]
     prior = decisions(releases, candidate, lambda tag: git("rev-parse", "--verify", "refs/tags/" + tag + "^{commit}"), ancestor)
-    if a.mobile and prior is not None:
+    if prior is None and uses_owned_sources(candidate):
+        raise ValueError("Option A owned sources require a previously published v8.2.9 baseline and funded upgrade qualification")
+    if a.mobile and prior is None and baseline_control(
+            releases, candidate, a.prior_sdk, os.environ.get("GITHUB_REPOSITORY"), a.prior_app,
+            lambda tag: git("rev-parse", "--verify", "refs/tags/" + tag + "^{commit}")):
+        # Run the entire qualification suite for the first Orchard SDK. The
+        # funding control is rebuilt from the published Core release. The
+        # pre-Orchard app cannot be represented as a funded shielded wallet.
+        prior = ("v8.2.9", MOBILE_FLOOR)
+    elif a.mobile and prior is not None:
         published = [r for r in releases if stable_core(r)]
         if not a.prior_sdk or not re.fullmatch("[0-9a-f]{40}", a.prior_sdk):
             raise ValueError("mobile qualification needs the previous shipped SDK source SHA")

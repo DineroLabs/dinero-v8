@@ -60,6 +60,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE: ${{ inputs.candidate || github.sha }}
           PRIOR_SDK: ${{ inputs.prior_sdk }}
+          PRIOR_APP: ${{ inputs.prior_app }}
           CALLER: ${{ github.repository }}
         run: |
           case "$CALLER" in
@@ -67,7 +68,7 @@ jobs:
               extra=()
               if [[ "$GITHUB_REF_TYPE" == tag ]]; then extra=(--event-tag "$GITHUB_REF_NAME"); fi ;;
             DineroLabs/DineroDPI|DineroLabs/DineroDPIAndroid)
-              extra=(--mobile --prior-sdk "$PRIOR_SDK") ;;
+              extra=(--mobile --prior-sdk "$PRIOR_SDK" --prior-app "$PRIOR_APP") ;;
             *) exit 1 ;;
           esac
           python3 scripts/ci/shielded_stack/release_gate.py "$CANDIDATE" "${extra[@]}"
@@ -203,11 +204,12 @@ jobs:
           PRIOR: ${{ needs.resolve.outputs.prior }}
           HARNESS: ${{ needs.resolve.outputs.harness }}
           PRIOR_TAG: ${{ needs.resolve.outputs.prior_tag }}
+          SHIPPED_SDK: ${{ inputs.prior_sdk }}
           PRIOR_APP: ${{ inputs.prior_app }}
         run: |
           cp fork-review.json evidence/
           python3 tools/scripts/ci/shielded_stack/seal.py evidence "$CANDIDATE" "$PRIOR" "$HARNESS" \
-            --caller "$GITHUB_REPOSITORY" --caller-commit "$GITHUB_SHA" --prior-tag "$PRIOR_TAG" --prior-app "$PRIOR_APP"
+            --caller "$GITHUB_REPOSITORY" --caller-commit "$GITHUB_SHA" --prior-tag "$PRIOR_TAG" --prior-app "$PRIOR_APP" --shipped-sdk "$SHIPPED_SDK"
           image="ghcr.io/${GITHUB_REPOSITORY,,}-shielded-qualification:$CANDIDATE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           printf 'FROM scratch\nCOPY . /evidence/\n' | docker build -t "$image" -f - evidence
