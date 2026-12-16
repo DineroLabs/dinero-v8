@@ -2120,6 +2120,78 @@ TEST(WalletMainnetReadiness, StoresMovedAsideAllOrNothing) {
     fs::remove_all(root);
 }
 
+// A node that trimmed a wallet to its chain keeps, beside the wallet's
+// database, a full copy from before and a list of what it removed. Deleting
+// the wallet moves them to wallets/leftover/ with its stores (kept, never
+// destroyed); a later wallet under the same name must not find a copy of the
+// old one under its own name. Files of other wallets, and names that only look
+// alike, stay where they are.
+TEST(WalletMainnetReadiness, DeleteMovesTheSetAsideCopiesToLeftover) {
+    const auto root = make_temp_dir("din_delete_set_aside_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    {
+        dinero::WalletManager wallet(data);
+        wallet.createFromGeneratedBip39("keep", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("other", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open("other");
+        const auto wallets = data / "wallets";
+        ASSERT_TRUE(fs::exists(wallets / "wallet_keep.db"));
+        const std::string tip = "0123456789abcdef";
+        const std::vector<std::string> companions = {
+            "wallet_keep.db.backup-before-set-aside-" + tip + ".sqlite",
+            "wallet_keep.db.backup-before-set-aside-" + tip + ".sqlite.tmp",
+            "wallet_keep.db.recovery-set-aside-" + tip + ".jsonl",
+            "wallet_keep.db.recovery-set-aside-" + tip + "-2.jsonl",
+            "wallet_keep.db.recovery-set-aside-" + tip + ".jsonl.tmp",
+        };
+        const std::vector<std::string> stay = {
+            "wallet_other.db.recovery-set-aside-" + tip + ".jsonl",        // another wallet's
+            "wallet_keep.db.recovery-set-aside-0123456789abcdeg.jsonl",    // not hex
+            "wallet_keep.db.recovery-set-aside-" + tip + "-0.jsonl",       // not a retry number
+            "wallet_keep.db.backup-before-set-aside-" + tip + ".sqlite.bak",
+        };
+        for (const auto& name : companions) WriteAll(wallets / name, "bytes of " + name);
+        for (const auto& name : stay) WriteAll(wallets / name, "bytes of " + name);
+
+        wallet.remove("keep");
+        EXPECT_FALSE(wallet.exists("keep"));
+        for (const auto& name : companions) EXPECT_FALSE(fs::exists(wallets / name)) << name;
+        for (const auto& name : stay) EXPECT_EQ(ReadAll(wallets / name), "bytes of " + name) << name;
+        std::map<std::string, std::string> aside;
+        for (const auto& entry : fs::recursive_directory_iterator(wallets / "leftover"))
+            if (entry.is_regular_file()) aside[entry.path().filename().string()] = ReadAll(entry.path());
+        for (const auto& name : companions) {
+            ASSERT_TRUE(aside.count(name)) << name;
+            EXPECT_EQ(aside[name], "bytes of " + name) << name;
+        }
+        EXPECT_EQ(aside.size(), companions.size());
+
+        // A new wallet under the name starts with none of them.
+        wallet.createFromGeneratedBip39("keep", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        for (const auto& name : companions) EXPECT_FALSE(fs::exists(wallets / name)) << name;
+    }
+    fs::remove_all(root);
+}
+
+// Copies an older delete left under a name are moved aside before a new
+// wallet takes the name, the same way its stores are.
+TEST(WalletMainnetReadiness, CreateMovesAnEarlierWalletsSetAsideCopiesAside) {
+    const auto root = make_temp_dir("din_create_set_aside_");
+    const auto wallets = root / "wallets";
+    fs::create_directories(wallets);
+    const std::string file = "wallet_w.db.backup-before-set-aside-0123456789abcdef.sqlite";
+    WriteAll(wallets / file, "old copy");
+    auto aside = dinero::wallet::MoveWalletStoresAside(wallets, "w");
+    ASSERT_EQ(aside.moved.size(), 1u);
+    EXPECT_FALSE(fs::exists(wallets / file));
+    EXPECT_EQ(ReadAll(aside.folder / file), "old copy");
+    EXPECT_TRUE(aside.PutBack());
+    EXPECT_EQ(ReadAll(wallets / file), "old copy");
+    fs::remove_all(root);
+}
+
 TEST(WalletMainnetReadiness, InitialOwnerBindingAndConsumedGeneration) {
     const auto root = make_temp_dir("din_initial_owner_binding_");
     ScopedHomeEnv home(root / "home");
