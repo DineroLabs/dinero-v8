@@ -2,6 +2,7 @@
 
 #include "orcharddisplaypolicy.h"
 #include "walletcatchup.h"
+#include "walletsetaside.h"
 #include <optional>
 #include <QFrame>
 #include <QMainWindow>
@@ -260,11 +261,21 @@ private:
   void updateWalletAddressModeUi();
   void updateReceiveModeUi();
   void applyPrimaryAddressesToReceiveTab();
+  void updateSetAsideNotice(const QJsonObject& walletinfo);  // walletsetaside.h
+  void askSetAsideNotice();
   void updateSendModeUi();
   void updateWalletBalanceDisplay();
   void showWalletBalanceUnavailable(bool transientCatchUp = false);
   void showWalletUnavailableBanner();
   void askWalletCatchUp();
+  // The node's own block and header heights, from whichever reply last
+  // reported them. A wallet that catches up while the node is still far
+  // behind is making progress, not failing.
+  void noteNodeChainHeights(int blocks, int headers);
+  bool nodeStillSyncing() const;
+  // The balance is stale because of the catching-up answer, and the node is
+  // still syncing: progress, not a failure.
+  bool walletCatchUpIsProgress() const;
   void forgetWalletCatchUp(bool walletChanged);
   void refreshShieldedBalanceSummary();
   void refreshConfidentialWalletState();
@@ -755,6 +766,12 @@ private:
   // Wallet lock/unlock (single toggle button with status in text)
   QPushButton* btnWalletLock_;      // Shows status + toggles Lock/Unlock
   QFrame* recoveryReminder_ = nullptr;  // "your recovery words are not confirmed" (recoverywordspolicy.h)
+  QFrame* setAsideNotice_ = nullptr;  // records removed when a recovered wallet was set up (walletsetaside.h)
+  QLabel* lblSetAsideNotice_ = nullptr;
+  QString setAsideSeenKey_;
+  QString setAsideNoticeKnownFor_;  // wallet whose notice has come: stop asking
+  QString setAsideAskedFor_;
+  qint64 setAsideAskedAtMs_ = 0;
   QLabel* lblRestoreRecovery_ = nullptr;  // lasting restore status (walletnameutils.h restoreRecoveryNotice)
   QSet<QString> restoreCompleteShown_;  // wallets whose completed restore is shown this session
   bool restoreStatusUnfinished_ = false;  // the open wallet's restore is not finished: keep asking
@@ -901,6 +918,10 @@ private:
   double cachedTransparentBalance_ = 0.0;
   bool walletBalanceAccepted_ = false;
   bool walletBalanceUnavailable_ = false;
+  // Set only when the balance went stale on the catching-up answer.
+  bool walletStaleFromCatchUp_ = false;
+  int nodeBlocks_ = -1;
+  int nodeHeaders_ = -1;
   // How far a wallet that is catching up has got (wallet.getsyncstate), while
   // its balance is refused. Never kept across a wallet switch.
   std::optional<WalletCatchUp::Progress> walletCatchUp_;

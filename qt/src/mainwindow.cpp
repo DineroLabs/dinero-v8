@@ -867,6 +867,19 @@ bool isNativeWalletUnsupportedRefusal(const QString& message) {
   return message.startsWith(kNativeWalletUnsupportedRefusalPrefix);
 }
 
+// A legacy wallet whose v3 setup stopped: history this chain does not contain,
+// or sends the node cannot finish. Only support can clear it; the node
+// re-checks on each new block, so the window keeps polling.
+const QLatin1String kWalletHistoryNotOnChainRefusalPrefix(
+    "Wallet setup stopped: this wallet records history that is not on this chain");
+const QLatin1String kWalletUnconfirmedSendsRefusalPrefix(
+    "Wallet setup stopped: this wallet has unconfirmed transactions this node cannot finish");
+
+bool isWalletSetupStoppedRefusal(const QString& message) {
+  return message.startsWith(kWalletHistoryNotOnChainRefusalPrefix) ||
+         message.startsWith(kWalletUnconfirmedSendsRefusalPrefix);
+}
+
 bool isWalletUnlockRequiredRefusal(const QString& message) {
   return message.startsWith(kWalletUnlockRequiredRefusalPrefix);
 }
@@ -3231,6 +3244,29 @@ void MainWindow::setupUI() {
     reminderLayout->addWidget(btnShowWords);
     recoveryReminder_->setVisible(false);
     layout->addWidget(recoveryReminder_);
+    // Records a recovered wallet's setup removed (walletsetaside.h): said
+    // until the user has seen it once for this wallet and list.
+    setAsideNotice_ = new QFrame(wallet);
+    setAsideNotice_->setObjectName("walletSetAsideNotice");
+    setAsideNotice_->setStyleSheet(
+      "QFrame#walletSetAsideNotice { background: #1f2d3a; border: 1px solid #4a7fa8; border-radius: 8px; }"
+      "QFrame#walletSetAsideNotice QLabel { color: #d6e6f3; background: transparent; }");
+    auto *setAsideLayout = new QHBoxLayout(setAsideNotice_);
+    lblSetAsideNotice_ = new QLabel(setAsideNotice_);
+    lblSetAsideNotice_->setObjectName("walletSetAsideText");
+    lblSetAsideNotice_->setWordWrap(true);
+    lblSetAsideNotice_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    auto *btnSetAsideSeen = new QPushButton(tr("OK"), setAsideNotice_);
+    btnSetAsideSeen->setObjectName("walletSetAsideSeen");
+    btnSetAsideSeen->setStyleSheet(chromeButtonStyle());
+    connect(btnSetAsideSeen, &QPushButton::clicked, this, [this]() {
+      if (!setAsideSeenKey_.isEmpty()) QSettings().setValue(setAsideSeenKey_, true);
+      setAsideNotice_->setVisible(false);
+    });
+    setAsideLayout->addWidget(lblSetAsideNotice_, 1);
+    setAsideLayout->addWidget(btnSetAsideSeen, 0, Qt::AlignTop);
+    setAsideNotice_->setVisible(false);
+    layout->addWidget(setAsideNotice_);
     // Lasting status of a restore from the phrase (wallet.getrestorestatus
     // restore_recovery): the restore call itself may finish long after the
     // wizard stopped waiting, or (v3 nodes) only after the first unlock.
@@ -6948,8 +6984,11 @@ void MainWindow::updateWalletBalanceDisplay() {
     if (stale) {
       const QString verifiedAt = QDateTime::fromMSecsSinceEpoch(walletBalanceVerifiedAtMs_)
                                      .toUTC().toString("yyyy-MM-dd HH:mm:ss 'UTC'");
-      lblBalanceScope_->setText(QString("Last verified %1 · waiting for current wallet balance · Sending paused")
-                                    .arg(verifiedAt));
+      lblBalanceScope_->setText(walletCatchUpIsProgress()
+          ? QString("Last verified %1 · this node is still syncing; the balance refreshes as it catches up · Sending paused")
+                .arg(verifiedAt)
+          : QString("Last verified %1 · waiting for current wallet balance · Sending paused")
+                .arg(verifiedAt));
     } else if (walletTransparentV3SendReady_) {
       lblBalanceScope_->setText(tr(
           "Recovered transparent balance · Public sends supported · Orchard/private actions unavailable"));
@@ -7058,6 +7097,7 @@ void MainWindow::updateWalletBalanceDisplay() {
 
 void MainWindow::showWalletBalanceUnavailable(bool transientCatchUp) {
   const bool firstUnavailable = !walletBalanceUnavailable_;
+  walletStaleFromCatchUp_ = transientCatchUp;
   walletBalanceUnavailable_ = true;
   walletSendReady_ = false;
   walletTransparentV3SendReady_ = false;
@@ -7078,8 +7118,11 @@ void MainWindow::showWalletBalanceUnavailable(bool transientCatchUp) {
       });
       QTimer::singleShot(6000, this, [this, wallet, verifiedAt]() {
         if (currentWalletName_ == wallet && walletBalanceUnavailable_ &&
-            walletBalanceVerifiedAtMs_ == verifiedAt)
-          showWalletBalanceUnavailable();
+            walletBalanceVerifiedAtMs_ == verifiedAt) {
+          // Still the same stale balance: warn, keeping why it is stale.
+          showWalletUnavailableBanner();
+          askWalletCatchUp();
+        }
       });
     }
     return;
@@ -7090,6 +7133,9 @@ void MainWindow::showWalletBalanceUnavailable(bool transientCatchUp) {
 
 void MainWindow::showWalletUnavailableBanner() {
   if (!lblErrorMessage_ || !walletBalanceUnavailable_) return;
+  // While the node itself is far behind, each new block makes the wallet
+  // catch up again; the balance line already says so. Not a warning.
+  if (walletBalanceAccepted_ && walletCatchUpIsProgress()) return;
   errorMessageMethod_.clear();
   lblErrorMessage_->setText(walletRecoveryUnlockNeeded_ && !walletUnlocked_
       ? "Wallet history is incomplete. Unlock this wallet to finish recovery; sending is paused."
@@ -7099,6 +7145,34 @@ void MainWindow::showWalletUnavailableBanner() {
           ? WalletCatchUp::banner(*walletCatchUp_)
           : "Wallet balance unavailable; waiting for a complete wallet response.");
   lblErrorMessage_->setVisible(true);
+}
+
+bool MainWindow::nodeStillSyncing() const {
+  return nodeBlocks_ >= 0 && nodeHeaders_ > nodeBlocks_ + 1;
+}
+
+bool MainWindow::walletCatchUpIsProgress() const {
+  return walletStaleFromCatchUp_ && nodeStillSyncing();
+}
+
+void MainWindow::noteNodeChainHeights(int blocks, int headers) {
+  const bool wasSyncing = nodeStillSyncing();
+  nodeBlocks_ = blocks;
+  nodeHeaders_ = headers;
+  const bool syncing = nodeStillSyncing();
+  if (wasSyncing == syncing || !walletBalanceAccepted_ || !walletBalanceUnavailable_ ||
+      !walletStaleFromCatchUp_) return;
+  updateWalletBalanceDisplay();
+  if (syncing) return;
+  // The node reached the tip with the wallet still stale. Give the wallet the
+  // same grace as a one-block catch-up before warning.
+  const QString wallet = currentWalletName_;
+  const qint64 verifiedAt = walletBalanceVerifiedAtMs_;
+  QTimer::singleShot(6000, this, [this, wallet, verifiedAt]() {
+    if (currentWalletName_ == wallet && walletBalanceUnavailable_ &&
+        walletBalanceVerifiedAtMs_ == verifiedAt)
+      showWalletUnavailableBanner();
+  });
 }
 
 // While a newly selected wallet's balance is refused, ask the node how far
@@ -7642,6 +7716,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       forgetWalletCatchUp(false);
       walletBalanceAccepted_ = true;
       walletBalanceUnavailable_ = false;
+      walletStaleFromCatchUp_ = false;
       walletRecoveryUnlockNeeded_ = false;
       walletBalanceVerifiedAtMs_ = QDateTime::currentMSecsSinceEpoch();
       const auto sendReady = obj.value("send_ready");
@@ -8838,6 +8913,16 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
     }
   } else if (method == "wallet.getrestorestatus") {
     if (result.isObject()) updateRestoreRecoveryNotice(result.toObject());
+  } else if (method == "wallet.getwalletinfo") {
+    // Asked for the set-aside notice only (askSetAsideNotice): the node puts
+    // recovery_set_aside in getwalletinfo, never in wallet.getinfo.
+    if (result.isObject() && setAsideNotice_ && !walletSwitchInFlight_ && !currentWalletName_.isEmpty()) {
+      const auto obj = result.toObject();
+      if (!obj.contains("error") && obj.value("walletname").toString() == currentWalletName_) {
+        updateSetAsideNotice(obj);
+        if (WalletSetAside::parse(obj)) setAsideNoticeKnownFor_ = currentWalletName_;
+      }
+    }
   } else if (method == "wallet.getinfo" || method == "getwalletinfo") {
     // Check if HD wallet is enabled
     if (result.isObject()) {
@@ -9649,6 +9734,22 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
     return;
   }
 
+  if (method == "wallet.getinfo" && code == -32603 && isWalletSetupStoppedRefusal(message)) {
+    walletRecoveryUnlockNeeded_ = false;
+    if (lblConnectionStatus_) {
+      lblConnectionStatus_->setText(tr("Wallet setup stopped"));
+      lblConnectionStatus_->setStyleSheet(headerPillStyle());
+      lblConnectionStatus_->setToolTip(message);
+    }
+    showWalletBalanceUnavailable();
+    lblErrorMessage_->setText(QString("⚠️ %1").arg(message));
+    lblErrorMessage_->setToolTip(message);
+    lblErrorMessage_->setVisible(true);
+    // Cleared by the next successful wallet.getinfo once the node finishes.
+    errorMessageMethod_ = method;
+    return;
+  }
+
   if (method == "wallet.getinfo" && code == -32603 && isWalletBalancePendingRefusal(message)) {
     // The selected wallet is known, but its balance is not current. The
     // financial-state banner is more useful than a raw RPC exception here.
@@ -10037,6 +10138,7 @@ void MainWindow::updateStatus(const QJsonObject& info) {
     }
   }
   if (headers >= 0) {
+    if (blocks >= 0) noteNodeChainHeights(blocks, headers);
     lblHeaders_->setText(QString("Headers: %1").arg(headers));
 
     // Fallback sync status when wallet.getsyncstatus is unavailable.
@@ -11376,6 +11478,46 @@ void MainWindow::updateMiningStats(const QJsonObject& miningInfo) {
   }
 
   setMiningOutputCinematicEnabled(isMining_);
+}
+
+// The node reports records a recovered wallet's setup set aside in
+// getwalletinfo. The setup may finish long after the wallet opens, so ask
+// at most once a minute while it is open, until the notice has come.
+void MainWindow::askSetAsideNotice() {
+  if (!rpc_ || !setAsideNotice_ || walletSwitchInFlight_ || currentWalletName_.isEmpty()) return;
+  if (setAsideNoticeKnownFor_ == currentWalletName_) return;
+  const qint64 now = QDateTime::currentMSecsSinceEpoch();
+  if (setAsideAskedFor_ == currentWalletName_ && now - setAsideAskedAtMs_ < 60000) return;
+  setAsideAskedFor_ = currentWalletName_;
+  setAsideAskedAtMs_ = now;
+  rpc_->call("wallet.getwalletinfo", QJsonArray{});
+}
+
+void MainWindow::updateSetAsideNotice(const QJsonObject& walletinfo) {
+  if (!setAsideNotice_) return;
+  const auto notice = WalletSetAside::parse(walletinfo);
+  if (!notice) {
+    setAsideSeenKey_.clear();
+    setAsideNotice_->setVisible(false);
+    return;
+  }
+  setAsideSeenKey_ = WalletSetAside::seenKey(currentWalletName_, *notice);
+  if (QSettings().value(setAsideSeenKey_, false).toBool()) {
+    setAsideNotice_->setVisible(false);
+    return;
+  }
+  // Payments the node counted, or sends in its list. A list this window
+  // cannot read (a node elsewhere) counts as having them: the caution costs
+  // a sentence, leaving it out can cost a second payment.
+  bool payments = notice->payments > 0;
+  if (!payments) {
+    const QString datadir = rpc_ ? rpc_->datadir() : QString();
+    QFile list(QDir(QDir(datadir).filePath("wallets")).filePath(notice->file));
+    payments = datadir.isEmpty() || !list.open(QIODevice::ReadOnly) ||
+               WalletSetAside::listHasPayments(list.read(16 * 1024 * 1024));
+  }
+  lblSetAsideNotice_->setText(WalletSetAside::text(*notice, payments));
+  setAsideNotice_->setVisible(true);
 }
 
 void MainWindow::setDatadir(const QString& datadir) {
@@ -16024,6 +16166,7 @@ bool MainWindow::shouldIgnoreWalletScopedResult(const QString& method) const {
     QStringLiteral("wallet.rescanblockchain"),
     QStringLiteral("wallet.getinfo"),
     QStringLiteral("getwalletinfo"),
+    QStringLiteral("wallet.getwalletinfo"),
     QStringLiteral("wallet.getrestorestatus"),
     QStringLiteral("mining.getaddress"),
   };
@@ -16065,6 +16208,7 @@ void MainWindow::clearWalletScopedUiState() {
   forgetWalletCatchUp(true);
   walletBalanceAccepted_ = false;
   walletBalanceUnavailable_ = false;
+  walletStaleFromCatchUp_ = false;
   walletRecoveryUnlockNeeded_ = false;
   walletBalanceVerifiedAtMs_ = 0;
   walletSendReady_ = false;
@@ -16072,6 +16216,10 @@ void MainWindow::clearWalletScopedUiState() {
   legacyShieldedBalanceUnsupported_ = false;
   walletSendUnavailableReason_ = "Waiting for the selected wallet balance";
   if (recoveryReminder_) recoveryReminder_->setVisible(false);
+  if (setAsideNotice_) setAsideNotice_->setVisible(false);
+  setAsideSeenKey_.clear();
+  setAsideNoticeKnownFor_.clear();
+  setAsideAskedFor_.clear();
   if (lblRestoreRecovery_) lblRestoreRecovery_->setVisible(false);
   restoreStatusUnfinished_ = false;
   if (btnSend_) btnSend_->setEnabled(false);
@@ -16299,6 +16447,7 @@ void MainWindow::updateRestoreRecoveryNotice(const QJsonObject& walletInfo) {
 void MainWindow::checkRescanStatus() {
   // Query wallet info to check if rescan is in progress and get wallet name
   rpc_->call("wallet.getinfo", QJsonArray{});
+  askSetAsideNotice();
 
   auto walletInfoResultConn = std::make_shared<QMetaObject::Connection>();
   auto walletInfoErrorConn = std::make_shared<QMetaObject::Connection>();
@@ -19044,6 +19193,7 @@ void MainWindow::onConnectionStatusMessage(QString message, QString level) {
 }
 
 void MainWindow::onBlockchainSyncUpdate(int blocks, int headers) {
+  if (blocks >= 0 && headers >= 0) noteNodeChainHeights(blocks, headers);
   // Update block height display
   if (lblHeight_) {
     lblHeight_->setText(QString("Height: %1").arg(blocks));

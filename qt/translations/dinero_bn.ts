@@ -4182,6 +4182,10 @@ Enter destination address:</source>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ হার্ডওয়্যার ওয়ালেট থেকে পাঠানোর প্রস্তুতি সম্পন্ন। ‘হার্ডওয়্যার’ ট্যাবে এগিয়ে যান।</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>ওয়ালেট সেটআপ থেমে গেছে</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6003,6 +6007,132 @@ Do not delete this folder. A wallet with coins from before the current snapshot 
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero নতুন ডেটা ফোল্ডারের অবস্থান সংরক্ষণ করতে পারেনি। পুরোনো ডেটা অপরিবর্তিত আছে।</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>একটি Dinero নোড এই ফোল্ডারগুলোর একটি ব্যবহার করছে। Dinero-র সব উইন্ডো ও নোড বন্ধ করে আবার চেষ্টা করুন।</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>বাতিল করুন</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>অন্য ফোল্ডার বাছুন…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>পুনরুদ্ধার করা ওয়ালেটগুলো কোথায় রাখা হবে তা বাছুন</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>বন্ধ করুন</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>ওয়ালেটগুলো কপি করুন</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>ওয়ালেটগুলো কপি হচ্ছে…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero পুরোনো ওয়ালেটগুলো যাচাই করতে পারেনি। কিছুই পরিবর্তন করা হয়নি। আপনার পুনরুদ্ধারের শব্দগুলো রেখে দিন।</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero ওয়ালেটগুলো স্বয়ংক্রিয়ভাবে পুনরুদ্ধার করতে পারেনি। পুরোনো ফোল্ডারে কিছুই পরিবর্তন করা হয়নি। আপনার পুনরুদ্ধারের শব্দগুলো রেখে দিন।
+
+কোড: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero এই ওয়ালেটগুলো একটি নতুন ফোল্ডারে কপি করবে, যা প্রথম ব্লক থেকে সম্পূর্ণ ব্লকচেইন যাচাই করে। পুরোনো ফোল্ডারটি শুধু পড়া হয় এবং যেমন আছে তেমনই থাকে।
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>পুরোনো ফোল্ডারটি রেখে দিন। এতে এখনও আগে মুছে ফেলা ওয়ালেটের ফাইল আছে, যেগুলো কপি করা হয় না। সেগুলোতে এমন অর্থ থাকতে পারে যা পুনরুদ্ধারের শব্দ দিয়ে ফেরত আনা যায় না।</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>নতুন ফোল্ডার:
+%1
+
+প্রয়োজনীয় জায়গা: %2 (সেখানে খালি আছে: %3)
+
+প্রথম সিঙ্ক প্রতিটি ব্লক যাচাই করে এবং কয়েক দিন লাগতে পারে, আর এই ফোল্ডার SSD-র বদলে হার্ড ডিস্কে থাকলে আরও অনেক বেশি সময় লাগতে পারে। ওয়ালেটগুলো কপি হয়ে গেলে সিঙ্ক চলাকালীন আপনি Dinero বন্ধ করতে পারেন; যেখানে থেমেছিল সেখান থেকেই সিঙ্ক আবার চলবে। প্রতিটি ওয়ালেটের ইতিহাস যাচাই হলে ব্যালেন্স দেখা যাবে।</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>বেছে নেওয়া অবস্থানে পুরোনো ডেটা ফোল্ডারটি রয়েছে। এমন একটি ফোল্ডার বাছুন যা পুরোনো ফোল্ডারের উপরে নয়।</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>নতুন ফোল্ডারটি পুরোনো ডেটা ফোল্ডারের ভিতরে পড়বে। পুরোনো ফোল্ডারের বাইরে একটি ফোল্ডার বাছুন।</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>পুরোনো ফোল্ডারে এমন একটি ওয়ালেট ফাইল আছে যা Dinero চিনতে পারে না:
+%1
+
+কিছুই কপি করা হয়নি। ফাইলটি মুছবেন না বা সরাবেন না। আপনার পুনরুদ্ধারের শব্দগুলো রেখে দিন।</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>পুরোনো ফোল্ডারে সোয়াপ ফাইল আছে, যেগুলোর গোপন তথ্য স্বয়ংক্রিয়ভাবে সরানো যায় না। পুরোনো ফোল্ডারে কিছুই পরিবর্তন করা হয়নি। আগে পুরোনো ফোল্ডারে সেই সোয়াপগুলো সম্পন্ন বা বাতিল করুন।</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>পুরোনো ফোল্ডারে একটি মাইনিং পুলের পেআউট খতিয়ান আছে, যা স্বয়ংক্রিয়ভাবে সরানো যায় না। পুরোনো ফোল্ডারে কিছুই পরিবর্তন করা হয়নি।</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>পুরোনো ফোল্ডারে পুরোনো ধরনের একটি ওয়ালেট সিড ফাইল (wallet.conf) আছে, যা স্বয়ংক্রিয়ভাবে সরানো যায় না। পুরোনো ফোল্ডারে কিছুই পরিবর্তন করা হয়নি। ফাইলটি মুছবেন না বা সরাবেন না। আপনার পুনরুদ্ধারের শব্দগুলো রেখে দিন।</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>ওয়ালেট কপি শেষ হয়নি। পুরোনো ফোল্ডার পরিবর্তন করা হয়নি। আবার চেষ্টা করতে Dinero আবার খুলুন।</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>ওয়ালেটগুলো এখানে কপি করা হয়েছে:
+%1
+
+কিন্তু Dinero সেই অবস্থান সংরক্ষণ করতে পারেনি। পুরোনো ডেটা অপরিবর্তিত আছে।</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>সেখানে যথেষ্ট খালি জায়গা নেই। ওয়ালেট পুনরুদ্ধারের জন্য %1 খালি জায়গা দরকার; খালি আছে %2। বেশি জায়গা আছে এমন ড্রাইভে একটি ফোল্ডার বাছুন।</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>এই অবস্থান ওয়ালেট পুনরুদ্ধারের জন্য ব্যবহার করা যাবে না। অন্য ফোল্ডার বাছুন।
+
+কোড: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>পরে এর পাসওয়ার্ড লাগবে</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::OverviewConnectivityCard</name>
@@ -7757,6 +7887,25 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>Supply</source>
         <translation>সরবরাহ</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>এই ওয়ালেট সেটআপ করার সময় %1টি রেকর্ড সরানো হয়েছে যা এই চেইনে নেই। সেগুলোর তালিকা %2-এ আছে, এবং আগের অবস্থার ওয়ালেটের একটি সম্পূর্ণ কপি %3 নামে রাখা হয়েছে, দুটিই ওয়ালেট ফোল্ডারে। আপনার কী অপরিবর্তিত আছে এবং আপনার ব্যালেন্স এখন এই চেইনের সঙ্গে মেলে।</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>এই ওয়ালেট সেটআপ করার সময় একটি রেকর্ড সরানো হয়েছে যা এই চেইনে নেই। সেটি %1-এ তালিকাভুক্ত আছে, এবং আগের অবস্থার ওয়ালেটের একটি সম্পূর্ণ কপি %2 নামে রাখা হয়েছে, দুটিই ওয়ালেট ফোল্ডারে। আপনার কী অপরিবর্তিত আছে এবং আপনার ব্যালেন্স এখন এই চেইনের সঙ্গে মেলে।</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>এগুলোর কয়েকটি ছিল এমন পেমেন্ট যা কখনও নিশ্চিত হয়নি। একই ব্যক্তিকে আবার পেমেন্ট করার আগে তাঁর সঙ্গে যাচাই করে নিন: একটি পুরোনো পেমেন্ট পরেও নিশ্চিত হতে পারে।</translation>
+    </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>এটি ছিল এমন একটি পেমেন্ট যা কখনও নিশ্চিত হয়নি। একই ব্যক্তিকে আবার পেমেন্ট করার আগে তাঁর সঙ্গে যাচাই করে নিন: একটি পুরোনো পেমেন্ট পরেও নিশ্চিত হতে পারে।</translation>
     </message>
 </context>
 </TS>

@@ -4182,6 +4182,10 @@ Enter destination address:</source>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ ارسال با کیف پول سخت‌افزاری آماده شد. در زبانهٔ «سخت‌افزار» ادامه دهید.</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>راه‌اندازی کیف پول متوقف شد</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6003,6 +6007,132 @@ Do not delete this folder. A wallet with coins from before the current snapshot 
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>برنامهٔ Dinero نتوانست مسیر پوشهٔ دادهٔ جدید را ذخیره کند. داده‌های قدیمی دست‌نخورده‌اند.</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>یک گره Dinero در حال استفاده از یکی از این پوشه‌هاست. همهٔ پنجره‌ها و گره‌های Dinero را ببندید و دوباره تلاش کنید.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>لغو</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>انتخاب پوشه‌ای دیگر…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>محل قرار دادن کیف پول‌های بازیابی‌شده را انتخاب کنید</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>بستن</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>کپی کیف پول‌ها</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>در حال کپی کیف پول‌ها…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>برنامهٔ Dinero نتوانست کیف پول‌های قدیمی را بررسی کند. هیچ چیزی تغییر نکرد. کلمات بازیابی خود را نگه دارید.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>برنامهٔ Dinero نتوانست کیف پول‌ها را به‌طور خودکار بازیابی کند. هیچ چیزی در پوشهٔ قدیمی تغییر نکرد. کلمات بازیابی خود را نگه دارید.
+
+کد: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>برنامهٔ Dinero این کیف پول‌ها را در پوشه‌ای جدید کپی می‌کند که کل زنجیرهٔ بلوک را از نخستین بلوک بررسی می‌کند. پوشهٔ قدیمی فقط خوانده می‌شود و همان‌طور که هست باقی می‌ماند.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>پوشهٔ قدیمی را نگه دارید. این پوشه هنوز فایل‌هایی از کیف پول‌هایی دارد که پیش‌تر حذف شده‌اند و این فایل‌ها کپی نمی‌شوند. ممکن است در آن‌ها وجوهی باشد که با کلمات بازیابی قابل بازگرداندن نیست.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>پوشهٔ جدید:
+%1
+
+فضای لازم: %2 (فضای آزاد آنجا: %3)
+
+نخستین همگام‌سازی همهٔ بلوک‌ها را بررسی می‌کند و ممکن است چند روز طول بکشد، و اگر این پوشه به‌جای SSD روی دیسک سخت باشد بسیار بیشتر. پس از کپی شدن کیف پول‌ها می‌توانید در حین همگام‌سازی از Dinero خارج شوید؛ همگام‌سازی از همان جایی که متوقف شده بود ادامه می‌یابد. موجودی‌ها پس از بررسی تاریخچهٔ هر کیف پول نمایش داده می‌شوند.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>مکان انتخاب‌شده شامل پوشهٔ داده‌های قدیمی است. پوشه‌ای انتخاب کنید که بالاتر از پوشهٔ قدیمی نباشد.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>پوشهٔ جدید درون پوشهٔ داده‌های قدیمی قرار می‌گیرد. پوشه‌ای بیرون از پوشهٔ قدیمی انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>پوشهٔ قدیمی یک فایل کیف پول دارد که برنامهٔ Dinero آن را نمی‌شناسد:
+%1
+
+هیچ چیزی کپی نشد. این فایل را حذف یا جابه‌جا نکنید. کلمات بازیابی خود را نگه دارید.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>پوشهٔ قدیمی فایل‌های مبادله‌ای دارد که اسرار آن‌ها را نمی‌توان به‌طور خودکار منتقل کرد. هیچ چیزی در پوشهٔ قدیمی تغییر نکرد. ابتدا آن مبادله‌ها را در پوشهٔ قدیمی تکمیل یا لغو کنید.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>پوشهٔ قدیمی دفتر پرداخت‌های یک استخر استخراج را در خود دارد که نمی‌توان آن را به‌طور خودکار منتقل کرد. هیچ چیزی در پوشهٔ قدیمی تغییر نکرد.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>پوشهٔ قدیمی یک فایل بذر کیف پول با قالب قدیمی‌تر (wallet.conf) دارد که نمی‌توان آن را به‌طور خودکار منتقل کرد. هیچ چیزی در پوشهٔ قدیمی تغییر نکرد. این فایل را حذف یا جابه‌جا نکنید. کلمات بازیابی خود را نگه دارید.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>کپی کیف پول کامل نشد. پوشهٔ قدیمی تغییر نکرد. برای تلاش دوباره، Dinero را دوباره باز کنید.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>کیف پول‌ها در این مسیر کپی شدند:
+%1
+
+اما برنامهٔ Dinero نتوانست این مسیر را ذخیره کند. داده‌های قدیمی دست‌نخورده‌اند.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>فضای آزاد کافی در آنجا وجود ندارد. بازیابی کیف پول به %1 فضای آزاد نیاز دارد؛ %2 آزاد است. پوشه‌ای روی درایوی با فضای بیشتر انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>از این مکان نمی‌توان برای بازیابی کیف پول استفاده کرد. پوشهٔ دیگری انتخاب کنید.
+
+کد: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>گذرواژهٔ آن بعداً لازم است</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::OverviewConnectivityCard</name>
@@ -7757,6 +7887,25 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>Supply</source>
         <translation>عرضه</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>راه‌اندازی این کیف پول %1 رکورد را که در این زنجیره وجود ندارند حذف کرد. این رکوردها در %2 فهرست شده‌اند و یک نسخهٔ کامل از کیف پول در وضعیت پیشین با نام %3 نگهداری می‌شود؛ هر دو در پوشهٔ کیف پول‌ها هستند. کلیدهای شما تغییری نکرده‌اند و موجودی شما اکنون با این زنجیره مطابقت دارد.</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>راه‌اندازی این کیف پول یک رکورد را که در این زنجیره وجود ندارد حذف کرد. این رکورد در %1 فهرست شده است و یک نسخهٔ کامل از کیف پول در وضعیت پیشین با نام %2 نگهداری می‌شود؛ هر دو در پوشهٔ کیف پول‌ها هستند. کلیدهای شما تغییری نکرده‌اند و موجودی شما اکنون با این زنجیره مطابقت دارد.</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>برخی از آن‌ها پرداخت‌هایی بودند که هرگز تأیید نشدند. پیش از پرداخت دوباره به همان شخص، با او بررسی کنید: یک پرداخت قدیمی هنوز ممکن است بعداً تأیید شود.</translation>
+    </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>این رکورد پرداختی بود که هرگز تأیید نشد. پیش از پرداخت دوباره به همان شخص، با او بررسی کنید: یک پرداخت قدیمی هنوز ممکن است بعداً تأیید شود.</translation>
     </message>
 </context>
 </TS>

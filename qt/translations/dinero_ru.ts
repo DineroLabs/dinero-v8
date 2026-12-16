@@ -6803,6 +6803,10 @@ Enter destination address:</source>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ Отправка через аппаратный кошелёк подготовлена. Продолжите на вкладке «Устройства».</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>Настройка кошелька остановлена</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -10264,6 +10268,132 @@ Do not delete this folder. A wallet with coins from before the current snapshot 
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero не удалось сохранить новое местоположение папки с данными. Старые данные нетронуты.</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>Одну из этих папок использует узел Dinero. Закройте все окна и узлы Dinero, затем повторите попытку.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>Выбрать другую папку…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>Выберите, куда поместить восстановленные кошельки</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>Копировать кошельки</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>Копирование кошельков…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero не удалось проверить старые кошельки. Ничего не изменено. Сохраните слова восстановления.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero не удалось автоматически восстановить кошельки. В старой папке ничего не изменено. Сохраните слова восстановления.
+
+Код: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero скопирует эти кошельки в новую папку, которая проверяет весь блокчейн начиная с первого блока. Старая папка только читается и остается без изменений.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>Сохраните старую папку. В ней по-прежнему есть файлы ранее удаленных кошельков; эти файлы не копируются. В них могут быть средства, которые нельзя вернуть с помощью слов восстановления.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>Новая папка:
+%1
+
+Требуется места: %2 (свободно там: %3)
+
+Первая синхронизация проверяет каждый блок и может занять несколько дней, а если эта папка находится на жестком диске, а не на SSD, — гораздо больше. После копирования кошельков вы можете закрыть Dinero во время синхронизации; она продолжится с того места, где остановилась. Балансы появятся после проверки истории каждого кошелька.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>Выбранное расположение содержит старую папку данных. Выберите папку, которая не находится выше старой.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>Новая папка оказалась бы внутри старой папки данных. Выберите папку вне старой.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>В старой папке есть файл кошелька, который Dinero не распознает:
+%1
+
+Ничего не скопировано. Не удаляйте и не перемещайте этот файл. Сохраните слова восстановления.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>В старой папке есть файлы обменов (swap), секреты которых нельзя перенести автоматически. В старой папке ничего не изменено. Сначала завершите или отмените эти обмены в старой папке.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>В старой папке находится журнал выплат майнинг-пула, который нельзя перенести автоматически. В старой папке ничего не изменено.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>В старой папке находится seed-файл кошелька старого формата (wallet.conf), который нельзя перенести автоматически. В старой папке ничего не изменено. Не удаляйте и не перемещайте этот файл. Сохраните слова восстановления.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>Копирование кошельков не завершено. Старая папка не изменена. Чтобы повторить попытку, снова откройте Dinero.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>Кошельки скопированы в:
+%1
+
+но Dinero не удалось сохранить это расположение. Старые данные не затронуты.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>Там недостаточно свободного места. Для восстановления кошельков требуется %1 свободного места; свободно %2. Выберите папку на диске, где больше места.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>Это расположение нельзя использовать для восстановления кошельков. Выберите другую папку.
+
+Код: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>его пароль понадобится позже</translation>
+    </message>
 </context>
 <context>
     <name>DesktopShell</name>
@@ -11639,6 +11769,25 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>Supply</source>
         <translation>Предложение монет</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>При настройке этого кошелька удалены записи, которых нет в этой цепочке (количество: %1). Они перечислены в %2, а полная копия кошелька до изменений сохранена как %3; и то, и другое находится в папке кошельков. Ваши ключи не изменились, а баланс теперь соответствует этой цепочке.</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>При настройке этого кошелька удалена 1 запись, которой нет в этой цепочке. Она указана в %1, а полная копия кошелька до изменений сохранена как %2; и то, и другое находится в папке кошельков. Ваши ключи не изменились, а баланс теперь соответствует этой цепочке.</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Некоторые из них были платежами, которые так и не подтвердились. Прежде чем снова платить тому же человеку, уточните у него: старый платеж еще может подтвердиться позже.</translation>
+    </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Это был платеж, который так и не подтвердился. Прежде чем снова платить тому же человеку, уточните у него: старый платеж еще может подтвердиться позже.</translation>
     </message>
 </context>
 </TS>

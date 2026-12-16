@@ -323,6 +323,21 @@ set_tests_properties(DaemonStartupPolicy PROPERTIES
   TIMEOUT 5
 )
 
+# Desktop wallet-recovery decisions (status parsing, next step, marker). Pure
+# C++ for the same reason as DaemonStartupPolicy: CI builds without Qt.
+add_executable(test_wallet_recovery_policy
+  qt/tests/test_wallet_recovery_policy.cpp
+  qt/src/walletrecoverypolicy.cpp
+)
+target_include_directories(test_wallet_recovery_policy PRIVATE
+  ${CMAKE_SOURCE_DIR}/qt/src
+)
+add_test(NAME WalletRecoveryPolicy COMMAND test_wallet_recovery_policy)
+set_tests_properties(WalletRecoveryPolicy PROPERTIES
+  LABELS "qt;wallet;regression"
+  TIMEOUT 5
+)
+
 # Keep this source-level regression in the default non-Qt test build. The
 # Windows failure is caused by styling semantics, and CI's ordinary full-test
 # lane deliberately configures DINERO_BUILD_QT=OFF.

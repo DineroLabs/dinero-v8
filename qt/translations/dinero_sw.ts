@@ -4182,6 +4182,10 @@ Weka anwani lengwa:</translation>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ Utumaji kwa pochi ya maunzi umeandaliwa. Endelea kwenye kichupo cha Maunzi.</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>Usanidi wa pochi umesimamishwa</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6003,6 +6007,132 @@ Usifute folda hii. Ikiwa pochi ina sarafu za kabla ya picha ya hali ya sasa, laz
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero imeshindwa kuhifadhi eneo la folda mpya ya data. Data ya zamani haijabadilishwa.</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>Nodi ya Dinero inatumia mojawapo ya folda hizi. Funga madirisha yote na nodi zote za Dinero, kisha ujaribu tena.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Ghairi</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>Chagua folda nyingine…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>Chagua mahali pa kuweka pochi zilizorejeshwa</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Funga</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>Nakili pochi</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>Inanakili pochi…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero imeshindwa kukagua pochi za zamani. Hakuna kilichobadilishwa. Tunza maneno yako ya urejeshaji.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero imeshindwa kurejesha pochi kiotomatiki. Hakuna kilichobadilishwa katika folda ya zamani. Tunza maneno yako ya urejeshaji.
+
+Msimbo: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero itanakili pochi hizi kwenye folda mpya inayokagua mnyororo mzima wa vitalu kuanzia kitalu cha kwanza. Folda ya zamani inasomwa tu na inabaki kama ilivyo.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>Tunza folda ya zamani. Bado ina faili za pochi zilizofutwa awali, ambazo hazinakiliwi. Faili hizo zinaweza kuwa na fedha ambazo maneno ya urejeshaji hayawezi kuzirejesha.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>Folda mpya:
+%1
+
+Nafasi inayohitajika: %2 (iliyo wazi hapo: %3)
+
+Ulandanishaji wa kwanza hukagua kila kitalu na unaweza kuchukua siku kadhaa, na muda mrefu zaidi sana ikiwa folda hii iko kwenye diski kuu (hard disk) badala ya SSD. Pochi zikishanakiliwa, unaweza kufunga Dinero wakati wa ulandanishaji; utaendelea pale ulipoishia. Salio huonekana historia ya kila pochi inapomaliza kukaguliwa.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>Mahali palipochaguliwa pana folda ya zamani ya data. Chagua folda ambayo haiko juu ya ile ya zamani.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>Folda mpya ingekuwa ndani ya folda ya zamani ya data. Chagua folda iliyo nje ya ile ya zamani.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Folda ya zamani ina faili ya pochi ambayo Dinero haiitambui:
+%1
+
+Hakuna kilichonakiliwa. Usifute wala kuhamisha faili hiyo. Tunza maneno yako ya urejeshaji.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>Folda ya zamani ina faili za ubadilishanaji (swap) ambazo siri zake haziwezi kuhamishwa kiotomatiki. Hakuna kilichobadilishwa katika folda ya zamani. Kwanza kamilisha au ghairi ubadilishanaji huo katika folda ya zamani.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>Folda ya zamani ina daftari la malipo la kundi la uchimbaji (mining pool), ambalo haliwezi kuhamishwa kiotomatiki. Hakuna kilichobadilishwa katika folda ya zamani.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Folda ya zamani ina faili ya mbegu ya pochi ya muundo wa zamani (wallet.conf) ambayo haiwezi kuhamishwa kiotomatiki. Hakuna kilichobadilishwa katika folda ya zamani. Usifute wala kuhamisha faili hiyo. Tunza maneno yako ya urejeshaji.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>Unakili wa pochi haukukamilika. Folda ya zamani haijabadilishwa. Fungua Dinero tena ili ujaribu tena.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>Pochi zimenakiliwa kwenye:
+%1
+
+lakini Dinero imeshindwa kuhifadhi eneo hilo. Data ya zamani haijabadilishwa.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>Hakuna nafasi ya kutosha hapo. Urejeshaji wa pochi unahitaji nafasi ya %1 iliyo wazi; iliyo wazi ni %2. Chagua folda kwenye diski yenye nafasi zaidi.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>Eneo hili haliwezi kutumika kwa urejeshaji wa pochi. Chagua folda nyingine.
+
+Msimbo: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>nenosiri lake litahitajika baadaye</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::OverviewConnectivityCard</name>
@@ -7757,6 +7887,25 @@ Anwani zako za Taproot zimerejeshwa. Ili kurejesha fedha za P2MR, nenda kwenye P
     <message>
         <source>Supply</source>
         <translation>Ugavi</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Kusanidi pochi hii kumeondoa rekodi %1 ambazo hazimo katika mnyororo huu. Zimeorodheshwa katika %2, na nakala kamili ya pochi kama ilivyokuwa awali imehifadhiwa kama %3, zote mbili katika folda ya pochi. Funguo zako hazijabadilika na salio lako sasa linalingana na mnyororo huu.</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Kusanidi pochi hii kumeondoa rekodi 1 ambayo haimo katika mnyororo huu. Imeorodheshwa katika %1, na nakala kamili ya pochi kama ilivyokuwa awali imehifadhiwa kama %2, zote mbili katika folda ya pochi. Funguo zako hazijabadilika na salio lako sasa linalingana na mnyororo huu.</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Baadhi ya rekodi hizo zilikuwa malipo ambayo hayakuthibitishwa kamwe. Kabla ya kumlipa mtu huyo huyo tena, wasiliana naye kwanza: malipo ya zamani bado yanaweza kuthibitishwa baadaye.</translation>
+    </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Rekodi hiyo ilikuwa malipo ambayo hayakuthibitishwa kamwe. Kabla ya kumlipa mtu huyo huyo tena, wasiliana naye kwanza: malipo ya zamani bado yanaweza kuthibitishwa baadaye.</translation>
     </message>
 </context>
 </TS>

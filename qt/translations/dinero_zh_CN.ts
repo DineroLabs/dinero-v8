@@ -6803,6 +6803,10 @@ Enter destination address:</source>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ 硬件钱包发送已准备就绪。请在“硬件”标签页中继续。</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>钱包设置已停止</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -10264,6 +10268,132 @@ Do not delete this folder. A wallet with coins from before the current snapshot 
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero 无法保存新的数据文件夹位置。旧数据未受影响。</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>某个 Dinero 节点正在使用其中一个文件夹。请关闭所有 Dinero 窗口和节点，然后重试。</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>选择其他文件夹…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>选择恢复的钱包的存放位置</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>复制钱包</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>正在复制钱包…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero 无法检查旧钱包。未做任何更改。请保留恢复词。</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero 无法自动恢复钱包。旧文件夹中的内容未做任何更改。请保留恢复词。
+
+代码：%1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero 将把这些钱包复制到一个新文件夹，该文件夹会从第一个区块开始检查整个区块链。旧文件夹只会被读取，并保持原样。
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>请保留旧文件夹。其中仍有之前删除的钱包的文件，这些文件不会被复制。它们可能包含恢复词无法找回的资金。</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>新文件夹：
+%1
+
+所需空间：%2（该位置可用空间：%3）
+
+首次同步会检查每个区块，可能需要数天时间；如果此文件夹位于机械硬盘而非 SSD 上，所需时间会长得多。钱包复制完成后，您可以在同步期间退出 Dinero；同步会从停止的位置继续。每个钱包的历史记录检查完成后，才会显示余额。</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>所选位置包含旧数据文件夹。请选择一个不在旧文件夹上层的文件夹。</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>新文件夹将位于旧数据文件夹内。请选择旧文件夹以外的文件夹。</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>旧文件夹包含 Dinero 无法识别的钱包文件：
+%1
+
+未复制任何内容。请勿删除或移动该文件。请保留恢复词。</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>旧文件夹中有兑换交易（swap）文件，其中的机密信息无法自动移动。旧文件夹中的内容未做任何更改。请先在旧文件夹中完成或取消这些兑换交易。</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>旧文件夹包含矿池的支付账本，无法自动移动。旧文件夹中的内容未做任何更改。</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>旧文件夹包含旧格式的钱包种子文件（wallet.conf），无法自动移动。旧文件夹中的内容未做任何更改。请勿删除或移动该文件。请保留恢复词。</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>钱包复制未完成。旧文件夹未做更改。请重新打开 Dinero 重试。</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>钱包已复制到：
+%1
+
+但 Dinero 无法保存该位置。旧数据未受影响。</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>该位置的可用空间不足。钱包恢复需要 %1 可用空间；当前可用 %2。请选择可用空间更大的驱动器上的文件夹。</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>此位置无法用于钱包恢复。请选择其他文件夹。
+
+代码：%1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>稍后需要其密码</translation>
+    </message>
 </context>
 <context>
     <name>DesktopShell</name>
@@ -11639,6 +11769,25 @@ Taproot 地址已恢复。如需恢复 P2MR 资金，请打开“钱包”，解
     <message>
         <source>Supply</source>
         <translation>供应量</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>设置此钱包时删除了 %1 条此链中不包含的记录。这些记录列在 %2 中，设置前的完整钱包副本保存为 %3，两者都位于钱包文件夹中。您的密钥未改变，余额现已与此链一致。</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>设置此钱包时删除了 1 条此链中不包含的记录。该记录列在 %1 中，设置前的完整钱包副本保存为 %2，两者都位于钱包文件夹中。您的密钥未改变，余额现已与此链一致。</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>其中一些是从未确认的付款。再次向同一人付款之前，请先与对方核实：旧付款之后仍可能被确认。</translation>
+    </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>该记录是一笔从未确认的付款。再次向同一人付款之前，请先与对方核实：旧付款之后仍可能被确认。</translation>
     </message>
 </context>
 </TS>
