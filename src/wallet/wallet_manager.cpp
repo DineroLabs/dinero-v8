@@ -422,7 +422,7 @@ std::string WalletManager::LegacyReconcileRefusal::Message() const {
         ? std::string(kWalletHistoryNotOnChainPrefix) + " (" + entries + ", first at block " +
               std::to_string(first_height) + ")."
         : std::string(kWalletUnconfirmedSendsPrefix) + " (" + entries + ").";
-    return text + " The wallet's keys are unchanged. Contact Dinero support.";
+    return text + " The wallet's keys are unchanged.";
 }
 
 bool WalletManager::NoteLegacyReconcileRefusal(uint64_t session, const LegacyReconcileRefusal& refusal) {
