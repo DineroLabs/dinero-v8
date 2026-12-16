@@ -3244,6 +3244,29 @@ void MainWindow::setupUI() {
     reminderLayout->addWidget(btnShowWords);
     recoveryReminder_->setVisible(false);
     layout->addWidget(recoveryReminder_);
+    // Records a recovered wallet's setup removed (walletsetaside.h): said
+    // until the user has seen it once for this wallet and list.
+    setAsideNotice_ = new QFrame(wallet);
+    setAsideNotice_->setObjectName("walletSetAsideNotice");
+    setAsideNotice_->setStyleSheet(
+      "QFrame#walletSetAsideNotice { background: #1f2d3a; border: 1px solid #4a7fa8; border-radius: 8px; }"
+      "QFrame#walletSetAsideNotice QLabel { color: #d6e6f3; background: transparent; }");
+    auto *setAsideLayout = new QHBoxLayout(setAsideNotice_);
+    lblSetAsideNotice_ = new QLabel(setAsideNotice_);
+    lblSetAsideNotice_->setObjectName("walletSetAsideText");
+    lblSetAsideNotice_->setWordWrap(true);
+    lblSetAsideNotice_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    auto *btnSetAsideSeen = new QPushButton(tr("OK"), setAsideNotice_);
+    btnSetAsideSeen->setObjectName("walletSetAsideSeen");
+    btnSetAsideSeen->setStyleSheet(chromeButtonStyle());
+    connect(btnSetAsideSeen, &QPushButton::clicked, this, [this]() {
+      if (!setAsideSeenKey_.isEmpty()) QSettings().setValue(setAsideSeenKey_, true);
+      setAsideNotice_->setVisible(false);
+    });
+    setAsideLayout->addWidget(lblSetAsideNotice_, 1);
+    setAsideLayout->addWidget(btnSetAsideSeen, 0, Qt::AlignTop);
+    setAsideNotice_->setVisible(false);
+    layout->addWidget(setAsideNotice_);
     // Lasting status of a restore from the phrase (wallet.getrestorestatus
     // restore_recovery): the restore call itself may finish long after the
     // wizard stopped waiting, or (v3 nodes) only after the first unlock.
@@ -8901,6 +8924,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
           !currentWalletName_.isEmpty() &&
           obj.value("wallet_name").toString() == currentWalletName_) {
         recoveryReminder_->setVisible(RecoveryWordsPolicy::reminderNeeded(obj));
+        updateSetAsideNotice(obj);
       }
       bool hdEnabled = obj["hd_enabled"].toBool(false);
       bool unlocked = walletUnlockedFromRpc(obj);
@@ -11445,6 +11469,33 @@ void MainWindow::updateMiningStats(const QJsonObject& miningInfo) {
   }
 
   setMiningOutputCinematicEnabled(isMining_);
+}
+
+void MainWindow::updateSetAsideNotice(const QJsonObject& walletinfo) {
+  if (!setAsideNotice_) return;
+  const auto notice = WalletSetAside::parse(walletinfo);
+  if (!notice) {
+    setAsideSeenKey_.clear();
+    setAsideNotice_->setVisible(false);
+    return;
+  }
+  setAsideSeenKey_ = WalletSetAside::seenKey(currentWalletName_, *notice);
+  if (QSettings().value(setAsideSeenKey_, false).toBool()) {
+    setAsideNotice_->setVisible(false);
+    return;
+  }
+  // Payments the node counted, or sends in its list. A list this window
+  // cannot read (a node elsewhere) counts as having them: the caution costs
+  // a sentence, leaving it out can cost a second payment.
+  bool payments = notice->payments > 0;
+  if (!payments) {
+    const QString datadir = rpc_ ? rpc_->datadir() : QString();
+    QFile list(QDir(QDir(datadir).filePath("wallets")).filePath(notice->file));
+    payments = datadir.isEmpty() || !list.open(QIODevice::ReadOnly) ||
+               WalletSetAside::listHasPayments(list.read(16 * 1024 * 1024));
+  }
+  lblSetAsideNotice_->setText(WalletSetAside::text(*notice, payments));
+  setAsideNotice_->setVisible(true);
 }
 
 void MainWindow::setDatadir(const QString& datadir) {
@@ -16142,6 +16193,8 @@ void MainWindow::clearWalletScopedUiState() {
   legacyShieldedBalanceUnsupported_ = false;
   walletSendUnavailableReason_ = "Waiting for the selected wallet balance";
   if (recoveryReminder_) recoveryReminder_->setVisible(false);
+  if (setAsideNotice_) setAsideNotice_->setVisible(false);
+  setAsideSeenKey_.clear();
   if (lblRestoreRecovery_) lblRestoreRecovery_->setVisible(false);
   restoreStatusUnfinished_ = false;
   if (btnSend_) btnSend_->setEnabled(false);
@@ -16507,6 +16560,7 @@ void MainWindow::checkRescanStatus() {
       if (recoveryReminder_ && !walletSwitchInFlight_ &&
           !walletName.isEmpty() && walletName == currentWalletName_) {
         recoveryReminder_->setVisible(RecoveryWordsPolicy::reminderNeeded(obj));
+        updateSetAsideNotice(obj);
       }
       updateWalletUIState();
   });

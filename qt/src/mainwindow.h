@@ -2,6 +2,7 @@
 
 #include "orcharddisplaypolicy.h"
 #include "walletcatchup.h"
+#include "walletsetaside.h"
 #include <optional>
 #include <QFrame>
 #include <QMainWindow>
@@ -260,6 +261,7 @@ private:
   void updateWalletAddressModeUi();
   void updateReceiveModeUi();
   void applyPrimaryAddressesToReceiveTab();
+  void updateSetAsideNotice(const QJsonObject& walletinfo);  // walletsetaside.h
   void updateSendModeUi();
   void updateWalletBalanceDisplay();
   void showWalletBalanceUnavailable(bool transientCatchUp = false);
@@ -763,6 +765,9 @@ private:
   // Wallet lock/unlock (single toggle button with status in text)
   QPushButton* btnWalletLock_;      // Shows status + toggles Lock/Unlock
   QFrame* recoveryReminder_ = nullptr;  // "your recovery words are not confirmed" (recoverywordspolicy.h)
+  QFrame* setAsideNotice_ = nullptr;  // records removed when a recovered wallet was set up (walletsetaside.h)
+  QLabel* lblSetAsideNotice_ = nullptr;
+  QString setAsideSeenKey_;
   QLabel* lblRestoreRecovery_ = nullptr;  // lasting restore status (walletnameutils.h restoreRecoveryNotice)
   QSet<QString> restoreCompleteShown_;  // wallets whose completed restore is shown this session
   bool restoreStatusUnfinished_ = false;  // the open wallet's restore is not finished: keep asking

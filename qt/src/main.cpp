@@ -1314,23 +1314,22 @@ static QString walletRecoveryRefusalText(const dinero::qt::AdoptWalletsStatus& s
   if (reason == QLatin1String("source_unregistered_wallet_file"))
     return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
         "The old folder contains a wallet file Dinero does not recognise:\n%1\n\n"
-        "Nothing was copied. Do not delete or move that file. Keep your recovery words and contact Dinero support."),
+        "Nothing was copied. Do not delete or move that file. Keep your recovery words."),
         "Stara mapa vsebuje datoteko denarnice, ki je Dinero ne prepozna:\n%1\n\n"
-        "Nič ni bilo kopirano. Te datoteke ne izbrišite in ne premikajte. Ohranite obnovitvene besede "
-        "in se obrnite na podporo Dinero.")
+        "Nič ni bilo kopirano. Te datoteke ne izbrišite in ne premikajte. Ohranite obnovitvene besede.")
         .arg(detail);
   if (reason == QLatin1String("source_has_swaps"))
     return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
         "The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old "
-        "folder was changed. Finish or cancel those swaps in the old folder first, or contact Dinero support."),
+        "folder was changed. Finish or cancel those swaps in the old folder first."),
         "Stara mapa vsebuje datoteke menjav, katerih skrivnosti ni mogoče samodejno prenesti. V stari mapi ni bilo "
-        "nič spremenjeno. Te menjave najprej dokončajte ali prekličite v stari mapi ali se obrnite na podporo Dinero.");
+        "nič spremenjeno. Te menjave najprej dokončajte ali prekličite v stari mapi.");
   if (reason == QLatin1String("source_has_pool_ledger"))
     return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
         "The old folder holds a mining pool's payout ledger, which cannot be moved automatically. "
-        "Nothing in the old folder was changed. Contact Dinero support."),
+        "Nothing in the old folder was changed."),
         "Stara mapa vsebuje knjigo izplačil rudarskega bazena, ki je ni mogoče samodejno prenesti. "
-        "V stari mapi ni bilo nič spremenjeno. Obrnite se na podporo Dinero.");
+        "V stari mapi ni bilo nič spremenjeno.");
   if (reason == QLatin1String("target_inside_source"))
     return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
         "The new folder would be inside the old data folder. Choose a folder outside the old one."),
@@ -1343,10 +1342,10 @@ static QString walletRecoveryRefusalText(const dinero::qt::AdoptWalletsStatus& s
     return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
         "The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved "
         "automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your "
-        "recovery words and contact Dinero support."),
+        "recovery words."),
         "Stara mapa vsebuje starejšo obliko datoteke s semenom denarnice (wallet.conf), ki je ni mogoče "
         "samodejno prenesti. V stari mapi ni bilo nič spremenjeno. Te datoteke ne izbrišite in ne premikajte. "
-        "Ohranite obnovitvene besede in se obrnite na podporo Dinero.");
+        "Ohranite obnovitvene besede.");
   if (dinero::qt::NextRecoveryStep(status) == dinero::qt::RecoveryNextStep::ChooseAnotherFolder)
     return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
         "This location cannot be used for wallet recovery. Choose another folder.\n\nCode: %1"),
@@ -1354,9 +1353,9 @@ static QString walletRecoveryRefusalText(const dinero::qt::AdoptWalletsStatus& s
         .arg(reason);
   return wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
       "Dinero could not recover the wallets automatically. Nothing in the old folder was changed. "
-      "Keep your recovery words and contact Dinero support.\n\nCode: %1"),
+      "Keep your recovery words.\n\nCode: %1"),
       "Dinero denarnic ni mogel samodejno obnoviti. V stari mapi ni bilo nič spremenjeno. "
-      "Ohranite obnovitvene besede in se obrnite na podporo Dinero.\n\nKoda: %1")
+      "Ohranite obnovitvene besede.\n\nKoda: %1")
       .arg(detail.isEmpty() ? reason : reason + QStringLiteral(" (") + detail + QStringLiteral(")"));
 }
 
@@ -1393,9 +1392,9 @@ static std::optional<QString> recoverWalletsIntoFullHistoryFolder(
     if (!status) {
       QMessageBox::critical(nullptr, title, wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
           "Dinero could not check the old wallets. Nothing was changed. "
-          "Keep your recovery words and contact Dinero support."),
+          "Keep your recovery words."),
           "Dinero ni mogel preveriti starih denarnic. Nič ni bilo spremenjeno. "
-          "Ohranite obnovitvene besede in se obrnite na podporo Dinero."));
+          "Ohranite obnovitvene besede."));
       return std::nullopt;
     }
     const RecoveryNextStep step = dinero::qt::NextRecoveryStep(*status);
@@ -1483,9 +1482,9 @@ static std::optional<QString> recoverWalletsIntoFullHistoryFolder(
     if (!copied) {
       QMessageBox::critical(nullptr, title, wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
           "The wallet copy did not finish. The old folder was not changed. "
-          "Reopen Dinero to try again, or contact Dinero support."),
+          "Reopen Dinero to try again."),
           "Kopiranje denarnic se ni končalo. Stara mapa ni bila spremenjena. "
-          "Znova odprite Dinero in poskusite ponovno ali se obrnite na podporo Dinero."));
+          "Znova odprite Dinero in poskusite ponovno."));
       return std::nullopt;
     }
     if (dinero::qt::NextRecoveryStep(*copied) == RecoveryNextStep::Done) break;
@@ -1503,9 +1502,9 @@ static std::optional<QString> recoverWalletsIntoFullHistoryFolder(
   if (settings.status() != QSettings::NoError) {
     QMessageBox::critical(nullptr, title, wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
         "The wallets were copied to:\n%1\n\nbut Dinero could not save that location. "
-        "The old data is untouched. Contact Dinero support."),
+        "The old data is untouched."),
         "Denarnice so bile kopirane v:\n%1\n\nvendar Dinero te lokacije ni mogel shraniti. "
-        "Stari podatki so nedotaknjeni. Obrnite se na podporo Dinero.")
+        "Stari podatki so nedotaknjeni.")
         .arg(QDir::toNativeSeparators(target)));
     return std::nullopt;
   }
@@ -1523,7 +1522,7 @@ static bool finishUnfinishedWalletRecovery(const QString& datadir,
       !daemonSupportsWalletAdoption(daemonPath)) {
     QMessageBox::critical(nullptr, title,
         QStringLiteral("The wallet copy into this folder did not finish, and this version of Dinero "
-                       "cannot finish it:\n%1\n\nThe old wallet folder was not changed. Contact Dinero support.")
+                       "cannot finish it:\n%1\n\nThe old wallet folder was not changed.")
             .arg(QDir::toNativeSeparators(datadir)));
     return false;
   }
@@ -1547,8 +1546,8 @@ static bool finishUnfinishedWalletRecovery(const QString& datadir,
   const auto copied = runWalletAdoption(daemonPath, true, source, datadir, QStringLiteral("Copying wallets…"));
   if (copied && dinero::qt::NextRecoveryStep(*copied) == dinero::qt::RecoveryNextStep::Done) return true;
   QMessageBox::critical(nullptr, title,
-      QStringLiteral("The wallet copy could not be finished. The old folder was not changed. "
-                     "Contact Dinero support.\n\nCode: %1")
+      QStringLiteral("The wallet copy could not be finished. The old folder was not changed."
+                     "\n\nCode: %1")
           .arg(copied ? QString::fromStdString(copied->reason) : QStringLiteral("no_status")));
   return false;
 }
@@ -2154,13 +2153,13 @@ int main(int argc, char** argv) {
       advice = QStringLiteral(
           "The drive holding this wallet recovery folder does not have enough free space to "
           "prepare its chain storage. Free up space on that drive and start Dinero again, but do "
-          "not delete the old Dinero folder: it still holds your wallets. If you cannot free "
-          "enough space, contact Dinero support. Nothing in the old folder was changed.\n\n");
+          "not delete the old Dinero folder: it still holds your wallets. Nothing in the old folder "
+          "was changed.\n\n");
       break;
     case dinero::qt::DaemonFatalKind::RecoveryStorageRefused:
       advice = QStringLiteral(
           "This wallet recovery folder's chain storage could not be prepared. Nothing in the old "
-          "folder was changed. Contact Dinero support and include the details below.\n\n");
+          "folder was changed.\n\n");
       break;
     case dinero::qt::DaemonFatalKind::Other:
       break;
