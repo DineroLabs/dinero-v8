@@ -962,8 +962,16 @@ private Q_SLOTS:
         QVERIFY2(WalletSetAside::text(one, false).startsWith("Setting up this wallet removed 1 record that this chain "
                                                              "does not contain. It is listed in "),
                  qPrintable(WalletSetAside::text(one, false)));
-        QVERIFY(!WalletSetAside::text(one, false).contains("payments that never confirmed"));
-        QVERIFY(WalletSetAside::text(one, true).contains("payments that never confirmed"));
+        QVERIFY(!WalletSetAside::text(one, false).contains("never confirmed"));
+        // One record that was a payment is spoken of as one, not as "some of them".
+        QVERIFY2(WalletSetAside::text(one, true).endsWith(
+                     "\n\nIt was a payment that never confirmed. Before paying the same person again, check with "
+                     "them: an old payment can still confirm later."),
+                 qPrintable(WalletSetAside::text(one, true)));
+        QVERIFY2(WalletSetAside::text(*notice, true).endsWith(
+                     "\n\nSome of them were payments that never confirmed. Before paying the same person again, "
+                     "check with them: an old payment can still confirm later."),
+                 qPrintable(WalletSetAside::text(*notice, true)));
 
         // Payments or sends in the list; receipts and coins alone are not.
         QVERIFY(!WalletSetAside::listHasPayments("{\"format\":1}\n{\"kind\":\"coin\"}\n{\"kind\":\"history\",\"category\":\"receive\"}\n"));

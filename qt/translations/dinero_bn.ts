@@ -7903,5 +7903,9 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>এগুলোর কয়েকটি ছিল এমন পেমেন্ট যা কখনও নিশ্চিত হয়নি। একই ব্যক্তিকে আবার পেমেন্ট করার আগে তাঁর সঙ্গে যাচাই করে নিন: একটি পুরোনো পেমেন্ট পরেও নিশ্চিত হতে পারে।</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>এটি ছিল এমন একটি পেমেন্ট যা কখনও নিশ্চিত হয়নি। একই ব্যক্তিকে আবার পেমেন্ট করার আগে তাঁর সঙ্গে যাচাই করে নিন: একটি পুরোনো পেমেন্ট পরেও নিশ্চিত হতে পারে।</translation>
+    </message>
 </context>
 </TS>

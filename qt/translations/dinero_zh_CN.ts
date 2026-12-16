@@ -11785,5 +11785,9 @@ Taproot 地址已恢复。如需恢复 P2MR 资金，请打开“钱包”，解
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>其中一些是从未确认的付款。再次向同一人付款之前，请先与对方核实：旧付款之后仍可能被确认。</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>该记录是一笔从未确认的付款。再次向同一人付款之前，请先与对方核实：旧付款之后仍可能被确认。</translation>
+    </message>
 </context>
 </TS>

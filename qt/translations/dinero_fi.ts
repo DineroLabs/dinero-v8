@@ -7903,5 +7903,9 @@ Taproot-osoitteesi on palautettu. Palauta P2MR-varat avaamalla Lompakko, avaamal
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Osa niistä oli maksuja, jotka eivät koskaan vahvistuneet. Ennen kuin maksat samalle henkilölle uudelleen, tarkista asia häneltä: vanha maksu voi vielä vahvistua myöhemmin.</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Se oli maksu, joka ei koskaan vahvistunut. Ennen kuin maksat samalle henkilölle uudelleen, tarkista asia häneltä: vanha maksu voi vielä vahvistua myöhemmin.</translation>
+    </message>
 </context>
 </TS>

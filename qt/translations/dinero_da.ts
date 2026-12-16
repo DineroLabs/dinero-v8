@@ -7903,5 +7903,9 @@ Dine Taproot-adresser er gendannet. For at gendanne P2MR-midler skal du åbne Te
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Nogle af dem var betalinger, der aldrig blev bekræftet. Før du betaler den samme person igen, så tjek med vedkommende: en gammel betaling kan stadig blive bekræftet senere.</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Det var en betaling, der aldrig blev bekræftet. Før du betaler den samme person igen, så tjek med vedkommende: en gammel betaling kan stadig blive bekræftet senere.</translation>
+    </message>
 </context>
 </TS>

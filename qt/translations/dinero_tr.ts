@@ -11785,5 +11785,9 @@ Taproot adresleri geri yüklendi. P2MR fonları için Cüzdan bölümünü açı
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Bunların bazıları hiç onaylanmamış ödemelerdi. Aynı kişiye yeniden ödeme yapmadan önce kendisiyle teyit edin: eski bir ödeme daha sonra yine de onaylanabilir.</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Bu kayıt hiç onaylanmamış bir ödemeydi. Aynı kişiye yeniden ödeme yapmadan önce kendisiyle teyit edin: eski bir ödeme daha sonra yine de onaylanabilir.</translation>
+    </message>
 </context>
 </TS>

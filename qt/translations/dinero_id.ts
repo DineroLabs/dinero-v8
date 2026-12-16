@@ -7903,5 +7903,9 @@ Alamat Taproot Anda dipulihkan. Untuk memulihkan dana P2MR, buka Dompet, buka ku
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Beberapa di antaranya adalah pembayaran yang tidak pernah terkonfirmasi. Sebelum membayar orang yang sama lagi, tanyakan kepada mereka terlebih dahulu: pembayaran lama masih dapat terkonfirmasi nanti.</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Catatan tersebut adalah pembayaran yang tidak pernah terkonfirmasi. Sebelum membayar orang yang sama lagi, tanyakan kepada mereka terlebih dahulu: pembayaran lama masih dapat terkonfirmasi nanti.</translation>
+    </message>
 </context>
 </TS>

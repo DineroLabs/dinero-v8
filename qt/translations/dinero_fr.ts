@@ -7903,5 +7903,9 @@ Vos adresses Taproot sont restaurées. Pour récupérer les fonds P2MR, ouvrez P
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Certains d’entre eux étaient des paiements qui n’ont jamais été confirmés. Avant de payer à nouveau la même personne, vérifiez auprès d’elle : un ancien paiement peut encore être confirmé plus tard.</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Il s’agissait d’un paiement qui n’a jamais été confirmé. Avant de payer à nouveau la même personne, vérifiez auprès d’elle : un ancien paiement peut encore être confirmé plus tard.</translation>
+    </message>
 </context>
 </TS>

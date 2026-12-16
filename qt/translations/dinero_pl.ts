@@ -11785,5 +11785,9 @@ Adresy Taproot przywrócono. Aby odzyskać środki P2MR, otwórz Portfel, odblok
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Niektóre z nich były płatnościami, które nigdy nie zostały potwierdzone. Zanim ponownie zapłacisz tej samej osobie, skontaktuj się z nią: stara płatność może jeszcze zostać potwierdzona później.</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Była to płatność, która nigdy nie została potwierdzona. Zanim ponownie zapłacisz tej samej osobie, skontaktuj się z nią: stara płatność może jeszcze zostać potwierdzona później.</translation>
+    </message>
 </context>
 </TS>

@@ -7903,5 +7903,9 @@ A Taproot-címeid visszaálltak. A P2MR-összegek helyreállításához nyisd me
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Némelyikük olyan fizetés volt, amely soha nem lett megerősítve. Mielőtt újra fizetnél ugyanannak a személynek, egyeztess vele: egy régi fizetés később még megerősítést kaphat.</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Ez egy olyan fizetés volt, amely soha nem lett megerősítve. Mielőtt újra fizetnél ugyanannak a személynek, egyeztess vele: egy régi fizetés később még megerősítést kaphat.</translation>
+    </message>
 </context>
 </TS>

@@ -11801,5 +11801,9 @@ Las direcciones Taproot se recuperaron. Para recuperar los fondos P2MR, abre Bil
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Algunos de ellos eran pagos que nunca se confirmaron. Antes de volver a pagar a la misma persona, consúltelo con ella: un pago antiguo todavía puede confirmarse más tarde.</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Era un pago que nunca se confirmó. Antes de volver a pagar a la misma persona, consúltelo con ella: un pago antiguo todavía puede confirmarse más tarde.</translation>
+    </message>
 </context>
 </TS>

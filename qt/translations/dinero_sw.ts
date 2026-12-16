@@ -7903,5 +7903,9 @@ Anwani zako za Taproot zimerejeshwa. Ili kurejesha fedha za P2MR, nenda kwenye P
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Baadhi ya rekodi hizo zilikuwa malipo ambayo hayakuthibitishwa kamwe. Kabla ya kumlipa mtu huyo huyo tena, wasiliana naye kwanza: malipo ya zamani bado yanaweza kuthibitishwa baadaye.</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Rekodi hiyo ilikuwa malipo ambayo hayakuthibitishwa kamwe. Kabla ya kumlipa mtu huyo huyo tena, wasiliana naye kwanza: malipo ya zamani bado yanaweza kuthibitishwa baadaye.</translation>
+    </message>
 </context>
 </TS>

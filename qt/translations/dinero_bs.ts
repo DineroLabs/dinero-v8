@@ -11794,5 +11794,9 @@ Taproot adrese su vraćene. Za oporavak P2MR sredstava otvorite Novčanik, otklj
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Neki od tih zapisa bili su plaćanja koja nikada nisu potvrđena. Prije nego što ponovo platite istoj osobi, provjerite s njom: staro plaćanje se i dalje može potvrditi kasnije.</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Taj zapis je bio plaćanje koje nikada nije potvrđeno. Prije nego što ponovo platite istoj osobi, provjerite s njom: staro plaćanje se i dalje može potvrditi kasnije.</translation>
+    </message>
 </context>
 </TS>
