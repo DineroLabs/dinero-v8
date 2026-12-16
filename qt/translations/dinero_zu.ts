@@ -7903,5 +7903,9 @@ Amakheli akho e-Taproot abuyiselwe. Ukuze ubuyise imali ye-P2MR, vula ikhasi les
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Amanye awo kwakuyizinkokhelo ezingakaze ziqinisekiswe. Ngaphambi kokukhokhela umuntu ofanayo futhi, xhumana naye uqinisekise: inkokhelo endala isengaqinisekiswa kamuva.</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Leli rekhodi kwakuyinkokhelo engakaze iqinisekiswe. Ngaphambi kokukhokhela umuntu ofanayo futhi, xhumana naye uqinisekise: inkokhelo endala isengaqinisekiswa kamuva.</translation>
+    </message>
 </context>
 </TS>

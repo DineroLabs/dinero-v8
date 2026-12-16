@@ -11062,6 +11062,13 @@ target_include_directories(test_wallet_adoption PRIVATE ${CMAKE_SOURCE_DIR}/incl
 target_link_libraries(test_wallet_adoption PRIVATE sqlite3)
 add_test(NAME WalletAdoption COMMAND test_wallet_adoption)
 set_tests_properties(WalletAdoption PROPERTIES LABELS "daemon;wallet;mandatory" TIMEOUT 60)
+# --repair-db opens wallet_<name>.db only, never the copies kept beside it
+# (links only SQLite).
+add_executable(test_db_repair_wallet_files tests/daemon/test_db_repair_wallet_files.cpp src/daemon/db_repair.cpp)
+target_include_directories(test_db_repair_wallet_files PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/daemon)
+target_link_libraries(test_db_repair_wallet_files PRIVATE sqlite3)
+add_test(NAME DbRepairWalletFiles COMMAND test_db_repair_wallet_files)
+set_tests_properties(DbRepairWalletFiles PROPERTIES LABELS "daemon;wallet;mandatory" TIMEOUT 60)
 # The same folder through the real dinerod: start-up refusals and the
 # first-start conversion to wallet index v3. Starts offline nodes on
 # throwaway folders; needs bash, python3 and a POSIX shell environment.
@@ -16736,6 +16743,8 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/wallet/test_wallet_mainnet_readiness.cpp)
     DeleteWhoseStoresCannotBeMovedStillDeletes
     DeleteRefusedWhenTheWalletDatabaseCannotBeRead
     StoresMovedAsideAllOrNothing
+    DeleteMovesTheSetAsideCopiesToLeftover
+    CreateMovesAnEarlierWalletsSetAsideCopiesAside
     InitialOwnerBindingAndConsumedGeneration
     InitialOwnerSeedAndRecordRollbackTogether
     RestoreRefusesUnencryptedAndUnregisteredTargets

@@ -11785,5 +11785,9 @@ Taproot-adresserna är återställda. För P2MR-medel öppnar du Plånbok, låse
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Några av dem var betalningar som aldrig bekräftades. Innan du betalar samma person igen bör du stämma av med personen: en gammal betalning kan fortfarande bekräftas senare.</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Det var en betalning som aldrig bekräftades. Innan du betalar samma person igen bör du stämma av med personen: en gammal betalning kan fortfarande bekräftas senare.</translation>
+    </message>
 </context>
 </TS>

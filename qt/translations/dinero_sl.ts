@@ -9491,5 +9491,9 @@ Naslovi Taproot so obnovljeni. Za sredstva P2MR odprite Denarnica, jo odklenite 
             <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
             <translation>Nekateri od teh zapisov so bila plačila, ki nikoli niso bila potrjena. Preden isti osebi znova plačate, to preverite pri njej: staro plačilo se lahko pozneje še potrdi.</translation>
         </message>
+        <message>
+            <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+            <translation>Ta zapis je bil plačilo, ki ni bilo nikoli potrjeno. Preden isti osebi znova plačate, to preverite pri njej: staro plačilo se lahko pozneje še potrdi.</translation>
+        </message>
     </context>
 </TS>

@@ -86,9 +86,13 @@ inline QString text(const Notice& n, bool payments) {
               .arg(QLocale().toString(n.count), n.file, n.backup);
     if (payments) {
         out += QStringLiteral("\n\n") +
-               QCoreApplication::translate("WalletSetAside",
-                   "Some of them were payments that never confirmed. Before paying the same person again, check "
-                   "with them: an old payment can still confirm later.");
+               (n.count == 1
+                    ? QCoreApplication::translate("WalletSetAside",
+                          "It was a payment that never confirmed. Before paying the same person again, check with "
+                          "them: an old payment can still confirm later.")
+                    : QCoreApplication::translate("WalletSetAside",
+                          "Some of them were payments that never confirmed. Before paying the same person again, "
+                          "check with them: an old payment can still confirm later."));
     }
     return out;
 }

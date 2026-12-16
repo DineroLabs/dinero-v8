@@ -7903,5 +7903,9 @@ Taproot アドレスは復元済みです。P2MR 資金を復元するには「�
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>その中には、一度も承認されなかった支払いが含まれています。同じ相手に再度支払う前に、相手に確認してください。古い支払いが後から承認される可能性があります。</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>この記録は、一度も承認されなかった支払いでした。同じ相手に再度支払う前に、相手に確認してください。古い支払いが後から承認される可能性があります。</translation>
+    </message>
 </context>
 </TS>

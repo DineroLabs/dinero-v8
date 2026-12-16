@@ -7903,5 +7903,9 @@ Je Taproot-adressen zijn hersteld. Om P2MR-tegoeden te herstellen, open je Walle
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Sommige daarvan waren betalingen die nooit zijn bevestigd. Overleg eerst met de ontvanger voordat je dezelfde persoon opnieuw betaalt: een oude betaling kan later alsnog worden bevestigd.</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Het was een betaling die nooit is bevestigd. Overleg eerst met de ontvanger voordat je dezelfde persoon opnieuw betaalt: een oude betaling kan later alsnog worden bevestigd.</translation>
+    </message>
 </context>
 </TS>

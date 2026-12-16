@@ -11794,5 +11794,9 @@ Die Taproot-Adressen sind wiederhergestellt. Öffnen Sie für P2MR-Guthaben „W
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Einige davon waren Zahlungen, die nie bestätigt wurden. Bevor Sie dieselbe Person erneut bezahlen, klären Sie das mit ihr ab: Eine alte Zahlung kann später noch bestätigt werden.</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Es war eine Zahlung, die nie bestätigt wurde. Bevor Sie dieselbe Person erneut bezahlen, klären Sie das mit ihr ab: Eine alte Zahlung kann später noch bestätigt werden.</translation>
+    </message>
 </context>
 </TS>

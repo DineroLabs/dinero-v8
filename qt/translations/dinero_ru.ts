@@ -11785,5 +11785,9 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
         <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Некоторые из них были платежами, которые так и не подтвердились. Прежде чем снова платить тому же человеку, уточните у него: старый платеж еще может подтвердиться позже.</translation>
     </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Это был платеж, который так и не подтвердился. Прежде чем снова платить тому же человеку, уточните у него: старый платеж еще может подтвердиться позже.</translation>
+    </message>
 </context>
 </TS>
