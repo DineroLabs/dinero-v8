@@ -54,6 +54,13 @@ Failed candidates retain the available binaries, source archives and test result
 The Option A release source now carries the SHA-256-pinned Dinero-owned source bundle. The shipping Orchard backend and swap manifests select the owned Orchard; the backend also selects the owned Halo 2. Their committed locks match the qualified owned graph. Cargo resolves the rest of the Rust graph only from the bundled registry and runs offline. `check_owned_rust_sources.py` checks all resolved package paths with an empty Cargo home. CMake verifies and materializes the bundle before building Core or the mobile SDK. Qualification still compares the stock and owned graphs in disposable checkouts. Core v8.2.9 supplies the baseline archive. Mobile signing additionally requires an Orchard-capable build in the history of the published app. An owned-source release tag must descend from the baseline and pass the full qualification and package gates before it can ship. Rollback uses the previous signed release only after the reverse wallet test for that release pair.
 
 
+The owned SDK qualification builds the committed production manifests in a
+clean checkout. Only comparison builds replace the source graph. The Android
+packager strips symbols from a copy with the pinned NDK and checks its ELF
+alignment and exports before recording the delivery digest. The manifest
+retains the original library digest. Gradle must preserve the qualified
+delivery bytes in both APK and AAB.
+
 ## Manual package recovery
 
 A stable Core release uses `vX.Y.Z` or `vX.Y.Z-rN` with a positive numeric revision. The first published stable member of the 8.2.9 version line establishes the floor. A draft, prerelease, RC, or a tag without a published release cannot activate it. A candidate must strictly descend from that floor. Prior-release selection orders revisions numerically and checks the candidate’s own history.
