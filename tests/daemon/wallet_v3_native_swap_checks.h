@@ -89,6 +89,49 @@ TEST(WalletV3NativeSwap, SwapFundingRetainsWithPooledChangeAndKeepsReceipts) {
     f.context.tx_ingress = nullptr;
 }
 
+// A recovery sets a prepared payment aside: its coins are no longer reserved,
+// and its request is never issued again (a signed payment has no expiry, so
+// re-issuing it with other coins could pay twice).
+TEST(WalletV3NativeSwap, SetAsidePaymentFreesItsCoinsAndBlocksItsRequest) {
+    CanonicalRecoveryFixture f(true, true);
+    (void)f.MineToWallet();
+    NativeV3IndexScope v3(f, "v3-native-swap-set-aside-index");
+    std::string error;
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    f.context.tx_ingress = f.f.ingress.get();
+    auto request = V3SwapFundingRequest(WalletService::AcquireWalletUse(f.wallet)->Wallet());
+    auto owner = MakeRetainedSwapFundingOwner(f.context);
+    swap::PreparedDinFunding prepared;
+    ASSERT_NO_THROW(prepared = owner(request, swap::DinFundingOperation::Prepare, {}));
+    {
+        auto use = WalletService::AcquireWalletUse(f.wallet);
+        auto lease = use->Wallet().AcquireDatabaseLease();
+        ASSERT_EQ(sqlite3_exec(lease->Database(), "BEGIN IMMEDIATE", nullptr, nullptr, nullptr), SQLITE_OK);
+        {
+            auto pin = lease->CopyRecoverySeed(lease->Session());
+            const auto removed = lease->SetAsidePendingPaymentsInTransaction(*pin, {prepared.txid});
+            ASSERT_EQ(removed.size(), 1u);
+            EXPECT_EQ(removed.front().txid, prepared.txid);
+            EXPECT_TRUE(lease->ReadPendingPaymentsInTransaction(*pin).empty());
+        }
+        ASSERT_EQ(sqlite3_exec(lease->Database(), "COMMIT", nullptr, nullptr, nullptr), SQLITE_OK);
+    }
+    EXPECT_TRUE(WalletService::AcquireWalletUse(f.wallet)->Wallet().getPendingPayments().empty())
+        << "the set-aside payment no longer reserves its coins";
+    // Asking again must not sign a new payment for the request: it either
+    // refuses or hands back the set-aside body itself.
+    try {
+        const auto again = owner(request, swap::DinFundingOperation::Prepare, {});
+        EXPECT_EQ(again.raw, prepared.raw) << "a set-aside request was signed again";
+    } catch (const std::exception& e) {
+        EXPECT_NE(std::string(e.what()).find("set aside"), std::string::npos) << e.what();
+    }
+    EXPECT_TRUE(WalletService::AcquireWalletUse(f.wallet)->Wallet().getPendingPayments().empty())
+        << "nothing new was staged for a set-aside request";
+    f.context.tx_ingress = nullptr;
+}
+
 // v8.2.5: an ordinary one-recipient wallet.sendmany works on a native v3
 // wallet too (it shares the bound path): change on a pooled address, no new
 // address row, receipts certified, mined and delivered.

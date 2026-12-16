@@ -45,6 +45,8 @@
 # failed on the exact outpoint).
 set -uo pipefail
 
+source "$(dirname "${BASH_SOURCE[0]}")/helpers/daemon_process_cleanup.sh"
+
 # Resolve dinerod: honour $DINEROD when set (and require it to be
 # executable), else fall back to the in-tree build for manual runs.
 # Without this the assignment below CLOBBERED $DINEROD, so an arbitrary
@@ -63,7 +65,6 @@ else
         exit 1
     }
 fi
-BASE_PORT="${BASE_PORT:-37200}"
 BASE_HEIGHT="${BASE_HEIGHT:-200}"    # snapshot base (large enough that slowed replay >> forward sync)
 POST_BASE_K="${POST_BASE_K:-5}"      # blocks the source mines PAST base (small)
 BG_DELAY_MS="${BG_DELAY_MS:-200}"    # per-block genesis->base replay delay on the consumer
@@ -117,10 +118,6 @@ EXPECT_SELFHEAL_FATAL="${EXPECT_SELFHEAL_FATAL:-0}"  # neuter: assert the un-fix
 MUTATOR="${MUTATOR:-}"
 CHECKPOINT_INTERVAL="${CHECKPOINT_INTERVAL:-500}"
 
-SRC_RPC=$((BASE_PORT + 0)); SRC_P2P=$((BASE_PORT + 100)); SRC_WS=$((BASE_PORT + 200))
-CON_RPC=$((BASE_PORT + 1)); CON_P2P=$((BASE_PORT + 101)); CON_WS=$((BASE_PORT + 201))
-CTL_RPC=$((BASE_PORT + 2)); CTL_P2P=$((BASE_PORT + 102)); CTL_WS=$((BASE_PORT + 202))
-
 WORK="$(mktemp -d -t dinero_fwd_connect_XXXXXX)"
 printf '[INFO] workdir: %s\n' "$WORK"
 SRC_DIR="$WORK/source"; CON_DIR="$WORK/consumer"; CTL_DIR="$WORK/control-no-snapshot"
@@ -160,6 +157,21 @@ if [[ "$CORRUPTION_RECOVERY_MODE" == "1" ]]; then
     [[ -x "$MUTATOR" ]] || fail "recovery mode requires executable MUTATOR"
 fi
 
+if [[ -n "${BASE_PORT:-}" ]]; then
+    SRC_RPC=$((BASE_PORT + 0))
+    SRC_P2P=$((BASE_PORT + 100))
+    SRC_WS=$((BASE_PORT + 200))
+    CON_RPC=$((BASE_PORT + 1))
+    CON_P2P=$((BASE_PORT + 101))
+    CON_WS=$((BASE_PORT + 201))
+    CTL_RPC=$((BASE_PORT + 2))
+    CTL_P2P=$((BASE_PORT + 102))
+    CTL_WS=$((BASE_PORT + 202))
+else
+    ports="$(dinero_allocate_ports 9)" || fail "could not allocate loopback ports"
+    read -r SRC_RPC SRC_P2P SRC_WS CON_RPC CON_P2P CON_WS CTL_RPC CTL_P2P CTL_WS <<<"$ports"
+fi
+
 cookie_for() {
     if [[ -f "$1/.cookie" ]]; then tr -d '\n' < "$1/.cookie"; return 0; fi
     if [[ -f "$1/regtest/.cookie" ]]; then tr -d '\n' < "$1/regtest/.cookie"; return 0; fi
@@ -181,8 +193,9 @@ start_node() {  # <datadir> <rpcport> <p2pport> <wsport> <logfile> [extra args..
     "$DINEROD" --regtest --consensus-state-commitment-height=4294967295 --datadir="$datadir" \
         --rpcport="$rpcport" --port="$p2pport" --wallet-socket-port="$wsport" \
         --listen=1 "$@" > "$logfile" 2>&1 &
-    local i
+    local pid="$!" i
     for i in $(seq 1 90); do
+        dinero_process_is_running "$pid" || fail "node on rpc port $rpcport ($datadir) exited during startup"
         if rpc "$rpcport" "$datadir" getblockcount 2>/dev/null | jq -e '.result >= 0' >/dev/null 2>&1; then
             return 0
         fi

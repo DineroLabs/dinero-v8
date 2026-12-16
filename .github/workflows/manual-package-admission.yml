@@ -1,0 +1,61 @@
+name: Admit a manual Core package
+on:
+  workflow_call:
+    outputs:
+      candidate:
+        description: Exact source admitted for packaging
+        value: ${{ jobs.admit.outputs.candidate }}
+    inputs:
+      packager:
+        required: true
+        type: string
+      candidate_source:
+        type: string
+      release_tag:
+        type: string
+      qualification_run:
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+  packages: read
+
+jobs:
+  admit:
+    runs-on: ubuntu-24.04
+    outputs:
+      candidate: ${{ steps.gate.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        env:
+          PACKAGER: ${{ inputs.packager }}
+          CANDIDATE_SOURCE: ${{ inputs.candidate_source }}
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+        run: python3 scripts/ci/shielded_stack/package_admission.py source "$PACKAGER" >> "$GITHUB_OUTPUT"
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SELECTED_SOURCE: ${{ steps.select.outputs.source }}
+        run: |
+          args=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then args+=(--event-tag "$GITHUB_REF_NAME"); fi
+          python3 scripts/ci/shielded_stack/release_gate.py "$SELECTED_SOURCE" "${args[@]}"
+      - name: Verify the successful qualification attempt and its retained evidence
+        if: steps.gate.outputs.active == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUALIFICATION_RUN: ${{ inputs.qualification_run }}
+          CANDIDATE: ${{ steps.gate.outputs.candidate }}
+          PRIOR: ${{ steps.gate.outputs.prior }}
+          PRIOR_TAG: ${{ steps.gate.outputs.prior_tag }}
+        run: |
+          python3 scripts/ci/shielded_stack/package_admission.py verify > "$RUNNER_TEMP/admission"
+          evidence=$(sed -n 's/^evidence=//p' "$RUNNER_TEMP/admission")
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker manifest inspect "$evidence" > /dev/null
+          echo "Reused $evidence from $QUALIFICATION_RUN" >> "$GITHUB_STEP_SUMMARY"

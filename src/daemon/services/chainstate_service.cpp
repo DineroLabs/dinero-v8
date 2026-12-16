@@ -24,6 +24,7 @@
 #include "consensus/utreexo_maturity_leaf_activation.h"
 #include "consensus/csn_replay_data.h"
 #include "daemon/services/chainstate_service.h"
+#include "daemon/wallet_adoption.h"
 #include "daemon/runtime_replay_cancellation.h"
 #include "consensus/candidate_ancestry.h"
 #include "daemon/runtime_reorg_readmission.h"
@@ -7788,8 +7789,25 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
             std::optional<RuntimeOutboxCursor> observed_head;
             {
             const auto coverage=getRuntimeWalletCoverageV3(wallet,session,metadata_index,material_limit_bytes);
-            if(!coverage.ok())return coverage.status();
+            // A stored refusal belongs to the attempt that made it: any later
+            // attempt that does not end in a refusal clears it.
+            if(!coverage.ok()){wallet.ClearLegacyReconcileRefusal(session);return coverage.status();}
             const auto& source=**coverage;
+            bool source_behind_headers=false;
+            if(!native) {
+                // The reconcile drops a never-confirmed row as cancelled only
+                // with positive evidence that no later block can hold it: a
+                // best header at the checked tip AND a peer-reported network
+                // height no higher. An offline or just-restarted node has no
+                // peer height yet (or only its own stored headers), so it
+                // keeps the retryable catch-up instead.
+                const auto sync=GetSyncSnapshot();
+                const bool known_at_tip=test_best_header_height_
+                    ? *test_best_header_height_<=source.TipHeight()
+                    : sync.has_best_header && uint32_t(sync.best_header_height)<=source.TipHeight() &&
+                      ibd_network_height_>0 && ibd_network_height_<=source.TipHeight();
+                source_behind_headers=!known_at_tip;
+            }
             // The expensive source replay above owns no selected or wallet
             // lock. Each durable wallet/index commit below holds selected
             // ownership in the established selected -> wallet -> index order.
@@ -7813,8 +7831,27 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
                 };
                 if(native)RuntimeOrdinaryDelivery::ReconcileNativeTransparentCoverageV3(
                     wallet,metadata_index,source,fenced);
-                else RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(
-                    wallet,metadata_index,source,fenced);
+                else {
+                    try {
+                        RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(
+                            wallet,metadata_index,source,fenced,source_behind_headers);
+                    } catch(const LegacyReconcileWaiting& waiting) {
+                        // Retryable: remember why, for the balance reply.
+                        wallet.ClearLegacyReconcileRefusal(session);
+                        wallet.NoteLegacyReconcileWait(session,waiting.reason);
+                        throw;
+                    } catch(const LegacyReconcileRefused& refused) {
+                        // Logged once per wallet session, so a support log
+                        // shows the cause even though nothing is stored.
+                        if(wallet.NoteLegacyReconcileRefusal(session,refused.refusal) && logger_)
+                            logger_->warning(std::string("[WalletRecovery] ")+refused.what());
+                        return Status::Invalid;
+                    } catch(...) {
+                        wallet.ClearLegacyReconcileRefusal(session);
+                        throw;
+                    }
+                    wallet.ClearLegacyReconcileRefusal(session);
+                }
             }
             applied_at.emplace(RuntimeIndexProgress{source.Head(),source.Origin().OriginHash(),
                 source.TipHash(),source.Origin().OriginHeight(),source.TipHeight()});
@@ -10176,12 +10213,12 @@ bool ChainstateService::HasStoredBlockBody(const uint256& hash) const {
 // import loop perpetually re-requests already-downloaded blocks and the branch
 // tip never becomes a reorg candidate. Mirror block_acceptor's metadata write
 // for the store-only case, preserving any existing undo reference.
-void ChainstateService::PersistStoredBodyPosition(const uint256& hash, const FilePosition& pos) {
+bool ChainstateService::PersistStoredBodyPosition(const uint256& hash, const FilePosition& pos) {
     // The scheduler invokes this outside its mutex. Serialize publication with
     // ConnectTip's failed-read quarantine so an older failed read cannot mark
     // the newly repaired body unreadable after we clear it.
     auto activation_lock = AcquireBlockIngressActivationLock();
-    if (!chain_db_) return;
+    if (!chain_db_) return false;
     // A stored body that the reader for its kind can read back. The historical
     // decoder cannot read a block that holds an Orchard transaction; at an
     // activated height such a body is read through the typed reader.
@@ -10216,7 +10253,7 @@ void ChainstateService::PersistStoredBodyPosition(const uint256& hash, const Fil
     if (pos.offset > std::numeric_limits<uint32_t>::max()) {
         if (logger_) logger_->warning("[#309] PersistStoredBodyPosition: data offset exceeds uint32 for " +
                                       hash.GetHex().substr(0, 16));
-        return;
+        return false;
     }
     // A block that holds an Orchard transaction and already has a readable
     // body keeps it. The archival helper below judges "already readable" with
@@ -10224,7 +10261,7 @@ void ChainstateService::PersistStoredBodyPosition(const uint256& hash, const Fil
     // position to every newly delivered copy and reported the good one stale.
     if (typed_body_readable()) {
         release_readable_quarantine();
-        return;
+        return true;
     }
     const auto persist_result = storage::PersistVerifiedArchivalBodyPosition(
         *chain_db_, block_storage_.get(), hash, pos);
@@ -10238,7 +10275,7 @@ void ChainstateService::PersistStoredBodyPosition(const uint256& hash, const Fil
                 logger_->info("[#309] persisted body position " + hash.GetHex().substr(0, 16));
             }
         }
-        return;
+        return true;
     }
 
     ChainDB::PersistedHeaderMetadata metadata;
@@ -10289,14 +10326,14 @@ void ChainstateService::PersistStoredBodyPosition(const uint256& hash, const Fil
                                "in ChainDB, the block index, or the header chain — position "
                                "DISCARDED, body unreadable: " + hash.GetHex().substr(0, 16));
             }
-            return;
+            return false;
         }
     } else {
         if (logger_) {
             logger_->warning("[#309] PersistStoredBodyPosition: existing metadata check failed for " +
                              hash.GetHex().substr(0, 16));
         }
-        return;
+        return false;
     }
     metadata.file_number = pos.file_number;
     metadata.data_pos = static_cast<uint32_t>(pos.offset);
@@ -10314,6 +10351,7 @@ void ChainstateService::PersistStoredBodyPosition(const uint256& hash, const Fil
                           std::to_string(metadata.height) + " " + hash.GetHex().substr(0, 16));
         }
     }
+    return st == Status::Ok;
 }
 
 StatusOr<Block> ChainstateService::ReadStoredBlock(const uint256& hash) const {
@@ -13435,7 +13473,17 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                 // fetching in both modes. A competing branch keeps the full walk.
                 const bool stop_at_first_gap = !importing_competing_branch;
 
+                // See HasBranchDataToConnectedBase. Cleared on every way out
+                // of the loop, and for any entry that is not offered.
+                struct ProvenReset {
+                    const CBlockIndex*& proven;
+                    ~ProvenReset() { proven = nullptr; }
+                } proven_reset{import_pass_branch_data_proven_};
+                import_pass_branch_data_proven_ = nullptr;
+
                 for (const auto& entry : branch_path) {
+                    const CBlockIndex* const proven_parent = import_pass_branch_data_proven_;
+                    import_pass_branch_data_proven_ = nullptr;
                     CBlockIndex* idx = FindBlockIndex(entry.hash);
                     if (!idx) {
                         idx = AddBlockIndex(entry.header, entry.height);
@@ -13545,7 +13593,14 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                         return;
                     }
                     idx->status |= BLOCK_HAVE_DATA;
-                    AddCandidate(idx);
+                    import_pass_branch_data_proven_ = proven_parent;
+                    // Hand this entry's answer to its child. AddCandidate has
+                    // just evaluated it (with the parent's answer in place):
+                    // an entry it accepted is eligible, and an eligible entry
+                    // has its branch data down to a connected base. Asking
+                    // again here would repeat the whole walk for every entry
+                    // that is NOT eligible (a branch above a missing body).
+                    import_pass_branch_data_proven_ = AddCandidate(idx) ? idx : nullptr;
                     if (!IsEligibleForCandidacy(idx->status) && logger_) {
                         logger_->debug("[ActivateBestChain] Block at height " +
                                       std::to_string(idx->height) +
@@ -13554,6 +13609,8 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                     }
                     imported_blocks++;
                 }
+                // The loop is over: nothing below may see what it remembered.
+                import_pass_branch_data_proven_ = nullptr;
 
                 if (!missing_block_bodies.empty()) {
                     if (logger_) {
@@ -17263,6 +17320,19 @@ consensus::SnapshotImportResult ChainstateService::LoadSnapshotFromRpc(
         return result;
     };
 
+    // A wallet recovery folder exists to rebuild wallet history from the
+    // first block. A snapshot loaded into it would make that impossible and
+    // would leave the folder refused at its next start. The start-up
+    // settings are already refused; this closes the same door at runtime.
+    if (!datadir_.empty()) {
+        std::error_code marker_error;
+        const auto marker = std::filesystem::symlink_status(
+            std::filesystem::path(datadir_) / daemon::kRecoveryTargetMarker, marker_error);
+        if (marker_error ? marker_error != std::errc::no_such_file_or_directory
+                         : marker.type() != std::filesystem::file_type::not_found)
+            return refuse("This is a wallet recovery folder: it rebuilds wallet history from the first block "
+                          "and cannot load a snapshot");
+    }
     const auto state = snapshot_bootstrap_state_.load();
     if (state == State::Loading)
         return refuse("Configured snapshot bootstrap is already loading; retry after it finishes");
@@ -18828,9 +18898,9 @@ void ChainstateService::UpdateChainwork(CBlockIndex* block_index) {
     }
 }
 
-void ChainstateService::AddCandidate(CBlockIndex* block_index) {
+bool ChainstateService::AddCandidate(CBlockIndex* block_index) {
     std::lock_guard<AnnotatedRecursiveMutex> lock(activation_mutex_);
-    if (!block_index) return;
+    if (!block_index) return false;
 
     // P0 invariant: single eligibility gate for all candidate paths.
     // #309: a not-yet-connected side branch with whole-branch data is a valid
@@ -18842,14 +18912,14 @@ void ChainstateService::AddCandidate(CBlockIndex* block_index) {
                           " height=" + std::to_string(block_index->height) +
                           " (needs BLOCK_VALID_CHAIN + BLOCK_HAVE_DATA, no failure flags)");
         }
-        return;
+        return false;
     }
     if (HasInvalidAncestor(block_index)) {
         if (logger_) {
             logger_->debug("[AddCandidate] Rejected: height=" + std::to_string(block_index->height) +
                            " has invalid ancestor");
         }
-        return;
+        return false;
     }
 
     // Remove parent from candidates (no longer a tip)
@@ -18860,11 +18930,14 @@ void ChainstateService::AddCandidate(CBlockIndex* block_index) {
     // Add this block as a new tip
     candidates_.insert(block_index);
 
+    // Debug, not info: the branch import offers every stored block again on
+    // each pass, and at info this line alone wrote gigabytes during one sync.
     if (logger_) {
-        logger_->info("[AddCandidate] Added: height=" + std::to_string(block_index->height) +
+        logger_->debug("[AddCandidate] Added: height=" + std::to_string(block_index->height) +
                      ", chainwork=..." + block_index->chainwork.substr(48, 16) +
                      ", status=" + std::to_string(block_index->status));
     }
+    return true;
 }
 
 void ChainstateService::RemoveCandidate(CBlockIndex* block_index) {
@@ -18879,6 +18952,21 @@ void ChainstateService::RemoveCandidate(CBlockIndex* block_index) {
 // a body gap above the base or if the branch never roots in the valid chain.
 bool ChainstateService::HasBranchDataToConnectedBase(CBlockIndex* block_index) {
     std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+    // The header-branch import offers a branch bottom-up, so each entry's
+    // parent was checked a moment earlier in the same pass. Both walks below
+    // answer "this block's own conditions hold, and the parent's answer is
+    // yes"; with the parent's answer in hand the walk is one step. Without
+    // this the import walked every stored block's whole ancestry on every
+    // pass: with 38,000 downloaded blocks waiting, about 700 million steps
+    // for each block connected, which slowed a full sync to a crawl.
+    if (import_pass_branch_data_proven_ && block_index &&
+        block_index->pprev == import_pass_branch_data_proven_ &&
+        !(block_index->status & (BLOCK_FAILED_VALID | BLOCK_FAILED_CHILD)) &&
+        (block_index->status & BLOCK_HAVE_DATA) &&
+        block_index->prev_hash == block_index->pprev->hash &&
+        uint64_t(block_index->pprev->height) + 1 == block_index->height)
+        return true;
+    ++branch_data_full_walks_;
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     if(orchard_snapshot_startup_) {
         const auto& floor=orchard_snapshot_startup_->base;
@@ -28775,6 +28863,12 @@ void ChainstateService::StartBackgroundValidation() {
         return;
     }
 
+    // An exited worker still owns a joinable thread until shutdown or reset.
+    if (bg_validation_thread_ && bg_validation_thread_->joinable()) {
+        logger_->warning("[BackgroundValidation] Previous worker stopped. Restart after correcting the error.");
+        return;
+    }
+
     logger_->info("═══════════════════════════════════════════════════════════════════════");
     logger_->info("🔍 STARTING BACKGROUND VALIDATION");
     logger_->info("═══════════════════════════════════════════════════════════════════════");
@@ -28891,10 +28985,25 @@ void ChainstateService::BackgroundValidationWorker() {
     util::SetThreadName("din-bgvalidate");  // #298: readable gdb backtraces
     logger_->info("[BackgroundValidation] Worker thread started");
 
+    // Both archival workers wait for stored bodies. The scheduler copies
+    // the callback before releasing its lock, so it may outlive a stop.
+    bg_validation_body_arrived_.store(false);
+    if (auto* ctx = DaemonContext::instance(); ctx && ctx->block_download) {
+        ctx->block_download->SetOnBackfillBodyStored([weak = weak_from_this()] {
+            const auto service = weak.lock();
+            if (!service || !service->bg_validation_awaiting_bodies_.load()) return;
+            service->bg_validation_body_arrived_.store(true);
+            service->bg_validation_cv_.notify_one();
+        });
+    }
+
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     // v6 authenticates Orchard and the parent catalog, not the legacy v5
     // records digest. Never send an Orchard body to the historical parser.
     if(orchard_snapshot_startup_) {
+        struct ArchiveReadError : std::runtime_error {
+            using std::runtime_error::runtime_error;
+        };
         try {
             std::shared_ptr<ChainDB> db;std::shared_ptr<BlockStorage> files;
             std::shared_ptr<consensus::HeaderChainSelector> headers;
@@ -28935,18 +29044,43 @@ void ChainstateService::BackgroundValidationWorker() {
             }
             if(!previous.IsNull())throw std::runtime_error("v6 archival replay genesis ancestry mismatch");
             OrchardParentReplay parent({parent_height,historical_parent.hash,historical_parent.work},SelectedParentReplayWorkLimits());
-            // A missing body retains the private replay at the first gap. A
-            // durable progress marker never skips execution after restart.
-            const auto wait_for_body=[&](uint32_t height,const uint256& hash) {
-                if(bg_validation_should_stop_.load())throw std::runtime_error("Validation stopped by user");
-                assumeutxo_lifecycle_->OnMissingBodies(baseline.state.height-height+1);
-                if(auto* context=DaemonContext::instance();context&&context->block_download)
-                    context->block_download->RequestMissingBackfillBodies({{hash,height}});
-                bg_validation_awaiting_bodies_.store(true);
-                std::unique_lock<std::mutex> wait(bg_validation_wait_mutex_);
-                bg_validation_cv_.wait_for(wait,std::chrono::seconds(1),[this]{return bg_validation_should_stop_.load();});
-                bg_validation_awaiting_bodies_.store(false);
-                assumeutxo_lifecycle_->Tick(std::chrono::steady_clock::now());
+            // The header ancestry was captured above. Only a missing body with
+            // no locator is a download gap. A missing/truncated file can also
+            // produce NotFound, but spinning on it cannot repair a local read.
+            const auto read_body = [&](uint32_t height, const uint256& hash, auto read) {
+                const auto failure = [&](const std::string& reason) {
+                    return ArchiveReadError("v6 archival replay cannot read block at height " +
+                        std::to_string(height) + " (" + hash.GetHex() + "): " + reason);
+                };
+                for (;;) {
+                    if (bg_validation_should_stop_.load()) throw std::runtime_error("Validation stopped by user");
+                    // Check before reading so concurrent publication cannot make
+                    // an earlier NotFound look like a failed disk read.
+                    const auto metadata = db->getHeaderMetadata(hash);
+                    if (!metadata.ok()) throw failure(std::string("header metadata ") + StatusToString(metadata.status()));
+                    const bool indexed = metadata->data_size != 0;
+                    try {
+                        auto body = read(indexed);
+                        if (body.ok()) return std::move(*body);
+                        if (indexed || body.status() != Status::NotFound) {
+                            throw failure(std::string(indexed ? "stored body " : "body ") + StatusToString(body.status()));
+                        }
+                    } catch (const std::filesystem::filesystem_error& error) {
+                        throw failure(error.code().message());
+                    }
+                    assumeutxo_lifecycle_->OnMissingBodies(baseline.state.height - height + 1);
+                    if (auto* context = DaemonContext::instance(); context && context->block_download) {
+                        context->block_download->SetBackfillValidationFrontier(hash, height);
+                    }
+                    bg_validation_awaiting_bodies_.store(true);
+                    std::unique_lock<std::mutex> wait(bg_validation_wait_mutex_);
+                    bg_validation_cv_.wait_for(wait, std::chrono::seconds(1), [this] {
+                        return bg_validation_should_stop_.load() || bg_validation_body_arrived_.exchange(false);
+                    });
+                    bg_validation_awaiting_bodies_.store(false);
+                    wait.unlock();
+                    assumeutxo_lifecycle_->Tick(std::chrono::steady_clock::now());
+                }
             };
             const auto progress=[&](uint32_t height) {
                 if(bg_validation_should_stop_.load())throw std::runtime_error("Validation stopped by user");
@@ -28958,26 +29092,23 @@ void ChainstateService::BackgroundValidationWorker() {
             };
             for(uint32_t height=0;height<=parent_height;++height) {
                 const auto row=history.HeaderAt(height);
-                for(;;) {
-                    if(bg_validation_should_stop_.load())throw std::runtime_error("Validation stopped by user");
-                    const auto body=storage::ReadArchivalBlock(*db,files.get(),row.hash);
-                    if(!body.ok()){wait_for_body(height,row.hash);continue;}
-                    parent.Append(*body,height,row.work);history.RecordBody(height,*body);break;
-                }
+                const auto body = read_body(height, row.hash, [&](bool indexed) {
+                    return storage::ReadArchivalBlock(*db, files.get(), row.hash, indexed
+                        ? storage::ArchivalReadMode::RequireFlatfiles : storage::ArchivalReadMode::AllowLegacyFallback);
+                });
+                parent.Append(body,height,row.work);history.RecordBody(height,body);
                 progress(height);
             }
             parent.Finish();history.Finish();
             OrchardBranchReplay branch(parent,history,{baseline.state.height,baseline.state.block_hash,baseline.base_catalog.work});
             for(size_t offset=0;offset<suffix.size();++offset) {
                 const auto height=uint32_t(activation+offset);const auto& row=suffix[offset];
-                for(;;) {
-                    if(bg_validation_should_stop_.load())throw std::runtime_error("Validation stopped by user");
-                    const auto body=ReadRuntimeBlockUnderLock(*db,files.get(),row.hash,height);
-                    if(!body.ok()){wait_for_body(height,row.hash);continue;}
-                    if(!body->IsOrchardProfile())throw std::runtime_error("v6 archival replay body profile mismatch");
-                    const auto now=std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-                    branch.Append(body->Orchard(),height,row.work,uint64_t(now));break;
-                }
+                const auto body = read_body(height, row.hash, [&](bool) {
+                    return ReadRuntimeBlockUnderLock(*db, files.get(), row.hash, height);
+                });
+                if(!body.IsOrchardProfile())throw std::runtime_error("v6 archival replay body profile mismatch");
+                const auto now=std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+                branch.Append(body.Orchard(),height,row.work,uint64_t(now));
                 progress(height);
             }
             branch.Finish();
@@ -29005,6 +29136,13 @@ void ChainstateService::BackgroundValidationWorker() {
                 baseline.state.block_hash.GetHex(),0,std::chrono::steady_clock::now()))
                 throw std::runtime_error("v6 archival replay lifecycle completion refused");
             OnBackgroundValidationComplete(true,"");
+        } catch (const ArchiveReadError& error) {
+            // No conclusion about the snapshot's validity can be drawn from
+            // a local read failure. Keep history incomplete for a later restart.
+            std::lock_guard<std::mutex> lock(bg_validation_mutex_);
+            bg_validation_status_ = BackgroundValidationStatus::Failed;
+            bg_validation_error_ = std::string(error.what()) + ". Check local block storage and restart to retry.";
+            logger_->error("[BackgroundValidation] " + bg_validation_error_);
         } catch(const std::exception& error){OnBackgroundValidationComplete(false,error.what());}
         return;
     }
@@ -29014,29 +29152,6 @@ void ChainstateService::BackgroundValidationWorker() {
         if (!chain_db_) {
             OnBackgroundValidationComplete(false, "ChainDB not available");
             return;
-        }
-
-        // #298 wake-on-store: register the scheduler callback so a freshly
-        // stored pre-base body wakes this worker immediately (the 30s rescan
-        // becomes a backstop, not the primary cadence). The callback only
-        // touches the atomic + cv, so it is safe to fire from the scheduler's
-        // post-store path. The stop paths clear this callback after join() to
-        // avoid a use-after-free on [this] if a body lands during shutdown.
-        // Clear any stale wake left set when a previous worker exited via the
-        // should_stop short-circuit, so the first rescan wait of this run is
-        // not skipped on the reset→reload recovery path.
-        bg_validation_body_arrived_.store(false);
-        if (auto* ctx = DaemonContext::instance(); ctx && ctx->block_download) {
-            ctx->block_download->SetOnBackfillBodyStored([this]{
-                // #298: only wake validation when it is genuinely WAITING for
-                // re-requested gap bodies. During bulk backfill a body is
-                // stored ~40k times; waking (and full-rescanning) on each would
-                // be pathological. When not awaiting, validation paces itself
-                // on the 30s cv timeout and picks up batches.
-                if (!bg_validation_awaiting_bodies_.load()) return;
-                bg_validation_body_arrived_.store(true);
-                bg_validation_cv_.notify_one();
-            });
         }
 
         EnsureAssumeUtxoLifecycle();

@@ -3,6 +3,7 @@
 #include "walletrecoverypolicy.h"
 #include "orcharddisplaypolicy.h"
 #include "walletcatchup.h"
+#include "walletsetaside.h"
 #include <optional>
 #include <QFrame>
 #include <QMainWindow>
@@ -18,6 +19,7 @@
 #include <QVector>
 #include <QSet>
 #include <QStaticText>
+#include <QElapsedTimer>
 #include <cstdint>
 #include "debugconsole.h"
 #include "connection_manager.h"
@@ -27,6 +29,8 @@ class RpcClient;
 class ChangeAddressManager;
 class TransactionTracker;
 class AdvisoryBannerQueue;
+class DesktopShell;
+class MiningCinema;
 
 class AiPanel;
 class AiStatusStrip;
@@ -72,6 +76,9 @@ class MainWindow : public QMainWindow {
   friend class OverviewColumnsTest;
   friend class WalletLayoutTest;
   friend class MiningOutputZoomTest;
+  friend class DesktopShell;
+  friend class DesktopShellTest;
+  DesktopShell* desktop_ = nullptr;
 public:
   explicit MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
                       QWidget* parent = nullptr);
@@ -125,6 +132,7 @@ private Q_SLOTS:
   void onDeriveNewAddress();
   void onUnlockCountdownTick();  // Update countdown timer display
   void checkRescanStatus();      // Check if wallet is rescanning
+  void updateRestoreRecoveryNotice(const QJsonObject& walletInfo);  // wallet.getrestorestatus
   void updateWalletUIState();    // Update all wallet-dependent UI elements
   bool isRescanSafeModeError(const QString& errorText) const;
   void scheduleSafeModeRescanRetry(const QString& errorText);
@@ -232,7 +240,11 @@ private:
   void updateStratumIdentityLabel();
   void applyMiningFocusDim(bool enabled);
   void updateMiningFocusDimState();
+  bool miningOutputVisible() const;
   void setMiningOutputCinematicEnabled(bool enabled);
+  void updateMiningCinemaReadings();
+  void showMiningCandidate(qint64 height);
+  void updateSv2Display(const QString& event, const QJsonObject& data);
   void updateMiningOutputCinematicFrame();
   void updateWalletSwitcherState();
   bool shouldIgnoreWalletScopedResult(const QString& method) const;
@@ -250,6 +262,7 @@ private:
   void updateWalletAddressModeUi();
   void updateReceiveModeUi();
   void applyPrimaryAddressesToReceiveTab();
+  void updateSetAsideNotice(const QJsonObject& walletinfo);  // walletsetaside.h
   void updateSendModeUi();
   void updateWalletBalanceDisplay();
   void showWalletBalanceUnavailable(bool transientCatchUp = false);
@@ -701,7 +714,14 @@ private:
   QTimer* miningStatsTimer_; // Update stats every second
   QTimer* miningFocusDimTimer_; // Delayed dimming when mining tab is active
   QTimer* miningCinematicTimer_; // Cinematic matrix background while mining
-  int miningCinematicFrame_ = 0;
+  quint64 miningCinematicFrame_ = 0;
+  MiningCinema* miningCinema_ = nullptr;
+  bool miningLogOnly_ = false;
+  int miningCinemaFps_ = 12;
+  bool immersiveTimer_ = false;
+  QElapsedTimer miningCinemaClock_;
+  qint64 nextMiningSampleMs_ = 0;
+  qint64 sv2JobHeight_ = 0;
   struct MiningHashSample {
     quint32 nonce = 0;
     QString hash;
@@ -748,6 +768,12 @@ private:
   // Wallet lock/unlock (single toggle button with status in text)
   QPushButton* btnWalletLock_;      // Shows status + toggles Lock/Unlock
   QFrame* recoveryReminder_ = nullptr;  // "your recovery words are not confirmed" (recoverywordspolicy.h)
+  QFrame* setAsideNotice_ = nullptr;  // records removed when a recovered wallet was set up (walletsetaside.h)
+  QLabel* lblSetAsideNotice_ = nullptr;
+  QString setAsideSeenKey_;
+  QLabel* lblRestoreRecovery_ = nullptr;  // lasting restore status (walletnameutils.h restoreRecoveryNotice)
+  QSet<QString> restoreCompleteShown_;  // wallets whose completed restore is shown this session
+  bool restoreStatusUnfinished_ = false;  // the open wallet's restore is not finished: keep asking
   QPushButton* btnEncryptWallet_;
   class QComboBox* cmbWalletSelector_;
   QPushButton* btnLoadWallet_;

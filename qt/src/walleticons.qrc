@@ -1,5 +1,7 @@
 <RCC>
   <qresource prefix="/wallet-icons">
+    <file alias="dinero-small.png">../../resources/DIN.iconset/icon_16x16.png</file>
+    <file alias="dinero-large.png">../../resources/DIN.iconset/icon_512x512@2x.png</file>
     <file alias="dinero.png">../../resources/DIN.iconset/icon_32x32@2x.png</file>
     <file alias="bitcoin.png">../assets/wallet/bitcoin.png</file>
     <file alias="zcash.png">../assets/wallet/zcash.png</file>

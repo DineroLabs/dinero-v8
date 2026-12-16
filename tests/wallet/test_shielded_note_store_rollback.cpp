@@ -99,6 +99,31 @@ TEST_F(ShieldedNoteStoreRollbackTest, RemovesOnlyPendingWalletMutation) {
               }), 1);
 }
 
+// A wallet recovered on a v3 node drops a never-mined shield or unshield
+// from its transparent rows. That is safe only because this store does not
+// count such a transaction either: a note it would create is pending
+// (neither balance nor spendable), and a note it would spend is marked
+// pending-spent, which reopening the store rolls back.
+TEST_F(ShieldedNoteStoreRollbackTest, NeverMinedShieldedSideIsNotCountedAndRollsBackOnReopen) {
+    const auto spend_key = HashWithByte(0x41);
+    ASSERT_TRUE(store_.AddNote(70, spend_key, HashWithByte(0x42), HashWithByte(0x43),
+                               HashWithByte(0x44), 7, 10));
+    ASSERT_EQ(store_.GetBalance(), 70U);
+    // A never-mined shield's output.
+    ASSERT_TRUE(store_.AddPendingNote(500, HashWithByte(0x51), HashWithByte(0x52),
+                                      HashWithByte(0x53), HashWithByte(0x54), 0));
+    EXPECT_EQ(store_.GetBalance(), 70U) << "a pending note is not balance";
+    for (const auto& note : store_.ListUnspent())
+        EXPECT_NE(note.commitment, HashWithByte(0x54)) << "a pending note is not spendable";
+    // A never-mined unshield's input.
+    ASSERT_TRUE(store_.MarkSpentByNullifier(sh::ComputeNullifier(spend_key, 7), 0));
+    EXPECT_EQ(store_.GetBalance(), 0U);
+    store_.Close();
+    ASSERT_EQ(store_.Open(path_.string()), ShieldedNoteStore::OpenResult::Ok);
+    EXPECT_GE(store_.UnmarkAllPendingSpent(), 0);
+    EXPECT_EQ(store_.GetBalance(), 70U) << "the pending spend rolls back";
+}
+
 TEST_F(ShieldedNoteStoreRollbackTest, IsIdempotentForPartialPersistence) {
     const auto spend_key = HashWithByte(31);
     const auto spend_commitment = HashWithByte(32);

@@ -13,6 +13,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
+#include <QSet>
 #include <QSignalBlocker>
 #include <QTabBar>
 #include <QTabWidget>
@@ -33,7 +34,9 @@
 #if defined(DIN_ENABLE_ORCHARD_UI) && DIN_ENABLE_ORCHARD_UI
 #include "orchardwidget.h"
 #include "walletcatchup.h"
+#include "walletsetaside.h"
 #include "walletcreaterefusal.h"
+#include "walletnameutils.h"
 #endif
 
 // The Wallet tab must never start or clean up daemon processes.
@@ -103,6 +106,25 @@ class WalletLayoutTest : public QObject {
     }
 
 private Q_SLOTS:
+    // Vault withdrawal journals are kept per wallet. Names that differ only
+    // in letters outside English must get different journals; English names
+    // keep the key they always had.
+    void vaultJournalKeysKeepNonEnglishWalletsApart() {
+        QStringList keys;
+        for (const QString& name : {QStringLiteral("Иван"), QStringLiteral("Петр"), QStringLiteral("山田"),
+                                    QStringLiteral("田中"), QStringLiteral("Štednja"), QStringLiteral("Žtednja")})
+            keys << vaultJournalKeyForWalletName(name);
+        QCOMPARE(QSet<QString>(keys.begin(), keys.end()).size(), keys.size());
+        QCOMPARE(vaultJournalKeyForWalletName(QStringLiteral("My Wallet")), QStringLiteral("wallet:My_Wallet"));
+        QCOMPARE(vaultJournalKeyForWalletName(QString()), QStringLiteral("wallet:wallet"));
+        // Long names that differ only at the end keep different journals.
+        const QString longName = QString(QStringLiteral("Сбережения ")).repeated(5);
+        const QString a = vaultJournalKeyForWalletName(longName + QStringLiteral("2026"));
+        const QString b = vaultJournalKeyForWalletName(longName + QStringLiteral("2027"));
+        QVERIFY(a != b);
+        QVERIFY(a.size() <= 7 + 96 && b.size() <= 7 + 96);
+    }
+
     // A node that can never credit a new wallet says so in its own words;
     // the wizard shows that sentence as it is, calmly, and offers no Retry
     // (waiting does not help). Mainnet 2026-11-24: 1,100 DIN mined to a
@@ -976,6 +998,49 @@ private Q_SLOTS:
         QVERIFY(QMetaObject::invokeMethod(window.get(), "onOrchardBalanceChanged", Qt::DirectConnection,
             Q_ARG(bool, false), Q_ARG(quint64, quint64(0)), Q_ARG(bool, false), Q_ARG(quint64, quint64(0))));
         QCOMPARE(orchard->text(), QString("Balance unavailable"));
+    }
+
+    // The set-aside notice says only what the node reported, whole and
+    // sensible, and names files, never paths. One record reads as one.
+    void setAsideNoticeSaysOnlyWhatTheNodeReported() {
+        using WalletSetAside::parse;
+        const QJsonObject aside{{"count", 3}, {"payments", 1}, {"file", "wallet_w.db.recovery-set-aside-0123456789abcdef.jsonl"},
+                                {"backup", "wallet_w.db.backup-before-set-aside-0123456789abcdef.sqlite"},
+                                {"tip_height", 198000}};
+        const auto with = [&](const char* key, const QJsonValue& v) {
+            auto o = aside; o[key] = v; return QJsonObject{{"recovery_set_aside", o}};
+        };
+        const auto without = [&](const char* key) {
+            auto o = aside; o.remove(key); return QJsonObject{{"recovery_set_aside", o}};
+        };
+        const auto notice = parse(QJsonObject{{"recovery_set_aside", aside}});
+        QVERIFY(notice.has_value());
+        QCOMPARE(notice->count, quint64(3));
+        QCOMPARE(notice->payments, quint64(1));
+        QVERIFY(!parse(QJsonObject{}));
+        QVERIFY(!parse(QJsonObject{{"recovery_set_aside", "yes"}}));
+        for (const char* key : {"count", "payments", "file", "backup", "tip_height"}) QVERIFY2(!parse(without(key)), key);
+        QVERIFY(!parse(with("count", 0)));
+        QVERIFY(!parse(with("count", 2.5)));
+        QVERIFY(!parse(with("count", "3")));
+        QVERIFY(!parse(with("payments", 4)));  // more payments than records
+        QVERIFY(!parse(with("file", "../wallet_w.db.recovery-set-aside-0123456789abcdef.jsonl")));
+        QVERIFY(!parse(with("backup", "C:\\wallets\\copy.sqlite")));
+        QVERIFY(!parse(with("file", "")));
+
+        auto one = *notice;
+        one.count = 1;
+        QVERIFY2(WalletSetAside::text(one, false).startsWith("Setting up this wallet removed 1 record that this chain "
+                                                             "does not contain. It is listed in "),
+                 qPrintable(WalletSetAside::text(one, false)));
+        QVERIFY(!WalletSetAside::text(one, false).contains("payments that never confirmed"));
+        QVERIFY(WalletSetAside::text(one, true).contains("payments that never confirmed"));
+
+        // Payments or sends in the list; receipts and coins alone are not.
+        QVERIFY(!WalletSetAside::listHasPayments("{\"format\":1}\n{\"kind\":\"coin\"}\n{\"kind\":\"history\",\"category\":\"receive\"}\n"));
+        QVERIFY(WalletSetAside::listHasPayments("{\"kind\":\"history\",\"category\":\"send\"}"));
+        QVERIFY(WalletSetAside::listHasPayments("{\"kind\":\"history\",\"category\":\"shield\"}\n"));
+        QVERIFY(WalletSetAside::listHasPayments("not json\n{\"kind\":\"payment\",\"txid\":\"ab\"}\n"));
     }
 
     // Owner, 2026-11-26, v8.2.6: a legacy wallet that had been closed for a

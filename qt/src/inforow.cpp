@@ -41,6 +41,7 @@ InfoRow::InfoRow(const QString& text, QWidget* parent) : QWidget(parent) {
     value_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     value_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     valueContainer_ = new QWidget(this);
+    valueContainer_->setLayoutDirection(Qt::LeftToRight);
     valueLayout_ = new QHBoxLayout(valueContainer_);
     valueLayout_->setContentsMargins(0, 0, 0, 0);
     valueLayout_->setSpacing(0);
@@ -64,7 +65,20 @@ void InfoRow::setText(const QString& text) {
     raw_ = text;
     const qsizetype colon = text.indexOf(QStringLiteral(": "));
     if (colon > 0) {
-        name_->setText(text.left(colon));
+        // Preserve the raw English field names used by metrics exports.
+        const auto field = text.left(colon);
+        static constexpr const char* labels[] = {
+            QT_TR_NOOP("Height"), QT_TR_NOOP("Headers"), QT_TR_NOOP("Connections"),
+            QT_TR_NOOP("Next halving"), QT_TR_NOOP("Supply"), QT_TR_NOOP("Next Reward")
+        };
+        QString caption = field;
+        for (const auto* label : labels) {
+            if (field == QLatin1String(label)) {
+                caption = tr(label);
+                break;
+            }
+        }
+        name_->setText(caption);
         value_->setText(groupLongIntegers(text.mid(colon + 2)));
     } else {
         name_->clear();
