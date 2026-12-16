@@ -8913,6 +8913,16 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
     }
   } else if (method == "wallet.getrestorestatus") {
     if (result.isObject()) updateRestoreRecoveryNotice(result.toObject());
+  } else if (method == "wallet.getwalletinfo") {
+    // Asked for the set-aside notice only (askSetAsideNotice): the node puts
+    // recovery_set_aside in getwalletinfo, never in wallet.getinfo.
+    if (result.isObject() && setAsideNotice_ && !walletSwitchInFlight_ && !currentWalletName_.isEmpty()) {
+      const auto obj = result.toObject();
+      if (!obj.contains("error") && obj.value("walletname").toString() == currentWalletName_) {
+        updateSetAsideNotice(obj);
+        if (WalletSetAside::parse(obj)) setAsideNoticeKnownFor_ = currentWalletName_;
+      }
+    }
   } else if (method == "wallet.getinfo" || method == "getwalletinfo") {
     // Check if HD wallet is enabled
     if (result.isObject()) {
@@ -8924,7 +8934,6 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
           !currentWalletName_.isEmpty() &&
           obj.value("wallet_name").toString() == currentWalletName_) {
         recoveryReminder_->setVisible(RecoveryWordsPolicy::reminderNeeded(obj));
-        updateSetAsideNotice(obj);
       }
       bool hdEnabled = obj["hd_enabled"].toBool(false);
       bool unlocked = walletUnlockedFromRpc(obj);
@@ -11469,6 +11478,19 @@ void MainWindow::updateMiningStats(const QJsonObject& miningInfo) {
   }
 
   setMiningOutputCinematicEnabled(isMining_);
+}
+
+// The node reports records a recovered wallet's setup set aside in
+// getwalletinfo. The setup may finish long after the wallet opens, so ask
+// at most once a minute while it is open, until the notice has come.
+void MainWindow::askSetAsideNotice() {
+  if (!rpc_ || !setAsideNotice_ || walletSwitchInFlight_ || currentWalletName_.isEmpty()) return;
+  if (setAsideNoticeKnownFor_ == currentWalletName_) return;
+  const qint64 now = QDateTime::currentMSecsSinceEpoch();
+  if (setAsideAskedFor_ == currentWalletName_ && now - setAsideAskedAtMs_ < 60000) return;
+  setAsideAskedFor_ = currentWalletName_;
+  setAsideAskedAtMs_ = now;
+  rpc_->call("wallet.getwalletinfo", QJsonArray{});
 }
 
 void MainWindow::updateSetAsideNotice(const QJsonObject& walletinfo) {
@@ -16144,6 +16166,7 @@ bool MainWindow::shouldIgnoreWalletScopedResult(const QString& method) const {
     QStringLiteral("wallet.rescanblockchain"),
     QStringLiteral("wallet.getinfo"),
     QStringLiteral("getwalletinfo"),
+    QStringLiteral("wallet.getwalletinfo"),
     QStringLiteral("wallet.getrestorestatus"),
     QStringLiteral("mining.getaddress"),
   };
@@ -16195,6 +16218,8 @@ void MainWindow::clearWalletScopedUiState() {
   if (recoveryReminder_) recoveryReminder_->setVisible(false);
   if (setAsideNotice_) setAsideNotice_->setVisible(false);
   setAsideSeenKey_.clear();
+  setAsideNoticeKnownFor_.clear();
+  setAsideAskedFor_.clear();
   if (lblRestoreRecovery_) lblRestoreRecovery_->setVisible(false);
   restoreStatusUnfinished_ = false;
   if (btnSend_) btnSend_->setEnabled(false);
@@ -16422,6 +16447,7 @@ void MainWindow::updateRestoreRecoveryNotice(const QJsonObject& walletInfo) {
 void MainWindow::checkRescanStatus() {
   // Query wallet info to check if rescan is in progress and get wallet name
   rpc_->call("wallet.getinfo", QJsonArray{});
+  askSetAsideNotice();
 
   auto walletInfoResultConn = std::make_shared<QMetaObject::Connection>();
   auto walletInfoErrorConn = std::make_shared<QMetaObject::Connection>();
@@ -16560,7 +16586,6 @@ void MainWindow::checkRescanStatus() {
       if (recoveryReminder_ && !walletSwitchInFlight_ &&
           !walletName.isEmpty() && walletName == currentWalletName_) {
         recoveryReminder_->setVisible(RecoveryWordsPolicy::reminderNeeded(obj));
-        updateSetAsideNotice(obj);
       }
       updateWalletUIState();
   });
