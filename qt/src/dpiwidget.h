@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QWidget>
+#include <QProgressBar>
 #include <QTabWidget>
 #include <QTextEdit>
 #include <QLineEdit>
@@ -67,6 +68,7 @@ private:
     QLabel* invoiceDestLabel_;
     QLabel* invoiceAmountLabel_;
     QLabel* invoiceExpiryLabel_;
+    QProgressBar* lifetime_ = nullptr;
     QTextEdit* invoiceTextEdit_;
     QPushButton* copyInvoiceBtn_;
     QWidget* detailsGroup_ = nullptr;           // invoice QR + details, shown once created

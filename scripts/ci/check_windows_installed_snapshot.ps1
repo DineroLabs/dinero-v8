@@ -112,7 +112,10 @@ function Invoke-InstalledWalletRpc {
             -Headers @{ Authorization = "Basic $auth" } -ContentType 'application/json' `
             -Body $request -TimeoutSec $TimeoutSeconds
     } catch {
-        throw "Installed $Method RPC transport failed ($($_.Exception.GetType().Name))"
+        $status = if ($_.Exception -is [System.Net.WebException]) {
+            [string]$_.Exception.Status
+        } else { 'unavailable' }
+        throw "Installed $Method RPC transport failed ($($_.Exception.GetType().Name), status=$status, timeout=${TimeoutSeconds}s)"
     }
     if ($response.error) {
         $message = [string]$response.error.message
@@ -301,26 +304,36 @@ try {
         }
         # The public registry requires the current wallet binding, then removes
         # it before passing the account-only payload to the implementation.
-        $accountDeadline = (Get-Date).AddMinutes(20)
+        # Verified history can still be replaying in the background. At
+        # H195739 the Windows runner verified 26,624 of 45,740 blocks in
+        # 1,173 seconds. Share one budget across the blocking RPC and any
+        # explicit replay-pending responses. Never retry transport failures.
+        $accountBudget = [TimeSpan]::FromMinutes(90)
+        $accountClock = [Diagnostics.Stopwatch]::StartNew()
+        Write-Host "Installed history verified through H$($history.verified_height). Waiting for wallet replay and Orchard account 0."
         $nextAccountReport = Get-Date
         do {
+            $remaining = [int][Math]::Floor(($accountBudget - $accountClock.Elapsed).TotalSeconds)
+            if ($remaining -lt 1) { break }
             $orchard = Invoke-InstalledWalletRpc -Method 'wallet.orchard.createaccount' `
-                -Params @{ account = 0; wallet_binding = $binding.wallet_binding } -TimeoutSeconds 1200
+                -Params @{ account = 0; wallet_binding = $binding.wallet_binding } -TimeoutSeconds $remaining
             if ($orchard.replay_pending -ne $true) { break }
             if ((Get-Date) -ge $nextAccountReport) {
                 Write-Host 'Installed Orchard account waits for the verified wallet replay to be adopted'
                 $nextAccountReport = (Get-Date).AddMinutes(1)
             }
-            Start-Sleep -Seconds 10
-        } while ((Get-Date) -lt $accountDeadline)
-        if ($orchard.replay_pending -eq $true) {
-            throw 'Verified Orchard wallet replay was not adopted within 20 minutes'
+            $pause = [int][Math]::Floor(($accountBudget - $accountClock.Elapsed).TotalSeconds)
+            if ($pause -lt 1) { break }
+            Start-Sleep -Seconds ([Math]::Min(10, $pause))
+        } while ($accountClock.Elapsed -lt $accountBudget)
+        if ($orchard.replay_pending -eq $true -or $accountClock.Elapsed -ge $accountBudget) {
+            throw "Verified Orchard wallet replay was not adopted within $($accountBudget.TotalMinutes) minutes"
         }
         if ($orchard.account -ne 0 -or -not $orchard.address) {
             throw 'Deferred Orchard account 0 did not issue a receive address'
         }
         $orchardAfterHistory = $true
-        Write-Host 'Deferred Orchard account 0 issued a receive address after verified history'
+        Write-Host "Deferred Orchard account 0 issued a receive address after verified history ($([int]$accountClock.Elapsed.TotalSeconds)s)"
     }
     Stop-InstalledQt $qt
     [ordered]@{ primary = $base.height; base_hash = $base.block_hash;

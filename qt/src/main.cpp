@@ -60,6 +60,7 @@
 #  endif
 #endif
 #include "mainwindow.h"
+#include "desktopstyle.h"
 #include "build_identity.h"
 #include "debugconsole.h"
 #include "portcheck.h"
@@ -126,7 +127,8 @@ QStringList currentBootstrapAddnodes() {
 // All remain armed on every start. The daemon treats them as inert on an
 // ordinary synced datadir, but an interrupted first sync needs the exact old
 // artifact even after the app bundle has been upgraded.
-constexpr char kBundledSnapshotPrimary[] = "dinero-assumeutxo-169068-v6-full.dat";
+constexpr char kBundledSnapshotPrimary[] = "dinero-assumeutxo-198077-v6-full.dat";
+constexpr char kBundledSnapshotV828[] = "dinero-assumeutxo-169068-v6-full.dat";
 constexpr char kBundledSnapshotPreviousRelease[] = "dinero-assumeutxo-167856-v6-full.dat";
 constexpr char kBundledSnapshotImmediatePrevious[] = "dinero-assumeutxo-163965-v6-full.dat";
 constexpr char kBundledSnapshotPreviousPrimary[] = "dinero-assumeutxo-155650-v6-full.dat";
@@ -162,6 +164,7 @@ void appendAssumeUtxoSnapshotArgs(QStringList& args, const QString& datadir) {
 
     const auto selected = dinero::qt::SelectBundledSnapshots({
         findBundledSnapshot(kBundledSnapshotPrimary).toStdString(),
+        findBundledSnapshot(kBundledSnapshotV828).toStdString(),
         findBundledSnapshot(kBundledSnapshotPreviousRelease).toStdString(),
         findBundledSnapshot(kBundledSnapshotImmediatePrevious).toStdString(),
         findBundledSnapshot(kBundledSnapshotPreviousPrimary).toStdString(),
@@ -1369,6 +1372,7 @@ static std::optional<QString> selectLegacySnapshotDataDir(const QString& origina
         QPoint(0, switchLanguage->height())));
     if (!selectedLanguage) { updateWording(); continue; }
     languageCode = selectedLanguage->data().toString();
+    QApplication::setLayoutDirection(dinero::qt::i18n::TextDirection(languageCode));
     loadCatalog();
     settings.setValue(dinero::qt::i18n::LanguageSettingsKey(), languageCode);
     settings.sync();
@@ -1581,8 +1585,15 @@ int main(int argc, char** argv) {
 
   QApplication app(argc, argv);
   app.setApplicationName("Dinero");
+  QIcon appIcon(QStringLiteral(":/wallet-icons/dinero-large.png"));
+  appIcon.addFile(QStringLiteral(":/wallet-icons/dinero.png"));
+  appIcon.addFile(QStringLiteral(":/wallet-icons/dinero-small.png"));
+  app.setWindowIcon(appIcon);
   app.setApplicationVersion(QStringLiteral(DINERO_RELEASE_TAG));
   app.setOrganizationName("Dinero");
+  QApplication::setLayoutDirection(dinero::qt::i18n::TextDirection(
+      dinero::qt::i18n::CurrentLanguageCode()));
+  DesktopStyle::install();
 
   // Install suppressing message handler early to prevent console output
   // This will be replaced with the full Debug Console handler later
@@ -1621,7 +1632,10 @@ int main(int argc, char** argv) {
   // The legacy-data dialog can change the language before the wallet opens.
   // Install its final choice now, before constructing the main UI. Locale,
   // amount formatting, and recovery words remain unchanged.
-  dinero::qt::i18n::InstallTranslator(app);
+  const bool localized = dinero::qt::i18n::InstallTranslator(app);
+  QApplication::setLayoutDirection(localized
+      ? dinero::qt::i18n::TextDirection(dinero::qt::i18n::CurrentLanguageCode())
+      : Qt::LeftToRight);
 
   // Single-instance guard. dinero-qt embeds and manages a dinerod bound to
   // fixed ports (RPC 20998 / P2P 20999) against this datadir. A second GUI

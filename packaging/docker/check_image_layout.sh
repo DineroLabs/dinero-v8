@@ -47,7 +47,7 @@ while :; do
     count=$((count + 1))
     [ -n "$remaining" ] || break
 done
-if [ "$count" -ne 9 ]; then
-    echo "Docker image has $count recovery fallbacks; expected nine" >&2
+if [ "$count" -ne 10 ]; then
+    echo "Docker image has $count recovery fallbacks; expected ten" >&2
     exit 1
 fi

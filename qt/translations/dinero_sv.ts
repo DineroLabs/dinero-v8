@@ -31,7 +31,7 @@
     <message>
         <location filename="../src/aipanel.cpp" line="272"/>
         <source>/opt/homebrew/bin/claude</source>
-        <translation type="unfinished"></translation>
+        <translation>/opt/homebrew/bin/claude</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="300"/>
@@ -42,12 +42,12 @@
         <location filename="../src/aipanel.cpp" line="303"/>
         <location filename="../src/aipanel.cpp" line="408"/>
         <source>http://localhost:11434</source>
-        <translation type="unfinished"></translation>
+        <translation>http://localhost:11434</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="309"/>
         <source>llama3.2</source>
-        <translation type="unfinished"></translation>
+        <translation>llama3.2</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="323"/>
@@ -97,12 +97,12 @@
     <message>
         <location filename="../src/aipanel.cpp" line="401"/>
         <source>pip install mlx-lm  |  python -m mlx_lm.server --model &lt;model&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>pip install mlx-lm  |  python -m mlx_lm.server --model &lt;model&gt;</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="406"/>
         <source>http://localhost:8080</source>
-        <translation type="unfinished"></translation>
+        <translation>http://localhost:8080</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="421"/>
@@ -324,6 +324,22 @@
         <source>❌ No password provided</source>
         <translation>❌ Inget lösenord angavs</translation>
     </message>
+    <message>
+        <source>Taproot Address:</source>
+        <translation>Taproot-adress:</translation>
+    </message>
+    <message>
+        <source>Quantum-Safe (P2MR) Address:</source>
+        <translation>Kvantsäker adress (P2MR):</translation>
+    </message>
+    <message>
+        <source>Private (Orchard) Address:</source>
+        <translation>Privat adress (Orchard):</translation>
+    </message>
+    <message>
+        <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
+        <translation>Plånboken har skapats och låsts upp. Du kan ta emot via Taproot och P2MR. För privat mottagning, öppna Skyddad → Orchard och konfigurera Orchard-kontot när knappen blir tillgänglig.</translation>
+    </message>
 </context>
 <context>
     <name>ConfirmSeedPage</name>
@@ -480,6 +496,92 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <translation>Du måste skriva ned din fröfras innan du fortsätter.
 
 Utan den säkerhetskopian kan du inte återställa din plånbok om datorn tappas bort eller skadas.</translation>
+    </message>
+    <message>
+        <source>Your node is still loading its starting snapshot. No wallet was created. Retry in a few minutes.</source>
+        <translation>Noden läser fortfarande in startögonblicksbilden. Ingen plånbok skapades. Försök igen om några minuter.</translation>
+    </message>
+    <message>
+        <source>Orchard history is still downloading and verifying. No wallet was created.</source>
+        <translation>Orchard-historiken hämtas och verifieras fortfarande. Ingen plånbok skapades.</translation>
+    </message>
+    <message>
+        <source>Error creating wallet: </source>
+        <translation>Fel när plånboken skapades: </translation>
+    </message>
+    <message>
+        <source>Rollback warning:</source>
+        <translation>Varning vid återställning:</translation>
+    </message>
+    <message>
+        <source>Still verifying Orchard history. Keep this window open; the wallet creation request is still running.</source>
+        <translation>Orchard-historiken verifieras fortfarande. Låt fönstret vara öppet medan begäran att skapa plånboken behandlas.</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Keep your recovery words private.&lt;/b&gt; Anyone who knows them can use your funds. Write them on paper and keep them safe. Avoid screenshots or digital copies.</source>
+        <translation>&lt;b&gt;Håll återställningsorden hemliga.&lt;/b&gt; Alla som känner till dem kan använda dina pengar. Skriv ner dem på papper och förvara dem säkert. Undvik skärmbilder och digitala kopior.</translation>
+    </message>
+    <message>
+        <source>Checking Orchard history before creating the wallet...</source>
+        <translation>Kontrollerar Orchard-historiken innan plånboken skapas…</translation>
+    </message>
+    <message>
+        <source>Retry wallet creation</source>
+        <translation>Försök skapa plånboken igen</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;Din BIP39-fras återställer Taproot-adresser i Dinero-plånböcker med stöd för detta.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; — adresser för mobilbetalningar&lt;br&gt;✅ &lt;b&gt;Kvantsäkerhet:&lt;/b&gt; ändamål 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; — adresser med ML-DSA-65 i Qt&lt;br&gt;&lt;br&gt;P2MR-nycklarna härleds från samma fras. När du återställer frasen får du tillbaka nycklarna och tillhörande medel. Endast P2MR-nycklar som importerats från en annan fras kräver även en säkerhetskopia av plånboken.</translation>
+    </message>
+    <message>
+        <source>Write down these 12 words for wallet &apos;%1&apos;. Keep them safe and NEVER share them.</source>
+        <translation>Skriv ner dessa 12 ord för plånboken ”%1”. Förvara dem säkert och dela dem ALDRIG.</translation>
+    </message>
+    <message>
+        <source>Orchard history verified. Finalizing wallet setup...</source>
+        <translation>Orchard-historiken har verifierats. Slutför inställningen av plånboken…</translation>
+    </message>
+    <message>
+        <source>Orchard history: %1 of %2 blocks verified. Wallet setup will continue automatically.</source>
+        <translation>Orchard-historik · %1 av %2 block verifierade. Inställningen av plånboken fortsätter automatiskt.</translation>
+    </message>
+    <message>
+        <source>Orchard blocks received. Verifying final history state before wallet setup...</source>
+        <translation>Orchard-block mottagna. Slutkontroll av historiken före plånboksinställningen…</translation>
+    </message>
+    <message>
+        <source>Connecting to peers and checking Orchard history. Wallet setup will continue automatically.</source>
+        <translation>Ansluter till andra noder och kontrollerar Orchard-historiken. Inställningen av plånboken fortsätter automatiskt.</translation>
+    </message>
+    <message>
+        <source>Waiting here and retrying automatically while the node catches up.</source>
+        <translation>Vänta här. Nya försök görs automatiskt medan noden synkroniseras.</translation>
+    </message>
+    <message>
+        <source>Press Retry when the node is ready.</source>
+        <translation>Tryck på Försök igen när noden är klar.</translation>
+    </message>
+    <message>
+        <source>Preparing wallet &apos;%1&apos;. Orchard history may continue loading after your wallet is ready...</source>
+        <translation>Förbereder plånboken ”%1”. Orchard-historiken kan fortsätta läsas in när plånboken är klar…</translation>
+    </message>
+    <message>
+        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>❌ Fel: Plånboken skapades men ingen återställningsfras returnerades.</translation>
+    </message>
+    <message>
+        <source>Mnemonic export fallback also returned no seed.</source>
+        <translation>Inte heller den alternativa exporten gav någon återställningsfras.</translation>
+    </message>
+    <message>
+        <source>Rollback warning:
+%1</source>
+        <translation>Varning när ändringarna skulle ångras:
+%1</translation>
+    </message>
+    <message>
+        <source>Mnemonic export fallback failed: %1</source>
+        <translation>Alternativ export av återställningsfrasen misslyckades: %1</translation>
     </message>
 </context>
 <context>
@@ -722,6 +824,88 @@ Utan den säkerhetskopian kan du inte återställa din plånbok om datorn tappas
         <location filename="../src/dpiwidget.cpp" line="508"/>
         <location filename="../src/dpiwidget.cpp" line="773"/>
         <source>EXPIRED</source>
+        <translation>UTGÅNGEN</translation>
+    </message>
+    <message>
+        <source>Request a payment</source>
+        <translation>Begär betalning</translation>
+    </message>
+    <message>
+        <source>Expires in:</source>
+        <translation>Går ut om:</translation>
+    </message>
+    <message>
+        <source>Your invoice</source>
+        <translation>Din faktura</translation>
+    </message>
+    <message>
+        <source>Your invoice and its QR code will appear here.
+Share it with the payer from the Dinero phone app (DineroDPI) or another Dinero wallet.</source>
+        <translation>Här visas fakturan och dess QR-kod.
+Dela fakturan med betalaren via mobilappen DineroDPI eller en annan Dinero-plånbok.</translation>
+    </message>
+    <message>
+        <source>Pays to:</source>
+        <translation>Betalas till:</translation>
+    </message>
+    <message>
+        <source>Invoice time remaining in seconds</source>
+        <translation>Återstående giltighetstid i sekunder</translation>
+    </message>
+    <message>
+        <source>Copy invoice</source>
+        <translation>Kopiera faktura</translation>
+    </message>
+    <message>
+        <source>Confirm you were paid</source>
+        <translation>Bekräfta att du fått betalt</translation>
+    </message>
+    <message>
+        <source>Paste the payment package the payer sent you:</source>
+        <translation>Klistra in betalningspaketet du fick av betalaren:</translation>
+    </message>
+    <message>
+        <source>Pay an invoice</source>
+        <translation>Betala en faktura</translation>
+    </message>
+    <message>
+        <source>Paste an invoice, a dinero: payment link or a Dinero address, for example from the Dinero phone app (DineroDPI):</source>
+        <translation>Klistra in en faktura, en betalningslänk med dinero: eller en Dinero-adress, till exempel från mobilappen DineroDPI:</translation>
+    </message>
+    <message>
+        <source>Paste invoice, payment link or address here...</source>
+        <translation>Klistra in faktura, betalningslänk eller adress här…</translation>
+    </message>
+    <message>
+        <source>Invoice details</source>
+        <translation>Fakturadetaljer</translation>
+    </message>
+    <message>
+        <source>Plain payment: no payment package is produced, so the recipient confirms it in their own wallet.</source>
+        <translation>En vanlig betalning skapar inget betalningspaket. Mottagaren bekräftar betalningen i sin egen plånbok.</translation>
+    </message>
+    <message>
+        <source>Payment package</source>
+        <translation>Betalningspaket</translation>
+    </message>
+    <message>
+        <source>Send this to the person you paid, so they can confirm the payment:</source>
+        <translation>Skicka detta till mottagaren så att betalningen kan bekräftas:</translation>
+    </message>
+    <message>
+        <source>Copy package</source>
+        <translation>Kopiera paket</translation>
+    </message>
+    <message>
+        <source>Continue in Send</source>
+        <translation>Fortsätt i Skicka</translation>
+    </message>
+    <message>
+        <source>Expires %1 (local time)</source>
+        <translation>Går ut %1 (lokal tid)</translation>
+    </message>
+    <message>
+        <source>Expired</source>
         <translation>UTGÅNGEN</translation>
     </message>
 </context>
@@ -1314,7 +1498,7 @@ PSBT betyder här delvis signerad Dinero-transaktion. Det är en binär signerin
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="251"/>
         <source>Dinero PSBT (Base64):</source>
-        <translation>Dinero-PSBT (Base64):</translation>
+        <translation>Dinero PSBT (Base64):</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="253"/>
@@ -1334,7 +1518,7 @@ PSBT betyder här delvis signerad Dinero-transaktion. Det är en binär signerin
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="278"/>
         <source>/Volumes/COLDCARD/unsigned.psbt</source>
-        <translation type="unfinished"></translation>
+        <translation>/Volumes/COLDCARD/unsigned.psbt</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="280"/>
@@ -1360,7 +1544,7 @@ PSBT betyder här delvis signerad Dinero-transaktion. Det är en binär signerin
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="312"/>
         <source>/Volumes/COLDCARD/signed.psbt</source>
-        <translation type="unfinished"></translation>
+        <translation>/Volumes/COLDCARD/signed.psbt</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="328"/>
@@ -1550,7 +1734,7 @@ Klicka på ”Identifiera enheter” för att se om den här demonbygget kan se 
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="628"/>
         <source>Open a supported USB device session after detection. Direct signing availability depends on the device family.</source>
-        <translation>Öppna en session för en enhet som stöds efter identifieringen. Om direkt signering är tillgänglig beror på enhetsfamiljen.</translation>
+        <translation>Öppna en session med en USB-enhet som stöds efter identifiering. Direkt signering beror på enhetstypen.</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="651"/>
@@ -1869,6 +2053,254 @@ Klicka på ”Identifiera enheter” för att se om den här demonbygget kan se 
         <location filename="../src/hardwarewalletwidget.cpp" line="1660"/>
         <source>Hardware Wallet</source>
         <translation>Hårdvaruplånbok</translation>
+    </message>
+    <message>
+        <source>Hardware Wallet Integration</source>
+        <translation>Integration med hårdvaruplånbok</translation>
+    </message>
+    <message>
+        <source>Next signing step</source>
+        <translation>Nästa steg för signering</translation>
+    </message>
+    <message>
+        <source>How it works</source>
+        <translation>Så fungerar det</translation>
+    </message>
+    <message>
+        <source>Export to Hardware Wallet</source>
+        <translation>Exportera till hårdvaruplånbok</translation>
+    </message>
+    <message>
+        <source>Import from Hardware Wallet</source>
+        <translation>Importera från hårdvaruplånbok</translation>
+    </message>
+    <message>
+        <source>Analyze Dinero PSBT</source>
+        <translation>Analysera Dinero-PSBT</translation>
+    </message>
+    <message>
+        <source>Sign via Connected USB</source>
+        <translation>Signera via ansluten USB</translation>
+    </message>
+    <message>
+        <source>Finalize Dinero PSBT</source>
+        <translation>Slutför Dinero-PSBT</translation>
+    </message>
+    <message>
+        <source>Broadcast Transaction</source>
+        <translation>Sänd transaktion</translation>
+    </message>
+    <message>
+        <source>QR Code Workflow</source>
+        <translation>QR-kodsflöde</translation>
+    </message>
+    <message>
+        <source>QR Code Display</source>
+        <translation>QR-kodsvisning</translation>
+    </message>
+    <message>
+        <source>Show QR Code</source>
+        <translation>Visa QR-kod</translation>
+    </message>
+    <message>
+        <source>Scan Signed QR</source>
+        <translation>Skanna signerad QR-kod</translation>
+    </message>
+    <message>
+        <source>USB Hardware Wallets</source>
+        <translation>USB-hårdvaruplånböcker</translation>
+    </message>
+    <message>
+        <source>Device Detection</source>
+        <translation>Enhetsidentifiering</translation>
+    </message>
+    <message>
+        <source>Detect Devices</source>
+        <translation>Identifiera enheter</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Anslut</translation>
+    </message>
+    <message>
+        <source>Address Verification</source>
+        <translation>Adressverifiering</translation>
+    </message>
+    <message>
+        <source>Get Address</source>
+        <translation>Hämta adress</translation>
+    </message>
+    <message>
+        <source>Verify on Device</source>
+        <translation>Verifiera på enheten</translation>
+    </message>
+    <message>
+        <source>Watch-Only Descriptor Export</source>
+        <translation>Export av deskriptorer enbart för bevakning</translation>
+    </message>
+    <message>
+        <source>Export Account Descriptors</source>
+        <translation>Exportera kontodeskriptorer</translation>
+    </message>
+    <message>
+        <source>Import Into Active Wallet</source>
+        <translation>Importera till den aktiva plånboken</translation>
+    </message>
+    <message>
+        <source>Activity Log</source>
+        <translation>Aktivitetslogg</translation>
+    </message>
+    <message>
+        <source>Detecting USB hardware wallets...</source>
+        <translation>Identifierar USB-hårdvaruplånböcker...</translation>
+    </message>
+    <message>
+        <source>Disconnecting active USB session...</source>
+        <translation>Kopplar från den aktiva USB-sessionen...</translation>
+    </message>
+    <message>
+        <source>Opening USB session...</source>
+        <translation>Öppnar USB-session...</translation>
+    </message>
+    <message>
+        <source>Fetching address from active USB session...</source>
+        <translation>Hämtar adress från den aktiva USB-sessionen...</translation>
+    </message>
+    <message>
+        <source>Waiting for device address confirmation...</source>
+        <translation>Väntar på adressbekräftelse från enheten...</translation>
+    </message>
+    <message>
+        <source>Exporting account descriptors...</source>
+        <translation>Exporterar kontodeskriptorer...</translation>
+    </message>
+    <message>
+        <source>Importing watch-only descriptors into the active wallet...</source>
+        <translation>Importerar deskriptorer enbart för bevakning till den aktiva plånboken...</translation>
+    </message>
+    <message>
+        <source>PSBT analysis failed; QR was not displayed.</source>
+        <translation>PSBT-analysen misslyckades; ingen QR-kod visades.</translation>
+    </message>
+    <message>
+        <source>USB operation failed</source>
+        <translation>USB-åtgärden misslyckades</translation>
+    </message>
+    <message>
+        <source>USB signing failed</source>
+        <translation>USB-signeringen misslyckades</translation>
+    </message>
+    <message>
+        <source>Operation failed</source>
+        <translation>Åtgärden misslyckades</translation>
+    </message>
+    <message>
+        <source>Export complete</source>
+        <translation>Exporten är klar</translation>
+    </message>
+    <message>
+        <source>Export failed</source>
+        <translation>Exporten misslyckades</translation>
+    </message>
+    <message>
+        <source>Import failed</source>
+        <translation>Importen misslyckades</translation>
+    </message>
+    <message>
+        <source>Analysis complete; QR ready</source>
+        <translation>Analysen är klar; QR-koden är redo</translation>
+    </message>
+    <message>
+        <source>Analysis complete</source>
+        <translation>Analysen är klar</translation>
+    </message>
+    <message>
+        <source>Analysis failed</source>
+        <translation>Analysen misslyckades</translation>
+    </message>
+    <message>
+        <source>No address returned</source>
+        <translation>Ingen adress returnerades</translation>
+    </message>
+    <message>
+        <source>Account descriptors exported</source>
+        <translation>Kontodeskriptorerna har exporterats</translation>
+    </message>
+    <message>
+        <source>Descriptor import returned an unexpected response</source>
+        <translation>Deskriptorimporten gav ett oväntat svar</translation>
+    </message>
+    <message>
+        <source>Descriptor import returned incomplete results</source>
+        <translation>Deskriptorimporten gav ofullständiga resultat</translation>
+    </message>
+    <message>
+        <source>Watch-only descriptor import failed</source>
+        <translation>Importen av deskriptorer enbart för bevakning misslyckades</translation>
+    </message>
+    <message>
+        <source>Watch-only descriptors imported into the active wallet</source>
+        <translation>Deskriptorer enbart för bevakning importerades till den aktiva plånboken</translation>
+    </message>
+    <message>
+        <source>Finalize failed</source>
+        <translation>Slutförandet misslyckades</translation>
+    </message>
+    <message>
+        <source>Finalized. Ready to broadcast</source>
+        <translation>Slutförd. Redo att sändas</translation>
+    </message>
+    <message>
+        <source>Finalization incomplete</source>
+        <translation>Slutförandet är ofullständigt</translation>
+    </message>
+    <message>
+        <source>Broadcast failed</source>
+        <translation>Sändningen misslyckades</translation>
+    </message>
+    <message>
+        <source>Broadcast submitted   ·   Check confirmations in Transactions.</source>
+        <translation>Sändning begärd · Kontrollera bekräftelser under Transaktioner.</translation>
+    </message>
+    <message>
+        <source>No USB hardware wallets found</source>
+        <translation>Inga USB-hårdvaruplånböcker hittades</translation>
+    </message>
+    <message>
+        <source>Device detection failed</source>
+        <translation>Enhetsidentifieringen misslyckades</translation>
+    </message>
+    <message>
+        <source>USB session closed</source>
+        <translation>USB-sessionen är avslutad</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Koppla från</translation>
+    </message>
+    <message>
+        <source>3 of 3   ·   Ready to broadcast. Check the destination and fee once more.</source>
+        <translation>3 av 3 · Klar att sända. Kontrollera destination och avgift igen.</translation>
+    </message>
+    <message>
+        <source>2 of 3   ·   Review on the device, collect signatures and finalize.</source>
+        <translation>2 av 3 · Granska på enheten, samla in signaturer och slutför.</translation>
+    </message>
+    <message>
+        <source>1 of 3   ·   Load a transaction by file, QR code or from Send.</source>
+        <translation>1 av 3 · Läs in en transaktion från fil, QR-kod eller Skicka.</translation>
+    </message>
+    <message>
+        <source>Signed Dinero PSBT ready to broadcast</source>
+        <translation>Den signerade Dinero-PSBT:n är redo att sändas</translation>
+    </message>
+    <message>
+        <source>Signed Dinero PSBT imported</source>
+        <translation>Den signerade Dinero-PSBT:n har importerats</translation>
+    </message>
+    <message>
+        <source>Dinero PSBT still needs more signatures</source>
+        <translation>Dinero-PSBT:n behöver fortfarande fler signaturer</translation>
     </message>
 </context>
 <context>
@@ -2411,13 +2843,6 @@ Validering kräver den nodens autentiserade blockkedje-RPC.</translation>
         <translation>💰 Saldo</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2937"/>
-        <location filename="../src/mainwindow.cpp" line="2999"/>
-        <location filename="../src/mainwindow.cpp" line="3004"/>
-        <source>0.00 DIN</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2940"/>
         <source>Total wallet balance: public and shielded funds, including covenant-locked value. See Shielded for funds available for ordinary private payments.</source>
         <translation>Plånbokens totala saldo: publika och skyddade medel, inklusive värde låst i förbehåll. Se Skyddat för medel som är tillgängliga för vanliga privata betalningar.</translation>
@@ -2430,7 +2855,7 @@ Validering kräver den nodens autentiserade blockkedje-RPC.</translation>
         <location filename="../src/mainwindow.cpp" line="5899"/>
         <location filename="../src/mainwindow.cpp" line="14200"/>
         <source>0.00000000 DIN</source>
-        <translation type="unfinished"></translation>
+        <translation>0.00000000 DIN</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2955"/>
@@ -2530,7 +2955,7 @@ Välj privat eller transparent på fliken Skicka.</translation>
     <message>
         <location filename="../src/mainwindow.cpp" line="3087"/>
         <source>din1...</source>
-        <translation type="unfinished"></translation>
+        <translation>din1...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3091"/>
@@ -2916,7 +3341,7 @@ Belopp och mottagare är publika. Välj privata förbehåll för betalningar til
         <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
         <translation>&lt;h2&gt;⛏️ Brytning&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Använd brytaren från kommandoraden:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generera en adress på fliken Plånbok&lt;/p&gt;&lt;p&gt;2. Kör i terminalen:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
-  --address DIN_ADRESS --threads 8&lt;/pre&gt;</translation>
+  --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4124"/>
@@ -4159,7 +4584,7 @@ Vill du låsa upp plånboken nu?</translation>
 
 Please generate a new Taproot address first:
 1. Go to Receive tab
-2. Click &apos;New Transparent Address&apos; to generate a Taproot address
+2. Click &apos;New Taproot Address&apos; to generate a Taproot address
 3. Return here and click &apos;Use Wallet&apos; again</source>
         <translation>Inga adresser hittades i din plånbok.
 
@@ -4326,7 +4751,7 @@ Starta demonen först:
 Steps to set up mining:
 1. Go to the Receive tab
 2. Unlock your wallet (if encrypted)
-3. Click &apos;New Transparent Address&apos; to generate a Taproot address
+3. Click &apos;New Taproot Address&apos; to generate a Taproot address
 4. Return here and click &apos;Use Wallet&apos;
 
 Mining rewards will be sent to your wallet&apos;s Taproot address.</source>
@@ -4335,7 +4760,7 @@ Mining rewards will be sent to your wallet&apos;s Taproot address.</source>
 Steg för att komma igång med brytning:
 1. Gå till fliken Ta emot
 2. Lås upp plånboken (om den är krypterad)
-3. Klicka på ”Ny transparent adress” för att generera en Taproot-adress
+3. Klicka på ”Ny Taproot-adress” för att generera en Taproot-adress
 4. Kom tillbaka hit och klicka på ”Använd plånboken”
 
 Brytningsbelöningar skickas till plånbokens Taproot-adress.</translation>
@@ -4346,7 +4771,7 @@ Brytningsbelöningar skickas till plånbokens Taproot-adress.</translation>
         <location filename="../src/mainwindow.cpp" line="11988"/>
         <location filename="../src/mainwindow.cpp" line="12746"/>
         <source>0.00 MH/s</source>
-        <translation>0,00 MH/s</translation>
+        <translation>0.00 MH/s</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11678"/>
@@ -5075,7 +5500,7 @@ Använd Kryptera plånbok för att skydda de privata nycklarna.</translation>
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
-• SAVE YOUR 12-WORD SEED PHRASE - it&apos;s the only backup!
+• SAVE YOUR 12-WORD SEED PHRASE and keep a separate wallet backup for imported keys.
 
 Make sure you have written down your seed phrase.
 
@@ -5084,7 +5509,7 @@ Do you want to continue?</source>
 
 • Du behöver ett lösenord för att låsa upp och spendera mynt
 • Plånboken låses efter krypteringen
-• SPARA DIN 12-ORDS FRÖFRAS – det är den enda säkerhetskopian!
+• SPARA DIN ÅTERSTÄLLNINGSFRAS MED 12 ORD och en separat säkerhetskopia av plånboken för importerade nycklar.
 
 Kontrollera att du har skrivit ned din fröfras.
 
@@ -5206,11 +5631,6 @@ Lämna mottagarfältet tomt för att skydda medlen till ditt eget privata spår.
         <location filename="../src/mainwindow.cpp" line="14943"/>
         <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
         <translation>❌ PSBT för hårdvaruplånbok kan ännu inte spendera P2MR-indata.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="14963"/>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware Wallet tab.</source>
-        <translation>✅ Sändningen med hårdvaruplånbok är förberedd. Fortsätt på fliken Hårdvaruplånbok.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15031"/>
@@ -5367,10 +5787,10 @@ Vill du låsa upp plånboken nu?</translation>
         <location filename="../src/mainwindow.cpp" line="15620"/>
         <source>To request a block template, enter a Taproot mining address first.
 
-Tip: Wallet → Receive → New Transparent Address generates a Taproot (din1p/tdin1p/rdin1p) address by default.</source>
+Tip: Wallet → Receive → New Taproot Address generates a Taproot (din1p/tdin1p/rdin1p) address by default.</source>
         <translation>Ange en Taproot-brytningsadress först för att begära en blockmall.
 
-Tips: Plånbok → Ta emot → Ny transparent adress genererar som standard en Taproot-adress (din1p/tdin1p/rdin1p).</translation>
+Tips: Plånbok → Ta emot → Ny Taproot-adress genererar som standard en Taproot-adress (din1p/tdin1p/rdin1p).</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15641"/>
@@ -5430,7 +5850,7 @@ Label,Address</source>
         <translation>Inga giltiga Dinero-adresser hittades i CSV-filen.
 
 Förväntat format:
-Etikett,Adress</translation>
+Label,Address</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15746"/>
@@ -5512,6 +5932,876 @@ Etikett,Adress</translation>
         <location filename="../src/mainwindow.cpp" line="16880"/>
         <source>Connection failed</source>
         <translation>Anslutningen misslyckades</translation>
+    </message>
+    <message>
+        <source>Dinero Wallet</source>
+        <translation>Dinero-plånbok</translation>
+    </message>
+    <message>
+        <source>Starting Dinero.</source>
+        <translation>Startar Dinero.</translation>
+    </message>
+    <message>
+        <source>No pending transactions in this local node</source>
+        <translation>Inga väntande transaktioner på den lokala noden</translation>
+    </message>
+    <message>
+        <source>Validated chain height self-reported by the peer (extended ping).
+Shows — for peers on older builds that do not report it.</source>
+        <translation>Validerad kedjehöjd enligt nodens egen uppgift (utökad ping).
+För äldre versioner som saknar uppgiften visas —.</translation>
+    </message>
+    <message>
+        <source>My mining rewards</source>
+        <translation>Mina miningbelöningar</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;One recovery phrase for every address type:&lt;/b&gt; your BIP39 seed restores Taproot and P2MR addresses. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;En fras för alla adresstyper.&lt;/b&gt; Din BIP39-fras återställer Taproot- och P2MR-adresser. Endast P2MR-nycklar som importerats från en annan fras kräver även en säkerhetskopia av plånboken.</translation>
+    </message>
+    <message>
+        <source>About seed compatibility</source>
+        <translation>Återställningsfrasens kompatibilitet</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;Spara en säkerhetskopia av plånboken och din återställningsfras.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39-frasen&lt;/b&gt; återställer BIP86 Taproot-adresser (&lt;code&gt;din1p...&lt;/code&gt;) i dator- och mobilplånböcker med stöd för detta. &lt;b&gt;P2MR&lt;/b&gt;-Adresser (&lt;code&gt;din1r...&lt;/code&gt;) använder kvantsäkra nycklar. P2MR-nycklarna härleds från samma fras. När du återställer frasen får du tillbaka nycklarna och tillhörande medel. Återställningen kontrollerar P2MR-adresser tills den hittar 20 oanvända i följd. Den här frasen omfattar inte P2MR-nycklar som importerats från en annan fras. Återställ dem från plånbokens säkerhetskopia.&lt;br&gt;&lt;br&gt;✅ Dator (Qt Wallet) — fullständig nod, mining, Taproot, kvantsäker mottagning och överföring med P2MR&lt;br&gt;✅ Mobil — Taproot-betalningar med samma fras i appar som stöds</translation>
+    </message>
+    <message>
+        <source>Awaiting wallet</source>
+        <translation>Väntar på plånbok</translation>
+    </message>
+    <message>
+        <source>Share of public spendable funds held in quantum-safe P2MR outputs</source>
+        <translation>Andel av tillgängliga offentliga medel i kvantsäkra P2MR-utgångar</translation>
+    </message>
+    <message>
+        <source>Orchard:</source>
+        <translation>Orchard:</translation>
+    </message>
+    <message>
+        <source>Retired pool:</source>
+        <translation>Avvecklad pool:</translation>
+    </message>
+    <message>
+        <source>The shielded pool Orchard replaced. Funds still in it are listed here.</source>
+        <translation>Den skyddade pool som Orchard ersatte. Här visas kvarvarande medel i den gamla poolen.</translation>
+    </message>
+    <message>
+        <source>Not yet spendable:</source>
+        <translation>Ännu inte disponibelt:</translation>
+    </message>
+    <message>
+        <source>Pending</source>
+        <translation>Väntar</translation>
+    </message>
+    <message>
+        <source>Mining (maturing)</source>
+        <translation>Mining (mognar)</translation>
+    </message>
+    <message>
+        <source>Taproot</source>
+        <translation>Taproot</translation>
+    </message>
+    <message>
+        <source>Quantum-safe (P2MR)</source>
+        <translation>Kvantsäker (P2MR)</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>Granska</translation>
+    </message>
+    <message>
+        <source>Public covenant</source>
+        <translation>Offentlig Covenant</translation>
+    </message>
+    <message>
+        <source>Amounts and recipients are visible on-chain</source>
+        <translation>Belopp och mottagare syns i kedjan</translation>
+    </message>
+    <message>
+        <source>Private covenant</source>
+        <translation>Privat Covenant</translation>
+    </message>
+    <message>
+        <source>Funded from shielded notes; requires network activation</source>
+        <translation>Finansieras med skyddade noter och kräver nätverksaktivering</translation>
+    </message>
+    <message>
+        <source>Simple Lock: funds locked to one withdrawal address (CTV)
+Batch Payment: payment to multiple recipients (CTV)
+Recovery key, time lock and custom scripts are coming soon</source>
+        <translation>Enkelt lås — medlen låses till en uttagsadress (CTV)
+Massbetalning — flera mottagare (CTV)
+Återställningsnyckel, tidslås och egna skript kommer snart</translation>
+    </message>
+    <message>
+        <source>Estimated from the network&apos;s current block time. The lock starts at funding confirmation and is enforced in blocks, not wall-clock time.</source>
+        <translation>Uppskattning utifrån aktuell blocktid. Låset börjar när insättningen bekräftas och räknas i block, oavsett klocktid.</translation>
+    </message>
+    <message>
+        <source>Send transaction</source>
+        <translation>Skicka transaktion</translation>
+    </message>
+    <message>
+        <source>Hardware wallet PSBT</source>
+        <translation>PSBT för hårdvaruplånbok</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Alla</translation>
+    </message>
+    <message>
+        <source>New address</source>
+        <translation>Ny adress</translation>
+    </message>
+    <message>
+        <source>Reload</source>
+        <translation>Läs in igen</translation>
+    </message>
+    <message>
+        <source>Transaction history</source>
+        <translation>Transaktionshistorik</translation>
+    </message>
+    <message>
+        <source>Show older</source>
+        <translation>Visa äldre</translation>
+    </message>
+    <message>
+        <source>Load more of this wallet&apos;s earlier transactions.</source>
+        <translation>Läs in fler äldre transaktioner i den här plånboken.</translation>
+    </message>
+    <message>
+        <source>Unspent outputs (UTXOs)</source>
+        <translation>Ospenderade utdata (UTXO:er)</translation>
+    </message>
+    <message>
+        <source>Hardware</source>
+        <translation>Hårdvara</translation>
+    </message>
+    <message>
+        <source>Swap</source>
+        <translation>Växla</translation>
+    </message>
+    <message>
+        <source>Use your wallet&apos;s first Taproot receive address (requires unlock)</source>
+        <translation>Använd plånbokens första Taproot-adress för mottagning (kräver upplåsning)</translation>
+    </message>
+    <message>
+        <source>Block candidates:</source>
+        <translation>Blockkandidater:</translation>
+    </message>
+    <message>
+        <source>Local block-target submissions. Pool and node acceptance is not confirmed here.</source>
+        <translation>Lokala inskick som uppfyller blockmålet. Här bekräftas inte att poolen eller noden har godkänt dem.</translation>
+    </message>
+    <message>
+        <source>Target:</source>
+        <translation>Mål:</translation>
+    </message>
+    <message>
+        <source>Compact proof-of-work target (nBits); this can stay at the network&apos;s easiest allowed target.</source>
+        <translation>Kompakt mål för arbetsbevis (nBits). Det kan stanna vid nätverkets lättaste tillåtna mål.</translation>
+    </message>
+    <message>
+        <source>Blocks found this mining session</source>
+        <translation>Block hittade under denna miningsession</translation>
+    </message>
+    <message>
+        <source>Blocks Found This Session</source>
+        <translation>Block som hittats under den här sessionen</translation>
+    </message>
+    <message>
+        <source>Target bits:</source>
+        <translation>Målbitar:</translation>
+    </message>
+    <message>
+        <source>Compact proof-of-work target (nBits).</source>
+        <translation>Kompakt mål för arbetsbevis (nBits).</translation>
+    </message>
+    <message>
+        <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
+        <translation>Stoppa bakgrundsprocessen och säkerhetskopiera wallets/, hd_wallet/ och wallet_registry.db från dess datakatalog.</translation>
+    </message>
+    <message>
+        <source>Stop Daemon Before Backup</source>
+        <translation>Stoppa bakgrundsprocessen före säkerhetskopiering</translation>
+    </message>
+    <message>
+        <source>Wallet databases can change while the daemon is running. Use Stop Daemon, wait for it to finish, then run Backup Wallet Data again.</source>
+        <translation>Plånboksdatabaser kan ändras medan bakgrundsprocessen körs. Stoppa den, vänta tills den har avslutats och säkerhetskopiera sedan plånboksdata igen.</translation>
+    </message>
+    <message>
+        <source>Could not resolve the wallet or backup directory.</source>
+        <translation>Kunde inte fastställa mappen för plånboken eller säkerhetskopian.</translation>
+    </message>
+    <message>
+        <source>Choose Another Backup Location</source>
+        <translation>Välj en annan plats för säkerhetskopian</translation>
+    </message>
+    <message>
+        <source>Save the backup outside the daemon&apos;s data directory.</source>
+        <translation>Spara säkerhetskopian utanför bakgrundsprocessens datamapp.</translation>
+    </message>
+    <message>
+        <source>The wallet registry is missing. No complete wallet backup can be made.</source>
+        <translation>Plånboksregistret saknas. En fullständig säkerhetskopia kan inte skapas.</translation>
+    </message>
+    <message>
+        <source>The selected data directory is in use or cannot be locked. Stop every daemon using it, then retry the backup.</source>
+        <translation>Datamappen används eller kan inte låsas. Stoppa alla bakgrundsprocesser som använder den och försök säkerhetskopiera igen.</translation>
+    </message>
+    <message>
+        <source>Backup Incomplete</source>
+        <translation>Ofullständig säkerhetskopia</translation>
+    </message>
+    <message>
+        <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
+        <translation>När bakgrundsprocessen stoppats kopieras wallets/, hd_wallet/, plånboksregistret och den lokala SV2-poolnyckeln.</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Uppdateringar</translation>
+    </message>
+    <message>
+        <source>Check for updates and network upgrades</source>
+        <translation>Sök efter program- och nätverksuppdateringar</translation>
+    </message>
+    <message>
+        <source>Asks GitHub for the latest Dinero release and any scheduled network upgrade. Nothing about you or your wallet is sent.</source>
+        <translation>Frågar GitHub efter senaste Dinero-versionen och planerade nätverksuppgraderingar. Inga uppgifter om dig eller din plånbok skickas.</translation>
+    </message>
+    <message>
+        <source>This recovered wallet supports public transfers only</source>
+        <translation>Den återställda plånboken stöder bara offentliga överföringar</translation>
+    </message>
+    <message>
+        <source>This recovered wallet supports public transfers only.</source>
+        <translation>Den återställda plånboken stöder bara offentliga överföringar.</translation>
+    </message>
+    <message>
+        <source>Funds can only go to the listed recipients, in exactly these amounts. Everything is visible on-chain.</source>
+        <translation>Endast angivna mottagare kan få exakt dessa belopp. Allt syns i kedjan.</translation>
+    </message>
+    <message>
+        <source>Only the address above can receive these funds, after the lock period. Everything is visible on-chain.</source>
+        <translation>Efter låstiden kan bara adressen ovan ta emot medlen. Allt syns i kedjan.</translation>
+    </message>
+    <message>
+        <source>Ready. Create Contract shows a final confirmation before anything is sent.</source>
+        <translation>Klart. När du skapar kontraktet visas en sista bekräftelse innan något skickas.</translation>
+    </message>
+    <message>
+        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
+        <translation>Öppet saldo återställt · Offentliga överföringar tillgängliga · Orchard och privata åtgärder saknas</translation>
+    </message>
+    <message>
+        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
+        <translation>Den återställda plånboken använder befintliga adresser tills registreringen i Orchard är klar.</translation>
+    </message>
+    <message>
+        <source>Mining Address Unavailable</source>
+        <translation>Miningadress saknas</translation>
+    </message>
+    <message>
+        <source>No Taproot Wallet Address</source>
+        <translation>Ingen Taproot-adress i plånboken</translation>
+    </message>
+    <message>
+        <source>The wallet&apos;s first Taproot receive address is unavailable. Check the Receive tab before using this wallet for mining.</source>
+        <translation>Den första Taproot-adressen för mottagning saknas. Kontrollera Ta emot innan du använder plånboken för mining.</translation>
+    </message>
+    <message>
+        <source>Wallet selected; balance current</source>
+        <translation>Plånbok vald · Saldot är aktuellt</translation>
+    </message>
+    <message>
+        <source>Average fee rate, una per virtual byte</source>
+        <translation>Genomsnittlig avgift i una per virtuell byte</translation>
+    </message>
+    <message>
+        <source>Transaction history is unavailable. Refresh to try again.</source>
+        <translation>Transaktionshistoriken är inte tillgänglig. Uppdatera för att försöka igen.</translation>
+    </message>
+    <message>
+        <source>UTXOs unavailable</source>
+        <translation>UTXOs saknas</translation>
+    </message>
+    <message>
+        <source>Addresses are unavailable. Reload to try again.</source>
+        <translation>Adresserna är inte tillgängliga. Läs in på nytt för att försöka igen.</translation>
+    </message>
+    <message>
+        <source>Wallet is catching up. Addresses will refresh automatically.</source>
+        <translation>Plånboken synkroniseras. Adresserna uppdateras automatiskt.</translation>
+    </message>
+    <message>
+        <source>Wallet is catching up. Transaction history will refresh automatically.</source>
+        <translation>Plånboken synkroniseras. Transaktionshistoriken uppdateras automatiskt.</translation>
+    </message>
+    <message>
+        <source>Wallet not supported on this node yet</source>
+        <translation>Noden stöder inte plånboken ännu</translation>
+    </message>
+    <message>
+        <source>Unlock wallet to finish setup</source>
+        <translation>Lås upp plånboken för att slutföra inställningen</translation>
+    </message>
+    <message>
+        <source>SOLO MINING</source>
+        <translation>SOLOMINING</translation>
+    </message>
+    <message>
+        <source>POOL  /  SV2</source>
+        <translation>POOL / SV2</translation>
+    </message>
+    <message>
+        <source>DAEMON MINING</source>
+        <translation>MINING VIA TJÄNST</translation>
+    </message>
+    <message>
+        <source>POOL MINING</source>
+        <translation>POOLMINING</translation>
+    </message>
+    <message>
+        <source>MINING</source>
+        <translation>MINING</translation>
+    </message>
+    <message>
+        <source>Recovery Words Not Confirmed</source>
+        <translation>Återställningsorden ej bekräftade</translation>
+    </message>
+    <message>
+        <source>Node Still Starting</source>
+        <translation>Noden startar fortfarande</translation>
+    </message>
+    <message>
+        <source>Dinero has not connected to its local node after five minutes.</source>
+        <translation>Efter fem minuter har Dinero ännu inte anslutit till den lokala noden.</translation>
+    </message>
+    <message>
+        <source>Wallet selected; history recovering</source>
+        <translation>Plånbok vald · Historiken återställs</translation>
+    </message>
+    <message>
+        <source>Use your wallet&apos;s first Taproot receive address</source>
+        <translation>Använd plånbokens första Taproot-adress för mottagning</translation>
+    </message>
+    <message>
+        <source>Address Derivation Unavailable</source>
+        <translation>Adresshärledning saknas</translation>
+    </message>
+    <message>
+        <source>This recovered wallet can send public transfers only.</source>
+        <translation>Den återställda plånboken stöder bara offentliga överföringar.</translation>
+    </message>
+    <message>
+        <source>Estimated fee  %1 DIN at %2 una/vB
+Estimated total  %3 DIN</source>
+        <translation>Beräknad avgift %1 DIN vid %2 una/vB
+Beräknad totalsumma %3 DIN</translation>
+    </message>
+    <message>
+        <source>The node sets the fee. The fee and final total are unknown.</source>
+        <translation>Noden bestämmer avgiften. Avgiften och slutsumman är ännu okända.</translation>
+    </message>
+    <message>
+        <source>The wallet, payment, or fee changed. Review the payment again.</source>
+        <translation>Plånboken, betalningen eller avgiften har ändrats. Granska betalningen igen.</translation>
+    </message>
+    <message>
+        <source>Hardware-wallet sends are unavailable for this recovered wallet.</source>
+        <translation>Den återställda plånboken stöder inte sändning via hårdvaruplånbok.</translation>
+    </message>
+    <message>
+        <source>Consolidation is unavailable for this recovered wallet.</source>
+        <translation>Sammanslagning är inte tillgänglig i den återställda plånboken.</translation>
+    </message>
+    <message>
+        <source>Node unavailable — retrying</source>
+        <translation>Noden är inte tillgänglig — försöker igen</translation>
+    </message>
+    <message>
+        <source>Public / Taproot</source>
+        <translation>Offentlig / Taproot</translation>
+    </message>
+    <message>
+        <source>descriptor tracked</source>
+        <translation>deskriptor bevakas</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Okänt</translation>
+    </message>
+    <message>
+        <source>Tracked</source>
+        <translation>Bevakas</translation>
+    </message>
+    <message>
+        <source>%1 descriptor-backed contract(s). Spending is offered only when a confirmed matching covenant UTXO is discovered.</source>
+        <translation>Kontrakt med deskriptor: %1. Du kan använda medlen först när ett matchande bekräftat Covenant-UTXO hittas.</translation>
+    </message>
+    <message>
+        <source>Simple Lock</source>
+        <translation>Enkelt lås</translation>
+    </message>
+    <message>
+        <source>Private</source>
+        <translation>Privat</translation>
+    </message>
+    <message>
+        <source>Confidential</source>
+        <translation>Konfidentiellt</translation>
+    </message>
+    <message>
+        <source>Public</source>
+        <translation>Offentlig</translation>
+    </message>
+    <message>
+        <source>confidential</source>
+        <translation>konfidentiellt</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>Block %1</translation>
+    </message>
+    <message>
+        <source>Unconfirmed</source>
+        <translation>Obekräftad</translation>
+    </message>
+    <message>
+        <source>Confirming (%1/6)</source>
+        <translation>Bekräftas (%1/6)</translation>
+    </message>
+    <message>
+        <source>Spent</source>
+        <translation>Förbrukad</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Aktiv</translation>
+    </message>
+    <message>
+        <source>Spend Contract</source>
+        <translation>Använd kontraktsmedel</translation>
+    </message>
+    <message>
+        <source>Contract: %1 vout:%2
+Amount: %3 DIN
+
+Enter destination address:</source>
+        <translation>Kontrakt: %1 vout:%2
+Belopp: %3 DIN
+
+Ange destinationsadress:</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Spend Contract&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Contract UTXO:&lt;/b&gt; %1:%2&lt;br&gt;&lt;b&gt;Amount:&lt;/b&gt; %3 DIN&lt;br&gt;&lt;b&gt;Destination:&lt;/b&gt; %4&lt;br&gt;&lt;br&gt;The full contract balance (minus network fee) will be sent to the destination.</source>
+        <translation>&lt;b&gt;Använd kontraktsmedel&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Kontraktets UTXO:&lt;/b&gt; %1:%2&lt;br&gt;&lt;b&gt;Belopp:&lt;/b&gt; %3 DIN&lt;br&gt;&lt;b&gt;Destination:&lt;/b&gt; %4&lt;br&gt;&lt;br&gt;Hela kontraktssaldot minus nätverksavgiften skickas till destinationen.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
+    </message>
+    <message>
+        <source>Contracts found: %1.</source>
+        <translation>Hittade kontrakt: %1.</translation>
+    </message>
+    <message>
+        <source>Total visible value: %1 DIN.</source>
+        <translation>Synligt totalvärde: %1 DIN.</translation>
+    </message>
+    <message>
+        <source>Contract locks are transparent on-chain.</source>
+        <translation>Kontraktslås syns öppet i kedjan.</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Wallet backup:&lt;/b&gt; stop the daemon first, then copy wallet databases, HD wallet state, and wallet registry. Back up P2MR keys imported from a separate seed. This wallet&apos;s recovery phrase does not restore those keys. &lt;b&gt;Chain backup:&lt;/b&gt; optional; it can be large and can always be rebuilt by syncing again.</source>
+        <translation>&lt;b&gt;Säkerhetskopia av plånboken:&lt;/b&gt; stoppa först bakgrundsprocessen och kopiera sedan plånboksdatabaser, HD-plånbokens tillstånd och plånboksregistret. Den här frasen omfattar inte P2MR-nycklar som importerats från en annan fras. Återställ dem från plånbokens säkerhetskopia. &lt;b&gt;Kopia av kedjan:&lt;/b&gt; valfri och kan bli stor. Kedjan kan alltid byggas upp igen genom ny synkronisering.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Aktivitet</translation>
+    </message>
+    <message>
+        <source>Live node participation status. Manage Tor and relay controls in Settings → Network &amp; Privacy.</source>
+        <translation>Nodens aktuella deltagande. Hantera Tor och vidarebefordran under Inställningar → Nätverk och integritet.</translation>
+    </message>
+    <message>
+        <source>Network settings</source>
+        <translation>Nätverksinställningar</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Kontrollerar…</translation>
+    </message>
+    <message>
+        <source>REACHABILITY</source>
+        <translation>NÅBARHET</translation>
+    </message>
+    <message>
+        <source>CONTRIBUTION</source>
+        <translation>BIDRAG</translation>
+    </message>
+    <message>
+        <source>CONNECTIVITY</source>
+        <translation>ANSLUTNINGAR</translation>
+    </message>
+    <message>
+        <source>Transaction</source>
+        <translation>Transaktion</translation>
+    </message>
+    <message>
+        <source>Fee</source>
+        <translation>Avgift</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Storlek</translation>
+    </message>
+    <message>
+        <source>Age</source>
+        <translation>Ålder</translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation>Plats</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>Senast sedd</translation>
+    </message>
+    <message>
+        <source>Blocks Adv.</source>
+        <translation>Annonserade block</translation>
+    </message>
+    <message>
+        <source>Headers Adv.</source>
+        <translation>Annonserade huvuden</translation>
+    </message>
+    <message>
+        <source>Validated</source>
+        <translation>Validerat</translation>
+    </message>
+    <message>
+        <source>Client</source>
+        <translation>Klient</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>Visibility</source>
+        <translation>Synlighet</translation>
+    </message>
+    <message>
+        <source>Amount</source>
+        <translation>Belopp</translation>
+    </message>
+    <message>
+        <source>Created</source>
+        <translation>Skapad</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Åtgärder</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Adress</translation>
+    </message>
+    <message>
+        <source>Amount (DIN)</source>
+        <translation>Belopp (DIN)</translation>
+    </message>
+    <message>
+        <source>Index</source>
+        <translation>Index</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>Etikett</translation>
+    </message>
+    <message>
+        <source>Balance (DIN)</source>
+        <translation>Saldo (DIN)</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>Sökväg</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Datum</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Tid</translation>
+    </message>
+    <message>
+        <source>Confirmations</source>
+        <translation>Bekräftelser</translation>
+    </message>
+    <message>
+        <source>Maturity</source>
+        <translation>Mognad</translation>
+    </message>
+    <message>
+        <source>Spendable</source>
+        <translation>Kan spenderas</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Höjd</translation>
+    </message>
+    <message>
+        <source>Txns</source>
+        <translation>Transaktioner</translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation>Ingångar</translation>
+    </message>
+    <message>
+        <source>Outputs</source>
+        <translation>Utgångar</translation>
+    </message>
+    <message>
+        <source>Total Out</source>
+        <translation>Summa utgångar</translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation>Ingång</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Utgång</translation>
+    </message>
+    <message>
+        <source>Address / Script</source>
+        <translation>Adress / skript</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Block</translation>
+    </message>
+    <message>
+        <source>Extra</source>
+        <translation>Övrigt</translation>
+    </message>
+    <message>
+        <source>Solo Mining (Default)</source>
+        <translation>Solobrytning (standard)</translation>
+    </message>
+    <message>
+        <source>Pool Mining (Stratum V1)</source>
+        <translation>Poolbrytning (Stratum V1)</translation>
+    </message>
+    <message>
+        <source>Pool Mining (SV2)</source>
+        <translation>Poolbrytning (SV2)</translation>
+    </message>
+    <message>
+        <source>Pool Shared</source>
+        <translation>Delad poolbelöning</translation>
+    </message>
+    <message>
+        <source>Pool Solo</source>
+        <translation>Solo i pool</translation>
+    </message>
+    <message>
+        <source>Solo CPU</source>
+        <translation>Solo med CPU</translation>
+    </message>
+    <message>
+        <source>Solo GPU (NVIDIA CUDA)</source>
+        <translation>Solo med GPU (NVIDIA CUDA)</translation>
+    </message>
+    <message>
+        <source>Solo GPU (Metal)</source>
+        <translation>Solo med GPU (Metal)</translation>
+    </message>
+    <message>
+        <source>Session</source>
+        <translation>Session</translation>
+    </message>
+    <message>
+        <source>Target Bits</source>
+        <translation>Målbitar</translation>
+    </message>
+    <message>
+        <source>Green mining hashes</source>
+        <translation>Gröna hashvärden vid brytning</translation>
+    </message>
+    <message>
+        <source>Blue mining hashes</source>
+        <translation>Blå hashvärden vid brytning</translation>
+    </message>
+    <message>
+        <source>White mining hashes</source>
+        <translation>Vita hashvärden vid brytning</translation>
+    </message>
+    <message>
+        <source>Red mining hashes</source>
+        <translation>Röda hashvärden vid brytning</translation>
+    </message>
+    <message>
+        <source>Smaller text (%1)</source>
+        <translation>Mindre text (%1)</translation>
+    </message>
+    <message>
+        <source>Larger text (%1)</source>
+        <translation>Större text (%1)</translation>
+    </message>
+    <message>
+        <source>Session (%1)</source>
+        <translation>Session (%1)</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Riktning</translation>
+    </message>
+    <message>
+        <source>%1 peers</source>
+        <translation>Noder: %1</translation>
+    </message>
+    <message>
+        <source>The wallet did not record your backup. Please try again.</source>
+        <translation>Plånboken registrerade inte bekräftelsen av säkerhetskopian. Försök igen.</translation>
+    </message>
+    <message>
+        <source>Relay active</source>
+        <translation>Vidarebefordran aktiv</translation>
+    </message>
+    <message>
+        <source>Ordinary peer</source>
+        <translation>Vanlig nod</translation>
+    </message>
+    <message>
+        <source>%1 peers · %2 inbound</source>
+        <translation>Noder: %1 · Inkommande: %2</translation>
+    </message>
+    <message>
+        <source>Batch Payment</source>
+        <translation>Massbetalning</translation>
+    </message>
+    <message>
+        <source>CPU (multi-thread)</source>
+        <translation>CPU (flera trådar)</translation>
+    </message>
+    <message>
+        <source>Contract</source>
+        <translation>Kontrakt</translation>
+    </message>
+    <message>
+        <source>Create public covenant</source>
+        <translation>Skapa offentlig Covenant</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Anpassad</translation>
+    </message>
+    <message>
+        <source>Fee rate</source>
+        <translation>Avgiftssats</translation>
+    </message>
+    <message>
+        <source>GPU (Metal)</source>
+        <translation>GPU (Metal)</translation>
+    </message>
+    <message>
+        <source>High (2 blocks)</source>
+        <translation>Hög (2 block)</translation>
+    </message>
+    <message>
+        <source>High (2 blocks, %1)</source>
+        <translation>Hög (2 block, %1)</translation>
+    </message>
+    <message>
+        <source>Low (25+ blocks)</source>
+        <translation>Låg (25+ block)</translation>
+    </message>
+    <message>
+        <source>Low (25+ blocks, %1)</source>
+        <translation>Låg (25+ block, %1)</translation>
+    </message>
+    <message>
+        <source>Mined</source>
+        <translation>Utvunnet</translation>
+    </message>
+    <message>
+        <source>No active contracts found. Open Covenants to create one.</source>
+        <translation>Inga aktiva kontrakt hittades. Öppna Covenants för att skapa ett.</translation>
+    </message>
+    <message>
+        <source>Normal (6 blocks)</source>
+        <translation>Normal (6 block)</translation>
+    </message>
+    <message>
+        <source>Normal (6 blocks, %1)</source>
+        <translation>Normal (6 block, %1)</translation>
+    </message>
+    <message>
+        <source>Oldest</source>
+        <translation>Äldsta</translation>
+    </message>
+    <message>
+        <source>Previous attempt failed: %1 (click to retry)</source>
+        <translation>Föregående försök misslyckades: %1 (klicka för att försöka igen)</translation>
+    </message>
+    <message>
+        <source>Private covenants</source>
+        <translation>Privata Covenants</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <translation>Mottaget</translation>
+    </message>
+    <message>
+        <source>Send privately / convert…</source>
+        <translation>Skicka privat / konvertera…</translation>
+    </message>
+    <message>
+        <source>Send publicly</source>
+        <translation>Skicka offentligt</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <translation>Skickat</translation>
+    </message>
+    <message>
+        <source>Shield (into Orchard)</source>
+        <translation>Skydda (till Orchard)</translation>
+    </message>
+    <message>
+        <source>Unshield (out of Orchard)</source>
+        <translation>Avskydda (från Orchard)</translation>
+    </message>
+    <message>
+        <source>Wallet data folders</source>
+        <translation>Datamappar för plånböcker</translation>
+    </message>
+    <message>
+        <source>blocks</source>
+        <translation>block</translation>
+    </message>
+    <message>
+        <source>days (estimated)</source>
+        <translation>dagar (uppskattat)</translation>
+    </message>
+    <message>
+        <source>hours (estimated)</source>
+        <translation>timmar (uppskattat)</translation>
+    </message>
+    <message>
+        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>✅ Sändningen med hårdvaruplånbok är förberedd. Fortsätt på fliken Hårdvara.</translation>
     </message>
 </context>
 <context>
@@ -6009,12 +7299,12 @@ Etikett,Adress</translation>
         <location filename="../src/poolpanel.cpp" line="163"/>
         <location filename="../src/poolpanel.cpp" line="457"/>
         <source>Point this at your pool&apos;s read-only status endpoint. It is loopback-only on the pool host by design, so from another machine open an SSH tunnel first:&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 you@your.host&lt;/code&gt;</source>
-        <translation>Peka detta mot poolens skrivskyddade statusslutpunkt. Den är av designskäl endast åtkomlig via loopback på poolvärden, så från en annan dator öppnar du först en SSH-tunnel:&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 du@din.host&lt;/code&gt;</translation>
+        <translation>Peka detta mot poolens skrivskyddade statusslutpunkt. Den är av designskäl endast åtkomlig via loopback på poolvärden, så från en annan dator öppnar du först en SSH-tunnel:&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 you@your.host&lt;/code&gt;</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="180"/>
         <source>http://127.0.0.1:4445</source>
-        <translation type="unfinished"></translation>
+        <translation>http://127.0.0.1:4445</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="187"/>
@@ -6038,7 +7328,7 @@ Etikett,Adress</translation>
         <location filename="../src/poolpanel.cpp" line="398"/>
         <location filename="../src/poolpanel.cpp" line="404"/>
         <source>–</source>
-        <translation type="unfinished"></translation>
+        <translation>–</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="201"/>
@@ -6317,6 +7607,122 @@ Etikett,Adress</translation>
         <location filename="../src/poolpanel.cpp" line="1265"/>
         <source>&lt;span style=&apos;color:#e06c75;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style=&apos;color:#e06c75;&apos;&gt;Noden returnerade inget giltigt bekräftat ospenderat saldo.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Pools you have connected to before</source>
+        <translation>Pooler du har anslutit till tidigare</translation>
+    </message>
+    <message>
+        <source>Forget</source>
+        <translation>Glöm</translation>
+    </message>
+    <message>
+        <source>Remove this saved pool and its remembered token</source>
+        <translation>Ta bort den sparade poolen och dess sparade token</translation>
+    </message>
+    <message>
+        <source>a name for this pool, e.g. SJ</source>
+        <translation>poolens namn, t.ex. SJ</translation>
+    </message>
+    <message>
+        <source>Remember the token on this Mac (stored in the Keychain)</source>
+        <translation>Kom ihåg token i nyckelringen på denna Mac</translation>
+    </message>
+    <message>
+        <source>The token goes to your login Keychain, never to the app&apos;s settings. The pool then reconnects by itself when the wallet starts.</source>
+        <translation>Token sparas i inloggningsnyckelringen, aldrig i appens inställningar. Poolen återansluts automatiskt när plånboken startar.</translation>
+    </message>
+    <message>
+        <source>Remember the token (not available on this platform yet)</source>
+        <translation>Kom ihåg token (ännu inte tillgängligt på denna plattform)</translation>
+    </message>
+    <message>
+        <source>Waiting for share counts</source>
+        <translation>Väntar på antal andelar</translation>
+    </message>
+    <message>
+        <source>Read from your node, not from the pool — so it is still right when the pool is down, and it cannot be overstated by a pool reporting on itself.&lt;br/&gt;&lt;b&gt;Lifetime&lt;/b&gt; is available when the node confirms complete history on one chain. Otherwise receipts are marked observed, or the check asks you to retry. &lt;b&gt;Unspent&lt;/b&gt; is what is still sitting there, so it falls when you move funds out.</source>
+        <translation>Uppgifterna kommer från din nod och stämmer även vid poolavbrott. Poolen kan inte överdriva dem.&lt;br/&gt;&lt;b&gt;Totalt&lt;/b&gt; visas när noden bekräftar fullständig historik i en enda kedja. Annars markeras inbetalningar som observerade eller så ombeds du försöka igen. &lt;b&gt;Oförbrukat&lt;/b&gt; är det som finns kvar och minskar vid uttag.</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Use HTTPS, or plain HTTP only through a loopback/SSH-tunnel endpoint such as 127.0.0.1.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Använd HTTPS. Använd okrypterad HTTP bara via loopback eller en SSH-tunnel som 127.0.0.1.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Connect to the pool before changing its fee.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Anslut till poolen innan du ändrar avgiften.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Not sent: the local fee-policy journal could not be saved.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Inte skickat. Den lokala loggen över avgiftsregler kunde inte sparas.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Runtime fee changes are disabled on this pool. Re-run its installer with &lt;code&gt;--allow-fee-change&lt;/code&gt;.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Poolen tillåter inte avgiftsändringar under drift. Kör installationsprogrammet igen med &lt;code&gt;--allow-fee-change&lt;/code&gt;.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Rejected: wrong ops token.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Avvisat. Fel operatörstoken.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Safety conflict: the pool did not confirm the exact fee you reviewed. Further changes are locked pending inspection.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Poolen bekräftade inte den exakta avgiften du granskade. Av säkerhetsskäl är fler ändringar spärrade tills saken granskats.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Fee-change outcome uncertain. Reconnecting to reconcile the live policy.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Oklart om avgiften ändrades. Återansluter för att kontrollera aktuell avgift.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Acceptance rate unavailable</source>
+        <translation>Andel godkända saknas</translation>
+    </message>
+    <message>
+        <source>No shares reported</source>
+        <translation>Inga andelar rapporterade</translation>
+    </message>
+    <message>
+        <source>%1% accepted   ·   %2% rejected   ·   Last reported pool totals</source>
+        <translation>%1% godkända · %2% avvisade · Senaste totalsiffror för poolen</translation>
+    </message>
+    <message>
+        <source>Counter reset during this period</source>
+        <translation>Räknaren nollställdes under perioden</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;A previous fee change has an uncertain outcome. Connect to reconcile it.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Oklart om den tidigare avgiftsändringen lyckades. Anslut för att kontrollera.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#51cf66;&apos;&gt;Reconciled: the requested operator fee is live.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#51cf66;&apos;&gt;Kontrollerat. Den begärda operatörsavgiften gäller.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Reconciled: the previous operator fee remains live.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Kontrollerat. Den tidigare operatörsavgiften gäller fortfarande.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Fee-policy reconciliation conflict. Inspect the pool before changing it again.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Avgiftsreglerna stämmer inte överens. Kontrollera poolen före nästa ändring.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Enter your fee address.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Ange adress för avgifter.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Unexpected history reply from the node.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Oväntat svar om historik från noden.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node returned a balance for another address.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Noden returnerade saldot för en annan adress.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Unexpected reply from the node.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Oväntat svar från noden.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Noden returnerade inget giltigt bekräftat oförbrukat saldo.&lt;/span&gt;</translation>
     </message>
 </context>
 <context>
@@ -6608,6 +8014,26 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
 
 Kontrollera att du har angett en giltig BIP-39-fröfras med 12/15/18/21/24 ord.</translation>
     </message>
+    <message>
+        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>⚠️ &lt;b&gt;Endast för återställning:&lt;/b&gt; frasen skapar en ny namngiven plånbok.&lt;br&gt;&lt;br&gt;Den läggs bredvid befintliga plånböcker. Inget skrivs över.&lt;br&gt;&lt;br&gt;📱 Import från iOS-plånbok — ange dina 12 ord nedan endast vid flytt eller återställning.</translation>
+    </message>
+    <message>
+        <source>Restore Not Complete</source>
+        <translation>Återställningen är inte klar</translation>
+    </message>
+    <message>
+        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>⏳ Noden återställer fortfarande. Följ förloppet i Plånbok. Vänta lite och kontrollera plånbokslistan innan du försöker igen.</translation>
+    </message>
+    <message>
+        <source>Choose Another Name</source>
+        <translation>Välj ett annat namn</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
+        <translation>En plånbok med det namnet finns redan. Inget har ändrats. Välj ett annat namn för den återställda plånboken.</translation>
+    </message>
 </context>
 <context>
     <name>SetPasswordPage</name>
@@ -6690,6 +8116,10 @@ Please try again.</source>
         <translation>Lösenorden du angav stämmer inte överens.
 
 Försök igen.</translation>
+    </message>
+    <message>
+        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>⚠️ &lt;b&gt;Viktigt:&lt;/b&gt; Förvara återställningsfrasen säkert. Återställningsfrasen återställer dina Taproot- och P2MR-adresser och tillhörande medel. Endast P2MR-nycklar som importerats från en annan fras kräver även en säkerhetskopia av plånboken.</translation>
     </message>
 </context>
 <context>
@@ -7088,7 +8518,7 @@ Försök igen.</translation>
         <location filename="../src/vaultpanel.cpp" line="273"/>
         <location filename="../src/vaultpanel.cpp" line="331"/>
         <source>–</source>
-        <translation type="unfinished"></translation>
+        <translation>–</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="249"/>
@@ -7148,7 +8578,7 @@ Försök igen.</translation>
     <message>
         <location filename="../src/vaultpanel.cpp" line="327"/>
         <source>withdrawal_id</source>
-        <translation type="unfinished"></translation>
+        <translation>withdrawal_id</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="329"/>
@@ -7242,6 +8672,38 @@ Försök igen.</translation>
         <location filename="../src/walletwizard.cpp" line="1808"/>
         <source>Wallet Setup Rollback Failed</source>
         <translation>Det gick inte att återställa plånboksinstallationen</translation>
+    </message>
+    <message>
+        <source>Choose a setup method</source>
+        <translation>Välj inställningsmetod</translation>
+    </message>
+    <message>
+        <source>Step %1 of %2</source>
+        <translation>Steg %1 av %2</translation>
+    </message>
+    <message>
+        <source>Dinero Wallet Setup  ·  %1</source>
+        <translation>Inställning av Dinero-plånbok · %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Tillbaka</translation>
+    </message>
+    <message>
+        <source>Finish</source>
+        <translation>Slutför</translation>
+    </message>
+    <message>
+        <source>Check recovery words</source>
+        <translation>Kontrollera återställningsord</translation>
+    </message>
+    <message>
+        <source>Set password</source>
+        <translation>Ange lösenord</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Fortsätt</translation>
     </message>
 </context>
 <context>
@@ -7337,6 +8799,10 @@ Läs in en plånbok först, eller avbryt det här installationsflödet och öppn
         <source>Unload Current Wallet</source>
         <translation>Stäng den aktuella plånboken</translation>
     </message>
+    <message>
+        <source>Wallet Name In Use</source>
+        <translation>Plånboksnamnet används</translation>
+    </message>
 </context>
 <context>
     <name>dinero::DebugConsole</name>
@@ -7395,15 +8861,6 @@ Läs in en plånbok först, eller avbryt det här installationsflödet och öppn
         <location filename="../src/lightningwidget.cpp" line="73"/>
         <source>Channel Statistics</source>
         <translation>Kanalstatistik</translation>
-    </message>
-    <message>
-        <location filename="../src/lightningwidget.cpp" line="77"/>
-        <location filename="../src/lightningwidget.cpp" line="78"/>
-        <location filename="../src/lightningwidget.cpp" line="79"/>
-        <location filename="../src/lightningwidget.cpp" line="415"/>
-        <location filename="../src/lightningwidget.cpp" line="416"/>
-        <source>0 DIN</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/lightningwidget.cpp" line="81"/>
@@ -8251,6 +9708,10 @@ Detta är en av dina konfigurerade uppstartsmotparter. Blockera den endast om du
         <source>Error: %1</source>
         <translation>Fel: %1</translation>
     </message>
+    <message>
+        <source>Seeder service unavailable on this node</source>
+        <translation>Seeder-tjänsten saknas på denna nod</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::DiscoverySection</name>
@@ -8575,6 +10036,22 @@ Detta är en av dina konfigurerade uppstartsmotparter. Blockera den endast om du
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>Den här demonen är äldre och saknar stöd för live-styrning av Tor. Vanlig P2P fortsätter som vanligt.</translation>
     </message>
+    <message>
+        <source>Help other home nodes connect (relay, up to 20 GB a month)</source>
+        <translation>Hjälp andra hemnoder ansluta (relä, upp till 20 GB per månad)</translation>
+    </message>
+    <message>
+        <source>Paused while this node catches up with the chain.</source>
+        <translation>Pausat medan noden synkroniseras med kedjan.</translation>
+    </message>
+    <message>
+        <source>Paused until next month: this month&apos;s relay allowance is used.</source>
+        <translation>Pausat till nästa månad. Månadens reläkvot är förbrukad.</translation>
+    </message>
+    <message>
+        <source>This month: %1 GB of %2 GB relayed.</source>
+        <translation>Denna månad vidarebefordrades %1 GB av %2 GB.</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::PeersSection</name>
@@ -8786,6 +10263,1382 @@ Ta inte bort den här mappen. Om en plånbok innehåller mynt från tiden före 
     <message>
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero kunde inte spara den nya datamappens plats. Den gamla datan är orörd.</translation>
+    </message>
+</context>
+<context>
+    <name>DesktopShell</name>
+    <message>
+        <source>Recent lookups</source>
+        <translation>Senaste sökningar</translation>
+    </message>
+    <message>
+        <source>Explorer history for this session</source>
+        <translation>Utforskarhistorik för den här sessionen</translation>
+    </message>
+    <message>
+        <source>This session only</source>
+        <translation>Endast denna session</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Rensa</translation>
+    </message>
+    <message>
+        <source>LOCAL MINING</source>
+        <translation>LOKAL MINING</translation>
+    </message>
+    <message>
+        <source>Mining display</source>
+        <translation>Miningsvy</translation>
+    </message>
+    <message>
+        <source>Classic Matrix</source>
+        <translation>Classic Matrix</translation>
+    </message>
+    <message>
+        <source>Matrix Immersive</source>
+        <translation>Matrix Immersive</translation>
+    </message>
+    <message>
+        <source>Effects</source>
+        <translation>Effekter</translation>
+    </message>
+    <message>
+        <source>Digital rain density and frame rate</source>
+        <translation>Det digitala regnets täthet och bildfrekvens</translation>
+    </message>
+    <message>
+        <source>Rain density</source>
+        <translation>Regntäthet</translation>
+    </message>
+    <message>
+        <source>Sparse</source>
+        <translation>Gles</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Medel</translation>
+    </message>
+    <message>
+        <source>Dense</source>
+        <translation>Tät</translation>
+    </message>
+    <message>
+        <source>Frame rate</source>
+        <translation>Bildfrekvens</translation>
+    </message>
+    <message>
+        <source>%1 fps</source>
+        <translation>%1 fps</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Logg</translation>
+    </message>
+    <message>
+        <source>Show the original miner log without animation</source>
+        <translation>Visa den ursprungliga miningloggen utan animering</translation>
+    </message>
+    <message>
+        <source>Back to display</source>
+        <translation>Tillbaka till vyn</translation>
+    </message>
+    <message>
+        <source>Detach</source>
+        <translation>Frigör</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>Helskärm</translation>
+    </message>
+    <message>
+        <source>Block candidate found</source>
+        <translation>Blockkandidat hittad</translation>
+    </message>
+    <message>
+        <source>Block candidate found  ·  Acceptance requires node confirmation</source>
+        <translation>Blockkandidat hittad · Noden måste bekräfta att blocket godtas</translation>
+    </message>
+    <message>
+        <source>Miner reported a problem  ·  Open Log for details</source>
+        <translation>Brytaren rapporterade ett problem · Öppna loggen för mer information</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Ansluten</translation>
+    </message>
+    <message>
+        <source>Disconnected</source>
+        <translation>Frånkopplad</translation>
+    </message>
+    <message>
+        <source>Node reconnected</source>
+        <translation>Anslutningen till noden är återställd</translation>
+    </message>
+    <message>
+        <source>Node disconnected</source>
+        <translation>Anslutningen till noden bröts</translation>
+    </message>
+    <message>
+        <source>Block %1   ·   %2   ·   %3</source>
+        <translation>Block %1   ·   %2   ·   %3</translation>
+    </message>
+    <message>
+        <source>Waiting for node data</source>
+        <translation>Väntar på noddata</translation>
+    </message>
+    <message>
+        <source>Switching wallet…</source>
+        <translation>Byter plånbok…</translation>
+    </message>
+    <message>
+        <source>No wallet selected</source>
+        <translation>Ingen plånbok vald</translation>
+    </message>
+    <message>
+        <source>Default wallet</source>
+        <translation>Standardplånbok</translation>
+    </message>
+    <message>
+        <source>Awaiting wallet</source>
+        <translation>Väntar på plånbok</translation>
+    </message>
+    <message>
+        <source>Balance unavailable</source>
+        <translation>Saldot är inte tillgängligt</translation>
+    </message>
+    <message>
+        <source>Checking balance…</source>
+        <translation>Kontrollerar saldo…</translation>
+    </message>
+    <message>
+        <source>Waiting for a current wallet balance</source>
+        <translation>Väntar på aktuellt saldo i plånboken</translation>
+    </message>
+    <message>
+        <source>Open a wallet to view your balance</source>
+        <translation>Öppna en plånbok för att se saldot</translation>
+    </message>
+    <message>
+        <source>Open Activity to load transactions</source>
+        <translation>Öppna Aktivitet för att läsa in transaktioner</translation>
+    </message>
+    <message>
+        <source>Idle</source>
+        <translation>Inaktiv</translation>
+    </message>
+    <message>
+        <source>Measuring…</source>
+        <translation>Mäter…</translation>
+    </message>
+    <message>
+        <source>%1 GH/s</source>
+        <translation>%1 GH/s</translation>
+    </message>
+    <message>
+        <source>%1 MH/s</source>
+        <translation>%1 MH/s</translation>
+    </message>
+    <message>
+        <source>%1 kH/s</source>
+        <translation>%1 kH/s</translation>
+    </message>
+    <message>
+        <source>%1 H/s</source>
+        <translation>%1 H/s</translation>
+    </message>
+    <message>
+        <source>Dinero · My node</source>
+        <translation>Dinero · Min nod</translation>
+    </message>
+    <message>
+        <source>Reattach</source>
+        <translation>Docka igen</translation>
+    </message>
+    <message>
+        <source>Exit full screen</source>
+        <translation>Avsluta helskärm</translation>
+    </message>
+    <message>
+        <source>Exit full screen (Esc)</source>
+        <translation>Avsluta helskärm (Esc)</translation>
+    </message>
+    <message>
+        <source>Dinero · Mining</source>
+        <translation>Dinero · Mining</translation>
+    </message>
+    <message>
+        <source>Return mining here</source>
+        <translation>Visa mining här igen</translation>
+    </message>
+    <message>
+        <source>Dinero · Diagnostics</source>
+        <translation>Dinero · Diagnostik</translation>
+    </message>
+    <message>
+        <source>Read-only local status. No wallet data or arguments. Use the arrow keys for this session’s history.</source>
+        <translation>Lokal status, endast läsning. Inga plånboksdata eller argument. Bläddra i sessionens historik med piltangenterna.</translation>
+    </message>
+    <message>
+        <source>Diagnostic results</source>
+        <translation>Diagnostikresultat</translation>
+    </message>
+    <message>
+        <source>Diagnostic command</source>
+        <translation>Diagnostikkommando</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Kör</translation>
+    </message>
+    <message>
+        <source>Unknown command. Enter help to list the local commands.</source>
+        <translation>Okänt kommando. Skriv help för att lista lokala kommandon.</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Inte tillgängligt</translation>
+    </message>
+    <message>
+        <source>Node disconnected. Current data unavailable.</source>
+        <translation>Anslutningen till noden bröts. Aktuella data saknas.</translation>
+    </message>
+    <message>
+        <source>Blocks %1 · Headers %2 · %3</source>
+        <translation>Block %1 · Blockhuvuden %2 · %3</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <translation>Meny</translation>
+    </message>
+    <message>
+        <source>Go to page</source>
+        <translation>Gå till sida</translation>
+    </message>
+    <message>
+        <source>Notices</source>
+        <translation>Aviseringar</translation>
+    </message>
+    <message>
+        <source>Hide data</source>
+        <translation>Dölj data</translation>
+    </message>
+    <message>
+        <source>Hide wallet data in all Dinero windows</source>
+        <translation>Dölj plånboksdata i alla Dinero-fönster</translation>
+    </message>
+    <message>
+        <source>&amp;View</source>
+        <translation>&amp;Visa</translation>
+    </message>
+    <message>
+        <source>My node</source>
+        <translation>Min nod</translation>
+    </message>
+    <message>
+        <source>Open explorer</source>
+        <translation>Öppna utforskaren</translation>
+    </message>
+    <message>
+        <source>Detach mining</source>
+        <translation>Frigör miningvyn</translation>
+    </message>
+    <message>
+        <source>Full-screen mining</source>
+        <translation>Mining i helskärm</translation>
+    </message>
+    <message>
+        <source>Diagnostics console</source>
+        <translation>Diagnostikkonsol</translation>
+    </message>
+    <message>
+        <source>Notification history</source>
+        <translation>Aviseringshistorik</translation>
+    </message>
+    <message>
+        <source>Toggle privacy screen</source>
+        <translation>Växla integritetsskydd</translation>
+    </message>
+    <message>
+        <source>Payment replaced</source>
+        <translation>Betalning ersatt</translation>
+    </message>
+    <message>
+        <source>Payment failed</source>
+        <translation>Betalningen misslyckades</translation>
+    </message>
+    <message>
+        <source>Payment left the mempool</source>
+        <translation>Betalningen har lämnat mempoolen</translation>
+    </message>
+    <message>
+        <source>Payment status changed</source>
+        <translation>Betalningsstatus ändrad</translation>
+    </message>
+    <message>
+        <source>WALLET</source>
+        <translation>PLÅNBOK</translation>
+    </message>
+    <message>
+        <source>NETWORK</source>
+        <translation>NÄTVERK</translation>
+    </message>
+    <message>
+        <source>Explorer</source>
+        <translation>Utforskare</translation>
+    </message>
+    <message>
+        <source>MANAGE</source>
+        <translation>HANTERA</translation>
+    </message>
+    <message>
+        <source>Fewer tools</source>
+        <translation>Färre verktyg</translation>
+    </message>
+    <message>
+        <source>More tools</source>
+        <translation>Fler verktyg</translation>
+    </message>
+    <message>
+        <source>Collapse</source>
+        <translation>Fäll ihop</translation>
+    </message>
+    <message>
+        <source>Expand</source>
+        <translation>Fäll ut</translation>
+    </message>
+    <message>
+        <source>Notices (%1)</source>
+        <translation>Aviseringar (%1)</translation>
+    </message>
+    <message>
+        <source>Recent events on this device</source>
+        <translation>Senaste händelser på enheten</translation>
+    </message>
+    <message>
+        <source>Clear history</source>
+        <translation>Rensa historik</translation>
+    </message>
+    <message>
+        <source>Show data</source>
+        <translation>Visa data</translation>
+    </message>
+    <message>
+        <source>Privacy screen · Wallet lock unchanged</source>
+        <translation>Integritetsskydd · Plånbokens låsstatus är oförändrad</translation>
+    </message>
+    <message>
+        <source>Appearance and navigation</source>
+        <translation>Utseende och navigering</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Tema</translation>
+    </message>
+    <message>
+        <source>Graphite and copper</source>
+        <translation>Grafit och koppar</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Ljust</translation>
+    </message>
+    <message>
+        <source>Follow system</source>
+        <translation>Följ systemet</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>Utseende</translation>
+    </message>
+    <message>
+        <source>Reduce motion</source>
+        <translation>Minska rörelser</translation>
+    </message>
+    <message>
+        <source>Navigation mode</source>
+        <translation>Navigeringsläge</translation>
+    </message>
+    <message>
+        <source>Simple</source>
+        <translation>Enkelt</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Avancerat</translation>
+    </message>
+    <message>
+        <source>Classic tabs</source>
+        <translation>Klassiska flikar</translation>
+    </message>
+    <message>
+        <source>Navigation</source>
+        <translation>Navigering</translation>
+    </message>
+    <message>
+        <source>Find a setting or category</source>
+        <translation>Sök inställning eller kategori</translation>
+    </message>
+    <message>
+        <source>No matching settings</source>
+        <translation>Inga matchande inställningar</translation>
+    </message>
+    <message>
+        <source>WALLET TOTAL</source>
+        <translation>TOTALT I PLÅNBOKEN</translation>
+    </message>
+    <message>
+        <source>Reported wallet total</source>
+        <translation>Rapporterat totalsaldo i plånboken</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Skicka</translation>
+    </message>
+    <message>
+        <source>Receive</source>
+        <translation>Ta emot</translation>
+    </message>
+    <message>
+        <source>Balance details</source>
+        <translation>Saldodetaljer</translation>
+    </message>
+    <message>
+        <source>Customize</source>
+        <translation>Anpassa</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Aktivitet</translation>
+    </message>
+    <message>
+        <source>Recent activity</source>
+        <translation>Senaste aktivitet</translation>
+    </message>
+    <message>
+        <source>Network and consensus</source>
+        <translation>Nätverk och konsensus</translation>
+    </message>
+    <message>
+        <source>Node and rewards</source>
+        <translation>Nod och belöningar</translation>
+    </message>
+    <message>
+        <source>Blocks and resources</source>
+        <translation>Block och resurser</translation>
+    </message>
+    <message>
+        <source>Recent alerts</source>
+        <translation>Senaste varningar</translation>
+    </message>
+    <message>
+        <source>Show panel</source>
+        <translation>Visa panel</translation>
+    </message>
+    <message>
+        <source>Move to top</source>
+        <translation>Flytta överst</translation>
+    </message>
+    <message>
+        <source>Fit content</source>
+        <translation>Anpassa till innehåll</translation>
+    </message>
+    <message>
+        <source>Make taller</source>
+        <translation>Öka höjden</translation>
+    </message>
+    <message>
+        <source>Review public payment</source>
+        <translation>Granska offentlig betalning</translation>
+    </message>
+    <message>
+        <source>Send %1 DIN</source>
+        <translation>Skicka %1 DIN</translation>
+    </message>
+    <message>
+        <source>From  %1</source>
+        <translation>Från %1</translation>
+    </message>
+    <message>
+        <source>Recipient address</source>
+        <translation>Mottagaradress</translation>
+    </message>
+    <message>
+        <source>Full recipient address</source>
+        <translation>Fullständig mottagaradress</translation>
+    </message>
+    <message>
+        <source>The destination and amount are public. Check the full address before sending.</source>
+        <translation>Destination och belopp är offentliga. Kontrollera hela adressen innan du skickar.</translation>
+    </message>
+    <message>
+        <source>Send payment</source>
+        <translation>Skicka betalning</translation>
+    </message>
+    <message>
+        <source>Receive address</source>
+        <translation>Mottagningsadress</translation>
+    </message>
+    <message>
+        <source>Output details</source>
+        <translation>Utgångsdetaljer</translation>
+    </message>
+    <message>
+        <source>Transaction receipt</source>
+        <translation>Transaktionskvitto</translation>
+    </message>
+    <message>
+        <source>QR code for the full address below</source>
+        <translation>QR-kod för hela adressen nedan</translation>
+    </message>
+    <message>
+        <source>QR unavailable. Check the full address below.</source>
+        <translation>QR-kod saknas. Kontrollera hela adressen nedan.</translation>
+    </message>
+    <message>
+        <source>No QR backend in this build. Use the address below.</source>
+        <translation>Den här versionen saknar QR-stöd. Använd adressen nedan.</translation>
+    </message>
+    <message>
+        <source>Public receive address · Check the network and address before sharing.</source>
+        <translation>Offentlig mottagningsadress · Kontrollera nätverk och adress innan du delar.</translation>
+    </message>
+    <message>
+        <source>Copy address</source>
+        <translation>Kopiera adress</translation>
+    </message>
+    <message>
+        <source>Open in Explorer</source>
+        <translation>Öppna i utforskaren</translation>
+    </message>
+    <message>
+        <source>Show QR and address</source>
+        <translation>Visa QR-kod och adress</translation>
+    </message>
+    <message>
+        <source>View details</source>
+        <translation>Visa detaljer</translation>
+    </message>
+    <message>
+        <source>No selection</source>
+        <translation>Inget valt</translation>
+    </message>
+    <message>
+        <source>%1 selected · %2 DIN</source>
+        <translation>Valda %1 · %2 DIN</translation>
+    </message>
+    <message>
+        <source>Preview consolidation</source>
+        <translation>Förhandsgranska sammanslagning</translation>
+    </message>
+    <message>
+        <source>Daemon selects the inputs. Row selection is for comparison only.</source>
+        <translation>Bakgrundsprocessen väljer ingångar. Valda rader används bara för jämförelse.</translation>
+    </message>
+    <message>
+        <source>Selection totals are for inspection. Consolidation chooses eligible coins automatically and previews its fee.</source>
+        <translation>Den valda summan visas som information. Sammanslagningen väljer lämpliga mynt automatiskt och visar avgiften i förväg.</translation>
+    </message>
+    <message>
+        <source>Find an address or label</source>
+        <translation>Sök adress eller etikett</translation>
+    </message>
+    <message>
+        <source>Search loaded activity by transaction ID, address, date or amount</source>
+        <translation>Sök i inlästa händelser efter transaktions-ID, adress, datum eller belopp</translation>
+    </message>
+    <message>
+        <source>Find an output on this page</source>
+        <translation>Sök en utgång på denna sida</translation>
+    </message>
+    <message>
+        <source>Select a contract to see its current stage.</source>
+        <translation>Välj ett kontrakt för att se aktuellt steg.</translation>
+    </message>
+    <message>
+        <source>Descriptor saved. Inspect for a confirmed matching output.</source>
+        <translation>Deskriptorn har sparats. Kontrollera om det finns en matchande bekräftad utgång.</translation>
+    </message>
+    <message>
+        <source>The output has been spent.</source>
+        <translation>Utgången har förbrukats.</translation>
+    </message>
+    <message>
+        <source>Review the spending conditions and any lock period.</source>
+        <translation>Granska villkoren för att använda medlen och eventuell låstid.</translation>
+    </message>
+    <message>
+        <source>Waiting for confirmations.</source>
+        <translation>Väntar på bekräftelser.</translation>
+    </message>
+    <message>
+        <source>Spending conditions unverified.</source>
+        <translation>Villkoren för att använda medlen har inte verifierats.</translation>
+    </message>
+    <message>
+        <source>Payment recipient</source>
+        <translation>Betalningsmottagare</translation>
+    </message>
+    <message>
+        <source>Amount in DIN</source>
+        <translation>Belopp i DIN</translation>
+    </message>
+    <message>
+        <source>Fee priority</source>
+        <translation>Avgiftsprioritet</translation>
+    </message>
+    <message>
+        <source>Receive address type</source>
+        <translation>Typ av mottagningsadress</translation>
+    </message>
+    <message>
+        <source>Create invoice</source>
+        <translation>Skapa faktura</translation>
+    </message>
+    <message>
+        <source>Private receiving</source>
+        <translation>Privat mottagning</translation>
+    </message>
+    <message>
+        <source>Local hashrate, most recent 90 samples</source>
+        <translation>Lokal hashhastighet, de senaste 90 mätvärdena</translation>
+    </message>
+    <message>
+        <source>Updated %1  ·  May include locked funds</source>
+        <translation>Uppdaterat %1 · Kan innehålla låsta medel</translation>
+    </message>
+    <message>
+        <source>Offline · Last checked %1  ·  May include locked funds</source>
+        <translation>Offline · Senast kontrollerat %1 · Kan innehålla låsta medel</translation>
+    </message>
+    <message>
+        <source>Latest loaded   ·   %1</source>
+        <translation>Senast inläst · %1</translation>
+    </message>
+    <message>
+        <source>Collapse navigation</source>
+        <translation>Fäll ihop navigeringen</translation>
+    </message>
+    <message>
+        <source>Expand navigation</source>
+        <translation>Fäll ut navigeringen</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Stäng</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
+    </message>
+</context>
+<context>
+    <name>MiningCinema</name>
+    <message>
+        <source>Matrix Immersive mining display</source>
+        <translation>Miningsvy Matrix Immersive</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>BLOCKHÖJD</translation>
+    </message>
+    <message>
+        <source>SESSION TIME</source>
+        <translation>SESSIONSTID</translation>
+    </message>
+    <message>
+        <source>HASHRATE  ·  %1</source>
+        <translation>HASHTAKT  ·  %1</translation>
+    </message>
+    <message>
+        <source>HASHRATE</source>
+        <translation>HASHTAKT</translation>
+    </message>
+    <message>
+        <source>BLOCK CANDIDATE</source>
+        <translation>BLOCKKANDIDAT</translation>
+    </message>
+    <message>
+        <source>Found at height %1</source>
+        <translation>Hittad på höjd %1</translation>
+    </message>
+    <message>
+        <source>Reported by miner</source>
+        <translation>Rapporterat av brytaren</translation>
+    </message>
+    <message>
+        <source>MINER IDLE</source>
+        <translation>BRYTAREN ÄR INAKTIV</translation>
+    </message>
+    <message>
+        <source>STANDBY</source>
+        <translation>VÄNTELÄGE</translation>
+    </message>
+    <message>
+        <source>REDUCED MOTION</source>
+        <translation>MINDRE RÖRELSE</translation>
+    </message>
+    <message>
+        <source>DIGITAL RAIN</source>
+        <translation>DIGITALT REGN</translation>
+    </message>
+    <message>
+        <source>NONCE  %1     HASH  %2</source>
+        <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+</context>
+<context>
+    <name>OrchardWidget</name>
+    <message>
+        <source>Choose an existing account reported by this wallet. Account numbers need not be consecutive.</source>
+        <translation>Välj ett befintligt konto som plånboken visar. Kontonumren behöver inte vara i följd.</translation>
+    </message>
+    <message>
+        <source>Shown as Unknown until the node can report it; never assumed to be zero</source>
+        <translation>Visas som Okänt tills noden rapporterar värdet. Noll antas aldrig.</translation>
+    </message>
+    <message>
+        <source>What this payment does</source>
+        <translation>Vad betalningen gör</translation>
+    </message>
+    <message>
+        <source>Who receives it</source>
+        <translation>Vem som tar emot betalningen</translation>
+    </message>
+    <message>
+        <source>Amount in DIN (up to 8 decimals)</source>
+        <translation>Belopp i DIN (upp till 8 decimaler)</translation>
+    </message>
+    <message>
+        <source>Network fee in DIN</source>
+        <translation>Nätverksavgift i DIN</translation>
+    </message>
+    <message>
+        <source>Optional private note to the recipient</source>
+        <translation>Valfritt privat meddelande till mottagaren</translation>
+    </message>
+    <message>
+        <source>Only the recipient can read it (up to 512 bytes)</source>
+        <translation>Endast mottagaren kan läsa det (högst 512 byte)</translation>
+    </message>
+    <message>
+        <source>Public → Orchard   ·   The public funding amount is visible.</source>
+        <translation>Offentlig → Orchard   ·   Det offentliga insättningsbeloppet syns.</translation>
+    </message>
+    <message>
+        <source>Orchard → Public   ·   The destination and amount will be public.</source>
+        <translation>Orchard → Offentlig   ·   Destination och belopp blir offentliga.</translation>
+    </message>
+    <message>
+        <source>Orchard → Orchard   ·   Check the private address and note before review.</source>
+        <translation>Orchard → Orchard   ·   Kontrollera privat adress och meddelande före granskningen.</translation>
+    </message>
+    <message>
+        <source>Share this address to be paid privately</source>
+        <translation>Dela adressen för att ta emot betalningar privat</translation>
+    </message>
+    <message>
+        <source>Complete this node&apos;s saved request using its original recipients and fee. This may submit the payment.</source>
+        <translation>Slutför den sparade begäran på noden med ursprungliga mottagare och avgift. Det kan skicka betalningen.</translation>
+    </message>
+    <message>
+        <source>Connection changed — check the original node</source>
+        <translation>Anslutningen ändrades — kontrollera ursprunglig nod</translation>
+    </message>
+    <message>
+        <source>An earlier request may still complete on the previous node.</source>
+        <translation>En tidigare begäran kan fortfarande slutföras på föregående nod.</translation>
+    </message>
+    <message>
+        <source>Connection changed — reopen the wallet</source>
+        <translation>Anslutningen ändrades — öppna plånboken igen</translation>
+    </message>
+    <message>
+        <source>Loading receipt history…</source>
+        <translation>Läser in kvittohistorik…</translation>
+    </message>
+    <message>
+        <source>Resume saved payment</source>
+        <translation>Återuppta sparad betalning</translation>
+    </message>
+    <message>
+        <source>Review payment</source>
+        <translation>Granska betalning</translation>
+    </message>
+    <message>
+        <source>No payment in progress</source>
+        <translation>Ingen betalning pågår</translation>
+    </message>
+    <message>
+        <source>Selected account is missing — reopen the wallet</source>
+        <translation>Valt konto saknas — öppna plånboken igen</translation>
+    </message>
+    <message>
+        <source>No accounts in the authenticated catalog</source>
+        <translation>Inga konton i den autentiserade katalogen</translation>
+    </message>
+    <message>
+        <source>Select an operation above to see its details.</source>
+        <translation>Välj en åtgärd ovan för detaljer.</translation>
+    </message>
+    <message>
+        <source>A finished proof is not a payment: it counts only once it is submitted and then confirmed in a block.</source>
+        <translation>Ett färdigt bevis är ingen betalning. Betalningen räknas först när den har skickats in och sedan bekräftats i ett block.</translation>
+    </message>
+    <message>
+        <source>A key that lets someone see every payment of this account. It cannot spend.</source>
+        <translation>En nyckel som låter någon se alla betalningar på kontot. Den kan inte användas för att spendera pengar.</translation>
+    </message>
+    <message>
+        <source>Account %1 — checking saved payments</source>
+        <translation>Konto %1 — kontrollerar sparade betalningar</translation>
+    </message>
+    <message>
+        <source>Accounts unknown</source>
+        <translation>Okända konton</translation>
+    </message>
+    <message>
+        <source>Address copied</source>
+        <translation>Adress kopierad</translation>
+    </message>
+    <message>
+        <source>Amount (DIN):</source>
+        <translation>Belopp (DIN):</translation>
+    </message>
+    <message>
+        <source>Anyone who has this key can see every payment this account has received and made, and every one it receives or makes from now on. It cannot be taken back once shared. The key cannot spend your money. Give it only to someone who should see all of that, such as an accountant.</source>
+        <translation>Alla med den här nyckeln kan se alla betalningar som kontot har tagit emot och skickat, liksom alla framtida in- och utbetalningar. När du har delat nyckeln kan du inte återkalla den. Den ger ingen möjlighet att spendera dina pengar. Ge den bara till någon som ska kunna se allt detta, till exempel din revisor.</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Block</translation>
+    </message>
+    <message>
+        <source>Building the private proof can take a while. The payment counts only once it is submitted and confirmed.</source>
+        <translation>Det kan ta en stund att skapa det privata beviset. Betalningen räknas först när den har skickats in och bekräftats.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
+    </message>
+    <message>
+        <source>Cancel selected request</source>
+        <translation>Avbryt vald begäran</translation>
+    </message>
+    <message>
+        <source>Check the payment before anything is sent</source>
+        <translation>Kontrollera betalningen innan något skickas</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Kontrollerar…</translation>
+    </message>
+    <message>
+        <source>Confirmed receipts, including notes already spent. Change is listed separately from incoming payments.</source>
+        <translation>Bekräftade mottagna betalningar, inklusive redan förbrukade noter. Växel redovisas separat från inkommande betalningar.</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopiera</translation>
+    </message>
+    <message>
+        <source>Copy the address to the clipboard</source>
+        <translation>Kopiera adressen till urklipp</translation>
+    </message>
+    <message>
+        <source>Copy the viewing key to the clipboard</source>
+        <translation>Kopiera visningsnyckeln till urklipp</translation>
+    </message>
+    <message>
+        <source>Create a fresh private receiving address</source>
+        <translation>Skapa en ny privat mottagningsadress</translation>
+    </message>
+    <message>
+        <source>Create the Orchard account in this wallet (account 0). Needs the wallet unlocked.</source>
+        <translation>Skapa Orchard-kontot i den här plånboken (konto 0). Plånboken måste vara upplåst.</translation>
+    </message>
+    <message>
+        <source>Create the first private receiving account for this wallet.</source>
+        <translation>Skapa plånbokens första konto för privat mottagning.</translation>
+    </message>
+    <message>
+        <source>Current payment</source>
+        <translation>Aktuell betalning</translation>
+    </message>
+    <message>
+        <source>DIN received</source>
+        <translation>Mottagna DIN</translation>
+    </message>
+    <message>
+        <source>Fee (DIN):</source>
+        <translation>Avgift (DIN):</translation>
+    </message>
+    <message>
+        <source>Fee:</source>
+        <translation>Avgift:</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Dölj</translation>
+    </message>
+    <message>
+        <source>History unknown</source>
+        <translation>Okänd historik</translation>
+    </message>
+    <message>
+        <source>Keep it private</source>
+        <translation>Håll nyckeln hemlig</translation>
+    </message>
+    <message>
+        <source>Let someone see this account's payments</source>
+        <translation>Låt någon se kontots betalningar</translation>
+    </message>
+    <message>
+        <source>New Orchard address</source>
+        <translation>Ny Orchard-adress</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Nästa</translation>
+    </message>
+    <message>
+        <source>No Orchard operations yet.</source>
+        <translation>Inga Orchard-åtgärder ännu.</translation>
+    </message>
+    <message>
+        <source>No wallet loaded</source>
+        <translation>Ingen plånbok är inläst</translation>
+    </message>
+    <message>
+        <source>Note:</source>
+        <translation>Meddelande:</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <translation>Åtgärd</translation>
+    </message>
+    <message>
+        <source>Orchard account</source>
+        <translation>Orchard-konto</translation>
+    </message>
+    <message>
+        <source>Orchard balance</source>
+        <translation>Orchard-saldo</translation>
+    </message>
+    <message>
+        <source>Orchard rules are active.</source>
+        <translation>Orchard-reglerna är aktiva.</translation>
+    </message>
+    <message>
+        <source>Orchard — checking activation status with the node…</source>
+        <translation>Orchard — kontrollerar aktiveringsstatus med noden…</translation>
+    </message>
+    <message>
+        <source>Payment:</source>
+        <translation>Betalning:</translation>
+    </message>
+    <message>
+        <source>Payments this wallet started. Incoming payments are not listed here.</source>
+        <translation>Betalningar som startats från plånboken. Inkommande betalningar visas inte här.</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Föregående</translation>
+    </message>
+    <message>
+        <source>Read the latest authenticated receipt history.</source>
+        <translation>Läs den senaste autentiserade historiken över mottagna betalningar.</translation>
+    </message>
+    <message>
+        <source>Read the next page from this account revision.</source>
+        <translation>Läs nästa sida i den här versionen av kontot.</translation>
+    </message>
+    <message>
+        <source>Read the previous page from this account revision.</source>
+        <translation>Läs föregående sida i den här versionen av kontot.</translation>
+    </message>
+    <message>
+        <source>Ready. Review shows the payment before anything is sent.</source>
+        <translation>Klart. Klicka på ”Granska” för att se betalningen innan något skickas.</translation>
+    </message>
+    <message>
+        <source>Receive privately</source>
+        <translation>Ta emot privat</translation>
+    </message>
+    <message>
+        <source>Received notes</source>
+        <translation>Mottagna noter</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Uppdatera</translation>
+    </message>
+    <message>
+        <source>Remove the viewing key from the screen</source>
+        <translation>Ta bort visningsnyckeln från skärmen</translation>
+    </message>
+    <message>
+        <source>Resume selected</source>
+        <translation>Återuppta vald betalning</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Försök igen</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>Granska</translation>
+    </message>
+    <message>
+        <source>Send %1 DIN privately</source>
+        <translation>Skicka %1 DIN privat</translation>
+    </message>
+    <message>
+        <source>Send payment</source>
+        <translation>Skicka betalning</translation>
+    </message>
+    <message>
+        <source>Send privately to an Orchard address</source>
+        <translation>Skicka privat till en Orchard-adress</translation>
+    </message>
+    <message>
+        <source>Send the same request again. It can never create a second payment.</source>
+        <translation>Skicka samma begäran igen. Den kan aldrig skapa en andra betalning.</translation>
+    </message>
+    <message>
+        <source>Set up Orchard account</source>
+        <translation>Konfigurera Orchard-konto</translation>
+    </message>
+    <message>
+        <source>Shield %1 DIN</source>
+        <translation>Skydda %1 DIN</translation>
+    </message>
+    <message>
+        <source>Shield, send or unshield</source>
+        <translation>Skydda, skicka eller avskydda</translation>
+    </message>
+    <message>
+        <source>Shield: public DIN into Orchard</source>
+        <translation>Skydda: offentliga DIN till Orchard</translation>
+    </message>
+    <message>
+        <source>Show the key</source>
+        <translation>Visa nyckeln</translation>
+    </message>
+    <message>
+        <source>Show the viewing key of this private account?</source>
+        <translation>Vill du se visningsnyckeln för det här privata kontot?</translation>
+    </message>
+    <message>
+        <source>Show viewing key</source>
+        <translation>Visa visningsnyckel</translation>
+    </message>
+    <message>
+        <source>Show viewing key…</source>
+        <translation>Visa visningsnyckel…</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Tillstånd</translation>
+    </message>
+    <message>
+        <source>To continue: %1</source>
+        <translation>För att fortsätta: %1</translation>
+    </message>
+    <message>
+        <source>To:</source>
+        <translation>Till:</translation>
+    </message>
+    <message>
+        <source>Transaction</source>
+        <translation>Transaktion</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>Unshield %1 DIN</source>
+        <translation>Avskydda %1 DIN</translation>
+    </message>
+    <message>
+        <source>Unshield: Orchard to a public address</source>
+        <translation>Avskydda: från Orchard till en offentlig adress</translation>
+    </message>
+    <message>
+        <source>Viewing key copied</source>
+        <translation>Visningsnyckel kopierad</translation>
+    </message>
+    <message>
+        <source>Waiting for verified Orchard history before account setup.</source>
+        <translation>Väntar på verifierad Orchard-historik innan kontot konfigureras.</translation>
+    </message>
+    <message>
+        <source>Wallet or account changed; ask for the viewing key again.</source>
+        <translation>Plånboken eller kontot har ändrats. Begär visningsnyckeln igen.</translation>
+    </message>
+    <message>
+        <source>Wallet selection changed; review the payment again.</source>
+        <translation>Valet av plånbok har ändrats. Granska betalningen igen.</translation>
+    </message>
+    <message>
+        <source>Your operations</source>
+        <translation>Dina åtgärder</translation>
+    </message>
+    <message>
+        <source>check the saved payments before starting another</source>
+        <translation>kontrollera sparade betalningar innan du påbörjar en ny</translation>
+    </message>
+    <message>
+        <source>discover and select an Orchard account</source>
+        <translation>sök efter och välj ett Orchard-konto</translation>
+    </message>
+    <message>
+        <source>enter a public address (%1…)</source>
+        <translation>ange en offentlig adress (%1…)</translation>
+    </message>
+    <message>
+        <source>enter an Orchard address (%1…)</source>
+        <translation>ange en Orchard-adress (%1…)</translation>
+    </message>
+    <message>
+        <source>enter an amount in DIN (up to 8 decimals)</source>
+        <translation>ange ett belopp i DIN (högst 8 decimaler)</translation>
+    </message>
+    <message>
+        <source>enter the fee in DIN</source>
+        <translation>ange avgiften i DIN</translation>
+    </message>
+    <message>
+        <source>enter who receives it</source>
+        <translation>ange mottagaren</translation>
+    </message>
+    <message>
+        <source>load a wallet</source>
+        <translation>läs in en plånbok</translation>
+    </message>
+    <message>
+        <source>lower the amount: this account cannot cover it plus the network fee</source>
+        <translation>sänk beloppet eftersom kontot inte täcker både beloppet och nätverksavgiften</translation>
+    </message>
+    <message>
+        <source>raise the fee to at least %1 DIN (the network minimum for this payment)</source>
+        <translation>höj avgiften till minst %1 DIN (nätverkets minimiavgift för betalningen)</translation>
+    </message>
+    <message>
+        <source>remove the note (public payments cannot carry one)</source>
+        <translation>ta bort meddelandet (offentliga betalningar kan inte innehålla meddelanden)</translation>
+    </message>
+    <message>
+        <source>shorten the note (512 bytes at most)</source>
+        <translation>korta ned meddelandet (högst 512 byte)</translation>
+    </message>
+    <message>
+        <source>unlock the wallet</source>
+        <translation>lås upp plånboken</translation>
+    </message>
+    <message>
+        <source>verify the selected wallet</source>
+        <translation>verifiera den valda plånboken</translation>
+    </message>
+    <message>
+        <source>wait for Orchard availability on this node</source>
+        <translation>vänta tills Orchard är tillgängligt på den här noden</translation>
+    </message>
+    <message>
+        <source>wait for saved-payment discovery</source>
+        <translation>vänta tills sökningen efter sparade betalningar är klar</translation>
+    </message>
+    <message>
+        <source>wait for the account state</source>
+        <translation>vänta på kontots status</translation>
+    </message>
+    <message>
+        <source>wait for the current payment to finish</source>
+        <translation>vänta tills den pågående betalningen är klar</translation>
+    </message>
+</context>
+<context>
+    <name>SwapWidget</name>
+    <message>
+        <source>Pin rate</source>
+        <translation>Fäst kurs</translation>
+    </message>
+    <message>
+        <source>Compare your entries in this session</source>
+        <translation>Jämför inmatningar i denna session</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Lossa</translation>
+    </message>
+    <message>
+        <source>Compare your entries here. No market feed.</source>
+        <translation>Jämför dina inmatningar här. Inga marknadsdata.</translation>
+    </message>
+    <message>
+        <source>Pinned entry  %1</source>
+        <translation>Fäst post %1</translation>
+    </message>
+</context>
+<context>
+    <name>WalletRecovery</name>
+    <message>
+        <source>Enter a wallet name.</source>
+        <translation>Ange ett plånboksnamn.</translation>
+    </message>
+    <message>
+        <source>Wallet name must contain letters, numbers, spaces, &apos;-&apos; or &apos;_&apos;.</source>
+        <translation>Använd bokstäver, siffror, mellanslag, &apos;-&apos; eller &apos;_&apos; i plånboksnamnet.</translation>
+    </message>
+    <message>
+        <source>Wallet name must be 64 characters or fewer.</source>
+        <translation>Plånboksnamnet får ha högst 64 tecken.</translation>
+    </message>
+    <message>
+        <source>Restore seed phrase into wallet &apos;%1&apos;?
+
+This creates a new named wallet for migration or recovery.
+If you already have this wallet locally, cancel and use Load + Unlock + Rescan instead.
+The seed phrase restores your Taproot and P2MR addresses and their funds. The restore keeps checking P2MR addresses until it finds 20 unused in a row. P2MR keys imported from a separate seed are not in the phrase: restore those from your wallet backup.
+
+Continue with restore?</source>
+        <translation>Vill du återställa plånboken ”%1” från frasen?
+
+En ny namngiven plånbok skapas för flytt eller återställning.
+Om plånboken redan finns här, avbryt, läs in den befintliga plånboken, lås upp och skanna om den.
+Återställningsfrasen återställer dina Taproot- och P2MR-adresser och tillhörande medel. Återställningen kontrollerar P2MR-adresser tills den hittar 20 oanvända i följd. Den här frasen omfattar inte P2MR-nycklar som importerats från en annan fras. Återställ dem från plånbokens säkerhetskopia.
+
+Fortsätt återställningen?</translation>
+    </message>
+    <message>
+        <source>Wallet &apos;%1&apos; was restored, but its P2MR addresses were not recovered (%2).
+
+Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock it, then click Rescan Wallet.</source>
+        <translation>Plånboken ”%1” återställdes men dess P2MR-adresser kunde inte återställas (%2).
+
+Taproot-adresserna är återställda. För P2MR-medel öppnar du Plånbok, låser upp och klickar på Skanna om plånboken.</translation>
+    </message>
+    <message>
+        <source>The wallet is still unlocked. Lock it now in Wallet.</source>
+        <translation>Plånboken är fortfarande upplåst. Lås den nu i Plånbok.</translation>
+    </message>
+    <message>
+        <source>Wallet &apos;%1&apos; was restored, but its chain rescan failed%2, so its balance and history may be incomplete. Open Wallet and click Rescan Wallet.</source>
+        <translation>Plånboken ”%1” återställdes men omskanningen av kedjan misslyckades%2. Saldo och historik kan vara ofullständiga. Öppna Plånbok och klicka på Skanna om plånboken.</translation>
+    </message>
+    <message>
+        <source>✅ Restore complete: this wallet&apos;s history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>✅ Återställningen är klar. Historik och P2MR-adresser kontrollerades tills 20 oanvända adresser i följd hittades.</translation>
+    </message>
+    <message>
+        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>🔒 Återställningen är inte klar. Lås upp plånboken för att hitta historik och P2MR-medel. Tills dess kan saldot vara ofullständigt.</translation>
+    </message>
+    <message>
+        <source>⏳ Restore in progress: finding this wallet&apos;s history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>⏳ Återställning pågår. Söker historik och P2MR-medel. Saldot kan vara ofullständigt tills det är klart.</translation>
+    </message>
+    <message>
+        <source>⚠️ The restore stopped before it finished finding this wallet&apos;s funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>⚠️ Återställningen avbröts innan alla medel hittats. Lås upp plånboken om den är låst och klicka på Skanna om plånboken.</translation>
+    </message>
+    <message>
+        <source>⚠️ This wallet&apos;s P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>⚠️ Plånboken saknar huvudnyckel för P2MR. Frasen kan inte återställa dessa P2MR-medel. Använd plånbokens säkerhetskopia.</translation>
+    </message>
+    <message>
+        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>⚠️ Allt kunde inte återställas%1. Lås upp plånboken om den är låst och klicka på Skanna om plånboken.</translation>
+    </message>
+</context>
+<context>
+    <name>RecoveryWordsPolicy</name>
+    <message>
+        <source>&lt;b&gt;Your recovery words are not confirmed.&lt;/b&gt; Write them on paper, keep them offline, then confirm. Back up imported keys separately.</source>
+        <translation>&lt;b&gt;Dina återställningsord är inte bekräftade.&lt;/b&gt; Skriv ned dem på papper, förvara dem offline och bekräfta sedan. Säkerhetskopiera importerade nycklar separat.</translation>
+    </message>
+    <message>
+        <source>Show my recovery words</source>
+        <translation>Visa mina återställningsord</translation>
+    </message>
+    <message>
+        <source>I have written down these words and my passphrase</source>
+        <translation>Jag har skrivit ned orden och min lösenfras</translation>
+    </message>
+    <message>
+        <source>I have written these words down</source>
+        <translation>Jag har skrivit ned orden</translation>
+    </message>
+</context>
+<context>
+    <name>ConnectionManager</name>
+    <message>
+        <source>All queued RPC calls processed</source>
+        <translation>Alla köade RPC-anrop har behandlats</translation>
+    </message>
+    <message>
+        <source>Connecting to daemon...</source>
+        <translation>Ansluter till demonen…</translation>
+    </message>
+    <message>
+        <source>Disconnected from daemon</source>
+        <translation>Frånkopplad från demonen</translation>
+    </message>
+    <message>
+        <source>Lost connection to daemon</source>
+        <translation>Anslutningen till demonen bröts</translation>
+    </message>
+    <message>
+        <source>Lost connection to daemon (cookie missing)</source>
+        <translation>Anslutningen till demonen bröts (cookie saknas)</translation>
+    </message>
+    <message>
+        <source>Node is not ready yet; checking again every 30 seconds</source>
+        <translation>Noden är inte klar ännu. Ny kontroll var 30:e sekund</translation>
+    </message>
+    <message>
+        <source>RPC call '%1' queued (daemon not connected)</source>
+        <translation>RPC-anropet ”%1” har köats (demonen är inte ansluten)</translation>
+    </message>
+    <message>
+        <source>Reconnecting in %1 s…</source>
+        <translation>Ansluter igen om %1 s…</translation>
+    </message>
+    <message>
+        <source>Waiting for the daemon to finish starting…</source>
+        <translation>Väntar på att demonen ska starta klart…</translation>
+    </message>
+    <message>
+        <source>✅ Connected to daemon</source>
+        <translation>✅ Ansluten till demonen</translation>
+    </message>
+</context>
+<context>
+    <name>InfoRow</name>
+    <message>
+        <source>Connections</source>
+        <translation>Anslutningar</translation>
+    </message>
+    <message>
+        <source>Headers</source>
+        <translation>Blockhuvuden</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Höjd</translation>
+    </message>
+    <message>
+        <source>Next Reward</source>
+        <translation>Nästa belöning</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>Nästa halvering</translation>
+    </message>
+    <message>
+        <source>Supply</source>
+        <translation>Utbud</translation>
     </message>
 </context>
 </TS>

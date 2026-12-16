@@ -64,7 +64,7 @@ param(
     [string]$SnapshotFileName   = '',
     [string]$SnapshotPath       = '',
     [string]$SnapshotManifestPath = '',
-    [string]$SnapshotReleaseTag = 'v8.2.7',
+    [string]$SnapshotReleaseTag = 'v8.2.9',
     [string]$SnapshotRecentFallbackFileName = '',
     [string]$SnapshotRecentFallbackPath = '',
     [string]$SnapshotRecentFallbackManifestPath = '',
@@ -129,7 +129,7 @@ if ((-not $SnapshotFileName -or -not $SnapshotRecentFallbackFileName -or -not $S
             $m = Select-String -Path $qtMain -Pattern 'kBundledSnapshotOldestFallback\[\]\s*=\s*"([^"]+)"' | Select-Object -First 1
             if ($m) { $SnapshotOldestFallbackFileName = $m.Matches[0].Groups[1].Value }
         }
-        Write-Host "Bundled snapshot names: primary=$SnapshotFileName fallbacks=H167856,H163965,H155650,H153578,$SnapshotRecentFallbackFileName,$SnapshotFallbackFileName,$SnapshotLegacyFallbackFileName,$SnapshotOldestFallbackFileName"
+        Write-Host "Bundled snapshot names: primary=$SnapshotFileName fallbacks=H169068,H167856,H163965,H155650,H153578,$SnapshotRecentFallbackFileName,$SnapshotFallbackFileName,$SnapshotLegacyFallbackFileName,$SnapshotOldestFallbackFileName"
     }
 }
 
@@ -412,7 +412,7 @@ try {
     $ErrorActionPreference = $oldEAP
 }
 
-# Bundle the full-v6 primary and eight prior exact lifecycle bases. The old
+# Bundle the full-v6 primary and nine prior exact lifecycle bases. The old
 # files allow interrupted imports to restart after Program Files is replaced.
 $snap = Resolve-BundledSnapshot $SnapshotFileName $SnapshotPath $SnapshotReleaseTag 'primary'
 if ($snap) {
@@ -432,6 +432,23 @@ if ($snap) {
     }
 } elseif (-not $NoSnapshot) {
     throw 'Required primary snapshot missing; refusing to produce an installer that silently syncs from genesis.'
+}
+$v828Name = 'dinero-assumeutxo-169068-v6-full.dat'
+$v828Tag = 'v8.2.8'
+$v828Role = 'H169068 fallback'
+$v828Snap = Resolve-BundledSnapshot $v828Name '' $v828Tag $v828Role
+if ($v828Snap) {
+    $v828Manifest = Resolve-BundledSnapshotManifest $v828Name $v828Snap '' $v828Tag $v828Role
+    if (-not $v828Manifest) { throw 'Required H169068 snapshot fallback manifest missing.' }
+    Assert-SnapshotManifest $v828Snap $v828Manifest $v828Name $v828Role
+    $v828PublisherManifest = Resolve-PrimaryPublisherAsset $v828Snap "$v828Name.publisher.manifest.json" $v828Tag
+    $v828PublisherSignature = Resolve-PrimaryPublisherAsset $v828Snap "$v828Name.publisher.manifest.sig" $v828Tag
+    & python (Join-Path $ProjectRoot 'packaging\snapshot\check_desktop_primary.py') --recent-fallback --payload $v828Snap --manifest $v828Manifest --expected-name $v828Name --publisher-manifest $v828PublisherManifest --publisher-signature $v828PublisherSignature
+    if ($LASTEXITCODE -ne 0) { throw 'H169068 fallback is not the signed pinned full-v6 input.' }
+    Copy-Item $v828Snap (Join-Path $Stage $v828Name)
+    Copy-Item $v828Manifest (Join-Path $Stage "$v828Name.manifest.json")
+} elseif (-not $NoSnapshot) {
+    throw 'Required H169068 exact-lifecycle snapshot fallback missing.'
 }
 $previousReleaseName = 'dinero-assumeutxo-167856-v6-full.dat'
 $previousReleaseTag = 'v8.2.6'

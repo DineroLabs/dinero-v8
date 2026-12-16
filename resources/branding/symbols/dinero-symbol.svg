@@ -1,7 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" aria-label="Dinero Sign" role="img">
-  <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M290 170H430C635 170 780 315 780 500C780 685 635 830 430 830H290Z" stroke-width="110"/>
-    <line x1="360" y1="90" x2="360" y2="910" stroke-width="72"/>
-    <line x1="490" y1="90" x2="490" y2="910" stroke-width="72"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000" role="img" aria-label="Dinero">
+  <g fill="none" stroke="#FF993D" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="120" d="M260 170H410C599 170 740 315 740 500S599 830 410 830H260Z"/>
+    <path stroke-width="80" d="M400 60V940M520 60V940"/>
   </g>
 </svg>
