@@ -263,6 +263,7 @@ private:
   void updateReceiveModeUi();
   void applyPrimaryAddressesToReceiveTab();
   void updateSetAsideNotice(const QJsonObject& walletinfo);  // walletsetaside.h
+  void askSetAsideNotice();
   void updateSendModeUi();
   void updateWalletBalanceDisplay();
   void showWalletBalanceUnavailable(bool transientCatchUp = false);
@@ -771,6 +772,9 @@ private:
   QFrame* setAsideNotice_ = nullptr;  // records removed when a recovered wallet was set up (walletsetaside.h)
   QLabel* lblSetAsideNotice_ = nullptr;
   QString setAsideSeenKey_;
+  QString setAsideNoticeKnownFor_;  // wallet whose notice has come: stop asking
+  QString setAsideAskedFor_;
+  qint64 setAsideAskedAtMs_ = 0;
   QLabel* lblRestoreRecovery_ = nullptr;  // lasting restore status (walletnameutils.h restoreRecoveryNotice)
   QSet<QString> restoreCompleteShown_;  // wallets whose completed restore is shown this session
   bool restoreStatusUnfinished_ = false;  // the open wallet's restore is not finished: keep asking

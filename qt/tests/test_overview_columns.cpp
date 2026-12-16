@@ -6,6 +6,8 @@
 #include <QPainter>
 #include <QSettings>
 #include <QTemporaryDir>
+#include <QNetworkReply>
+#include <QNetworkAccessManager>
 #include <QTcpServer>
 #include "mainwindow.h"
 #include "rpcclient.h"
@@ -491,9 +493,13 @@ private Q_SLOTS:
     void recordsSetAsideAtSetupAreSaidUntilSeen() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
-        QTcpServer endpoint;
-        QVERIFY(endpoint.listen(QHostAddress::LocalHost));
-        qputenv("DINERO_RPC_URL", QString("http://127.0.0.1:%1/").arg(endpoint.serverPort()).toUtf8());
+        quint16 closedPort = 0;
+        {
+            QTcpServer endpoint;
+            QVERIFY(endpoint.listen(QHostAddress::LocalHost));
+            closedPort = endpoint.serverPort();
+        }
+        qputenv("DINERO_RPC_URL", QString("http://127.0.0.1:%1/").arg(closedPort).toUtf8());
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
         MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
         auto* rpc = window.findChild<RpcClient*>();
@@ -515,22 +521,36 @@ private Q_SLOTS:
                     "{\"kind\":\"history\",\"category\":\"receive\"}\n");
         }
         window.currentWalletName_ = "w";
-        QJsonObject info{{"hd_enabled", true}, {"wallet_name", "w"},
-                         {"recovery_set_aside", QJsonObject{{"count", 2}, {"payments", 0}, {"file", list},
-                                                            {"backup", backup}, {"tip_height", 198000}}}};
-        Q_EMIT rpc->rpcResult("wallet.getinfo", info);
+        // The node reports it in getwalletinfo, not in wallet.getinfo (what the
+        // page polls): the window asks for it itself. Every request here goes to
+        // a closed port and fails at once; each one's method is recorded.
+        QStringList asked;
+        auto* network = rpc->findChild<QNetworkAccessManager*>();
+        QVERIFY(network);
+        connect(network, &QNetworkAccessManager::finished, &window,
+                [&](QNetworkReply* reply) { asked << reply->property("rpcMethod").toString(); });
+        window.checkRescanStatus();
+        QTRY_VERIFY2_WITH_TIMEOUT(asked.contains("wallet.getwalletinfo"),
+                                  qPrintable("the window asks the node for the notice; asked: " + asked.join(",")), 10000);
+        const QJsonObject info{{"walletname", "w"},
+                               {"recovery_set_aside", QJsonObject{{"count", 2}, {"payments", 0}, {"file", list},
+                                                                  {"backup", backup}, {"tip_height", 198000}}}};
+        Q_EMIT rpc->rpcResult("wallet.getwalletinfo", info);
         QVERIFY2(!notice->isHidden(), "the removed records are said");
         QCOMPARE(text->text(), QString("Setting up this wallet removed 2 records that this chain does not contain. "
                                        "They are listed in %1, and a full copy of the wallet from before is kept as "
                                        "%2, both in the wallets folder. Your keys are unchanged and your balance now "
                                        "matches this chain.").arg(list, backup));
+        // The page's own wallet.getinfo poll, which never carries it, leaves it.
+        Q_EMIT rpc->rpcResult("wallet.getinfo", QJsonObject{{"hd_enabled", true}, {"wallet_name", "w"}});
+        QVERIFY2(!notice->isHidden(), "the wallet.getinfo poll does not hide it");
 
         // Payments the node counted add the caution.
         auto withPayments = info;
         auto aside = info.value("recovery_set_aside").toObject();
         aside["payments"] = 1;
         withPayments["recovery_set_aside"] = aside;
-        Q_EMIT rpc->rpcResult("wallet.getinfo", withPayments);
+        Q_EMIT rpc->rpcResult("wallet.getwalletinfo", withPayments);
         QVERIFY2(text->text().endsWith("Some of them were payments that never confirmed. Before paying the same "
                                        "person again, check with them: an old payment can still confirm later."),
                  qPrintable(text->text()));
@@ -538,23 +558,23 @@ private Q_SLOTS:
         // Seen once: not said again for this wallet and list, even after a restart.
         seen->click();
         QVERIFY(notice->isHidden());
-        Q_EMIT rpc->rpcResult("wallet.getinfo", info);
+        Q_EMIT rpc->rpcResult("wallet.getwalletinfo", info);
         QVERIFY2(notice->isHidden(), "seen: not said again");
         MainWindow again(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
         auto* rpc2 = again.findChild<RpcClient*>();
         auto* notice2 = again.findChild<QFrame*>("walletSetAsideNotice");
         QVERIFY(rpc2 && notice2);
         again.currentWalletName_ = "w";
-        Q_EMIT rpc2->rpcResult("wallet.getinfo", info);
+        Q_EMIT rpc2->rpcResult("wallet.getwalletinfo", info);
         QVERIFY2(notice2->isHidden(), "seen survives a restart");
 
         // Another wallet's reply, or a wallet switch, never shows it.
         again.currentWalletName_ = "other";
         auto otherInfo = info;
-        otherInfo["wallet_name"] = "other";
-        Q_EMIT rpc2->rpcResult("wallet.getinfo", info);
+        otherInfo["walletname"] = "other";
+        Q_EMIT rpc2->rpcResult("wallet.getwalletinfo", info);
         QVERIFY(notice2->isHidden());
-        Q_EMIT rpc2->rpcResult("wallet.getinfo", otherInfo);
+        Q_EMIT rpc2->rpcResult("wallet.getwalletinfo", otherInfo);
         QVERIFY2(!notice2->isHidden(), "another wallet's own list is said");
         again.walletSwitchInFlight_ = true;
         again.pendingWalletOpenName_ = "w";
