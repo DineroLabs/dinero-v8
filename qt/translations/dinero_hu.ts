@@ -4182,6 +4182,10 @@ Add meg a célcímet:</translation>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ Hardvertárcás küldés előkészítve. Folytasd a Hardver lapon.</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>A tárca beállítása leállt</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6003,6 +6007,132 @@ Ne töröld ezt a mappát. Ha a tárcában a jelenlegi pillanatképnél régebbi
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>A Dinero nem tudta menteni az új adatmappa helyét. A régi adatok érintetlenek.</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>Egy Dinero-csomópont használja az egyik mappát. Zárj be minden Dinero-ablakot és -csomópontot, majd próbáld újra.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Mégse</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>Másik mappa választása…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>Válaszd ki, hová kerüljenek a helyreállított tárcák</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Bezárás</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>Tárcák másolása</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>Tárcák másolása…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>A Dinero nem tudta ellenőrizni a régi tárcákat. Semmi sem változott. Őrizd meg a helyreállító szavaidat.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>A Dinero nem tudta automatikusan helyreállítani a tárcákat. A régi mappában semmi sem változott. Őrizd meg a helyreállító szavaidat.
+
+Kód: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>A Dinero ezeket a tárcákat egy új mappába másolja, amely a teljes blokkláncot ellenőrzi az első blokktól kezdve. A régi mappát csak olvassa, az változatlan marad.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>Őrizd meg a régi mappát. Még mindig vannak benne korábban törölt tárcák fájljai, és ezeket a fájlokat a Dinero nem másolja át. Olyan pénzeszközök lehetnek bennük, amelyeket a helyreállító szavakkal nem lehet visszaszerezni.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>Új mappa:
+%1
+
+Szükséges hely: %2 (ott szabad: %3)
+
+Az első szinkronizálás minden blokkot ellenőriz, és napokig tarthat, ha pedig ez a mappa SSD helyett merevlemezen van, sokkal tovább. Miután a tárcák átmásolódtak, a szinkronizálás alatt kiléphetsz a Dinero programból; a szinkronizálás ott folytatódik, ahol abbamaradt. Az egyes tárcák egyenlege akkor jelenik meg, amikor az előzményeik ellenőrzése befejeződött.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>A választott hely tartalmazza a régi adatmappát. Olyan mappát válassz, amely nem a régi felett van.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>Az új mappa a régi adatmappán belül lenne. Válassz a régin kívüli mappát.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>A régi mappában van egy tárcafájl, amelyet a Dinero nem ismer fel:
+%1
+
+Semmi sem lett átmásolva. Ne töröld és ne helyezd át ezt a fájlt. Őrizd meg a helyreállító szavaidat.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>A régi mappában swapfájlok vannak, amelyek titkai nem helyezhetők át automatikusan. A régi mappában semmi sem változott. Előbb fejezd be vagy szakítsd meg ezeket a swapokat a régi mappában.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>A régi mappában egy bányászpool kifizetési nyilvántartása van, amely nem helyezhető át automatikusan. A régi mappában semmi sem változott.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>A régi mappában egy régebbi formátumú tárca-seedfájl (wallet.conf) van, amely nem helyezhető át automatikusan. A régi mappában semmi sem változott. Ne töröld és ne helyezd át ezt a fájlt. Őrizd meg a helyreállító szavaidat.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>A tárcák másolása nem fejeződött be. A régi mappa nem változott. Az újrapróbáláshoz nyisd meg újra a Dinero programot.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>A tárcák ide lettek átmásolva:
+%1
+
+de a Dinero nem tudta menteni ezt a helyet. A régi adatok érintetlenek.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>Ott nincs elég szabad hely. A tárcák helyreállításához %1 szabad hely kell; %2 szabad. Válassz egy mappát olyan meghajtón, ahol több a hely.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>Ez a hely nem használható tárcák helyreállításához. Válassz másik mappát.
+
+Kód: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>a jelszavára később szükség lesz</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::OverviewConnectivityCard</name>
@@ -7757,6 +7887,21 @@ A Taproot-címeid visszaálltak. A P2MR-összegek helyreállításához nyisd me
     <message>
         <source>Supply</source>
         <translation>Kínálat</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Ennek a tárcának a beállítása %1 olyan bejegyzést távolított el, amely nem szerepel ebben a láncban. Ezek listája itt található: %2, a tárca korábbi állapotának teljes másolata pedig %3 néven van megőrizve, mindkettő a tárcák mappájában. A kulcsaid nem változtak, és az egyenleged most már megfelel ennek a láncnak.</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Ennek a tárcának a beállítása 1 olyan bejegyzést távolított el, amely nem szerepel ebben a láncban. Ez itt található: %1, a tárca korábbi állapotának teljes másolata pedig %2 néven van megőrizve, mindkettő a tárcák mappájában. A kulcsaid nem változtak, és az egyenleged most már megfelel ennek a láncnak.</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Némelyikük olyan fizetés volt, amely soha nem lett megerősítve. Mielőtt újra fizetnél ugyanannak a személynek, egyeztess vele: egy régi fizetés később még megerősítést kaphat.</translation>
     </message>
 </context>
 </TS>

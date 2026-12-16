@@ -4182,6 +4182,10 @@ Masukkan alamat tujuan:</translation>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ Pengiriman dompet perangkat keras siap. Lanjutkan di tab Perangkat keras.</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>Penyiapan dompet dihentikan</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6003,6 +6007,132 @@ Jangan hapus folder ini. Jika dompet memiliki koin dari sebelum snapshot saat in
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero tidak dapat menyimpan lokasi folder data baru. Data lama tetap utuh.</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>Node Dinero sedang menggunakan salah satu folder ini. Tutup semua jendela dan node Dinero, lalu coba lagi.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Batal</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>Pilih folder lain…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>Pilih tempat untuk menyimpan dompet yang dipulihkan</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Tutup</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>Salin dompet</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>Menyalin dompet…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero tidak dapat memeriksa dompet lama. Tidak ada yang diubah. Simpan kata-kata pemulihan Anda.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero tidak dapat memulihkan dompet secara otomatis. Tidak ada isi folder lama yang diubah. Simpan kata-kata pemulihan Anda.
+
+Kode: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero akan menyalin dompet-dompet ini ke folder baru yang memeriksa seluruh blockchain dari blok pertama. Folder lama hanya dibaca dan tetap seperti semula.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>Simpan folder lama. Folder itu masih berisi file dari dompet yang dihapus sebelumnya, yang tidak ikut disalin. File tersebut dapat berisi dana yang tidak dapat dikembalikan dengan kata-kata pemulihan.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>Folder baru:
+%1
+
+Ruang yang diperlukan: %2 (ruang kosong di sana: %3)
+
+Sinkronisasi pertama memeriksa setiap blok dan dapat memakan waktu berhari-hari, bahkan jauh lebih lama jika folder ini berada di hard disk, bukan SSD. Setelah dompet disalin, Anda dapat menutup Dinero selama sinkronisasi; sinkronisasi akan berlanjut dari titik terakhir. Saldo muncul setelah riwayat masing-masing dompet selesai diperiksa.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>Lokasi yang dipilih berisi folder data lama. Pilih folder yang tidak berada di atas folder lama.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>Folder baru akan berada di dalam folder data lama. Pilih folder di luar folder lama.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Folder lama berisi file dompet yang tidak dikenali Dinero:
+%1
+
+Tidak ada yang disalin. Jangan hapus atau pindahkan file tersebut. Simpan kata-kata pemulihan Anda.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>Folder lama berisi file swap yang rahasianya tidak dapat dipindahkan secara otomatis. Tidak ada isi folder lama yang diubah. Selesaikan atau batalkan swap tersebut di folder lama terlebih dahulu.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>Folder lama berisi buku besar pembayaran pool penambangan, yang tidak dapat dipindahkan secara otomatis. Tidak ada isi folder lama yang diubah.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Folder lama berisi file seed dompet berformat lama (wallet.conf) yang tidak dapat dipindahkan secara otomatis. Tidak ada isi folder lama yang diubah. Jangan hapus atau pindahkan file tersebut. Simpan kata-kata pemulihan Anda.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>Penyalinan dompet tidak selesai. Folder lama tidak diubah. Buka kembali Dinero untuk mencoba lagi.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>Dompet telah disalin ke:
+%1
+
+tetapi Dinero tidak dapat menyimpan lokasi tersebut. Data lama tetap utuh.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>Ruang kosong di sana tidak cukup. Pemulihan dompet memerlukan %1 ruang kosong; yang tersedia %2. Pilih folder di drive dengan ruang lebih besar.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>Lokasi ini tidak dapat digunakan untuk pemulihan dompet. Pilih folder lain.
+
+Kode: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>kata sandinya diperlukan nanti</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::OverviewConnectivityCard</name>
@@ -7757,6 +7887,21 @@ Alamat Taproot Anda dipulihkan. Untuk memulihkan dana P2MR, buka Dompet, buka ku
     <message>
         <source>Supply</source>
         <translation>Pasokan</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Penyiapan dompet ini menghapus %1 catatan yang tidak ada di rantai ini. Catatan tersebut tercantum di %2, dan salinan lengkap dompet sebelum penyiapan disimpan sebagai %3, keduanya di folder dompet. Kunci Anda tidak berubah dan saldo Anda kini sesuai dengan rantai ini.</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Penyiapan dompet ini menghapus 1 catatan yang tidak ada di rantai ini. Catatan tersebut tercantum di %1, dan salinan lengkap dompet sebelum penyiapan disimpan sebagai %2, keduanya di folder dompet. Kunci Anda tidak berubah dan saldo Anda kini sesuai dengan rantai ini.</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Beberapa di antaranya adalah pembayaran yang tidak pernah terkonfirmasi. Sebelum membayar orang yang sama lagi, tanyakan kepada mereka terlebih dahulu: pembayaran lama masih dapat terkonfirmasi nanti.</translation>
     </message>
 </context>
 </TS>

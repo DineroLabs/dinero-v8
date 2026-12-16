@@ -4182,6 +4182,10 @@ Indtast destinationsadresse:</translation>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ Betaling med hardwaretegnebog forberedt. Fortsæt under fanen Hardware.</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>Opsætning af tegnebog stoppet</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6003,6 +6007,132 @@ Slet ikke denne mappe. Hvis en tegnebog har mønter fra før det aktuelle øjebl
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero kunne ikke gemme placeringen af den nye datamappe. De gamle data er uændrede.</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>En Dinero-node bruger en af disse mapper. Luk alle Dinero-vinduer og -noder, og prøv derefter igen.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuller</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>Vælg en anden mappe…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>Vælg, hvor de gendannede tegnebøger skal placeres</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Luk</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>Kopiér tegnebøger</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>Kopierer tegnebøger…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero kunne ikke tjekke de gamle tegnebøger. Intet blev ændret. Gem dine gendannelsesord.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero kunne ikke gendanne tegnebøgerne automatisk. Intet i den gamle mappe blev ændret. Gem dine gendannelsesord.
+
+Kode: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero kopierer disse tegnebøger til en ny mappe, der tjekker hele blockchainen fra den første blok. Den gamle mappe bliver kun læst og forbliver uændret.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>Behold den gamle mappe. Den indeholder stadig filer fra tidligere slettede tegnebøger, og disse filer kopieres ikke. De kan indeholde midler, som gendannelsesordene ikke kan hente tilbage.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>Ny mappe:
+%1
+
+Nødvendig plads: %2 (ledig der: %3)
+
+Den første synkronisering tjekker hver blok og kan tage dage – og meget længere, hvis mappen ligger på en harddisk frem for en SSD. Når tegnebøgerne er kopieret, kan du lukke Dinero under synkroniseringen; den fortsætter, hvor den stoppede. Saldi vises, når hver tegnebogs historik er tjekket.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>Den valgte placering indeholder den gamle datamappe. Vælg en mappe, der ikke ligger over den gamle.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>Den nye mappe ville ligge inde i den gamle datamappe. Vælg en mappe uden for den gamle.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Den gamle mappe indeholder en tegnebogsfil, som Dinero ikke genkender:
+%1
+
+Intet blev kopieret. Slet eller flyt ikke filen. Gem dine gendannelsesord.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>Den gamle mappe indeholder swap-filer, hvis hemmeligheder ikke kan flyttes automatisk. Intet i den gamle mappe blev ændret. Fuldfør eller annuller først disse swaps i den gamle mappe.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>Den gamle mappe indeholder en mining pools udbetalingsregister, som ikke kan flyttes automatisk. Intet i den gamle mappe blev ændret.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Den gamle mappe indeholder en ældre type seed-fil til tegnebogen (wallet.conf), som ikke kan flyttes automatisk. Intet i den gamle mappe blev ændret. Slet eller flyt ikke filen. Gem dine gendannelsesord.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>Kopieringen af tegnebøgerne blev ikke fuldført. Den gamle mappe blev ikke ændret. Åbn Dinero igen for at prøve igen.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>Tegnebøgerne blev kopieret til:
+%1
+
+men Dinero kunne ikke gemme placeringen. De gamle data er uændrede.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>Der er ikke nok ledig plads der. Gendannelse af tegnebøger kræver %1 ledig plads; %2 er ledig. Vælg en mappe på et drev med mere plads.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>Denne placering kan ikke bruges til gendannelse af tegnebøger. Vælg en anden mappe.
+
+Kode: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>adgangskoden skal bruges senere</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::OverviewConnectivityCard</name>
@@ -7757,6 +7887,21 @@ Dine Taproot-adresser er gendannet. For at gendanne P2MR-midler skal du åbne Te
     <message>
         <source>Supply</source>
         <translation>Udbud</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Ved opsætningen af denne tegnebog blev %1 poster, som denne kæde ikke indeholder, fjernet. De er angivet i %2, og en fuld kopi af tegnebogen fra før er gemt som %3, begge i tegnebogsmappen. Dine nøgler er uændrede, og din saldo svarer nu til denne kæde.</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Ved opsætningen af denne tegnebog blev 1 post, som denne kæde ikke indeholder, fjernet. Den er angivet i %1, og en fuld kopi af tegnebogen fra før er gemt som %2, begge i tegnebogsmappen. Dine nøgler er uændrede, og din saldo svarer nu til denne kæde.</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Nogle af dem var betalinger, der aldrig blev bekræftet. Før du betaler den samme person igen, så tjek med vedkommende: en gammel betaling kan stadig blive bekræftet senere.</translation>
     </message>
 </context>
 </TS>

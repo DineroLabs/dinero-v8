@@ -4182,6 +4182,10 @@ Enter destination address:</source>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ ハードウェアウォレットの送金準備ができました。「ハードウェア」タブで続行してください。</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>ウォレットの設定が停止しました</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6003,6 +6007,132 @@ Do not delete this folder. A wallet with coins from before the current snapshot 
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero は新しいデータフォルダーの場所を保存できませんでした。古いデータは変更されていません。</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>Dinero ノードがこれらのフォルダーのいずれかを使用しています。Dinero のウィンドウとノードをすべて終了してから、もう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>別のフォルダーを選択…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>復元したウォレットの保存先を選択</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>ウォレットをコピー</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>ウォレットをコピー中…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero は古いウォレットを確認できませんでした。何も変更されていません。復元用の単語を保管してください。</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero はウォレットを自動的に復元できませんでした。古いフォルダー内のものは何も変更されていません。復元用の単語を保管してください。
+
+コード: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero はこれらのウォレットを、最初のブロックからブロックチェーン全体を確認する新しいフォルダーにコピーします。古いフォルダーは読み取られるだけで、そのまま残ります。
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>古いフォルダーは保管してください。このフォルダーには、以前に削除したウォレットのファイルがまだ残っており、それらはコピーされません。これらのファイルには、復元用の単語では取り戻せない資金が含まれている可能性があります。</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>新しいフォルダー:
+%1
+
+必要な容量: %2（その場所の空き容量: %3）
+
+最初の同期ではすべてのブロックを確認するため数日かかることがあり、このフォルダーが SSD ではなくハードディスク上にある場合はさらに大幅に長くかかります。ウォレットのコピーが完了したら、同期中に Dinero を終了できます。同期は中断したところから再開されます。各ウォレットの履歴の確認が完了すると、残高が表示されます。</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>選択した場所には古いデータフォルダーが含まれています。古いフォルダーより上の階層にないフォルダーを選択してください。</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>新しいフォルダーが古いデータフォルダーの中に作成されることになります。古いフォルダーの外にあるフォルダーを選択してください。</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>古いフォルダーに Dinero が認識できないウォレットファイルがあります。
+%1
+
+何もコピーされていません。このファイルを削除したり移動したりしないでください。復元用の単語を保管してください。</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>古いフォルダーには、シークレットを自動的に移動できないスワップ取引のファイルがあります。古いフォルダー内のものは何も変更されていません。先に古いフォルダーでそれらのスワップを完了またはキャンセルしてください。</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>古いフォルダーにはマイニングプールの支払い台帳があり、自動的に移動できません。古いフォルダー内のものは何も変更されていません。</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>古いフォルダーには、自動的に移動できない旧形式のウォレットシードファイル（wallet.conf）があります。古いフォルダー内のものは何も変更されていません。このファイルを削除したり移動したりしないでください。復元用の単語を保管してください。</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>ウォレットのコピーが完了しませんでした。古いフォルダーは変更されていません。もう一度試すには Dinero を開き直してください。</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>ウォレットは以下にコピーされました。
+%1
+
+ただし、Dinero はその場所を保存できませんでした。古いデータは変更されていません。</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>その場所には十分な空き容量がありません。ウォレットの復元には %1 の空き容量が必要ですが、空き容量は %2 です。より空き容量の多いドライブ上のフォルダーを選択してください。</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>この場所はウォレットの復元に使用できません。別のフォルダーを選択してください。
+
+コード: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>後でパスワードが必要です</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::OverviewConnectivityCard</name>
@@ -7757,6 +7887,21 @@ Taproot アドレスは復元済みです。P2MR 資金を復元するには「�
     <message>
         <source>Supply</source>
         <translation>供給量</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>このウォレットの設定により、このチェーンに含まれていない %1 件の記録が削除されました。これらは %2 に記載されており、設定前のウォレットの完全なコピーが %3 として保存されています。どちらもウォレットフォルダー内にあります。鍵は変更されておらず、残高は現在このチェーンと一致しています。</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>このウォレットの設定により、このチェーンに含まれていない 1 件の記録が削除されました。この記録は %1 に記載されており、設定前のウォレットの完全なコピーが %2 として保存されています。どちらもウォレットフォルダー内にあります。鍵は変更されておらず、残高は現在このチェーンと一致しています。</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>その中には、一度も承認されなかった支払いが含まれています。同じ相手に再度支払う前に、相手に確認してください。古い支払いが後から承認される可能性があります。</translation>
     </message>
 </context>
 </TS>

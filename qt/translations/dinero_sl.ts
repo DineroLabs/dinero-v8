@@ -5597,6 +5597,10 @@ Vnesite ciljni naslov:</translation>
             <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
             <translation>✅ Pošiljanje s strojno denarnico je pripravljeno. Nadaljujte na zavihku Strojna oprema.</translation>
         </message>
+        <message>
+            <source>Wallet setup stopped</source>
+            <translation>Nastavitev denarnice se je ustavila</translation>
+        </message>
     </context>
 
 
@@ -7970,6 +7974,132 @@ Te mape ne izbrišite. Preden lahko zaupate stanju denarnice s kovanci iz časa 
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero ni mogel shraniti lokacije nove podatkovne mape. Stari podatki so nedotaknjeni.</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>Eno od teh map uporablja vozlišče Dinero. Zaprite vsa okna in vozlišča Dinero ter poskusite znova.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Prekliči</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>Izberi drugo mapo …</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>Izberite, kam shraniti obnovljene denarnice</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Zapri</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>Kopiraj denarnice</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>Kopiranje denarnic …</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero ni mogel preveriti starih denarnic. Nič ni bilo spremenjeno. Ohranite obnovitvene besede.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero denarnic ni mogel samodejno obnoviti. V stari mapi ni bilo nič spremenjeno. Ohranite obnovitvene besede.
+
+Koda: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero bo te denarnice kopiral v novo mapo, ki preveri celotno verigo blokov od prvega bloka. Stara mapa se samo bere in ostane nespremenjena.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>Staro mapo obdržite. V njej so še datoteke denarnic, ki so bile prej izbrisane, in te se ne kopirajo. V njih so lahko sredstva, ki jih obnovitvene besede ne morejo vrniti.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>Nova mapa:
+%1
+
+Potreben prostor: %2 (tam prostega: %3)
+
+Prva sinhronizacija preveri vsak blok in lahko traja več dni, precej dlje pa, če je ta mapa na trdem disku namesto na SSD. Ko so denarnice kopirane, lahko Dinero med sinhronizacijo zaprete; nadaljuje tam, kjer je ostal. Stanja se prikažejo, ko je preverjena zgodovina vsake denarnice.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>Izbrana lokacija vsebuje staro podatkovno mapo. Izberite mapo, ki ni nad staro mapo.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>Nova mapa bi bila znotraj stare podatkovne mape. Izberite mapo zunaj stare mape.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Stara mapa vsebuje datoteko denarnice, ki je Dinero ne prepozna:
+%1
+
+Nič ni bilo kopirano. Te datoteke ne izbrišite in ne premikajte. Ohranite obnovitvene besede.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>Stara mapa vsebuje datoteke menjav, katerih skrivnosti ni mogoče samodejno prenesti. V stari mapi ni bilo nič spremenjeno. Te menjave najprej dokončajte ali prekličite v stari mapi.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>Stara mapa vsebuje knjigo izplačil rudarskega bazena, ki je ni mogoče samodejno prenesti. V stari mapi ni bilo nič spremenjeno.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Stara mapa vsebuje starejšo obliko datoteke s semenom denarnice (wallet.conf), ki je ni mogoče samodejno prenesti. V stari mapi ni bilo nič spremenjeno. Te datoteke ne izbrišite in ne premikajte. Ohranite obnovitvene besede.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>Kopiranje denarnic se ni končalo. Stara mapa ni bila spremenjena. Znova odprite Dinero in poskusite ponovno.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>Denarnice so bile kopirane v:
+%1
+
+vendar Dinero te lokacije ni mogel shraniti. Stari podatki so nedotaknjeni.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>Tam ni dovolj prostora. Obnova denarnic potrebuje %1 prostora; prostega je %2. Izberite mapo na disku z več prostora.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>Te lokacije ni mogoče uporabiti za obnovo denarnic. Izberite drugo mapo.
+
+Koda: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>pozneje bo potrebno njeno geslo</translation>
+    </message>
     </context>
     <context>
         <name>DesktopShell</name>
@@ -9345,6 +9475,21 @@ Naslovi Taproot so obnovljeni. Za sredstva P2MR odprite Denarnica, jo odklenite 
         <message>
             <source>Supply</source>
             <translation>Količina kovancev</translation>
+        </message>
+    </context>
+    <context>
+        <name>WalletSetAside</name>
+        <message>
+            <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+            <translation>Pri nastavitvi te denarnice so bili odstranjeni zapisi, ki jih ta veriga ne vsebuje (število: %1). Navedeni so v %2, celotna kopija denarnice iz prejšnjega stanja pa je shranjena kot %3, oboje v mapi z denarnicami. Vaši ključi so nespremenjeni in vaše stanje se zdaj ujema s to verigo.</translation>
+        </message>
+        <message>
+            <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+            <translation>Pri nastavitvi te denarnice je bil odstranjen 1 zapis, ki ga ta veriga ne vsebuje. Naveden je v %1, celotna kopija denarnice iz prejšnjega stanja pa je shranjena kot %2, oboje v mapi z denarnicami. Vaši ključi so nespremenjeni in vaše stanje se zdaj ujema s to verigo.</translation>
+        </message>
+        <message>
+            <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+            <translation>Nekateri od teh zapisov so bila plačila, ki nikoli niso bila potrjena. Preden isti osebi znova plačate, to preverite pri njej: staro plačilo se lahko pozneje še potrdi.</translation>
         </message>
     </context>
 </TS>
