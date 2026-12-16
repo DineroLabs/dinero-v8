@@ -4182,6 +4182,10 @@ Anna kohdeosoite:</translation>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ Laitelompakkolähetys valmisteltu. Jatka Laitteisto-välilehdellä.</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>Lompakon käyttöönotto keskeytyi</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6003,6 +6007,132 @@ Do not delete this folder. A wallet with coins from before the current snapshot 
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero ei voinut tallentaa uuden tietokansion sijaintia. Vanhat tiedot ovat ennallaan.</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>Dinero-solmu käyttää yhtä näistä kansioista. Sulje kaikki Dineron ikkunat ja solmut ja yritä sitten uudelleen.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Peruuta</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>Valitse toinen kansio…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>Valitse, minne palautetut lompakot sijoitetaan</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Sulje</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>Kopioi lompakot</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>Kopioidaan lompakoita…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero ei voinut tarkistaa vanhoja lompakoita. Mitään ei muutettu. Säilytä palautussanasi.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero ei voinut palauttaa lompakoita automaattisesti. Vanhassa kansiossa ei muutettu mitään. Säilytä palautussanasi.
+
+Koodi: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero kopioi nämä lompakot uuteen kansioon, joka tarkistaa koko lohkoketjun ensimmäisestä lohkosta alkaen. Vanhaa kansiota vain luetaan, ja se säilyy ennallaan.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>Säilytä vanha kansio. Siinä on yhä aiemmin poistettujen lompakoiden tiedostoja, joita ei kopioida. Niissä voi olla varoja, joita palautussanoilla ei saada takaisin.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>Uusi kansio:
+%1
+
+Tarvittava tila: %2 (vapaana siellä: %3)
+
+Ensimmäinen synkronointi tarkistaa jokaisen lohkon ja voi kestää päiviä, ja paljon kauemmin, jos kansio on kiintolevyllä eikä SSD-levyllä. Kun lompakot on kopioitu, voit sulkea Dineron synkronoinnin aikana; synkronointi jatkuu siitä, mihin se jäi. Saldot näkyvät, kun kunkin lompakon historia on tarkistettu.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>Valittu sijainti sisältää vanhan tietokansion. Valitse kansio, joka ei ole vanhan kansion yläpuolella.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>Uusi kansio olisi vanhan tietokansion sisällä. Valitse kansio vanhan kansion ulkopuolelta.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Vanhassa kansiossa on lompakkotiedosto, jota Dinero ei tunnista:
+%1
+
+Mitään ei kopioitu. Älä poista tai siirrä tiedostoa. Säilytä palautussanasi.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>Vanhassa kansiossa on swap-tiedostoja, joiden salaisuuksia ei voi siirtää automaattisesti. Vanhassa kansiossa ei muutettu mitään. Viimeistele tai peruuta nämä swapit ensin vanhassa kansiossa.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>Vanhassa kansiossa on louhintapoolin maksukirjanpito, jota ei voi siirtää automaattisesti. Vanhassa kansiossa ei muutettu mitään.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Vanhassa kansiossa on vanhemman muotoinen lompakon siementiedosto (wallet.conf), jota ei voi siirtää automaattisesti. Vanhassa kansiossa ei muutettu mitään. Älä poista tai siirrä tiedostoa. Säilytä palautussanasi.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>Lompakoiden kopiointi ei valmistunut. Vanhaa kansiota ei muutettu. Yritä uudelleen avaamalla Dinero uudelleen.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>Lompakot kopioitiin kohteeseen:
+%1
+
+mutta Dinero ei voinut tallentaa tätä sijaintia. Vanhat tiedot ovat ennallaan.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>Siellä ei ole tarpeeksi vapaata tilaa. Lompakoiden palautus vaatii %1 vapaata tilaa; vapaana on %2. Valitse kansio asemalta, jolla on enemmän tilaa.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>Tätä sijaintia ei voi käyttää lompakoiden palautukseen. Valitse toinen kansio.
+
+Koodi: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>salasana tarvitaan myöhemmin</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::OverviewConnectivityCard</name>
@@ -7757,6 +7887,21 @@ Taproot-osoitteesi on palautettu. Palauta P2MR-varat avaamalla Lompakko, avaamal
     <message>
         <source>Supply</source>
         <translation>Tarjonta</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Tämän lompakon käyttöönotto poisti %1 tietuetta, joita tässä ketjussa ei ole. Ne on lueteltu kohteessa %2, ja lompakon täydellinen aiempi kopio on tallennettu nimellä %3, molemmat lompakkokansiossa. Avaimesi ovat ennallaan, ja saldosi vastaa nyt tätä ketjua.</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Tämän lompakon käyttöönotto poisti 1 tietueen, jota tässä ketjussa ei ole. Se on lueteltu kohteessa %1, ja lompakon täydellinen aiempi kopio on tallennettu nimellä %2, molemmat lompakkokansiossa. Avaimesi ovat ennallaan, ja saldosi vastaa nyt tätä ketjua.</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Osa niistä oli maksuja, jotka eivät koskaan vahvistuneet. Ennen kuin maksat samalle henkilölle uudelleen, tarkista asia häneltä: vanha maksu voi vielä vahvistua myöhemmin.</translation>
     </message>
 </context>
 </TS>

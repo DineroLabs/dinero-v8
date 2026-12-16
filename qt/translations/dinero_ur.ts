@@ -4182,6 +4182,10 @@ Enter destination address:</source>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ ہارڈویئر والیٹ سے ترسیل تیار ہے۔ ’ہارڈویئر‘ ٹیب میں جاری رکھیں۔</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>والیٹ کا سیٹ اپ رک گیا</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6003,6 +6007,132 @@ Do not delete this folder. A wallet with coins from before the current snapshot 
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero نئے ڈیٹا فولڈر کا مقام محفوظ نہیں کر سکا۔ پرانا ڈیٹا جوں کا توں ہے۔</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>ایک Dinero نوڈ ان میں سے ایک فولڈر استعمال کر رہا ہے۔ Dinero کی تمام ونڈوز اور نوڈز بند کریں، پھر دوبارہ کوشش کریں۔</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>منسوخ کریں</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>کوئی اور فولڈر منتخب کریں…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>منتخب کریں کہ بحال کردہ والیٹس کہاں رکھے جائیں</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>بند کریں</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>والیٹس کاپی کریں</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>والیٹس کاپی ہو رہے ہیں…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero پرانے والیٹس کی جانچ نہیں کر سکا۔ کچھ بھی تبدیل نہیں کیا گیا۔ اپنے بحالی کے الفاظ سنبھال کر رکھیں۔</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero والیٹس کو خودکار طور پر بحال نہیں کر سکا۔ پرانے فولڈر میں کچھ بھی تبدیل نہیں کیا گیا۔ اپنے بحالی کے الفاظ سنبھال کر رکھیں۔
+
+کوڈ: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero ان والیٹس کو ایک نئے فولڈر میں کاپی کرے گا جو پہلے بلاک سے پورے بلاک چین کی جانچ کرتا ہے۔ پرانے فولڈر کو صرف پڑھا جاتا ہے اور وہ جوں کا توں رہتا ہے۔
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>پرانا فولڈر سنبھال کر رکھیں۔ اس میں اب بھی پہلے حذف کیے گئے والیٹس کی فائلیں موجود ہیں، جو کاپی نہیں کی جاتیں۔ ان میں ایسی رقم ہو سکتی ہے جو بحالی کے الفاظ سے واپس نہیں لائی جا سکتی۔</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>نیا فولڈر:
+%1
+
+درکار جگہ: %2 (وہاں خالی جگہ: %3)
+
+پہلی سنک ہر بلاک کی جانچ کرتی ہے اور اس میں کئی دن لگ سکتے ہیں، اور اگر یہ فولڈر SSD کے بجائے ہارڈ ڈسک پر ہو تو اس سے کہیں زیادہ وقت۔ والیٹس کاپی ہو جانے کے بعد آپ سنک کے دوران Dinero بند کر سکتے ہیں؛ سنک وہیں سے جاری رہتی ہے جہاں رکی تھی۔ ہر والیٹ کی تاریخ کی جانچ ہو جانے پر بیلنس ظاہر ہوتے ہیں۔</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>منتخب کردہ مقام میں پرانا ڈیٹا فولڈر موجود ہے۔ ایسا فولڈر منتخب کریں جو پرانے فولڈر سے اوپر نہ ہو۔</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>نیا فولڈر پرانے ڈیٹا فولڈر کے اندر ہوگا۔ پرانے فولڈر سے باہر کوئی فولڈر منتخب کریں۔</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>پرانے فولڈر میں ایک والیٹ فائل ہے جسے Dinero نہیں پہچانتا:
+%1
+
+کچھ بھی کاپی نہیں کیا گیا۔ اس فائل کو حذف یا منتقل نہ کریں۔ اپنے بحالی کے الفاظ سنبھال کر رکھیں۔</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>پرانے فولڈر میں سواپ فائلیں ہیں جن کے راز خودکار طور پر منتقل نہیں کیے جا سکتے۔ پرانے فولڈر میں کچھ بھی تبدیل نہیں کیا گیا۔ پہلے پرانے فولڈر میں ان سواپس کو مکمل یا منسوخ کریں۔</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>پرانے فولڈر میں ایک مائننگ پول کا ادائیگیوں کا کھاتہ ہے، جسے خودکار طور پر منتقل نہیں کیا جا سکتا۔ پرانے فولڈر میں کچھ بھی تبدیل نہیں کیا گیا۔</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>پرانے فولڈر میں والیٹ سیڈ فائل کی ایک پرانی قسم (wallet.conf) ہے جسے خودکار طور پر منتقل نہیں کیا جا سکتا۔ پرانے فولڈر میں کچھ بھی تبدیل نہیں کیا گیا۔ اس فائل کو حذف یا منتقل نہ کریں۔ اپنے بحالی کے الفاظ سنبھال کر رکھیں۔</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>والیٹ کی کاپی مکمل نہیں ہوئی۔ پرانا فولڈر تبدیل نہیں ہوا۔ دوبارہ کوشش کرنے کے لیے Dinero دوبارہ کھولیں۔</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>والیٹس یہاں کاپی کر دیے گئے:
+%1
+
+لیکن Dinero یہ مقام محفوظ نہیں کر سکا۔ پرانا ڈیٹا جوں کا توں ہے۔</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>وہاں کافی خالی جگہ نہیں ہے۔ والیٹ کی بحالی کے لیے %1 خالی جگہ درکار ہے؛ %2 خالی ہے۔ زیادہ جگہ والی ڈرائیو پر کوئی فولڈر منتخب کریں۔</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>یہ مقام والیٹ کی بحالی کے لیے استعمال نہیں ہو سکتا۔ کوئی اور فولڈر منتخب کریں۔
+
+کوڈ: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>اس کا پاس ورڈ بعد میں درکار ہوگا</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::OverviewConnectivityCard</name>
@@ -7757,6 +7887,21 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>Supply</source>
         <translation>رسد</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>اس والیٹ کے سیٹ اپ نے %1 ریکارڈ ہٹا دیے جو اس چین میں موجود نہیں ہیں۔ یہ %2 میں درج ہیں، اور والیٹ کی پہلے والی حالت کی مکمل کاپی %3 کے نام سے رکھی گئی ہے، دونوں والیٹس فولڈر میں ہیں۔ آپ کی کلیدیں تبدیل نہیں ہوئیں اور آپ کا بیلنس اب اس چین کے مطابق ہے۔</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>اس والیٹ کے سیٹ اپ نے ایک ریکارڈ ہٹا دیا جو اس چین میں موجود نہیں ہے۔ یہ %1 میں درج ہے، اور والیٹ کی پہلے والی حالت کی مکمل کاپی %2 کے نام سے رکھی گئی ہے، دونوں والیٹس فولڈر میں ہیں۔ آپ کی کلیدیں تبدیل نہیں ہوئیں اور آپ کا بیلنس اب اس چین کے مطابق ہے۔</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>ان میں سے کچھ ایسی ادائیگیاں تھیں جن کی کبھی تصدیق نہیں ہوئی۔ اسی شخص کو دوبارہ ادائیگی کرنے سے پہلے ان سے معلوم کر لیں: کسی پرانی ادائیگی کی تصدیق اب بھی بعد میں ہو سکتی ہے۔</translation>
     </message>
 </context>
 </TS>

@@ -4182,6 +4182,10 @@ Enter destination address:</source>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ በሃርድዌር ቦርሳ ለመላክ ተዘጋጅቷል። በሃርድዌር ትር ይቀጥሉ።</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>የቦርሳ ማዋቀር ቆሟል</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6003,6 +6007,132 @@ Do not delete this folder. A wallet with coins from before the current snapshot 
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero የአዲሱን ውሂብ አቃፊ ቦታ ማስቀመጥ አልቻለም። የቆየው ውሂብ አልተነካም።</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>አንድ የDinero ኖድ ከእነዚህ አቃፊዎች አንዱን እየተጠቀመ ነው። ሁሉንም የDinero መስኮቶችና ኖዶች ይዝጉ፣ ከዚያ እንደገና ይሞክሩ።</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ሰርዝ</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>ሌላ አቃፊ ይምረጡ…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>የተመለሱት ቦርሳዎች የሚቀመጡበትን ቦታ ይምረጡ</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>ዝጋ</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>ቦርሳዎችን ቅዳ</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>ቦርሳዎችን በመቅዳት ላይ…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero የቆዩትን ቦርሳዎች መፈተሽ አልቻለም። ምንም አልተቀየረም። የመልሶ ማግኛ ቃላትዎን ይጠብቁ።</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero ቦርሳዎቹን በራስ-ሰር መመለስ አልቻለም። በቆየው አቃፊ ውስጥ ምንም አልተቀየረም። የመልሶ ማግኛ ቃላትዎን ይጠብቁ።
+
+ኮድ፦ %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero እነዚህን ቦርሳዎች ሙሉውን ብሎክቼይን ከመጀመሪያው ብሎክ ጀምሮ ወደሚፈትሽ አዲስ አቃፊ ይቀዳል። የቆየው አቃፊ የሚነበብ ብቻ ነው፤ እንዳለ ይቆያል።
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>የቆየውን አቃፊ ይጠብቁ። ቀደም ብለው ከተሰረዙ ቦርሳዎች የቀሩ ፋይሎችን አሁንም ይዟል፤ እነዚህ አይቀዱም። የመልሶ ማግኛ ቃላት መመለስ የማይችሉትን ገንዘብ ሊይዙ ይችላሉ።</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>አዲስ አቃፊ፦
+%1
+
+የሚያስፈልገው ቦታ፦ %2 (እዚያ ያለው ነፃ ቦታ፦ %3)
+
+የመጀመሪያው ማመሳሰል እያንዳንዱን ብሎክ ይፈትሻል፤ ቀናት ሊወስድ ይችላል፣ ይህ አቃፊ ከSSD ይልቅ በሃርድ ዲስክ ላይ ከሆነ ደግሞ በጣም ረዘም ያለ ጊዜ ሊወስድ ይችላል። ቦርሳዎቹ ከተቀዱ በኋላ በማመሳሰሉ ወቅት Dineroን መዝጋት ይችላሉ፤ ካቆመበት ይቀጥላል። የእያንዳንዱ ቦርሳ ታሪክ ሲፈተሽ ቀሪ ሂሳቦች ይታያሉ።</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>የተመረጠው ቦታ የቆየውን የውሂብ አቃፊ ይዟል። ከቆየው አቃፊ በላይ ያልሆነ አቃፊ ይምረጡ።</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>አዲሱ አቃፊ በቆየው የውሂብ አቃፊ ውስጥ ይሆናል። ከቆየው አቃፊ ውጭ ያለ አቃፊ ይምረጡ።</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>የቆየው አቃፊ Dinero የማያውቀው የቦርሳ ፋይል ይዟል፦
+%1
+
+ምንም አልተቀዳም። ያንን ፋይል አይሰርዙ ወይም አያንቀሳቅሱ። የመልሶ ማግኛ ቃላትዎን ይጠብቁ።</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>የቆየው አቃፊ ሚስጥሮቻቸው በራስ-ሰር ሊዛወሩ የማይችሉ የስዋፕ ፋይሎችን ይዟል። በቆየው አቃፊ ውስጥ ምንም አልተቀየረም። መጀመሪያ እነዚያን ስዋፖች በቆየው አቃፊ ውስጥ ያጠናቅቁ ወይም ይሰርዙ።</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>የቆየው አቃፊ የአንድ የማይኒንግ ፑል የክፍያ መዝገብ ይዟል፤ ይህ በራስ-ሰር ሊዛወር አይችልም። በቆየው አቃፊ ውስጥ ምንም አልተቀየረም።</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>የቆየው አቃፊ የቆየ ዓይነት የቦርሳ ዘር ፋይል (wallet.conf) ይዟል፤ ይህ በራስ-ሰር ሊዛወር አይችልም። በቆየው አቃፊ ውስጥ ምንም አልተቀየረም። ያንን ፋይል አይሰርዙ ወይም አያንቀሳቅሱ። የመልሶ ማግኛ ቃላትዎን ይጠብቁ።</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>የቦርሳዎቹ መቅዳት አልተጠናቀቀም። የቆየው አቃፊ አልተቀየረም። እንደገና ለመሞከር Dineroን ዳግም ይክፈቱ።</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>ቦርሳዎቹ ወደዚህ ተቀድተዋል፦
+%1
+
+ነገር ግን Dinero ያንን ቦታ ማስቀመጥ አልቻለም። የቆየው ውሂብ አልተነካም።</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>እዚያ በቂ ነፃ ቦታ የለም። የቦርሳ መልሶ ማግኛ %1 ነፃ ቦታ ይፈልጋል፤ ነፃ ያለው %2 ነው። የበለጠ ቦታ ባለው አንጻፊ ላይ አቃፊ ይምረጡ።</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>ይህ ቦታ ለቦርሳ መልሶ ማግኛ ጥቅም ላይ ሊውል አይችልም። ሌላ አቃፊ ይምረጡ።
+
+ኮድ፦ %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>የይለፍ ቃሉ በኋላ ያስፈልጋል</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::OverviewConnectivityCard</name>
@@ -7757,6 +7887,21 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>Supply</source>
         <translation>አቅርቦት</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>ይህን ቦርሳ ማዋቀር ይህ ሰንሰለት የሌሉትን %1 መዝገቦች አስወግዷል። በ%2 ውስጥ ተዘርዝረዋል፤ የቦርሳው ከዚህ በፊት የነበረው ሙሉ ቅጂም %3 ተብሎ ተቀምጧል፤ ሁለቱም በቦርሳዎች አቃፊ ውስጥ ናቸው። ቁልፎችዎ አልተቀየሩም፤ ቀሪ ሂሳብዎም አሁን ከዚህ ሰንሰለት ጋር ይዛመዳል።</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>ይህን ቦርሳ ማዋቀር ይህ ሰንሰለት የሌለውን አንድ መዝገብ አስወግዷል። በ%1 ውስጥ ተዘርዝሯል፤ የቦርሳው ከዚህ በፊት የነበረው ሙሉ ቅጂም %2 ተብሎ ተቀምጧል፤ ሁለቱም በቦርሳዎች አቃፊ ውስጥ ናቸው። ቁልፎችዎ አልተቀየሩም፤ ቀሪ ሂሳብዎም አሁን ከዚህ ሰንሰለት ጋር ይዛመዳል።</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>ከእነዚህ አንዳንዶቹ ፈጽሞ ያልተረጋገጡ ክፍያዎች ነበሩ። ለዚያው ሰው እንደገና ከመክፈልዎ በፊት ከግለሰቡ ጋር ያረጋግጡ፦ የቆየ ክፍያ በኋላም ሊረጋገጥ ይችላል።</translation>
     </message>
 </context>
 </TS>
