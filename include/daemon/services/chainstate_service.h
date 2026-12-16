@@ -734,7 +734,7 @@ public:
         NotStarted,     // No validation in progress
         InProgress,     // Validating blocks from genesis
         Completed,      // Validation succeeded, UTXO sets match
-        Failed          // Validation failed, snapshot invalid
+        Failed          // See error_message. Only a verified mismatch implies a bad snapshot.
     };
 
     struct BackgroundValidationProgress {
@@ -1020,7 +1020,8 @@ public:
     // only when it still reads back as this exact block; stale/unreadable metadata
     // is replaced by the newly verified position. Wired from the scheduler's
     // SetPersistBodyPositionCallback (invoked outside the scheduler mutex).
-    void PersistStoredBodyPosition(const uint256& hash, const FilePosition& pos);
+    // Returns false if the position could not be published.
+    bool PersistStoredBodyPosition(const uint256& hash, const FilePosition& pos);
     bool hasFlatfileBlockByHash(const uint256& hash) const;
     StatusOr<Block> getBlockByHash(const uint256& hash) const;
     // Owned presentation data captured under the selected service lock. Reading

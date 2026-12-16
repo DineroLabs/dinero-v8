@@ -10213,12 +10213,12 @@ bool ChainstateService::HasStoredBlockBody(const uint256& hash) const {
 // import loop perpetually re-requests already-downloaded blocks and the branch
 // tip never becomes a reorg candidate. Mirror block_acceptor's metadata write
 // for the store-only case, preserving any existing undo reference.
-void ChainstateService::PersistStoredBodyPosition(const uint256& hash, const FilePosition& pos) {
+bool ChainstateService::PersistStoredBodyPosition(const uint256& hash, const FilePosition& pos) {
     // The scheduler invokes this outside its mutex. Serialize publication with
     // ConnectTip's failed-read quarantine so an older failed read cannot mark
     // the newly repaired body unreadable after we clear it.
     auto activation_lock = AcquireBlockIngressActivationLock();
-    if (!chain_db_) return;
+    if (!chain_db_) return false;
     // A stored body that the reader for its kind can read back. The historical
     // decoder cannot read a block that holds an Orchard transaction; at an
     // activated height such a body is read through the typed reader.
@@ -10253,7 +10253,7 @@ void ChainstateService::PersistStoredBodyPosition(const uint256& hash, const Fil
     if (pos.offset > std::numeric_limits<uint32_t>::max()) {
         if (logger_) logger_->warning("[#309] PersistStoredBodyPosition: data offset exceeds uint32 for " +
                                       hash.GetHex().substr(0, 16));
-        return;
+        return false;
     }
     // A block that holds an Orchard transaction and already has a readable
     // body keeps it. The archival helper below judges "already readable" with
@@ -10261,7 +10261,7 @@ void ChainstateService::PersistStoredBodyPosition(const uint256& hash, const Fil
     // position to every newly delivered copy and reported the good one stale.
     if (typed_body_readable()) {
         release_readable_quarantine();
-        return;
+        return true;
     }
     const auto persist_result = storage::PersistVerifiedArchivalBodyPosition(
         *chain_db_, block_storage_.get(), hash, pos);
@@ -10275,7 +10275,7 @@ void ChainstateService::PersistStoredBodyPosition(const uint256& hash, const Fil
                 logger_->info("[#309] persisted body position " + hash.GetHex().substr(0, 16));
             }
         }
-        return;
+        return true;
     }
 
     ChainDB::PersistedHeaderMetadata metadata;
@@ -10326,14 +10326,14 @@ void ChainstateService::PersistStoredBodyPosition(const uint256& hash, const Fil
                                "in ChainDB, the block index, or the header chain — position "
                                "DISCARDED, body unreadable: " + hash.GetHex().substr(0, 16));
             }
-            return;
+            return false;
         }
     } else {
         if (logger_) {
             logger_->warning("[#309] PersistStoredBodyPosition: existing metadata check failed for " +
                              hash.GetHex().substr(0, 16));
         }
-        return;
+        return false;
     }
     metadata.file_number = pos.file_number;
     metadata.data_pos = static_cast<uint32_t>(pos.offset);
@@ -10351,6 +10351,7 @@ void ChainstateService::PersistStoredBodyPosition(const uint256& hash, const Fil
                           std::to_string(metadata.height) + " " + hash.GetHex().substr(0, 16));
         }
     }
+    return st == Status::Ok;
 }
 
 StatusOr<Block> ChainstateService::ReadStoredBlock(const uint256& hash) const {
@@ -28862,6 +28863,12 @@ void ChainstateService::StartBackgroundValidation() {
         return;
     }
 
+    // An exited worker still owns a joinable thread until shutdown or reset.
+    if (bg_validation_thread_ && bg_validation_thread_->joinable()) {
+        logger_->warning("[BackgroundValidation] Previous worker stopped. Restart after correcting the error.");
+        return;
+    }
+
     logger_->info("═══════════════════════════════════════════════════════════════════════");
     logger_->info("🔍 STARTING BACKGROUND VALIDATION");
     logger_->info("═══════════════════════════════════════════════════════════════════════");
@@ -28978,10 +28985,25 @@ void ChainstateService::BackgroundValidationWorker() {
     util::SetThreadName("din-bgvalidate");  // #298: readable gdb backtraces
     logger_->info("[BackgroundValidation] Worker thread started");
 
+    // Both archival workers wait for stored bodies. The scheduler copies
+    // the callback before releasing its lock, so it may outlive a stop.
+    bg_validation_body_arrived_.store(false);
+    if (auto* ctx = DaemonContext::instance(); ctx && ctx->block_download) {
+        ctx->block_download->SetOnBackfillBodyStored([weak = weak_from_this()] {
+            const auto service = weak.lock();
+            if (!service || !service->bg_validation_awaiting_bodies_.load()) return;
+            service->bg_validation_body_arrived_.store(true);
+            service->bg_validation_cv_.notify_one();
+        });
+    }
+
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     // v6 authenticates Orchard and the parent catalog, not the legacy v5
     // records digest. Never send an Orchard body to the historical parser.
     if(orchard_snapshot_startup_) {
+        struct ArchiveReadError : std::runtime_error {
+            using std::runtime_error::runtime_error;
+        };
         try {
             std::shared_ptr<ChainDB> db;std::shared_ptr<BlockStorage> files;
             std::shared_ptr<consensus::HeaderChainSelector> headers;
@@ -29022,18 +29044,43 @@ void ChainstateService::BackgroundValidationWorker() {
             }
             if(!previous.IsNull())throw std::runtime_error("v6 archival replay genesis ancestry mismatch");
             OrchardParentReplay parent({parent_height,historical_parent.hash,historical_parent.work},SelectedParentReplayWorkLimits());
-            // A missing body retains the private replay at the first gap. A
-            // durable progress marker never skips execution after restart.
-            const auto wait_for_body=[&](uint32_t height,const uint256& hash) {
-                if(bg_validation_should_stop_.load())throw std::runtime_error("Validation stopped by user");
-                assumeutxo_lifecycle_->OnMissingBodies(baseline.state.height-height+1);
-                if(auto* context=DaemonContext::instance();context&&context->block_download)
-                    context->block_download->RequestMissingBackfillBodies({{hash,height}});
-                bg_validation_awaiting_bodies_.store(true);
-                std::unique_lock<std::mutex> wait(bg_validation_wait_mutex_);
-                bg_validation_cv_.wait_for(wait,std::chrono::seconds(1),[this]{return bg_validation_should_stop_.load();});
-                bg_validation_awaiting_bodies_.store(false);
-                assumeutxo_lifecycle_->Tick(std::chrono::steady_clock::now());
+            // The header ancestry was captured above. Only a missing body with
+            // no locator is a download gap. A missing/truncated file can also
+            // produce NotFound, but spinning on it cannot repair a local read.
+            const auto read_body = [&](uint32_t height, const uint256& hash, auto read) {
+                const auto failure = [&](const std::string& reason) {
+                    return ArchiveReadError("v6 archival replay cannot read block at height " +
+                        std::to_string(height) + " (" + hash.GetHex() + "): " + reason);
+                };
+                for (;;) {
+                    if (bg_validation_should_stop_.load()) throw std::runtime_error("Validation stopped by user");
+                    // Check before reading so concurrent publication cannot make
+                    // an earlier NotFound look like a failed disk read.
+                    const auto metadata = db->getHeaderMetadata(hash);
+                    if (!metadata.ok()) throw failure(std::string("header metadata ") + StatusToString(metadata.status()));
+                    const bool indexed = metadata->data_size != 0;
+                    try {
+                        auto body = read(indexed);
+                        if (body.ok()) return std::move(*body);
+                        if (indexed || body.status() != Status::NotFound) {
+                            throw failure(std::string(indexed ? "stored body " : "body ") + StatusToString(body.status()));
+                        }
+                    } catch (const std::filesystem::filesystem_error& error) {
+                        throw failure(error.code().message());
+                    }
+                    assumeutxo_lifecycle_->OnMissingBodies(baseline.state.height - height + 1);
+                    if (auto* context = DaemonContext::instance(); context && context->block_download) {
+                        context->block_download->SetBackfillValidationFrontier(hash, height);
+                    }
+                    bg_validation_awaiting_bodies_.store(true);
+                    std::unique_lock<std::mutex> wait(bg_validation_wait_mutex_);
+                    bg_validation_cv_.wait_for(wait, std::chrono::seconds(1), [this] {
+                        return bg_validation_should_stop_.load() || bg_validation_body_arrived_.exchange(false);
+                    });
+                    bg_validation_awaiting_bodies_.store(false);
+                    wait.unlock();
+                    assumeutxo_lifecycle_->Tick(std::chrono::steady_clock::now());
+                }
             };
             const auto progress=[&](uint32_t height) {
                 if(bg_validation_should_stop_.load())throw std::runtime_error("Validation stopped by user");
@@ -29045,26 +29092,23 @@ void ChainstateService::BackgroundValidationWorker() {
             };
             for(uint32_t height=0;height<=parent_height;++height) {
                 const auto row=history.HeaderAt(height);
-                for(;;) {
-                    if(bg_validation_should_stop_.load())throw std::runtime_error("Validation stopped by user");
-                    const auto body=storage::ReadArchivalBlock(*db,files.get(),row.hash);
-                    if(!body.ok()){wait_for_body(height,row.hash);continue;}
-                    parent.Append(*body,height,row.work);history.RecordBody(height,*body);break;
-                }
+                const auto body = read_body(height, row.hash, [&](bool indexed) {
+                    return storage::ReadArchivalBlock(*db, files.get(), row.hash, indexed
+                        ? storage::ArchivalReadMode::RequireFlatfiles : storage::ArchivalReadMode::AllowLegacyFallback);
+                });
+                parent.Append(body,height,row.work);history.RecordBody(height,body);
                 progress(height);
             }
             parent.Finish();history.Finish();
             OrchardBranchReplay branch(parent,history,{baseline.state.height,baseline.state.block_hash,baseline.base_catalog.work});
             for(size_t offset=0;offset<suffix.size();++offset) {
                 const auto height=uint32_t(activation+offset);const auto& row=suffix[offset];
-                for(;;) {
-                    if(bg_validation_should_stop_.load())throw std::runtime_error("Validation stopped by user");
-                    const auto body=ReadRuntimeBlockUnderLock(*db,files.get(),row.hash,height);
-                    if(!body.ok()){wait_for_body(height,row.hash);continue;}
-                    if(!body->IsOrchardProfile())throw std::runtime_error("v6 archival replay body profile mismatch");
-                    const auto now=std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-                    branch.Append(body->Orchard(),height,row.work,uint64_t(now));break;
-                }
+                const auto body = read_body(height, row.hash, [&](bool) {
+                    return ReadRuntimeBlockUnderLock(*db, files.get(), row.hash, height);
+                });
+                if(!body.IsOrchardProfile())throw std::runtime_error("v6 archival replay body profile mismatch");
+                const auto now=std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+                branch.Append(body.Orchard(),height,row.work,uint64_t(now));
                 progress(height);
             }
             branch.Finish();
@@ -29092,6 +29136,13 @@ void ChainstateService::BackgroundValidationWorker() {
                 baseline.state.block_hash.GetHex(),0,std::chrono::steady_clock::now()))
                 throw std::runtime_error("v6 archival replay lifecycle completion refused");
             OnBackgroundValidationComplete(true,"");
+        } catch (const ArchiveReadError& error) {
+            // No conclusion about the snapshot's validity can be drawn from
+            // a local read failure. Keep history incomplete for a later restart.
+            std::lock_guard<std::mutex> lock(bg_validation_mutex_);
+            bg_validation_status_ = BackgroundValidationStatus::Failed;
+            bg_validation_error_ = std::string(error.what()) + ". Check local block storage and restart to retry.";
+            logger_->error("[BackgroundValidation] " + bg_validation_error_);
         } catch(const std::exception& error){OnBackgroundValidationComplete(false,error.what());}
         return;
     }
@@ -29101,29 +29152,6 @@ void ChainstateService::BackgroundValidationWorker() {
         if (!chain_db_) {
             OnBackgroundValidationComplete(false, "ChainDB not available");
             return;
-        }
-
-        // #298 wake-on-store: register the scheduler callback so a freshly
-        // stored pre-base body wakes this worker immediately (the 30s rescan
-        // becomes a backstop, not the primary cadence). The callback only
-        // touches the atomic + cv, so it is safe to fire from the scheduler's
-        // post-store path. The stop paths clear this callback after join() to
-        // avoid a use-after-free on [this] if a body lands during shutdown.
-        // Clear any stale wake left set when a previous worker exited via the
-        // should_stop short-circuit, so the first rescan wait of this run is
-        // not skipped on the reset→reload recovery path.
-        bg_validation_body_arrived_.store(false);
-        if (auto* ctx = DaemonContext::instance(); ctx && ctx->block_download) {
-            ctx->block_download->SetOnBackfillBodyStored([this]{
-                // #298: only wake validation when it is genuinely WAITING for
-                // re-requested gap bodies. During bulk backfill a body is
-                // stored ~40k times; waking (and full-rescanning) on each would
-                // be pathological. When not awaiting, validation paces itself
-                // on the 30s cv timeout and picks up batches.
-                if (!bg_validation_awaiting_bodies_.load()) return;
-                bg_validation_body_arrived_.store(true);
-                bg_validation_cv_.notify_one();
-            });
         }
 
         EnsureAssumeUtxoLifecycle();

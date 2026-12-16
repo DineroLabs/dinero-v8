@@ -73,6 +73,22 @@ private Q_SLOTS:
         window->show();
         QTest::qWait(60);
     }
+    void transparentDineroIcons(){
+        for (const char* path : {":/wallet-icons/dinero-small.png", ":/wallet-icons/dinero.png",
+                                 ":/wallet-icons/dinero-large.png"}) {
+            const QImage icon(path);
+            QVERIFY(!icon.isNull());
+            QCOMPARE(icon.width(), icon.height());
+            const auto center = [&](int x) {
+                return icon.pixelColor(icon.width() * x / 1000, icon.height() / 2);
+            };
+            QCOMPARE(icon.pixelColor(0, 0).alpha(), 0);
+            for (int x : {260, 400, 530, 740})
+                QCOMPARE(center(x).rgb(), QColor("#ff993d").rgb());
+            for (int x : {340, 460, 600})
+                QCOMPARE(center(x).alpha(), 0);
+        }
+    }
     void dineroWordmark(){
         auto* brand=item<QLabel>("desktopBrand");
         QCOMPARE(brand->text(), QStringLiteral("DINERO"));
@@ -85,22 +101,28 @@ private Q_SLOTS:
             QCoreApplication::processEvents();
             const QImage image=brand->grab().toImage();
             QVERIFY(!image.isNull());
-            const auto color=brand->palette().color(QPalette::WindowText);
+            const QColor color("#ff993d");
             const auto background=image.pixelColor(0,image.height()/2);
+            // A transparent pixel can still hold the orange RGB values at
+            // fractional scale. Compare the visible, premultiplied colors.
             auto distance=[](QColor a,QColor b){
-                return qAbs(a.red()-b.red())+qAbs(a.green()-b.green())+qAbs(a.blue()-b.blue());
+                const auto p=qPremultiply(a.rgba()), q=qPremultiply(b.rgba());
+                return qAbs(qRed(p)-qRed(q)) + qAbs(qGreen(p)-qGreen(q)) +
+                       qAbs(qBlue(p)-qBlue(q)) + qAbs(qAlpha(p)-qAlpha(q));
             };
             QVERIFY(distance(color,background)>150);
-            // Through the center we should see both vertical strokes and
-            // the curved right edge, with clear space before the curve.
+            // Sample across the 22 px mark, including the gap after the D stem.
             const auto ink=[&](qreal logicalX){
                 const auto pixel=image.pixelColor(qFloor(logicalX*image.devicePixelRatio()),image.height()/2);
                 return distance(pixel,color)<distance(pixel,background);
             };
-            QVERIFY(ink(7.5));
-            QVERIFY(ink(11.1));
-            QVERIFY(!ink(14.0));
-            QVERIFY(ink(17.8));
+            QVERIFY(ink(5.7));
+            QVERIFY(!ink(7.5));
+            QVERIFY(ink(8.9));
+            QVERIFY(!ink(10.1));
+            QVERIFY(ink(11.5));
+            QVERIFY(!ink(13.6));
+            QVERIFY(ink(16.3));
             capture("wordmark-"+mode,brand);
         }
         theme->setCurrentIndex(before);
@@ -237,6 +259,22 @@ private Q_SLOTS:
         cinema->candidate(1000,123456);
         cinema->present(2200);
         capture("mining-discovery",dialog);
+        // Sample the fully expanded mark in the real discovery frame. The D
+        // spine, two currency strokes and right curve make four orange bands.
+        const auto frame = cinema->grab().toImage();
+        const auto orange = QColor("#ff993d").rgb();
+        int mostBands = 0;
+        for (int y = 0; y < frame.height(); ++y) {
+            bool inside = false;
+            int bands = 0;
+            for (int x = frame.width()*3/8; x < frame.width()*5/8; ++x) {
+                const bool painted = frame.pixel(x, y) == orange;
+                if (painted && !inside) ++bands;
+                inside = painted;
+            }
+            mostBands = qMax(mostBands, bands);
+        }
+        QCOMPARE(mostBands, 4);
         QVERIFY(cinema->celebrating());
         QVERIFY(!window->minerCtrl_->running());
         dialog->close();

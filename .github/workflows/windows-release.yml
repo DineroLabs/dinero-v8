@@ -17,10 +17,25 @@ name: Windows Release
 # cutting a release.
 
 on:
-  push:
-    tags: ['v8.*']
+  workflow_call:
+    secrets:
+      AZURE_CLIENT_ID:
+        required: false
+      AZURE_TENANT_ID:
+        required: false
+      AZURE_SUBSCRIPTION_ID:
+        required: false
+    inputs:
+      qualified_source:
+        description: Commit admitted by the shared tag qualification job
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
+      qualification_run:
+        description: 'After v8.2.9 ships, completed Core qualification RUN_ID/ATTEMPT for these exact inputs'
+        type: string
+        required: false
       release_tag:
         description: 'Release tag to attach artifacts to (blank = artifacts only)'
         required: false
@@ -46,13 +61,32 @@ env:
   SV2_REF: 4f3d0c64b903c521c1fedbd4b7f22ab9394f677f
 
 jobs:
+  shielded-candidate:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/manual-package-admission.yml
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    with:
+      packager: windows
+      qualification_run: ${{ inputs.qualification_run }}
+      candidate_source: ${{ inputs.candidate_source }}
+      release_tag: ${{ inputs.release_tag }}
+
   windows-release:
+    needs: shielded-candidate
+    if: >-
+      !cancelled() &&
+      (needs.shielded-candidate.result == 'success' ||
+       (needs.shielded-candidate.result == 'skipped' && github.event_name == 'push' &&
+        github.ref_type == 'tag' && inputs.qualified_source != ''))
     name: Windows MSVC x86_64 — release installer
     runs-on: windows-2022
-    # Cold builds and signing take over two hours. Allow the installed GUI
-    # another hour for header index creation, snapshot import and live sync,
-    # plus time for the installed restart and portable-wallet checks.
-    timeout-minutes: 260
+    # Cold builds and signing take over two hours. The installed wallet then
+    # downloads history and independently replays it after a cold restart.
+    # Leave room for both phases and the server and portable-wallet checks.
+    timeout-minutes: 355
     # `release` environment carries the Azure OIDC federation for Windows
     # code signing (subject repo:DineroLabs/dinero-v8:environment:release).
     environment: release
@@ -66,7 +100,7 @@ jobs:
         with:
           # A manual recovery run must still build the immutable release tag,
           # not whichever commit happens to be at the selected workflow ref.
-          ref: ${{ inputs.candidate_source || inputs.release_tag || github.ref }}
+          ref: ${{ needs.shielded-candidate.outputs.candidate || inputs.qualified_source }}
           submodules: recursive
           # Release-lineage validation needs the ancestry of the immutable tag.
           fetch-depth: 0
@@ -154,10 +188,13 @@ jobs:
               --tag "$PRIMARY_RELEASE" --repo DineroLabs/dinero-v8 \
               --timeout-seconds 900 --poll-seconds 10
             gh release download "$PRIMARY_RELEASE" --repo DineroLabs/dinero-v8 \
-              --pattern 'dinero-assumeutxo-169068-v6-full.dat' \
-              --pattern 'dinero-assumeutxo-169068-v6-full.dat.manifest.json' \
-              --pattern 'dinero-assumeutxo-169068-v6-full.dat.publisher.manifest.json' \
-              --pattern 'dinero-assumeutxo-169068-v6-full.dat.publisher.manifest.sig' \
+              --pattern 'dinero-assumeutxo-198077-v6-full.dat' \
+              --pattern 'dinero-assumeutxo-198077-v6-full.dat.manifest.json' \
+              --pattern 'dinero-assumeutxo-198077-v6-full.dat.publisher.manifest.json' \
+              --pattern 'dinero-assumeutxo-198077-v6-full.dat.publisher.manifest.sig' \
+              --dir packaging/windows/dist --clobber
+            gh release download "$PRIMARY_RELEASE" --repo DineroLabs/dinero-v8 \
+              --pattern 'dinero-assumeutxo-169068-v6-full.dat*' \
               --dir packaging/windows/dist --clobber
             gh release download "$PRIMARY_RELEASE" --repo DineroLabs/dinero-v8 \
               --pattern 'dinero-assumeutxo-167856-v6-full.dat*' \
@@ -178,6 +215,11 @@ jobs:
             python packaging/snapshot/fetch_desktop_primary.py \
               --payload-url "$SNAPSHOT_PAYLOAD_URL" \
               --manifest-url "$SNAPSHOT_MANIFEST_URL" \
+              --destination packaging/windows/dist
+            python packaging/snapshot/fetch_desktop_primary.py \
+              --fallback-height 169068 \
+              --payload-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.8/dinero-assumeutxo-169068-v6-full.dat' \
+              --manifest-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.8/dinero-assumeutxo-169068-v6-full.dat.publisher.manifest.json' \
               --destination packaging/windows/dist
             python packaging/snapshot/fetch_desktop_primary.py \
               --fallback-height 167856 \
@@ -216,11 +258,11 @@ jobs:
             --pattern 'utxo-snapshot-65300.dat.manifest.json' \
             --dir packaging/windows/dist --clobber
           python packaging/snapshot/check_desktop_primary.py \
-            --payload packaging/windows/dist/dinero-assumeutxo-169068-v6-full.dat \
-            --manifest packaging/windows/dist/dinero-assumeutxo-169068-v6-full.dat.manifest.json \
-            --publisher-manifest packaging/windows/dist/dinero-assumeutxo-169068-v6-full.dat.publisher.manifest.json \
-            --publisher-signature packaging/windows/dist/dinero-assumeutxo-169068-v6-full.dat.publisher.manifest.sig \
-            --expected-name dinero-assumeutxo-169068-v6-full.dat
+            --payload packaging/windows/dist/dinero-assumeutxo-198077-v6-full.dat \
+            --manifest packaging/windows/dist/dinero-assumeutxo-198077-v6-full.dat.manifest.json \
+            --publisher-manifest packaging/windows/dist/dinero-assumeutxo-198077-v6-full.dat.publisher.manifest.json \
+            --publisher-signature packaging/windows/dist/dinero-assumeutxo-198077-v6-full.dat.publisher.manifest.sig \
+            --expected-name dinero-assumeutxo-198077-v6-full.dat
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
@@ -454,8 +496,8 @@ jobs:
             -BuildDir 'build-msvc-server' `
             -VcpkgRoot "$env:VCPKG_INSTALLATION_ROOT" `
             -VcpkgBin "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin" `
-            -SnapshotPath 'packaging\windows\dist\dinero-assumeutxo-169068-v6-full.dat' `
-            -SnapshotManifestPath 'packaging\windows\dist\dinero-assumeutxo-169068-v6-full.dat.manifest.json'
+            -SnapshotPath 'packaging\windows\dist\dinero-assumeutxo-198077-v6-full.dat' `
+            -SnapshotManifestPath 'packaging\windows\dist\dinero-assumeutxo-198077-v6-full.dat.manifest.json'
 
       - name: Stage GUI installer and portable operator archive
         shell: powershell
@@ -467,8 +509,8 @@ jobs:
             -QtBin "$env:QT_ROOT_DIR\bin" `
             -CudaBin "$env:CUDA_PATH\bin" `
             -Sv2BuildDir 'dinero-sv2\target\release' `
-            -SnapshotPath 'packaging\windows\dist\dinero-assumeutxo-169068-v6-full.dat' `
-            -SnapshotManifestPath 'packaging\windows\dist\dinero-assumeutxo-169068-v6-full.dat.manifest.json' `
+            -SnapshotPath 'packaging\windows\dist\dinero-assumeutxo-198077-v6-full.dat' `
+            -SnapshotManifestPath 'packaging\windows\dist\dinero-assumeutxo-198077-v6-full.dat.manifest.json' `
             -SnapshotRecentFallbackPath 'packaging\windows\dist\dinero-assumeutxo-153051-v6-full.dat' `
             -SnapshotRecentFallbackManifestPath 'packaging\windows\dist\dinero-assumeutxo-153051-v6-full.dat.manifest.json' `
             -SnapshotFallbackPath 'packaging\windows\dist\dinero-assumeutxo-148375-v5.dat' `
@@ -596,7 +638,7 @@ jobs:
           try {
             & 'C:\Program Files (x86)\NSIS\makensis.exe' "/DVERSION=$version" "/DVERSION_NUMERIC=$numericVersion" dinero-installer.nsi
             if ($LASTEXITCODE -ne 0) { throw 'GUI NSIS rebuild failed' }
-            & 'C:\Program Files (x86)\NSIS\makensis.exe' "/DVERSION=$version" "/DVERSION_NUMERIC=$numericVersion" "/DSNAPSHOT_FILE=dinero-assumeutxo-169068-v6-full.dat" dinero-server-installer.nsi
+            & 'C:\Program Files (x86)\NSIS\makensis.exe' "/DVERSION=$version" "/DVERSION_NUMERIC=$numericVersion" "/DSNAPSHOT_FILE=dinero-assumeutxo-198077-v6-full.dat" dinero-server-installer.nsi
             if ($LASTEXITCODE -ne 0) { throw 'server NSIS rebuild failed' }
           } finally { Pop-Location }
 
@@ -642,17 +684,16 @@ jobs:
           if ($bad) { $bad.FullName | Write-Error; throw 'unsigned or invalid Windows release payload' }
           Write-Host "Verified $($targets.Count) Authenticode-signed PE files"
 
-      # All binaries and installers are built and signed from a clean tag.
-      # Replace only the installed-wallet test immediately before it runs.
-      - name: Use reviewed Windows gate for release recovery
-        if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+      # The installer comes from the pinned source. Run the test from the
+      # workflow revision without overwriting files in that checkout.
+      - name: Stage the installed-wallet test outside the product checkout
         shell: bash
         run: |
-          test "$(git rev-parse HEAD)" = "$(git rev-list -n 1 '${{ inputs.release_tag }}')"
+          test "$(git rev-parse HEAD)" = '${{ steps.ver.outputs.source_sha }}'
           git diff --quiet HEAD --
-          git show "$GITHUB_SHA:scripts/ci/check_windows_installed_snapshot.ps1" > scripts/ci/check_windows_installed_snapshot.ps1
-          test "$(git diff --name-only)" = 'scripts/ci/check_windows_installed_snapshot.ps1'
-          git diff --check
+          gate=check_windows_installed_snapshot.ps1
+          git show "$GITHUB_SHA:scripts/ci/$gate" > "$RUNNER_TEMP/$gate"
+          test -s "$RUNNER_TEMP/$gate"
 
       # Prove both final installers install their signed payloads and uninstall.
       - name: Silent GUI and server installer smoke
@@ -702,7 +743,7 @@ jobs:
                 if (-not $daemonSeen) { throw 'dinero-qt stayed open but its embedded dinerod never started' }
                 $catalog = Get-Content -Raw packaging/snapshot/desktop-inputs-candidate.json | ConvertFrom-Json
                 $manifest = Join-Path $case.Dir "$($catalog.primary.filename).manifest.json"
-                .\scripts\ci\check_windows_installed_snapshot.ps1 -InstallDir $case.Dir -DataDir $dataDir -Manifest $manifest -InitialQt $qt
+                & (Join-Path $env:RUNNER_TEMP 'check_windows_installed_snapshot.ps1') -InstallDir $case.Dir -DataDir $dataDir -Manifest $manifest -InitialQt $qt
               } catch {
                 Write-Host "Installer smoke failed: $($_.Exception.Message)"
                 $qt.Refresh()
@@ -769,12 +810,10 @@ jobs:
             if ($uninstall.ExitCode -ne 0) { throw "uninstall failed: $($case.Installer)" }
           }
 
-      - name: Restore clean tag after Windows gate
-        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.release_tag != '' }}
+      - name: Verify clean source after Windows gate
+        if: always()
         shell: bash
-        run: |
-          git restore -- scripts/ci/check_windows_installed_snapshot.ps1
-          git diff --quiet HEAD --
+        run: git diff --quiet HEAD --
 
       - name: Preserve failed installer diagnostics and signed candidates
         if: failure()

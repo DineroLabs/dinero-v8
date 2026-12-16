@@ -15,7 +15,6 @@
 #include "bordercomet.h"
 #include "desktopstyle.h"
 #include "desktopshell.h"
-#include "dinerosign.h"
 #include "miningcinema.h"
 #include "daemonoutput.h"
 #if defined(DIN_ENABLE_ORCHARD_UI) && DIN_ENABLE_ORCHARD_UI
@@ -1680,86 +1679,6 @@ void appendBinaryIdentityToMiningLog(QTextEdit* output, const QString& label, co
                    .arg(info.lastModified().toString(Qt::ISODate)));
 }
 
-QString resolveBundledAssetPath(const QString& fileName) {
-  const QString appDir = QCoreApplication::applicationDirPath();
-  QStringList candidates;
-#if defined(Q_OS_MAC)
-  candidates << QDir(appDir).absoluteFilePath(QStringLiteral("../Resources/") + fileName);
-#endif
-  candidates << QDir(appDir).absoluteFilePath(fileName)
-             << QDir(appDir).absoluteFilePath(QStringLiteral("../") + fileName)
-             << QDir::current().absoluteFilePath(fileName);
-
-  for (const QString& candidate : candidates) {
-    const QFileInfo info(candidate);
-    if (info.exists() && info.isFile()) {
-      return info.absoluteFilePath();
-    }
-  }
-  return QString();
-}
-
-QString ensureDineroTemplateGlyphPath() {
-  const QString cacheRoot = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
-  const QString basePath = cacheRoot.isEmpty() ? QDir::tempPath() : cacheRoot;
-  QDir cacheDir(basePath);
-  if (!cacheDir.exists()) {
-    cacheDir.mkpath(QStringLiteral("."));
-  }
-
-  const QString iconPath = cacheDir.filePath(QStringLiteral("dinero-template-symbol.png"));
-
-  const int iconSize = 20;
-  QPixmap icon(iconSize, iconSize);
-  icon.fill(Qt::transparent);
-
-  QPainter painter(&icon);
-  painter.setRenderHint(QPainter::Antialiasing, true);
-  painter.setRenderHint(QPainter::TextAntialiasing, true);
-
-  paintDineroSign(painter, {0, 1, 18, 18}, QColor("#bbb5ae"));
-  painter.end();
-
-  if (icon.save(iconPath, "PNG")) {
-    return QFileInfo(iconPath).absoluteFilePath();
-  }
-  return QString();
-}
-
-QString ensureDineroBlockCoinGlyphPath() {
-  const QString cacheRoot = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
-  const QString basePath = cacheRoot.isEmpty() ? QDir::tempPath() : cacheRoot;
-  QDir cacheDir(basePath);
-  if (!cacheDir.exists()) {
-    cacheDir.mkpath(QStringLiteral("."));
-  }
-
-  const QString iconPath = cacheDir.filePath(QStringLiteral("dinero-block-coin-symbol.png"));
-  const int iconSize = 20;
-  QPixmap icon(iconSize, iconSize);
-  icon.fill(Qt::transparent);
-
-  QPainter painter(&icon);
-  painter.setRenderHint(QPainter::Antialiasing, true);
-  painter.setRenderHint(QPainter::TextAntialiasing, true);
-
-  // Perfect circular coin.
-  const QRectF circleRect(1.0, 1.0, iconSize - 2.0, iconSize - 2.0);
-  painter.setBrush(QColor(245, 195, 52));
-  QPen rimPen(QColor(216, 158, 22));
-  rimPen.setWidthF(1.0);
-  painter.setPen(rimPen);
-  painter.drawEllipse(circleRect);
-
-  paintDineroSign(painter, {2.5, 3, 14, 14}, QColor("#503409"));
-  painter.end();
-
-  if (icon.save(iconPath, "PNG")) {
-    return QFileInfo(iconPath).absoluteFilePath();
-  }
-  return QString();
-}
-
 constexpr char kMiningBlockCardProperty[] = "_dineroMiningBlockCardLines";
 constexpr char kMiningOutputTextColor[] = "#bec8d0";
 constexpr char kMiningOutputIdleBackground[] = "#000000";
@@ -2124,13 +2043,11 @@ MainWindow::MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
   DesktopStyle::install();
   miningCinemaClock_.start();
   setWindowTitle(tr("Dinero Wallet"));
-  const QString dineroIconPath = resolveBundledAssetPath(QStringLiteral("Dinero-Coin.png"));
-  setWindowIcon(QIcon(dineroIconPath));
 #if defined(Q_OS_MAC)
-  // macOS shows a title-bar proxy icon only for windows associated with an
-  // existing file. The window title above stays in place, while the icon is
-  // the same coin used in the wallet and in the app bundle.
-  if (!dineroIconPath.isEmpty()) setWindowFilePath(dineroIconPath);
+  // A macOS title-bar proxy icon needs an on-disk file in the app bundle.
+  const auto logo = QDir(QCoreApplication::applicationDirPath())
+                        .absoluteFilePath(QStringLiteral("../Resources/Dinero-Coin.png"));
+  if (QFileInfo::exists(logo)) setWindowFilePath(logo);
 #endif
 
   // Fit window to screen — never taller than available space

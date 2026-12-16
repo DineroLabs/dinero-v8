@@ -16,7 +16,6 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QScrollArea>
-#include <QCoreApplication>
 
 namespace {
 constexpr int kFormStretch = 3;
@@ -681,11 +680,8 @@ void DpiWidget::onRpcResult(const QString& method, const QJsonValue& result) {
         countdownTimer_->start();
         onCountdownTick();
 
-        // QR code with Dinero logo overlay (generate at 256 for quality, scale to label)
-        // QR contains raw invoice base64, matching DineroDPI invoice mode.
-        QString logoPath = QCoreApplication::applicationDirPath()
-                           + "/../Resources/Dinero-Coin.png";
-        QImage qr = QrUtil::makeQrWithLogo(collectInvoiceBase64_, logoPath, 320, 4);
+        // The invoice QR encodes the raw base64, as in the mobile wallets.
+        QImage qr = QrUtil::makeQr(collectInvoiceBase64_, 320, 4, /*ecLevel=*/3);
         if (!qr.isNull()) {
             invoiceQrLabel_->setPixmap(
                 QPixmap::fromImage(qr).scaled(invoiceQrLabel_->size(),
