@@ -30,6 +30,19 @@ def candidate_sources(fork, out):
     require_digest(owned, PIN["vendored_archive_sha256"])
     return receipt
 
+def released_archive(tag, old):
+    release = json.loads(gh("api", "repos/DineroLabs/dinero-v8/releases/tags/" + tag))
+    if release["tag_name"] != tag or not stable_core(release):
+        raise ValueError("previous archive must belong to a published stable release")
+    assets = {a["name"]: a for a in release["assets"]}
+    gh("release", "download", tag, "--repo", "DineroLabs/dinero-v8", "--dir", str(old),
+       "--pattern", REGISTRY, "--pattern", REGISTRY + ".sha256")
+    expected, name = (old / (REGISTRY + ".sha256")).read_text().split()
+    if name.lstrip("*") != REGISTRY or assets[REGISTRY].get("digest") != "sha256:" + expected:
+        raise ValueError("prior archive does not match the release asset digest and checksum")
+    require_digest(old / REGISTRY, expected)
+    return release, expected
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("fork", type=Path)
@@ -40,16 +53,7 @@ def main():
     receipt = candidate_sources(fork, out)
     old = out / "prior"
     old.mkdir()
-    release = json.loads(gh("api", "repos/DineroLabs/dinero-v8/releases/tags/" + a.prior_tag))
-    if release["tag_name"] != a.prior_tag or not stable_core(release):
-        raise ValueError("previous archive must belong to a published stable release")
-    assets = {a["name"]: a for a in release["assets"]}
-    gh("release", "download", a.prior_tag, "--repo", "DineroLabs/dinero-v8", "--dir", str(old),
-       "--pattern", REGISTRY, "--pattern", REGISTRY + ".sha256")
-    expected, name = (old / (REGISTRY + ".sha256")).read_text().split()
-    if name.lstrip("*") != REGISTRY or assets[REGISTRY].get("digest") != "sha256:" + expected:
-        raise ValueError("prior archive does not match the release asset digest and checksum")
-    require_digest(old / REGISTRY, expected)
+    release, expected = released_archive(a.prior_tag, old)
     (out / "provenance.json").write_text(json.dumps(dict(orchard_revision=receipt,
         previous_release=release["html_url"], prior_archive_sha256=expected, pins=PIN), indent=2) + "\n")
 

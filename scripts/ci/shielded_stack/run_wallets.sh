@@ -8,7 +8,7 @@ case "$platform" in
   core)
     for stack in upstream vendored; do
       python3 "$tools_dir/wallet_cycle.py" bins/linux-prior/test_orchard_wallet_cycle_daemon \
-          "bins/linux-$stack/test_orchard_wallet_cycle_daemon" bins/linux-upstream/test_orchard_wallet_cycle_daemon \
+          "bins/linux-$stack/test_orchard_wallet_cycle_daemon" bins/linux-prior/test_orchard_wallet_cycle_daemon \
           "wallet-evidence/$stack" || status=1
     done
     exit "$status" ;;
@@ -28,6 +28,6 @@ for stack in upstream vendored; do
     --old-node "bins/$host-prior/test_orchard_mobile_cycle_daemon" \
     --new-node "bins/$host-$stack/test_orchard_mobile_cycle_daemon" \
     --prior "bins/$platform-prior" --candidate "bins/$platform-$stack" \
-    --rollback "bins/$platform-upstream" --output "wallet-evidence/$stack" || status=1
+    --rollback "bins/$platform-prior" --output "wallet-evidence/$stack" || status=1
 done
 exit "$status"

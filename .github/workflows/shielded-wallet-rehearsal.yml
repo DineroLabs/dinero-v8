@@ -67,7 +67,7 @@ jobs:
           ref: ${{ steps.pins.outputs.prior }}
           path: funding
           persist-credentials: false
-      - name: Verify the Dinero fork and the development funding archive
+      - name: Verify the Dinero fork and published v8.2.9 funding archive
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/ci/shielded_stack/development_sources.py orchard funding sources

@@ -58,6 +58,10 @@ def confirmed_bytes(miner, peers, record, block):
             raise RuntimeError("committed authorization differs from wallet's signed bytes")
 
 def run(prior, candidate, rollback, destination):
+    if digest(prior) != digest(rollback):
+        raise ValueError("rollback daemon must match the funding daemon")
+    if not __debug__:
+        raise RuntimeError("wallet qualification requires Python assertions")
     destination.mkdir(parents=True, exist_ok=False)
     os.environ["DINERO_TEST_AUTOMATIC_STORAGE_UPGRADE"] = "1"
     wallet = WalletMiner(prior, prior)

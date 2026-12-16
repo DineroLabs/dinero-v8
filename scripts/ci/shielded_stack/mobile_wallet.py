@@ -171,6 +171,8 @@ class Device:
         finish(actions)
 
 def run(args):
+    if not __debug__:
+        raise RuntimeError("wallet qualification requires Python assertions")
     os.environ["DINERO_TEST_AUTOMATIC_STORAGE_UPGRADE"] = "1"
     destination = args.output.resolve()
     destination.mkdir(parents=True, exist_ok=False)
@@ -183,6 +185,8 @@ def run(args):
         if driver not in drivers or drivers != report["regtest_binaries"]:
             raise ValueError("regtest binaries differ from build receipt: " + str(product))
         reports.append(report)
+    if reports[0] != reports[2]:
+        raise ValueError("rollback SDK must match the funding SDK")
     miner = peer = bootstrap = device = None
     records = []
     checks = {}

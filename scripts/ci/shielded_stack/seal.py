@@ -6,6 +6,18 @@ from pathlib import Path
 
 from stack import PIN, VARIANTS, digest
 
+def verify_rollback(record, platform, stack, prior_source, candidate_source):
+    """A stock build of new code is not a rollback to the funding version."""
+    if platform == "core":
+        binaries = record["binaries"]
+        if not re.fullmatch(r"[0-9a-f]{64}", binaries["prior"]) or binaries["prior"] != binaries["rollback"]:
+            raise ValueError("rollback daemon differs from funding daemon")
+    else:
+        prior, candidate, rollback = record["builds"]
+        if (prior != rollback or prior["variant"] != "prior" or candidate["variant"] != stack or
+                prior["source"] != prior_source or candidate["source"] != candidate_source):
+            raise ValueError("wallet SDK source or rollback mismatch")
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("root", type=Path)
@@ -27,6 +39,7 @@ def main():
             name = f"wallets-{platform}/{stack}/{result}.json"
             required.append(name)
             record = json.loads((a.root / name).read_text())
+            verify_rollback(record, platform, stack, a.prior, a.candidate)
             expected = 4 if platform == "core" else 5
             if len(record["transactions"]) != expected:
                 raise ValueError(f"incomplete {name}")
@@ -34,13 +47,12 @@ def main():
                 checks = record["checks"]
                 needed = {"prior_funded_upgrade_and_spend", "seed_recovery_and_spend", "rollback_spend"}
                 txs = record["transactions"]
-                prior, candidate, rollback = record["builds"]
+                prior = record["builds"][0]
                 funding = record["prior_funding"]
                 if (not record["same_datadir"] or set(checks) != needed or
                         [checks[k] for k in ("prior_funded_upgrade_and_spend", "seed_recovery_and_spend",
                                              "rollback_spend")] != [txs[i]["txid"] for i in (1, 2, 4)] or
                         len({tx["txid"] for tx in txs}) != 5 or
-                        [prior["variant"], candidate["variant"], rollback["variant"]] != ["prior", stack, "upstream"] or
                         funding != dict(txid=txs[0]["txid"], prior_sdk_sha256=prior["sdk_sha256"],
                                         owner_una=200000, recovery_una=70000)):
                     raise ValueError(f"incomplete mobile compatibility checks in {name}")
