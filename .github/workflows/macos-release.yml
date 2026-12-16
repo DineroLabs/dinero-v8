@@ -85,7 +85,7 @@ jobs:
         github.ref_type == 'tag' && inputs.qualified_source != ''))
     name: macOS ${{ matrix.arch }} — operator build
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+    timeout-minutes: 180
 
     strategy:
       fail-fast: false
@@ -93,8 +93,7 @@ jobs:
         include:
           - arch: x86_64
             runner: macos-26-intel # standard Intel image; macos-13 retired 2025-12-04
-          - arch: arm64
-            runner: macos-15   # Apple Silicon; macos-14 retired 2026-11-02
+          # Dedicated recovery branch. The arm64 package is already attached.
 
     steps:
       - name: Checkout
@@ -127,14 +126,16 @@ jobs:
           subprocess.run(['rustup', 'toolchain', 'install', pins[0], '--profile', 'minimal'], check=True)
           PY_ORCHARD_TOOLCHAIN
 
-      - name: Install build tools
-        run: brew install ninja ccache   # cmake is preinstalled on the image
-
-      - name: Set up ccache
-        uses: hendrikmuhs/ccache-action@v1.2
-        with:
-          key: macos-${{ matrix.arch }}
-          max-size: 500M
+      # Match the desktop Intel lane. Homebrew builds LLVM from source for
+      # ccache on this image, exhausting the build time before configuration.
+      - name: Verify preinstalled macOS build tools and admitted tag
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$(git rev-parse HEAD)" = "c16d8a0a799a9305c8158c8c9c4915e3775aec62"
+          test "$(uname -m)" = x86_64
+          cmake --version
+          ninja --version
 
       - name: Cache vendored prerequisites
         uses: actions/cache@v4
@@ -205,9 +206,7 @@ jobs:
             -DDINERO_ENABLE_QUIC=ON \
             -DDINERO_REQUIRE_REACHABILITY_STACK=ON \
             -DDINERO_RELEASE_TAG=${{ steps.ver.outputs.version }} \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
 
       - name: Verify generated C++20 compile commands
         run: cmake --build build --target check_first_party_compile_commands_cxx20
