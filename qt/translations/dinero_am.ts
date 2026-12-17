@@ -833,6 +833,22 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>የቦርሳ ታሪክ በማረጋገጥ ላይ…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>ዳግም ሲጀመር የቆዩ ቦርሳዎችን ክፈት</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>ዳግም ሲጀመር አዲሶቹን ቦርሳዎች ክፈት</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>ቦርሳዎችን ለመቀየር Dineroን እንደገና ያስጀምሩ።</translation>
+    </message>
+    <message>
         <source>Send</source>
         <translation>ላክ</translation>
     </message>

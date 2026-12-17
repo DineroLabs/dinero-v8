@@ -833,6 +833,22 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Memeriksa riwayat dompet…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Buka dompet lama setelah memulai ulang</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Buka dompet baru setelah memulai ulang</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Mulai ulang Dinero untuk beralih dompet.</translation>
+    </message>
+    <message>
         <source>Send</source>
         <translation>Kirim</translation>
     </message>

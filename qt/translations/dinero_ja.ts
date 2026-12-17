@@ -833,6 +833,22 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>ウォレットの履歴を確認しています…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>再起動後に以前のウォレットを開く</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>再起動後に新しいウォレットを開く</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>ウォレットを切り替えるには Dinero を再起動してください。</translation>
+    </message>
+    <message>
         <source>Send</source>
         <translation>送金</translation>
     </message>

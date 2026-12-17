@@ -2383,6 +2383,22 @@ Pulse «Importar clave Taproot» tras introducir un descriptor válido.</transla
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Comprobando el historial de la cartera…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Abrir las carteras anteriores al reiniciar</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Abrir las carteras más recientes al reiniciar</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Reinicia Dinero para cambiar de carteras.</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="1947"/>
         <source>Dinero Cryptocurrency Wallet - Real Money For Free People</source>
         <translation>Billetera de criptomoneda Dinero — dinero real para gente libre</translation>

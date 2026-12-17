@@ -2383,6 +2383,22 @@ Po wprowadzeniu prawidłowego deskryptora kliknij przycisk „Importuj klucz Tap
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Sprawdzanie historii portfela…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Otwórz starsze portfele po ponownym uruchomieniu</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Otwórz nowsze portfele po ponownym uruchomieniu</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Uruchom ponownie Dinero, aby przełączyć portfele.</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="1947"/>
         <source>Dinero Cryptocurrency Wallet - Real Money For Free People</source>
         <translation>Portfel kryptowalutowy Dinero — prawdziwe pieniądze dla wolnych ludzi</translation>

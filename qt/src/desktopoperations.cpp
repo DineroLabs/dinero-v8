@@ -276,8 +276,8 @@ void DesktopShell::refreshed(){
     const bool ready=bound&&win->walletBalanceAccepted_&&!win->walletBalanceUnavailable_;
     identity->setText(changing?tr("Switching wallet…"):!bound?tr("No wallet selected"):win->currentWalletName_.isEmpty()?tr("Default wallet"):win->currentWalletName_);
     if(balance){
-        balance->setText(ready?plain(win->lblBalance_):
-            !bound?tr("Awaiting wallet"):win->walletBalanceUnavailable_?tr("Balance unavailable"):tr("Checking balance…"));
+        balance->setText(ready || (win->checkingRecoveredHistory_ && !win->walletRecoveryUnlockNeeded_)
+            ? plain(win->lblBalance_) : !bound?tr("Awaiting wallet"):win->walletBalanceUnavailable_?tr("Balance unavailable"):tr("Checking balance…"));
         if(ready){
             const auto time=QDateTime::fromMSecsSinceEpoch(win->walletBalanceVerifiedAtMs_).toString("yyyy-MM-dd hh:mm:ss");
             hint->setText((online ? tr("Updated %1  ·  May include locked funds")

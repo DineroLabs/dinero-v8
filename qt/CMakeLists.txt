@@ -585,6 +585,8 @@ set(GUI_SOURCES
   src/daemonoutput.cpp
   src/walletrecoverypolicy.cpp
   src/walletrecoverypending.cpp
+  src/walletstartup.cpp
+  src/walletstartup.h
   src/walletrecoverypending.h
   src/daemonoutput.h
   src/rpcclient.cpp
@@ -1513,6 +1515,27 @@ else()
 endif()
 
 if(BUILD_TESTING)
+  add_executable(test_wallet_startup tests/test_wallet_startup.cpp
+    src/walletstartup.cpp src/walletrecoverypending.cpp src/walletrecoverypolicy.cpp)
+  target_include_directories(test_wallet_startup PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_wallet_startup PRIVATE Qt6::Core)
+  add_test(NAME DesktopWalletStartup COMMAND test_wallet_startup)
+  # A standalone Qt build can opt in with its matching Core test helper.
+  set(DINERO_LEGACY_SNAPSHOT_FIXTURE "" CACHE FILEPATH "Path to test_legacy_snapshot_fixture")
+  if(TARGET test_legacy_snapshot_fixture AND TARGET dinerod)
+    set(_desktop_legacy_fixture "$<TARGET_FILE:test_legacy_snapshot_fixture>")
+    add_dependencies(test_wallet_startup test_legacy_snapshot_fixture dinerod)
+  elseif(DINERO_LEGACY_SNAPSHOT_FIXTURE AND DINEROD_BINARY)
+    set(_desktop_legacy_fixture "${DINERO_LEGACY_SNAPSHOT_FIXTURE}")
+  endif()
+  if(_desktop_legacy_fixture)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME DesktopWalletUpgrade COMMAND "${Python3_EXECUTABLE}" -B -O
+      "${CMAKE_CURRENT_SOURCE_DIR}/../tests/integration/test_desktop_wallet_upgrade.py"
+      "${DINEROD_BINARY}" "${_desktop_legacy_fixture}" $<TARGET_FILE:test_wallet_startup>)
+    set_tests_properties(DesktopWalletUpgrade PROPERTIES TIMEOUT 240 SKIP_RETURN_CODE 77
+      LABELS "wallet;qt;integration")
+  endif()
   if(TARGET Qt6::lrelease AND DINERO_QT_QM_FILES)
     add_executable(test_i18n tests/test_i18n.cpp src/i18n.cpp src/apprestart.cpp
                    src/languageflags.qrc)

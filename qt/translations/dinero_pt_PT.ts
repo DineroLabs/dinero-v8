@@ -833,6 +833,22 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>A verificar o histórico da carteira…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Abrir carteiras anteriores ao reiniciar</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Abrir carteiras mais recentes ao reiniciar</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Reinicie o Dinero para mudar de carteiras.</translation>
+    </message>
+    <message>
         <source>Send</source>
         <translation>Enviar</translation>
     </message>

@@ -833,6 +833,22 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Inakagua historia ya pochi…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Fungua pochi za zamani baada ya kuwasha upya</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Fungua pochi mpya baada ya kuwasha upya</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Washa Dinero upya ili kubadilisha pochi.</translation>
+    </message>
+    <message>
         <source>Send</source>
         <translation>Tuma</translation>
     </message>

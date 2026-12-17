@@ -833,6 +833,22 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>ওয়ালেটের ইতিহাস যাচাই করা হচ্ছে…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>পুনরায় চালুর পর পুরোনো ওয়ালেটগুলো খুলুন</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>পুনরায় চালুর পর নতুন ওয়ালেটগুলো খুলুন</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>ওয়ালেট বদলাতে Dinero আবার চালু করুন।</translation>
+    </message>
+    <message>
         <source>Send</source>
         <translation>পাঠান</translation>
     </message>

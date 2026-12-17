@@ -37,8 +37,9 @@ SetCompressorDictSize 64
 
 Name "${APP_NAME}"
 OutFile "dist\Dinero-${APP_VERSION}-windows-x86_64-Setup.exe"
-InstallDir "$PROGRAMFILES64\${APP_NAME}"
-InstallDirRegKey HKLM "${APP_REGKEY}" "InstallDir"
+; An explicit /D= from deployment tooling takes precedence. For interactive
+; setup .onInit finds the installed copy before falling back to Program Files.
+InstallDir ""
 RequestExecutionLevel admin
 Unicode true
 
@@ -69,10 +70,29 @@ VIAddVersionKey "OriginalFilename" "Dinero-${APP_VERSION}-windows-x86_64-Setup.e
 !include "LogicLib.nsh"
 !insertmacro GetSize
 
+Function .onInit
+  ${If} $INSTDIR == ""
+    ; Existing builds write InstallDir using the 64-bit registry view.
+    SetRegView 64
+    ReadRegStr $0 HKLM "${APP_REGKEY}" "InstallDir"
+    ${If} $0 == ""
+      SetRegView 32
+      ReadRegStr $0 HKLM "${APP_REGKEY}" "InstallDir"
+      SetRegView 64
+    ${EndIf}
+    ${If} $0 != ""
+    ${AndIf} ${FileExists} "$0\${APP_EXE}"
+      StrCpy $INSTDIR "$0"
+    ${Else}
+      StrCpy $INSTDIR "$PROGRAMFILES64\${APP_NAME}"
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
 ; Ensure the Microsoft Visual C++ 2015-2022 x64 Redistributable is present.
 ; Qt6Core.dll and dinero-qt.exe depend on VCRUNTIME140/MSVCP140; on a clean
 ; machine without the redistributable they fail to load with a "Qt6Core.dll"
-; error — which the finish-page "Launch Dinero" surfaces right after install.
+; error when the user first opens the wallet.
 ; Mirrors dinero-server-installer.nsi.
 Function IsVCRedistInstalled
   StrCpy $R0 "0"
@@ -116,20 +136,41 @@ Function EnsureVCRedist
     Abort
 FunctionEnd
 
-; Close any running Dinero before overwriting its files. A running GUI or its
-; embedded/standalone daemon holds Qt6Core.dll / dinerod.exe open, which makes
-; the File overwrite in SecCore fail with a "file in use" Retry prompt on
-; upgrade. Try a graceful close on the GUI first (so it can shut its embedded
-; daemon down cleanly), then force-kill anything still holding a handle.
+; Wait for Qt to close its node. A node may be checkpointing a wallet or
+; finishing recovery. Never force it down to replace a locked binary.
 Function CloseRunningDinero
-  DetailPrint "Closing any running Dinero instance..."
-  nsExec::Exec 'taskkill /IM dinero-qt.exe'
+  DetailPrint "Closing Dinero and waiting for wallet changes to finish..."
+  nsExec::Exec '"$SYSDIR\taskkill.exe" /IM dinero-qt.exe'
   Pop $0
-  Sleep 3000
-  nsExec::Exec 'taskkill /F /T /IM dinero-qt.exe'
-  Pop $0
-  nsExec::Exec 'taskkill /F /T /IM dinerod.exe'
-  Pop $0
+  StrCpy $1 120
+  wait_for_shutdown:
+    ; OPEN_EXISTING with no sharing. Probe the installed binaries without
+    ; writing to them. A separate server in another folder stays running.
+    ${If} ${FileExists} "$INSTDIR\${APP_EXE}"
+      System::Call 'kernel32::CreateFileW(w "$INSTDIR\${APP_EXE}", i 0x40000000, i 0, p 0, i 3, i 128, p 0) p .r0'
+      ${If} $0 == -1
+        Goto still_running
+      ${EndIf}
+      System::Call 'kernel32::CloseHandle(p r0)'
+    ${EndIf}
+    ${If} ${FileExists} "$INSTDIR\dinerod.exe"
+      System::Call 'kernel32::CreateFileW(w "$INSTDIR\dinerod.exe", i 0x40000000, i 0, p 0, i 3, i 128, p 0) p .r0'
+      ${If} $0 == -1
+        Goto still_running
+      ${EndIf}
+      System::Call 'kernel32::CloseHandle(p r0)'
+    ${EndIf}
+    Goto wallet_closed
+  still_running:
+    Sleep 1000
+    IntOp $1 $1 - 1
+    ${If} $1 > 0
+      Goto wait_for_shutdown
+    ${EndIf}
+    MessageBox MB_OK|MB_ICONSTOP "Dinero is still in use. Close Dinero, wait for it to finish saving your wallets, then run Setup again." /SD IDOK
+    SetErrorLevel 1
+    Abort
+  wallet_closed:
   nsExec::Exec 'taskkill /F /IM dinero-gpu-miner.exe'
   Pop $0
   nsExec::Exec 'taskkill /F /IM dinero-miner.exe'
@@ -149,10 +190,10 @@ FunctionEnd
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "..\..\LICENSE"
-!insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
-!define MUI_FINISHPAGE_RUN_TEXT "Launch Dinero"
+; An elevated installer may run under a different Windows account. A wallet
+; launched from here would then look in that administrator's AppData.
+!define MUI_FINISHPAGE_TEXT "Open Dinero from the Start menu or desktop in your usual Windows account. Dinero will check for existing wallets automatically."
 !insertmacro MUI_PAGE_FINISH
 
 !insertmacro MUI_UNPAGE_WELCOME
@@ -224,14 +265,6 @@ Section "Desktop shortcut" SecDesktop
   CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
 SectionEnd
 
-LangString DESC_SecCore    ${LANG_ENGLISH} "Core install: GUI, daemon, miners, wallet CLI, Qt runtime."
-LangString DESC_SecDesktop ${LANG_ENGLISH} "Add a shortcut to the desktop."
-
-!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecCore}    $(DESC_SecCore)
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} $(DESC_SecDesktop)
-!insertmacro MUI_FUNCTION_DESCRIPTION_END
-
 ; ====================================================================
 ; Uninstall section
 ; ====================================================================
@@ -261,7 +294,7 @@ Section "Uninstall"
   ; and every Windows app installer.
   ;
   ; Safety: $INSTDIR is set by the install registry write at install
-  ; time and read back via InstallDirRegKey, so it points only at our
+  ; time and read back during setup, so it points only at our
   ; own dedicated dir. We never installed to a shared path.
   RMDir /r "$INSTDIR"
 

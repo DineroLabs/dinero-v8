@@ -2383,6 +2383,22 @@ Kliknite „Uvezi Taproot ključ“ nakon unosa ispravnog descriptora.</translat
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Provjera historije novčanika…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Otvori starije novčanike nakon ponovnog pokretanja</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Otvori novije novčanike nakon ponovnog pokretanja</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Ponovo pokrenite Dinero da promijenite novčanike.</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="1947"/>
         <source>Dinero Cryptocurrency Wallet - Real Money For Free People</source>
         <translation>Dinero kripto novčanik – pravi novac za slobodne ljude</translation>

@@ -833,6 +833,22 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Kuhlolwa umlando wesikhwama…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Vula izikhwama ezindala ngemva kokuqalisa kabusha</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Vula izikhwama ezintsha ngemva kokuqalisa kabusha</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Qalisa kabusha i-Dinero ukuze ushintshe izikhwama.</translation>
+    </message>
+    <message>
         <source>Send</source>
         <translation>Thumela</translation>
     </message>

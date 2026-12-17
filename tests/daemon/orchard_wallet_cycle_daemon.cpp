@@ -1,5 +1,7 @@
 #include "daemon/daemon_app.h"
 #include "daemon/datadir_guard.h"
+#include "daemon/wallet_adoption.h"
+#include "wallet/wallet_index_v3_schema.h"
 #include "daemon/regtest_pow_profile.h"
 #include <cstdlib>
 #include "consensus/chainparams.h"
@@ -71,6 +73,9 @@ int main(int argc, char** argv) try {
     datadir = datadir_guard.DataDir().string();
     dinero::daemon::CheckRegtestPowDatadir(datadir, true);
     dinero::daemon::BindRegtestPowProfile(datadir, profile);
+    // The enforced-PoW fixture must own a fresh folder before any wallet
+    // files are copied there. No chain store or wallet is created by this step.
+    if (argc == 3 && std::string(argv[1]) == "--fixture-bind-profile-only") return 0;
     const bool automatic_upgrade = [] {
         const char* v = std::getenv("DINERO_TEST_AUTOMATIC_STORAGE_UPGRADE");
         return v && std::string(v) == "1";
@@ -84,6 +89,18 @@ int main(int argc, char** argv) try {
             if (bootstrap.Start()) (void)bootstrap.PersistFreshStoreGenesisRecords();
             bootstrap.Stop();
         }
+    }
+    // A completed desktop copy must take the same archival storage and
+    // wallet index path as dinerod before the first real service start.
+    if (automatic_upgrade && dinero::daemon::RecoveryTargetState(datadir) == "complete") {
+        std::string detail;
+        if (dinero::DaemonApp::PrepareRecoveryFolderStorage(datadir, detail) ==
+            dinero::DaemonApp::RecoveryStorage::Refused)
+            throw std::runtime_error("Recovery storage refused " + detail);
+        const auto index = std::filesystem::path(datadir) / "blockchain" / "utxo";
+        if (dinero::ReadWalletIndexSchemaVersionReadOnly(index) == 2)
+            (void)dinero::UpgradeFullArchiveWalletIndexSchemaToV3(index);
+        (void)dinero::RequireFullArchiveWalletIndexV3(index);
     }
     dinero::DaemonApp app;
     app.SetLockedDatadir(datadir_guard);

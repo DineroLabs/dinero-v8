@@ -2383,6 +2383,22 @@ Klicken Sie nach der Eingabe eines gültigen Descriptors auf „Taproot-Schlüss
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Wallet-Verlauf wird geprüft…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Ältere Wallets nach dem Neustart öffnen</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Neuere Wallets nach dem Neustart öffnen</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Starten Sie Dinero neu, um die Wallets zu wechseln.</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="1947"/>
         <source>Dinero Cryptocurrency Wallet - Real Money For Free People</source>
         <translation>Dinero-Kryptowährungs-Wallet – echtes Geld für freie Menschen</translation>

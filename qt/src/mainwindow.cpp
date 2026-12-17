@@ -12,6 +12,7 @@
 #include "inforow.h"
 #include "scoreboardlabel.h"
 #include "mainwindow.h"
+#include "walletstartup.h"
 #include "bordercomet.h"
 #include "desktopstyle.h"
 #include "desktopshell.h"
@@ -1996,9 +1997,9 @@ qint64 MainWindow::appUptimeSeconds() const {
 }
 
 MainWindow::MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
-                       QWidget* parent)
+                       QWidget* parent, const QString& dataDir)
     : QMainWindow(parent)
-    , rpc_(new RpcClient(this))
+    , rpc_(new RpcClient(this, dataDir))
     , changeAddrMgr_(new ChangeAddressManager(QString(), this))
     , txTracker_(new TransactionTracker(QString(), rpc_, this))
     , bannerQueue_(nullptr)
@@ -2072,7 +2073,13 @@ MainWindow::MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
     qWarning() << "MainWindow: WebSocket cookie loading failed - live updates may not work";
   }
 
+  // Set the profile before building the wallet picker, backup controls
+  // and runtime labels. All three must refer to the same folder as Core.
+  recoveredProfile_ = !dataDir.isEmpty() &&
+      dinero::qt::ReadWalletRecoveryMarker(dataDir).has_value();
+  checkingRecoveredHistory_ = recoveredProfile_;
   setupUI();
+  if (checkingRecoveredHistory_) updateWalletBalanceDisplay();
   // macOS sizes tabs without the stylesheet padding, so there is no slack and
   // an elidable label shows as "Colle…". Never cut a tab's name.
   for (QTabBar* bar : findChildren<QTabBar*>()) bar->setElideMode(Qt::ElideNone);
@@ -3226,6 +3233,41 @@ void MainWindow::setupUI() {
       walletControlLayout->addWidget(action, 1);
     }
     walletSetupLayout->addLayout(walletControlLayout);
+
+    // Both sets can contain real funds. Keep the active one open. The
+    // original pre-upgrade files are never a destination for this switch.
+    const QSettings profiles;
+    const QString earlier = profiles.value(dinero::qt::kRecoveredWalletDirKey).toString();
+    const QString newer = profiles.value(dinero::qt::kActiveDirAfterLegacySnapshotKey).toString();
+    const QFileInfo active(rpc_->datadir());
+    if (!earlier.isEmpty() && !newer.isEmpty() && QFileInfo(earlier) != QFileInfo(newer) &&
+        (active == QFileInfo(earlier) || active == QFileInfo(newer))) {
+      const bool useEarlier = active == QFileInfo(newer);
+      auto* switchSet = new QPushButton(useEarlier
+          ? tr("Open older wallets after restart") : tr("Open newer wallets after restart"));
+      switchSet->setObjectName("switchWalletSet");
+      walletSetupLayout->addWidget(switchSet);
+      connect(switchSet, &QPushButton::clicked, this, [this, switchSet, useEarlier, earlier, newer] {
+        const auto destination = useEarlier ? earlier : newer;
+        const auto marker = dinero::qt::ReadWalletRecoveryMarker(destination);
+        if (!QFileInfo(destination).isDir() ||
+            (useEarlier && (!marker || marker->state != dinero::qt::RecoveryMarkerState::Complete))) {
+          QMessageBox::warning(this, tr("Wallet data folders"),
+              QStringLiteral("Dinero cannot open those wallets. The current wallet is unchanged."));
+          return;
+        }
+        QSettings settings;
+        settings.setValue(dinero::qt::kUsePreservedLegacyDirKey, useEarlier);
+        settings.sync();
+        if (settings.status() != QSettings::NoError) {
+          QMessageBox::warning(this, tr("Wallet data folders"),
+              QStringLiteral("Dinero could not save the wallet selection."));
+          return;
+        }
+        switchSet->setText(tr("Restart Dinero to switch wallets."));
+        switchSet->setEnabled(false);
+      });
+    }
     // The wallet's recovery words were never confirmed as written down
     // (recoverywordspolicy.h): said here until the user has seen and confirmed them.
     recoveryReminder_ = new QFrame(wallet);
@@ -5479,7 +5521,7 @@ void MainWindow::setupUI() {
         // Only statsChanged publishes the accepted count. A discovery
         // arrives before the node has replied to the submission.
         // Refresh balance after block found
-        QTimer::singleShot(1000, this, [this]() { rpc_->getBalance(); });
+        QTimer::singleShot(1000, this, [this]() { requestWalletBalance(); });
     });
 
     connect(minerCtrl_, &MinerController::templateChanged, this,
@@ -6257,65 +6299,6 @@ void MainWindow::setupUI() {
     developerLayout->addWidget(developerPanel);
     layout->addWidget(developerGroup);
 
-    // An old-snapshot user can return to the preserved wallet files without
-    // finding hidden folders or editing the app's settings database. Switching
-    // takes effect only after the current daemon has stopped with the app.
-    const QString newProfile = QSettings()
-        .value("data/active_dir_after_legacy_snapshot_v1").toString();
-    const QString preservedProfile = QDir::cleanPath(defaultDineroDataDir());
-    const QString currentProfile = actualDataDir();
-    if (!newProfile.isEmpty() &&
-        (currentProfile == preservedProfile || currentProfile == QDir::cleanPath(newProfile))) {
-      auto* profileGroup = new QGroupBox(tr("Wallet data folders"));
-      auto* profileLayout = new QVBoxLayout(profileGroup);
-      const bool usingPreserved = currentProfile == preservedProfile;
-      auto* profileNote = new QLabel(usingPreserved
-          ? QStringLiteral("This app is using your preserved older wallet data. "
-                           "A separate new wallet is available in another folder.")
-          : QStringLiteral("This app is using a separate new wallet. "
-                           "Your older wallet files remain in their original folder; "
-                           "their coins were not transferred."));
-      profileNote->setWordWrap(true);
-      profileNote->setStyleSheet(backupPanelStyle());
-      profileLayout->addWidget(profileNote);
-      auto* switchProfile = new QPushButton(usingPreserved
-          ? QStringLiteral("Use separate new wallet after restart")
-          : QStringLiteral("Open preserved older wallet after restart"));
-      switchProfile->setStyleSheet(chromeButtonStyle());
-      profileLayout->addWidget(switchProfile);
-      connect(switchProfile, &QPushButton::clicked, this,
-              [this, usingPreserved, newProfile, preservedProfile]() {
-        const QString destination = usingPreserved ? newProfile : preservedProfile;
-        if (!QFileInfo(destination).isDir()) {
-          QMessageBox::warning(this, "Wallet data folder missing",
-              QString("The wallet data folder is missing:\n%1\n\nNo change was made.")
-                  .arg(QDir::toNativeSeparators(destination)));
-          return;
-        }
-        const QString destinationName = usingPreserved
-            ? QStringLiteral("the separate new wallet")
-            : QStringLiteral("the preserved older wallet");
-        if (QMessageBox::question(this, "Switch wallet data after restart",
-                QString("After you quit and reopen Dinero, it will use %1. "
-                        "The current wallet stays open until you quit. "
-                        "Wallet files and coins are not moved between folders.\n\nContinue?")
-                    .arg(destinationName),
-                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
-          return;
-        QSettings settings;
-        settings.setValue("data/use_preserved_legacy_dir_v1", !usingPreserved);
-        settings.sync();
-        if (settings.status() != QSettings::NoError) {
-          QMessageBox::warning(this, "Could not save wallet selection",
-              "Dinero could not save the folder selection. No wallet files were moved.");
-          return;
-        }
-        QMessageBox::information(this, "Wallet data selection saved",
-            QString("Quit and reopen Dinero to use %1.").arg(destinationName));
-      });
-      layout->addWidget(profileGroup);
-    }
-
     // Backup section
     auto *backupGroup = new QGroupBox(tr("💾 Backup"));
     auto *backupLayout = new QVBoxLayout(backupGroup);
@@ -6604,7 +6587,7 @@ void MainWindow::refresh() {
   }
 
   // Get wallet balance (real HD wallet balance)
-  rpc_->getBalance();
+  requestWalletBalance();
   refreshShieldedBalanceSummary();
   rpc_->call("wallet.listwallets", QJsonArray());
 
@@ -7003,7 +6986,8 @@ void MainWindow::updateWalletBalanceDisplay() {
   if (!walletBalanceAccepted_) {
     // No amount from the newly selected wallet has been accepted yet. Clear
     // every visible amount so the previous wallet cannot bleed across a switch.
-    const QString state = walletBalanceUnavailable_
+    const QString state = checkingRecoveredHistory_ && !walletRecoveryUnlockNeeded_
+        ? tr("Checking wallet history…") : walletBalanceUnavailable_
         ? QStringLiteral("Balance unavailable") : QStringLiteral("Loading...");
     for (QLabel* label : {lblBalance_, lblTotalWalletBalance_,
                           lblTransparentTaprootBalance_, lblTransparentP2mrBalance_,
@@ -7114,7 +7098,7 @@ void MainWindow::showWalletBalanceUnavailable(bool transientCatchUp) {
       QTimer::singleShot(1500, this, [this, wallet, verifiedAt]() {
         if (rpc_ && currentWalletName_ == wallet && walletBalanceUnavailable_ &&
             walletBalanceVerifiedAtMs_ == verifiedAt)
-          rpc_->getBalance();
+          requestWalletBalance();
       });
       QTimer::singleShot(6000, this, [this, wallet, verifiedAt]() {
         if (currentWalletName_ == wallet && walletBalanceUnavailable_ &&
@@ -7237,7 +7221,7 @@ void MainWindow::refreshConfidentialWalletState() {
     updateWalletBalanceDisplay();
     return;
   }
-  rpc_->getBalance();
+  requestWalletBalance();
   refreshShieldedBalanceSummary();
 }
 
@@ -7406,10 +7390,42 @@ void MainWindow::onRefreshBlocks() {
   setExplorerStatus("Enter a block height, 64-character transaction/block hash, or Dinero address.", true);
 }
 
+void MainWindow::requestWalletBalance() {
+  if (!checkingRecoveredHistory_) {
+    rpc_->getBalance();
+    return;
+  }
+  // Never queue a routine balance during recovery. A slow reply could
+  // otherwise replace the first verified balance after the node catches up.
+  if (overviewNodeSynced_ && !walletSwitchInFlight_ && !recoveryStatusPending_ &&
+      !recoveryBalancePending_ && !currentWalletName_.isEmpty()) {
+    recoveryStatusPending_ = true;
+    rpc_->callAs("blockchain.getsynchealth", {}, "recovery.sync");
+  }
+}
+
 void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
   // Guard: if RPC client has been destroyed (app shutting down), bail out
   if (!rpc_) return;
 
+  // A node replaying the chain can return a perfectly valid zero for
+  // yesterday's tip. Wait for the scheduler, then request a new named
+  // balance. Never accept a response sent before that checkpoint.
+  if (method == "recovery.sync") {
+    if (!recoveryStatusPending_) return;
+    recoveryStatusPending_ = false;
+    const auto status = result.toObject();
+    const auto height = status.value("active_height").toInt(-1);
+    const auto download = status.value("block_download").toObject();
+    if (checkingRecoveredHistory_ && !walletSwitchInFlight_ && !recoveryBalancePending_ && height > 0 &&
+        height >= nodeHeaders_ && !nodeStillSyncing() &&
+        !status.value("initialblockdownload").toBool(true) &&
+        download.value("is_fully_synchronized").toBool(false)) {
+      recoveryBalancePending_ = true;
+      rpc_->callAs("wallet.getbalance", {}, "recovery.balance");
+    }
+    return;
+  }
   if (method == QLatin1String("wallet.getsyncstate")) {
     walletCatchUpInFlight_ = false;
     if (walletCatchUpDiscardNext_) { walletCatchUpDiscardNext_ = false; return; }
@@ -7602,6 +7618,9 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       evaluateUpgradeBanner();
       requestMiningRewards();
       overviewNodeSynced_ = cachedHeaders_ > 0 && cachedHeight_ >= cachedHeaders_;
+      // The short GUI getinfo reply only supplies heights. The separate
+      // sync-health reply is authoritative for IBD and scheduler completion.
+      if (checkingRecoveredHistory_) requestWalletBalance();
       refreshAiStatusStrip();
 
       // v7 Overview: Utreexo health from blockchain info
@@ -7711,7 +7730,11 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       QJsonDocument doc(obj);
       txtValidation_->setText(doc.toJson(QJsonDocument::Indented));
     }
-  } else if (method == "wallet.getbalance") {
+  } else if (method == "wallet.getbalance" || method == "recovery.balance") {
+    const bool afterSync = method == "recovery.balance";
+    if (afterSync && !recoveryBalancePending_) return;
+    if (afterSync) recoveryBalancePending_ = false;
+    if (checkingRecoveredHistory_ && (!afterSync || !overviewNodeSynced_ || nodeStillSyncing())) return;
     // A successful reply must identify the wallet it was read from. A reply
     // from the previously selected wallet may arrive after a switch completes.
     if (result.isObject()) {
@@ -7725,6 +7748,21 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
           !obj.value("unconfirmed").isDouble() || !obj.value("immature").isDouble()) {
         showWalletBalanceUnavailable();
         return;
+      }
+      if (checkingRecoveredHistory_) {
+        // A recovered legacy wallet can permanently be transparent-only.
+        // Core certifies that precise amount at the selected tip even though
+        // the whole-wallet flag stays false. Keep Core's scope and send gate.
+        const auto whole = obj.value("whole_wallet_ready");
+        const auto ready = obj.value("send_ready");
+        const bool verifiedTransparent = whole.isBool() && !whole.toBool() &&
+            obj.value("wallet_scope").toString() == "legacy_transparent_only" &&
+            obj.value("balance_scope").toString() == "transparent_current_tip" &&
+            ready.isBool() && (!ready.toBool() ||
+                obj.value("send_scope").toString() == "transparent_recovered_v3");
+        if (replyWallet.toString().isEmpty() ||
+            (!whole.isUndefined() && !whole.toBool() && !verifiedTransparent)) return;
+        checkingRecoveredHistory_ = false;
       }
       const bool recoveringFromLockedWallet = walletRecoveryUnlockNeeded_;
       forgetWalletCatchUp(false);
@@ -7873,7 +7911,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         if (lblSyncProgress_) {
           lblSyncProgress_->setText(tr("✅ Wallet scan complete"));
         }
-        rpc_->getBalance();
+        requestWalletBalance();
         rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
         rpc_->call("wallet.listunspent", QJsonArray());
         rpc_->call("wallet.getrestorestatus", QJsonArray());  // a full rescan may finish a restore
@@ -9081,7 +9119,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         lblConnectionStatus_->setToolTip(QString("Binding active wallet: %1").arg(openedWalletName));
 
         checkRescanStatus();
-        rpc_->getBalance();
+        requestWalletBalance();
         rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
         rpc_->call("wallet.listunspent", QJsonArray());
         loadTransactionHistory();
@@ -9101,7 +9139,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
     updateWalletSwitcherState();
     if (!currentWalletName_.isEmpty()) {
       checkRescanStatus();
-      rpc_->getBalance();
+      requestWalletBalance();
       rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
       rpc_->call("wallet.listunspent", QJsonArray());
       loadTransactionHistory();
@@ -9784,7 +9822,12 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
     return;
   }
 
-  if (method == "wallet.getbalance") {
+  if (method == "recovery.sync") {
+    recoveryStatusPending_ = false;
+    return;
+  }
+  if (method == "wallet.getbalance" || method == "recovery.balance") {
+    if (method == "recovery.balance") recoveryBalancePending_ = false;
     showWalletBalanceUnavailable(code == -32603 &&
                                  message == kWalletCatchingUpRefusal);
     return;
@@ -9863,7 +9906,7 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
     updateWalletSwitcherState();
     if (!currentWalletName_.isEmpty()) {
       checkRescanStatus();
-      rpc_->getBalance();
+      requestWalletBalance();
       rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
       rpc_->call("wallet.listunspent", QJsonArray());
       loadTransactionHistory();
@@ -13795,7 +13838,7 @@ void MainWindow::startGPUMiner() {
       }
       if (output.contains("BLOCK ACCEPTED") || output.contains("BLOCK FOUND")) {
         // The parsed miner stats line supplies the accepted count.
-        QTimer::singleShot(1000, this, [this]() { rpc_->getBalance(); });
+        QTimer::singleShot(1000, this, [this]() { requestWalletBalance(); });
       }
     });
 
@@ -14049,7 +14092,7 @@ void MainWindow::startExternalMiner() {
       // Parse accepted blocks
       if (output.contains("accepted") || output.contains("BLOCK FOUND")) {
         // Trigger balance refresh
-        QTimer::singleShot(1000, this, [this]() { rpc_->getBalance(); });
+        QTimer::singleShot(1000, this, [this]() { requestWalletBalance(); });
       }
     });
     
@@ -14929,7 +14972,7 @@ void MainWindow::onWalletCreated(const QString& walletName, const QString& finge
   // Always refresh wallet data first.
   rpc_->call("wallet.getinfo", QJsonArray());
   rpc_->call("wallet.getrestorestatus", QJsonArray());  // restore status, once per open
-  rpc_->getBalance();
+  requestWalletBalance();
   rpc_->call("wallet.listwallets", QJsonArray());
   rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
   rpc_->call("wallet.listunspent", QJsonArray());
@@ -15822,7 +15865,7 @@ void MainWindow::detectExistingDaemon() {
   request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
   
   // Read cookie for authentication
-  const QString cookiePath = QDir(defaultDineroDataDir()).filePath(".cookie");
+  const QString cookiePath = QDir(rpc_->datadir()).filePath(".cookie");
   QFile cookieFile(cookiePath);
   QString authHeader = "";
   if (cookieFile.open(QIODevice::ReadOnly)) {
@@ -16168,6 +16211,7 @@ bool MainWindow::shouldIgnoreWalletScopedResult(const QString& method) const {
 
   static const QSet<QString> walletScopedMethods = {
     QStringLiteral("wallet.getbalance"),
+    QStringLiteral("recovery.balance"),
     QStringLiteral("wallet.shieldedbalance"),
     QStringLiteral("wallet.listaddresses"),
     QStringLiteral("wallet.listunspent"),
@@ -16211,6 +16255,8 @@ void MainWindow::bindWalletScopedState(const QString& walletName) {
 }
 
 void MainWindow::clearWalletScopedUiState() {
+  checkingRecoveredHistory_ = recoveredProfile_;
+  recoveryStatusPending_ = recoveryBalancePending_ = false;
   if (desktop_) desktop_->walletChanged();
   ++miningRewardsScopeGeneration_;
   miningRewardsRequestedAtMs_ = 0;
@@ -16348,7 +16394,7 @@ void MainWindow::onLoadSelectedWallet() {
       return;
     }
     checkRescanStatus();
-    rpc_->getBalance();
+    requestWalletBalance();
     rpc_->callNamed("wallet.listaddresses", QJsonObject{{"count", 200}});
     rpc_->call("wallet.listunspent", QJsonArray());
     loadTransactionHistory();

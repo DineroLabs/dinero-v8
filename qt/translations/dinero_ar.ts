@@ -833,6 +833,22 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>جارٍ التحقق من سجل المحفظة…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>فتح المحافظ الأقدم بعد إعادة التشغيل</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>فتح المحافظ الأحدث بعد إعادة التشغيل</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>أعد تشغيل Dinero للتبديل بين المحافظ.</translation>
+    </message>
+    <message>
         <source>Send</source>
         <translation>إرسال</translation>
     </message>

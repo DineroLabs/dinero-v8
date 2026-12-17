@@ -81,7 +81,7 @@ class MainWindow : public QMainWindow {
   DesktopShell* desktop_ = nullptr;
 public:
   explicit MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
-                      QWidget* parent = nullptr);
+                      QWidget* parent = nullptr, const QString& dataDir = {});
   ~MainWindow(); // Destructor to clean up mining process
   void setDatadir(const QString& datadir);
 
@@ -919,6 +919,11 @@ private:
   QJsonObject cachedNetworkInfo_;
   double cachedBalance_ = 0.0;
   double cachedTransparentBalance_ = 0.0;
+  void requestWalletBalance();
+  bool recoveredProfile_ = false;
+  bool checkingRecoveredHistory_ = false;
+  bool recoveryStatusPending_ = false;
+  bool recoveryBalancePending_ = false;
   bool walletBalanceAccepted_ = false;
   bool walletBalanceUnavailable_ = false;
   // Set only when the balance went stale on the catching-up answer.

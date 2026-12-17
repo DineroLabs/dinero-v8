@@ -1334,6 +1334,22 @@ Po vnosu veljavnega deskriptorja kliknite »Uvozi ključ Taproot«.</translation
     </context>
     <context>
         <name>MainWindow</name>
+    <message>
+        <source>Checking wallet history…</source>
+        <translation>Preverjanje zgodovine denarnice…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Po ponovnem zagonu odpri starejše denarnice</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Po ponovnem zagonu odpri novejše denarnice</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Za preklop denarnic znova zaženite Dinero.</translation>
+    </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="1947" />
             <source>Dinero Cryptocurrency Wallet - Real Money For Free People</source>

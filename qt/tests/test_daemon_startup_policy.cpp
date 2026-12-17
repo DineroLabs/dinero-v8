@@ -40,9 +40,12 @@ static_assert(!ShouldOfferChainWipe(WalletIndexStartupMode::FullArchiveV3),
               "a verified v3 folder is never wiped");
 static_assert(!ShouldOfferChainWipe(WalletIndexStartupMode::RecoveryFromGenesis),
               "a wallet recovery folder is never wiped");
-static_assert(ShouldAskBeforeWalletIndexV3Upgrade(false),
-              "existing full-node data is upgraded only after the user agrees");
-static_assert(!ShouldAskBeforeWalletIndexV3Upgrade(true),
+static_assert(!ShouldAskBeforeWalletIndexV3Upgrade(false, false) &&
+              !ShouldAskBeforeWalletIndexV3Upgrade(true, false),
+              "ordinary desktop upgrades never ask about wallet indexes");
+static_assert(ShouldAskBeforeWalletIndexV3Upgrade(false, true),
+              "explicit operator folders keep their confirmation");
+static_assert(!ShouldAskBeforeWalletIndexV3Upgrade(true, true),
               "a wallet recovery folder is upgraded without a dialog whose Not now would quit");
 static_assert(!ShouldRetryDaemonSpawn(true, true),
               "a recovery folder the daemon refused to prepare is not converted again in a loop");
@@ -66,8 +69,8 @@ int main() {
             !ShouldArmBundledSnapshot(WalletIndexStartupMode::FullArchiveV3) &&
             !ShouldArmBundledSnapshot(WalletIndexStartupMode::RecoveryFromGenesis) &&
             !ShouldOfferChainWipe(WalletIndexStartupMode::RecoveryFromGenesis) &&
-            ShouldAskBeforeWalletIndexV3Upgrade(false) &&
-            !ShouldAskBeforeWalletIndexV3Upgrade(true) &&
+            ShouldAskBeforeWalletIndexV3Upgrade(false, true) &&
+            !ShouldAskBeforeWalletIndexV3Upgrade(true, true) &&
             !ShouldRetryDaemonSpawn(true, true) &&
             WithRecoveryTarget(WalletIndexStartupMode::LegacyOrUnavailable, true) ==
                 WalletIndexStartupMode::RecoveryFromGenesis &&

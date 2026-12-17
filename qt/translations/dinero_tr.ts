@@ -2383,6 +2383,22 @@ Geçerli bir tanımlayıcı girdikten sonra &apos;Taproot anahtarını içe akta
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Cüzdan geçmişi kontrol ediliyor…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Yeniden başlatınca eski cüzdanları aç</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Yeniden başlatınca yeni cüzdanları aç</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Cüzdanları değiştirmek için Dinero uygulamasını yeniden başlatın.</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="1947"/>
         <source>Dinero Cryptocurrency Wallet - Real Money For Free People</source>
         <translation>Dinero Kripto Para Cüzdanı — Özgür İnsanlar İçin Gerçek Para</translation>

@@ -2383,6 +2383,22 @@ Klicka på knappen ”Importera Taproot-nyckel” när du har angett en giltig d
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Kontrollerar plånbokens historik…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Öppna äldre plånböcker efter omstart</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Öppna nyare plånböcker efter omstart</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Starta om Dinero för att byta plånböcker.</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="1947"/>
         <source>Dinero Cryptocurrency Wallet - Real Money For Free People</source>
         <translation>Dinero kryptovalutaplånbok – riktiga pengar för fria människor</translation>

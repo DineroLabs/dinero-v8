@@ -833,6 +833,22 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Tárcaelőzmények ellenőrzése…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Régebbi tárcák megnyitása újraindítás után</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Újabb tárcák megnyitása újraindítás után</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>A tárcák közötti váltáshoz indítsa újra a Dinero alkalmazást.</translation>
+    </message>
+    <message>
         <source>Send</source>
         <translation>Küldés</translation>
     </message>

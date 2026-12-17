@@ -18,29 +18,50 @@ The full-v6 bundled snapshot authenticates network state, not a prior wallet's
 keys or ownership history. Moving a funded wallet to a new snapshot without a
 complete scan can hide its earlier money.
 
-## Two recovery routes
+## What happens during an upgrade
 
-1. **No wallet material:** An offline daemon preflight checks the legacy
-   snapshot marker and the wallet registry, wallet files and HD-key directory.
-   The desktop offers a separate current-snapshot data directory on a proven
-   empty result. It keeps the original directory intact. It stores the
-   selected path and refuses to silently fall back if that path later goes
-   missing. If the probe is unavailable or uncertain, it does not offer this
-   route.
-2. **Existing wallets or key files:** The desktop offers a *separate new
-   wallet* only with an explicit acknowledgement that no old wallet or coins
-   move to it. The original directory stays in place. A separate help button
-   directs people with existing funds toward recovery, not a misleading empty
-   balance. Actual recovery requires a full archive from genesis, *all* wallet
-   material restored on a separate copy, a rescan of each wallet, and canonical
-   balance and restart verification before any cutover. The manual Juliett
-   recovery proved this route on one Windows machine. It is **not** yet a
-   shipped automatic migration. The release must either provide and qualify a
-   guided implementation or keep this case blocked with a recovery instruction;
-   it must never present a fresh-snapshot switch as a funded-wallet repair.
-   Settings provides a folder switch for reopening either the separate new
-   wallet or preserved older data after quitting the app; the switch never
-   moves wallet files.
+Windows Setup reuses a registered installation containing Dinero or installs
+under Program Files. Setup requests a normal exit and waits up to two minutes
+for the installed desktop and node binaries to become available. If they
+remain busy, Setup stops before replacing them. The user opens Dinero from
+the Start menu or desktop under their usual Windows account. This separates
+wallet discovery from the administrator account that ran Setup.
+
+The desktop checks the current user's standard Dinero folder and the folder
+remembered by previous desktop versions. It does not search other accounts,
+removable drives or arbitrary backups. It checks for wallet files, key stores
+and registry rows even when the wallet index is absent. Core inspects a
+private copy of the registry with its SQLite journals under the directory
+lock. A running node must identify the selected folder before Qt can use it.
+
+| What Dinero finds | What happens automatically |
+| --- | --- |
+| A current snapshot or full archive | Keep the working folder. Core can upgrade an eligible full archive index offline and verifies the rollback backup. |
+| A new installation | Start in the standard folder. |
+| An old snapshot with a verified empty wallet set | Create a separate current folder, leave the old one intact and remember the new location. |
+| An old snapshot or missing index with supported wallets | Check available space, copy all recognized wallets into a separate full-history folder, verify the copy and synchronize from genesis. |
+| An empty separate folder from an earlier upgrade | Open the recovered wallets and retain the empty folder. |
+| Two sets containing wallets | Preserve the selected set and prepare the older wallets separately. The Wallet tab offers a switch after restart. Equal names and registry IDs stay separate. |
+| An interrupted desktop copy | Resume the saved destination when its marker matches the original. Reuse a completed destination without copying again. |
+| A missing selected folder, an unreadable registry, an unregistered wallet file or unsupported key material | Stop the affected recovery and identify the problem. An already selected working second set can remain available. |
+
+A default upgrade needs no decision about snapshots, indexes or copying.
+An encrypted wallet still needs the owner's unlock. A new full-history
+destination currently needs 32 GiB free plus twice the wallet data. If that
+drive is unsuitable, the owner can choose another. Explicit operator
+`-datadir` starts retain their maintenance prompts.
+
+The app remembers the destination before writing. It requires a completed
+marker, a matching source, a registry and matching wallet IDs and names.
+It never refreshes the recovered database from the preserved source on
+ordinary restarts. Keep the older folder, including any files left behind
+from previously deleted wallets.
+
+On first opening each recovered wallet, the desktop shows **Checking wallet
+history…** until the scheduler has caught up and a new balance reply names
+that wallet. A verified zero can then be displayed. A verified transparent
+balance retains Core's spending limits. An incomplete or unrelated reply
+cannot authorize spending.
 
 ## Release gates
 
@@ -63,10 +84,33 @@ complete scan can hide its earlier money.
   from an older snapshot installation. The new helper is not release-qualified
   by a local macOS build alone.
 
-## Current implementation scope
+## Repeating the checks
 
-The first branch adds read-only detection and a separate fresh-profile route
-for empty installs and for users who explicitly choose to create a *new*
-wallet while preserving older wallet files. It also adds the retained
-`assumeutxo_lc_base_height` to the v3-upgrade refusal. It deliberately does not
-mark funded old-snapshot nodes as converted.
+`DesktopWalletStartup` tests selection and interruption handling. For a
+separate Qt build, set `DINERO_LEGACY_SNAPSHOT_FIXTURE` to the matching
+`test_legacy_snapshot_fixture` executable and set `DINEROD_BINARY` to the
+candidate Core executable. `DesktopWalletUpgrade` then tests the Qt decision
+code and Core's offline commands on disposable installations. It reports a
+skip when the temporary drive cannot meet the production space check.
+
+For a funded check on macOS or Linux, build the existing Orchard regtest
+daemon fixture with the real backend. Use a local v8.2.8 operator release
+for the control and provide paths to the build products.
+
+```sh
+python3 -B -O tests/integration/test_desktop_wallet_funded_upgrade.py \
+  "$V828_DINEROD" "$CORE/dinerod" "$QT/bin/test_wallet_startup" \
+  "$CORE/test_orchard_wallet_cycle_daemon" "$CORE/test_legacy_snapshot_fixture"
+```
+
+The test funds two wallets on isolated regtest and encrypts one. The old
+node rescans its inactive wallet to establish the comparison amount. A
+stopped fixture combines those wallet files with a synthetic older snapshot
+index. The desktop selection code calls the candidate daemon's offline
+commands. An isolated test entry point runs the candidate services and
+schedules Orchard at height 102. Ordinary regtest has no activation height.
+The test replays the same 101 blocks, checks the tip hash, mines the next
+block, then checks the two addresses, balances, locked restart, source hashes
+and reopening the originals with the old executable. No live network or
+customer wallet participates. This test leaves installed Windows upgrade
+and full mainnet history qualification open.

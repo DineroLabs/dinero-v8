@@ -424,10 +424,24 @@ struct Plan {
     AdoptionReport report;
 };
 
-// Everything that can be decided without writing. `staging` is where a private
-// copy of the registry may be read when the source registry has a write-ahead
-// log; null for a pure inspection, which then reads the registry in place only
-// when it has no sidecars (opening it otherwise could create files beside it).
+// Even read-only SQLite connections can create shared-memory sidecars.
+// Both discovery and adoption examine the same private, settled copy.
+template <class Read>
+auto ReadRegistryCopy(const fs::path& registry, Read read) {
+    const auto scratch = PrivateScratch();
+    struct Cleanup { fs::path dir; ~Cleanup() { std::error_code e; fs::remove_all(dir, e); } } cleanup{scratch};
+    const auto copy = scratch / "wallet_registry.db";
+    try { CopyFamily(registry, copy); }
+    catch (const Refusal& refusal) {
+        if (refusal.reason == "source_linked_path") throw;
+        Refuse("source_registry_unreadable");
+    }
+    Db db;
+    try { SettleCopy(copy, &db.raw); }
+    catch (const Refusal&) { Refuse("source_registry_unreadable"); }
+    return read(db.raw);
+}
+
 void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, uint64_t full_history_bytes) {
     plan.source = fs::absolute(source_in).lexically_normal();
     plan.target = fs::absolute(target_in).lexically_normal();
@@ -461,22 +475,7 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
     if (!Exists(registry)) Refuse("source_registry_missing");
     if (IsLink(registry) || IsLink(plan.source / "wallets")) Refuse("source_linked_path");
 
-    // Read the wallet list from a private copy of the registry, so the source
-    // registry is never opened by SQLite (which may create or change sidecars).
-    const auto scratch = PrivateScratch();
-    struct Cleanup { fs::path dir; ~Cleanup() { std::error_code e; fs::remove_all(dir, e); } } cleanup{scratch};
-    const auto copy = scratch / "wallet_registry.db";
-    try { CopyFamily(registry, copy); }
-    catch (const Refusal& refusal) {
-        if (refusal.reason == "source_linked_path") throw;
-        Refuse("source_registry_unreadable");
-    }
-    {
-        Db db;
-        try { SettleCopy(copy, &db.raw); }
-        catch (const Refusal&) { Refuse("source_registry_unreadable"); }
-        plan.rows = ReadRegistry(db.raw);
-    }
+    plan.rows = ReadRegistryCopy(registry, ReadRegistry);
     if (plan.rows.empty()) Refuse("source_no_wallets");
 
     std::set<fs::path> expected;
@@ -646,6 +645,23 @@ AdoptionReport Fail(Plan* plan, const Refusal& refusal, const fs::path& target) 
     return report;
 }
 } // namespace
+
+bool WalletRegistryHasRows(const fs::path& registry) {
+    try {
+        return ReadRegistryCopy(registry, [](sqlite3* db) {
+            Statement query;
+            if (sqlite3_prepare_v2(db, "SELECT 1 FROM wallets LIMIT 1", -1, &query.raw, nullptr) != SQLITE_OK)
+                Refuse("source_registry_unknown");
+            const int step = sqlite3_step(query.raw);
+            if (step == SQLITE_ROW) return true;
+            if (step != SQLITE_DONE) Refuse("source_registry_unreadable");
+            // A different schema must never be treated as a known empty wallet set.
+            return !ReadRegistry(db).empty();
+        });
+    } catch (const Refusal&) {
+        throw std::runtime_error("Wallet registry cannot be verified");
+    }
+}
 
 std::string AdoptionPathConflict(const fs::path& source_in, const fs::path& target_in) {
     const auto source = fs::absolute(source_in).lexically_normal();

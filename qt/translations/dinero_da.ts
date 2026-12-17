@@ -833,6 +833,22 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Kontrollerer tegnebogens historik…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Åbn ældre tegnebøger efter genstart</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Åbn nyere tegnebøger efter genstart</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Genstart Dinero for at skifte tegnebøger.</translation>
+    </message>
+    <message>
         <source>Send</source>
         <translation>Send</translation>
     </message>

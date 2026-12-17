@@ -833,6 +833,22 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Tarkistetaan lompakon historiaa…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Avaa vanhemmat lompakot käynnistettäessä uudelleen</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Avaa uudemmat lompakot käynnistettäessä uudelleen</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Vaihda lompakot käynnistämällä Dinero uudelleen.</translation>
+    </message>
+    <message>
         <source>Send</source>
         <translation>Lähetä</translation>
     </message>

@@ -2383,6 +2383,22 @@ Click the &apos;Import Taproot Key&apos; button after entering a valid descripto
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>正在检查钱包历史记录…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>重启后打开旧钱包</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>重启后打开较新的钱包</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>请重启 Dinero 以切换钱包。</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="1947"/>
         <source>Dinero Cryptocurrency Wallet - Real Money For Free People</source>
         <translation>Dinero 加密货币钱包 — 属于自由人的真实货币</translation>
