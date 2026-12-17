@@ -4,7 +4,7 @@
 Pass the release dinerod, candidate dinerod, test_wallet_startup,
 test_orchard_wallet_cycle_daemon and test_legacy_snapshot_fixture binaries.
 Only the stopped synthetic old folder contains a historical index marker.
-Both running nodes use isolated regtest. The Orchard test entry point
+All nodes use isolated regtest. The Orchard test entry point
 supplies the activation schedule absent on ordinary regtest.
 """
 from contextlib import contextmanager
@@ -23,12 +23,15 @@ from test_wallet_name_letters import Node, free_port, expect
 
 
 @contextmanager
-def offline(binary, folder, *, orchard=False):
+def offline(binary, folder, *, orchard=False, replay_source=False):
+    # Only the blocks destined for the Orchard helper require its special
+    # PoW schedule. The desktop's regular folder probe rejects that profile.
+    profile = ["--regtest-enforce-pow", "--consensus-sixty-second-height=1"] if replay_source else []
     node = Node(binary, folder)
     folder.mkdir(exist_ok=True)
     with node.log.open("ab") as log:
         node.proc = subprocess.Popen(
-            [binary, *([] if orchard else ["--regtest-enforce-pow", "--consensus-sixty-second-height=1"]),
+            [binary, *profile,
              "--regtest", "--server", f"--datadir={folder}",
              f"--rpcport={node.rpcport}", f"--port={node.port}", f"--wallet-socket-port={free_port()}",
              "--listen=0", "--p2p.offline=1", "--portmap=0", "--lightning.oracles.enable=0",
@@ -88,35 +91,77 @@ def open_locked(node, password):
     expect(node.call("wallet.unlock", [password, 600])["success"], "unlock failed")
 
 
+def fund_pair(n, password):
+    n.call("wallet.open", {"name": "default"})
+    sink = n.address()
+    for name in ("Another", "Oscar"):
+        created = n.call("wallet.createhd", [name, 12, "", password if name == "Oscar" else ""])
+        expect(created.get("wallet_name") == name, "could not create regtest wallet")
+        created.clear()
+    n.call("wallet.open", {"name": "Another"})
+    other = n.address()
+    open_locked(n, password)
+    address = n.address()
+    print("v8.2.8 created two disposable regtest wallets", flush=True)
+    n.call("generatetoaddress", [1, address], timeout=300)
+    n.call("generatetoaddress", [1, other], timeout=300)
+    n.call("generatetoaddress", [99, sink], timeout=300)
+    before = confirmed(n, "Oscar")
+    n.call("wallet.open", {"name": "Another"})
+    # v8.2.8 tracked only the selected wallet when these blocks were
+    # mined. Establish the control balance on that old node only.
+    n.call("wallet.rescanblockchain", [0], timeout=120)
+    second = confirmed(n, "Another")
+    open_locked(n, password)
+    expect(before == second == 100 and address != other, "expected two distinct funded wallets")
+    return sink, address, other, before, second
+
+
+def prepare_full_history(root, previous, daemon, desktop):
+    """Keep one funded ordinary folder through the same binary replacements."""
+    root.mkdir()
+    (root / "fixture-only").touch()
+    data = root / "Dinero"
+    password = secrets.token_urlsafe(24)
+    with offline(previous, data) as n:
+        _, address, other, before, second = fund_pair(n, password)
+        names = n.wallets()
+        expect(n.call("getblockcount") == 101, "ordinary source height")
+        tip = n.call("getblockhash", [101])
+    expected_files = checksum(data)
+    expect(expected_files and not (data / "regtest-pow-profile").exists(), "expected ordinary funded regtest")
+
+    def reopen(binary, phase, *, select=False):
+        nonlocal expected_files
+        expect(checksum(data) == expected_files, "installer changed full-history wallet files")
+        if select:
+            result = json.loads(subprocess.check_output(
+                [desktop, "--fixture", daemon, root, "default"], timeout=90))
+            expect(not result["problem"] and Path(result["directory"]) == data and result["writes"] == 0,
+                   "full-history folder should be selected without a copy")
+            expect(checksum(data) == expected_files, "wallet selection changed existing wallet files")
+        with offline(binary, data) as n:
+            expect(n.call("getblockcount") == 101 and n.call("getblockhash", [101]) == tip, "ordinary tip")
+            expect(n.wallets() == names, "ordinary wallet list")
+            open_locked(n, password)
+            expect(address in n.addresses() and confirmed(n, "Oscar") == before, "ordinary locked wallet")
+            n.call("wallet.open", {"name": "Another"})
+            expect(other in n.addresses() and confirmed(n, "Another") == second, "ordinary second wallet")
+        expected_files = checksum(data)
+        print("PASS in-place", phase, "with unchanged tip, addresses and balances", before, second, flush=True)
+
+    return reopen
+
+
 def main(base, previous, daemon, desktop, cycle, fixture, *, upgrade=None, rollback=None):
     password = secrets.token_urlsafe(24)
+    reopen = prepare_full_history(base / "ordinary", previous, daemon, desktop)
     old = base / "v828"
     restored = base / "Dinero"
     (base / "fixture-only").touch()
-    with offline(previous, old) as n:
-        n.call("wallet.open", {"name": "default"})
-        sink = n.address()
-        for name in ("Another", "Oscar"):
-            created = n.call("wallet.createhd", [name, 12, "", password if name == "Oscar" else ""])
-            expect(created.get("wallet_name") == name, "could not create regtest wallet")
-            created.clear()
-        n.call("wallet.open", {"name": "Another"})
-        other = n.address()
-        open_locked(n, password)
-        address = n.address()
-        print("v8.2.8 created two disposable regtest wallets", flush=True)
-        n.call("generatetoaddress", [1, address], timeout=300)
-        n.call("generatetoaddress", [1, other], timeout=300)
-        n.call("generatetoaddress", [99, sink], timeout=300)
-        before = confirmed(n, "Oscar")
-        n.call("wallet.open", {"name": "Another"})
-        # v8.2.8 tracked only the selected wallet when these blocks were
-        # mined. Establish the control balance on that old node only.
-        n.call("wallet.rescanblockchain", [0], timeout=120)
-        second = confirmed(n, "Another")
-        open_locked(n, password)
+    with offline(previous, old, replay_source=True) as n:
+        sink, address, other, before, second = fund_pair(n, password)
         height = n.call("getblockcount")
-        expect(before == second == 100 and address != other, "expected two distinct funded wallets")
         expect(height == 101, "source height")
         tip = n.call("getblockhash", [height])
         print("source", height, "blocks, confirmed regtest DIN", before, second, flush=True)
@@ -140,6 +185,8 @@ def main(base, previous, daemon, desktop, cycle, fixture, *, upgrade=None, rollb
     if upgrade is not None:
         upgrade()
         expect(checksum(restored) == initial and checksum(old) == original, "installer changed the old wallet files")
+    reopen(daemon, "v8.2.10", select=True)
+    reopen(daemon, "v8.2.10 restart", select=True)
     bound = base / "bound-profile"
     bound.mkdir()
     subprocess.run([cycle, "--fixture-bind-profile-only", f"--datadir={bound}"], check=True, timeout=30)
@@ -202,12 +249,13 @@ def main(base, previous, daemon, desktop, cycle, fixture, *, upgrade=None, rollb
     if rollback is not None:
         rollback()
         expect(checksum(restored) == initial and checksum(old) == original, "rollback changed the old wallet files")
-    with offline(previous, old) as n:
+    with offline(previous, old, replay_source=True) as n:
         open_locked(n, password)
         expect(n.wallets() == names, "wallet list changed on rollback")
         expect(confirmed(n, "Oscar") == before and address in n.addresses(), "source reopen failed")
         n.call("wallet.open", {"name": "Another"})
         expect(confirmed(n, "Another") == second and other in n.addresses(), "second source reopen failed")
+    reopen(previous, "v8.2.8 rollback")
     print("PASS funded replay, restart, source hashes and original v8.2.8 reopen", flush=True)
 
 

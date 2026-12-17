@@ -103,17 +103,25 @@ python3 -B -O tests/integration/test_desktop_wallet_funded_upgrade.py \
   "$CORE/test_orchard_wallet_cycle_daemon" "$CORE/test_legacy_snapshot_fixture"
 ```
 
-The test funds two wallets on isolated regtest and encrypts one. The old
-node rescans its inactive wallet to establish the comparison amount. A
-stopped fixture combines those wallet files with a synthetic older snapshot
-index. The desktop selection code calls the candidate daemon's offline
-commands. An isolated test entry point runs the candidate services and
-schedules Orchard at height 102. Ordinary regtest has no activation height.
-The test replays the same 101 blocks, checks the tip hash, mines the next
-block, then checks the two addresses, balances, locked restart, source hashes
-and reopening the originals with the old executable. No live network or
-customer wallet participates. This test leaves installed Windows upgrade
-and full mainnet history qualification open.
+The test builds two separate offline regtest histories. Each contains an
+encrypted wallet and an unencrypted wallet with 100 confirmed test DIN
+each. The old node rescans its inactive wallet to establish the reference
+balance before either upgrade.
+
+- **Full history.** Qt selects the existing folder twice with zero copies.
+  The candidate daemon opens the wallets there, restarts and checks the
+  same tip, addresses, balances and lock state. The old executable then
+  reopens that same folder. This case uses ordinary regtest because the
+  desktop probe refuses a folder bound to a special test mining profile.
+- **Older snapshot.** A stopped fixture combines the second set of wallet
+  files with a synthetic old snapshot index. Qt calls Core's offline copy
+  commands. The separate Orchard test daemon replays the same 101 blocks,
+  checks the tip hash and activates Orchard at block 102. The test checks
+  addresses, balances, locked restart, reuse of the recovered folder,
+  unchanged source wallet hashes and reopening the originals with v8.2.8.
+
+This exercises small, disposable histories. Full mainnet history and
+installer qualification are separate checks.
 
 ### Local Windows installer rehearsal
 
@@ -141,8 +149,10 @@ The first install uses a nondefault path. The second receives no folder
 argument and must find that same installation. The test compares installed
 program hashes and versions, exercises the production Qt selection logic
 through the test helper, and uses the installed Core for offline adoption.
-Only the separate regtest helper supplies the Orchard activation schedule.
-The last install restores the baseline and opens the original test wallets.
+The installed daemon opens the ordinary full-history wallets. Only the
+separate regtest helper supplies the Orchard activation schedule for the
+second case. The last install restores the baseline and opens both sets
+of test wallets in their original folders.
 A silent install cannot verify the visible installer pages. Check those
 separately. The installed GUI smoke also checks that an empty H99,677
 profile starts automatically and that the child node uses the saved folder.

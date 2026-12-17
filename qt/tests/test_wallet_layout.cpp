@@ -23,6 +23,7 @@
 #include <QTimer>
 #include <QWheelEvent>
 #include <QFile>
+#include <QFileInfo>
 #include <algorithm>
 #include <memory>
 #include "mainwindow.h"
@@ -52,9 +53,11 @@ class WalletLayoutTest : public QObject {
     static T* named(QWidget& w, const char* name) { return w.findChild<T*>(QString::fromLatin1(name)); }
 
     std::unique_ptr<MainWindow> makeWindow(int width = 1440, int height = 1000) {
-        auto window = std::make_unique<MainWindow>(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        // RpcClient discovers local settings during construction. Give it the
+        // test folder before the first lookup, even on a developer's machine.
+        auto window = std::make_unique<MainWindow>(dinero::qt::DaemonBootstrapOwner::ApplicationMain,
+                                                   nullptr, dir_.path());
         if (auto* rpc = window->findChild<RpcClient*>()) {
-            rpc->setDatadir(dir_.path());
             rpc->setEndpoint(QUrl(QString("http://127.0.0.1:%1/").arg(endpoint_.serverPort())));
         }
         window->resize(width, height);
@@ -661,9 +664,21 @@ private Q_SLOTS:
         writeMarker(oldFolder);
         QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder).value_or(QString()), target);
         QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder + "/").value_or(QString()), target);
-        QVERIFY(QFile::link(oldFolder, root.filePath("old-link")));
-        QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(settings, root.filePath("old-link")).value_or(QString()),
+#ifdef Q_OS_WIN
+        // QFile::link creates a shell shortcut on Windows. A folder picker
+        // supplies the destination directory, not the shortcut file itself.
+        const QString shortcut = root.filePath("old-link.lnk");
+        QVERIFY(QFile::link(oldFolder, shortcut));
+        const QString alias = QFileInfo(shortcut).symLinkTarget();
+        QVERIFY(QFileInfo(alias).isDir());
+        QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(
+                     settings, QDir::toNativeSeparators(root.filePath("Dinero/../Dinero"))).value_or(QString()),
                  target);
+#else
+        const QString alias = root.filePath("old-link");
+        QVERIFY(QFile::link(oldFolder, alias));
+#endif
+        QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(settings, alias).value_or(QString()), target);
 
         // Another old folder never picks it up, and does not forget it.
         const QString otherOld = root.filePath("Other");
