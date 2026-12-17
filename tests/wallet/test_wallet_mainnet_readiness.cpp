@@ -3094,3 +3094,18 @@ TEST(WalletMainnetReadiness, WalletSelectionWriteFailureAndLegacyFallback) {
     SelectionFixtureSql(data, "PRAGMA foreign_keys=OFF; UPDATE wallet_selection SET wallet_id=999999;");
     EXPECT_THROW(wallet.getMostRecentlyOpenedWallet(), std::runtime_error);
 }
+
+// The refusal a node reports when a recovered wallet cannot be set up says
+// what happened and that the keys are safe; it does not send users to a
+// support channel (owner decision).
+TEST(WalletMainnetReadiness, SetupRefusalDoesNotSendUsersToSupport) {
+    using Refusal = dinero::WalletManager::LegacyReconcileRefusal;
+    Refusal history{Refusal::Kind::HistoryNotOnChain, 2, 150000, "00"};
+    Refusal sends{Refusal::Kind::UnconfirmedSends, 1, 0, "00"};
+    EXPECT_EQ(history.Message(),
+              std::string(dinero::WalletManager::kWalletHistoryNotOnChainPrefix) +
+                  " (2 entries, first at block 150000). The wallet's keys are unchanged.");
+    EXPECT_EQ(sends.Message(),
+              std::string(dinero::WalletManager::kWalletUnconfirmedSendsPrefix) +
+                  " (1 entry). The wallet's keys are unchanged.");
+}
