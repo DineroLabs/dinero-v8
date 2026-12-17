@@ -1728,7 +1728,7 @@ static std::optional<QString> selectLegacySnapshotDataDir(const QString& origina
                 "pred novejšim snapshotom, je treba preveriti njeno celotno zgodovino. "
                 "Ohranite obnovitvene besede in se za pomoč pri obnovi obrnite na podporo Dinero. "
                 "Aplikacijo lahko pozneje znova odprete in ustvarite ločeno novo denarnico."),
-        original, dinero::qt::i18n::TextDirection(languageCode));
+        original, dinero::qt::i18n::TextDirection(languageCode), catalog);
     return std::nullopt;
   }
   if (choice.clickedButton() != start) return original;

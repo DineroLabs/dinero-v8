@@ -13,6 +13,7 @@
 #include <QShortcut>
 #include <QStringList>
 #include <QStyle>
+#include <QTranslator>
 
 namespace dinero::qt {
 
@@ -48,7 +49,8 @@ inline QString rtlRecoveryFolderForDisplay(const QString& nativePath, QChar sepa
 class RtlRecoveryFolderDialog final : public QDialog {
 public:
     RtlRecoveryFolderDialog(const QString& title, const QString& description,
-                            const QString& nativePath, QChar separator) {
+                            const QString& nativePath, QChar separator,
+                            const QTranslator& startupCatalog) {
         setWindowTitle(title);
         setLayoutDirection(Qt::RightToLeft);
         auto* layout = new QGridLayout(this);
@@ -67,7 +69,9 @@ public:
         layout->addWidget(text, 0, 1);
 
         auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok, this);
-        auto* copyButton = buttons->addButton(QCoreApplication::translate("MainWindow", "Copy"),
+        // The app-wide translator is not installed until startup recovery closes.
+        const QString copyLabel = startupCatalog.translate("MainWindow", "Copy");
+        auto* copyButton = buttons->addButton(copyLabel.isEmpty() ? QStringLiteral("Copy") : copyLabel,
                                               QDialogButtonBox::ActionRole);
         copyButton->setObjectName(QStringLiteral("copyLegacyRecoveryFolder"));
         copyButton->setAutoDefault(false);
@@ -84,13 +88,14 @@ public:
 };
 
 inline void showLegacyRecoveryFolder(const QString& title, const QString& description,
-                                     const QString& folder, Qt::LayoutDirection direction) {
+                                     const QString& folder, Qt::LayoutDirection direction,
+                                     const QTranslator& startupCatalog) {
     const QString nativePath = QDir::toNativeSeparators(folder);
     if (direction != Qt::RightToLeft) {
         QMessageBox::information(nullptr, title, description.arg(nativePath));
         return;
     }
-    RtlRecoveryFolderDialog dialog(title, description, nativePath, QDir::separator());
+    RtlRecoveryFolderDialog dialog(title, description, nativePath, QDir::separator(), startupCatalog);
     dialog.exec();
 }
 

@@ -8,10 +8,38 @@
 
 #include "legacyrecoveryfolderdialog.h"
 
+class StartupCopyCatalog final : public QTranslator {
+public:
+    QString translate(const char* context, const char* sourceText, const char*, int) const override {
+        if (qstrcmp(context, "MainWindow") == 0 && qstrcmp(sourceText, "Copy") == 0)
+            return QStringLiteral("نسخ");
+        return {};
+    }
+};
+
 class RecoveryFolderPathTest : public QObject {
     Q_OBJECT
 
 private Q_SLOTS:
+    void copyUsesTheStartupCatalogWithoutInstallingItGlobally() {
+        const StartupCopyCatalog catalog;
+        // Startup has not installed an application translator yet.
+        QCOMPARE(QCoreApplication::translate("MainWindow", "Copy"), QStringLiteral("Copy"));
+        const QString path = QStringLiteral("/demo/wallet-01");
+        dinero::qt::RtlRecoveryFolderDialog localized(QStringLiteral("Recovery"), QStringLiteral("%1"),
+                                                       path, QLatin1Char('/'), catalog);
+        const auto* copy = localized.findChild<QPushButton*>(QStringLiteral("copyLegacyRecoveryFolder"));
+        QVERIFY(copy);
+        QCOMPARE(copy->text(), QStringLiteral("نسخ"));
+
+        const QTranslator emptyCatalog;
+        dinero::qt::RtlRecoveryFolderDialog fallback(QStringLiteral("Recovery"), QStringLiteral("%1"),
+                                                      path, QLatin1Char('/'), emptyCatalog);
+        const auto* fallbackCopy = fallback.findChild<QPushButton*>(QStringLiteral("copyLegacyRecoveryFolder"));
+        QVERIFY(fallbackCopy);
+        QCOMPARE(fallbackCopy->text(), QStringLiteral("Copy"));
+    }
+
     void leftToRightRetainsTheExistingMessageBox() {
         const QString path = QStringLiteral("/demo/wallet-01");
         const QString message = QStringLiteral("Wallet folder:\n%1");
@@ -25,7 +53,8 @@ private Q_SLOTS:
                 other->reject();
             }
         });
-        dinero::qt::showLegacyRecoveryFolder(QStringLiteral("Recovery"), message, path, Qt::LeftToRight);
+        const QTranslator catalog;
+        dinero::qt::showLegacyRecoveryFolder(QStringLiteral("Recovery"), message, path, Qt::LeftToRight, catalog);
         QCOMPARE(seen, message.arg(QDir::toNativeSeparators(path)));
     }
 
@@ -50,7 +79,8 @@ private Q_SLOTS:
         QFETCH(QString, path);
         QFETCH(QChar, separator);
         QFETCH(QString, description);
-        dinero::qt::RtlRecoveryFolderDialog dialog(QStringLiteral("Recovery"), description, path, separator);
+        const QTranslator catalog;
+        dinero::qt::RtlRecoveryFolderDialog dialog(QStringLiteral("Recovery"), description, path, separator, catalog);
         dialog.show();
         QCoreApplication::processEvents();
 
