@@ -1528,6 +1528,12 @@ if(BUILD_TESTING)
                                "$<TARGET_FILE:Qt6::lupdate>" "${CMAKE_CURRENT_SOURCE_DIR}/src")
   endif()
 
+  add_executable(test_recovery_folder_path tests/test_recovery_folder_path.cpp)
+  target_include_directories(test_recovery_folder_path PRIVATE src)
+  target_link_libraries(test_recovery_folder_path PRIVATE Qt6::Widgets Qt6::Test)
+  add_test(NAME QtRecoveryFolderPath COMMAND test_recovery_folder_path)
+  set_tests_properties(QtRecoveryFolderPath PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
+
   add_test(NAME QtSeedPhraseNeverTranslated
            COMMAND ${CMAKE_COMMAND}
                    -DQT_SRC_DIR=${CMAKE_CURRENT_SOURCE_DIR}/src

@@ -21,6 +21,7 @@
 #include "daemonoutput.h"
 #include "walletrecoverypending.h"
 #include "walletrecoverypolicy.h"
+#include "legacyrecoveryfolderdialog.h"
 #include <QMessageBox>
 #include <QPushButton>
 #include <QCheckBox>
@@ -1716,7 +1717,7 @@ static std::optional<QString> selectLegacySnapshotDataDir(const QString& origina
   if (helpButton && choice.clickedButton() == helpButton) {
     if (!isDaemonRunning(300) && daemonSupportsWalletAdoption(daemonPath))
       return recoverWalletsIntoFullHistoryFolder(original, daemonPath, wording);
-    QMessageBox::information(nullptr, wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Recover an existing wallet"), "Obnova obstoječe denarnice"),
+    dinero::qt::showLegacyRecoveryFolder(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Recover an existing wallet"), "Obnova obstoječe denarnice"),
         wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Your wallet files are still in:\n%1\n\n"
                 "Do not delete this folder. A wallet with coins from before the current "
                 "snapshot needs its full history checked before its balance can be trusted. "
@@ -1726,8 +1727,8 @@ static std::optional<QString> selectLegacySnapshotDataDir(const QString& origina
                 "Te mape ne izbrišite. Preden lahko zaupate stanju denarnice s kovanci iz časa "
                 "pred novejšim snapshotom, je treba preveriti njeno celotno zgodovino. "
                 "Ohranite obnovitvene besede in se za pomoč pri obnovi obrnite na podporo Dinero. "
-                "Aplikacijo lahko pozneje znova odprete in ustvarite ločeno novo denarnico.")
-            .arg(QDir::toNativeSeparators(original)));
+                "Aplikacijo lahko pozneje znova odprete in ustvarite ločeno novo denarnico."),
+        original, dinero::qt::i18n::TextDirection(languageCode));
     return std::nullopt;
   }
   if (choice.clickedButton() != start) return original;
