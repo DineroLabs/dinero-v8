@@ -129,7 +129,7 @@ jobs:
           repository: DineroLabs/dinero-v8
           ref: ${{ inputs.harness }}
           persist-credentials: false
-          # The runtime tests consume compiled artifacts, not a second SDK source tree.
+          # Only the runtime drivers and fixtures are needed alongside the built SDKs.
           sparse-checkout: |
             scripts/ci/shielded_stack
             tests/integration
@@ -160,6 +160,15 @@ jobs:
         uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
+      - name: Make room for the Android emulator data image
+        if: matrix.platform == 'android' && runner.environment == 'github-hosted'
+        run: |
+          # Boot can require 7.2 GiB free even if the AVD requests a smaller image.
+          # Native compilation finished in the separate build jobs. This disposable
+          # runner just installs the test APK and runs the compiled libraries.
+          df -h "$HOME"
+          sudo rm -rf -- /usr/local/lib/android/sdk/ndk
+          df -h "$HOME"
       - name: Enable KVM for the hosted Android emulator
         if: matrix.platform == 'android'
         run: |
@@ -171,9 +180,6 @@ jobs:
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
-          # The default 6 GiB data image needs 7.2 GiB free before boot.
-          # Only the test APK and its temporary regtest wallet live on the AVD.
-          disk-size: 2048M
           disable-animations: true
           script: bash scripts/ci/shielded_stack/run_wallets.sh android
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
