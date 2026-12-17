@@ -5977,11 +5977,11 @@ The new node will need time to verify wallet history before you can create a wal
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>আপনার ওয়ালেট ফাইল এখনও এখানে আছে:
 %1
 
-এই ফোল্ডার মুছবেন না। ওয়ালেটে বর্তমান স্ন্যাপশটের আগের কয়েন থাকলে ব্যালেন্সের ওপর নির্ভর করার আগে সম্পূর্ণ ইতিহাস যাচাই করা প্রয়োজন। পুনরুদ্ধারের শব্দগুলো রেখে দিন এবং আগের ওয়ালেট পুনরুদ্ধারে Dinero সহায়তা দলের সাহায্য নিন। পরে অ্যাপ আবার খুলে আলাদা নতুন ওয়ালেট তৈরি করতে পারবেন।</translation>
+এই ফোল্ডার মুছবেন না। ওয়ালেটে বর্তমান স্ন্যাপশটের আগের কয়েন থাকলে ব্যালেন্সের ওপর নির্ভর করার আগে সম্পূর্ণ ইতিহাস যাচাই করা প্রয়োজন। আপনার পুনরুদ্ধারের শব্দগুলো রেখে দিন। পরে অ্যাপ আবার খুলে আলাদা নতুন ওয়ালেট তৈরি করতে পারবেন।</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

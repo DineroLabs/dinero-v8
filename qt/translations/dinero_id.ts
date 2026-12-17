@@ -5977,11 +5977,11 @@ Node baru perlu waktu untuk memverifikasi riwayat dompet sebelum Anda dapat memb
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>File dompet Anda masih ada di:
 %1
 
-Jangan hapus folder ini. Jika dompet memiliki koin dari sebelum snapshot saat ini, seluruh riwayatnya perlu diperiksa sebelum saldonya dapat dipercaya. Simpan kata-kata pemulihan dan minta bantuan dukungan Dinero untuk memulihkan dompet lama. Anda dapat membuka kembali aplikasi nanti untuk membuat dompet baru yang terpisah.</translation>
+Jangan hapus folder ini. Jika dompet memiliki koin dari sebelum snapshot saat ini, seluruh riwayatnya perlu diperiksa sebelum saldonya dapat dipercaya. Simpan kata-kata pemulihan Anda. Anda dapat membuka kembali aplikasi nanti untuk membuat dompet baru yang terpisah.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

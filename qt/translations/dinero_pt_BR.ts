@@ -10238,11 +10238,11 @@ O novo nó precisará de tempo para verificar o histórico da carteira antes que
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Os arquivos da sua carteira ainda estão em:
 %1
 
-Não exclua esta pasta. Uma carteira com moedas anteriores ao instantâneo atual precisa que seu histórico completo seja verificado antes que seu saldo possa ser confiável. Mantenha suas palavras de recuperação e peça ao suporte da Dinero para ajudar a recuperar a carteira existente. Você pode reabrir o aplicativo mais tarde para criar uma nova carteira separada.</translation>
+Não exclua esta pasta. Uma carteira com moedas anteriores ao instantâneo atual precisa que seu histórico completo seja verificado antes que seu saldo possa ser confiável. Guarde suas palavras de recuperação. Você pode reabrir o aplicativo mais tarde para criar uma nova carteira separada.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

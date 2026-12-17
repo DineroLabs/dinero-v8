@@ -7944,11 +7944,11 @@ Novo vozlišče mora pred ustvarjanjem denarnice preveriti zgodovino denarnic. T
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Datoteke vaše denarnice so še vedno v mapi:
 %1
 
-Te mape ne izbrišite. Preden lahko zaupate stanju denarnice s kovanci iz časa pred novejšim snapshotom, je treba preveriti njeno celotno zgodovino. Ohranite obnovitvene besede in se za pomoč pri obnovi obrnite na podporo Dinero. Aplikacijo lahko pozneje znova odprete in ustvarite ločeno novo denarnico.</translation>
+Te mape ne izbrišite. Preden lahko zaupate stanju denarnice s kovanci iz časa pred novejšim snapshotom, je treba preveriti njeno celotno zgodovino. Ohranite obnovitvene besede. Aplikacijo lahko pozneje znova odprete in ustvarite ločeno novo denarnico.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

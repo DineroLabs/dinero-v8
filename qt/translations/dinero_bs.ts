@@ -10247,11 +10247,11 @@ Novom čvoru će trebati vrijeme da provjeri historiju novčanika prije nego št
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Vaši fajlovi novčanika su još uvijek u:
 %1
 
-Nemojte brisati ovaj folder. Novčaniku s novčićima prije trenutnog snimka potrebno je provjeriti potpunu historiju prije nego što se može vjerovati njegovom stanju. Zadržite svoje riječi za oporavak i zamolite Dinero podršku da vam pomogne u oporavku postojećeg novčanika. Aplikaciju možete ponovo otvoriti kasnije da kreirate poseban novi novčanik.</translation>
+Nemojte brisati ovaj folder. Novčaniku s novčićima prije trenutnog snimka potrebno je provjeriti potpunu historiju prije nego što se može vjerovati njegovom stanju. Zadržite svoje riječi za oporavak. Aplikaciju možete ponovo otvoriti kasnije da kreirate poseban novi novčanik.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

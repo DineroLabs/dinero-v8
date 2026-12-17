@@ -5977,11 +5977,11 @@ Nod baharu memerlukan masa untuk mengesahkan sejarah dompet sebelum anda boleh m
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Fail dompet anda masih berada di:
 %1
 
-Jangan padam folder ini. Jika dompet mengandungi syiling dari sebelum petikan semasa, seluruh sejarahnya perlu disemak sebelum bakinya boleh dipercayai. Simpan perkataan pemulihan dan minta bantuan sokongan Dinero untuk memulihkan dompet sedia ada. Anda boleh membuka semula aplikasi kemudian untuk mencipta dompet baharu yang berasingan.</translation>
+Jangan padam folder ini. Jika dompet mengandungi syiling dari sebelum petikan semasa, seluruh sejarahnya perlu disemak sebelum bakinya boleh dipercayai. Simpan perkataan pemulihan anda. Anda boleh membuka semula aplikasi kemudian untuk mencipta dompet baharu yang berasingan.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

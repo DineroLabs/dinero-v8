@@ -10238,11 +10238,11 @@ Yeni düğümün cüzdan geçmişini doğrulaması zaman alacaktır; bundan sonr
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Cüzdan dosyalarınız hâlâ şu konumda:
 %1
 
-Bu klasörü silmeyin. Mevcut anlık görüntüden önceki coinleri içeren bir cüzdanın bakiyesine güvenilebilmesi için tüm geçmişi kontrol edilmelidir. Kurtarma kelimelerinizi saklayın ve mevcut cüzdanı kurtarmak için Dinero desteğinden yardım isteyin. Ayrı bir yeni cüzdan oluşturmak için uygulamayı daha sonra yeniden açabilirsiniz.</translation>
+Bu klasörü silmeyin. Mevcut anlık görüntüden önceki coinleri içeren bir cüzdanın bakiyesine güvenilebilmesi için tüm geçmişi kontrol edilmelidir. Kurtarma kelimelerinizi saklayın. Ayrı bir yeni cüzdan oluşturmak için uygulamayı daha sonra yeniden açabilirsiniz.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

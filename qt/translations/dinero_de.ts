@@ -10247,11 +10247,11 @@ Der neue Knoten benötigt Zeit, um den Wallet-Verlauf zu überprüfen, bevor Sie
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Ihre Wallet-Dateien befinden sich noch in:
 %1
 
-Löschen Sie diesen Ordner nicht. Bei einem Wallet mit Münzen aus der Zeit vor dem aktuellen Snapshot muss der gesamte Verlauf überprüft werden, bevor man seinem Guthaben vertrauen kann. Behalten Sie Ihre Wiederherstellungsworte bei und bitten Sie den Dinero-Support, Ihnen bei der Wiederherstellung der vorhandenen Wallet zu helfen. Sie können die App später erneut öffnen, um eine separate neue Wallet zu erstellen.</translation>
+Löschen Sie diesen Ordner nicht. Bei einem Wallet mit Münzen aus der Zeit vor dem aktuellen Snapshot muss der gesamte Verlauf überprüft werden, bevor man seinem Guthaben vertrauen kann. Bewahren Sie Ihre Wiederherstellungswörter auf. Sie können die App später erneut öffnen, um eine separate neue Wallet zu erstellen.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

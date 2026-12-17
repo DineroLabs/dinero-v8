@@ -5977,11 +5977,11 @@ Le nouveau nœud aura besoin de temps pour vérifier l’historique du portefeui
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Vos fichiers de portefeuille se trouvent toujours dans :
 %1
 
-Ne supprimez pas ce dossier. Si un portefeuille contient des fonds antérieurs à l’instantané actuel, tout son historique doit être vérifié pour que son solde soit fiable. Conservez vos mots de récupération et contactez l’assistance Dinero pour récupérer le portefeuille existant. Vous pourrez rouvrir l’application plus tard pour créer un portefeuille distinct.</translation>
+Ne supprimez pas ce dossier. Si un portefeuille contient des fonds antérieurs à l’instantané actuel, tout son historique doit être vérifié pour que son solde soit fiable. Conservez vos mots de récupération. Vous pourrez rouvrir l’application plus tard pour créer un portefeuille distinct.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

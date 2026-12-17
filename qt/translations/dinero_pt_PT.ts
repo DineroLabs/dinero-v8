@@ -5977,11 +5977,11 @@ O novo nó terá de verificar o histórico da carteira antes de poder criar uma 
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Os ficheiros da sua carteira continuam em:
 %1
 
-Não elimine esta pasta. Se a carteira contiver moedas anteriores ao instantâneo atual, é preciso verificar todo o histórico para confirmar o saldo. Guarde as palavras de recuperação e peça ajuda ao apoio técnico do Dinero para recuperar a carteira existente. Pode voltar a abrir a aplicação mais tarde para criar uma nova carteira em separado.</translation>
+Não elimine esta pasta. Se a carteira contiver moedas anteriores ao instantâneo atual, é preciso verificar todo o histórico para confirmar o saldo. Guarde as suas palavras de recuperação. Pode voltar a abrir a aplicação mais tarde para criar uma nova carteira em separado.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
