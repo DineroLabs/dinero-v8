@@ -19,6 +19,22 @@ class WalletMiner(Miner):
     def restart(self, reindex=False, accounts=None):
         super().restart(reindex, self.accounts if accounts is None else accounts)
 
+def restored_at_tip(wallet, expected_tip):
+    # Unlock starts recovery. Let it finish before asking the same wallet to
+    # replay account zero again. Do not turn a failed RPC into a retry.
+    info = wallet.rpc("wallet.getwalletinfo", [])
+    if info.get("walletname") != wallet.wallet:
+        raise ValueError("unexpected wallet during account zero recovery")
+    if "orchard_account0_recovery" in info:
+        if info["orchard_account0_recovery"].get("state") != "in_progress":
+            raise ValueError("restored wallet is not recovering after unlock")
+        return False
+    result = wallet.rpc("wallet.orchard.recoveraccount0", {})
+    if (result["complete"] is not True or result["generated"] is not False
+            or result["checkpoint_hash"] != expected_tip):
+        raise ValueError("account zero was not recovered at the expected tip")
+    return True
+
 def snapshot(wallet, accounts):
     rows = wallet.rpc("wallet.orchard.listaccounts", {})["accounts"]
     result = {}
@@ -124,7 +140,7 @@ def run(prior, candidate, rollback, destination):
         assert wallet.rpc("wallet.encrypt", [wallet.password])["success"]
         assert wallet.rpc("wallet.unlock", [wallet.password, 3600])["success"]
         wallet.refresh_wallet_binding()
-        wallet.wait(lambda: wallet.rpc("wallet.orchard.recoveraccount0", {}).get("complete"),
+        wallet.wait(lambda: restored_at_tip(wallet, records[-1]["block"]),
                     "restore historical account zero", seconds=180)
         assert snapshot(wallet, [0])[0] == (golden_receive, 70000)
         assert wallet.rpc("wallet.orchard.exportviewingkey", {

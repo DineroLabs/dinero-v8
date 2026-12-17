@@ -5,12 +5,44 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import mobile_wallet
+import wallet_cycle
 from wallet_cleanup import clean_wallets
 
 class WalletFailures(unittest.TestCase):
+    def test_core_waits_for_unlock_recovery_then_checks_the_tip(self):
+        wallet = Mock(wallet="restored")
+        tip = "a" * 64
+        info = {"walletname": wallet.wallet}
+        pending = dict(info, orchard_account0_recovery={"state": "in_progress"})
+        done = {"complete": True, "generated": False, "checkpoint_hash": tip}
+        wallet.rpc.side_effect = [pending, info, done]
+        self.assertFalse(wallet_cycle.restored_at_tip(wallet, tip))
+        wallet.rpc.assert_called_once_with("wallet.getwalletinfo", [])
+        self.assertTrue(wallet_cycle.restored_at_tip(wallet, tip))
+        self.assertEqual(wallet.rpc.call_args_list[-1], call("wallet.orchard.recoveraccount0", {}))
+
+    def test_core_recovery_does_not_mask_errors_or_wrong_results(self):
+        wallet = Mock(wallet="restored")
+        info = {"walletname": wallet.wallet}
+        tip = "a" * 64
+        for status in ({"walletname": "other"},
+                       dict(info, orchard_account0_recovery={"state": "waiting_for_unlock"})):
+            wallet.rpc.side_effect = [status]
+            with self.assertRaises(ValueError):
+                wallet_cycle.restored_at_tip(wallet, tip)
+        done = {"complete": True, "generated": False, "checkpoint_hash": tip}
+        for result in (dict(done, complete=False), dict(done, generated=True),
+                       dict(done, checkpoint_hash="b" * 64)):
+            wallet.rpc.side_effect = [info, result]
+            with self.assertRaisesRegex(ValueError, "expected tip"):
+                wallet_cycle.restored_at_tip(wallet, tip)
+        wallet.rpc.side_effect = [info, RuntimeError("history unavailable")]
+        with self.assertRaisesRegex(RuntimeError, "history unavailable"):
+            wallet_cycle.restored_at_tip(wallet, tip)
+
     def test_seed_recovery_requires_the_restored_wallet_and_authenticated_tip(self):
         device = Mock()
         binding = {"wallet_binding": "recorded-test-binding"}
