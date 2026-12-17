@@ -114,3 +114,35 @@ block, then checks the two addresses, balances, locked restart, source hashes
 and reopening the originals with the old executable. No live network or
 customer wallet participates. This test leaves installed Windows upgrade
 and full mainnet history qualification open.
+
+### Local Windows installer rehearsal
+
+Use a fresh, disposable Windows VM without an existing Dinero installation,
+profile or running miner. Keep the installer and build products on the
+guest's local disk. Run as the usual desktop user. Allow Windows to show
+its normal elevation prompts for setup. The test writes machine-wide
+installation records and shortcuts and finishes with v8.2.8 installed.
+
+Build the x64 MSVC candidate with Qt, the pinned Orchard backend and
+testing enabled. Build the three helpers below explicitly from the same
+revision. Keep all helpers outside the installer. Supply the expected
+SHA-256 from the candidate packaging step and the exact staging directory
+that went into that installer. The baseline digest is pinned in the test.
+
+~~~powershell
+python -B -O tests/integration/test_windows_installed_wallet_upgrade.py `
+  --disposable-vm --previous $Setup828 --setup $Setup8210 `
+  --sha256 $ExpectedSetupSha256 --stage $InstallerStage `
+  --desktop $WalletStartup --cycle $OrchardWalletCycleDaemon `
+  --fixture $LegacySnapshotFixture
+~~~
+
+The first install uses a nondefault path. The second receives no folder
+argument and must find that same installation. The test compares installed
+program hashes and versions, exercises the production Qt selection logic
+through the test helper, and uses the installed Core for offline adoption.
+Only the separate regtest helper supplies the Orchard activation schedule.
+The last install restores the baseline and opens the original test wallets.
+A silent install cannot verify the visible installer pages. Check those
+separately. The installed GUI smoke also checks that an empty H99,677
+profile starts automatically and that the child node uses the saved folder.

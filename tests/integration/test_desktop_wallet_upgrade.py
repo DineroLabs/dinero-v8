@@ -132,6 +132,30 @@ def scenario(root, mode):
     check(before == (files(old), files(current)), (mode, "input wallet changed after restart"))
 
 
+def no_copy(root, *, legacy):
+    root.mkdir()
+    (root / "fixture-only").touch()
+    old = root / "Dinero"
+    run(fixture, str(old), *(["99677"] if legacy else []))
+    if not legacy:
+        wallet(old, "Oscar", 19, True)
+    before = files(old)
+    index = old / "blockchain" / "utxo"
+    digest = hashlib.sha256(index.read_bytes()).digest()
+    first = select(root)
+    check(first["directory"] and not first["problem"] and first["writes"] == 0, first)
+    target = Path(first["directory"])
+    if legacy:
+        check(list(root.glob("Dinero-current-*")) == [target] and Path(first["active"]) == target, first)
+    else:
+        check(target == old and not first["active"], first)
+    again = select(root)
+    check(again == first and not list(root.glob("Dinero-recovered-*")), again)
+    check(files(old) == before and hashlib.sha256(index.read_bytes()).digest() == digest,
+          "changed source during folder selection")
+    print("PASS empty legacy folder" if legacy else "PASS existing full-history wallet", flush=True)
+
+
 def registry_probe(root):
     # Model a stopped installation with a committed registry row in a WAL
     # but no shared-memory file. The discovery probe must not create one.
@@ -169,6 +193,8 @@ def unsupported(root):
 
 
 with tempfile.TemporaryDirectory(prefix="Dinero desktop upgrade ") as tmp:
+    no_copy(Path(tmp) / "full-history", legacy=False)
+    no_copy(Path(tmp) / "legacy-empty", legacy=True)
     registry_probe(Path(tmp) / "wal")
     unsupported(Path(tmp) / "unknown")
     # The regular production preflight reserves 32 GiB plus space for copies.

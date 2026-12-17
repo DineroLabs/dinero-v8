@@ -88,7 +88,7 @@ def open_locked(node, password):
     expect(node.call("wallet.unlock", [password, 600])["success"], "unlock failed")
 
 
-def main(base, previous, daemon, desktop, cycle, fixture):
+def main(base, previous, daemon, desktop, cycle, fixture, *, upgrade=None, rollback=None):
     password = secrets.token_urlsafe(24)
     old = base / "v828"
     restored = base / "Dinero"
@@ -134,6 +134,12 @@ def main(base, previous, daemon, desktop, cycle, fixture):
                 shutil.copy2(part, restored / part.name)
     subprocess.run([fixture, str(restored), "148375"], check=True, timeout=60, stdout=subprocess.DEVNULL)
     initial = checksum(restored)
+    original = checksum(old)
+    # The Windows installation rehearsal replaces the binaries in place only
+    # while both nodes are stopped. Standalone runs use separate binaries.
+    if upgrade is not None:
+        upgrade()
+        expect(checksum(restored) == initial and checksum(old) == original, "installer changed the old wallet files")
     bound = base / "bound-profile"
     bound.mkdir()
     subprocess.run([cycle, "--fixture-bind-profile-only", f"--datadir={bound}"], check=True, timeout=30)
@@ -186,15 +192,19 @@ def main(base, previous, daemon, desktop, cycle, fixture):
         expect(confirmed(n, "Another") == second and other in n.addresses(), "second wallet mismatch")
         print("verified second funded wallet", flush=True)
     again = launch()
-    expect(again["directory"] == str(target) and again["writes"] == 0, "duplicate recovery")
+    expect(Path(again["directory"]) == target and again["writes"] == 0, "duplicate recovery")
     with offline(cycle, target, orchard=True) as n:
         open_locked(n, password)
         expect(confirmed(n, "Oscar") == before and address in n.addresses(), "wrong wallet on restart")
         n.call("wallet.open", {"name": "Another"})
         expect(confirmed(n, "Another") == second and other in n.addresses(), "second wallet restart")
-    expect(checksum(restored) == initial, "source wallets modified")
+    expect(checksum(restored) == initial and checksum(old) == original, "source wallets modified")
+    if rollback is not None:
+        rollback()
+        expect(checksum(restored) == initial and checksum(old) == original, "rollback changed the old wallet files")
     with offline(previous, old) as n:
         open_locked(n, password)
+        expect(n.wallets() == names, "wallet list changed on rollback")
         expect(confirmed(n, "Oscar") == before and address in n.addresses(), "source reopen failed")
         n.call("wallet.open", {"name": "Another"})
         expect(confirmed(n, "Another") == second and other in n.addresses(), "second source reopen failed")

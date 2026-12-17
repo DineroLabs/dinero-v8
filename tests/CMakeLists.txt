@@ -110,9 +110,28 @@ endif()
 # Exercise the real daemon lifecycle with weak ownership observations, so
 # cycles fail ordinary builds as well as LeakSanitizer. Reuse the daemon's
 # platform sources and link settings; only its process entry point is replaced.
-if(NOT WIN32)
+if(TARGET dinerod)
   get_target_property(_release_sources dinerod SOURCES)
   list(FILTER _release_sources EXCLUDE REGEX "/src/daemon/main\\.cpp$")
+
+  # Separate process with actual services and HTTP RPC; only its regtest
+  # entry point supplies the isolated Orchard schedule and stdin Stop owner.
+  add_executable(test_orchard_wallet_cycle_daemon
+    tests/daemon/orchard_wallet_cycle_daemon.cpp ${_release_sources})
+  foreach(_property INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+    get_target_property(_cycle_property dinerod ${_property})
+    if(_cycle_property)
+      set_property(TARGET test_orchard_wallet_cycle_daemon PROPERTY ${_property} "${_cycle_property}")
+    endif()
+  endforeach()
+  if(WIN32)
+    # Build on demand for local, offline funded upgrades. This executable
+    # carries a test-only activation schedule and must never be packaged.
+    set_target_properties(test_orchard_wallet_cycle_daemon PROPERTIES EXCLUDE_FROM_ALL TRUE)
+  endif()
+endif()
+
+if(NOT WIN32)
   # UBSan vptr checks retain service RTTI/vtables and their daemon-only
   # dependencies even though this fixture never initializes those services.
   # Use the real daemon sources/settings, as the lifecycle test does, instead
@@ -212,17 +231,6 @@ if(NOT WIN32)
     ${CMAKE_SOURCE_DIR}/tests/integration/test_orchard_wallet_cycle_http_contract.py)
   set_tests_properties(OrchardWalletCycleHttpContract PROPERTIES
     LABELS "unit;wallet;rpc;mandatory" TIMEOUT 30)
-
-  # Separate process with actual services and HTTP RPC; only its regtest
-  # entry point supplies the isolated Orchard schedule and stdin Stop owner.
-  add_executable(test_orchard_wallet_cycle_daemon
-    tests/daemon/orchard_wallet_cycle_daemon.cpp ${_release_sources})
-  foreach(_property INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
-    get_target_property(_cycle_property dinerod ${_property})
-    if(_cycle_property)
-      set_property(TARGET test_orchard_wallet_cycle_daemon PROPERTY ${_property} "${_cycle_property}")
-    endif()
-  endforeach()
 
   # Same real service graph under a coupled local release schedule.
   add_executable(test_orchard_coupled_cycle_daemon
