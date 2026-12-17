@@ -6803,6 +6803,10 @@ Zieladresse eingeben:</translation>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ Der Versand mit der Hardware-Wallet ist vorbereitet. Fahren Sie im Tab „Hardware“ fort.</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>Wallet-Einrichtung angehalten</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -10273,6 +10277,132 @@ Löschen Sie diesen Ordner nicht. Bei einem Wallet mit Münzen aus der Zeit vor 
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero konnte den neuen Speicherort des Datenordners nicht speichern. Die alten Daten bleiben unberührt.</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>Einer dieser Ordner wird von einem Dinero-Knoten verwendet. Schließen Sie alle Dinero-Fenster und -Knoten und versuchen Sie es dann erneut.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>Anderen Ordner wählen …</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>Wählen Sie, wo die wiederhergestellten Wallets abgelegt werden sollen</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>Wallets kopieren</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>Wallets werden kopiert …</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero konnte die alten Wallets nicht prüfen. Es wurde nichts geändert. Bewahren Sie Ihre Wiederherstellungswörter auf.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero konnte die Wallets nicht automatisch wiederherstellen. Im alten Ordner wurde nichts geändert. Bewahren Sie Ihre Wiederherstellungswörter auf.
+
+Code: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero kopiert diese Wallets in einen neuen Ordner, der die gesamte Blockchain ab dem ersten Block prüft. Der alte Ordner wird nur gelesen und bleibt unverändert.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>Behalten Sie den alten Ordner. Er enthält noch Dateien von früher gelöschten Wallets, die nicht kopiert werden. Darin können sich Guthaben befinden, die mit den Wiederherstellungswörtern nicht zurückgeholt werden können.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>Neuer Ordner:
+%1
+
+Benötigter Speicherplatz: %2 (dort frei: %3)
+
+Die erste Synchronisierung prüft jeden Block und kann Tage dauern, und noch viel länger, wenn sich dieser Ordner auf einer Festplatte statt auf einer SSD befindet. Sobald die Wallets kopiert sind, können Sie Dinero während der Synchronisierung beenden; sie wird dort fortgesetzt, wo sie angehalten wurde. Guthaben werden angezeigt, sobald der Verlauf des jeweiligen Wallets geprüft ist.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>Der gewählte Speicherort enthält den alten Datenordner. Wählen Sie einen Ordner, der nicht über dem alten liegt.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>Der neue Ordner läge innerhalb des alten Datenordners. Wählen Sie einen Ordner außerhalb des alten.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Der alte Ordner enthält eine Wallet-Datei, die Dinero nicht erkennt:
+%1
+
+Es wurde nichts kopiert. Löschen oder verschieben Sie diese Datei nicht. Bewahren Sie Ihre Wiederherstellungswörter auf.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>Der alte Ordner enthält Swap-Dateien, deren Geheimnisse nicht automatisch übertragen werden können. Im alten Ordner wurde nichts geändert. Schließen Sie diese Swaps zuerst im alten Ordner ab oder brechen Sie sie dort ab.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>Der alte Ordner enthält das Auszahlungsbuch eines Mining-Pools, das nicht automatisch übertragen werden kann. Im alten Ordner wurde nichts geändert.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Der alte Ordner enthält eine Wallet-Seed-Datei in einem älteren Format (wallet.conf), die nicht automatisch übertragen werden kann. Im alten Ordner wurde nichts geändert. Löschen oder verschieben Sie diese Datei nicht. Bewahren Sie Ihre Wiederherstellungswörter auf.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>Das Kopieren der Wallets wurde nicht abgeschlossen. Der alte Ordner wurde nicht geändert. Öffnen Sie Dinero erneut, um es noch einmal zu versuchen.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>Die Wallets wurden kopiert nach:
+%1
+
+Dinero konnte diesen Speicherort jedoch nicht speichern. Die alten Daten bleiben unberührt.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>Dort ist nicht genügend freier Speicherplatz vorhanden. Die Wallet-Wiederherstellung benötigt %1 freien Speicherplatz; frei sind %2. Wählen Sie einen Ordner auf einem Laufwerk mit mehr Speicherplatz.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>Dieser Speicherort kann nicht für die Wallet-Wiederherstellung verwendet werden. Wählen Sie einen anderen Ordner.
+
+Code: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>sein Passwort wird später benötigt</translation>
+    </message>
 </context>
 <context>
     <name>DesktopShell</name>
@@ -11648,6 +11778,25 @@ Die Taproot-Adressen sind wiederhergestellt. Öffnen Sie für P2MR-Guthaben „W
     <message>
         <source>Supply</source>
         <translation>Umlaufmenge</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Beim Einrichten dieses Wallets wurden %1 Einträge entfernt, die in dieser Chain nicht enthalten sind. Sie sind in %2 aufgeführt, und eine vollständige Kopie des Wallets vom vorherigen Stand wird als %3 aufbewahrt, beide im Wallet-Ordner. Ihre Schlüssel sind unverändert, und Ihr Guthaben stimmt jetzt mit dieser Chain überein.</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Beim Einrichten dieses Wallets wurde 1 Eintrag entfernt, der in dieser Chain nicht enthalten ist. Er ist in %1 aufgeführt, und eine vollständige Kopie des Wallets vom vorherigen Stand wird als %2 aufbewahrt, beide im Wallet-Ordner. Ihre Schlüssel sind unverändert, und Ihr Guthaben stimmt jetzt mit dieser Chain überein.</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Einige davon waren Zahlungen, die nie bestätigt wurden. Bevor Sie dieselbe Person erneut bezahlen, klären Sie das mit ihr ab: Eine alte Zahlung kann später noch bestätigt werden.</translation>
+    </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Es war eine Zahlung, die nie bestätigt wurde. Bevor Sie dieselbe Person erneut bezahlen, klären Sie das mit ihr ab: Eine alte Zahlung kann später noch bestätigt werden.</translation>
     </message>
 </context>
 </TS>

@@ -1,8 +1,6 @@
 name: Rust source archive
-# Our own copy of every Rust dependency (Orchard and everything under it).
-# The normal build downloads these from crates.io, pinned by checksum. This job
-# proves that, if crates.io or an upstream project ever went away, the archive
-# alone is enough to build every Rust part of Dinero with the network off.
+# The Option A source tag carries the pinned Dinero-owned source bundle. This
+# job verifies its registry archive and all three Rust builds with network off.
 on:
   push:
     branches: [dinero-main]
@@ -13,6 +11,10 @@ on:
       - '**/Cargo.lock'
       - '**/Cargo.toml'
       - 'rust/orchard_backend/rust-toolchain.toml'
+      - 'rust/owned_sources/**'
+      - 'rust/.cargo/config.toml'
+      - 'third_party/bulletproofs_ffi/.cargo/config.toml'
+      - 'scripts/ci/check_owned_rust_sources.py'
       - 'scripts/ci/make_rust_source_archive.py'
       - 'scripts/ci/publish_rust_source_assets.py'
       - 'scripts/ci/shielded_stack/release_policy.py'
@@ -57,6 +59,11 @@ jobs:
           set -euo pipefail
           python3 scripts/ci/make_rust_source_archive.py make rust-source-archive > make.log 2>&1 || { tail -50 make.log; exit 1; }
           tail -2 make.log
+          if test -f rust/owned_sources/dinero-shielded-stack.tar; then
+            cp rust/owned_sources/dinero-shielded-stack.tar rust-source-archive/
+            (cd rust-source-archive && sha256sum dinero-shielded-stack.tar > dinero-shielded-stack.tar.sha256)
+            python3 scripts/ci/check_owned_rust_sources.py
+          fi
           git rev-parse HEAD > rust-source-archive/source-commit.txt
           rustc --version > rust-source-archive/compiler.txt
       - name: Make it a second time and require the same bytes
@@ -98,9 +105,12 @@ jobs:
         run: |
           {
             echo '## Rust source archive'
-            echo 'Every Rust dependency, as published on crates.io and pinned by the lock files. Built from this archive alone with the network off.'
+            echo 'The pinned Dinero-owned registry and corrected Orchard/Halo 2 source, built with the network off.'
             echo '```'
             cat rust-source-archive/dinero-rust-sources.tar.gz.sha256
+            if test -f rust-source-archive/dinero-shielded-stack.tar.sha256; then
+              cat rust-source-archive/dinero-shielded-stack.tar.sha256
+            fi
             cat rust-source-archive/source-commit.txt rust-source-archive/compiler.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

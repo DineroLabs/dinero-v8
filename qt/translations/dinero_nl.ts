@@ -4182,6 +4182,10 @@ Voer het bestemmingsadres in:</translation>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ Verzending met hardwarewallet voorbereid. Ga verder op het tabblad Hardware.</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>Instellen van wallet gestopt</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6003,6 +6007,132 @@ Verwijder deze map niet. Als een wallet munten van vóór de huidige momentopnam
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero kon de locatie van de nieuwe gegevensmap niet opslaan. De oude gegevens zijn ongewijzigd.</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>Een Dinero-node gebruikt een van deze mappen. Sluit alle Dinero-vensters en -nodes en probeer het opnieuw.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuleren</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>Andere map kiezen…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>Kies waar de herstelde wallets moeten komen</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Sluiten</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>Wallets kopiëren</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>Wallets worden gekopieerd…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero kon de oude wallets niet controleren. Er is niets gewijzigd. Bewaar je herstelwoorden.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero kon de wallets niet automatisch herstellen. Er is niets gewijzigd in de oude map. Bewaar je herstelwoorden.
+
+Code: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero kopieert deze wallets naar een nieuwe map die de hele blockchain vanaf het eerste blok controleert. De oude map wordt alleen gelezen en blijft zoals hij is.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>Bewaar de oude map. Er staan nog bestanden in van eerder verwijderde wallets, die niet worden gekopieerd. Daarin kan geld staan dat de herstelwoorden niet kunnen terughalen.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>Nieuwe map:
+%1
+
+Benodigde ruimte: %2 (daar vrij: %3)
+
+De eerste synchronisatie controleert elk blok en kan dagen duren, en veel langer als deze map op een harde schijf staat in plaats van op een SSD. Zodra de wallets zijn gekopieerd, kun je Dinero tijdens de synchronisatie afsluiten; die gaat verder waar hij was gestopt. Saldi verschijnen zodra de geschiedenis van elke wallet is gecontroleerd.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>De gekozen locatie bevat de oude gegevensmap. Kies een map die niet boven de oude map ligt.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>De nieuwe map zou in de oude gegevensmap liggen. Kies een map buiten de oude map.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>De oude map bevat een walletbestand dat Dinero niet herkent:
+%1
+
+Er is niets gekopieerd. Verwijder of verplaats dat bestand niet. Bewaar je herstelwoorden.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>De oude map bevat swapbestanden waarvan de geheimen niet automatisch kunnen worden verplaatst. Er is niets gewijzigd in de oude map. Rond die swaps eerst af in de oude map of annuleer ze daar.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>De oude map bevat het uitbetalingsregister van een miningpool, dat niet automatisch kan worden verplaatst. Er is niets gewijzigd in de oude map.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>De oude map bevat een seedbestand van een wallet in een ouder formaat (wallet.conf), dat niet automatisch kan worden verplaatst. Er is niets gewijzigd in de oude map. Verwijder of verplaats dat bestand niet. Bewaar je herstelwoorden.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>Het kopiëren van de wallets is niet voltooid. De oude map is niet gewijzigd. Open Dinero opnieuw om het nog eens te proberen.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>De wallets zijn gekopieerd naar:
+%1
+
+maar Dinero kon die locatie niet opslaan. De oude gegevens zijn ongewijzigd.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>Daar is niet genoeg vrije ruimte. Walletherstel heeft %1 vrije ruimte nodig; er is %2 vrij. Kies een map op een schijf met meer ruimte.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>Deze locatie kan niet worden gebruikt voor walletherstel. Kies een andere map.
+
+Code: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>het wachtwoord ervan is later nodig</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::OverviewConnectivityCard</name>
@@ -7757,6 +7887,25 @@ Je Taproot-adressen zijn hersteld. Om P2MR-tegoeden te herstellen, open je Walle
     <message>
         <source>Supply</source>
         <translation>Aanbod</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Bij het instellen van deze wallet zijn %1 records verwijderd die niet in deze blockchain voorkomen. Ze staan in %2, en een volledige kopie van de wallet van daarvoor is bewaard als %3, allebei in de walletmap. Je sleutels zijn ongewijzigd en je saldo komt nu overeen met deze blockchain.</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Bij het instellen van deze wallet is 1 record verwijderd dat niet in deze blockchain voorkomt. Het staat in %1, en een volledige kopie van de wallet van daarvoor is bewaard als %2, allebei in de walletmap. Je sleutels zijn ongewijzigd en je saldo komt nu overeen met deze blockchain.</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Sommige daarvan waren betalingen die nooit zijn bevestigd. Overleg eerst met de ontvanger voordat je dezelfde persoon opnieuw betaalt: een oude betaling kan later alsnog worden bevestigd.</translation>
+    </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Het was een betaling die nooit is bevestigd. Overleg eerst met de ontvanger voordat je dezelfde persoon opnieuw betaalt: een oude betaling kan later alsnog worden bevestigd.</translation>
     </message>
 </context>
 </TS>

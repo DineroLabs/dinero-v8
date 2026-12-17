@@ -2175,6 +2175,89 @@ TEST(WalletMainnetReadiness, DeleteMovesTheSetAsideCopiesToLeftover) {
     fs::remove_all(root);
 }
 
+namespace {
+// The notice a node stores in the wallet when it sets records aside
+// (runtime_index_delivery.cpp WriteRecoverySetAsideNotice), read or written
+// here directly: the wallet is not open.
+std::string ReadSetAsideNotice(const fs::path& db_file) {
+    sqlite3* db = nullptr;
+    std::string out;
+    if (sqlite3_open_v2(db_file.string().c_str(), &db, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK) {
+        sqlite3_stmt* q = nullptr;
+        if (sqlite3_prepare_v2(db, "SELECT recovery_set_aside_notice FROM wallet_meta WHERE id=1", -1, &q, nullptr) ==
+                SQLITE_OK &&
+            sqlite3_step(q) == SQLITE_ROW && sqlite3_column_type(q, 0) == SQLITE_TEXT)
+            out = reinterpret_cast<const char*>(sqlite3_column_text(q, 0));
+        sqlite3_finalize(q);
+    }
+    sqlite3_close(db);
+    return out;
+}
+void WriteSetAsideNotice(const fs::path& db_file, const std::string& notice) {
+    sqlite3* db = nullptr;
+    ASSERT_EQ(sqlite3_open(db_file.string().c_str(), &db), SQLITE_OK);
+    sqlite3_exec(db, "ALTER TABLE wallet_meta ADD COLUMN recovery_set_aside_notice TEXT", nullptr, nullptr, nullptr);
+    sqlite3_stmt* q = nullptr;
+    ASSERT_EQ(sqlite3_prepare_v2(db, "UPDATE wallet_meta SET recovery_set_aside_notice=? WHERE id=1", -1, &q, nullptr),
+              SQLITE_OK);
+    sqlite3_bind_text(q, 1, notice.c_str(), -1, SQLITE_TRANSIENT);
+    ASSERT_EQ(sqlite3_step(q), SQLITE_DONE);
+    sqlite3_finalize(q);
+    ASSERT_EQ(sqlite3_changes(db), 1);
+    sqlite3_close(db);
+}
+}  // namespace
+
+// Renaming a wallet takes its set-aside copies with it, under the new name,
+// and the notice it keeps names them there: neither is left under the old
+// name for a later wallet of that name to take over. Copies an earlier
+// wallet left under the new name refuse the rename, and nothing moves.
+TEST(WalletMainnetReadiness, RenameCarriesTheSetAsideCopiesAndItsNotice) {
+    const auto root = make_temp_dir("din_rename_set_aside_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    {
+        dinero::WalletManager wallet(data);
+        wallet.createFromGeneratedBip39("keep", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("other", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open("other");
+        const auto wallets = data / "wallets";
+        const std::string tip = "0123456789abcdef";
+        const std::string list = ".recovery-set-aside-" + tip + ".jsonl";
+        const std::string copy = ".backup-before-set-aside-" + tip + ".sqlite";
+        const std::vector<std::string> tails = {list, copy, ".recovery-set-aside-" + tip + "-2.jsonl"};
+        for (const auto& tail : tails) WriteAll(wallets / ("wallet_keep.db" + tail), "bytes of " + tail);
+        const std::string notice = "{\"count\":2,\"payments\":0,\"file\":\"wallet_keep.db" + list +
+                                   "\",\"backup\":\"wallet_keep.db" + copy + "\",\"tip_height\":198000}";
+        WriteSetAsideNotice(wallets / "wallet_keep.db", notice);
+
+        // An earlier wallet's copy under the new name: refused, nothing moved.
+        // (another tip than this wallet's, so no file of its own would clash).
+        const std::string earlier = ".backup-before-set-aside-fedcba9876543210.sqlite";
+        WriteAll(wallets / ("wallet_taken.db" + earlier), "an earlier wallet's copy");
+        EXPECT_THROW(wallet.rename("keep", "taken"), std::runtime_error);
+        EXPECT_TRUE(wallet.exists("keep"));
+        for (const auto& tail : tails) EXPECT_EQ(ReadAll(wallets / ("wallet_keep.db" + tail)), "bytes of " + tail) << tail;
+        EXPECT_EQ(ReadSetAsideNotice(wallets / "wallet_keep.db"), notice);
+        EXPECT_EQ(ReadAll(wallets / ("wallet_taken.db" + earlier)), "an earlier wallet's copy");
+
+        wallet.rename("keep", "kept");
+        EXPECT_TRUE(wallet.exists("kept"));
+        for (const auto& tail : tails) {
+            EXPECT_FALSE(fs::exists(wallets / ("wallet_keep.db" + tail))) << tail;
+            EXPECT_EQ(ReadAll(wallets / ("wallet_kept.db" + tail)), "bytes of " + tail) << tail;
+        }
+        EXPECT_EQ(ReadSetAsideNotice(wallets / "wallet_kept.db"),
+                  "{\"count\":2,\"payments\":0,\"file\":\"wallet_kept.db" + list + "\",\"backup\":\"wallet_kept.db" +
+                      copy + "\",\"tip_height\":198000}");
+        // The renamed wallet still opens.
+        wallet.open("kept");
+        EXPECT_EQ(wallet.current(), "kept");
+    }
+    fs::remove_all(root);
+}
+
 // Copies an older delete left under a name are moved aside before a new
 // wallet takes the name, the same way its stores are.
 TEST(WalletMainnetReadiness, CreateMovesAnEarlierWalletsSetAsideCopiesAside) {

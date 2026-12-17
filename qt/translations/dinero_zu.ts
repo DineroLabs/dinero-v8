@@ -4182,6 +4182,10 @@ Faka ikheli lalapho iya khona:</translation>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ Ukuthumela ngesikhwama sehadiwe kulungiselelwe. Qhubeka kuthebhu ethi Ihadiwe.</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>Ukusethwa kwesikhwama kumisiwe</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6003,6 +6007,132 @@ Ungayisusi le folda. Uma isikhwama besinemali ngaphambi kwekhophi yesimo yamanje
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>I-Dinero ayikwazanga ukulondoloza indawo yefolda entsha yedatha. Idatha endala ayithintwanga.</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>I-node ye-Dinero isebenzisa eyodwa yalezi zifolda. Vala wonke amawindi e-Dinero nawo wonke ama-node, bese uzama futhi.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Khansela</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>Khetha enye ifolda…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>Khetha lapho uzobeka khona izikhwama ezibuyisiwe</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Vala</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>Kopisha izikhwama</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>Kukopishwa izikhwama…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>I-Dinero ayikwazanga ukuhlola izikhwama ezindala. Akukho okushintshiwe. Gcina amagama akho okubuyisela.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>I-Dinero ayikwazanga ukubuyisa izikhwama ngokuzenzakalelayo. Akukho okushintshiwe efoldeni endala. Gcina amagama akho okubuyisela.
+
+Ikhodi: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>I-Dinero izokopisha lezi zikhwama efoldeni entsha ehlola yonke i-blockchain kusukela kubhulokhi lokuqala. Ifolda endala iyafundwa kuphela futhi ihlala injalo.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>Gcina ifolda endala. Isenamafayela ezikhwama ezasuswa ngaphambilini, angakopishwa. Angaba nemali amagama okubuyisela angakwazi ukuyibuyisa.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>Ifolda entsha:
+%1
+
+Isikhala esidingekayo: %2 (esikhululekile lapho: %3)
+
+Ukuvumelanisa kokuqala kuhlola wonke amabhulokhi futhi kungathatha izinsuku, futhi kuthathe isikhathi eside kakhulu uma le folda ikwi-hard disk esikhundleni se-SSD. Uma izikhwama sezikopishiwe ungavala i-Dinero ngesikhathi sokuvumelanisa; kuyaqhubeka lapho kumise khona. Amabhalansi avela lapho umlando wesikhwama ngasinye usuhloliwe.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>Indawo ekhethiwe iqukethe ifolda endala yedatha. Khetha ifolda engekho ngaphezu kwefolda endala.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>Ifolda entsha ingaba ngaphakathi kwefolda endala yedatha. Khetha ifolda engaphandle kwefolda endala.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Ifolda endala iqukethe ifayela lesikhwama i-Dinero engalazi:
+%1
+
+Akukho okukopishiwe. Ungalisusi noma ulihambise lelo fayela. Gcina amagama akho okubuyisela.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>Ifolda endala inamafayela okushintshana izimfihlo zawo ezingakwazi ukuhanjiswa ngokuzenzakalelayo. Akukho okushintshiwe efoldeni endala. Qeda noma ukhansele lokho kushintshana efoldeni endala kuqala.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>Ifolda endala iqukethe ibhuku lezinkokhelo le-mining pool, elingakwazi ukuhanjiswa ngokuzenzakalelayo. Akukho okushintshiwe efoldeni endala.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Ifolda endala iqukethe ifayela lembewu yesikhwama lohlobo oludala (wallet.conf) elingakwazi ukuhanjiswa ngokuzenzakalelayo. Akukho okushintshiwe efoldeni endala. Ungalisusi noma ulihambise lelo fayela. Gcina amagama akho okubuyisela.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>Ukukopishwa kwezikhwama akuqedanga. Ifolda endala ayishintshwanga. Phinda uvule i-Dinero ukuze uzame futhi.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>Izikhwama zikopishelwe lapha:
+%1
+
+kodwa i-Dinero ayikwazanga ukulondoloza leyo ndawo. Idatha endala ayithintwanga.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>Asikho isikhala esanele esikhululekile lapho. Ukubuyiswa kwesikhwama kudinga isikhala esikhululekile esingu-%1; esikhululekile singu-%2. Khetha ifolda kudrayivu enesikhala esengeziwe.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>Le ndawo ayikwazi ukusetshenziselwa ukubuyiswa kwesikhwama. Khetha enye ifolda.
+
+Ikhodi: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>iphasiwedi yaso izodingeka kamuva</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::OverviewConnectivityCard</name>
@@ -7757,6 +7887,25 @@ Amakheli akho e-Taproot abuyiselwe. Ukuze ubuyise imali ye-P2MR, vula ikhasi les
     <message>
         <source>Supply</source>
         <translation>Imali ekhona</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Ukusetha lesi sikhwama kususe amarekhodi angu-%1 angekho kulolu chungechunge. Abhalwe ku-%2, futhi ikhophi ephelele yesikhwama njengoba sasinjalo ngaphambili igcinwe njengo-%3, kokubili kufolda yezikhwama. Okhiye bakho abashintshile futhi ibhalansi yakho manje ifana nalolu chungechunge.</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Ukusetha lesi sikhwama kususe irekhodi elilodwa elingekho kulolu chungechunge. Libhalwe ku-%1, futhi ikhophi ephelele yesikhwama njengoba sasinjalo ngaphambili igcinwe njengo-%2, kokubili kufolda yezikhwama. Okhiye bakho abashintshile futhi ibhalansi yakho manje ifana nalolu chungechunge.</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Amanye awo kwakuyizinkokhelo ezingakaze ziqinisekiswe. Ngaphambi kokukhokhela umuntu ofanayo futhi, xhumana naye uqinisekise: inkokhelo endala isengaqinisekiswa kamuva.</translation>
+    </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Leli rekhodi kwakuyinkokhelo engakaze iqinisekiswe. Ngaphambi kokukhokhela umuntu ofanayo futhi, xhumana naye uqinisekise: inkokhelo endala isengaqinisekiswa kamuva.</translation>
     </message>
 </context>
 </TS>

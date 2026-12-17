@@ -6803,6 +6803,10 @@ Hedef adresi girin:</translation>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ Donanım cüzdanıyla gönderim hazırlandı. Donanım sekmesinde devam edin.</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>Cüzdan kurulumu durduruldu</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -10264,6 +10268,132 @@ Bu klasörü silmeyin. Mevcut anlık görüntüden önceki coinleri içeren bir 
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero yeni veri klasörü konumunu kaydedemedi. Eski verilere dokunulmaz.</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>Bu klasörlerden birini bir Dinero düğümü kullanıyor. Tüm Dinero pencerelerini ve düğümlerini kapatıp yeniden deneyin.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>Başka bir klasör seçin…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>Kurtarılan cüzdanların konacağı yeri seçin</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Kapat</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>Cüzdanları kopyala</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>Cüzdanlar kopyalanıyor…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero eski cüzdanları denetleyemedi. Hiçbir şey değiştirilmedi. Kurtarma kelimelerinizi saklayın.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero cüzdanları otomatik olarak kurtaramadı. Eski klasördeki hiçbir şey değiştirilmedi. Kurtarma kelimelerinizi saklayın.
+
+Kod: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero bu cüzdanları, tüm blockchain&apos;i ilk bloktan itibaren denetleyen yeni bir klasöre kopyalayacak. Eski klasör yalnızca okunur ve olduğu gibi kalır.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>Eski klasörü saklayın. Bu klasörde, daha önce silinmiş cüzdanlara ait ve kopyalanmayan dosyalar hâlâ bulunuyor. Bu dosyalar, kurtarma kelimelerinin geri getiremeyeceği fonlar içerebilir.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>Yeni klasör:
+%1
+
+Gereken alan: %2 (orada boş alan: %3)
+
+İlk eşitleme her bloğu denetler ve günler sürebilir; bu klasör SSD yerine sabit diskteyse çok daha uzun sürer. Cüzdanlar kopyalandıktan sonra eşitleme sırasında Dinero&apos;dan çıkabilirsiniz; eşitleme kaldığı yerden devam eder. Her cüzdanın geçmişi denetlendiğinde bakiyeler görünür.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>Seçilen konum eski veri klasörünü içeriyor. Eski klasörün üst düzeyinde olmayan bir klasör seçin.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>Yeni klasör eski veri klasörünün içinde kalır. Eski klasörün dışında bir klasör seçin.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Eski klasörde Dinero&apos;nun tanımadığı bir cüzdan dosyası var:
+%1
+
+Hiçbir şey kopyalanmadı. Bu dosyayı silmeyin veya taşımayın. Kurtarma kelimelerinizi saklayın.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>Eski klasörde, gizli bilgileri otomatik olarak taşınamayan takas (swap) dosyaları var. Eski klasördeki hiçbir şey değiştirilmedi. Önce bu takasları eski klasörde tamamlayın veya iptal edin.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>Eski klasörde bir madencilik havuzunun otomatik olarak taşınamayan ödeme defteri var. Eski klasördeki hiçbir şey değiştirilmedi.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Eski klasörde, otomatik olarak taşınamayan eski biçimli bir cüzdan tohum dosyası (wallet.conf) var. Eski klasördeki hiçbir şey değiştirilmedi. Bu dosyayı silmeyin veya taşımayın. Kurtarma kelimelerinizi saklayın.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>Cüzdan kopyalama tamamlanmadı. Eski klasör değiştirilmedi. Yeniden denemek için Dinero&apos;yu tekrar açın.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>Cüzdanlar şuraya kopyalandı:
+%1
+
+ancak Dinero bu konumu kaydedemedi. Eski verilere dokunulmadı.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>Orada yeterli boş alan yok. Cüzdan kurtarma için %1 boş alan gerekiyor; boş alan %2. Daha fazla alanı olan bir sürücüde bir klasör seçin.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>Bu konum cüzdan kurtarma için kullanılamaz. Başka bir klasör seçin.
+
+Kod: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>parolası daha sonra gerekecek</translation>
+    </message>
 </context>
 <context>
     <name>DesktopShell</name>
@@ -11639,6 +11769,25 @@ Taproot adresleri geri yüklendi. P2MR fonları için Cüzdan bölümünü açı
     <message>
         <source>Supply</source>
         <translation>Arz</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Bu cüzdanın kurulumu, bu zincirde bulunmayan %1 kaydı kaldırdı. Bu kayıtlar %2 içinde listelenmiştir ve cüzdanın önceki hâlinin tam bir kopyası %3 olarak saklanmıştır; ikisi de cüzdanlar klasöründedir. Anahtarlarınız değişmedi ve bakiyeniz artık bu zincirle eşleşiyor.</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Bu cüzdanın kurulumu, bu zincirde bulunmayan 1 kaydı kaldırdı. Bu kayıt %1 içinde listelenmiştir ve cüzdanın önceki hâlinin tam bir kopyası %2 olarak saklanmıştır; ikisi de cüzdanlar klasöründedir. Anahtarlarınız değişmedi ve bakiyeniz artık bu zincirle eşleşiyor.</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Bunların bazıları hiç onaylanmamış ödemelerdi. Aynı kişiye yeniden ödeme yapmadan önce kendisiyle teyit edin: eski bir ödeme daha sonra yine de onaylanabilir.</translation>
+    </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Bu kayıt hiç onaylanmamış bir ödemeydi. Aynı kişiye yeniden ödeme yapmadan önce kendisiyle teyit edin: eski bir ödeme daha sonra yine de onaylanabilir.</translation>
     </message>
 </context>
 </TS>

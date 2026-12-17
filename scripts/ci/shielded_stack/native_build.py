@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import tomllib
 
-from stack import BACKEND, CORE, HERE, REGISTRY, digest, prepare, require_digest, unpack
+from stack import BACKEND, CORE, HERE, PIN, REGISTRY, digest, prepare, require_digest, unpack
 
 def build_mobile_peer(source, build, out, env):
     # Compile only the dedicated regtest entry point with the same fixed
@@ -43,14 +43,31 @@ def prior_home(source, archive, checksum, out):
 def stage(args):
     source, work = args.source.resolve(), args.work.resolve()
     archive = args.archive.resolve()
+    version = tomllib.loads((source / BACKEND / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
+    env = dict(os.environ, CARGO_HOME=str(work / "cargo-home"), CARGO_NET_OFFLINE="true",
+               RUSTUP_TOOLCHAIN=version)
+    owned = source / "rust/owned_sources/dinero-shielded-stack.tar"
+    if args.variant == "vendored" and owned.is_file():
+        # The selected release graph is already in the checkout. Rewriting
+        # Cargo.toml or deleting .cargo/config.toml would dirty the SDK source.
+        require_digest(archive, PIN["vendored_archive_sha256"])
+        require_digest(owned, PIN["vendored_archive_sha256"])
+        require_digest(source / BACKEND / "Cargo.lock", PIN["vendored_lock_sha256"])
+        (work / "cargo-home").mkdir(parents=True, exist_ok=False)
+        env.pop("DINERO_SHIELDED_QUALIFICATION", None)
+        subprocess.run(["python3", "-B", source / "scripts/ci/check_owned_rust_sources.py"],
+                       cwd=source, env=env, check=True)
+        if subprocess.check_output(["git", "-C", source, "status", "--porcelain", "--ignore-submodules=all"]):
+            raise ValueError("owned SDK source checkout has local changes")
+        return env
     if args.variant == "prior":
         if not args.sha256:
             raise ValueError("expected published release archive SHA-256")
         prior_home(source, archive, args.sha256, work)
     else:
         prepare(source, work, archive, args.variant, install=True)
-    version = tomllib.loads((source / BACKEND / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
-    return dict(os.environ, CARGO_HOME=str(work / "cargo-home"), CARGO_NET_OFFLINE="true", RUSTUP_TOOLCHAIN=version)
+    env["DINERO_SHIELDED_QUALIFICATION"] = "1"
+    return env
 
 def arguments(ap):
     ap.add_argument("variant", choices=("prior", "upstream", "vendored"))

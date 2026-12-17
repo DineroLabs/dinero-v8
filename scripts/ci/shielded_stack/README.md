@@ -4,9 +4,21 @@ The release workflow becomes eligible after GitHub publishes the stable Core v8.
 
 On publication of v8.2.9 and later stable releases, the Rust source archive workflow attaches the archive that passed its offline build and the matching SHA-256 file. Rerunning it on the published tag with `attach_to_published_tag` completes a partial upload after checking any assets already present. The qualification workflow checks those release asset digests when building the previous version.
 
+## Initial mobile release after the Core floor
+
+The last published iOS v1.3.6 and Android android-v0.4.3 SDKs use Core v8.1.9.
+The first mobile release built at the exact published v8.2.9 commit runs the
+full suite with an independently built v8.2.9 funding control. Its evidence
+records the actual previous app and SDK and is labelled `initial-mobile-control`.
+It demonstrates reopening and spending on the first Orchard SDK. It cannot
+establish a shielded upgrade from a pre-Orchard app. Core releases and owned
+candidates cannot use that path. Publish the tested upstream apps first.
+The next app release requires an actual Orchard-capable predecessor and
+a rollback to that predecessor's SDK.
+
 ## Hosted development wallet rehearsal
 
-Relevant same-repository Core PRs run the same offline build and funded-wallet jobs used by release CI on GitHub-hosted Linux, macOS, iOS simulator and Android emulator runners. The rehearsal tests the pushed Core revision against both candidate stacks. The development funding SDK uses the v8.2.8 source and its verified CI Rust archive. If GitHub expires that artifact, the runner rebuilds it from the pinned source and requires the same SHA-256. Each platform uploads wallet receipts and signed transaction bytes. The rehearsal has read permissions and only the separately gated release workflow can publish qualification evidence.
+Relevant same-repository Core PRs run the same offline build and funded-wallet jobs used by release CI on GitHub-hosted Linux, macOS, iOS simulator and Android emulator runners. The rehearsal tests the pushed Core revision against both candidate stacks. The funding SDK uses the v8.2.9 tag commit and published Rust archive. Both the GitHub asset digest and the checked-in archive pin must agree. Each rollback reuses the exact funding binary or SDK and spends from the reopened wallet. These SDK rehearsals do not establish which build a mobile store shipped. Each platform uploads wallet receipts and signed transaction bytes. The rehearsal has read permissions and only the separately gated release workflow can publish qualification evidence.
 
 ## Source custody
 
@@ -39,8 +51,15 @@ Failed candidates retain the available binaries, source archives and test result
 
 ## Production selection
 
-The shipping Cargo manifest and its upstream-only dependency check continue to select the published crates. Qualification and the evidence image grant no release authority. A future switch requires a signed release that records the exact qualified fork commit, vendored Cargo.lock and SHA-256 of the standalone source tar, and binds the Core and mobile build inputs to that evidence. Rollback uses the upstream graph from a signed release after verifying the reverse wallet test for that release pair.
+The Option A release source now carries the SHA-256-pinned Dinero-owned source bundle. The shipping Orchard backend and swap manifests select the owned Orchard; the backend also selects the owned Halo 2. Their committed locks match the qualified owned graph. Cargo resolves the rest of the Rust graph only from the bundled registry and runs offline. `check_owned_rust_sources.py` checks all resolved package paths with an empty Cargo home. CMake verifies and materializes the bundle before building Core or the mobile SDK. Qualification still compares the stock and owned graphs in disposable checkouts. Core v8.2.9 supplies the baseline archive. Mobile signing additionally requires an Orchard-capable build in the history of the published app. An owned-source release tag must descend from the baseline and pass the full qualification and package gates before it can ship. Rollback uses the previous signed release only after the reverse wallet test for that release pair.
 
+
+The owned SDK qualification builds the committed production manifests in a
+clean checkout. Only comparison builds replace the source graph. The Android
+packager strips symbols from a copy with the pinned NDK and checks its ELF
+alignment and exports before recording the delivery digest. The manifest
+retains the original library digest. Gradle must preserve the qualified
+delivery bytes in both APK and AAB.
 
 ## Manual package recovery
 

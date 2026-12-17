@@ -279,22 +279,13 @@ try {
         throw 'Created wallet did not reopen unlocked after installed Qt restart'
     }
     Write-Host 'Created Windows wallet persisted through Qt restart'
+    $history = $null
     if ($deferred) {
-        $historyDeadline = (Get-Date).AddMinutes(60)
-        $nextHistoryReport = Get-Date
-        do {
-            $history = (Get-NodeRpc 'getsnapshotbootstrapstatus').orchard_history
-            if ($history.ready -eq $true -and [int]$history.target_height -gt 0 -and
-                [int]$history.verified_height -ge [int]$history.target_height) { break }
-            if ((Get-Date) -ge $nextHistoryReport) {
-                Write-Host "Installed Orchard history after restart (ready=$($history.ready), verified=$($history.verified_height), target=$($history.target_height))"
-                $nextHistoryReport = (Get-Date).AddMinutes(1)
-            }
-            Start-Sleep -Seconds 15
-        } while ((Get-Date) -lt $historyDeadline)
-        if ($history.ready -ne $true -or [int]$history.target_height -le 0 -or
-            [int]$history.verified_height -lt [int]$history.target_height) {
-            throw 'Installed Orchard history did not become fully verified after wallet restart'
+        . "$PSScriptRoot\wait_windows_orchard_history.ps1"
+        $history = Wait-InstalledOrchardHistory -ReadHistory {
+            $qt.Refresh()
+            if ($qt.HasExited) { throw "Installed Qt exited during Orchard verification ($($qt.ExitCode))" }
+            (Get-NodeRpc 'getsnapshotbootstrapstatus').orchard_history
         }
         $binding = Invoke-InstalledWalletRpc -Method 'wallet.orchard.getwalletbinding' `
             -Params @{ wallet_name = 'WindowsFreshInstallGate' } -TimeoutSeconds 120
@@ -338,7 +329,8 @@ try {
     Stop-InstalledQt $qt
     [ordered]@{ primary = $base.height; base_hash = $base.block_hash;
         fresh = $fresh; cold_restart = $restart; wallet_seconds = $walletSeconds;
-        orchard_deferred = [bool]$deferred; orchard_account_after_history = $orchardAfterHistory } |
+        orchard_deferred = [bool]$deferred; orchard_account_after_history = $orchardAfterHistory;
+        history_verified = $history.verified_height; history_target = $history.target_height } |
         ConvertTo-Json -Depth 4 | Tee-Object -FilePath 'installed-windows-snapshot-result.json'
 } finally {
     if ($qt -and -not $qt.HasExited) {

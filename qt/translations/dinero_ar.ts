@@ -4182,6 +4182,10 @@ Enter destination address:</source>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ جُهّز الإرسال بالمحفظة المادية. تابع في علامة التبويب «الأجهزة».</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>توقف إعداد المحفظة</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6003,6 +6007,132 @@ Do not delete this folder. A wallet with coins from before the current snapshot 
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>تعذّر على Dinero حفظ موقع مجلد البيانات الجديد. لم تتغير البيانات القديمة.</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>إحدى عُقد Dinero تستخدم أحد هذه المجلدات. أغلق جميع نوافذ Dinero وجميع العُقد، ثم أعد المحاولة.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>اختر مجلدًا آخر…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>اختر مكان حفظ المحافظ المستردة</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>نسخ المحافظ</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>جارٍ نسخ المحافظ…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>تعذّر على Dinero فحص المحافظ القديمة. لم يتغير أي شيء. احتفظ بكلمات الاسترداد.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>تعذّر على Dinero استرداد المحافظ تلقائيًا. لم يتغير أي شيء في المجلد القديم. احتفظ بكلمات الاسترداد.
+
+الرمز: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>سينسخ Dinero هذه المحافظ إلى مجلد جديد يفحص سلسلة الكتل بالكامل بدءًا من الكتلة الأولى. تتم قراءة المجلد القديم فقط ويبقى كما هو.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>احتفظ بالمجلد القديم. فهو لا يزال يحتوي على ملفات من محافظ حُذفت سابقًا، ولا يتم نسخها. قد تحتوي هذه الملفات على أموال لا يمكن لكلمات الاسترداد استعادتها.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>المجلد الجديد:
+%1
+
+المساحة المطلوبة: %2 (المساحة الحرة هناك: %3)
+
+تفحص المزامنة الأولى كل كتلة وقد تستغرق أيامًا، وأطول من ذلك بكثير إذا كان هذا المجلد على قرص صلب تقليدي بدلًا من SSD. بعد نسخ المحافظ يمكنك إنهاء Dinero أثناء المزامنة؛ وستُستأنف من حيث توقفت. تظهر الأرصدة عند اكتمال فحص سجل كل محفظة.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>الموقع المختار يحتوي على مجلد البيانات القديم. اختر مجلدًا لا يقع فوق المجلد القديم.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>سيكون المجلد الجديد داخل مجلد البيانات القديم. اختر مجلدًا خارج المجلد القديم.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>يحتوي المجلد القديم على ملف محفظة لا يتعرف عليه Dinero:
+%1
+
+لم يُنسخ أي شيء. لا تحذف هذا الملف ولا تنقله. احتفظ بكلمات الاسترداد.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>يحتوي المجلد القديم على ملفات مبادلات لا يمكن نقل أسرارها تلقائيًا. لم يتغير أي شيء في المجلد القديم. أكمل تلك المبادلات أو ألغها في المجلد القديم أولًا.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>يحتوي المجلد القديم على سجل مدفوعات مجمّع تعدين، ولا يمكن نقله تلقائيًا. لم يتغير أي شيء في المجلد القديم.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>يحتوي المجلد القديم على ملف بذرة محفظة بصيغة أقدم (wallet.conf) لا يمكن نقله تلقائيًا. لم يتغير أي شيء في المجلد القديم. لا تحذف هذا الملف ولا تنقله. احتفظ بكلمات الاسترداد.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>لم يكتمل نسخ المحافظ. لم يتغير المجلد القديم. أعد فتح Dinero للمحاولة مرة أخرى.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>تم نسخ المحافظ إلى:
+%1
+
+لكن تعذّر على Dinero حفظ هذا الموقع. لم تتغير البيانات القديمة.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>لا توجد مساحة حرة كافية هناك. يحتاج استرداد المحافظ إلى %1 من المساحة الحرة؛ والمساحة الحرة %2. اختر مجلدًا على محرك أقراص به مساحة أكبر.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>لا يمكن استخدام هذا الموقع لاسترداد المحافظ. اختر مجلدًا آخر.
+
+الرمز: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>ستلزم كلمة مرورها لاحقًا</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::OverviewConnectivityCard</name>
@@ -7757,6 +7887,25 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>Supply</source>
         <translation>المعروض</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>أدى إعداد هذه المحفظة إلى إزالة %1 من السجلات التي لا تحتويها هذه السلسلة. وهي مدرجة في %2، وتم الاحتفاظ بنسخة كاملة من المحفظة كما كانت من قبل باسم %3، وكلاهما في مجلد المحافظ. لم تتغير مفاتيحك، ورصيدك الآن مطابق لهذه السلسلة.</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>أدى إعداد هذه المحفظة إلى إزالة سجل واحد لا تحتويه هذه السلسلة. وهو مدرج في %1، وتم الاحتفاظ بنسخة كاملة من المحفظة كما كانت من قبل باسم %2، وكلاهما في مجلد المحافظ. لم تتغير مفاتيحك، ورصيدك الآن مطابق لهذه السلسلة.</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>كان بعضها دفعات لم يتم تأكيدها قط. قبل الدفع للشخص نفسه مرة أخرى، تحقّق معه: فقد يتم تأكيد دفعة قديمة لاحقًا.</translation>
+    </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>كان هذا السجل دفعةً لم يتم تأكيدها قط. قبل الدفع للشخص نفسه مرة أخرى، تحقّق معه: فقد يتم تأكيد دفعة قديمة لاحقًا.</translation>
     </message>
 </context>
 </TS>

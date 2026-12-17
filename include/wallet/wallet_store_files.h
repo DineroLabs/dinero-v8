@@ -50,6 +50,11 @@ inline bool IsSetAsideCompanion(const std::string& file_name) {
     return name.size() > head.size() + tail.size() && name.rfind(head, 0) == 0 && ends_with(tail);
 }
 
+// The set-aside copies kept beside wallets/wallet_<name>.db that exist now
+// (see IsSetAsideCompanion). Throws if the folder cannot be listed.
+std::vector<std::filesystem::path> SetAsideCopiesOf(const std::filesystem::path& wallets_dir,
+                                                    const std::string& name);
+
 // The rename used to move a file; replaceable so a test can make one fail.
 using StoreRename = std::function<void(const std::filesystem::path& from, const std::filesystem::path& to,
                                        std::error_code& ec)>;

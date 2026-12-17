@@ -6803,6 +6803,10 @@ Ange destinationsadress:</translation>
         <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
         <translation>✅ Sändningen med hårdvaruplånbok är förberedd. Fortsätt på fliken Hårdvara.</translation>
     </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>Inställningen av plånboken stoppades</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -10264,6 +10268,132 @@ Ta inte bort den här mappen. Om en plånbok innehåller mynt från tiden före 
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero kunde inte spara den nya datamappens plats. Den gamla datan är orörd.</translation>
     </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>En Dinero-nod använder en av dessa mappar. Stäng alla Dinero-fönster och noder och försök sedan igen.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>Välj en annan mapp…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>Välj var de återställda plånböckerna ska placeras</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Stäng</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>Kopiera plånböcker</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>Kopierar plånböcker…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero kunde inte kontrollera de gamla plånböckerna. Ingenting ändrades. Behåll dina återställningsord.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero kunde inte återställa plånböckerna automatiskt. Ingenting i den gamla mappen ändrades. Behåll dina återställningsord.
+
+Kod: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero kopierar dessa plånböcker till en ny mapp som kontrollerar hela blockkedjan från det första blocket. Den gamla mappen läses bara och lämnas som den är.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>Behåll den gamla mappen. Den innehåller fortfarande filer från tidigare borttagna plånböcker, och de filerna kopieras inte. De kan innehålla medel som återställningsorden inte kan få tillbaka.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>Ny mapp:
+%1
+
+Utrymme som behövs: %2 (ledigt där: %3)
+
+Den första synkroniseringen kontrollerar varje block och kan ta flera dagar, och mycket längre om mappen ligger på en hårddisk i stället för en SSD. När plånböckerna har kopierats kan du avsluta Dinero under synkroniseringen; den fortsätter där den slutade. Saldon visas när varje plånboks historik har kontrollerats.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>Den valda platsen innehåller den gamla datamappen. Välj en mapp som inte ligger ovanför den gamla.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>Den nya mappen skulle hamna inuti den gamla datamappen. Välj en mapp utanför den gamla.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Den gamla mappen innehåller en plånboksfil som Dinero inte känner igen:
+%1
+
+Ingenting kopierades. Ta inte bort eller flytta den filen. Behåll dina återställningsord.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>Den gamla mappen innehåller swap-filer vars hemligheter inte kan flyttas automatiskt. Ingenting i den gamla mappen ändrades. Slutför eller avbryt först dessa swappar i den gamla mappen.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>Den gamla mappen innehåller en miningpools utbetalningsregister, som inte kan flyttas automatiskt. Ingenting i den gamla mappen ändrades.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Den gamla mappen innehåller en äldre typ av seed-fil för plånboken (wallet.conf) som inte kan flyttas automatiskt. Ingenting i den gamla mappen ändrades. Ta inte bort eller flytta den filen. Behåll dina återställningsord.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>Kopieringen av plånböckerna slutfördes inte. Den gamla mappen ändrades inte. Öppna Dinero igen för att försöka på nytt.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>Plånböckerna kopierades till:
+%1
+
+men Dinero kunde inte spara den platsen. Den gamla datan är orörd.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>Det finns inte tillräckligt med ledigt utrymme där. Återställning av plånböcker kräver %1 ledigt; %2 är ledigt. Välj en mapp på en enhet med mer utrymme.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>Den här platsen kan inte användas för återställning av plånböcker. Välj en annan mapp.
+
+Kod: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>lösenordet behövs senare</translation>
+    </message>
 </context>
 <context>
     <name>DesktopShell</name>
@@ -11639,6 +11769,25 @@ Taproot-adresserna är återställda. För P2MR-medel öppnar du Plånbok, låse
     <message>
         <source>Supply</source>
         <translation>Utbud</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>När den här plånboken konfigurerades togs %1 poster bort som den här kedjan inte innehåller. De listas i %2, och en fullständig kopia av plånboken från tidigare sparas som %3, båda i plånboksmappen. Dina nycklar är oförändrade och ditt saldo stämmer nu med den här kedjan.</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>När den här plånboken konfigurerades togs 1 post bort som den här kedjan inte innehåller. Den listas i %1, och en fullständig kopia av plånboken från tidigare sparas som %2, båda i plånboksmappen. Dina nycklar är oförändrade och ditt saldo stämmer nu med den här kedjan.</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Några av dem var betalningar som aldrig bekräftades. Innan du betalar samma person igen bör du stämma av med personen: en gammal betalning kan fortfarande bekräftas senare.</translation>
+    </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Det var en betalning som aldrig bekräftades. Innan du betalar samma person igen bör du stämma av med personen: en gammal betalning kan fortfarande bekräftas senare.</translation>
     </message>
 </context>
 </TS>
