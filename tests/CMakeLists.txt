@@ -16745,6 +16745,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/wallet/test_wallet_mainnet_readiness.cpp)
     StoresMovedAsideAllOrNothing
     DeleteMovesTheSetAsideCopiesToLeftover
     CreateMovesAnEarlierWalletsSetAsideCopiesAside
+    RenameCarriesTheSetAsideCopiesAndItsNotice
     InitialOwnerBindingAndConsumedGeneration
     InitialOwnerSeedAndRecordRollbackTogether
     RestoreRefusesUnencryptedAndUnregisteredTargets

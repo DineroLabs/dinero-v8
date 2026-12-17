@@ -595,6 +595,26 @@ std::vector<std::filesystem::path> WalletStoreFiles(const std::filesystem::path&
     return out;
 }
 
+std::vector<std::filesystem::path> SetAsideCopiesOf(const std::filesystem::path& wallets_dir,
+                                                    const std::string& name) {
+    std::vector<std::filesystem::path> out;
+    std::error_code folder_ec;
+    if (!std::filesystem::exists(wallets_dir, folder_ec) && !folder_ec) return out;  // no folder, nothing in it
+    const std::string db = "wallet_" + name + ".db";
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(wallets_dir, ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string file = Utf8String(it->path().filename());
+        if (file.size() > db.size() && file.compare(0, db.size(), db) == 0 &&
+            (file.compare(db.size(), 25, ".backup-before-set-aside-") == 0 ||
+             file.compare(db.size(), 20, ".recovery-set-aside-") == 0) &&
+            IsSetAsideCompanion(file))
+            out.push_back(it->path());
+    }
+    if (ec) throw std::runtime_error("Cannot list " + Utf8String(wallets_dir) + ": " + ec.message());
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
 namespace {
 void RenameFile(const StoreRename& rename, const std::filesystem::path& from, const std::filesystem::path& to,
                 std::error_code& ec) {
@@ -632,20 +652,7 @@ WalletStoresAside MoveWalletStoresAside(const std::filesystem::path& wallets_dir
     }
     // The copies a node kept when it trimmed this wallet to its chain: a later
     // wallet under the name must not find a copy of this one as its own.
-    std::error_code folder_ec;
-    if (std::filesystem::exists(wallets_dir, folder_ec) || folder_ec) {  // no folder, nothing in it
-        const std::string db = "wallet_" + name + ".db";
-        std::error_code ec;
-        for (std::filesystem::directory_iterator it(wallets_dir, ec), end; !ec && it != end; it.increment(ec)) {
-            const std::string file = Utf8String(it->path().filename());
-            if (file.size() > db.size() && file.compare(0, db.size(), db) == 0 &&
-                (file.compare(db.size(), 25, ".backup-before-set-aside-") == 0 ||
-                 file.compare(db.size(), 20, ".recovery-set-aside-") == 0) &&
-                IsSetAsideCompanion(file))
-                present.push_back(it->path());
-        }
-        if (ec) throw std::runtime_error("Cannot list " + Utf8String(wallets_dir) + ": " + ec.message());
-    }
+    for (auto& copy : SetAsideCopiesOf(wallets_dir, name)) present.push_back(std::move(copy));
     if (present.empty()) return aside;
     const auto stamp = std::chrono::duration_cast<std::chrono::seconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
@@ -2477,6 +2484,97 @@ void WalletManager::open(const std::string& name) {
     // }
 }
 
+namespace {
+// The notice a node keeps in a wallet whose records it set aside
+// (runtime_index_delivery.cpp WriteRecoverySetAsideNotice) is JSON naming
+// two files "wallet_<name>.db.<...>". JSON escaping there is per character,
+// so the escaped old prefix is a prefix of each escaped name.
+std::string NoticeJsonPrefix(const std::string& value) {
+    std::string out = "\"";
+    for (const unsigned char c : value) {
+        if (c == '"' || c == '\\') { out += '\\'; out += char(c); }
+        else if (c < 0x20) { char hex[8]; std::snprintf(hex, sizeof(hex), "\\u%04x", c); out += hex; }
+        else out += char(c);
+    }
+    return out;  // no closing quote: a prefix
+}
+
+struct NoticeDb {
+    sqlite3* db = nullptr;
+    explicit NoticeDb(const std::filesystem::path& file) {
+        if (sqlite3_open_v2(dinero::wallet::Utf8String(file).c_str(), &db, SQLITE_OPEN_READWRITE, nullptr) != SQLITE_OK)
+            throw std::runtime_error(db ? sqlite3_errmsg(db) : "cannot open the wallet");
+        sqlite3_busy_timeout(db, 5000);
+    }
+    ~NoticeDb() { if (db) sqlite3_close(db); }
+    bool HasColumn() {
+        sqlite3_stmt* q = nullptr;
+        bool found = false;
+        if (sqlite3_prepare_v2(db, "PRAGMA table_info(wallet_meta)", -1, &q, nullptr) != SQLITE_OK)
+            throw std::runtime_error(sqlite3_errmsg(db));
+        int rc;
+        while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+            const auto* name = reinterpret_cast<const char*>(sqlite3_column_text(q, 1));
+            found |= name && std::string(name) == "recovery_set_aside_notice";
+        }
+        sqlite3_finalize(q);
+        if (rc != SQLITE_DONE) throw std::runtime_error(sqlite3_errmsg(db));
+        return found;
+    }
+    std::optional<std::string> Read() {
+        sqlite3_stmt* q = nullptr;
+        if (sqlite3_prepare_v2(db, "SELECT recovery_set_aside_notice FROM wallet_meta WHERE id=1", -1, &q, nullptr) !=
+            SQLITE_OK)
+            throw std::runtime_error(sqlite3_errmsg(db));
+        std::optional<std::string> out;
+        const int rc = sqlite3_step(q);
+        if (rc == SQLITE_ROW && sqlite3_column_type(q, 0) == SQLITE_TEXT)
+            out = std::string(reinterpret_cast<const char*>(sqlite3_column_text(q, 0)), size_t(sqlite3_column_bytes(q, 0)));
+        sqlite3_finalize(q);
+        if (rc != SQLITE_ROW && rc != SQLITE_DONE) throw std::runtime_error(sqlite3_errmsg(db));
+        return out;
+    }
+    void Write(const std::string& notice) {
+        sqlite3_stmt* q = nullptr;
+        if (sqlite3_prepare_v2(db, "UPDATE wallet_meta SET recovery_set_aside_notice=? WHERE id=1", -1, &q, nullptr) !=
+            SQLITE_OK)
+            throw std::runtime_error(sqlite3_errmsg(db));
+        sqlite3_bind_text(q, 1, notice.c_str(), int(notice.size()), SQLITE_TRANSIENT);
+        const int rc = sqlite3_step(q);
+        sqlite3_finalize(q);
+        if (rc != SQLITE_DONE || sqlite3_changes(db) != 1) throw std::runtime_error(sqlite3_errmsg(db));
+    }
+};
+
+// Renames the two files the notice names from old_db.<...> to new_db.<...>.
+// Returns the notice as it was when it changed, nothing when there was none
+// to change. Throws if the wallet cannot be read or written.
+std::optional<std::string> RenameSetAsideNotice(const std::filesystem::path& wallet_file, const std::string& old_db,
+                                                const std::string& new_db) {
+    NoticeDb wallet(wallet_file);
+    if (!wallet.HasColumn()) return std::nullopt;
+    const auto before = wallet.Read();
+    if (!before) return std::nullopt;
+    std::string after = *before;
+    bool changed = false;
+    for (const char* key : {"\"file\":", "\"backup\":"}) {
+        const std::string from = key + NoticeJsonPrefix(old_db + "."), to = key + NoticeJsonPrefix(new_db + ".");
+        const auto at = after.find(from);
+        if (at == std::string::npos) continue;
+        after.replace(at, from.size(), to);
+        changed = true;
+    }
+    if (!changed) return std::nullopt;
+    wallet.Write(after);
+    return before;
+}
+
+void WriteSetAsideNoticeText(const std::filesystem::path& wallet_file, const std::string& notice) {
+    NoticeDb wallet(wallet_file);
+    wallet.Write(notice);
+}
+}  // namespace
+
 void WalletManager::rename(const std::string& oldName, const std::string& newName) {
     std::lock_guard<std::recursive_mutex> database_lock(database_lifecycle_mutex_);
     if (database_leases_ != 0) throw std::logic_error("Cannot rename wallet during database delivery");
@@ -2517,17 +2615,30 @@ void WalletManager::rename(const std::string& oldName, const std::string& newNam
         const bool exists_now = std::filesystem::exists(p, ec);
         return exists_now || static_cast<bool>(ec);
     };
-    const std::vector<std::filesystem::path> from = files_for(oldName);
-    const std::vector<std::filesystem::path> to = files_for(cleanNewName);
+    std::vector<std::filesystem::path> from = files_for(oldName);
+    std::vector<std::filesystem::path> to = files_for(cleanNewName);
     if (!present(from.front())) {
         throw std::runtime_error("Wallet file for '" + oldName + "' is not in the wallets folder; it cannot be renamed");
     }
-    // A leftover file under the new name would be taken over by this wallet.
+    // The copies a node kept when it trimmed this wallet to its chain move
+    // with it, under the new name; the notice in the wallet names them there.
+    const std::string old_db = "wallet_" + oldName + ".db", new_db = "wallet_" + cleanNewName + ".db";
+    for (const auto& copy : dinero::wallet::SetAsideCopiesOf(dir, oldName)) {
+        const std::string file = dinero::wallet::Utf8String(copy.filename());
+        from.push_back(copy);
+        to.push_back(dir / dinero::wallet::Utf8Path(new_db + file.substr(old_db.size())));
+    }
+    // A leftover file under the new name would be taken over by this wallet,
+    // and so would copies an earlier wallet of that name left behind.
     for (const auto& target : to) {
         if (present(target)) {
             throw std::runtime_error("A file named " + dinero::wallet::Utf8String(target.filename()) +
                                      " is already in the wallets folder; choose another name");
         }
+    }
+    for (const auto& stale : dinero::wallet::SetAsideCopiesOf(dir, cleanNewName)) {
+        throw std::runtime_error("A file named " + dinero::wallet::Utf8String(stale.filename()) +
+                                 " is already in the wallets folder; choose another name");
     }
 
     std::vector<size_t> moved;
@@ -2549,6 +2660,16 @@ void WalletManager::rename(const std::string& oldName, const std::string& newNam
         moved.push_back(i);
     }
 
+    // The notice names the copies by file name: name them under the new one.
+    // Put back as it was if the registry then refuses the rename.
+    std::optional<std::string> notice_before;
+    try {
+        notice_before = RenameSetAsideNotice(to.front(), old_db, new_db);
+    } catch (const std::exception& e) {
+        undo_moves();
+        throw std::runtime_error(std::string("Could not rename the wallet's set-aside notice: ") + e.what());
+    }
+
     // Same row, so its id (and a wallet selection pointing at it) is kept.
     sqlite3_stmt* stmt = nullptr;
     const char* sql = "UPDATE wallets SET name = ?1, path = ?2 WHERE name = ?3";
@@ -2563,6 +2684,13 @@ void WalletManager::rename(const std::string& oldName, const std::string& newNam
     const std::string sql_error = sqlite3_errmsg(registry_db_);
     if (stmt) sqlite3_finalize(stmt);
     if (!updated) {
+        if (notice_before) {
+            try {
+                WriteSetAsideNoticeText(to.front(), *notice_before);
+            } catch (const std::exception& e) {
+                WLOG_ERR("[RENAME] Could not put the set-aside notice back: " + std::string(e.what()));
+            }
+        }
         undo_moves();
         throw std::runtime_error("Failed to rename wallet in the registry: " + sql_error);
     }
