@@ -129,6 +129,10 @@ jobs:
           repository: DineroLabs/dinero-v8
           ref: ${{ inputs.harness }}
           persist-credentials: false
+          # Only the runtime drivers and fixtures are needed alongside the built SDKs.
+          sparse-checkout: |
+            scripts/ci/shielded_stack
+            tests/integration
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           pattern: build-${{ matrix.platform == 'ios' && 'macos' || 'linux' }}-*
@@ -145,6 +149,7 @@ jobs:
             variant="$(basename "$archive" .tar.gz)"
             mkdir -p "bins/$variant"
             tar xzf "$archive" -C "bins/$variant"
+            rm -- "$archive"
           done
       - if: matrix.platform == 'core'
         run: bash scripts/ci/shielded_stack/run_wallets.sh core
@@ -155,6 +160,15 @@ jobs:
         uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
+      - name: Make room for the Android emulator data image
+        if: matrix.platform == 'android' && runner.environment == 'github-hosted'
+        run: |
+          # Boot can require 7.2 GiB free even if the AVD requests a smaller image.
+          # Native compilation finished in the separate build jobs. This disposable
+          # runner just installs the test APK and runs the compiled libraries.
+          df -h "$HOME"
+          sudo rm -rf -- /usr/local/lib/android/sdk/ndk
+          df -h "$HOME"
       - name: Enable KVM for the hosted Android emulator
         if: matrix.platform == 'android'
         run: |
