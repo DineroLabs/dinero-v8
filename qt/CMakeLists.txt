@@ -584,6 +584,8 @@ set(GUI_SOURCES
   src/main.cpp
   src/daemonoutput.cpp
   src/walletrecoverypolicy.cpp
+  src/walletrecoverypending.cpp
+  src/walletrecoverypending.h
   src/daemonoutput.h
   src/rpcclient.cpp
   src/rpcclient.h

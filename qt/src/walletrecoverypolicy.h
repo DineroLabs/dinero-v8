@@ -88,4 +88,18 @@ std::string FirstDaemonFatalLine(std::string_view log);
 enum class DaemonFatalKind { Other, RecoveryStorageNoSpace, RecoveryStorageRefused };
 DaemonFatalKind ClassifyDaemonFatal(std::string_view fatal);
 
+// How fast the node is adding blocks, measured over the last few minutes, for
+// a progress line during a long sync. No time estimate is derived from it on
+// purpose: speed changes a lot over a sync and depends mostly on the disk.
+class SyncRate {
+public:
+    void Add(int64_t nowMs, int64_t blocks);
+    // Blocks per minute over the window ending at the newest sample, once the
+    // samples span at least a minute; nothing otherwise.
+    std::optional<double> BlocksPerMinute() const;
+private:
+    static constexpr int64_t kWindowMs = 5 * 60 * 1000;
+    std::vector<std::pair<int64_t, int64_t>> samples_;  // (time ms, blocks)
+};
+
 }  // namespace dinero::qt

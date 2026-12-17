@@ -183,4 +183,19 @@ DaemonFatalKind ClassifyDaemonFatal(std::string_view fatal) {
         : DaemonFatalKind::RecoveryStorageRefused;
 }
 
+void SyncRate::Add(int64_t nowMs, int64_t blocks) {
+    // A clock step back or a lower height (a restart, a reorg) is a new run.
+    if (!samples_.empty() && (nowMs < samples_.back().first || blocks < samples_.back().second))
+        samples_.clear();
+    samples_.emplace_back(nowMs, blocks);
+    while (nowMs - samples_.front().first > kWindowMs) samples_.erase(samples_.begin());
+}
+
+std::optional<double> SyncRate::BlocksPerMinute() const {
+    if (samples_.size() < 2) return std::nullopt;
+    const int64_t spanMs = samples_.back().first - samples_.front().first;
+    if (spanMs < 60 * 1000) return std::nullopt;
+    return double(samples_.back().second - samples_.front().second) * 60000.0 / double(spanMs);
+}
+
 }  // namespace dinero::qt
