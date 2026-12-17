@@ -551,7 +551,9 @@ if(DINERO_ORCHARD_BUILD_TESTS)
   add_test(NAME OrchardTransactionContext COMMAND test_orchard_transaction_context "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   set_tests_properties(OrchardTransactionContext PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE
     ENVIRONMENT "RAYON_NUM_THREADS=2" LABELS "orchard;integration-staging")
-  if(TARGET test_orchard_wallet_cycle_daemon)
+  # Windows builds the standalone cycle fixture on demand for installer tests.
+  # The coupled daemon and copied-datadir tool are only available on POSIX.
+  if(NOT WIN32 AND TARGET test_orchard_wallet_cycle_daemon)
     if(NOT TARGET migrate_shielded_datadir)
       message(FATAL_ERROR "OrchardDaemonWalletCycle requires the native copied-datadir migration target")
     endif()
