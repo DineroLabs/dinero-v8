@@ -3,9 +3,10 @@
 
 This uses actual installers, changes the machine's application registration,
 and leaves the rollback installed. Windows may ask for elevation for each
-installer. No public network is needed. The Qt startup helper exercises the
-same folder-selection code as the app with a private settings file. It does
-not start a production node or check the appearance of the installer pages.
+installer. Use --interactive to observe the signed candidate setup. Windows
+may need network access for certificate validation. The Qt startup helper
+exercises the app's folder selection with a private settings file. Check
+the actual installed app separately in a disposable profile.
 """
 import argparse
 import hashlib
@@ -59,18 +60,32 @@ def registered(view):
                 winreg.QueryValueEx(key, "Version")[0])
 
 
-def install(setup, expected_hash, version, target, expected_files, *, choose_path):
+def install(setup, expected_hash, version, target, expected_files, *, choose_path, interactive=False):
     import winreg
     require(sha(setup) == expected_hash, "unexpected installer SHA-256")
+    if interactive:
+        require(not choose_path and version == "8.2.10", "only the candidate can run interactively")
+        require(registered(winreg.KEY_WOW64_64KEY) == (target, "8.2.8"), "missing baseline installation")
     # v8.2.8 stops running Dinero processes by name. Do not let it interrupt
     # an unrelated app. The VM and installed program directory are disposable.
     powershell("""
     if (Get-Process -Name 'dinero-*','dinerod' -ErrorAction SilentlyContinue) {
         throw 'Close Dinero and all miners before testing'
     }
-    $p = Start-Process -FilePath $env:QA_INSTALLER -ArgumentList $env:QA_ARGUMENTS -Wait -PassThru
+    if ($env:QA_ARGUMENTS) {
+        $p = Start-Process -FilePath $env:QA_INSTALLER -ArgumentList $env:QA_ARGUMENTS -Wait -PassThru
+    } else {
+        $signature = Get-AuthenticodeSignature -LiteralPath $env:QA_INSTALLER
+        if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate -or
+            $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ne 'Mirsad Hajdarevic') {
+            throw 'Expected a trusted, timestamped Dinero setup signature'
+        }
+        Write-Host 'Opening signed setup without any installer arguments'
+        $p = Start-Process -FilePath $env:QA_INSTALLER -Wait -PassThru
+    }
+    Write-Host "Setup exited with code $($p.ExitCode)"
     if ($p.ExitCode -ne 0) {throw "Installer failed with exit $($p.ExitCode)"}
-    """, QA_INSTALLER=str(setup), QA_ARGUMENTS="/S" + (f" /D={target}" if choose_path else ""))
+    """, QA_INSTALLER=str(setup), QA_ARGUMENTS="" if interactive else "/S" + (f" /D={target}" if choose_path else ""))
     require(registered(winreg.KEY_WOW64_64KEY) == (target, version),
             f"installer did not register the expected directory for {version}")
     require((target / "Uninstall.exe").is_file(), "uninstaller missing")
@@ -86,6 +101,8 @@ def install(setup, expected_hash, version, target, expected_files, *, choose_pat
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--disposable-vm", required=True, action="store_true")
+    parser.add_argument("--interactive", action="store_true",
+                        help="open the signed candidate setup with no arguments and check every staged file")
     parser.add_argument("--previous", required=True, type=Path, help="official v8.2.8 setup")
     parser.add_argument("--setup", required=True, type=Path, help="v8.2.10 setup")
     parser.add_argument("--sha256", required=True, help="expected v8.2.10 setup digest")
@@ -104,6 +121,9 @@ def main():
     expected = {name: sha(args.stage / name) for name in OLD_PROGRAMS}
     require(expected != OLD_PROGRAMS, "candidate payload is the baseline")
     require(not any(args.stage.rglob("test_*.exe")), "test helper in installer payload")
+    if args.interactive:
+        expected = {p.relative_to(args.stage).as_posix(): sha(p) for p in args.stage.rglob("*") if p.is_file()}
+        require("opengl32sw.dll" in expected and "platforms/qwindows.dll" in expected, "incomplete Qt runtime")
     for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
         require(registered(view) is None, "use a clean VM without an existing Dinero installation")
     programs = Path(os.environ.get("ProgramW6432") or os.environ["ProgramFiles"])
@@ -122,7 +142,8 @@ def main():
         os.environ["PATH"] = str(target) + os.pathsep + os.environ["PATH"]
 
         def upgrade():
-            install(setup, args.sha256.lower(), "8.2.10", target, expected, choose_path=False)
+            install(setup, args.sha256.lower(), "8.2.10", target, expected, choose_path=False,
+                    interactive=args.interactive)
             subprocess.run([sys.executable, "-B", "-O", Path(__file__).with_name("test_desktop_wallet_upgrade.py"),
                             installed, fixture, desktop], check=True, timeout=900)
 

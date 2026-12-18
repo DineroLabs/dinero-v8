@@ -153,6 +153,17 @@ The installed daemon opens the ordinary full-history wallets. Only the
 separate regtest helper supplies the Orchard activation schedule for the
 second case. The last install restores the baseline and opens both sets
 of test wallets in their original folders.
-A silent install cannot verify the visible installer pages. Check those
-separately. The installed GUI smoke also checks that an empty H99,677
-profile starts automatically and that the child node uses the saved folder.
+
+Add `--interactive` to observe the signed v8.2.10 setup. The test requires
+the registered v8.2.8 path, checks the publisher and timestamp, launches
+the candidate without arguments and compares every staged file after setup.
+The initial installation and final rollback still run silently. Record the
+pages in order. Fail the rehearsal if setup asks for a folder, a snapshot,
+an index or a wallet. The license and Windows elevation prompts are expected.
+
+Check the installed desktop separately under a disposable user's ordinary
+profile with a populated old wallet registry. Open it twice without a data
+directory argument. Verify that both launches reach the same recovered
+wallets without a setup wizard, that the old files remain intact and that
+the second launch creates no duplicate folder. The empty H99,677 profile
+smoke checks a different path.
