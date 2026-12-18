@@ -58,16 +58,58 @@ def select(root, mode="default"):
     return json.loads(run(desktop, "--fixture", daemon, str(root), mode))
 
 
+def shielded_file(folder, version=0, populated=True):
+    path = folder / "blockchain" / "shielded_nullifiers.db"
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("CREATE TABLE nullifiers(nullifier BLOB PRIMARY KEY NOT NULL, block_height INTEGER NOT NULL)")
+        if populated:
+            db.executemany("INSERT INTO nullifiers VALUES (?, ?)",
+                           [(bytes([i]) * 32, height) for i, height in enumerate((10088, 10100, 10158))])
+        db.execute(f"PRAGMA user_version={version}")
+        db.commit()
+    return path
+
+
+def shielded_controls(root):
+    for case in ("stamped", "empty", "uninitialized", "legacy_layout", "no_wallet", "sidecar"):
+        folder = root / case
+        folder.mkdir(parents=True)
+        (folder / "fixture-only").touch()
+        old = folder / "Dinero"
+        run(fixture, str(old), *([] if case == "legacy_layout" else ["ready"]))
+        if case != "no_wallet":
+            wallet(old, "Oscar", 19, True)
+        cache = shielded_file(old, version=int(case == "stamped"), populated=case != "empty")
+        if case == "uninitialized":
+            cache.write_bytes(b"")
+        if case == "sidecar":
+            Path(str(cache) + "-wal").write_bytes(b"do not ignore a journal")
+        before = cache.read_bytes(), files(old)
+        result = select(folder)
+        check(not result["problem"] and result["writes"] == 0 and
+              Path(result["directory"]) == old and not result["active"], (case, result))
+        check(before == (cache.read_bytes(), files(old)), (case, "changed original"))
+        if case == "sidecar":
+            check(Path(str(cache) + "-wal").read_bytes() == b"do not ignore a journal", "changed journal")
+        print("PASS shielded no automatic copy", case, flush=True)
+
+
 def scenario(root, mode):
     root.mkdir()
     (root / "fixture-only").touch()
     old = root / "Dinero"
     current = root / "Dinero-current-1"
-    run(fixture, str(old), "148375")
+    rebuild = mode == "unstamped_ready"
+    run(fixture, str(old), "ready" if rebuild else "148375")
     wallet(old, "Oscar", 19, True)
     wallet(old, "Other wallet", 24)
     (old / "hd_wallet").mkdir()
     (old / "hd_wallet" / "fixture").write_bytes(b"synthetic store")
+    if rebuild:
+        cache = shielded_file(old)
+        original_db = cache.read_bytes()
+        status = run(daemon, "--legacy-snapshot-status", "--datadir", str(old))
+        check("legacy_snapshot_status=shielded_history_rebuild" in status, status)
     action = "default"
     if mode == "orphan":
         with closing(sqlite3.connect(old / "wallet_registry.db")) as reg:
@@ -105,6 +147,10 @@ def scenario(root, mode):
         return
     check(not first["problem"] and first["earlier"] and not first["pending"], (mode, first))
     recovered = Path(first["earlier"])
+    if rebuild:
+        check(original_db == cache.read_bytes(), "original shielded file changed")
+        check(not (recovered / "blockchain").exists(), "copied unverified chain state")
+        check(not list(cache.parent.glob(cache.name + "-*")), "created a SQLite sidecar")
     check(recovered not in {old, current} and "state=complete" in (recovered / marker).read_text(),
           (mode, first))
     check(Path(first["directory"]) == (current if mode == "both" else recovered), (mode, first))
@@ -197,10 +243,11 @@ with tempfile.TemporaryDirectory(prefix="Dinero desktop upgrade ") as tmp:
     no_copy(Path(tmp) / "legacy-empty", legacy=True)
     registry_probe(Path(tmp) / "wal")
     unsupported(Path(tmp) / "unknown")
+    shielded_controls(Path(tmp) / "shielded")
     # The regular production preflight reserves 32 GiB plus space for copies.
     if shutil.disk_usage(tmp).free < (32 << 30) + (8 << 20):
         print("SKIP insufficient free space for the full-history preflight")
         sys.exit(77)
-    for case in ("plain", "empty", "both", "interrupted", "completed", "orphan", "missing"):
+    for case in ("plain", "empty", "both", "interrupted", "completed", "orphan", "missing", "unstamped_ready"):
         scenario(Path(tmp) / case, case)
         print("PASS", case, flush=True)

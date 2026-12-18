@@ -19,7 +19,7 @@ inline constexpr char kRecoveredWalletDirKey[] = "data/recovered_wallet_dir_v1";
 QString NewDesktopWalletFolder(const QString& parent, const QString& prefix);
 
 struct WalletFolderStatus {
-    enum class History { Missing, CurrentOrFull, Legacy } history;
+    enum class History { Missing, CurrentOrFull, Legacy, ShieldedRebuild } history;
     bool hasWallets;
 };
 std::optional<WalletFolderStatus> ParseWalletFolderStatus(const QString& output);

@@ -35,6 +35,11 @@ void tests() {
     check(!ParseWalletFolderStatus("wallet_material=empty\nlegacy_snapshot_status=newer"), "unknown");
     const auto old = ParseWalletFolderStatus("log\r\nwallet_material=present\r\nlegacy_snapshot_status=legacy_wallets\r\n");
     check(old && old->history == History::Legacy && old->hasWallets, "Windows status");
+    const auto rebuild = ParseWalletFolderStatus(
+        "wallet_material=present\r\nlegacy_snapshot_status=shielded_history_rebuild\r\n");
+    check(rebuild && rebuild->history == History::ShieldedRebuild && rebuild->hasWallets, "shielded rebuild");
+    check(!ParseWalletFolderStatus("wallet_material=empty\nlegacy_snapshot_status=shielded_history_rebuild"),
+          "a history rebuild cannot select an empty wallet");
     QTemporaryDir root;
     check(root.isValid(), "temp folder");
     const auto original = root.filePath("Dinero");

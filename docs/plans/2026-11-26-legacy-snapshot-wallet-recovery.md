@@ -36,7 +36,8 @@ lock. A running node must identify the selected folder before Qt can use it.
 
 | What Dinero finds | What happens automatically |
 | --- | --- |
-| A current snapshot or full archive | Keep the working folder. Core can upgrade an eligible full archive index offline and verifies the rollback backup. |
+| A working current snapshot or full archive | Keep the working folder. Core can upgrade an eligible full archive index offline and verifies the rollback backup. |
+| A READY chain database alongside a populated, unstamped shielded database and supported wallets | Verify and copy the wallets to a separate folder and synchronize from genesis. Preserve both original databases. |
 | A new installation | Start in the standard folder. |
 | An old snapshot with a verified empty wallet set | Create a separate current folder, leave the old one intact and remember the new location. |
 | An old snapshot or missing index with supported wallets | Check available space, copy all recognized wallets into a separate full-history folder, verify the copy and synchronize from genesis. |
@@ -50,6 +51,13 @@ An encrypted wallet still needs the owner's unlock. A new full-history
 destination currently needs 32 GiB free plus twice the wallet data. If that
 drive is unsuitable, the owner can choose another. Explicit operator
 `-datadir` starts retain their maintenance prompts.
+
+Core reports `shielded_history_rebuild` only when it can confirm the matching
+network, the separated READY layout and a populated version-zero nullifier
+table. A pending SQLite journal prevents that classification. A legacy layout,
+a stamped cache or an empty table cannot trigger this recovery. The desktop
+never treats those rows as proof that a note was spent. The normal node startup
+check still refuses to import or overwrite the ambiguous rows in place.
 
 The app remembers the destination before writing. It requires a completed
 marker, a matching source, a registry and matching wallet IDs and names.

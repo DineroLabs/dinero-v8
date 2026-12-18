@@ -646,6 +646,47 @@ AdoptionReport Fail(Plan* plan, const Refusal& refusal, const fs::path& target) 
 }
 } // namespace
 
+bool HasUnstampedShieldedRows(const fs::path& cache) {
+    // Immutable readers cannot see journaled updates. Leave any such store
+    // to normal startup, which can perform SQLite's own recovery under lock.
+    for (const auto* suffix : {"-wal", "-shm", "-journal"}) {
+        auto companion = cache;
+        companion += suffix;
+        std::error_code error;
+        const auto type = fs::symlink_status(companion, error).type();
+        if (type != fs::file_type::not_found ||
+            (error && error != std::errc::no_such_file_or_directory)) return false;
+    }
+    Db db;
+    if (sqlite3_open_v2(ImmutableUri(cache).c_str(), &db.raw, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nullptr) != SQLITE_OK ||
+        sqlite3_db_readonly(db.raw, "main") != 1 ||
+        sqlite3_db_config(db.raw, SQLITE_DBCONFIG_TRUSTED_SCHEMA, 0, nullptr) != SQLITE_OK)
+        throw std::runtime_error("Cannot inspect shielded history");
+    Statement version;
+    if (sqlite3_prepare_v2(db.raw, "PRAGMA user_version", -1, &version.raw, nullptr) != SQLITE_OK ||
+        sqlite3_step(version.raw) != SQLITE_ROW || sqlite3_column_type(version.raw, 0) != SQLITE_INTEGER)
+        throw std::runtime_error("Cannot read shielded history version");
+    if (sqlite3_column_int64(version.raw, 0) != 0) return false;
+
+    // Only a populated ordinary table qualifies. A failed read, a view or
+    // a future schema must never be treated as evidence of an old store.
+    Statement table;
+    if (sqlite3_prepare_v2(db.raw, "SELECT 1 FROM sqlite_schema WHERE name='nullifiers' "
+            "AND type='table' AND upper(sql) NOT LIKE '%VIRTUAL%'", -1, &table.raw, nullptr) != SQLITE_OK)
+        throw std::runtime_error("Cannot inspect shielded history table");
+    const int kind = sqlite3_step(table.raw);
+    if (kind == SQLITE_DONE) return false;
+    if (kind != SQLITE_ROW) throw std::runtime_error("Cannot determine shielded history schema");
+    Statement rows;
+    if (sqlite3_prepare_v2(db.raw, "SELECT nullifier,block_height FROM main.nullifiers LIMIT 1",
+            -1, &rows.raw, nullptr) != SQLITE_OK)
+        throw std::runtime_error("Cannot read shielded history table");
+    const int result = sqlite3_step(rows.raw);
+    if (result != SQLITE_ROW && result != SQLITE_DONE)
+        throw std::runtime_error("Cannot determine whether shielded history is populated");
+    return result == SQLITE_ROW;
+}
+
 bool WalletRegistryHasRows(const fs::path& registry) {
     try {
         return ReadRegistryCopy(registry, [](sqlite3* db) {

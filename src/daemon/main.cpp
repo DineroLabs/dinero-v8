@@ -299,8 +299,9 @@ int RunLegacySnapshotStatus(const dinero::daemon::DatadirGuard& guard, int argc,
         }
         // A remembered separate profile can be current yet empty. The GUI
         // needs both facts under the same directory lock before switching.
-        const auto report = [&](const char* kind) {
+        const auto report = [&](const char* kind, bool rebuild_shielded = false) {
             const bool wallets = HasLegacyWalletMaterial(guard.DataDir());
+            if (wallets && rebuild_shielded) kind = "shielded_history_rebuild";
             std::cout << "wallet_material=" << (wallets ? "present" : "empty") << '\n'
                       << "legacy_snapshot_status="
                       << (kind ? kind : (wallets ? "legacy_wallets" : "legacy_empty")) << '\n';
@@ -320,13 +321,16 @@ int RunLegacySnapshotStatus(const dinero::daemon::DatadirGuard& guard, int argc,
             RequireUnlinkedMaintenancePath(sidecar, false, true);
         }
         const auto version = dinero::ReadWalletIndexSchemaVersionReadOnly(index_path);
-        if (!version || *version != 2) {
-            return report("current_or_full");
-        }
-        const bool imported = dinero::WalletIndexHasImportedSnapshotMarkerReadOnly(index_path);
-        if (!imported) {
-            return report("current_or_full");
-        }
+        const bool imported = version && *version == 2 &&
+            dinero::WalletIndexHasImportedSnapshotMarkerReadOnly(index_path);
+        // Some full-history profiles also cannot open. Check the exact
+        // READY + unstamped/populated combination refused by LoadShieldedState.
+        // The cache alone says nothing about a legacy layout's authority.
+        const auto cache = blockchain / "shielded_nullifiers.db";
+        RequireUnlinkedMaintenancePath(cache, false, true);
+        const bool unstamped = std::filesystem::is_regular_file(cache) &&
+            dinero::daemon::HasUnstampedShieldedRows(cache);
+        if (!imported && !unstamped) return report("current_or_full");
         const auto chain_path = blockchain / "chaindb";
         RequireUnlinkedMaintenancePath(chain_path, true);
         dinero::ChainDB chain;
@@ -336,10 +340,8 @@ int RunLegacySnapshotStatus(const dinero::daemon::DatadirGuard& guard, int argc,
         if (!genesis.ok() ||
             genesis.value() != dinero::uint256::FromHexUnsafe(dinero::Params().genesis_hash))
             throw std::runtime_error("Chain genesis does not match selected network");
-        if (dinero::storage::ReadOrchardSnapshotBase(chain)) {
-            return report("current_or_full");
-        }
-        return report(nullptr);
+        if (imported && !dinero::storage::ReadOrchardSnapshotBase(chain)) return report(nullptr);
+        return report("current_or_full", unstamped && chain.hasSeparatedShieldedState());
     } catch (const std::exception& error) {
         std::cerr << "Legacy snapshot status refused: " << error.what() << '\n';
         return 1;

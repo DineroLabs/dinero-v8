@@ -109,6 +109,11 @@ std::string RecoveryTargetState(const std::filesystem::path& datadir);
 // SQLite journals. Throws if an empty registry cannot be verified.
 bool WalletRegistryHasRows(const std::filesystem::path& registry);
 
+// Offline desktop preflight only. A positive result is a reason to rebuild
+// history in a different folder only after checking ChainDB's READY layout.
+// Never authorizes importing, tagging or removing the original database.
+bool HasUnstampedShieldedRows(const std::filesystem::path& cache);
+
 // Machine-readable lines for the desktop app. First line is the format version.
 void PrintAdoptionReport(std::ostream& out, const AdoptionReport& report, bool adopted);
 

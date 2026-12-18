@@ -50,6 +50,8 @@ std::optional<WalletFolderStatus> ParseWalletFolderStatus(const QString& output)
     const bool wallets = material == "present";
     if (kind == "current_or_full") return WalletFolderStatus{History::CurrentOrFull, wallets};
     if (kind == "missing") return WalletFolderStatus{History::Missing, wallets};
+    if (kind == "shielded_history_rebuild" && wallets)
+        return WalletFolderStatus{History::ShieldedRebuild, true};
     if (kind == (wallets ? "legacy_wallets" : "legacy_empty"))
         return WalletFolderStatus{History::Legacy, wallets};
     return std::nullopt;
@@ -152,7 +154,8 @@ WalletStartup SelectDesktopWallet(QSettings& settings, const QString& original,
     bool twoSets = false;
     if (!selected.isEmpty()) {
         const auto current = inspect(selected);
-        if (!current || current->history == History::Legacy) return {{}, "no_status", selected};
+        if (!current || current->history == History::Legacy || current->history == History::ShieldedRebuild)
+            return {{}, "no_status", selected};
         twoSets = current->hasWallets;
     }
     const auto pending = ResumableWalletRecoveryTarget(settings, original);
