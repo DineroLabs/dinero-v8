@@ -66,7 +66,7 @@ void Startup(const std::string& fault, bool separated = true) {
     }
     if (fault == "unstamped_cache") {
         sqlite3* sql = nullptr;
-        Setup(sqlite3_open(cache_path.c_str(), &sql) == SQLITE_OK, "open cache for legacy provenance fixture");
+        Setup(sqlite3_open(cache_path.string().c_str(), &sql) == SQLITE_OK, "open cache for legacy provenance fixture");
         const auto result = sqlite3_exec(sql, "PRAGMA user_version=0", nullptr, nullptr, nullptr);
         sqlite3_close(sql); Setup(result == SQLITE_OK, "unset cache provenance");
     }
