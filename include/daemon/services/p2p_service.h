@@ -7,6 +7,7 @@
 #include "daemon/services/header_refresh_coalescer.h"
 #include "daemon/services/stale_tip_recovery.h"  // issue #214: StaleTipState + decision
 #include "daemon/services/anchor_reconnect_policy.h"  // 2026-09-16: connect-only gap fix
+#include "daemon/services/block_ingress_gate.h"
 #include "primitives/uint256.h"
 #include "network/bounded_worker.h"
 #include "network/port_mapper.h"
@@ -378,6 +379,9 @@ private:
     // dependency cycles so a stopped service graph can actually be destroyed.
     void ReleaseStoppedDependencies();
     std::unique_ptr<::P2PManager> p2p_mgr_;
+    // P2P peer handlers are concurrent. Only one handler may ingest a given
+    // block payload until its callback returns; different blocks stay parallel.
+    BlockIngressGate block_ingress_gate_;
 
     // Logger dependencies (dual pattern during migration):
     // - logger_: Legacy LoggerService (keep for compatibility during migration)
