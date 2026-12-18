@@ -23,6 +23,7 @@
 #include <QFrame>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLinearGradient>
 #include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
@@ -31,41 +32,75 @@
 #include <QTimer>
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 
 namespace {
+QString rateText(double hashes) {
+    if (hashes >= 1e9) return DesktopShell::tr("%1 GH/s").arg(hashes/1e9, 0, 'f', 2);
+    if (hashes >= 1e6) return DesktopShell::tr("%1 MH/s").arg(hashes/1e6, 0, 'f', 2);
+    if (hashes >= 1e3) return DesktopShell::tr("%1 kH/s").arg(hashes/1e3, 0, 'f', 2);
+    return DesktopShell::tr("%1 H/s").arg(hashes, 0, 'f', 1);
+}
+
 // Keep the series on the mining page so moving it to a window preserves it.
 class RatePlot final : public QWidget {
+    static constexpr int capacity = 90;
     QVector<double> data;
 public:
     RatePlot() {
-        setMinimumSize(110,48);
+        setObjectName("miningRatePlot");
+        setMinimumSize(110, 30);
         setAccessibleName(DesktopShell::tr("Local hashrate, most recent 90 samples"));
+        describe();
     }
     void sample(double value) {
-        if (!std::isfinite(value) || value<=0) {
+        if (!std::isfinite(value) || value <= 0) {
             if (data.isEmpty()) return;
             data.clear();
         } else {
             data.append(value);
-            if(data.size()>90)data.removeFirst();
+            if (data.size() > capacity) data.removeFirst();
         }
+        describe();
         update();
     }
+private:
+    void describe() {
+        QString text = DesktopShell::tr("Local mining speed over the last 90 seconds. The bright bar is the latest reading.");
+        if (!data.isEmpty()) {
+            const auto average = std::accumulate(data.cbegin(), data.cend(), 0.) / data.size();
+            text += QLatin1Char('\n') + DesktopShell::tr("Now %1 · Average %2")
+                                           .arg(rateText(data.last()), rateText(average));
+        }
+        setToolTip(text);
+        setAccessibleDescription(text);
+    }
     void paintEvent(QPaintEvent*) override {
+        if (data.isEmpty()) return;
         QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing);
-        const QRectF box=QRectF(rect()).adjusted(3,5,-3,-5);
-        p.setPen(palette().color(QPalette::Mid));
-        p.drawLine(box.bottomLeft(),box.bottomRight());
-        if(data.isEmpty())return;
-        const double high=*std::max_element(data.begin(),data.end());
-        QPolygonF series;
-        for(int i=0;i<data.size();++i)
-            series.append({box.right()-(data.size()-1-i)*box.width()/89.,
-                           box.bottom()-box.height()*data.at(i)/high});
-        p.setPen(QPen(QColor(DesktopStyle::light()?"#91501a":"#efb573"),2));
-        p.drawPolyline(series);
-        p.drawEllipse(series.last(),2.,2.);
+        const bool light = DesktopStyle::light();
+        const double high = *std::max_element(data.cbegin(), data.cend());
+        // Zero-based scale. Leave unused time blank during startup. On narrow
+        // windows combine older samples while keeping the newest reading exact.
+        const int columns = std::clamp(width() / 4, 2, capacity);
+        const int start = capacity - int(data.size());
+        const int bottom = height() - 2;
+        for (int i = 0; i < columns; ++i) {
+            const int first = std::max(0, i * (capacity - 1) / (columns - 1) - start);
+            const bool latest = i == columns - 1;
+            const int end = latest ? int(data.size()) : (i + 1) * (capacity - 1) / (columns - 1) - start;
+            if (end <= first) continue;
+            const auto mean = std::accumulate(data.cbegin()+first, data.cbegin()+end, 0.) / (end-first);
+            const int left = i * width() / columns;
+            const int right = (i+1) * width() / columns;
+            const int top = bottom - std::max(2, qRound((bottom - 2) * (mean / high)));
+            QLinearGradient fill(0, top, 0, bottom);
+            fill.setColorAt(0, light ? QColor("#a84908") : QColor(latest ? "#ffdb53" : "#ffa638"));
+            fill.setColorAt(1, light ? QColor(190, 81, 0, 75) : QColor(233, 101, 10, 38));
+            p.fillRect(left, top, right-left-1, bottom-top, fill);
+            if (latest)
+                p.fillRect(left, top, right-left-1, 2, light ? QColor("#652600") : QColor("#ffe470"));
+        }
     }
 };
 QString plain(QLabel* l) {
@@ -105,10 +140,13 @@ void DesktopShell::buildOperations(){
 
     auto* bar = card();
     auto* grid = new QGridLayout(bar);
+    grid->setContentsMargins(12, 5, 12, 5);
+    grid->setVerticalSpacing(3);
     auto* summary = new QWidget;
     miningSummary = summary;
     auto* stats = new QGridLayout(summary);
     stats->setContentsMargins(0, 0, 0, 0);
+    stats->setVerticalSpacing(0);
     auto* tag = label(tr("LOCAL MINING"));
     tag->setProperty("eyebrow", true);
     rate = label({}, "desktopRate");
@@ -298,10 +336,7 @@ void DesktopShell::refreshed(){
     if(rate){
         const double hashes=win->currentHashrate();
         const bool measured=win->isMiningLocal()&&std::isfinite(hashes)&&hashes>0.;
-        rate->setText(!win->isMiningLocal()?tr("Idle"):!measured?tr("Measuring…"):
-            hashes>=1e9?tr("%1 GH/s").arg(hashes/1e9,0,'f',2):
-            hashes>=1e6?tr("%1 MH/s").arg(hashes/1e6,0,'f',2):
-            hashes>=1e3?tr("%1 kH/s").arg(hashes/1e3,0,'f',2):tr("%1 H/s").arg(hashes,0,'f',1));
+        rate->setText(!win->isMiningLocal()?tr("Idle"):!measured?tr("Measuring…"):rateText(hashes));
         QStringList available;
         for(auto* sensor:{win->lblCpuTemp_,win->lblPowerStatus_,win->lblGpuThermalsOverview_,win->lblRewardsMaturing_}){
             const auto value=plain(sensor).simplified();

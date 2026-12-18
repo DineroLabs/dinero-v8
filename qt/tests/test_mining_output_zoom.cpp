@@ -70,6 +70,46 @@ private Q_SLOTS:
         QSettings().remove("mining");
         QSettings().setValue("desktop/reducedMotion", false);
     }
+    void compactRateBarsTrackLocalMining() {
+        QSettings().setValue("mining/immersive", true);
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto* plot = window->findChild<QWidget*>("miningRatePlot");
+        QVERIFY(plot && plot->isVisible());
+        auto* timer = plot->findChild<QTimer*>();
+        QVERIFY(timer && timer->isActive());
+        QCOMPARE(timer->interval(), 1000);
+        timer->stop();
+        auto tick = [&](double rate) {
+            window->mining_stats_.current_hashrate = rate;
+            QVERIFY(QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection));
+        };
+        const auto idle = plot->toolTip();
+        const auto empty = plot->grab().toImage();
+        tick(1e6);
+        QCOMPARE(plot->toolTip(), idle);
+        window->isMining_ = true;
+        tick(8e6);
+        for (int i = 0; i < 45; ++i) {
+            tick(1e6);
+            tick(2e6);
+        }
+        QVERIFY(plot->toolTip().contains("2.00 MH/s"));
+        QVERIFY(plot->toolTip().contains("1.50 MH/s"));
+        QCOMPARE(plot->accessibleDescription(), plot->toolTip());
+        QVERIFY(plot->grab().toImage() != empty);
+        tick(std::numeric_limits<double>::quiet_NaN());
+        QCOMPARE(plot->toolTip(), idle);
+        tick(3e6);
+        tick(0.);
+        QCOMPARE(plot->grab().toImage(), empty);
+        tick(1e6);
+        window->isMining_ = false;
+        tick(1e6);
+        QCOMPARE(plot->toolTip(), idle);
+        QCOMPARE(plot->grab().toImage(), empty);
+        QVERIFY(!window->minerCtrl_->running());
+    }
     void immersiveSettingsAndLog() {
         QSettings().setValue("mining/cinemaFps", 0);
         QSettings().setValue("mining/rainDensity", 101);
