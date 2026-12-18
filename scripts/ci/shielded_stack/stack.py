@@ -9,6 +9,8 @@ import subprocess
 import tarfile
 import tomllib
 
+from owned_patches import apply_patch
+
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 BACKEND = Path("rust/orchard_backend")
@@ -111,8 +113,7 @@ def prepare(source, out, archive, variant, install=False):
             shutil.copytree(vendor / f"{name}-{version}", local)
             (local / ".cargo-checksum.json").unlink()
             if variant != "revert-" + name:
-                subprocess.run(["git", "apply", "--whitespace=error", str(out / "bundle" / (name + ".patch"))],
-                               cwd=local, check=True)
+                apply_patch(name, local, out / "bundle" / (name + ".patch"))
             suffix += f"{name} = {{ path = {json.dumps(str(local))} }}\n"
         with (backend / "Cargo.toml").open("a") as f:
             f.write(suffix)

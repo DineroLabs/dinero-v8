@@ -20,7 +20,11 @@ import tomllib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-PIN = json.loads((ROOT / "scripts/ci/shielded_stack/stack.json").read_text())
+TOOLS = ROOT / "scripts/ci/shielded_stack"
+sys.path.insert(0, str(TOOLS))
+from owned_patches import apply_patch, verify_patch
+
+PIN = json.loads((TOOLS / "stack.json").read_text())
 BUNDLE = HERE / "dinero-shielded-stack.tar"
 OUTPUT = HERE / "materialized"
 MEMBERS = {"dinero-rust-sources.tar.gz", "orchard.patch", "halo2_proofs.patch", "Cargo.lock"}
@@ -40,6 +44,8 @@ def check_existing():
     listing = OUTPUT / "CONTENTS.sha256"
     if not listing.is_file():
         return False
+    for name in CRATES:
+        verify_patch(name, OUTPUT / "overrides" / name)
     expected = json.loads(listing.read_text())
     if expected != files_hashes(OUTPUT):
         raise ValueError("materialized owned Rust source has changed; remove it and rerun materialize.py")
@@ -113,7 +119,7 @@ def materialize():
             (override / ".cargo-checksum.json").unlink()
             patch = stage / (name + ".patch")
             patch.write_bytes(payload[name + ".patch"])
-            subprocess.run(["git", "apply", "--whitespace=error", str(patch)], cwd=override, check=True)
+            apply_patch(name, override, patch)
             patch.unlink()
         (stage / "CONTENTS.sha256").write_text(json.dumps(files_hashes(stage), sort_keys=True) + "\n")
         try:
