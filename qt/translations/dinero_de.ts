@@ -11059,6 +11059,14 @@ Code: %1</translation>
         <translation>Lokale Hashrate, letzte 90 Messwerte</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Lokale Mining-Geschwindigkeit der letzten 90 Sekunden. Der helle Balken zeigt den letzten Messwert.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Jetzt %1 · Durchschnitt %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Aktualisiert %1 · Kann gesperrtes Guthaben enthalten</translation>
     </message>

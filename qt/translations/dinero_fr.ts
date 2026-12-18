@@ -771,6 +771,14 @@
         <translation>Taux de hachage local, 90 dernières mesures</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Vitesse de minage locale sur les 90 dernières secondes. La barre lumineuse indique la dernière mesure.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Actuellement %1 · Moyenne %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Mis à jour %1  ·  Peut inclure des fonds bloqués</translation>
     </message>

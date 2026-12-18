@@ -771,6 +771,14 @@
         <translation>مقامی ہیش ریٹ، تازہ ترین 90 نمونے</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>پچھلے 90 سیکنڈ میں اس آلے پر مائننگ کی رفتار۔ روشن ستون تازہ ترین پیمائش دکھاتا ہے۔</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>ابھی ⁨%1⁩ · اوسط ⁨%2⁩</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>اپ ڈیٹ %1  ·  لاک شدہ رقم شامل ہو سکتی ہے</translation>
     </message>

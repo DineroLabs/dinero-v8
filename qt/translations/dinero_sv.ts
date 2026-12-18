@@ -11050,6 +11050,14 @@ Kod: %1</translation>
         <translation>Lokal hashhastighet, de senaste 90 mätvärdena</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Lokal utvinningshastighet under de senaste 90 sekunderna. Den ljusa stapeln visar den senaste mätningen.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Nu %1 · Genomsnitt %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Uppdaterat %1 · Kan innehålla låsta medel</translation>
     </message>

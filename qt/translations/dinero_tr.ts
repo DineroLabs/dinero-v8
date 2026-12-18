@@ -11050,6 +11050,14 @@ Kod: %1</translation>
         <translation>Yerel hash hızı, son 90 ölçüm</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Bu cihazın son 90 saniyedeki madencilik hızı. Parlak çubuk en son ölçümü gösterir.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Şimdi %1 · Ortalama %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Güncelleme %1 · Kilitli fonları içerebilir</translation>
     </message>

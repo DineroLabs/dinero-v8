@@ -11059,6 +11059,14 @@ Kod: %1</translation>
         <translation>Lokalna brzina hashiranja, posljednjih 90 mjerenja</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Brzina rudarenja na ovom uređaju u posljednjih 90 sekundi. Svijetli stupac pokazuje najnovije mjerenje.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Sada %1 · Prosjek %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Ažurirano %1 · Može uključivati zaključana sredstva</translation>
     </message>

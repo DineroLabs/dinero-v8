@@ -771,6 +771,14 @@
         <translation>ローカルハッシュレート、直近 90 サンプル</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>直近90秒間のこの端末のマイニング速度です。明るい棒は最新の測定値を示します。</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>現在 %1 · 平均 %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>更新 %1  ·  ロック中の資金が含まれる場合があります</translation>
     </message>

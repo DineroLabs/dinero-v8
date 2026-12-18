@@ -771,6 +771,14 @@
         <translation>স্থানীয় হ্যাশরেট, সর্বশেষ 90টি নমুনা</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>গত 90 সেকেন্ডে এই ডিভাইসের মাইনিং গতি। উজ্জ্বল দণ্ডটি সর্বশেষ পরিমাপ দেখায়।</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>এখন %1 · গড় %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>হালনাগাদ %1  ·  লক করা অর্থ অন্তর্ভুক্ত থাকতে পারে</translation>
     </message>

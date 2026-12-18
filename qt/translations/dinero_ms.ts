@@ -771,6 +771,14 @@
         <translation>Kadar cincang setempat, 90 sampel terkini</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Kelajuan perlombongan pada peranti ini sepanjang 90 saat yang lalu. Bar yang cerah menunjukkan bacaan terkini.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Sekarang %1 · Purata %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Dikemas kini %1  ·  Mungkin termasuk dana terkunci</translation>
     </message>

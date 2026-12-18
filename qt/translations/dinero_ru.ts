@@ -11050,6 +11050,14 @@ Code: %1</source>
         <translation>Локальный хешрейт, последние 90 замеров</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Скорость майнинга на этом устройстве за последние 90 секунд. Яркий столбец показывает последнее измерение.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Сейчас %1 · В среднем %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Обновлено %1 · Возможны заблокированные средства</translation>
     </message>

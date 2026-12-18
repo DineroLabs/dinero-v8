@@ -8755,6 +8755,14 @@ Koda: %1</translation>
             <source>Local hashrate, most recent 90 samples</source>
             <translation>Lokalna hitrost zgoščevanja, zadnjih 90 meritev</translation>
         </message>
+    <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Hitrost rudarjenja v tej napravi v zadnjih 90 sekundah. Svetli stolpec prikazuje zadnjo meritev.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Zdaj %1 · Povprečje %2</translation>
+    </message>
         <message>
             <source>Updated %1  ·  May include locked funds</source>
             <translation>Posodobljeno %1 · Lahko vključuje zaklenjena sredstva</translation>

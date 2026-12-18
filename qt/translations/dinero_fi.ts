@@ -771,6 +771,14 @@
         <translation>Paikallinen hajautusnopeus, viimeiset 90 näytettä</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Paikallinen louhintanopeus viimeisten 90 sekunnin ajalta. Kirkas pylväs näyttää uusimman mittaustuloksen.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Nyt %1 · Keskiarvo %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Päivitetty %1  ·  Voi sisältää lukittuja varoja</translation>
     </message>

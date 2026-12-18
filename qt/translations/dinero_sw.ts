@@ -771,6 +771,14 @@
         <translation>Kasi ya heshi ya ndani, sampuli 90 za mwisho</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Kasi ya uchimbaji kwenye kifaa hiki katika sekunde 90 zilizopita. Nguzo angavu inaonyesha kipimo cha hivi karibuni.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Sasa %1 · Wastani %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Imesasishwa %1  ·  Huenda ikajumuisha fedha zilizofungwa</translation>
     </message>

@@ -771,6 +771,14 @@
         <translation>Lokale hashrate, laatste 90 metingen</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Lokale miningsnelheid in de afgelopen 90 seconden. De heldere staaf toont de laatste meting.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Nu %1 · Gemiddeld %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Bijgewerkt %1  ·  Kan geblokkeerd geld bevatten</translation>
     </message>

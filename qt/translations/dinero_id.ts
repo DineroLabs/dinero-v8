@@ -771,6 +771,14 @@
         <translation>Hashrate lokal, 90 sampel terbaru</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Kecepatan penambangan lokal selama 90 detik terakhir. Batang terang menunjukkan hasil pengukuran terbaru.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Sekarang %1 · Rata-rata %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Diperbarui %1  ·  Mungkin termasuk dana terkunci</translation>
     </message>

@@ -11050,6 +11050,14 @@ Code: %1</source>
         <translation>本地算力，最近 90 次采样</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>此设备最近 90 秒的挖矿速度。高亮的柱形表示最新的测量值。</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>当前 %1 · 平均 %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>更新于 %1 · 可能包含已锁定的资金</translation>
     </message>

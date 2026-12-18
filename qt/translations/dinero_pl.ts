@@ -11050,6 +11050,14 @@ Kod: %1</translation>
         <translation>Lokalna moc obliczeniowa, ostatnie 90 próbek</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Prędkość wydobycia na tym urządzeniu w ciągu ostatnich 90 sekund. Jasny słupek pokazuje ostatni pomiar.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Teraz %1 · Średnia %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Aktualizacja %1 · Może obejmować zablokowane środki</translation>
     </message>

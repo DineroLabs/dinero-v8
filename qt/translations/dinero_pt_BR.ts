@@ -11050,6 +11050,14 @@ Código: %1</translation>
         <translation>Taxa de hash local, últimas 90 amostras</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Velocidade de mineração local nos últimos 90 segundos. A barra mais clara indica a medição mais recente.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Agora %1 · Média %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Atualizado %1 · Pode incluir fundos bloqueados</translation>
     </message>

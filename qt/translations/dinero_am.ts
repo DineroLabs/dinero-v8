@@ -771,6 +771,14 @@
         <translation>የዚህ መሣሪያ የሃሽ ፍጥነት፣ የቅርብ ጊዜ 90 ናሙናዎች</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>ባለፉት 90 ሰከንዶች የዚህ መሣሪያ የማዕድን ማውጣት ፍጥነት። ደማቁ አሞሌ የቅርብ ጊዜውን ልኬት ያሳያል።</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>አሁን %1 · አማካይ %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>የታደሰው %1  ·  የተቆለፈ ገንዘብ ሊያካትት ይችላል</translation>
     </message>
