@@ -5890,6 +5890,27 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_unreadable_block_set.cpp)
   message(STATUS "✅ UnreadableBlockSet concurrency test enabled")
 endif()
 
+# Heap-corruption regression: concurrent duplicate block ingress must have a
+# single owner until the chainstate callback returns.
+add_executable(test_block_ingress_gate
+  tests/daemon/test_block_ingress_gate.cpp
+)
+add_dependencies(test_block_ingress_gate gtest)
+target_link_libraries(test_block_ingress_gate PRIVATE
+  gtest
+  Threads::Threads
+)
+target_include_directories(test_block_ingress_gate PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+add_test(NAME BlockIngressGate COMMAND test_block_ingress_gate)
+set_tests_properties(BlockIngressGate PROPERTIES
+  LABELS "daemon;concurrency"
+  TIMEOUT 30
+)
+
 # Double-teardown regression: DaemonApp::Stop exactly-once gate (stop_gate.h)
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_stop_gate.cpp)
   add_executable(test_stop_gate
