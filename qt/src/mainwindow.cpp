@@ -6963,8 +6963,12 @@ void MainWindow::updateWalletBalanceDisplay() {
     const bool stale = walletBalanceAccepted_ && walletBalanceUnavailable_;
     const bool limited = walletBalanceAccepted_ &&
         (!walletSendReady_ || walletTransparentV3SendReady_ || stale);
-    lblBalanceScope_->setVisible(limited);
-    if (stale) {
+    const bool catchingUpBeforeFirstBalance = !walletBalanceAccepted_ &&
+        walletBalanceUnavailable_ && walletCatchUp_.has_value();
+    lblBalanceScope_->setVisible(limited || catchingUpBeforeFirstBalance);
+    if (catchingUpBeforeFirstBalance) {
+      lblBalanceScope_->setText(WalletCatchUp::balanceStatus(*walletCatchUp_));
+    } else if (stale) {
       const QString verifiedAt = QDateTime::fromMSecsSinceEpoch(walletBalanceVerifiedAtMs_)
                                      .toUTC().toString("yyyy-MM-dd HH:mm:ss 'UTC'");
       lblBalanceScope_->setText(walletCatchUpIsProgress()
@@ -7431,6 +7435,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
     if (walletCatchUpDiscardNext_) { walletCatchUpDiscardNext_ = false; return; }
     if (!walletBalanceUnavailable_ || walletBalanceAccepted_) { walletCatchUp_.reset(); return; }
     walletCatchUp_ = WalletCatchUp::parse(result);
+    updateWalletBalanceDisplay();
     showWalletUnavailableBanner();
     return;
   }
@@ -9606,7 +9611,11 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
     // No progress to show; the balance banner says what it said before.
     walletCatchUpInFlight_ = false;
     if (walletCatchUpDiscardNext_) { walletCatchUpDiscardNext_ = false; return; }
-    if (walletCatchUp_) { walletCatchUp_.reset(); showWalletUnavailableBanner(); }
+    if (walletCatchUp_) {
+      walletCatchUp_.reset();
+      updateWalletBalanceDisplay();
+      showWalletUnavailableBanner();
+    }
     return;
   }
   if (method == QLatin1String("mining.use_wallet_address")) {

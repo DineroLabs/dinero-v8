@@ -47,4 +47,18 @@ inline QString banner(const Progress& p) {
         .arg(en.toString(p.scanned), en.toString(p.target), en.toString(left));
 }
 
+// Compact, persistent status for the balance card. Unlike the global banner,
+// this stays beside the unavailable amount so the reason for the wait and the
+// amount of work remaining are visible without hunting through warnings.
+inline QString balanceStatus(const Progress& p) {
+    const QLocale en(QLocale::English);
+    const quint64 left = p.target - p.scanned;
+    const double percent = p.target == 0 ? 0.0
+        : (static_cast<double>(p.scanned) * 100.0 / static_cast<double>(p.target));
+    return QString("Wallet scan: %1 / %2 (%3%) · %4 blocks remaining · Balance appears when complete")
+        .arg(en.toString(p.scanned), en.toString(p.target))
+        .arg(percent, 0, 'f', 2)
+        .arg(en.toString(left));
+}
+
 }  // namespace WalletCatchUp
