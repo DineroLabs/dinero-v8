@@ -341,6 +341,11 @@ jobs:
               --manifest-url "$SNAPSHOT_MANIFEST_URL" \
               --destination release-inputs
             python3 packaging/snapshot/fetch_desktop_primary.py \
+              --fallback-height 198077 \
+              --payload-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.9/dinero-assumeutxo-198077-v6-full.dat' \
+              --manifest-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.9/dinero-assumeutxo-198077-v6-full.dat.publisher.manifest.json' \
+              --destination release-inputs
+            python3 packaging/snapshot/fetch_desktop_primary.py \
               --fallback-height 169068 \
               --payload-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.8/dinero-assumeutxo-169068-v6-full.dat' \
               --manifest-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.8/dinero-assumeutxo-169068-v6-full.dat.publisher.manifest.json' \
@@ -368,13 +373,14 @@ jobs:
           else
             gh release download "${{ inputs.release_tag }}" \
               --repo DineroLabs/dinero-v8 \
-              --pattern dinero-assumeutxo-198077-v6-full.dat \
-              --pattern dinero-assumeutxo-198077-v6-full.dat.manifest.json \
-              --pattern dinero-assumeutxo-198077-v6-full.dat.publisher.manifest.json \
-              --pattern dinero-assumeutxo-198077-v6-full.dat.publisher.manifest.sig \
+              --pattern dinero-assumeutxo-201910-v6-full.dat \
+              --pattern dinero-assumeutxo-201910-v6-full.dat.manifest.json \
+              --pattern dinero-assumeutxo-201910-v6-full.dat.publisher.manifest.json \
+              --pattern dinero-assumeutxo-201910-v6-full.dat.publisher.manifest.sig \
               --dir release-inputs
             gh release download "${{ inputs.release_tag }}" \
               --repo DineroLabs/dinero-v8 \
+              --pattern 'dinero-assumeutxo-198077-v6-full.dat*' \
               --pattern 'dinero-assumeutxo-169068-v6-full.dat*' \
               --dir release-inputs
             gh release download "${{ inputs.release_tag }}" \
@@ -416,8 +422,8 @@ jobs:
             --pattern utxo-snapshot-65300.dat \
             --pattern utxo-snapshot-65300.dat.manifest.json \
             --dir release-inputs
-          echo "DINERO_SNAPSHOT_DAT=$PWD/release-inputs/dinero-assumeutxo-198077-v6-full.dat" >> "$GITHUB_ENV"
-          echo "DINERO_SNAPSHOT_MANIFEST=$PWD/release-inputs/dinero-assumeutxo-198077-v6-full.dat.manifest.json" >> "$GITHUB_ENV"
+          echo "DINERO_SNAPSHOT_DAT=$PWD/release-inputs/dinero-assumeutxo-201910-v6-full.dat" >> "$GITHUB_ENV"
+          echo "DINERO_SNAPSHOT_MANIFEST=$PWD/release-inputs/dinero-assumeutxo-201910-v6-full.dat.manifest.json" >> "$GITHUB_ENV"
           echo "DINERO_SNAPSHOT_RECENT_FALLBACK_DAT=$PWD/release-inputs/dinero-assumeutxo-153051-v6-full.dat" >> "$GITHUB_ENV"
           echo "DINERO_SNAPSHOT_RECENT_FALLBACK_MANIFEST=$PWD/release-inputs/dinero-assumeutxo-153051-v6-full.dat.manifest.json" >> "$GITHUB_ENV"
           echo "DINERO_SNAPSHOT_FALLBACK_DAT=$PWD/release-inputs/dinero-assumeutxo-148375-v5.dat" >> "$GITHUB_ENV"
@@ -700,13 +706,14 @@ jobs:
           mkdir -p release-inputs
           gh release download "${{ inputs.release_tag }}" \
             --repo DineroLabs/dinero-v8 \
-            --pattern dinero-assumeutxo-198077-v6-full.dat \
-            --pattern dinero-assumeutxo-198077-v6-full.dat.manifest.json \
-            --pattern dinero-assumeutxo-198077-v6-full.dat.publisher.manifest.json \
-            --pattern dinero-assumeutxo-198077-v6-full.dat.publisher.manifest.sig \
+            --pattern dinero-assumeutxo-201910-v6-full.dat \
+            --pattern dinero-assumeutxo-201910-v6-full.dat.manifest.json \
+            --pattern dinero-assumeutxo-201910-v6-full.dat.publisher.manifest.json \
+            --pattern dinero-assumeutxo-201910-v6-full.dat.publisher.manifest.sig \
             --dir release-inputs
           gh release download "${{ inputs.release_tag }}" \
             --repo DineroLabs/dinero-v8 \
+            --pattern 'dinero-assumeutxo-198077-v6-full.dat*' \
             --pattern 'dinero-assumeutxo-169068-v6-full.dat*' \
             --dir release-inputs
           gh release download "${{ inputs.release_tag }}" \
@@ -747,8 +754,8 @@ jobs:
             --pattern utxo-snapshot-65300.dat \
             --pattern utxo-snapshot-65300.dat.manifest.json \
             --dir release-inputs
-          echo "DINERO_SNAPSHOT_DAT=$PWD/release-inputs/dinero-assumeutxo-198077-v6-full.dat" >> "$GITHUB_ENV"
-          echo "DINERO_SNAPSHOT_MANIFEST=$PWD/release-inputs/dinero-assumeutxo-198077-v6-full.dat.manifest.json" >> "$GITHUB_ENV"
+          echo "DINERO_SNAPSHOT_DAT=$PWD/release-inputs/dinero-assumeutxo-201910-v6-full.dat" >> "$GITHUB_ENV"
+          echo "DINERO_SNAPSHOT_MANIFEST=$PWD/release-inputs/dinero-assumeutxo-201910-v6-full.dat.manifest.json" >> "$GITHUB_ENV"
           echo "DINERO_SNAPSHOT_RECENT_FALLBACK_DAT=$PWD/release-inputs/dinero-assumeutxo-153051-v6-full.dat" >> "$GITHUB_ENV"
           echo "DINERO_SNAPSHOT_RECENT_FALLBACK_MANIFEST=$PWD/release-inputs/dinero-assumeutxo-153051-v6-full.dat.manifest.json" >> "$GITHUB_ENV"
           echo "DINERO_SNAPSHOT_FALLBACK_DAT=$PWD/release-inputs/dinero-assumeutxo-148375-v5.dat" >> "$GITHUB_ENV"
