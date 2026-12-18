@@ -22,6 +22,7 @@
 #include "wallet/recovery_limits.h"
 #include <sqlite3.h>
 #include "consensus/utreexo_maturity_leaf_activation.h"
+#include "consensus/coinbase_maturity.h"
 #include "consensus/csn_replay_data.h"
 #include "daemon/services/chainstate_service.h"
 #include "daemon/wallet_adoption.h"
@@ -8312,10 +8313,17 @@ SignResult ChainstateService::signAndStageWalletPayment(WalletManager& wallet,
                    !(*page)->after_tip||(*page)->after_tip->first!=active_tip_->hash||
                    (*page)->after_tip->second!=active_tip_->height)
                     throw std::runtime_error("Recovered payment source advanced before signing");
+                // Match mempool admission and the block template. A reward
+                // with 100 confirmations at the tip is spendable in the
+                // next block. Recheck every selected coin under this lock.
+                if(active_tip_->height==UINT32_MAX)
+                    throw std::runtime_error("Recovered payment next height unavailable");
+                const uint32_t spend_height=active_tip_->height+1;
                 for(const auto& selected_coin:input.selected_utxos) {
                     const OutPoint point(TxId(selected_coin.txid),selected_coin.vout);
                     const auto* live=consensus_utxo_set_->GetCoin(point);
-                    if(!live||live->is_confidential||!live->isMature(active_tip_->height)||
+                    if(!live||live->is_confidential||
+                       (live->isCoinbase&&!CoinbaseMaturity::isCoinbaseMature(live->height,spend_height))||
                        live->value.GetUna()!=selected_coin.value.GetUna()||
                        live->scriptPubKey!=selected_coin.spk||
                        live->height!=selected_coin.height||

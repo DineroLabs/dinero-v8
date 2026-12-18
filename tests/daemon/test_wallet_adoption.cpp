@@ -142,6 +142,50 @@ void InspectChangesNothingAndListsWallets() {
     CHECK(text.find(" name=mining wallet\n") != std::string::npos);
 }
 
+void RebuildCoverageOnlyInTheNewWalletCopy() {
+    for (const std::string column : {"runtime_native_v3_state_v1", "runtime_legacy_transparent_state_v1"}) {
+        Folder old_data("src"), parent("dst");
+        MakeSource(old_data.path);
+        const auto target = parent.path / "copied";
+        const fs::path file = "wallets/wallet_Savings.db";
+        Sql(old_data.path / file,
+            "PRAGMA journal_mode=WAL;"
+            "CREATE TABLE wallet_meta(id INTEGER PRIMARY KEY," + column + " TEXT,runtime_delivery_id BLOB,"
+            "runtime_ordinary_receipt BLOB,runtime_ordinary_invalid INTEGER);"
+            "INSERT INTO wallet_meta VALUES(1,'complete',zeroblob(32),x'1234',0);");
+        const auto before = Snapshot(old_data.path);
+        const auto result = AdoptWallets(old_data.path, target, kSmallChain);
+        CHECK_EQ(result.reason, std::string());
+        CHECK(Snapshot(old_data.path) == before);
+        CHECK_EQ(Query(target / file, "SELECT " + column + ",length(runtime_delivery_id),"
+            "hex(runtime_ordinary_receipt),runtime_ordinary_invalid FROM wallet_meta"),
+            std::string("pending|32|1234|0|\n"));
+        // An idempotent re-open must not put a newly certified copy back in replay.
+        Sql(target / file, "UPDATE wallet_meta SET " + column + "='complete';");
+        CHECK(AdoptWallets(old_data.path, target, kSmallChain).already_adopted);
+        CHECK_EQ(Query(target / file, "SELECT " + column + " FROM wallet_meta"), std::string("complete|\n"));
+        CHECK(Snapshot(old_data.path) == before);
+    }
+}
+
+void RefuseAmbiguousOrIndirectCoverageChanges() {
+    for (const std::string extra : {
+        "ALTER TABLE wallet_meta ADD COLUMN runtime_legacy_transparent_state_v1 TEXT;",
+        "CREATE TRIGGER change_keys AFTER UPDATE ON wallet_meta BEGIN DELETE FROM keys; END;"}) {
+        Folder old_data("src"), parent("dst");
+        MakeSource(old_data.path);
+        Sql(old_data.path / "wallets/wallet_Savings.db",
+            "CREATE TABLE wallet_meta(id INTEGER PRIMARY KEY,runtime_native_v3_state_v1 TEXT);"
+            "INSERT INTO wallet_meta VALUES(1,'complete');" + extra);
+        const auto before = Snapshot(old_data.path);
+        const auto target = parent.path / "copied";
+        CHECK_EQ(AdoptWallets(old_data.path, target, kSmallChain).reason, std::string("verify_failed"));
+        CHECK(!fs::exists(target / "wallet_registry.db"));
+        CHECK(!fs::exists(target / "wallets"));
+        CHECK(Snapshot(old_data.path) == before);
+    }
+}
+
 void AdoptCopiesRewritesPathsAndLeavesTheOldFolderAlone() {
     Folder old_data("src"), parent("dst");
     MakeSource(old_data.path);
@@ -740,6 +784,8 @@ int main() {
     SetAsideFilesBesideAWalletAreLeftBehindNotCopied();
     InspectChangesNothingAndListsWallets();
     AdoptCopiesRewritesPathsAndLeavesTheOldFolderAlone();
+    RebuildCoverageOnlyInTheNewWalletCopy();
+    RefuseAmbiguousOrIndirectCoverageChanges();
     AnInterruptedCopyIsRedoneAndNeverLooksFinished();
     AFailedCopyLeavesTheNewFolderAsItWas();
     RefusalsHappenBeforeAnythingIsWritten();

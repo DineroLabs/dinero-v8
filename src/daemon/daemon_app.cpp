@@ -7549,6 +7549,17 @@ bool DaemonApp::Start() {
             return false;
         }
         std::cout << "[DaemonApp] ✅ " << service->Name() << " started" << std::endl;
+        // A recovery copy still has a temporary v2 index at genesis. Starting
+        // the legacy wallet worker here rewinds the copied wallet to height
+        // zero and invalidates its delivery receipt. Only start the wallet
+        // and listeners on the real pass, once the v3 index is ready.
+        if (fresh_store_bootstrap_only_ && service == ctx_.chainstate &&
+            locked_datadir_guard_ &&
+            daemon::RecoveryTargetState(locked_datadir_guard_->DataDir()) == "complete") {
+            started_ = true;
+            std::cout << "[DaemonApp] Recovery bootstrap stopped before wallet startup" << std::endl;
+            return true;
+        }
     }
 
     std::cout << "[DaemonApp] ✅ Core services started" << std::endl;

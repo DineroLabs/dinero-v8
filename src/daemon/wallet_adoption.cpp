@@ -284,6 +284,45 @@ void SettleCopy(const fs::path& db_path, sqlite3** keep = nullptr) {
     if (keep) { *keep = db.raw; db.raw = nullptr; }
 }
 
+// Completion covers a wallet AND the wallet index in its original folder.
+// Adoption copies only the wallet. Require the normal checked history replay
+// to certify the new index before exposing balances or authorizing spends.
+// Keep the old receipt, delivery identity, account catalog and pending spends.
+// This runs only on the unpublished, checkpointed copy.
+void RequireNewIndexCoverage(sqlite3* db, const std::string& name) {
+    const auto fail = [&] { Refuse("verify_failed", name); };
+    if (sqlite3_db_config(db, SQLITE_DBCONFIG_TRUSTED_SCHEMA, 0, nullptr) != SQLITE_OK) fail();
+    const char* column = nullptr;
+    {
+        Statement fields;
+        if (sqlite3_prepare_v2(db, "PRAGMA main.table_info(wallet_meta)", -1, &fields.raw, nullptr) != SQLITE_OK)
+            fail();
+        int rc;
+        while ((rc = sqlite3_step(fields.raw)) == SQLITE_ROW) {
+            const auto* field = reinterpret_cast<const char*>(sqlite3_column_text(fields.raw, 1));
+            if (!field) fail();
+            for (const auto* marker : {"runtime_native_v3_state_v1", "runtime_legacy_transparent_state_v1"}) {
+                if (sqlite3_stricmp(field, marker) != 0) continue;
+                if (column) fail();
+                column = marker;
+            }
+        }
+        if (rc != SQLITE_DONE) fail();
+    }
+    if (!column) return;
+    // Reject indirect writes. A staged wallet must never run a trigger in
+    // response to this transition.
+    if (sqlite3_set_authorizer(db, [](void*, int op, const char*, const char*, const char*, const char* via) {
+            return !via && (op == SQLITE_UPDATE || op == SQLITE_READ) ? SQLITE_OK : SQLITE_DENY;
+        }, nullptr) != SQLITE_OK) fail();
+    const std::string update = std::string("UPDATE main.wallet_meta SET ") + column +
+        "='pending' WHERE id=1 AND " + column + "='complete' COLLATE BINARY";
+    if (sqlite3_exec(db, update.c_str(), nullptr, nullptr, nullptr) != SQLITE_OK ||
+        sqlite3_changes(db) > 1 || sqlite3_set_authorizer(db, nullptr, nullptr) != SQLITE_OK ||
+        sqlite3_wal_checkpoint_v2(db, "main", SQLITE_CHECKPOINT_TRUNCATE, nullptr, nullptr) != SQLITE_OK)
+        fail();
+}
+
 fs::path WalletFile(const fs::path& datadir, const std::string& name) {
     return datadir / "wallets" / wallet::Utf8Path("wallet_" + name + ".db");
 }
@@ -797,6 +836,7 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
                 SettleCopy(WalletFile(staging, row.name), &settled.raw);
                 if (copied < plan.report.wallets.size() && WalletFileEncrypted(settled.raw))
                     plan.report.wallets[copied].encrypted = true;
+                RequireNewIndexCoverage(settled.raw, Utf8(WalletFile(staging, row.name).filename()));
             }
             ++copied;
             for (const auto& store : SideStores(staging, row.name))
