@@ -1,9 +1,14 @@
 #include "daemon/services/p2p_service.h"
+#include "common/test_logger.h"
+#include "consensus/header_consensus.h"
 
 #include <gtest/gtest.h>
 
 #include <atomic>
 #include <barrier>
+#include <chrono>
+#include <future>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -11,6 +16,16 @@
 namespace dinero {
 
 struct P2PServiceRateTestAccess {
+    static void InstallLogger(P2PService& service, ILogger& logger) {
+        service.logger_interface_ = &logger;
+    }
+    static void Receive(P2PService& service, const std::string& peer,
+                        const ::P2PMessage& message) {
+        service.HandleP2PMessage(peer, message);
+    }
+    static uint64_t HeaderEvents(const P2PService& service) {
+        return service.peer_header_events_.load();
+    }
     static bool Tx(P2PService& service, const std::string& peer) {
         return service.checkTxRate(peer);
     }
@@ -28,6 +43,62 @@ struct P2PServiceRateTestAccess {
                          service.headers_rate_tracker_.size());
     }
 };
+
+// Exercise the real dispatch boundary without starting any sockets. A blocked
+// callback makes the order deterministic without relying on scheduler timing.
+TEST(P2PServiceBlockIngress, ConcurrentDeliveryAndRetry) {
+    using namespace std::chrono_literals;
+    using Access = P2PServiceRateTestAccess;
+    NullLogger logger;
+    P2PService service;
+    Access::InstallLogger(service, logger);
+    ::P2PMessage block{};
+    block.command = "block";
+    block.payload.resize(437);
+    auto other = block;
+    other.payload[consensus::HEADER_SIZE - 1] = 1;
+    std::promise<void> entered, resume;
+    auto active = entered.get_future();
+    auto wait = resume.get_future();
+    std::atomic<unsigned> calls{0};
+    service.OnNewBlock = [&](const std::string& peer, const ::P2PMessage&) {
+        ++calls;
+        if (peer == "first") {
+            entered.set_value();
+            EXPECT_EQ(wait.wait_for(5s), std::future_status::ready);
+        }
+    };
+    auto first = std::async(std::launch::async, [&] {
+        Access::Receive(service, "first", block);
+    });
+    ASSERT_EQ(active.wait_for(5s), std::future_status::ready);
+    Access::Receive(service, "second", block);
+    EXPECT_EQ(calls.load(), 1u);
+    Access::Receive(service, "second", other);
+    EXPECT_EQ(calls.load(), 2u);
+    resume.set_value();
+    first.get();
+    Access::Receive(service, "second", block);
+    EXPECT_EQ(calls.load(), 3u);
+    EXPECT_EQ(Access::HeaderEvents(service), 4u);
+}
+
+TEST(P2PServiceBlockIngress, CallbackExceptionAllowsRetry) {
+    using Access = P2PServiceRateTestAccess;
+    NullLogger logger;
+    P2PService service;
+    Access::InstallLogger(service, logger);
+    ::P2PMessage block{};
+    block.command = "block";
+    block.payload.resize(437);
+    unsigned calls = 0;
+    service.OnNewBlock = [&](const std::string&, const ::P2PMessage&) {
+        if (++calls == 1) throw std::runtime_error("callback stopped");
+    };
+    EXPECT_THROW(Access::Receive(service, "first", block), std::runtime_error);
+    Access::Receive(service, "second", block);
+    EXPECT_EQ(calls, 2u);
+}
 
 TEST(P2PServiceRateLimits, IndependentPeerAndMessageBudgetsReset) {
     P2PService service;
