@@ -1,0 +1,13 @@
+[Unit]
+Description=Publish signed compact v6 Dinero snapshot after native import check
+After=dinero.service
+Requires=dinero.service
+
+[Service]
+Type=oneshot
+Environment=SNAPSHOT_PROFILE=compact
+ExecStart=/usr/local/bin/dinero-snapshot-publish-v6.sh
+TimeoutStartSec=3600
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

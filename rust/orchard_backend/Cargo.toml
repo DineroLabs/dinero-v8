@@ -23,8 +23,9 @@ zcash_note_encryption = "=0.5.1"
 rand_chacha = "=0.3.1"
 sha2 = "=0.10.9"
 
+[patch.crates-io]
+orchard = { path = "../owned_sources/materialized/overrides/orchard" }
+halo2_proofs = { path = "../owned_sources/materialized/overrides/halo2_proofs" }
+
 [profile.release]
 panic = "unwind"
-
-[patch.crates-io]
-orchard = { path = "vendor/orchard" }

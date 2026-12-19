@@ -1158,8 +1158,12 @@ void P2PService::StartSchedulerTickLoop() {
                             }
                         }
 #endif
+                        // Local file errors stop replay without declaring the snapshot
+                        // invalid. Do not re-arm downloads for a stopped worker.
                         if (validating && wants_history && st.snapshot_base_height > 0 &&
-                            !prioritize_orchard_history) {
+                            !prioritize_orchard_history &&
+                            ctx->chainstate->GetBackgroundValidationProgress().status !=
+                                ChainstateService::BackgroundValidationStatus::Failed) {
                             ctx->block_download->EnableBackfill(
                                 1, st.snapshot_base_height, st.snapshot_base_block);
                         } else {
@@ -3009,6 +3013,11 @@ void P2PService::HandleP2PMessage(const std::string& peer_addr, const ::P2PMessa
     if (msg.command == "block" && OnNewBlock) {
         // #738: a full block from a peer carries its header — peer evidence.
         peer_header_events_.fetch_add(1, std::memory_order_relaxed);
+        auto ingress = block_ingress_gate_.try_enter(msg.payload);
+        if (!ingress) {
+            logger_interface_->info("[P2PService] Ignoring concurrent duplicate block from " + peer_addr);
+            return;
+        }
         OnNewBlock(peer_addr, msg);
     }
     else if (msg.command == "tx" && OnNewTx) {

@@ -48,7 +48,7 @@ struct OrchardRangeLimits {
     size_t max_bytes = 1024 * 1024;             // a page always holds >= 1 transaction
 };
 
-// Orchard state after each stored block, activation..tip, kept in memory by
+// Orchard state after each stored block, activation or authenticated snapshot..tip, kept by
 // the caller and only touched under the selected-chain lock. Refresh walks
 // the per-block undo records back from the stored tip only until it reaches a
 // block it already holds, so steady-state cost is one record per new block; a
@@ -56,12 +56,15 @@ struct OrchardRangeLimits {
 // the whole history once.
 class OrchardLightHistory {
 public:
-    Status Refresh(const ChainDB&);
+    // Only the startup owner can supply a snapshot boundary. Never infer it
+    // from a missing record or from unauthenticated disk metadata.
+    Status Refresh(const ChainDB&, const storage::OrchardStoredState* floor = nullptr);
     const std::map<uint32_t, storage::OrchardStoredState>& ByHeight() const noexcept { return by_height_; }
     uint32_t Activation() const noexcept { return activation_; }
 private:
     std::map<uint32_t, storage::OrchardStoredState> by_height_;
     uint32_t activation_ = UINT32_MAX;
+    bool from_snapshot_ = false;
 };
 // Undo records read by every OrchardLightHistory::Refresh (cost test only).
 uint64_t OrchardLightUndoReads() noexcept;
@@ -77,14 +80,17 @@ uint256 FoldTransactionMerkleBranch(uint256 leaf, size_t index, const std::vecto
 // NotFound: outside that range. Unavailable/Corruption: the rebuilt preimage
 // does not match the coinbase DNRS, or stored history is missing. Never a guess.
 StatusOr<OrchardStatePoint> ReadOrchardStatePointUnderLock(
-    const ChainDB&, const BlockStorage*, OrchardLightHistory&, const uint256& hash, uint32_t height);
+    const ChainDB&, const BlockStorage*, OrchardLightHistory&, const uint256& hash, uint32_t height,
+    const storage::OrchardStoredState* floor = nullptr);
 
 // One page of Orchard transactions in blocks cursor.height..to_height on the
 // active chain ending at `to_hash`, starting at cursor.position in the cursor
 // block. Invalid: cursor below activation or above `to`. NotFound: `to_hash`
 // or the cursor block is not on the stored Orchard chain (chain_mismatch).
-// The last page carries the state point at `to`.
+// The last page carries the state point at `to`. History below a snapshot
+// is unavailable, never an empty or truncated successful scan.
 StatusOr<OrchardRangePage> ReadOrchardRangePageUnderLock(
     const ChainDB&, const BlockStorage*, OrchardLightHistory&, const uint256& to_hash, uint32_t to_height,
-    const OrchardRangeCursor& cursor, const OrchardRangeLimits& limits = {});
+    const OrchardRangeCursor& cursor, const OrchardRangeLimits& limits = {},
+    const storage::OrchardStoredState* floor = nullptr);
 } // namespace dinero

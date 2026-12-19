@@ -1,0 +1,145 @@
+name: Rust source archive
+# The Option A source tag carries the pinned Dinero-owned source bundle. This
+# job verifies its registry archive and all three Rust builds with network off.
+on:
+  push:
+    branches: [dinero-main]
+    tags: ['v*']
+    paths-ignore: ['docs/**', '**.md']
+  pull_request:
+    paths:
+      - '**/Cargo.lock'
+      - '**/Cargo.toml'
+      - 'rust/orchard_backend/rust-toolchain.toml'
+      - 'rust/owned_sources/**'
+      - 'rust/.cargo/config.toml'
+      - 'third_party/bulletproofs_ffi/.cargo/config.toml'
+      - 'scripts/ci/check_owned_rust_sources.py'
+      - 'scripts/ci/make_rust_source_archive.py'
+      - 'scripts/ci/publish_rust_source_assets.py'
+      - 'scripts/ci/shielded_stack/release_policy.py'
+      - 'scripts/ci/test_publish_rust_source_assets.py'
+      - 'scripts/ci/test_make_rust_source_archive.py'
+      - '.github/workflows/rust-source-archive.yml'
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      attach_to_published_tag:
+        description: Attach the verified assets when rerunning on a published stable tag from v8.2.9
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: rust-source-archive-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+jobs:
+  archive:
+    name: Build every Rust project from our own archive, network off
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Read pinned compiler
+        id: rust-pin
+        run: |
+          python3 - <<'PYCODE' >> "$GITHUB_OUTPUT"
+          import tomllib
+          with open('rust/orchard_backend/rust-toolchain.toml', 'rb') as f:
+              print('version=' + tomllib.load(f)['toolchain']['channel'])
+          PYCODE
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
+        with:
+          toolchain: ${{ steps.rust-pin.outputs.version }}
+      - name: Make the archive
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/make_rust_source_archive.py make rust-source-archive > make.log 2>&1 || { tail -50 make.log; exit 1; }
+          tail -2 make.log
+          if test -f rust/owned_sources/dinero-shielded-stack.tar; then
+            cp rust/owned_sources/dinero-shielded-stack.tar rust-source-archive/
+            (cd rust-source-archive && sha256sum dinero-shielded-stack.tar > dinero-shielded-stack.tar.sha256)
+            python3 scripts/ci/check_owned_rust_sources.py
+          fi
+          git rev-parse HEAD > rust-source-archive/source-commit.txt
+          rustc --version > rust-source-archive/compiler.txt
+      - name: Make it a second time and require the same bytes
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/make_rust_source_archive.py make second > second.log 2>&1 || { tail -50 second.log; exit 1; }
+          cmp rust-source-archive/dinero-rust-sources.tar.gz second/dinero-rust-sources.tar.gz
+          rm -rf second
+      - name: An incomplete or altered archive must be refused
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          set -euo pipefail
+          export DINERO_RUST_ARCHIVE="$PWD/rust-source-archive/dinero-rust-sources.tar.gz"
+          python3 -m unittest discover -s scripts/ci -p test_make_rust_source_archive.py -v 2>&1 | tee tamper.log
+          grep -q '^Ran 5 tests' tamper.log
+          grep -q '^OK$' tamper.log
+      - name: Check protected tags and partial upload retries
+        run: python3 -m unittest discover -s scripts/ci -p test_publish_rust_source_assets.py -v
+      - name: Build everything from the archive with the network off
+        run: |
+          set -euo pipefail
+          # A new network namespace has no interfaces except loopback, so no
+          # download is possible, whatever cargo is asked to do.
+          cat > offline.sh <<'SH'
+          set -euo pipefail
+          if curl --silent --max-time 5 --output /dev/null https://static.crates.io/; then
+            echo "the network is still reachable; this would not prove anything" >&2
+            exit 1
+          fi
+          echo "network is off"
+          python3 scripts/ci/make_rust_source_archive.py verify rust-source-archive/dinero-rust-sources.tar.gz
+          SH
+          sudo unshare --net -- sudo -u "$USER" env "PATH=$PATH" "HOME=$HOME" \
+            "RUSTUP_TOOLCHAIN=${{ steps.rust-pin.outputs.version }}" bash offline.sh 2>&1 | tee verify.log
+          grep -q '^network is off$' verify.log
+          grep -q '^Rust source archive: OK' verify.log
+      - name: Summary
+        run: |
+          {
+            echo '## Rust source archive'
+            echo 'The pinned Dinero-owned registry and corrected Orchard/Halo 2 source, built with the network off.'
+            echo '```'
+            cat rust-source-archive/dinero-rust-sources.tar.gz.sha256
+            if test -f rust-source-archive/dinero-shielded-stack.tar.sha256; then
+              cat rust-source-archive/dinero-shielded-stack.tar.sha256
+            fi
+            cat rust-source-archive/source-commit.txt rust-source-archive/compiler.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dinero-rust-sources-${{ github.sha }}
+          path: rust-source-archive/
+          if-no-files-found: error
+          retention-days: 90
+
+  attach:
+    needs: archive
+    if: >-
+      github.repository == 'DineroLabs/dinero-v8' && github.ref_type == 'tag' &&
+      ((github.event_name == 'release' && !github.event.release.prerelease) ||
+       (github.event_name == 'workflow_dispatch' && inputs.attach_to_published_tag))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: dinero-rust-sources-${{ github.sha }}
+          path: verified
+      - name: Attach the verified archive and its checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/publish_rust_source_assets.py "$GITHUB_REF_NAME" verified

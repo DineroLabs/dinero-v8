@@ -23,6 +23,15 @@ public:
 private:
     Code code_;
 };
+// An unsigned operation whose saved plan was made by the first Orchard
+// builds. This build cannot rebuild that plan, so the operation can never be
+// finished. It was cancelled when it was asked for: nothing was sent, what it
+// had set aside is free, and the payment has to be made again.
+class OrchardSavedPlanRetired final : public std::runtime_error {
+public:
+    OrchardSavedPlanRetired() : std::runtime_error(
+        "This saved request was made by an older version and can no longer be finished. It has been cancelled; nothing was sent. Make the payment again.") {}
+};
 // A request that names an Orchard account this wallet does not have.
 class OrchardAccountNotFound final : public std::runtime_error {
 public:

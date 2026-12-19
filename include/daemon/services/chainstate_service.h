@@ -463,7 +463,8 @@ public:
     class CBlockIndex* FindBlockIndex(const uint256& hash);
     class CBlockIndex* AddBlockIndex(const BlockHeader& header, uint32_t height);
     void UpdateChainwork(class CBlockIndex* block_index);
-    void AddCandidate(class CBlockIndex* block_index);
+    // True when the block was eligible and is now in the candidate set.
+    bool AddCandidate(class CBlockIndex* block_index);
     void RemoveCandidate(class CBlockIndex* block_index);
     class CBlockIndex* GetBestCandidate();
 
@@ -734,7 +735,7 @@ public:
         NotStarted,     // No validation in progress
         InProgress,     // Validating blocks from genesis
         Completed,      // Validation succeeded, UTXO sets match
-        Failed          // Validation failed, snapshot invalid
+        Failed          // See error_message. Only a verified mismatch implies a bad snapshot.
     };
 
     struct BackgroundValidationProgress {
@@ -1020,7 +1021,8 @@ public:
     // only when it still reads back as this exact block; stale/unreadable metadata
     // is replaced by the newly verified position. Wired from the scheduler's
     // SetPersistBodyPositionCallback (invoked outside the scheduler mutex).
-    void PersistStoredBodyPosition(const uint256& hash, const FilePosition& pos);
+    // Returns false if the position could not be published.
+    bool PersistStoredBodyPosition(const uint256& hash, const FilePosition& pos);
     bool hasFlatfileBlockByHash(const uint256& hash) const;
     StatusOr<Block> getBlockByHash(const uint256& hash) const;
     // Owned presentation data captured under the selected service lock. Reading
@@ -1156,6 +1158,19 @@ public:
     std::pair<uint64_t,uint64_t> PhoneReplayCaptureCounts() const{
         return {phone_replay_full_builds_.load(),phone_replay_extensions_.load()};
     }
+    // Observation only. A verified history download is followed by a separate
+    // wallet replay; neither progress value grants wallet readiness. Verified
+    // describes the last completed build and stays until the next build starts
+    // (a later reorg does not reset it); a failed build reports Waiting.
+    enum class PhoneReplayPhase : uint8_t { Waiting, Verifying, Verified };
+    struct PhoneReplayProgress {
+        PhoneReplayPhase phase=PhoneReplayPhase::Waiting;
+        uint32_t verified=0,total=0;
+    };
+    PhoneReplayProgress ObservePhoneReplayProgress() const {
+        std::lock_guard lock(phone_replay_progress_mutex_);
+        return phone_replay_progress_;
+    }
     // Full outbox material reads by getRuntimeAccountReplay (diagnostics/tests).
     uint64_t PhoneReplaySourceReads() const{return phone_replay_source_reads_.load();}
     // Full-archive replay uses the same immutable prefix/tail contract as the
@@ -1189,6 +1204,9 @@ public:
     std::pair<uint32_t,uint32_t> FullReplayHeldRefusals() const{
         return {full_replay_worker_refusals_.load(),full_replay_reader_refusals_.load()};}
     void SetV3PendingReconcileHookForTest(std::function<void()> hook){test_after_v3_pending_reconcile_=std::move(hook);}
+    // Test seam: the best header height the legacy reconcile compares its
+    // checked tip with, in place of the header chain's. Never set in the daemon.
+    void SetBestHeaderHeightForTest(std::optional<uint32_t> height){test_best_header_height_=height;}
     std::pair<uint64_t,uint64_t> FullReplayCaptureCounts() const{
         return {full_replay_full_builds_.load(),full_replay_extensions_.load()};
     }
@@ -1938,10 +1956,26 @@ private:
     bool CheckCompactStartupDeliveryUnderLock(PreparedCompactStartupAudit&,bool capture) const;
     friend struct CompactStartupAuditTestAccess;
     bool CompleteActivationParentPlan(ActivationParentPlan&);
+    bool CompleteActivationParentPlanBody(ActivationParentPlan&);
     void ActivateBestChainPass(const ActivationParentPlan*,std::unique_ptr<ActivationParentPlan>&,bool,
         PreparedOrchardInverse* = nullptr);
     bool CompletePreparedOrchardParent(PreparedOrchardParent&,bool prepare_catalog=true,bool audit_canonical=false);
     bool CompletePreparedOrchardBranch(PreparedOrchardParent&,size_t historical_bytes);
+    bool CompleteOrchardForkBranch(PreparedOrchardParent&);
+    static bool PlanUsesForkBase(const ActivationParentPlan&);
+    // Test seam: ActivateBestChain's root capture/complete/apply split, with
+    // the selected inverse prepared as on a compact node, and one hook after
+    // capture. Returns false when no plan was captured.
+    bool ActivateBestChainSplitForTest(const std::function<void(const ActivationParentPlan&)>& after_capture,
+        bool& completed,const std::function<void(const ActivationParentPlan&)>& after_complete={});
+    static bool PlanHoldsForkBaseline(const ActivationParentPlan&);
+    // Fork plans refused because of the node's own data, keyed by (fork,
+    // best, active tip): the next plan for the same switch takes the
+    // activation-parent path instead of retrying the same refusal.
+    bool ForkPathRefused(const uint256& fork,const uint256& best,const uint256& active) const;
+    void RecordForkPathRefusal(const uint256& fork,const uint256& best,const uint256& active);
+    mutable std::mutex fork_path_refusals_mutex_;
+    std::set<std::tuple<uint256,uint256,uint256>> fork_path_refusals_;
     bool BindActivationParentUnderLock(CBlockIndex*,CBlockIndex*,const std::vector<CBlockIndex*>&,
         const std::vector<CBlockIndex*>&,const ActivationParentPlan*,std::unique_ptr<ActivationParentPlan>&,
         bool,std::unique_ptr<ParentPreparationScope>&);
@@ -2336,6 +2370,8 @@ private:
     mutable std::shared_ptr<const RuntimeAccountReplay> phone_replay_;
     mutable std::optional<std::pair<uint32_t,uint256>> phone_replay_base_;
     mutable std::atomic<uint64_t> phone_replay_full_builds_{0},phone_replay_extensions_{0},phone_replay_source_reads_{0};
+    mutable std::mutex phone_replay_progress_mutex_;
+    mutable PhoneReplayProgress phone_replay_progress_;
     // Full activation-origin sources previously rebuilt and reverified the
     // entire retained outbox for each wallet delivery and Orchard RPC. The
     // immutable view may be shared while current; tail extension requires its
@@ -2362,6 +2398,7 @@ private:
     // the transparent reconcile and the Orchard delivery read, so a test can
     // land a block there.
     std::function<void()> test_after_v3_pending_reconcile_;
+    std::optional<uint32_t> test_best_header_height_;
     mutable std::atomic<uint64_t> full_replay_full_builds_{0},full_replay_extensions_{0};
     // Outbox head whose material needs the phone activation prefix while no
     // verified history is available. Until the head changes or history is
@@ -2406,6 +2443,13 @@ private:
     // Phase 41: BlockIndex graph for fork tracking and reorg logic
     std::unordered_map<uint256, std::unique_ptr<class CBlockIndex>> block_index_;
     BlockCandidates candidates_;
+    // Set only while ActivateBestChain imports a header branch, under
+    // activation_mutex_: the entry just shown to have block bodies all the way
+    // down to a connected base. Its child then needs no walk of its own (see
+    // HasBranchDataToConnectedBase). Null at every other time.
+    const class CBlockIndex* import_pass_branch_data_proven_ = nullptr;
+    // How many times HasBranchDataToConnectedBase walked a whole branch.
+    uint64_t branch_data_full_walks_ = 0;
     consensus::ActivationRetryTracker activation_retries_;
     std::unordered_map<uint256, std::vector<class CBlockIndex*>> orphan_pool_;
     class CBlockIndex* active_tip_ = nullptr;  // Current active chain tip

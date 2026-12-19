@@ -384,4 +384,55 @@ TEST(LightV2OrchardReads, AReorgReplacesTheCachedBranchAndOnlyTheNewBlocksAreRea
     EXPECT_EQ(OrchardLightUndoReads() - reads, 0u);
     EXPECT_EQ(f.f.service->getOrchardStatePoint(tip() + 1).status(), Status::NotFound);
 }
+
+TEST(LightV2OrchardReads, SnapshotSuffixMatchesArchiveAndRejectsMissingPostBaseUndo) {
+    OrchardCreationFixture f;
+    const auto [body, bundle] = f.Shield(f.AccountKeys()); (void)bundle;
+    (void)f.Mine(body);
+    f.MineEmpty(); // the base contains an existing tree and no new actions
+    const auto floor = f.f.db.getOrchardState();
+    ASSERT_TRUE(floor.ok());
+    ASSERT_GT(floor->tree_size, 0u);
+    ASSERT_GT(floor->height, Params().orchard_activation_height);
+    f.MineEmpty();
+    f.MineEmpty();
+    const auto tip = f.f.db.getOrchardState();
+    ASSERT_TRUE(tip.ok());
+    const auto base_point = f.f.service->getOrchardStatePoint(floor->height);
+    const auto tip_point = f.f.service->getOrchardStatePoint(tip->height);
+    ASSERT_TRUE(base_point.ok());
+    ASSERT_TRUE(tip_point.ok());
+
+    OrchardLightHistory history;
+    const auto* files = f.context.block_storage.get();
+    const auto reads = OrchardLightUndoReads();
+    auto point = ReadOrchardStatePointUnderLock(f.f.db, files, history, floor->block_hash, floor->height, &*floor);
+    ASSERT_TRUE(point.ok());
+    EXPECT_EQ(point->preimage, base_point->preimage);
+    EXPECT_EQ(OrchardLightUndoReads() - reads, tip->height - floor->height);
+    auto suffix = ReadOrchardRangePageUnderLock(f.f.db, files, history, tip->block_hash,
+        tip->height, {floor->height, floor->block_hash, 0}, {}, &*floor);
+    ASSERT_TRUE(suffix.ok());
+    ASSERT_TRUE(suffix->end);
+    EXPECT_TRUE(suffix->transactions.empty());
+    EXPECT_EQ(suffix->end->preimage, tip_point->preimage);
+    EXPECT_EQ(ReadOrchardRangePageUnderLock(f.f.db, files, history, tip->block_hash,
+        tip->height, {floor->height - 1, floor->block_hash, 0}, {}, &*floor).status(), Status::Internal);
+
+    auto different = *floor;
+    ++different.tree_size;
+    EXPECT_EQ(history.Refresh(f.f.db, &different), Status::Corruption);
+    EXPECT_TRUE(history.ByHeight().empty());
+    // Losing a real suffix record cannot move the authenticated boundary.
+    const auto undo = std::string("O1U") + std::string(reinterpret_cast<const char*>(tip->block_hash.data), 32);
+    using Rows = ChainDBTransactionReadTestPeer;
+    const auto original = Rows::HandoffOrchardRow(f.f.db, undo);
+    Rows::HandoffDeleteOrchardRow(f.f.db, f.f.token, undo);
+    EXPECT_EQ(history.Refresh(f.f.db, &*floor), Status::Corruption);
+    EXPECT_TRUE(history.ByHeight().empty());
+    Rows::HandoffPutOrchardRow(f.f.db, f.f.token, undo, original);
+    ASSERT_EQ(history.Refresh(f.f.db, &*floor), Status::Ok);
+    ASSERT_EQ(history.Refresh(f.f.db), Status::Ok);
+    EXPECT_EQ(history.ByHeight().begin()->first, Params().orchard_activation_height);
+}
 } // namespace dinero

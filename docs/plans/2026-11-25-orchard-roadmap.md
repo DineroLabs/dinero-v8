@@ -27,46 +27,44 @@ The five items below are ordered by cost and by how much risk each removes.
 
 ## 1. The patched `orchard` crate
 
-### Facts (checked 2026-11-25)
-- `rust/orchard_backend/vendor/orchard` is the crates.io 0.16.0 archive
-  (SHA-256 `4ae7ceb7…706e8f`) with two files changed, 82 lines: a pinned
-  `rand 0.8.8` in `Cargo.toml`, and one extra builder entry point,
-  `build_with_profile1_shuffle`, in `src/builder.rs`. The other 109 upstream
-  files are byte-identical. Verification, the circuit and the wire format are
-  untouched.
-- Why it exists: a queued operation's construction plan is saved so the exact
+**Done in v8.2.8: the patch is removed.** Dinero builds the unmodified
+`orchard` 0.16.0 from crates.io (SHA-256 `4ae7ceb7…706e8f`).
+
+### What it was
+- A local copy of the crate with two files changed, 82 lines: a pinned
+  `rand 0.8.8`, and one extra builder entry point that replayed the older
+  ordering of actions. Verification, the circuit and the wire format were
+  never touched.
+- Why it existed: a queued operation's construction plan is saved so the exact
   same transaction can be rebuilt after a restart. Plans saved in the first
-  format (magic `DNOPLN01`, "profile 1") were built with the older library's
-  ordering of actions; the newer library orders them differently. The patch
-  keeps the old ordering available for those saved plans.
-- New plans are always recorded in the second format (`DNOPLN02`), which uses
-  the stock builder (`recovery.rs`, `BuildRng::record`). The patched entry
-  point is reached only from `wallet_prover.rs::finish_plan` when a restored
-  plan is profile 1.
+  format (magic `DNOPLN01`) had been built with the older ordering; the
+  current library orders actions differently.
+- New plans have always been recorded in the second format (`DNOPLN02`),
+  which uses the stock builder.
 
-### 1a. Make it provable (done, branch `claude/orchard-vendor-provenance`)
-A CI check downloads the upstream archive, requires its recorded SHA-256, and
-fails unless the vendored tree is that archive plus exactly the committed
-patch file and the notes file. Needs a pull request to start running.
+### How it was removed (in one release, by the owner's decision of 2026-11-30)
+The earlier plan here asked for a release in between. It was dropped after
+checking that a saved plan is rebuilt in exactly one place: when a finish
+request finds an unsigned operation whose proof is not in memory. Signed
+operations, stored wallet states, the archive and unlock never read a plan.
 
-### 1b. Remove it
-Profile-1 plans are a finite set: only operations queued before the format
-changed and never finished. Steps:
-1. Count them. A wallet read that reports, per account, how many saved
-   operations carry a `DNOPLN01` plan (needs the wallet unlocked; the plan is
-   stored encrypted). Log the count at unlock. Zero is expected on almost
-   every wallet.
-2. One release in which a profile-1 operation can still be finished or
-   cancelled, and the screen says so for any wallet that has one.
-3. The following release refuses to restore a profile-1 plan with a clear
-   message (the funds are not at risk: an unfinished operation's reservation
-   is released by cancelling it), deletes `build_with_profile1_shuffle` and
-   the `[patch.crates-io]` entry, and builds against the unmodified crate.
-   The provenance check then asserts "no difference from upstream".
+1. `wallet.orchard.listoperations` reports each saved plan's format and the
+   number of unsigned first-format plans.
+2. A finish request for an unsigned operation with a first-format plan cancels
+   it with the ordinary cancel and answers `saved_plan_retired`: nothing was
+   sent, its money is free, make the payment again. This is permanent.
+3. The backend refuses a first-format plan as an unknown format.
+4. Two current-format plans are committed as files; every build must rebuild
+   them to the recorded transaction. The test fails if the old ordering is
+   used, which is what a library upgrade with another ordering would do.
+5. CI proves there is no way back: no `[patch]` or `[replace]`, no path or git
+   dependency, no vendored copy, and `Cargo.lock` names `orchard` once, from
+   crates.io, at the pinned version and checksum.
 
-Risk: a user with a years-old queued operation loses the ability to finish
-that exact transaction and must re-create it. Mitigated by step 2 and by the
-count telling us whether anyone is affected.
+The phone SDK builds the same backend, so this is a desktop and phone change.
+
+Cost to a user: one with an unsigned operation saved by the first builds must
+make that payment again. Their money was never at risk.
 
 Size: small. Touches `wallet_prover.rs`, `recovery.rs`, one RPC field, one
 line of Qt. No consensus change.

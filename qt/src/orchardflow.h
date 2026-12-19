@@ -157,6 +157,14 @@ public:
                                                : QString(" with a higher fee"));
             return;
         }
+        if (v.toObject().value("error_code").toString() == "saved_plan_retired") {
+            // A request saved by a much older version. The node cancelled it:
+            // nothing was sent and its money is free. Asking again cannot work.
+            state_ = State::Archived;
+            detail_ = "This saved request was made by an older version and can no longer be finished. It has been "
+                      "cancelled; nothing was sent. Start the payment again.";
+            return;
+        }
         if (const auto e = OrchardContract::InBandError(v)) {
             if (OrchardContract::IsProofNotReady(v)) { state_ = State::Proving; detail_.clear(); return; }
             return retry(*e);

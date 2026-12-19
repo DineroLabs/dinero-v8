@@ -52,6 +52,13 @@ public:
   // current one. No value when the entry holds no saved plan; 0 for a plan
   // this build does not recognise. Reads the plan's first bytes only.
   [[nodiscard]] static std::optional<unsigned> SavedPlanVersion(const Entry &) noexcept;
+  // Tests only. No build can make a version-1 plan any more, so a test that
+  // needs a wallet holding one asks for current plans to be reported as
+  // version 1 while it runs. It is present in release builds on purpose:
+  // this file is compiled once into a library that the node and the tests
+  // both link, so leaving it out would mean building that library twice. It
+  // is off unless a test turns it on, and nothing outside tests calls it.
+  static void ReportCurrentPlansAsVersion1ForTest(bool) noexcept;
   [[nodiscard]] static OrchardOperationQueue Empty(orchard::SigningDomain);
   [[nodiscard]] OrchardOperationQueue
   Reserve(const orchard::Hash &operation_id,

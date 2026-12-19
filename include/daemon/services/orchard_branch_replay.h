@@ -1,6 +1,7 @@
 #pragma once
 #include "daemon/services/orchard_parent_replay.h"
 #include "daemon/services/orchard_history_capture.h"
+#include "daemon/services/orchard_fork_baseline.h"
 #include "daemon/services/orchard_replay_header_view.h"
 #include "consensus/orchard_block_coins.h"
 #include "consensus/orchard_candidate_coin_view.h"
@@ -15,6 +16,7 @@
 #include "consensus/orchard_snapshot.h"
 #include "consensus/utreexo_maturity_leaf_activation.h"
 #include "crypto/sha256.h"
+#include <atomic>
 #include <cstring>
 
 namespace dinero {
@@ -44,10 +46,17 @@ public:
     // height. The service also charges serialized parent and suffix material
     // together. This count is a work policy, not a resident-memory guarantee.
     static constexpr uint32_t MaximumBranchBlocks = 100000;
-    static constexpr bool TargetWithinWorkPolicy(uint32_t parent_height,
-                                                 uint32_t target_height) noexcept {
+    // Test-only hooks: a non-zero cap replaces MaximumBranchBlocks so the
+    // branch-length policy can be exercised on short fixture chains, and every
+    // appended body is counted. Production never writes either.
+    static inline std::atomic<uint32_t> test_maximum_branch_blocks{0};
+    static inline std::atomic<uint64_t> appended_bodies_for_test{0};
+    static bool TargetWithinWorkPolicy(uint32_t parent_height,
+                                       uint32_t target_height) noexcept {
+        const auto override_cap=test_maximum_branch_blocks.load(std::memory_order_relaxed);
+        const uint32_t cap=override_cap?override_cap:MaximumBranchBlocks;
         return target_height != UINT32_MAX && target_height > parent_height &&
-            uint64_t(target_height) - parent_height <= MaximumBranchBlocks;
+            uint64_t(target_height) - parent_height <= cap;
     }
     OrchardBranchReplay(const OrchardParentReplay& parent,
         const std::vector<BlockHeader>& history, std::set<TxId> transaction_ids, Target target)
@@ -96,6 +105,30 @@ public:
     // The immutable initial catalog this branch built or adopted, for reuse by
     // later branches from the same parent. Null when the catalog is inactive.
     std::shared_ptr<const OrchardInitialCatalog> InitialCatalog() const {return initial_catalog_;}
+    // Sealed entry for a post-activation branch switch on this node's own
+    // selected chain: proves the incoming blocks from fork block F instead of
+    // from the activation parent. EXCEPTION to "never sourced from any
+    // selected database": the seed is the node's own stored state at F. It is
+    // used only after AuthenticateOrchardForkBaseline has bound it to F's
+    // committed state root and utreexo root, and every incoming block is then
+    // fully validated, including its own state root over that seed. F's own
+    // commitments bind the state, both sets, the retirement record, the parent
+    // catalog and the stump, but NOT the catalog-at-F membership roots
+    // (transactions/legacy/nontransparent): those are bound one block later,
+    // by F+1's committed state root over this catalog, plus the record's
+    // checksum and node hashes on read. A corrupt store therefore refuses; it
+    // cannot make an invalid block acceptable.
+    // Catalog nodes are read through from `catalog_source` (immutable,
+    // content-addressed, never deleted), never copied. Returns null when F
+    // does not authenticate; `refused_stage` then names the failed check.
+    static std::unique_ptr<OrchardBranchReplay> FromAuthenticatedForkBaseline(
+        const OrchardForkBaseline& baseline,const OrchardBlockCandidate& fork_body,
+        const ChainDB& catalog_source,Target target,const char** refused_stage=nullptr) {
+        const auto verdict=AuthenticateOrchardForkBaseline(baseline,fork_body);
+        if(refused_stage)*refused_stage=verdict.status==Status::Ok?nullptr:verdict.stage;
+        if(verdict.status!=Status::Ok)return nullptr;
+        return std::unique_ptr<OrchardBranchReplay>(new OrchardBranchReplay(baseline,catalog_source,target));
+    }
     OrchardBranchReplay(const OrchardBranchReplay&)=delete;
     OrchardBranchReplay& operator=(const OrchardBranchReplay&)=delete;
     void Append(const OrchardBlockCandidate& block,uint32_t height,const arith_uint256& work,uint64_t now) {
@@ -104,6 +137,7 @@ public:
         Require(usable && profile_==consensus::ValidatedOrchardBlock::CaptureProfile() &&
             uint64_t(height_)+1==height && height<=target_.height,
             "Branch replay discontinuity");
+        appended_bodies_for_test.fetch_add(1,std::memory_order_relaxed);
         const auto context=consensus::SelectedOrchardBlockContext(block.Header(),height);
         Require(bool(context),"Branch replay inactive profile");
         if(captured_headers_)
@@ -265,6 +299,26 @@ private:
         });
         if(batch)batch->Commit();
     }
+    OrchardBranchReplay(const OrchardForkBaseline& baseline,const ChainDB& catalog_source,Target target)
+        :parent_(nullptr),target_(target),profile_(consensus::ValidatedOrchardBlock::CaptureProfile()),
+         height_(baseline.fork_height),work_(baseline.fork_work),compact_replay_(true),
+         snapshot_height_(baseline.fork_height),snapshot_retirement_(baseline.retirement),
+         catalog_source_(&catalog_source) {
+        Require(baseline.history.size()==uint64_t(height_)+1&&TargetWithinWorkPolicy(height_,target.height),
+            "Fork branch replay work policy");
+        headers_=std::make_unique<consensus::HeaderChainSelector>();uint256 previous;
+        for(const auto& header:baseline.history) {
+            Require(header.prev_block_hash==previous&&headers_->AddHeader(header),"Fork branch replay header ancestry");
+            previous=header.GetHash();
+        }
+        Require(previous==baseline.fork_hash&&baseline.state.block_hash==previous&&
+            baseline.catalog.block==previous,"Fork branch replay base identity");
+        header_=baseline.history.back();state_=baseline.state;catalog_=baseline.catalog;
+        compact_stump_=consensus::UtreexoStump::deserialize(catalog_->stump);
+        nullifiers_.insert(baseline.nullifiers.begin(),baseline.nullifiers.end());
+        for(const auto& [anchor,references]:baseline.anchors)anchors_.emplace(anchor,references);
+        catalog_spool_=std::make_unique<wallet::detail::RuntimeReplaySpool>();
+    }
     uint32_t BaseHeight()const {return parent_?parent_->ValidatedTarget().height:snapshot_height_;}
     const storage::LegacyRetirementRecord& Retirement()const {return parent_?parent_->Record():snapshot_retirement_;}
     static std::array<uint8_t,32> CatalogKey(const uint256& id) {
@@ -276,6 +330,12 @@ private:
     std::optional<wallet::detail::RuntimeReplaySpool::Bytes> CatalogNode(const std::array<uint8_t,32>& key) const {
         auto value=catalog_spool_->Get(key);
         if(!value && initial_catalog_)value=initial_catalog_->spool->Get(key);
+        if(!value && catalog_source_) {
+            uint256 id;std::copy(key.begin(),key.end(),id.begin());
+            const auto stored=catalog_source_->getOrchardCatalogNode(id);
+            if(stored.ok())value.emplace(stored->begin(),stored->end());
+            else Require(stored.status()==Status::NotFound,"Fork branch replay catalog read failed");
+        }
         return value;
     }
     storage::catalog::Tree::Read CatalogRead() const {
@@ -383,6 +443,7 @@ private:
     size_t catalog_batches_=0;
     friend struct OrchardBranchCaptureTestAccess;
     friend struct OrchardBranchAncestryTestAccess;
+    friend struct OrchardBranchForkTestAccess;
     bool ContainsTransaction(const TxId& id) const {
         if(history_ && history_->ContainsTransaction(id)) return true;
         wallet::detail::RuntimeReplayDiskMembership::Key key;
@@ -452,6 +513,8 @@ private:
     wallet::detail::RuntimeReplayDiskMembership transactions_{transactions_spool_};
     wallet::detail::RuntimeReplayDiskMembership::Root transactions_root_=0;
     const OrchardHistoryCapture* history_=nullptr;
+    // Fork-seeded replays only: read-through source of immutable catalog nodes.
+    const ChainDB* catalog_source_=nullptr;
     std::set<uint256,RawLess> nullifiers_;
     std::map<uint256,uint64_t,RawLess> anchors_;
     std::optional<storage::OrchardStoredState> state_;

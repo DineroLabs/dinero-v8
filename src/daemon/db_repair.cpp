@@ -235,6 +235,18 @@ void DatabaseRepair::scan_wallet_registry(RepairReport& report) {
     sqlite3_close(db);
 }
 
+namespace {
+// A wallet database is "wallet_<name>.db" exactly. Its -wal/-shm/-journal,
+// and the copy and list a node keeps beside a wallet it trimmed to its chain
+// ("wallet_<name>.db.backup-before-set-aside-...", ".recovery-set-aside-..."),
+// are not: a repair must never edit them.
+bool IsWalletDatabaseName(const std::string& filename) {
+    const std::string head = "wallet_", tail = ".db";
+    return filename.size() > head.size() + tail.size() && filename.compare(0, head.size(), head) == 0 &&
+           filename.compare(filename.size() - tail.size(), tail.size(), tail) == 0;
+}
+}  // namespace
+
 void DatabaseRepair::scan_wallet_databases(RepairReport& report) {
     // Find all wallet_*.db files
     std::string wallets_dir = datadir_;
@@ -245,7 +257,7 @@ void DatabaseRepair::scan_wallet_databases(RepairReport& report) {
 
     for (const auto& entry : fs::directory_iterator(wallets_dir)) {
         std::string filename = entry.path().filename().string();
-        if (filename.find("wallet_") == 0 && filename.find(".db") != std::string::npos) {
+        if (IsWalletDatabaseName(filename)) {
             std::string wallet_path = entry.path().string();
             std::cout << "   💼 Scanning " << filename << "...\n";
 
@@ -433,7 +445,7 @@ uint64_t DatabaseRepair::repair(const RepairReport& report, bool dry_run) {
                 // Fallback: scan for the file
                 for (const auto& entry : fs::directory_iterator(datadir_)) {
                     std::string fname = entry.path().filename().string();
-                    if (fname.find("wallet_") == 0 && fname.find(".db") != std::string::npos) {
+                    if (IsWalletDatabaseName(fname)) {
                         db_path = entry.path().string();
                         break;
                     }

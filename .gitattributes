@@ -67,3 +67,10 @@ wallet-core/ffi/wallet_ffi.h             text eol=lf
 # checkout (Windows runners set core.autocrlf=true globally) changes the
 # bytes and fails the pin.
 tests/vectors/**                         text eol=lf
+
+# The owned-source materializer SHA256-checks these committed locks against
+# the bundle. Windows checkouts must preserve their exact LF bytes.
+rust/orchard_backend/Cargo.lock          text eol=lf
+rust/zcash_swap/Cargo.lock               text eol=lf
+third_party/bulletproofs_ffi/Cargo.lock  text eol=lf
+rust/owned_sources/*.tar                 binary

@@ -251,6 +251,20 @@ history), `invalid_request`, `statepoint_unavailable` (the rebuilt preimage
 did not match the coinbase; the server refuses rather than guess),
 `unavailable`.
 
+On a node started from an authenticated v6 snapshot, state points and
+ranges start at the imported base. Older Orchard requests return
+`unavailable` even after background validation. A phone needing that
+prefix must use an archival source and preserve its last verified
+checkpoint. The server never shortens the range silently. Only the exact
+state authenticated at startup can end the backward walk early. A missing
+undo above the base is still an error. Each reconstructed state must
+match its own block commitment.
+
+On 2026-12-19, a cold local copy of the fully validated mainnet snapshot
+at 202485 served tip 202865 in 3.22 ms under the chain lock. The first
+request covered 380 undo records, not the full archive. Both a point and
+a range below the base returned `unavailable`. No peers were connected.
+
 Preimage offsets (little-endian integers), shared by `DNORST01` (356 bytes)
 and `DNORST02` (388 bytes, mainnet from 150000; the last 32 bytes are the
 parent catalog digest): magic 0..8, height 184 (4), parent hash 188 (32),
