@@ -480,6 +480,18 @@ Brez te kopije denarnice ne boste mogli obnoviti, če izgubite ali poškodujete 
             <source>Mnemonic export fallback failed: %1</source>
             <translation>Nadomestni izvoz obnovitvene fraze ni uspel: %1</translation>
         </message>
+        <message>
+            <source>Wallet not created</source>
+            <translation>Denarnica ni bila ustvarjena</translation>
+        </message>
+        <message>
+            <source>Your existing wallet files remain in their original data folder.</source>
+            <translation>Datoteke obstoječih denarnic ostanejo v izvirni podatkovni mapi.</translation>
+        </message>
+        <message>
+            <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+            <translation>Denarnica ni bila ustvarjena. Ta mapa uporablja starejši posnetek stanja. Nova denarnica potrebuje ločeno mapo s trenutnimi podatki verige blokov.</translation>
+        </message>
     </context>
     <context>
         <name>DpiWidget</name>
@@ -5617,6 +5629,78 @@ Vnesite ciljni naslov:</translation>
             <source>Wallet setup stopped</source>
             <translation>Nastavitev denarnice se je ustavila</translation>
         </message>
+        <message>
+            <source>Rename…</source>
+            <translation>Preimenuj…</translation>
+        </message>
+        <message>
+            <source>Rename the selected wallet</source>
+            <translation>Preimenuj izbrano denarnico</translation>
+        </message>
+        <message>
+            <source>Rename Wallet</source>
+            <translation>Preimenuj denarnico</translation>
+        </message>
+        <message>
+            <source>The wallet was not renamed: %1</source>
+            <translation>Denarnice ni bilo mogoče preimenovati (%1).</translation>
+        </message>
+        <message>
+            <source>a vault withdrawal</source>
+            <translation>dvig iz trezorja</translation>
+        </message>
+        <message>
+            <source>a private transfer</source>
+            <translation>zasebni prenos</translation>
+        </message>
+        <message>
+            <source>a shield or unshield</source>
+            <translation>zaščita ali odstranitev zaščite</translation>
+        </message>
+        <message>
+            <source>a private covenant operation</source>
+            <translation>dejanje zasebne pogodbe</translation>
+        </message>
+        <message>
+            <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+            <translation>V denarnici »%1« še poteka dejanje (%2). Pred preimenovanjem odprite denarnico in počakajte, da se dejanje konča, ali ga prekličite.</translation>
+        </message>
+        <message>
+            <source>New name for wallet '%1':</source>
+            <translation>Novo ime denarnice »%1«</translation>
+        </message>
+        <message>
+            <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+            <translation>Denarnica »%1« se zdaj imenuje »%2«. Nekaterih zapisov v aplikaciji ni bilo mogoče premakniti (%3).</translation>
+        </message>
+        <message>
+            <source>Select a wallet to rename</source>
+            <translation>Izberite denarnico za preimenovanje</translation>
+        </message>
+        <message>
+            <source>Rename wallet '%1'</source>
+            <translation>Preimenuj denarnico »%1«</translation>
+        </message>
+        <message>
+            <source>Open another wallet to rename '%1'</source>
+            <translation>Če želite preimenovati »%1«, odprite drugo denarnico.</translation>
+        </message>
+        <message>
+            <source>Fingerprint %1</source>
+            <translation>Prstni odtis %1</translation>
+        </message>
+        <message>
+            <source>Fingerprint —</source>
+            <translation>Prstni odtis —</translation>
+        </message>
+        <message>
+            <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+            <translation>Za prikaz prstnega odtisa enkrat odprite in odklenite denarnico »%1«.</translation>
+        </message>
+        <message>
+            <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+            <translation>Prstni odtis denarnice »%1« izhaja iz besed za obnovitev in morebitnega dodatnega gesla. Na vseh napravah je enak ne glede na ime denarnice.</translation>
+        </message>
     </context>
 
 
@@ -7960,11 +8044,11 @@ Novo vozlišče mora pred ustvarjanjem denarnice preveriti zgodovino denarnic. T
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Datoteke vaše denarnice so še vedno v mapi:
 %1
 
-Te mape ne izbrišite. Preden lahko zaupate stanju denarnice s kovanci iz časa pred novejšim snapshotom, je treba preveriti njeno celotno zgodovino. Ohranite obnovitvene besede in se za pomoč pri obnovi obrnite na podporo Dinero. Aplikacijo lahko pozneje znova odprete in ustvarite ločeno novo denarnico.</translation>
+Te mape ne izbrišite. Preden lahko zaupate stanju denarnice s kovanci iz časa pred novejšim snapshotom, je treba preveriti njeno celotno zgodovino. Ohranite obnovitvene besede. Aplikacijo lahko pozneje znova odprete in ustvarite ločeno novo denarnico.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -8116,6 +8200,10 @@ Koda: %1</translation>
         <source>its password is needed later</source>
         <translation>pozneje bo potrebno njeno geslo</translation>
     </message>
+        <message>
+            <source>Read recovery guidance</source>
+            <translation>Preberi navodila za obnovitev</translation>
+        </message>
     </context>
     <context>
         <name>DesktopShell</name>

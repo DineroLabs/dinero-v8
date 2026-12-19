@@ -583,6 +583,18 @@ Bez te kopije ne možete vratiti novčanik ako računar izgubite ili se ošteti.
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Rezervni izvoz fraze za oporavak nije uspio: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Novčanik nije kreiran</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Datoteke postojećih novčanika ostaju u izvornoj mapi.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Novčanik nije kreiran. Ova mapa koristi stariji snimak stanja. Za novi novčanik potrebna je posebna mapa s ažurnim podacima lanca blokova.</translation>
+    </message>
 </context>
 <context>
     <name>DpiWidget</name>
@@ -6823,6 +6835,78 @@ Unesite odredišnu adresu:</translation>
         <source>Wallet setup stopped</source>
         <translation>Podešavanje novčanika je zaustavljeno</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Preimenuj…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Preimenuj odabrani novčanik</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Preimenuj novčanik</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Preimenovanje novčanika nije uspjelo (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>isplata iz trezora</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>privatni prijenos</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>uključivanje ili uklanjanje zaštite</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>operacija privatnog ugovora</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>U novčaniku „%1“ još traje radnja (%2). Otvorite novčanik i sačekajte da se radnja završi ili je otkažite prije preimenovanja.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Novi naziv novčanika „%1“</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Novčanik „%1“ sada se zove „%2“. Neki zapisi u aplikaciji nisu preneseni (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Odaberite novčanik za preimenovanje</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Preimenuj novčanik „%1“</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Otvorite drugi novčanik da biste preimenovali „%1“.</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Otisak %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Otisak —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Otvorite i otključajte novčanik „%1“ jednom da biste vidjeli njegov otisak.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>Otisak novčanika „%1“ izvodi se iz riječi za oporavak i dodatne lozinke ako postoji. Isti je na svim uređajima bez obzira na naziv novčanika.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -10263,11 +10347,11 @@ Novom čvoru će trebati vrijeme da provjeri historiju novčanika prije nego št
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Vaši fajlovi novčanika su još uvijek u:
 %1
 
-Nemojte brisati ovaj folder. Novčaniku s novčićima prije trenutnog snimka potrebno je provjeriti potpunu historiju prije nego što se može vjerovati njegovom stanju. Zadržite svoje riječi za oporavak i zamolite Dinero podršku da vam pomogne u oporavku postojećeg novčanika. Aplikaciju možete ponovo otvoriti kasnije da kreirate poseban novi novčanik.</translation>
+Nemojte brisati ovaj folder. Novčaniku s novčićima prije trenutnog snimka potrebno je provjeriti potpunu historiju prije nego što se može vjerovati njegovom stanju. Zadržite svoje riječi za oporavak. Aplikaciju možete ponovo otvoriti kasnije da kreirate poseban novi novčanik.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -10418,6 +10502,10 @@ Kod: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>lozinka će biti potrebna kasnije</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Pročitaj upute za oporavak</translation>
     </message>
 </context>
 <context>

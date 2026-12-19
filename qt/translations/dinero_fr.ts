@@ -4210,6 +4210,78 @@ Saisissez l’adresse de destination :</translation>
         <source>Wallet setup stopped</source>
         <translation>Configuration du portefeuille interrompue</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Renommer…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Renommer le portefeuille sélectionné</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Renommer le portefeuille</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Impossible de renommer le portefeuille (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>un retrait du coffre</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>un transfert privé</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>une protection ou un retour au mode public</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>une opération de contrat privé</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>Une opération est en cours dans « %1 » (%2). Ouvrez le portefeuille et attendez la fin de l’opération ou annulez-la avant de le renommer.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Nouveau nom du portefeuille « %1 »</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Le portefeuille « %1 » s’appelle désormais « %2 ». Certaines données de l’application n’ont pas pu être déplacées (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Sélectionnez le portefeuille à renommer</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Renommer le portefeuille « %1 »</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Ouvrez un autre portefeuille pour renommer « %1 ».</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Empreinte %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Empreinte —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Ouvrez et déverrouillez le portefeuille « %1 » une fois pour voir son empreinte.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>L’empreinte de « %1 » provient des mots de récupération et de la phrase secrète supplémentaire éventuelle. Elle reste identique sur tous les appareils, quel que soit le nom du portefeuille.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4718,6 +4790,18 @@ Sans cette sauvegarde, vous ne pourrez pas récupérer votre portefeuille si vot
     <message>
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Échec de l’exportation de secours de la phrase de récupération : %1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Portefeuille non créé</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Les fichiers de vos portefeuilles existants restent dans leur dossier d’origine.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Aucun portefeuille n’a été créé. Ce dossier utilise un ancien instantané. Un nouveau portefeuille nécessite un dossier distinct contenant les données à jour de la chaîne de blocs.</translation>
     </message>
 </context>
 <context>
@@ -6001,11 +6085,11 @@ Le nouveau nœud aura besoin de temps pour vérifier l’historique du portefeui
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Vos fichiers de portefeuille se trouvent toujours dans :
 %1
 
-Ne supprimez pas ce dossier. Si un portefeuille contient des fonds antérieurs à l’instantané actuel, tout son historique doit être vérifié pour que son solde soit fiable. Conservez vos mots de récupération et contactez l’assistance Dinero pour récupérer le portefeuille existant. Vous pourrez rouvrir l’application plus tard pour créer un portefeuille distinct.</translation>
+Ne supprimez pas ce dossier. Si un portefeuille contient des fonds antérieurs à l’instantané actuel, tout son historique doit être vérifié pour que son solde soit fiable. Conservez vos mots de récupération. Vous pourrez rouvrir l’application plus tard pour créer un portefeuille distinct.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -6156,6 +6240,10 @@ Code : %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>son mot de passe sera nécessaire plus tard</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Lire les instructions de récupération</translation>
     </message>
 </context>
 <context>

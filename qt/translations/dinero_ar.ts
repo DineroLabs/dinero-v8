@@ -4210,6 +4210,78 @@ Enter destination address:</source>
         <source>Wallet setup stopped</source>
         <translation>توقف إعداد المحفظة</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>إعادة التسمية…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>إعادة تسمية المحفظة المحددة</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>إعادة تسمية المحفظة</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>تعذّرت إعادة تسمية المحفظة (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>سحب من الخزنة</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>تحويل خاص</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>تفعيل الحماية أو رفعها</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>عملية عقد خاص</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>لا تزال هناك عملية جارية في المحفظة «%1» (%2). افتح المحفظة وانتظر اكتمال العملية أو ألغها قبل تغيير الاسم.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>الاسم الجديد للمحفظة «%1»</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>أصبح اسم المحفظة «%1» الآن «%2». تعذّر نقل بعض سجلاتها في التطبيق (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>اختر محفظة لإعادة تسميتها</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>إعادة تسمية المحفظة «%1»</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>افتح محفظة أخرى لإعادة تسمية «%1».</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>البصمة %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>البصمة —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>افتح المحفظة «%1» وألغِ قفلها مرة واحدة لإظهار بصمتها.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>تُشتق بصمة المحفظة «%1» من كلمات الاسترداد وعبارة المرور الإضافية إن وُجدت. تبقى البصمة نفسها على كل الأجهزة مهما اختلف اسم المحفظة.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4718,6 +4790,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
     <message>
         <source>Mnemonic export fallback failed: %1</source>
         <translation>تعذّرت المحاولة البديلة لتصدير كلمات الاسترداد: %1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>لم تُنشأ المحفظة</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>تبقى ملفات محافظك الحالية في مجلد البيانات الأصلي.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>لم تُنشأ أي محفظة. يستخدم هذا المجلد لقطة قديمة. تتطلب المحفظة الجديدة مجلدًا منفصلًا يحتوي على بيانات حديثة لسلسلة الكتل.</translation>
     </message>
 </context>
 <context>
@@ -6001,11 +6085,11 @@ The new node will need time to verify wallet history before you can create a wal
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>لا تزال ملفات محفظتك في:
 %1
 
-لا تحذف هذا المجلد. إذا كانت المحفظة تحتوي على عملات تسبق اللقطة الحالية، فلا يمكن الاعتماد على رصيدها قبل التحقق من سجلها بالكامل. احتفظ بكلمات الاسترداد واطلب مساعدة دعم Dinero لاسترداد المحفظة الموجودة. يمكنك إعادة فتح التطبيق لاحقًا لإنشاء محفظة جديدة منفصلة.</translation>
+لا تحذف هذا المجلد. إذا كانت المحفظة تحتوي على عملات تسبق اللقطة الحالية، فلا يمكن الاعتماد على رصيدها قبل التحقق من سجلها بالكامل. احتفظ بكلمات الاسترداد. يمكنك إعادة فتح التطبيق لاحقًا لإنشاء محفظة جديدة منفصلة.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -6156,6 +6240,10 @@ Code: %1</source>
     <message>
         <source>its password is needed later</source>
         <translation>ستلزم كلمة مرورها لاحقًا</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>قراءة إرشادات الاسترداد</translation>
     </message>
 </context>
 <context>

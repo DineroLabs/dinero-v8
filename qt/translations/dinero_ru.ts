@@ -583,6 +583,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Не удалось экспортировать фразу восстановления другим способом: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Кошелёк не создан</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Файлы существующих кошельков остаются в исходной папке данных.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Кошелёк не создан. В этой папке используется старый снимок состояния. Для нового кошелька нужна отдельная папка с актуальными данными блокчейна.</translation>
+    </message>
 </context>
 <context>
     <name>DpiWidget</name>
@@ -6823,6 +6835,78 @@ Enter destination address:</source>
         <source>Wallet setup stopped</source>
         <translation>Настройка кошелька остановлена</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Переименовать…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Переименовать выбранный кошелёк</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Переименовать кошелёк</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Не удалось переименовать кошелёк (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>вывод из хранилища</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>приватный перевод</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>экранирование или снятие экранирования</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>операция с приватным ковенантом</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>В кошельке «%1» ещё выполняется операция (%2). Откройте кошелёк и дождитесь её завершения или отмените её перед переименованием.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Новое имя кошелька «%1»</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Кошелёк «%1» теперь называется «%2». Не удалось перенести некоторые записи в приложении (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Выберите кошелёк для переименования</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Переименовать кошелёк «%1»</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Откройте другой кошелёк, чтобы переименовать «%1».</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Отпечаток %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Отпечаток —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Один раз откройте и разблокируйте кошелёк «%1», чтобы увидеть его отпечаток.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>Отпечаток кошелька «%1» определяется словами восстановления и дополнительной парольной фразой, если она задана. Он одинаков на всех устройствах независимо от имени кошелька.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -10254,11 +10338,11 @@ The new node will need time to verify wallet history before you can create a wal
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Файлы вашего кошелька все еще находятся в:
 %1
 
-Не удаляйте эту папку. Кошелек с монетами до текущего снимка требует проверки полной истории, прежде чем его балансу можно будет доверять. Сохраните слова восстановления и попросите службу поддержки Dinero помочь восстановить существующий кошелек. Вы можете снова открыть приложение позже, чтобы создать отдельный новый кошелек.</translation>
+Не удаляйте эту папку. Кошелек с монетами до текущего снимка требует проверки полной истории, прежде чем его балансу можно будет доверять. Сохраните слова восстановления. Вы можете снова открыть приложение позже, чтобы создать отдельный новый кошелек.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -10409,6 +10493,10 @@ Code: %1</source>
     <message>
         <source>its password is needed later</source>
         <translation>его пароль понадобится позже</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Прочитать инструкцию по восстановлению</translation>
     </message>
 </context>
 <context>

@@ -4210,6 +4210,78 @@ Enter destination address:</source>
         <source>Wallet setup stopped</source>
         <translation>راه‌اندازی کیف پول متوقف شد</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>تغییر نام…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>تغییر نام کیف پول انتخاب‌شده</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>تغییر نام کیف پول</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>نام کیف پول تغییر نکرد (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>برداشت از گاوصندوق</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>انتقال خصوصی</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>اعمال یا برداشتن محافظت</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>عملیات قرارداد خصوصی</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>در کیف پول «%1» هنوز عملیاتی در جریان است (%2). پیش از تغییر نام، کیف پول را باز کنید و منتظر پایان عملیات بمانید یا آن را لغو کنید.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>نام جدید کیف پول «%1»</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>نام کیف پول «%1» به «%2» تغییر کرد. انتقال برخی از سوابق در این برنامه ممکن نبود (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>کیف پولی را برای تغییر نام انتخاب کنید</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>تغییر نام کیف پول «%1»</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>برای تغییر نام «%1» کیف پول دیگری را باز کنید.</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>اثر انگشت %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>اثر انگشت —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>برای نمایش اثر انگشت، یک‌بار کیف پول «%1» را باز کنید و قفل آن را بگشایید.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>اثر انگشت کیف پول «%1» از کلمات بازیابی و در صورت وجود، عبارت عبور اضافی به دست می‌آید. این اثر انگشت صرف‌نظر از نام کیف پول در همهٔ دستگاه‌ها یکسان است.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4718,6 +4790,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
     <message>
         <source>Mnemonic export fallback failed: %1</source>
         <translation>روش جایگزین صدور کلمات بازیابی ناموفق بود: %1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>کیف پول ساخته نشد</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>فایل‌های کیف پول‌های موجود در پوشهٔ اصلی داده باقی می‌مانند.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>کیف پولی ساخته نشد. این پوشه از تصویر قدیمی وضعیت زنجیره استفاده می‌کند. کیف پول جدید به پوشه‌ای جداگانه با داده‌های به‌روز زنجیرهٔ بلوک نیاز دارد.</translation>
     </message>
 </context>
 <context>
@@ -6001,11 +6085,11 @@ The new node will need time to verify wallet history before you can create a wal
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>فایل‌های کیف پولتان هنوز در این مسیر هستند:
 %1
 
-این پوشه را حذف نکنید. اگر کیف پول حاوی سکه‌هایی مربوط به پیش از تصویر فعلی وضعیت است، برای اطمینان از موجودی باید کل تاریخچهٔ آن بررسی شود. کلمات بازیابی را نگه دارید و برای بازیابی کیف پول موجود از پشتیبانی Dinero کمک بگیرید. می‌توانید بعداً برنامه را دوباره باز کنید و یک کیف پول جدید و جداگانه بسازید.</translation>
+این پوشه را حذف نکنید. اگر کیف پول حاوی سکه‌هایی مربوط به پیش از تصویر فعلی وضعیت است، برای اطمینان از موجودی باید کل تاریخچهٔ آن بررسی شود. کلمات بازیابی خود را نگه دارید. می‌توانید بعداً برنامه را دوباره باز کنید و یک کیف پول جدید و جداگانه بسازید.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -6156,6 +6240,10 @@ Code: %1</source>
     <message>
         <source>its password is needed later</source>
         <translation>گذرواژهٔ آن بعداً لازم است</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>مطالعهٔ راهنمای بازیابی</translation>
     </message>
 </context>
 <context>

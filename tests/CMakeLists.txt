@@ -1656,6 +1656,14 @@ endif()
 # Behavior-matrix regression for the canonical sync snapshot (#439). Pure logic:
 # includes only consensus/header_convergence.h, so it links nothing heavy and
 # runs in milliseconds. See docs/architecture/sync-state-behavior-matrix.md.
+# Mining tip-freshness rules (header-only, links nothing).
+if(EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_mining_tip_freshness.cpp)
+  add_executable(test_mining_tip_freshness tests/mining/test_mining_tip_freshness.cpp)
+  target_include_directories(test_mining_tip_freshness PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  add_test(NAME MiningTipFreshness COMMAND test_mining_tip_freshness)
+  set_tests_properties(MiningTipFreshness PROPERTIES LABELS "mining;mandatory" TIMEOUT 60)
+endif()
+
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_sync_snapshot_matrix.cpp)
   add_executable(test_sync_snapshot_matrix
     tests/consensus/test_sync_snapshot_matrix.cpp
@@ -6385,6 +6393,10 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
     # Six full send/restore cases (about 90 s on a fast Mac); the Linux runner
     # is several times slower, as for WalletV3NativeOrchard above.
     set_tests_properties(WalletV3NativeOrchardSpend PROPERTIES TIMEOUT 900)
+    add_test(NAME LightV2OrchardReads COMMAND test_assumeutxo_replay
+      --gtest_filter=LightV2OrchardReads.*)
+    set_tests_properties(LightV2OrchardReads PROPERTIES TIMEOUT 300
+      LABELS "daemon;orchard;rpc;light-v2;mandatory")
   endif()
   add_test(NAME VaultCanonicalObservation COMMAND test_assumeutxo_replay --gtest_filter=VaultCanonicalObservation.*)
   set_tests_properties(VaultCanonicalObservation PROPERTIES TIMEOUT 120 LABELS "daemon;vault;mandatory")
@@ -18857,6 +18869,10 @@ if(UNIX AND TARGET dinerod)
   add_test(NAME WalletDeleteLeftovers COMMAND python3
     ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_delete_leftovers.py $<TARGET_FILE:dinerod>)
   set_tests_properties(WalletDeleteLeftovers PROPERTIES
+    TIMEOUT 600 RUN_SERIAL TRUE LABELS "rpc;wallet;regression")
+  add_test(NAME WalletFingerprint COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_fingerprint.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(WalletFingerprint PROPERTIES
     TIMEOUT 600 RUN_SERIAL TRUE LABELS "rpc;wallet;regression")
   add_test(NAME P2MRRestoreFromPhrase COMMAND python3
     ${CMAKE_SOURCE_DIR}/tests/integration/test_p2mr_restore_from_phrase.py $<TARGET_FILE:dinerod>)

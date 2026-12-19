@@ -583,6 +583,18 @@ Sem essa cópia você não conseguirá recuperar a carteira se o computador for 
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Falha na exportação alternativa da frase de recuperação: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Carteira não criada</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Os arquivos das carteiras existentes continuam na pasta original.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Nenhuma carteira foi criada. Esta pasta usa um instantâneo antigo. Uma nova carteira requer uma pasta separada com dados atuais da blockchain.</translation>
+    </message>
 </context>
 <context>
     <name>DpiWidget</name>
@@ -6823,6 +6835,78 @@ Insira o endereço de destino:</translation>
         <source>Wallet setup stopped</source>
         <translation>Configuração da carteira interrompida</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Renomear…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Renomear a carteira selecionada</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Renomear carteira</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Não foi possível renomear a carteira (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>um saque do cofre</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>uma transferência privada</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>uma blindagem ou desblindagem</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>uma operação de contrato privado</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>Há uma operação em andamento na carteira “%1” (%2). Abra a carteira e aguarde o fim da operação ou cancele-a antes de renomear a carteira.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Novo nome da carteira “%1”</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>A carteira “%1” agora se chama “%2”. Não foi possível mover alguns registros do aplicativo (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Selecione a carteira que deseja renomear</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Renomear a carteira “%1”</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Abra outra carteira para renomear “%1”.</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Impressão digital %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Impressão digital —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Abra e desbloqueie a carteira “%1” uma vez para ver a impressão digital.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>A impressão digital de “%1” vem das palavras de recuperação e da frase secreta adicional, se houver. Ela é a mesma em todos os dispositivos, independentemente do nome da carteira.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -10254,11 +10338,11 @@ O novo nó precisará de tempo para verificar o histórico da carteira antes que
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Os arquivos da sua carteira ainda estão em:
 %1
 
-Não exclua esta pasta. Uma carteira com moedas anteriores ao instantâneo atual precisa que seu histórico completo seja verificado antes que seu saldo possa ser confiável. Mantenha suas palavras de recuperação e peça ao suporte da Dinero para ajudar a recuperar a carteira existente. Você pode reabrir o aplicativo mais tarde para criar uma nova carteira separada.</translation>
+Não exclua esta pasta. Uma carteira com moedas anteriores ao instantâneo atual precisa que seu histórico completo seja verificado antes que seu saldo possa ser confiável. Guarde suas palavras de recuperação. Você pode reabrir o aplicativo mais tarde para criar uma nova carteira separada.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -10409,6 +10493,10 @@ Código: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>a senha dela será necessária mais tarde</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Ler instruções de recuperação</translation>
     </message>
 </context>
 <context>

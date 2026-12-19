@@ -21,6 +21,7 @@
 #include "daemonoutput.h"
 #include "walletstartup.h"
 #include "walletrecoverypolicy.h"
+#include "legacyrecoveryfolderdialog.h"
 #include <QMessageBox>
 #include <QPushButton>
 #include <QCheckBox>
@@ -131,7 +132,7 @@ QStringList currentBootstrapAddnodes() {
 // All remain armed on every start. The daemon treats them as inert on an
 // ordinary synced datadir, but an interrupted first sync needs the exact old
 // artifact even after the app bundle has been upgraded.
-constexpr char kBundledSnapshotPrimary[] = "dinero-assumeutxo-202485-v6-full.dat";
+constexpr char kBundledSnapshotPrimary[] = "dinero-assumeutxo-202986-v6-full.dat";
 constexpr char kBundledSnapshotV829[] = "dinero-assumeutxo-198077-v6-full.dat";
 constexpr char kBundledSnapshotV828[] = "dinero-assumeutxo-169068-v6-full.dat";
 constexpr char kBundledSnapshotPreviousRelease[] = "dinero-assumeutxo-167856-v6-full.dat";
@@ -1488,7 +1489,12 @@ static std::optional<QString> selectLegacySnapshotDataDir(const QString& origina
           "Dinero will not silently switch to a different wallet."),
           "Izbrana mapa s podatki Dinera manjka:\n%1\n\n"
           "Pred odpiranjem denarnice obnovite to mapo. "
-          "Dinero ne bo samodejno preklopil na drugo denarnico.").arg(result.detail);
+          "Dinero ne bo samodejno preklopil na drugo denarnico.");
+      if (QApplication::layoutDirection() == Qt::RightToLeft) {
+        dinero::qt::showLegacyRecoveryFolder(title, message, result.detail, Qt::RightToLeft, catalog);
+        return std::nullopt;
+      }
+      message = message.arg(QDir::toNativeSeparators(result.detail));
     } else if (result.problem == "no_status") {
       message = wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
           "Dinero could not check the old wallets. Nothing was changed. "

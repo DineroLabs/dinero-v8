@@ -597,6 +597,8 @@ set(GUI_SOURCES
   src/transactiontracker.h
   src/walletnameutils.cpp
   src/walletnameutils.h
+  src/walletrename.cpp
+  src/walletrename.h
   src/advisorybanner.cpp
   src/advisorybanner.h
   src/connection_manager.cpp
@@ -788,6 +790,11 @@ elseif(WIN32)
   )
 
   add_executable(dinero-qt WIN32 ${GUI_SOURCES} "${_dinero_qt_rc}")
+  # Same UTF-8 code page as dinerod (cmake/dinero_utf8.manifest): paths the
+  # app turns into narrow strings keep their non-English letters.
+  if(MSVC)
+    target_sources(dinero-qt PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../cmake/dinero_utf8.manifest")
+  endif()
 else()
   add_executable(dinero-qt ${GUI_SOURCES})
 endif()
@@ -1551,6 +1558,12 @@ if(BUILD_TESTING)
                                "$<TARGET_FILE:Qt6::lupdate>" "${CMAKE_CURRENT_SOURCE_DIR}/src")
   endif()
 
+  add_executable(test_recovery_folder_path tests/test_recovery_folder_path.cpp)
+  target_include_directories(test_recovery_folder_path PRIVATE src)
+  target_link_libraries(test_recovery_folder_path PRIVATE Qt6::Widgets Qt6::Test)
+  add_test(NAME QtRecoveryFolderPath COMMAND test_recovery_folder_path)
+  set_tests_properties(QtRecoveryFolderPath PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
+
   add_test(NAME QtSeedPhraseNeverTranslated
            COMMAND ${CMAKE_COMMAND}
                    -DQT_SRC_DIR=${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -1863,6 +1876,8 @@ if(BUILD_TESTING)
 
   add_executable(test_wallet_scoped_state
     tests/test_wallet_scoped_state.cpp
+    src/walletrename.cpp
+    src/walletrename.h
     src/rpcclient.cpp
     src/rpcclient.h
     src/walletnameutils.cpp
@@ -1980,6 +1995,8 @@ if(BUILD_TESTING)
     tests/test_shielded_widget_lock.cpp
     src/shieldedwidget.cpp
     src/shieldedwidget.h
+    src/walletnameutils.cpp
+    src/walletnameutils.h
     src/shieldedtransferpolicy.h
     src/rpcclient.cpp
     src/rpcclient.h
@@ -2375,7 +2392,8 @@ message(STATUS "")
 
 if(BUILD_TESTING)
   add_executable(test_private_covenant_widget tests/test_private_covenant_widget.cpp
-    src/privatecovenantwidget.cpp src/privatecovenantwidget.h src/rpcclient.cpp src/rpcclient.h)
+    src/privatecovenantwidget.cpp src/privatecovenantwidget.h src/rpcclient.cpp src/rpcclient.h
+    src/walletnameutils.cpp src/walletnameutils.h)
   target_include_directories(test_private_covenant_widget PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_link_libraries(test_private_covenant_widget PRIVATE Qt6::Widgets Qt6::Network Qt6::Test)
   target_compile_definitions(test_private_covenant_widget PRIVATE QT_NO_KEYWORDS)

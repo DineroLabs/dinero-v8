@@ -583,6 +583,18 @@ Ohne dieses Backup können Sie Ihre Wallet nicht wiederherstellen, wenn Ihr Comp
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Alternativer Export der Wiederherstellungsphrase fehlgeschlagen: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Wallet nicht erstellt</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Ihre vorhandenen Wallet-Dateien bleiben im ursprünglichen Datenordner.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Es wurde keine Wallet erstellt. Dieser Ordner verwendet einen älteren Snapshot. Eine neue Wallet benötigt einen eigenen Ordner mit aktuellen Blockchain-Daten.</translation>
+    </message>
 </context>
 <context>
     <name>DpiWidget</name>
@@ -6823,6 +6835,78 @@ Zieladresse eingeben:</translation>
         <source>Wallet setup stopped</source>
         <translation>Wallet-Einrichtung angehalten</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Umbenennen…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Ausgewählte Wallet umbenennen</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Wallet umbenennen</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Die Wallet konnte nicht umbenannt werden (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>eine Tresorauszahlung</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>eine private Überweisung</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>eine Abschirmung oder deren Aufhebung</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>ein privater Covenant-Vorgang</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>In „%1“ läuft noch ein Vorgang (%2). Öffnen Sie die Wallet und warten Sie den Abschluss ab oder brechen Sie den Vorgang vor dem Umbenennen ab.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Neuer Name für Wallet „%1“</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Wallet „%1“ heißt jetzt „%2“. Einige Einträge in dieser App konnten nicht verschoben werden (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Wallet zum Umbenennen auswählen</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Wallet „%1“ umbenennen</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Öffnen Sie eine andere Wallet, um „%1“ umzubenennen.</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Fingerabdruck %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Fingerabdruck —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Öffnen und entsperren Sie die Wallet „%1“ einmal, um ihren Fingerabdruck anzuzeigen.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>Der Fingerabdruck von „%1“ ergibt sich aus den Wiederherstellungswörtern und der optionalen zusätzlichen Passphrase. Er ist auf allen Geräten gleich, unabhängig vom Namen der Wallet.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -10263,11 +10347,11 @@ Der neue Knoten benötigt Zeit, um den Wallet-Verlauf zu überprüfen, bevor Sie
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Ihre Wallet-Dateien befinden sich noch in:
 %1
 
-Löschen Sie diesen Ordner nicht. Bei einem Wallet mit Münzen aus der Zeit vor dem aktuellen Snapshot muss der gesamte Verlauf überprüft werden, bevor man seinem Guthaben vertrauen kann. Behalten Sie Ihre Wiederherstellungsworte bei und bitten Sie den Dinero-Support, Ihnen bei der Wiederherstellung der vorhandenen Wallet zu helfen. Sie können die App später erneut öffnen, um eine separate neue Wallet zu erstellen.</translation>
+Löschen Sie diesen Ordner nicht. Bei einem Wallet mit Münzen aus der Zeit vor dem aktuellen Snapshot muss der gesamte Verlauf überprüft werden, bevor man seinem Guthaben vertrauen kann. Bewahren Sie Ihre Wiederherstellungswörter auf. Sie können die App später erneut öffnen, um eine separate neue Wallet zu erstellen.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -10418,6 +10502,10 @@ Code: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>sein Passwort wird später benötigt</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Hinweise zur Wiederherstellung lesen</translation>
     </message>
 </context>
 <context>

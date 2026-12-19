@@ -15,6 +15,7 @@
 
 class RpcClient;
 class ConnectionManager;
+class QGroupBox;
 
 // ============================================================================
 // Page 1: Welcome - Choose Create, Restore, or Import Taproot
@@ -78,6 +79,7 @@ private:
   QProgressBar* historyProgress_;
   QPushButton* btnReveal_;
   QPushButton* btnRetry_;
+  QGroupBox* compatGroup_;
   QCheckBox* chkCopied_;
   QTimer* rpcTimeout_;
   QTimer* creationRetryTimer_;
@@ -86,6 +88,7 @@ private:
   bool seedVisible_;
   bool rpcPending_;
   bool historyRequestPending_;
+  bool oldSnapshotBlocked_ = false;
 };
 
 // ============================================================================

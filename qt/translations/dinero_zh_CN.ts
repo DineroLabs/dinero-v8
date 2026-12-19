@@ -583,6 +583,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <source>Mnemonic export fallback failed: %1</source>
         <translation>使用备用方式导出助记词失败：%1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>未创建钱包</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>现有钱包文件仍保存在原来的数据文件夹中。</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>未创建钱包。此文件夹使用较旧的快照。新钱包需要单独的文件夹，其中应包含最新的区块链数据。</translation>
+    </message>
 </context>
 <context>
     <name>DpiWidget</name>
@@ -6823,6 +6835,78 @@ Enter destination address:</source>
         <source>Wallet setup stopped</source>
         <translation>钱包设置已停止</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>重命名…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>重命名所选钱包</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>重命名钱包</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>钱包重命名失败（%1）。</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>从金库提取资金</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>隐私转账</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>屏蔽或解除屏蔽</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>隐私契约操作</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>钱包“%1”中仍有操作正在进行（%2）。请打开钱包，等待操作完成或取消操作后再重命名。</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>钱包“%1”的新名称</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>钱包“%1”已更名为“%2”。应用中的部分记录未能移至新名称下（%3）。</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>请选择要重命名的钱包</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>重命名钱包“%1”</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>请先打开另一个钱包，再重命名“%1”。</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>钱包指纹 %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>钱包指纹 —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>打开并解锁一次钱包“%1”即可查看指纹。</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>钱包“%1”的指纹由恢复助记词和附加密码短语（如有）生成。无论钱包名称如何，指纹在所有设备上都相同。</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -10254,11 +10338,11 @@ The new node will need time to verify wallet history before you can create a wal
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>您的钱包文件仍在：
 %1
 
-请勿删除此文件夹。如果钱包中有早于当前快照的币，必须核对其完整历史记录，才能信任余额。请保留恢复词，并联系 Dinero 支持人员协助恢复现有钱包。您可以稍后重新打开应用，创建一个单独的新钱包。</translation>
+请勿删除此文件夹。如果钱包中有早于当前快照的币，必须核对其完整历史记录，才能信任余额。请保留恢复词。您可以稍后重新打开应用，创建一个单独的新钱包。</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -10409,6 +10493,10 @@ Code: %1</source>
     <message>
         <source>its password is needed later</source>
         <translation>稍后需要其密码</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>阅读恢复指南</translation>
     </message>
 </context>
 <context>

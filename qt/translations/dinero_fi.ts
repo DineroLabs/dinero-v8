@@ -4210,6 +4210,78 @@ Anna kohdeosoite:</translation>
         <source>Wallet setup stopped</source>
         <translation>Lompakon käyttöönotto keskeytyi</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Nimeä uudelleen…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Nimeä valittu lompakko uudelleen</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Nimeä lompakko uudelleen</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Lompakon nimeä ei voitu muuttaa (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>nosto holvista</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>yksityinen siirto</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>suojaus tai suojauksen poisto</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>yksityisen sopimuksen toiminto</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>Lompakossa ”%1” on keskeneräinen toiminto (%2). Avaa lompakko ja odota toiminnon päättymistä tai peru se ennen nimen muuttamista.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Lompakon ”%1” uusi nimi</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Lompakon ”%1” uusi nimi on ”%2”. Joitakin sovelluksen tietueita ei voitu siirtää (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Valitse uudelleen nimettävä lompakko</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Nimeä lompakko ”%1” uudelleen</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Avaa toinen lompakko, jotta voit nimetä lompakon ”%1” uudelleen.</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Sormenjälki %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Sormenjälki —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Näet lompakon ”%1” sormenjäljen, kun avaat lompakon ja sen lukituksen kerran.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>Lompakon ”%1” sormenjälki perustuu palautussanoihin ja mahdolliseen lisäsalalauseeseen. Se on sama kaikilla laitteilla lompakon nimestä riippumatta.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4718,6 +4790,18 @@ Ilman tätä varmuuskopiota et voi palauttaa lompakkoasi, jos tietokoneesi katoa
     <message>
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Palautussanojen vaihtoehtoinen vienti epäonnistui: %1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Lompakkoa ei luotu</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Nykyiset lompakkotiedostot säilyvät alkuperäisessä kansiossa.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Lompakkoa ei luotu. Tässä kansiossa on vanhempi tilannevedos. Uusi lompakko tarvitsee erillisen kansion, jossa on ajantasaiset lohkoketjun tiedot.</translation>
     </message>
 </context>
 <context>
@@ -6001,11 +6085,11 @@ Uusi solmu tarvitsee aikaa lompakkohistorian tarkistamiseen ennen kuin voit luod
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Lompakkotiedostosi ovat edelleen täällä:
 %1
 
-Älä poista tätä kansiota. Jos lompakossa on nykyistä tilannekuvaa vanhempia kolikoita, koko historia on tarkistettava ennen kuin saldoon voi luottaa. Säilytä palautussanasi ja pyydä Dinero-tuelta apua aiemman lompakon palauttamiseen. Voit avata sovelluksen myöhemmin uudelleen ja luoda erillisen uuden lompakon.</translation>
+Älä poista tätä kansiota. Jos lompakossa on nykyistä tilannekuvaa vanhempia kolikoita, koko historia on tarkistettava ennen kuin saldoon voi luottaa. Säilytä palautussanasi. Voit avata sovelluksen myöhemmin uudelleen ja luoda erillisen uuden lompakon.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -6156,6 +6240,10 @@ Koodi: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>salasana tarvitaan myöhemmin</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Lue palautusohjeet</translation>
     </message>
 </context>
 <context>

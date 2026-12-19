@@ -4210,6 +4210,78 @@ Enter destination address:</source>
         <source>Wallet setup stopped</source>
         <translation>የቦርሳ ማዋቀር ቆሟል</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>ስም ቀይር…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>የተመረጠውን ቦርሳ ስም ቀይር</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>የቦርሳ ስም ቀይር</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>የቦርሳውን ስም መቀየር አልተቻለም (%1)።</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>ከካዝና ገንዘብ ማውጣት</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>የግል ዝውውር</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>ከለላ ማድረግ ወይም ማንሳት</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>የግል ውል ክዋኔ</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>በ«%1» ቦርሳ ውስጥ ክዋኔ በሂደት ላይ ነው (%2)። ስሙን ከመቀየርዎ በፊት ቦርሳውን ከፍተው ክዋኔው እስኪጠናቀቅ ይጠብቁ ወይም ይሰርዙት።</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>የ«%1» ቦርሳ አዲስ ስም</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>የ«%1» ቦርሳ ስም ወደ «%2» ተቀይሯል። በመተግበሪያው ውስጥ ያሉ አንዳንድ መዝገቦች ሊዛወሩ አልቻሉም (%3)።</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>ስሙን ለመቀየር ቦርሳ ይምረጡ</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>የ«%1» ቦርሳ ስም ቀይር</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>የ«%1» ስም ለመቀየር ሌላ ቦርሳ ይክፈቱ።</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>የጣት አሻራ %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>የጣት አሻራ —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>የጣት አሻራውን ለማየት የ«%1» ቦርሳን ከፍተው መቆለፊያውን አንድ ጊዜ ይፍቱ።</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>የ«%1» ቦርሳ የጣት አሻራ ከመልሶ ማግኛ ቃላትና ካለም ከተጨማሪ የይለፍ ሐረግ ይገኛል። የቦርሳው ስም ቢለያይም አሻራው በሁሉም መሣሪያዎች ላይ አንድ ነው።</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4718,6 +4790,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
     <message>
         <source>Mnemonic export fallback failed: %1</source>
         <translation>አማራጭ የቃላት ማውጫው አልተሳካም፦ %1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>ቦርሳ አልተፈጠረም</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>ያሉት የቦርሳ ፋይሎች በመጀመሪያው የውሂብ ማህደር ውስጥ ይቆያሉ።</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>ቦርሳ አልተፈጠረም። ይህ ማህደር የቆየ የሁኔታ ቅጂ ይጠቀማል። አዲስ ቦርሳ ወቅታዊ የብሎክቼይን ውሂብ ያለው የተለየ ማህደር ይፈልጋል።</translation>
     </message>
 </context>
 <context>
@@ -6001,11 +6085,11 @@ The new node will need time to verify wallet history before you can create a wal
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>የቦርሳ ፋይሎችዎ አሁንም እዚህ ናቸው፦
 %1
 
-ይህን አቃፊ አይሰርዙ። ከአሁኑ ቅጽበታዊ ቅጂ በፊት ሳንቲሞች የነበሩት ቦርሳ ቀሪ ሂሳብ ሊታመን የሚችለው ሙሉ ታሪኩ ከተፈተሸ በኋላ ነው። የመልሶ ማግኛ ቃላትዎን ይጠብቁ፣ ነባሩን ቦርሳ ለመመለስ የDinero ድጋፍ ይጠይቁ። የተለየ አዲስ ቦርሳ ለመፍጠር መተግበሪያውን ቆይተው መክፈት ይችላሉ።</translation>
+ይህን አቃፊ አይሰርዙ። ከአሁኑ ቅጽበታዊ ቅጂ በፊት ሳንቲሞች የነበሩት ቦርሳ ቀሪ ሂሳብ ሊታመን የሚችለው ሙሉ ታሪኩ ከተፈተሸ በኋላ ነው። የመልሶ ማግኛ ቃላትዎን ይጠብቁ። የተለየ አዲስ ቦርሳ ለመፍጠር መተግበሪያውን ቆይተው መክፈት ይችላሉ።</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -6156,6 +6240,10 @@ Code: %1</source>
     <message>
         <source>its password is needed later</source>
         <translation>የይለፍ ቃሉ በኋላ ያስፈልጋል</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>የመልሶ ማግኛ መመሪያውን ያንብቡ</translation>
     </message>
 </context>
 <context>

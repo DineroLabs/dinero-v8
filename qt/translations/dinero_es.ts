@@ -583,6 +583,18 @@ Sin esa copia no podrá recuperar su billetera si pierde el ordenador o este se 
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Falló la exportación alternativa de la frase de recuperación: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Billetera no creada</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Los archivos de las billeteras existentes siguen en su carpeta original.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>No se creó ninguna billetera. Esta carpeta usa una instantánea antigua. Una billetera nueva requiere una carpeta aparte con datos actuales de la cadena de bloques.</translation>
+    </message>
 </context>
 <context>
     <name>DpiWidget</name>
@@ -6830,6 +6842,78 @@ Introduce la dirección de destino:</translation>
         <source>Wallet setup stopped</source>
         <translation>Configuración de la billetera detenida</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Cambiar nombre…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Cambiar el nombre de la billetera seleccionada</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Cambiar nombre de la billetera</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>No se pudo cambiar el nombre de la billetera (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>un retiro de la bóveda</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>una transferencia privada</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>un blindaje o desblindaje</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>una operación de contrato privado</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>Hay una operación en curso en «%1» (%2). Abra la billetera y espere a que termine o cancélela antes de cambiar el nombre.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Nuevo nombre de la billetera «%1»</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>La billetera «%1» ahora se llama «%2». No se pudieron mover algunos registros de la aplicación (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Seleccione una billetera para cambiarle el nombre</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Cambiar el nombre de «%1»</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Abra otra billetera para cambiar el nombre de «%1»</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Huella %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Huella —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Abra y desbloquee la billetera «%1» una vez para ver su huella.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>La huella de «%1» se obtiene de sus palabras de recuperación y de su frase de contraseña adicional, si la tiene. Es la misma en todos los dispositivos, aunque cambie el nombre.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -10270,11 +10354,11 @@ El nuevo nodo necesitará tiempo para verificar el historial de la billetera ant
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Los archivos de tu billetera todavía están en:
 %1
 
-No elimine esta carpeta. Una billetera con monedas anteriores a la instantánea actual necesita verificar su historial completo antes de que se pueda confiar en su saldo. Mantenga sus palabras de recuperación y solicite al soporte de Dinero que le ayude a recuperar la billetera existente. Puede volver a abrir la aplicación más tarde para crear una nueva billetera separada.</translation>
+No elimine esta carpeta. Una billetera con monedas anteriores a la instantánea actual necesita verificar su historial completo antes de que se pueda confiar en su saldo. Conserve sus palabras de recuperación. Puede volver a abrir la aplicación más tarde para crear una nueva billetera separada.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -10425,6 +10509,10 @@ Código: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>su contraseña se necesitará más adelante</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Leer las instrucciones de recuperación</translation>
     </message>
 </context>
 <context>

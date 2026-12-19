@@ -119,8 +119,14 @@ class CliTests(unittest.TestCase):
                 "import os, time\n"
                 "open(%r, 'w').write(str(os.getpid()))\n"
                 "time.sleep(600)\n" % pidfile)
-            cli = write_exe(tmp, "dinero-cli",
-                            "import json\nprint(json.dumps(%r))\n" % (FULL,))
+            # The fixture CLI must wait for the daemon just like a real RPC
+            # client. Otherwise the gate can stop the child before it writes.
+            cli = write_exe(
+                tmp, "dinero-cli",
+                "import json, pathlib, sys\n"
+                "pid = pathlib.Path(%r)\n"
+                "if not pid.exists() or not pid.read_text().isdigit(): sys.exit(1)\n"
+                "print(json.dumps(%r))\n" % (pidfile, FULL))
             r = run_gate("--dinerod", dinerod, "--cli", cli, "--timeout", "20")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             with open(pidfile) as f:

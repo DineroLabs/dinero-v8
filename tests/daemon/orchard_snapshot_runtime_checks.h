@@ -2274,6 +2274,34 @@ TEST(OrchardHistoryCache, FreshGuardReadsExactPublicBytesAndNeverOverwritesOrAdo
     {daemon::DatadirGuard guard;ASSERT_TRUE(guard.Acquire(root,error))<<error;Cache cache(guard);
         EXPECT_EQ(history_cache_test::Read(cache,id),bytes);}
 }
+#if defined(__APPLE__)
+TEST(OrchardHistoryCache, IOSContainerVolumeMoveRetainsPublicDataButNotAnotherRoot){
+    using Cache=p2p::OrchardHistoryCache;
+    const auto root=history_cache_test::Root("ios-volume-move");std::string error;
+    daemon::DatadirGuard guard;ASSERT_TRUE(guard.Acquire(root,error))<<error;Cache cache(guard);
+    uint256 id;id.data[0]=73;const std::vector<uint8_t> body(256,29);
+    cache.Put('b',id,body.size(),body.size(),[&](const auto& sink){sink(body);});
+    const auto cell=history_cache_test::Cell(root);
+    const auto change_header=[&](size_t byte){
+        std::ifstream source(cell,std::ios::binary);
+        std::vector<uint8_t> encoded(std::istreambuf_iterator<char>{source},
+                                     std::istreambuf_iterator<char>{});
+        ASSERT_EQ(encoded.size(),97+body.size()+32);
+        encoded[byte]^=1;
+        std::array<uint8_t,32> digest{};
+        crypto::CSHA256().Write(encoded.data(),encoded.size()-digest.size()).Finalize(digest.data());
+        std::copy(digest.begin(),digest.end(),encoded.end()-digest.size());
+        ASSERT_EQ(::chmod(cell.c_str(),0600),0);
+        {std::ofstream output(cell,std::ios::binary|std::ios::trunc);
+         output.write(reinterpret_cast<const char*>(encoded.data()),encoded.size());ASSERT_TRUE(output.good());}
+        ASSERT_EQ(::chmod(cell.c_str(),0400),0);
+    };
+    change_header(40); // iOS changed st_dev but retained the directory inode.
+    EXPECT_EQ(history_cache_test::Read(cache,id),body);
+    change_header(48); // A different inode is still another root.
+    EXPECT_ANY_THROW(history_cache_test::Read(cache,id));
+}
+#endif
 TEST(OrchardHistoryCache, DamageLinksModeAndDirectoryOrRootReplacementRefuse){
     using Cache=p2p::OrchardHistoryCache;
     for(const std::string fault:{"payload","truncate","mode","hardlink","symlink","directory","root","foreign-root"}){
@@ -2375,14 +2403,19 @@ static void HistoryExtensionMidIterationCase(unsigned flip_call,const std::strin
             <<" verifies: "<<verifies.load()<<" calls: "<<calls.load();
         requests.pop_front();
     }
+    const auto prefix=host.ReadyWalletPrefix();ASSERT_TRUE(prefix);
+    EXPECT_EQ(prefix->target,one);
+    EXPECT_EQ(prefix->Body(102),first->WireBytes());
+    EXPECT_ANY_THROW(prefix->Body(103));
     ASSERT_TRUE(host.Enqueue({"archive",91,0},second->WireBytes()));
     const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
     while(!host.Ready()&&std::chrono::steady_clock::now()<deadline)std::this_thread::sleep_for(std::chrono::milliseconds(10));
     const auto complete=host.Ready();ASSERT_TRUE(complete);
     EXPECT_EQ(complete->target,two);EXPECT_EQ(complete->Body(102),first->WireBytes());
     EXPECT_EQ(complete->Body(103),second->WireBytes());
+    ASSERT_TRUE(host.ReadyWalletPrefix());EXPECT_EQ(host.ReadyWalletPrefix()->target,one);
     EXPECT_EQ(host.Observe().verified_height,103u);EXPECT_TRUE(host.Observe().error.empty());
-    EXPECT_EQ(verifies.load(),1u);host.Stop();
+    EXPECT_EQ(verifies.load(),1u);host.Stop();EXPECT_FALSE(host.ReadyWalletPrefix());
 }
 TEST(OrchardPhoneHistory, RestartWithEveryBodyCachedRequestsNothing){
     // A restarted phone whose public cache already holds every selected body
@@ -2763,6 +2796,8 @@ TEST(OrchardPhoneHistory, ABlockAfterVerificationKeepsTheCheckpointAndAReorganis
     ASSERT_TRUE(until([&]{return bool(host.Ready());}));
     auto moved=host.ReadyCheckpoint();ASSERT_TRUE(moved);EXPECT_EQ(moved->target,at_second);
     EXPECT_EQ(moved->Body(103),second->WireBytes());
+    const auto stable_prefix=host.ReadyWalletPrefix();ASSERT_TRUE(stable_prefix);
+    EXPECT_EQ(stable_prefix->target,at_first);
 
     // A tip on a chain the headers do not connect to the checkpoint (a
     // reorganisation): no checkpoint for it, from either question.
@@ -2774,11 +2809,16 @@ TEST(OrchardPhoneHistory, ABlockAfterVerificationKeepsTheCheckpointAndAReorganis
     EXPECT_FALSE(host.ReadyCheckpointFor(same_block_other_catalog));
     auto other_base=at_second;other_base.base.data[0]^=1;
     EXPECT_FALSE(host.ReadyCheckpointFor(other_base));
-    // And once the worker itself sees the selected target replaced, it withdraws what it had.
-    {std::lock_guard lock(mutex);target=same_height_other_block;}
+    // A replacement above the common base withdraws the tip checkpoint but
+    // leaves the already-validated wallet prefix available. Returning to the
+    // base models the common ancestor without requiring a second mined fork.
+    {std::lock_guard lock(mutex);target=at_first;}
+    ASSERT_TRUE(requested()) << "the worker must observe the replacement and restart tip verification";
     ASSERT_TRUE(until([&]{return !host.ReadyCheckpoint();}));
     EXPECT_FALSE(host.Ready());
-    host.Stop();EXPECT_FALSE(host.ReadyCheckpoint());
+    auto after_fork=host.ReadyWalletPrefix();ASSERT_TRUE(after_fork);
+    EXPECT_EQ(after_fork->target,at_first);EXPECT_EQ(after_fork->Body(102),first->WireBytes());
+    host.Stop();EXPECT_FALSE(host.ReadyCheckpoint());EXPECT_FALSE(host.ReadyWalletPrefix());
 }
 TEST(OrchardPhoneHistory, CorruptFirstBodyNeverPublishesAndStopDiscardsFlight){
     using namespace consensus;using Access=OrchardSnapshotStoreTestAccess;using Download=p2p::OrchardPhoneHistoryDownload;
@@ -3737,6 +3777,27 @@ TEST(OrchardSnapshotRuntime, ActualServiceBootstrapExportAndRestartBothProfiles)
             EXPECT_EQ(history_target->base,metadata.block_hash);
             EXPECT_EQ(history_target->height,selected.block_height);
             EXPECT_EQ(history_target->hash,selected.block_hash);
+#ifdef DINERO_TEST_ORCHARD_ORIGIN
+            // Imported databases have no undo at the authenticated base.
+            // Exercise the real startup owner again on the cold restart.
+            if (run == 1) {
+                if (metadata.block_height > Params().orchard_activation_height) {
+                    const auto earlier = metadata.block_height - 1;
+                    EXPECT_EQ(service->getOrchardStatePoint(earlier).status(), Status::Internal);
+                    EXPECT_EQ(service->getOrchardRangePage(second_metadata.block_hash,
+                        {earlier, uint256{}, 0}).status(), Status::Internal);
+                }
+                const auto point = service->getOrchardStatePoint(second_metadata.block_height);
+                ASSERT_TRUE(point.ok()) << StatusToString(point.status());
+                EXPECT_EQ(point->block_hash, second_metadata.block_hash);
+                const auto page = service->getOrchardRangePage(second_metadata.block_hash,
+                    {second_metadata.block_height, second_metadata.block_hash, 0});
+                ASSERT_TRUE(page.ok()) << StatusToString(page.status());
+                ASSERT_TRUE(page->end);
+                EXPECT_EQ(page->end->preimage, point->preimage);
+                EXPECT_FALSE(page->transactions.empty());
+            }
+#endif
             if(!stateless) {
                 GetConfig().utreexo_stateless=true;
                 EXPECT_FALSE(service->getUtreexoRpcSnapshot().ok()); // no legacy fallback in Orchard
@@ -4042,6 +4103,7 @@ TEST(OrchardSnapshotRuntime, ImportedPrebirthKeyCannotUseFreshSnapshotOrigin) {
 
     // Supply the independently verified activation prefix through the same
     // phone-history reader that a snapshot wallet uses in production.
+    EXPECT_EQ(service->ObservePhoneReplayProgress().phase,ChainstateService::PhoneReplayPhase::Waiting);
     service->RequestRetainedPhoneHistoryData();
     const auto target=service->PhoneHistoryTarget();ASSERT_TRUE(target);
     EXPECT_EQ(target->base,base->Header().GetHash());
@@ -4063,6 +4125,10 @@ TEST(OrchardSnapshotRuntime, ImportedPrebirthKeyCannotUseFreshSnapshotOrigin) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     ASSERT_TRUE(history->ReadyCheckpoint());
     ASSERT_TRUE(service->getRuntimeAccountReplay().ok());
+    // The separate wallet replay reports its own completed progress.
+    const auto progress=service->ObservePhoneReplayProgress();
+    EXPECT_EQ(progress.phase,ChainstateService::PhoneReplayPhase::Verified);
+    EXPECT_GT(progress.total,0u);EXPECT_EQ(progress.verified,progress.total);
 
     auto wallet=std::make_shared<WalletService>();context.wallet=wallet;
     ASSERT_TRUE(wallet->Init(context));

@@ -39,6 +39,7 @@
 #include "walletsetaside.h"
 #include "walletcreaterefusal.h"
 #include "walletnameutils.h"
+#include "walletrename.h"
 #endif
 
 // The Wallet tab must never start or clean up daemon processes.
@@ -137,9 +138,14 @@ private Q_SLOTS:
         const QString why = "This node cannot show money in a new wallet: its data was started from an older snapshot. "
                             "No wallet was created.";
         const auto never = WalletCreateRefusal::shown("native_wallet_unservable", why, QString());
-        QCOMPARE(never.text, why);
+        QVERIFY(never.text.contains("No wallet was created"));
+        QVERIFY(never.text.contains("older snapshot"));
+        QVERIFY(never.text.contains("separate folder with current blockchain data"));
+        QVERIFY(!never.text.contains("startup choice"));
+        QVERIFY(WalletCreateRefusal::shown("native_wallet_unservable", {}, {}).oldSnapshotBlock);
         QVERIFY(!never.retry);
         QVERIFY(never.calm);
+        QVERIFY(never.oldSnapshotBlock);
         QVERIFY(!never.text.contains("Error generating seed"));
         const auto later = WalletCreateRefusal::shown("snapshot_bootstrap_pending", "x", QString());
         QVERIFY(later.retry && later.calm);
@@ -154,9 +160,78 @@ private Q_SLOTS:
         const auto transport = WalletCreateRefusal::shownFromTransportError(
             "This node cannot show money in a new wallet: its data was started from an older snapshot. "
             "No wallet was created.", QString());
-        QCOMPARE(transport.text, why);
+        QCOMPARE(transport.text, never.text);
         QVERIFY(transport.calm && !transport.retry);
+        QVERIFY(transport.oldSnapshotBlock);
         QVERIFY(!transport.text.contains("ensure daemon is running", Qt::CaseInsensitive));
+    }
+    void oldSnapshotRefusalDoesNotShowSeedOrProgress() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QFile cookie(directory.filePath(".cookie"));
+        QVERIFY(cookie.open(QIODevice::WriteOnly));
+        cookie.write("test:owned-fixture");
+        cookie.close();
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        int walletRequests = 0;
+        connect(&server, &QTcpServer::newConnection, &server, [&]() {
+            while (auto* socket = server.nextPendingConnection()) {
+                auto bytes = std::make_shared<QByteArray>();
+                connect(socket, &QTcpSocket::readyRead, socket, [&, socket, bytes]() {
+                    bytes->append(socket->readAll());
+                    const int split = bytes->indexOf("\r\n\r\n");
+                    if (split < 0) return;
+                    int length = 0;
+                    for (const auto& line : bytes->left(split).split('\n')) {
+                        if (line.trimmed().toLower().startsWith("content-length:"))
+                            length = line.mid(line.indexOf(':') + 1).trimmed().toInt();
+                    }
+                    if (bytes->size() < split + 4 + length) return;
+                    const auto request = QJsonDocument::fromJson(bytes->mid(split + 4, length)).object();
+                    const bool wallet = request.value("method").toString() == "wallet.createhd";
+                    if (wallet) ++walletRequests;
+                    const QByteArray body = request.value("method").toString() == "blockchain.getsnapshotbootstrapstatus"
+                        ? R"({"result":{"orchard_history":{"activation_height":150000,"verified_height":150042,"target_height":150100,"requested":true,"ready":false}},"error":null})"
+                        : wallet
+                        ? R"({"result":null,"error":{"code":-32603,"message":"This node cannot show money in a new wallet: its data was started from an older snapshot. No wallet was created.","data":{"wallet_creation":{"error_code":"native_wallet_unservable","retryable":false}}}})"
+                        : R"({"result":142767,"error":null})";
+                    socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                                  + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                    socket->disconnectFromHost();
+                });
+                connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            }
+        });
+        ConnectionManager manager;
+        manager.setCookiePath(cookie.fileName());
+        manager.setDaemonUrl(QString("http://127.0.0.1:%1").arg(server.serverPort()));
+        manager.setHealthCheckInterval(30000);
+        manager.connectToDaemon();
+        QTRY_COMPARE_WITH_TIMEOUT(manager.state(), ConnectionManager::Connected, 3000);
+        WalletWizard wizard(&manager, nullptr);
+        wizard.setStartId(WalletWizard::Page_CreateSeed);
+        wizard.setField("walletName", "BlockedFixtureWallet");
+        wizard.show();
+        auto* page = qobject_cast<CreateSeedPage*>(wizard.page(WalletWizard::Page_CreateSeed));
+        QVERIFY(page);
+        QTRY_COMPARE_WITH_TIMEOUT(page->title(), QString("Wallet not created"), 3000);
+        QVERIFY(page->subTitle().contains("existing wallet files remain in their original data folder"));
+        QCOMPARE(walletRequests, 1);
+        auto* progress = page->findChild<QProgressBar*>("orchardHistoryProgress");
+        QVERIFY(progress);
+        QVERIFY(!progress->isVisible());
+        auto* retry = page->findChild<QTimer*>("walletCreationPendingRetry");
+        QVERIFY(retry);
+        QVERIFY(!retry->isActive());
+        for (auto* button : page->findChildren<QPushButton*>()) {
+            if (button->text().contains("Reveal Seed")) QVERIFY(!button->isVisible());
+        }
+        for (auto* group : page->findChildren<QGroupBox*>()) {
+            if (group->title().contains("Seed & Address")) QVERIFY(!group->isVisible());
+        }
+        wizard.reject();
+        manager.disconnectFromDaemon();
     }
     void wizardRetriesOnlyWhilePendingAndOpen() {
         QTemporaryDir directory;
@@ -754,7 +829,7 @@ private Q_SLOTS:
         Q_EMIT rpc->rpcResult("wallet.getbalance", balance);
         Q_EMIT rpc->rpcError("wallet.getinfo", -32603,
             "Wallet setup stopped: this wallet records history that is not on this chain "
-            "(3 entries, first at block 101). The wallet's keys are unchanged. Contact Dinero support.");
+            "(3 entries, first at block 101). The wallet's keys are unchanged.");
         QCoreApplication::processEvents();
         QVERIFY2(!scope->text().contains("still syncing"),
                  qPrintable("a stopped wallet was described as syncing: " + scope->text()));
@@ -1317,7 +1392,7 @@ private Q_SLOTS:
         auto window = makeWindow();
         QVERIFY(window);
         QList<QPushButton*> buttons;
-        for (const char* name : {"walletLoad", "walletLock", "walletEncrypt", "walletRescan", "walletCreate"}) {
+        for (const char* name : {"walletLoad", "walletRename", "walletLock", "walletEncrypt", "walletRescan", "walletCreate"}) {
             auto* b = named<QPushButton>(*window, name);
             QVERIFY2(b, name);
             if (b->isVisible()) buttons << b;  // Load is hidden in some wallet states
@@ -1425,9 +1500,9 @@ private Q_SLOTS:
         QVERIFY(bindTestWallet(*window, "Sierra"));
         const QStringList messages{
             "Wallet setup stopped: this wallet records history that is not on this chain "
-            "(3 entries, first at block 120000). The wallet's keys are unchanged. Contact Dinero support.",
+            "(3 entries, first at block 120000). The wallet's keys are unchanged.",
             "Wallet setup stopped: this wallet has unconfirmed transactions this node cannot finish "
-            "(1 entry). The wallet's keys are unchanged. Contact Dinero support."};
+            "(1 entry). The wallet's keys are unchanged."};
         for (const auto& message : messages) {
             window->walletRecoveryUnlockNeeded_ = true;
             window->lblErrorMessage_->setVisible(false);
@@ -1470,6 +1545,83 @@ private Q_SLOTS:
 
     // Issue #939: "Reload" of the active wallet made the daemon close and
     // reopen it LOCKED, discarding the unlock that v3 enrollment waits for.
+    // The node renames only a wallet that is not open, so Rename is offered
+    // for the selected wallet only when it is not the open one.
+    void renameIsOfferedOnlyForAWalletThatIsNotOpen() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        QVERIFY(bindTestWallet(*window, "Sierra"));
+        QVERIFY(window->btnRenameWallet_);
+        if (window->cmbWalletSelector_->findText("Tango") < 0) window->cmbWalletSelector_->addItem("Tango");
+        window->cmbWalletSelector_->setCurrentText("Sierra");
+        window->updateWalletSwitcherState();
+        QVERIFY(!window->btnRenameWallet_->isEnabled());
+        window->cmbWalletSelector_->setCurrentText("Tango");
+        window->updateWalletSwitcherState();
+        QVERIFY(window->btnRenameWallet_->isEnabled());
+    }
+
+    // When the node reports a rename, the app's own records for the wallet
+    // follow it to the new name and the selector shows the new name.
+    void renamedWalletKeepsItsAppRecords() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        QVERIFY(bindTestWallet(*window, "Sierra"));
+        if (window->cmbWalletSelector_->findText("Tango") < 0) window->cmbWalletSelector_->addItem("Tango");
+        {
+            QSettings settings;
+            settings.setValue(QStringLiteral("shielded/addressBook/Tango/dshield/entries/1/addr"), QStringLiteral("dshield1abc"));
+        }
+        window->handleWalletRenamed(QJsonObject{{"success", true}, {"old_name", "Tango"}, {"name", "Темп"}});
+        QSettings settings;
+        QCOMPARE(settings.value(QStringLiteral("shielded/addressBook/") + shieldedSettingsWalletScope("Темп") +
+                                QStringLiteral("/dshield/entries/1/addr")).toString(), QStringLiteral("dshield1abc"));
+        QVERIFY(!settings.contains(QStringLiteral("shielded/addressBook/Tango/dshield/entries/1/addr")));
+        QVERIFY(window->cmbWalletSelector_->findText("Темп") >= 0);
+        QVERIFY(window->cmbWalletSelector_->findText("Tango") < 0);
+    }
+
+    // Each wallet shows its fingerprint, the identity that is the same on
+    // every device for one recovery phrase; a wallet without one on record
+    // says so instead of showing another wallet's.
+    void eachWalletShowsItsFingerprint() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        QVERIFY(bindTestWallet(*window, "Sierra"));
+        auto* rpc = window->findChild<RpcClient*>();
+        QVERIFY(rpc);
+        Q_EMIT rpc->rpcResult("wallet.listwallets", QJsonArray{
+            QJsonObject{{"name", "Sierra"}, {"fingerprint", "01a488ab"}},
+            QJsonObject{{"name", "Tango"}}});
+        QCoreApplication::processEvents();
+        QVERIFY(window->lblWalletFingerprint_);
+        window->cmbWalletSelector_->setCurrentText("Sierra");
+        window->updateWalletSwitcherState();
+        QVERIFY2(window->lblWalletFingerprint_->text().contains("01a488ab"),
+                 qPrintable(window->lblWalletFingerprint_->text()));
+        const int sierra = window->cmbWalletSelector_->findText("Sierra");
+        QVERIFY(window->cmbWalletSelector_->itemData(sierra, Qt::ToolTipRole).toString().contains("01a488ab"));
+        window->cmbWalletSelector_->setCurrentText("Tango");
+        window->updateWalletSwitcherState();
+        QVERIFY(!window->lblWalletFingerprint_->text().contains("01a488ab"));
+        // The open wallet's info fills in its fingerprint when the list had none.
+        Q_EMIT rpc->rpcResult("wallet.getinfo", QJsonObject{
+            {"hd_enabled", true}, {"wallet_name", "Sierra"}, {"fingerprint", "0badf00d"}, {"unlocked", true}});
+        QCoreApplication::processEvents();
+        window->cmbWalletSelector_->setCurrentText("Sierra");
+        window->updateWalletSwitcherState();
+        QVERIFY2(window->lblWalletFingerprint_->text().contains("0badf00d"),
+                 qPrintable(window->lblWalletFingerprint_->text()));
+        // A later list without a record for Sierra (e.g. it was deleted and a
+        // new wallet took the name) does not keep showing the old one.
+        Q_EMIT rpc->rpcResult("wallet.listwallets", QJsonArray{QJsonObject{{"name", "Sierra"}}, QJsonObject{{"name", "Tango"}}});
+        QCoreApplication::processEvents();
+        window->cmbWalletSelector_->setCurrentText("Sierra");
+        window->updateWalletSwitcherState();
+        QVERIFY2(!window->lblWalletFingerprint_->text().contains("0badf00d"),
+                 qPrintable(window->lblWalletFingerprint_->text()));
+    }
+
     void activeWalletIsNeverReopened() {
         auto window = makeWindow();
         QVERIFY(window);

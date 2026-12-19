@@ -4210,6 +4210,78 @@ Weka anwani lengwa:</translation>
         <source>Wallet setup stopped</source>
         <translation>Usanidi wa pochi umesimamishwa</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Badili jina…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Badili jina la pochi iliyochaguliwa</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Badili jina la pochi</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Jina la pochi halikuweza kubadilishwa (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>utoaji wa fedha kutoka kwenye sefu</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>uhamisho wa faragha</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>kuweka au kuondoa ulinzi</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>shughuli ya mkataba wa faragha</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>Kuna shughuli inayoendelea katika pochi “%1” (%2). Fungua pochi na usubiri shughuli ikamilike au uighairi kabla ya kubadili jina.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Jina jipya la pochi “%1”</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Pochi “%1” sasa inaitwa “%2”. Baadhi ya rekodi katika programu hii hazikuweza kuhamishwa (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Chagua pochi unayotaka kubadili jina</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Badili jina la pochi “%1”</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Fungua pochi nyingine ili kubadili jina la “%1”.</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Alama %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Alama —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Fungua pochi “%1” na uiondolee kufuli mara moja ili kuona alama yake.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>Alama ya pochi “%1” hutokana na maneno ya kurejesha pochi na kaulisiri ya ziada ikiwa ipo. Alama ni sawa kwenye kila kifaa hata ukibadili jina la pochi.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4718,6 +4790,18 @@ Bila nakala hii ya akiba, hutaweza kurejesha pochi kompyuta yako ikipotea au kuh
     <message>
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Njia mbadala ya kuhamisha maneno ya urejeshaji imeshindwa: %1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Pochi haikuundwa</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Faili za pochi zilizopo zinasalia katika folda ya awali ya data.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Hakuna pochi iliyoundwa. Folda hii inatumia nakala ya zamani ya hali ya mnyororo. Pochi mpya inahitaji folda tofauti yenye data ya sasa ya mnyororo wa bloku.</translation>
     </message>
 </context>
 <context>
@@ -6001,11 +6085,11 @@ Nodi mpya itahitaji muda kuhakiki historia ya pochi kabla uweze kuunda pochi.</t
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Faili za pochi yako bado ziko hapa:
 %1
 
-Usifute folda hii. Ikiwa pochi ina sarafu za kabla ya picha ya hali ya sasa, lazima historia yote ihakikiwe kabla ya kuamini salio. Tunza maneno ya urejeshaji na uombe usaidizi wa Dinero kurejesha pochi iliyopo. Unaweza kufungua programu tena baadaye ili kuunda pochi mpya tofauti.</translation>
+Usifute folda hii. Ikiwa pochi ina sarafu za kabla ya picha ya hali ya sasa, lazima historia yote ihakikiwe kabla ya kuamini salio. Tunza maneno yako ya urejeshaji. Unaweza kufungua programu tena baadaye ili kuunda pochi mpya tofauti.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -6156,6 +6240,10 @@ Msimbo: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>nenosiri lake litahitajika baadaye</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Soma mwongozo wa kurejesha pochi</translation>
     </message>
 </context>
 <context>

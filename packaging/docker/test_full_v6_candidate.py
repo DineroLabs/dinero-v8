@@ -163,7 +163,8 @@ class FullV6DockerCandidateTest(unittest.TestCase):
     def test_release_revision_and_swap_runtime_are_present(self):
         source = (ROOT / "Dockerfile").read_text()
         self.assertIn('ARG PRIMARY_SNAPSHOT_RELEASE=v8.2.10', source)
-        self.assertIn('BASE="${PRIMARY}"', source)
+        self.assertIn('BASE="https://github.com/DineroLabs/dinero-v8/releases/download/v${DINERO_VERSION}"', source)
+        self.assertIn('PRIMARY="https://github.com/DineroLabs/dinero-v8/releases/download/${PRIMARY_SNAPSHOT_RELEASE}"', source)
         self.assertIn('libcurl4t64 ca-certificates', source)
         workflow = (ROOT / ".github/workflows/linux-release.yml").read_text()
         self.assertIn('libcurl.so.4', workflow)
@@ -326,9 +327,9 @@ case "$1" in
   exec)
     case "$*" in
       *getsnapshotbootstrapstatus*)
-        echo '{"snapshot_bootstrap":{"assumeutxo_active":true,"fatal":false,"snapshot_base_height":202485,"snapshot_base_block":"00000019fb90089e9010a40f80162e86e1034ce64b4009099870fd1f2436559b"}}' ;;
-      *getblockchaininfo*) echo '{"blocks":202486}' ;;
-      *getblockhash*) echo '"00000019fb90089e9010a40f80162e86e1034ce64b4009099870fd1f2436559b"' ;;
+        echo '{"snapshot_bootstrap":{"assumeutxo_active":true,"fatal":false,"snapshot_base_height":202986,"snapshot_base_block":"0000000a14fd6107caf7688329f7264f6a77fb1be5de5c39abd08c67480a0bc0"}}' ;;
+      *getblockchaininfo*) echo '{"blocks":202987}' ;;
+      *getblockhash*) echo '"0000000a14fd6107caf7688329f7264f6a77fb1be5de5c39abd08c67480a0bc0"' ;;
       *) exit 1 ;;
     esac
     exit 0 ;;
@@ -352,7 +353,7 @@ exit 1
         self.assertIn('Docker restart daemon reached RPC readiness', result.stdout)
         starts = [line for line in calls.read_text().splitlines() if line.startswith('run -d ')]
         self.assertEqual(len(starts), 2)
-        for rpc in ('getsnapshotbootstrapstatus', 'getblockchaininfo', 'getblockhash 202485'):
+        for rpc in ('getsnapshotbootstrapstatus', 'getblockchaininfo', 'getblockhash 202986'):
             self.assertGreaterEqual(
                 sum(line.startswith('exec ') and rpc in line for line in calls.read_text().splitlines()),
                 2, f'{rpc} was not checked on both the fresh and restart passes')

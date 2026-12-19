@@ -53,6 +53,7 @@
 #include <mutex>   // Phase 44: For background validation state protection
 #include <condition_variable>  // #298: wake-on-store for background validation
 #include <algorithm>
+#include "daemon/orchard_light_reads.h"
 
 // Phase C.1.5: Forward declaration for P2P message handlers
 struct P2PMessage;
@@ -1132,6 +1133,13 @@ public:
     // Orchard builds expose a mixed body without fabricating legacy transactions.
     // Default builds return Internal (reader unavailable). Not admission.
     StatusOr<std::shared_ptr<const RuntimeBlockBody>> getRuntimeBlockByHash(const uint256& hash) const;
+    // Light v2 (read-only): Orchard state point at an active-chain height and
+    // range pages for phone light clients. Under the service activation lock.
+    // Default builds return Internal. NotFound: height outside stored Orchard
+    // history, or a block not on the active chain (chain_mismatch).
+    StatusOr<OrchardStatePoint> getOrchardStatePoint(uint32_t height) const;
+    StatusOr<OrchardRangePage> getOrchardRangePage(const uint256& to_hash,
+        const OrchardRangeCursor& cursor, const OrchardRangeLimits& limits = {}) const;
     // Copies a bounded, checked canonical delivery page under the selected
     // writer lock. Acquire this before wallet ownership. A page is replay
     // material, not proof that a consumer has applied it or is still caught up.
@@ -1149,6 +1157,19 @@ public:
     // versus tail-only extensions. No authority; diagnostics and tests only.
     std::pair<uint64_t,uint64_t> PhoneReplayCaptureCounts() const{
         return {phone_replay_full_builds_.load(),phone_replay_extensions_.load()};
+    }
+    // Observation only. A verified history download is followed by a separate
+    // wallet replay; neither progress value grants wallet readiness. Verified
+    // describes the last completed build and stays until the next build starts
+    // (a later reorg does not reset it); a failed build reports Waiting.
+    enum class PhoneReplayPhase : uint8_t { Waiting, Verifying, Verified };
+    struct PhoneReplayProgress {
+        PhoneReplayPhase phase=PhoneReplayPhase::Waiting;
+        uint32_t verified=0,total=0;
+    };
+    PhoneReplayProgress ObservePhoneReplayProgress() const {
+        std::lock_guard lock(phone_replay_progress_mutex_);
+        return phone_replay_progress_;
     }
     // Full outbox material reads by getRuntimeAccountReplay (diagnostics/tests).
     uint64_t PhoneReplaySourceReads() const{return phone_replay_source_reads_.load();}
@@ -1942,6 +1963,12 @@ private:
     bool CompletePreparedOrchardBranch(PreparedOrchardParent&,size_t historical_bytes);
     bool CompleteOrchardForkBranch(PreparedOrchardParent&);
     static bool PlanUsesForkBase(const ActivationParentPlan&);
+    // Test seam: ActivateBestChain's root capture/complete/apply split, with
+    // the selected inverse prepared as on a compact node, and one hook after
+    // capture. Returns false when no plan was captured.
+    bool ActivateBestChainSplitForTest(const std::function<void(const ActivationParentPlan&)>& after_capture,
+        bool& completed,const std::function<void(const ActivationParentPlan&)>& after_complete={});
+    static bool PlanHoldsForkBaseline(const ActivationParentPlan&);
     // Fork plans refused because of the node's own data, keyed by (fork,
     // best, active tip): the next plan for the same switch takes the
     // activation-parent path instead of retrying the same refusal.
@@ -2343,6 +2370,8 @@ private:
     mutable std::shared_ptr<const RuntimeAccountReplay> phone_replay_;
     mutable std::optional<std::pair<uint32_t,uint256>> phone_replay_base_;
     mutable std::atomic<uint64_t> phone_replay_full_builds_{0},phone_replay_extensions_{0},phone_replay_source_reads_{0};
+    mutable std::mutex phone_replay_progress_mutex_;
+    mutable PhoneReplayProgress phone_replay_progress_;
     // Full activation-origin sources previously rebuilt and reverified the
     // entire retained outbox for each wallet delivery and Orchard RPC. The
     // immutable view may be shared while current; tail extension requires its
@@ -2439,6 +2468,8 @@ private:
     // that from a comment into an enforced invariant. Satisfies Lockable, so
     // every existing lock_guard/unique_lock site is unchanged.
     mutable AnnotatedRecursiveMutex activation_mutex_;  // Protects selected transitions and activation binding
+    // Light v2 read cache (per-block Orchard states); only under activation_mutex_.
+    mutable OrchardLightHistory orchard_light_history_;
     // One root owns detached activation through capture, proof completion and
     // selected binding. Competing roots defer; recursive selected-lock calls
     // retain their existing consume-only path without acquiring this mutex.

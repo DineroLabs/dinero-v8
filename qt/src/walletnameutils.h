@@ -31,6 +31,12 @@ QString walletScopeFileComponent(const QString& walletScope);
 // Key of a wallet's vault withdrawal journal in the settings.
 QString vaultJournalKeyForWalletName(const QString& walletName);
 
+// Settings group for a wallet's shielded address book and journals.
+QString shieldedSettingsWalletScope(const QString& walletName);
+
+// Settings key of a wallet's private covenant operation journal.
+QString privateCovenantJournalKey(const QString& dataDir, const QString& walletName);
+
 // Restoring never replaces a wallet. Returns base (normalized) when it is free,
 // otherwise "base restored", "base restored 2", ... within the 64-character limit.
 // Names are compared case-insensitively after normalization.

@@ -4210,6 +4210,78 @@ Masukkan alamat tujuan:</translation>
         <source>Wallet setup stopped</source>
         <translation>Penyiapan dompet dihentikan</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Ubah nama…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Ubah nama dompet yang dipilih</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Ubah nama dompet</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Nama dompet gagal diubah (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>penarikan dari brankas</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>transfer privat</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>pemasangan atau pelepasan perlindungan</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>operasi kontrak privat</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>Ada operasi yang masih berlangsung di dompet “%1” (%2). Buka dompet dan tunggu hingga operasi selesai atau batalkan sebelum mengubah nama.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Nama baru untuk dompet “%1”</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Nama dompet “%1” telah diubah menjadi “%2”. Beberapa catatan di aplikasi ini gagal dipindahkan (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Pilih dompet yang ingin diubah namanya</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Ubah nama dompet “%1”</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Buka dompet lain untuk mengubah nama “%1”.</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Sidik jari %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Sidik jari —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Buka dompet “%1” dan buka kuncinya sekali untuk melihat sidik jari.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>Sidik jari dompet “%1” berasal dari kata pemulihan dan frasa sandi tambahan jika ada. Nilainya sama di setiap perangkat, apa pun nama dompetnya.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4718,6 +4790,18 @@ Tanpa cadangan ini, Anda tidak dapat memulihkan dompet jika komputer hilang atau
     <message>
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Metode alternatif ekspor mnemonik gagal: %1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Dompet tidak dibuat</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Berkas dompet yang sudah ada tetap di folder data asalnya.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Dompet tidak dibuat. Folder ini menggunakan snapshot lama. Dompet baru memerlukan folder terpisah dengan data blockchain terkini.</translation>
     </message>
 </context>
 <context>
@@ -6001,11 +6085,11 @@ Node baru perlu waktu untuk memverifikasi riwayat dompet sebelum Anda dapat memb
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>File dompet Anda masih ada di:
 %1
 
-Jangan hapus folder ini. Jika dompet memiliki koin dari sebelum snapshot saat ini, seluruh riwayatnya perlu diperiksa sebelum saldonya dapat dipercaya. Simpan kata-kata pemulihan dan minta bantuan dukungan Dinero untuk memulihkan dompet lama. Anda dapat membuka kembali aplikasi nanti untuk membuat dompet baru yang terpisah.</translation>
+Jangan hapus folder ini. Jika dompet memiliki koin dari sebelum snapshot saat ini, seluruh riwayatnya perlu diperiksa sebelum saldonya dapat dipercaya. Simpan kata-kata pemulihan Anda. Anda dapat membuka kembali aplikasi nanti untuk membuat dompet baru yang terpisah.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -6156,6 +6240,10 @@ Kode: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>kata sandinya diperlukan nanti</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Baca panduan pemulihan</translation>
     </message>
 </context>
 <context>

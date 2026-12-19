@@ -583,6 +583,18 @@ Bez tej kopii zapasowej nie odzyskasz portfela, jeśli komputer zostanie zgubion
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Nie udało się wyeksportować frazy odzyskiwania alternatywną metodą: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Nie utworzono portfela</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Pliki istniejących portfeli pozostają w pierwotnym folderze danych.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Nie utworzono portfela. Ten folder korzysta ze starszej migawki. Nowy portfel wymaga osobnego folderu z aktualnymi danymi łańcucha bloków.</translation>
+    </message>
 </context>
 <context>
     <name>DpiWidget</name>
@@ -6823,6 +6835,78 @@ Wpisz adres docelowy:</translation>
         <source>Wallet setup stopped</source>
         <translation>Konfiguracja portfela została zatrzymana</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Zmień nazwę…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Zmień nazwę wybranego portfela</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Zmień nazwę portfela</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Nie udało się zmienić nazwy portfela (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>wypłata ze skarbca</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>przelew prywatny</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>osłonięcie lub odsłonięcie środków</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>operacja na prywatnym kontrakcie</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>W portfelu „%1” trwa operacja (%2). Otwórz portfel i poczekaj na jej zakończenie lub anuluj ją przed zmianą nazwy.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Nowa nazwa portfela „%1”</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Portfel „%1” nosi teraz nazwę „%2”. Nie udało się przenieść niektórych wpisów w aplikacji (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Wybierz portfel, którego nazwę chcesz zmienić</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Zmień nazwę portfela „%1”</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Otwórz inny portfel, aby zmienić nazwę „%1”.</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Odcisk %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Odcisk —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Otwórz i odblokuj portfel „%1” raz, aby zobaczyć jego odcisk.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>Odcisk portfela „%1” powstaje na podstawie słów odzyskiwania i opcjonalnego dodatkowego hasła. Jest taki sam na każdym urządzeniu, niezależnie od nazwy portfela.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -10254,11 +10338,11 @@ Nowy węzeł będzie potrzebował czasu na zweryfikowanie historii portfela, zan
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Pliki Twojego portfela nadal znajdują się w:
 %1
 
-Nie usuwaj tego folderu. Jeśli portfel zawiera monety sprzed bieżącej migawki, trzeba sprawdzić jego pełną historię, zanim będzie można zaufać jego saldu. Zachowaj słowa odzyskiwania i poproś pomoc techniczną Dinero o pomoc w odzyskaniu istniejącego portfela. Później możesz ponownie otworzyć aplikację, aby utworzyć osobny nowy portfel.</translation>
+Nie usuwaj tego folderu. Jeśli portfel zawiera monety sprzed bieżącej migawki, trzeba sprawdzić jego pełną historię, zanim będzie można zaufać jego saldu. Zachowaj słowa odzyskiwania. Później możesz ponownie otworzyć aplikację, aby utworzyć osobny nowy portfel.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -10409,6 +10493,10 @@ Kod: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>hasło będzie potrzebne później</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Przeczytaj instrukcje odzyskiwania</translation>
     </message>
 </context>
 <context>

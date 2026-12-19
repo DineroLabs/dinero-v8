@@ -4210,6 +4210,78 @@ Voer het bestemmingsadres in:</translation>
         <source>Wallet setup stopped</source>
         <translation>Instellen van wallet gestopt</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Naam wijzigen…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Naam van geselecteerde wallet wijzigen</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Walletnaam wijzigen</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>De naam van de wallet kon niet worden gewijzigd (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>een opname uit de kluis</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>een privéoverboeking</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>het in- of uitschakelen van afscherming</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>een privécontractbewerking</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>In wallet ‘%1’ loopt nog een bewerking (%2). Open de wallet en wacht tot de bewerking klaar is of annuleer deze voordat u de naam wijzigt.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Nieuwe naam voor wallet ‘%1’</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Wallet ‘%1’ heet nu ‘%2’. Sommige gegevens in deze app konden niet worden verplaatst (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Kies de wallet waarvan u de naam wilt wijzigen</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Naam van wallet ‘%1’ wijzigen</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Open een andere wallet om de naam van ‘%1’ te wijzigen.</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Vingerafdruk %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Vingerafdruk —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Open en ontgrendel wallet ‘%1’ eenmaal om de vingerafdruk te zien.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>De vingerafdruk van ‘%1’ wordt afgeleid van de herstelwoorden en de eventuele extra wachtwoordzin. De vingerafdruk is op elk apparaat dezelfde, ongeacht de naam van de wallet.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4718,6 +4790,18 @@ Zonder deze back-up kun je je wallet niet herstellen als je computer kwijtraakt 
     <message>
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Alternatieve export van herstelwoorden mislukt: %1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Wallet niet aangemaakt</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Uw bestaande walletbestanden blijven in de oorspronkelijke gegevensmap.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Er is geen wallet aangemaakt. Deze map gebruikt een oudere momentopname. Voor een nieuwe wallet is een aparte map met actuele blockchaingegevens nodig.</translation>
     </message>
 </context>
 <context>
@@ -6001,11 +6085,11 @@ De nieuwe node heeft tijd nodig om de walletgeschiedenis te controleren voordat 
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Je walletbestanden staan nog in:
 %1
 
-Verwijder deze map niet. Als een wallet munten van vóór de huidige momentopname bevat, moet de hele geschiedenis worden gecontroleerd voordat je op het saldo kunt vertrouwen. Bewaar je herstelwoorden en vraag Dinero-ondersteuning om hulp bij het herstellen van de bestaande wallet. Je kunt de app later opnieuw openen om een nieuwe, aparte wallet aan te maken.</translation>
+Verwijder deze map niet. Als een wallet munten van vóór de huidige momentopname bevat, moet de hele geschiedenis worden gecontroleerd voordat je op het saldo kunt vertrouwen. Bewaar je herstelwoorden. Je kunt de app later opnieuw openen om een nieuwe, aparte wallet aan te maken.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -6156,6 +6240,10 @@ Code: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>het wachtwoord ervan is later nodig</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Herstelinstructies lezen</translation>
     </message>
 </context>
 <context>

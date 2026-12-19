@@ -131,6 +131,7 @@ TEST(RpcReadOnlyPolicy, TheAllowListNamesNoActionThatWritesSpendsOrExports) {
 TEST(RpcReadOnlyPolicy, OrchardObservationsKeepTheirExactHandlerOrigins) {
     RpcRegistry r;
     for(const auto* name:{"wallet.orchard.getwalletbinding", "wallet.orchard.getbalance",
+                          "wallet.orchard.getreadiness",
                          "wallet.orchard.listaccounts", "wallet.orchard.listoperations",
                          "orchard.getactivationstatus"}) {
         const std::string canonical(name), flat=canonical.substr(canonical.find('.')+1);
@@ -138,6 +139,13 @@ TEST(RpcReadOnlyPolicy, OrchardObservationsKeepTheirExactHandlerOrigins) {
         r.registerAlias("observation_alias",canonical);
         EXPECT_TRUE(AllowsRequest(r,canonical)); EXPECT_TRUE(AllowsRequest(r,flat));
         EXPECT_TRUE(AllowsRequest(r,"observation_alias"));
+    }
+}
+TEST(RpcReadOnlyPolicy, LightV2OrchardChainReadsAreAllowed) {
+    RpcRegistry r;
+    for(const auto* name:{"blockchain.orchard.statepoint", "blockchain.orchard.range"}) {
+        ASSERT_TRUE(r.registerHandler(name,Marker(3)));
+        EXPECT_TRUE(AllowsRequest(r,name)) << name;
     }
 }
 TEST(RpcReadOnlyPolicy, OrchardMemosAndSecretsRemainDeniedThroughAliases) {

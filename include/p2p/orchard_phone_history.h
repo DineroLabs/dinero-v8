@@ -8,9 +8,9 @@
 #include "daemon/services/orchard_boundary_replay.h"
 #include <condition_variable>
 #include <deque>
+#include <iostream>
 #include <mutex>
 #include <atomic>
-#include <map>
 
 namespace dinero::p2p {
 // Public block DATA in a private disposable MAC spool. The verifier-root-bound
@@ -138,6 +138,29 @@ public:
             return stands?verified:nullptr;
         }catch(...){return {};}
     }
+    // Wallet recovery needs the activation-to-snapshot-base prefix, not a
+    // verifier aimed at the volatile chain tip. Every body in this view was
+    // appended by the real boundary verifier, and the wallet revalidates it
+    // again before comparing its final state with the sealed outbox parent.
+    // A fork above the snapshot base can withdraw the tip checkpoint while
+    // this prefix remains on the selected chain.
+    std::shared_ptr<const Data> ReadyWalletPrefix()const {
+        std::shared_ptr<const Data> prefix;
+        {std::lock_guard lock(mutex_);if(stop_)return {};prefix=base_prefix_;}
+        if(!prefix)return {};
+        try{
+            if(cache_)cache_->Check();
+            const auto current=target_();
+            if(!current||!HeaderSelected(*current))return {};
+            const bool stands=OrchardHistoryCheckpointStands(prefix->target,*current,
+                [this,&current](const uint256& tip,uint32_t height)->std::optional<uint256>{
+                    uint256 at;uint32_t found=0;
+                    if(!headers_->GetAncestorHashByHash(tip,height,at,found)||found!=current->height)return std::nullopt;
+                    return at;
+                });
+            return stands?prefix:nullptr;
+        }catch(...){return {};}
+    }
     // The same, judged against a target the caller has just read (not the
     // cached one): for the final check before a wallet adopts its replay.
     std::shared_ptr<const Data> ReadyCheckpointFor(const Target& current)const {
@@ -167,7 +190,7 @@ public:
     }
     void Stop(){
         std::lock_guard joining(join_);
-        {std::lock_guard lock(mutex_);stop_=true;inflight_.clear();received_.clear();received_bytes_=0;ready_.reset();checkpoint_.reset();}
+        {std::lock_guard lock(mutex_);stop_=true;inflight_.clear();received_.clear();received_bytes_=0;ready_.reset();checkpoint_.reset();base_prefix_.reset();}
         cv_.notify_all();if(worker_.joinable())worker_.join();
     }
     // Idle workers (no selected target, or history ready for it) wait up to IdleWait instead
@@ -226,7 +249,11 @@ private:
     uint64_t charged_bytes_=0; // wire bytes accepted by Enqueue, taken into the per-minute budget by Run
     std::shared_ptr<const Data> ready_;Progress progress_;
     // The last fully verified history; kept across pure tip extensions (ready_ is not).
-    std::shared_ptr<const Data> checkpoint_;std::atomic<bool> stop_{false};std::thread worker_;
+    std::shared_ptr<const Data> checkpoint_;std::atomic<bool> stop_{false};
+    // Only DATA up to the authenticated snapshot base. Retained across a tip
+    // fork; ReadyWalletPrefix checks that the base still belongs to the chain.
+    std::shared_ptr<const Data> base_prefix_;
+    std::thread worker_;
     bool HeaderSelected(const Target& target) const {
         consensus::HeaderIndexEntry header;
         return headers_ && headers_->GetHeaderAtHeightCopy(target.height, header) && header.hash == target.hash;
@@ -236,7 +263,7 @@ private:
         std::shared_ptr<const consensus::OrchardSnapshotSection> proof;
         std::unique_ptr<OrchardBoundaryReplay> replay;std::shared_ptr<Data::Corpus> corpus;
         std::map<std::string,Clock::time_point> cooldown;Clock::time_point window=Clock::now();
-        uint64_t window_bytes=0;uint32_t next=0;
+        uint64_t window_bytes=0;uint32_t next=0,base_height=0;
         // Set by a pause: the next wait runs its full ActiveWait even though the
         // body for `next` is still buffered, so a paused worker retries at the
         // same 50 ms cadence as before instead of spinning.
@@ -245,7 +272,7 @@ private:
         const auto clear_window=[&]{inflight_.clear();received_.clear();received_bytes_=0;};
         // Only on a discard (a reorganisation, another target, a failed check): a pure extension keeps the checkpoint.
         const auto unpublish=[&]{std::lock_guard lock(mutex_);clear_window();ready_.reset();checkpoint_.reset();};
-        const auto discard=[&]{unpublish();replay.reset();corpus.reset();proof.reset();selected.reset();peer.reset();};
+        const auto discard=[&]{unpublish();replay.reset();corpus.reset();proof.reset();selected.reset();peer.reset();base_height=0;};
         // A target that is not selected at this instant (the node is between
         // two tips) withdraws what is being offered as ready, not the
         // checkpoint: the verified prefix is still held, and whoever takes
@@ -314,6 +341,9 @@ private:
                         continue;
                     }
                     if (retarget == Result::PrefixChanged) {
+                        std::cerr<<"[OrchardHistory] selected history replaced at height "<<selected->height
+                                 <<" by target "<<current->height
+                                 <<"; checking retained snapshot-base wallet prefix against the new chain"<<std::endl;
                         discard();
                     } else {
                         selected = current;
@@ -338,6 +368,9 @@ private:
                 if(!replay){
                     proof=proof_();if(!proof)continue;
                     selected=current;replay=verify_(proof,*selected);if(!replay){discard();continue;}
+                    const auto base=headers_->GetHeaderValue(selected->base);
+                    Data::Require(base&&base->height>=selected->activation&&base->height<=selected->height);
+                    base_height=base->height;
                     // Finish initializing the private corpus on a same-base
                     // tip change. The next iteration can then retarget it.
                     if(const auto now=target_();now&&!same_base(*now)){discard();continue;}
@@ -394,6 +427,14 @@ private:
                     if(Cached()&&!body->cached)try{cache_->Put('b',expected,body->bytes.size(),OrchardBlockCandidate::MaxWireSize(),
                         [&](const auto& sink){sink(body->bytes);});}catch(...){RetireCache();}
                     corpus->Append(next,body->bytes);
+                    if(next==base_height){
+                        Data::Require(expected==selected->base&&replay->Height()==base_height&&
+                            replay->Catalog().height==base_height&&replay->Catalog().block==expected);
+                        auto base_target=*selected;base_target.height=base_height;base_target.hash=expected;
+                        base_target.catalog=storage::catalog::Hash(replay->Catalog().Encode());
+                        std::lock_guard lock(mutex_);
+                        base_prefix_=std::shared_ptr<const Data>(new Data(base_target,proof,corpus));
+                    }
                     ++next;appending_from.reset();
                     // Progress reflects every appended body before anything
                     // further is requested (as with one request at a time).

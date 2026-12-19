@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--
+  Makes Windows run the program with UTF-8 as its code page (Windows 10
+  version 1903 and later). Program arguments, environment variables and
+  every narrow-string path then reach the program as UTF-8, the encoding
+  SQLite, RocksDB and the rest of the code expect, so a data folder under a
+  profile named "Jürgen", "Ćurić", "Иван" or "山田" works whatever language
+  Windows is set to. Merged into each executable by
+  dinero_attach_win32_utf8_manifest() in the top-level CMakeLists.txt.
+-->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+    </windowsSettings>
+  </application>
+</assembly>

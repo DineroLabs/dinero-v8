@@ -4210,6 +4210,78 @@ Indtast destinationsadresse:</translation>
         <source>Wallet setup stopped</source>
         <translation>Opsætning af tegnebog stoppet</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Omdøb…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Omdøb den valgte tegnebog</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Omdøb tegnebog</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Tegnebogen kunne ikke omdøbes (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>en hævning fra boksen</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>en privat overførsel</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>afskærmning eller fjernelse af afskærmning</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>en handling for en privat kontrakt</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>En handling er i gang i tegnebogen »%1« (%2). Åbn tegnebogen, og vent på, at handlingen afsluttes, eller annuller den, før du omdøber tegnebogen.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Nyt navn til tegnebogen »%1«</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Tegnebogen »%1« hedder nu »%2«. Nogle poster i appen kunne ikke flyttes (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Vælg en tegnebog, du vil omdøbe</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Omdøb tegnebogen »%1«</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Åbn en anden tegnebog for at omdøbe »%1«.</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Fingeraftryk %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Fingeraftryk —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Åbn og lås tegnebogen »%1« op én gang for at se fingeraftrykket.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>Fingeraftrykket for »%1« dannes ud fra gendannelsesordene og en eventuel ekstra adgangssætning. Det er ens på alle enheder uanset tegnebogens navn.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4718,6 +4790,18 @@ Uden denne sikkerhedskopi kan du ikke gendanne din tegnebog, hvis din computer g
     <message>
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Alternativ eksport af gendannelsesord mislykkedes: %1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Tegnebogen blev ikke oprettet</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Filerne til dine eksisterende tegnebøger ligger stadig i den oprindelige mappe.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Der blev ikke oprettet en tegnebog. Denne mappe bruger et ældre øjebliksbillede. En ny tegnebog kræver en separat mappe med aktuelle blockchaindata.</translation>
     </message>
 </context>
 <context>
@@ -6001,11 +6085,11 @@ Den nye node skal bruge tid til at verificere tegnebogshistorikken, før du kan 
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Dine tegnebogsfiler findes stadig i:
 %1
 
-Slet ikke denne mappe. Hvis en tegnebog har mønter fra før det aktuelle øjebliksbillede, skal hele historikken verificeres, før du kan stole på saldoen. Gem dine gendannelsesord, og bed Dinero-support om hjælp til at gendanne den eksisterende tegnebog. Du kan åbne appen igen senere for at oprette en ny, separat tegnebog.</translation>
+Slet ikke denne mappe. Hvis en tegnebog har mønter fra før det aktuelle øjebliksbillede, skal hele historikken verificeres, før du kan stole på saldoen. Gem dine gendannelsesord. Du kan åbne appen igen senere for at oprette en ny, separat tegnebog.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -6156,6 +6240,10 @@ Kode: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>adgangskoden skal bruges senere</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Læs vejledningen til gendannelse</translation>
     </message>
 </context>
 <context>

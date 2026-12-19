@@ -8,6 +8,9 @@ on:
       version:
         description: "Exact Dinero version to build; must match the source"
         required: true
+      published_source_ref:
+        description: "Published v8 tag for a packaging-only Docker repair"
+        required: false
       candidate_source:
         description: "Full source SHA for pre-publication exact-binary dry run"
         required: false
@@ -102,13 +105,13 @@ jobs:
           import re
           from pathlib import Path
           pin = json.loads(Path('packaging/snapshot/desktop-inputs-candidate.json').read_text())['primary']
-          if (pin.get('filename') != 'dinero-assumeutxo-202485-v6-full.dat' or
-                  pin.get('height') != 202485 or pin.get('format_version') != 6 or
+          if (pin.get('filename') != 'dinero-assumeutxo-202986-v6-full.dat' or
+                  pin.get('height') != 202986 or pin.get('format_version') != 6 or
                   pin.get('snapshot_profile') != 'full' or
                   type(pin.get('bytes')) is not int or pin['bytes'] < 109 or
                   not re.fullmatch(r'[0-9a-f]{64}', str(pin.get('sha256', ''))) or
                   not re.fullmatch(r'[0-9a-f]{64}', str(pin.get('block_hash', '')))):
-              raise SystemExit('H202485 full-v6 image admission refused: native-qualified catalog pin is unavailable')
+              raise SystemExit('H202986 full-v6 image admission refused: native-qualified catalog pin is unavailable')
           print('Full-v6 catalog pin is present; Docker fetch verifies its exact signed payload.')
           PY
 
@@ -117,6 +120,7 @@ jobs:
         id: v
         env:
           INPUT_VERSION: ${{ github.event.inputs.version }}
+          INPUT_PUBLISHED_SOURCE_REF: ${{ github.event.inputs.published_source_ref }}
           INPUT_CANDIDATE_SOURCE: ${{ github.event.inputs.candidate_source }}
           INPUT_PUBLISH_LATEST: ${{ github.event.inputs.publish_latest }}
           RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
@@ -145,10 +149,30 @@ jobs:
           SOURCE_SHA="$(git rev-parse HEAD)"
           SOURCE_VERSION="$(sed -nE 's/^project\(dinero VERSION ([0-9]+\.[0-9]+\.[0-9]+) LANGUAGES.*$/\1/p' CMakeLists.txt)"
           test "$V" = "$SOURCE_VERSION" || { echo "::error::image version $V differs from source version $SOURCE_VERSION"; exit 1; }
+          override="${INPUT_SNAPSHOT_PAYLOAD_URL}${INPUT_SNAPSHOT_MANIFEST_URL}${INPUT_SNAPSHOT_SIGNATURE_URL}${INPUT_BINARY_TARBALL_URL}${INPUT_BINARY_SUMS_URL}${INPUT_BINARY_TARBALL_SHA256}${INPUT_BINARY_SUMS_SHA256}${INPUT_CANDIDATE_SOURCE}"
+          if [ -n "$INPUT_PUBLISHED_SOURCE_REF" ]; then
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch && test "$INPUT_DRY_RUN" = false \
+              && test "$INPUT_PUBLISHED_SOURCE_REF" = "v$V" && test -z "$override" || {
+              echo '::error::published-source repair requires a matching tag, a real publish, and no candidate overrides'; exit 1;
+            }
+            test "$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${INPUT_PUBLISHED_SOURCE_REF}" \
+              --jq 'if (.draft == false and .prerelease == false) then "published" else "unpublished" end')" = published || {
+              echo '::error::source tag must belong to a published stable release'; exit 1;
+            }
+            git fetch --no-tags --depth=1 origin "refs/tags/${INPUT_PUBLISHED_SOURCE_REF}:refs/tags/${INPUT_PUBLISHED_SOURCE_REF}"
+            RELEASE_SHA="$(git rev-parse "refs/tags/${INPUT_PUBLISHED_SOURCE_REF}^{commit}")"
+            changed="$(git diff --name-only "$RELEASE_SHA" HEAD)"
+            expected="$(printf '%s\n' '.github/workflows/docker-publish.yml' 'Dockerfile' \
+              'packaging/docker/Dockerfile.full-v6' 'packaging/docker/test_full_v6_candidate.py')"
+            test "$changed" = "$expected" || {
+              echo '::error::repair branch must differ from the release tag only in Docker packaging and its contract test'; exit 1;
+            }
+            SOURCE_SHA="$RELEASE_SHA"
+            echo "Packaging-only repair of $INPUT_PUBLISHED_SOURCE_REF at $SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "source_sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
 
-          override="${INPUT_SNAPSHOT_PAYLOAD_URL}${INPUT_SNAPSHOT_MANIFEST_URL}${INPUT_SNAPSHOT_SIGNATURE_URL}${INPUT_BINARY_TARBALL_URL}${INPUT_BINARY_SUMS_URL}${INPUT_BINARY_TARBALL_SHA256}${INPUT_BINARY_SUMS_SHA256}${INPUT_CANDIDATE_SOURCE}"
           if [ -n "$override" ]; then
             test "$GITHUB_EVENT_NAME" = workflow_dispatch && test "$INPUT_DRY_RUN" = true || {
               echo '::error::candidate inputs are allowed only in manual dry runs'; exit 1;
@@ -163,13 +187,15 @@ jobs:
               [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || { echo '::error::both candidate binary SHA-256 pins are required'; exit 1; }
             done
           fi
-          echo "snapshot_payload_url=$INPUT_SNAPSHOT_PAYLOAD_URL" >> "$GITHUB_OUTPUT"
-          echo "snapshot_manifest_url=$INPUT_SNAPSHOT_MANIFEST_URL" >> "$GITHUB_OUTPUT"
-          echo "snapshot_signature_url=$INPUT_SNAPSHOT_SIGNATURE_URL" >> "$GITHUB_OUTPUT"
-          echo "binary_tarball_url=$INPUT_BINARY_TARBALL_URL" >> "$GITHUB_OUTPUT"
-          echo "binary_sums_url=$INPUT_BINARY_SUMS_URL" >> "$GITHUB_OUTPUT"
-          echo "binary_tarball_sha256=$INPUT_BINARY_TARBALL_SHA256" >> "$GITHUB_OUTPUT"
-          echo "binary_sums_sha256=$INPUT_BINARY_SUMS_SHA256" >> "$GITHUB_OUTPUT"
+          {
+            echo "snapshot_payload_url=$INPUT_SNAPSHOT_PAYLOAD_URL"
+            echo "snapshot_manifest_url=$INPUT_SNAPSHOT_MANIFEST_URL"
+            echo "snapshot_signature_url=$INPUT_SNAPSHOT_SIGNATURE_URL"
+            echo "binary_tarball_url=$INPUT_BINARY_TARBALL_URL"
+            echo "binary_sums_url=$INPUT_BINARY_SUMS_URL"
+            echo "binary_tarball_sha256=$INPUT_BINARY_TARBALL_SHA256"
+            echo "binary_sums_sha256=$INPUT_BINARY_SUMS_SHA256"
+          } >> "$GITHUB_OUTPUT"
 
           # `latest` must only ever move forward. Release events update it normally.
           # A manual repair may update it only when the requested version is still

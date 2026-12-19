@@ -583,6 +583,18 @@ Bu yedek olmadan, bilgisayarınız kaybolur veya zarar görürse cüzdanınızı
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Kurtarma ifadesinin alternatif yöntemle dışa aktarılması başarısız oldu: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Cüzdan oluşturulmadı</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Mevcut cüzdan dosyalarınız asıl veri klasöründe kalır.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Cüzdan oluşturulmadı. Bu klasör eski bir anlık görüntü kullanıyor. Yeni bir cüzdan için güncel blok zinciri verilerini içeren ayrı bir klasör gerekir.</translation>
+    </message>
 </context>
 <context>
     <name>DpiWidget</name>
@@ -6823,6 +6835,78 @@ Hedef adresi girin:</translation>
         <source>Wallet setup stopped</source>
         <translation>Cüzdan kurulumu durduruldu</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Yeniden adlandır…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Seçili cüzdanı yeniden adlandır</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Cüzdanı yeniden adlandır</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Cüzdanın adı değiştirilemedi (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>kasadan para çekme</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>özel transfer</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>koruma ekleme veya kaldırma</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>özel sözleşme işlemi</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>“%1” cüzdanında devam eden bir işlem var (%2). Adını değiştirmeden önce cüzdanı açıp işlemin bitmesini bekleyin veya işlemi iptal edin.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>“%1” cüzdanının yeni adı</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>“%1” cüzdanının yeni adı “%2”. Uygulamadaki bazı kayıtlar taşınamadı (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Adını değiştirmek istediğiniz cüzdanı seçin</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>“%1” cüzdanını yeniden adlandır</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>“%1” adını değiştirmek için başka bir cüzdan açın.</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Parmak izi %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Parmak izi —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Parmak izini görmek için “%1” cüzdanını bir kez açıp kilidini kaldırın.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>“%1” cüzdanının parmak izi, kurtarma sözcüklerinden ve varsa ek parola ifadesinden oluşturulur. Cüzdan adı ne olursa olsun her cihazda aynıdır.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -10254,11 +10338,11 @@ Yeni düğümün cüzdan geçmişini doğrulaması zaman alacaktır; bundan sonr
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Cüzdan dosyalarınız hâlâ şu konumda:
 %1
 
-Bu klasörü silmeyin. Mevcut anlık görüntüden önceki coinleri içeren bir cüzdanın bakiyesine güvenilebilmesi için tüm geçmişi kontrol edilmelidir. Kurtarma kelimelerinizi saklayın ve mevcut cüzdanı kurtarmak için Dinero desteğinden yardım isteyin. Ayrı bir yeni cüzdan oluşturmak için uygulamayı daha sonra yeniden açabilirsiniz.</translation>
+Bu klasörü silmeyin. Mevcut anlık görüntüden önceki coinleri içeren bir cüzdanın bakiyesine güvenilebilmesi için tüm geçmişi kontrol edilmelidir. Kurtarma kelimelerinizi saklayın. Ayrı bir yeni cüzdan oluşturmak için uygulamayı daha sonra yeniden açabilirsiniz.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -10409,6 +10493,10 @@ Kod: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>parolası daha sonra gerekecek</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Kurtarma talimatlarını oku</translation>
     </message>
 </context>
 <context>

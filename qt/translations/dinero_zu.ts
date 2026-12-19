@@ -4210,6 +4210,78 @@ Faka ikheli lalapho iya khona:</translation>
         <source>Wallet setup stopped</source>
         <translation>Ukusethwa kwesikhwama kumisiwe</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Qamba kabusha…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Qamba kabusha isikhwama esikhethiwe</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Qamba kabusha isikhwama</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Igama lesikhwama alishintshwanga (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>ukukhipha imali esisefweni</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>ukudlulisa imali okuyimfihlo</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>ukuvikela noma ukususa ukuvikelwa</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>umsebenzi wenkontileka eyimfihlo</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>Kunomsebenzi oqhubekayo esikhwameni esithi “%1” (%2). Vula isikhwama ulinde umsebenzi uphele noma uwukhansele ngaphambi kokushintsha igama.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Igama elisha lesikhwama esithi “%1”</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Isikhwama esithi “%1” manje sesibizwa ngokuthi “%2”. Amanye amarekhodi kulolu hlelo lokusebenza awakwazanga ukuhanjiswa (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Khetha isikhwama ofuna ukusiqamba kabusha</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Qamba kabusha isikhwama esithi “%1”</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Vula esinye isikhwama ukuze uqambe kabusha esithi “%1”.</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Isihlonzi %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Isihlonzi —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Vula isikhwama esithi “%1” usivulele kanye ukuze ubone isihlonzi saso.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>Isihlonzi sesikhwama esithi “%1” sakhiwa ngamagama okubuyisela isikhwama nebinzana eliyimfihlo elengeziwe uma likhona. Siyafana kuwo wonke amadivayisi kungakhathaliseki igama lesikhwama.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4718,6 +4790,18 @@ Ngaphandle kwalesi sipele ngeke ukwazi ukubuyisela isikhwama sakho uma ikhompyut
     <message>
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Enye indlela yokukhipha amagama ihlulekile: %1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Isikhwama asidalwanga</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Amafayela ezikhwama zakho asekhona kufolda yedatha yokuqala.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Asikho isikhwama esidaliwe. Le folda isebenzisa ikhophi yesimo esidala. Isikhwama esisha sidinga ifolda ehlukile enedatha yamanje ye-blockchain.</translation>
     </message>
 </context>
 <context>
@@ -6001,11 +6085,11 @@ I-node entsha izodinga isikhathi sokuqinisekisa umlando wesikhwama ngaphambi kok
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Amafayela esikhwama sakho asekhona lapha:
 %1
 
-Ungayisusi le folda. Uma isikhwama besinemali ngaphambi kwekhophi yesimo yamanje, kudingeka kuhlolwe wonke umlando waso ngaphambi kokuthemba ibhalansi. Gcina amagama akho okubuyisela ucele abasekeli be-Dinero bakusize ukubuyisa isikhwama esikhona. Ungaphinda uvule uhlelo kamuva ukuze wakhe isikhwama esisha esihlukile.</translation>
+Ungayisusi le folda. Uma isikhwama besinemali ngaphambi kwekhophi yesimo yamanje, kudingeka kuhlolwe wonke umlando waso ngaphambi kokuthemba ibhalansi. Gcina amagama akho okubuyisela. Ungaphinda uvule uhlelo kamuva ukuze wakhe isikhwama esisha esihlukile.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -6156,6 +6240,10 @@ Ikhodi: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>iphasiwedi yaso izodingeka kamuva</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Funda imiyalelo yokubuyisela</translation>
     </message>
 </context>
 <context>

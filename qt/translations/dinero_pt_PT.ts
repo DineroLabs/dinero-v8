@@ -4210,6 +4210,78 @@ Introduza o endereço de destino:</translation>
         <source>Wallet setup stopped</source>
         <translation>Configuração da carteira interrompida</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Mudar o nome…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Mudar o nome da carteira selecionada</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Mudar o nome da carteira</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Não foi possível mudar o nome da carteira (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>um levantamento do cofre</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>uma transferência privada</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>uma blindagem ou desblindagem</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>uma operação de contrato privado</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>A carteira «%1» tem uma operação em curso (%2). Abra a carteira e aguarde a conclusão da operação ou cancele-a antes de mudar o nome.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Novo nome da carteira «%1»</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>A carteira «%1» chama-se agora «%2». Não foi possível mover alguns registos da aplicação (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Selecione a carteira cujo nome pretende mudar</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Mudar o nome da carteira «%1»</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Abra outra carteira para mudar o nome de «%1».</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Impressão digital %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Impressão digital —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Abra e desbloqueie a carteira «%1» uma vez para ver a impressão digital.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>A impressão digital de «%1» deriva das palavras de recuperação e da frase secreta adicional, caso exista. É igual em todos os dispositivos, independentemente do nome da carteira.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4718,6 +4790,18 @@ Sem esta cópia, poderá perder o acesso à carteira se perder o computador ou s
     <message>
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Falha na exportação alternativa da frase de recuperação: %1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Carteira não criada</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Os ficheiros das carteiras existentes continuam na pasta original.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Nenhuma carteira foi criada. Esta pasta usa um instantâneo antigo. Uma nova carteira requer uma pasta separada com dados atuais da cadeia de blocos.</translation>
     </message>
 </context>
 <context>
@@ -6001,11 +6085,11 @@ O novo nó terá de verificar o histórico da carteira antes de poder criar uma 
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Os ficheiros da sua carteira continuam em:
 %1
 
-Não elimine esta pasta. Se a carteira contiver moedas anteriores ao instantâneo atual, é preciso verificar todo o histórico para confirmar o saldo. Guarde as palavras de recuperação e peça ajuda ao apoio técnico do Dinero para recuperar a carteira existente. Pode voltar a abrir a aplicação mais tarde para criar uma nova carteira em separado.</translation>
+Não elimine esta pasta. Se a carteira contiver moedas anteriores ao instantâneo atual, é preciso verificar todo o histórico para confirmar o saldo. Guarde as suas palavras de recuperação. Pode voltar a abrir a aplicação mais tarde para criar uma nova carteira em separado.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -6156,6 +6240,10 @@ Código: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>a palavra-passe dela será necessária mais tarde</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Ler instruções de recuperação</translation>
     </message>
 </context>
 <context>

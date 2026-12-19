@@ -4210,6 +4210,78 @@ Add meg a célcímet:</translation>
         <source>Wallet setup stopped</source>
         <translation>A tárca beállítása leállt</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Átnevezés…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>A kiválasztott tárca átnevezése</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Tárca átnevezése</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>A tárca átnevezése nem sikerült (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>kivét a széfből</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>privát átutalás</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>védelem beállítása vagy feloldása</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>privát szerződéses művelet</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>A(z) „%1” tárcában még folyamatban van egy művelet (%2). Átnevezés előtt nyissa meg a tárcát, és várja meg a művelet végét, vagy szakítsa meg.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>A(z) „%1” tárca új neve</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>A(z) „%1” tárca új neve „%2”. Az alkalmazás néhány bejegyzését nem sikerült áthelyezni (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Válassza ki az átnevezendő tárcát</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>A(z) „%1” tárca átnevezése</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>A(z) „%1” átnevezéséhez nyisson meg egy másik tárcát.</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Ujjlenyomat %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Ujjlenyomat —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Az ujjlenyomat megjelenítéséhez nyissa meg egyszer a(z) „%1” tárcát, és oldja fel a zárolását.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>A(z) „%1” tárca ujjlenyomata a helyreállító szavakból és az esetleges kiegészítő jelmondatból származik. A tárca nevétől függetlenül minden eszközön ugyanaz.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4718,6 +4790,18 @@ Enélkül nem állíthatod vissza a tárcádat, ha a számítógéped elveszik v
     <message>
         <source>Mnemonic export fallback failed: %1</source>
         <translation>A helyreállító szavak tartalék exportálása sikertelen: %1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>A tárca nem jött létre</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>A meglévő tárcafájlok az eredeti adatmappában maradnak.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Nem jött létre tárca. Ez a mappa régebbi pillanatképet használ. Az új tárcához külön mappa szükséges a blokklánc aktuális adataival.</translation>
     </message>
 </context>
 <context>
@@ -6001,11 +6085,11 @@ Tárca létrehozása előtt az új csomópontnak időre lesz szüksége a tárca
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>A tárcafájljaid továbbra is itt vannak:
 %1
 
-Ne töröld ezt a mappát. Ha a tárcában a jelenlegi pillanatképnél régebbi érmék vannak, az egyenleg csak a teljes előzmény ellenőrzése után megbízható. Őrizd meg a helyreállító szavakat, és kérj segítséget a Dinero ügyfélszolgálatától a meglévő tárca helyreállításához. Később újra megnyithatod az alkalmazást egy különálló új tárca létrehozásához.</translation>
+Ne töröld ezt a mappát. Ha a tárcában a jelenlegi pillanatképnél régebbi érmék vannak, az egyenleg csak a teljes előzmény ellenőrzése után megbízható. Őrizd meg a helyreállító szavaidat. Később újra megnyithatod az alkalmazást egy különálló új tárca létrehozásához.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -6156,6 +6240,10 @@ Kód: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>a jelszavára később szükség lesz</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Helyreállítási útmutató elolvasása</translation>
     </message>
 </context>
 <context>

@@ -4210,6 +4210,78 @@ Enter destination address:</source>
         <source>Wallet setup stopped</source>
         <translation>ওয়ালেট সেটআপ থেমে গেছে</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>নাম বদলান…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>নির্বাচিত ওয়ালেটের নাম বদলান</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>ওয়ালেটের নাম বদলান</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>ওয়ালেটের নাম বদলানো যায়নি (%1)।</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>ভল্ট থেকে টাকা তোলা</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>ব্যক্তিগত স্থানান্তর</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>সুরক্ষা যোগ করা বা সরানো</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>ব্যক্তিগত চুক্তির কাজ</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>“%1” ওয়ালেটে এখনও একটি কাজ চলছে (%2)। নাম বদলানোর আগে ওয়ালেট খুলে কাজ শেষ হওয়া পর্যন্ত অপেক্ষা করুন বা কাজটি বাতিল করুন।</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>“%1” ওয়ালেটের নতুন নাম</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>“%1” ওয়ালেটের নাম এখন “%2”। এই অ্যাপের কিছু রেকর্ড সরানো যায়নি (%3)।</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>নাম বদলাতে একটি ওয়ালেট বেছে নিন</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>“%1” ওয়ালেটের নাম বদলান</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>“%1”-এর নাম বদলাতে অন্য একটি ওয়ালেট খুলুন।</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>ফিঙ্গারপ্রিন্ট %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>ফিঙ্গারপ্রিন্ট —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>ফিঙ্গারপ্রিন্ট দেখতে “%1” ওয়ালেটটি একবার খুলে আনলক করুন।</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>“%1” ওয়ালেটের ফিঙ্গারপ্রিন্ট পুনরুদ্ধারের শব্দ ও অতিরিক্ত পাসফ্রেজ (যদি থাকে) থেকে তৈরি হয়। ওয়ালেটের নাম যা-ই হোক, এটি সব ডিভাইসে একই থাকে।</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4718,6 +4790,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
     <message>
         <source>Mnemonic export fallback failed: %1</source>
         <translation>বিকল্প পদ্ধতিতে স্মারক শব্দ রপ্তানি ব্যর্থ: %1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>ওয়ালেট তৈরি হয়নি</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>বিদ্যমান ওয়ালেটের ফাইলগুলো আগের ডেটা ফোল্ডারেই থাকবে।</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>কোনো ওয়ালেট তৈরি হয়নি। এই ফোল্ডারে পুরোনো স্ন্যাপশট ব্যবহার করা হচ্ছে। নতুন ওয়ালেটের জন্য ব্লকচেইনের হালনাগাদ ডেটা সহ আলাদা ফোল্ডার প্রয়োজন।</translation>
     </message>
 </context>
 <context>
@@ -6001,11 +6085,11 @@ The new node will need time to verify wallet history before you can create a wal
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>আপনার ওয়ালেট ফাইল এখনও এখানে আছে:
 %1
 
-এই ফোল্ডার মুছবেন না। ওয়ালেটে বর্তমান স্ন্যাপশটের আগের কয়েন থাকলে ব্যালেন্সের ওপর নির্ভর করার আগে সম্পূর্ণ ইতিহাস যাচাই করা প্রয়োজন। পুনরুদ্ধারের শব্দগুলো রেখে দিন এবং আগের ওয়ালেট পুনরুদ্ধারে Dinero সহায়তা দলের সাহায্য নিন। পরে অ্যাপ আবার খুলে আলাদা নতুন ওয়ালেট তৈরি করতে পারবেন।</translation>
+এই ফোল্ডার মুছবেন না। ওয়ালেটে বর্তমান স্ন্যাপশটের আগের কয়েন থাকলে ব্যালেন্সের ওপর নির্ভর করার আগে সম্পূর্ণ ইতিহাস যাচাই করা প্রয়োজন। আপনার পুনরুদ্ধারের শব্দগুলো রেখে দিন। পরে অ্যাপ আবার খুলে আলাদা নতুন ওয়ালেট তৈরি করতে পারবেন।</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -6156,6 +6240,10 @@ Code: %1</source>
     <message>
         <source>its password is needed later</source>
         <translation>পরে এর পাসওয়ার্ড লাগবে</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>পুনরুদ্ধারের নির্দেশিকা পড়ুন</translation>
     </message>
 </context>
 <context>

@@ -187,6 +187,11 @@ try:
     # recovery, exactly as the phones do.
     binding=call('rpc',method='wallet.orchard.getwalletbinding',params=dict(wallet_name='stage-d-owner'))
     bound=dict(wallet_binding=binding['wallet_binding']);history_phase=True
+    initial_readiness=call('rpc',method='wallet.orchard.getreadiness',params=bound)
+    assert 'error' not in initial_readiness,initial_readiness
+    assert initial_readiness['wallet_name']=='stage-d-owner',initial_readiness
+    assert initial_readiness['origin']=='restored_or_unproven',initial_readiness
+    assert initial_readiness['ready'] is False,initial_readiness
     deadline=time.monotonic()+70
     while time.monotonic()<deadline:
         assert not failures,failures
@@ -195,6 +200,10 @@ try:
         assert isinstance(progress,dict) and 'error' not in progress,progress
         time.sleep(.25)
     else:raise AssertionError('late-phone account-0 recovery did not complete')
+    recovered_readiness=call('rpc',method='wallet.orchard.getreadiness',params=bound)
+    assert 'error' not in recovered_readiness,recovered_readiness
+    assert recovered_readiness['wallet_scanned_height']>=103,recovered_readiness
+    assert recovered_readiness['wallet_checkpoint_hash'],recovered_readiness
     def replay_counts():
         counts=call('sdk_activation_state').get('phone_replay',{})
         assert 'full_builds' in counts and 'extensions' in counts,counts
@@ -315,6 +324,24 @@ try:
     assert len(spent_rows)==1 and spent_rows[0][2]==105,rows
     change_rows=[r for r in rows['live'] if r[0]==spend['spend_txid']]
     assert len(change_rows)==1 and change_rows[0][2]==spend['change_una'] and change_rows[0][3]==105 and not change_rows[0][4],rows
+    # Account 0 was first published at 103. Its existence does not prove it
+    # followed the subsequent 104/105 tail. The mobile foreground path must
+    # resume bounded Core recovery until the persisted account is current.
+    trailing_readiness=call('rpc',method='wallet.orchard.getreadiness',params=bound)
+    assert 'error' not in trailing_readiness,trailing_readiness
+    assert trailing_readiness['chain_height']==105,trailing_readiness
+    deadline=time.monotonic()+90
+    while time.monotonic()<deadline:
+        assert not failures,failures
+        account_progress=call('rpc',method='wallet.orchard.recoveraccount0',params=bound)
+        assert isinstance(account_progress,dict) and 'error' not in account_progress,account_progress
+        caught_up_readiness=call('rpc',method='wallet.orchard.getreadiness',params=bound)
+        assert 'error' not in caught_up_readiness,caught_up_readiness
+        if caught_up_readiness['ready']:break
+        time.sleep(.25)
+    else:raise AssertionError(('account 0 did not follow moving tip',caught_up_readiness))
+    assert caught_up_readiness['wallet_scanned_height']==105,caught_up_readiness
+    assert caught_up_readiness['account_caught_up_to_source'] is True,caught_up_readiness
     assert call('rpc',method='wallet.encrypt',params=['stage-d-retention-password'])['success'] is True
     assert call('stop')==0;finish_driver()
     # Fresh offline process: the recovered wallet state must survive a cold
@@ -335,6 +362,12 @@ try:
         max_peers=1,verbose_logging=True))==0
     assert call('rpc',method='wallet.open',params=['stage-d-owner'])['success'] is True
     assert call('rpc',method='wallet.unlock',params=['stage-d-retention-password',0])['success'] is True
+    cold_binding=call('rpc',method='wallet.orchard.getwalletbinding',params=dict(wallet_name='stage-d-owner'))
+    cold_readiness=call('rpc',method='wallet.orchard.getreadiness',params=dict(wallet_binding=cold_binding['wallet_binding']))
+    assert 'error' not in cold_readiness,cold_readiness
+    assert cold_readiness['ready'] is True,cold_readiness
+    assert cold_readiness['wallet_scanned_height']==105,cold_readiness
+    assert cold_readiness['wallet_checkpoint_hash']==caught_up_readiness['wallet_checkpoint_hash'],cold_readiness
     cold_balance=call('rpc',method='wallet.getbalance',params=[])
     assert 'error' not in cold_balance,cold_balance
     assert cold_balance['confirmed']==final_confirmed,cold_balance

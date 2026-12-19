@@ -4210,6 +4210,78 @@ Enter destination address:</source>
         <source>Wallet setup stopped</source>
         <translation>ウォレットの設定が停止しました</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>名前を変更…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>選択したウォレットの名前を変更</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>ウォレット名の変更</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>ウォレット名を変更できませんでした（%1）。</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>金庫からの出金</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>プライベート送金</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>シールド化またはシールド解除</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>プライベートコベナントの操作</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>ウォレット「%1」で処理（%2）が進行中です。ウォレットを開いて処理の完了を待つか、処理をキャンセルしてから名前を変更してください。</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>ウォレット「%1」の新しい名前</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>ウォレット「%1」の名前が「%2」に変わりました。アプリ内の一部の記録を移動できませんでした（%3）。</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>名前を変更するウォレットを選択してください</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>ウォレット「%1」の名前を変更</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>「%1」の名前を変更するには、別のウォレットを開いてください。</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>フィンガープリント %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>フィンガープリント —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>「%1」を一度開いてロックを解除すると、フィンガープリントが表示されます。</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>「%1」のフィンガープリントは復元用の単語と、設定されている場合は追加のパスフレーズから生成されます。ウォレットの名前にかかわらず、すべての端末で同じです。</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4718,6 +4790,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
     <message>
         <source>Mnemonic export fallback failed: %1</source>
         <translation>代替のニーモニックエクスポートに失敗しました: %1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>ウォレットは作成されませんでした</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>既存のウォレットファイルは元のデータフォルダに残っています。</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>ウォレットは作成されませんでした。このフォルダは古いスナップショットを使用しています。新しいウォレットには、最新のブロックチェーンデータを保存した別のフォルダが必要です。</translation>
     </message>
 </context>
 <context>
@@ -6001,11 +6085,11 @@ The new node will need time to verify wallet history before you can create a wal
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>ウォレットファイルは以下に残っています。
 %1
 
-このフォルダーを削除しないでください。現在のスナップショットより前からコインを保有するウォレットは、履歴全体を確認するまで残高を信頼できません。復元用の単語を保管し、既存のウォレットの復元について Dinero サポートにお問い合わせください。後でアプリを開き直して別の新しいウォレットを作成できます。</translation>
+このフォルダーを削除しないでください。現在のスナップショットより前からコインを保有するウォレットは、履歴全体を確認するまで残高を信頼できません。復元用の単語を保管してください。後でアプリを開き直して別の新しいウォレットを作成できます。</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -6156,6 +6240,10 @@ Code: %1</source>
     <message>
         <source>its password is needed later</source>
         <translation>後でパスワードが必要です</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>復元手順を読む</translation>
     </message>
 </context>
 <context>

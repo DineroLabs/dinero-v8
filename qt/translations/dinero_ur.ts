@@ -4210,6 +4210,78 @@ Enter destination address:</source>
         <source>Wallet setup stopped</source>
         <translation>والیٹ کا سیٹ اپ رک گیا</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>نام بدلیں…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>منتخب والیٹ کا نام بدلیں</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>والیٹ کا نام بدلیں</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>والیٹ کا نام تبدیل نہیں ہو سکا (%1)۔</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>تجوری سے رقم نکالنا</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>نجی منتقلی</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>تحفظ لگانا یا ہٹانا</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>نجی معاہدے کی کارروائی</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>والیٹ ”%1“ میں ایک کارروائی جاری ہے (%2)۔ نام بدلنے سے پہلے والیٹ کھولیں اور کارروائی مکمل ہونے کا انتظار کریں یا اسے منسوخ کر دیں۔</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>والیٹ ”%1“ کا نیا نام</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>والیٹ ”%1“ کا نیا نام ”%2“ ہے۔ اس ایپ میں کچھ ریکارڈ منتقل نہیں ہو سکے (%3)۔</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>نام بدلنے کے لیے والیٹ منتخب کریں</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>والیٹ ”%1“ کا نام بدلیں</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>”%1“ کا نام بدلنے کے لیے دوسرا والیٹ کھولیں۔</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>فنگرپرنٹ %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>فنگرپرنٹ —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>فنگرپرنٹ دیکھنے کے لیے والیٹ ”%1“ ایک بار کھول کر اس کا لاک کھولیں۔</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>والیٹ ”%1“ کا فنگرپرنٹ بحالی کے الفاظ اور اضافی پاس فریز، اگر موجود ہو، سے بنتا ہے۔ والیٹ کا نام کچھ بھی ہو، ہر آلے پر یہ ایک ہی رہتا ہے۔</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4718,6 +4790,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
     <message>
         <source>Mnemonic export fallback failed: %1</source>
         <translation>یادداشت کے الفاظ کی متبادل برآمد ناکام ہوئی: %1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>والیٹ نہیں بنا</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>آپ کے موجودہ والیٹ کی فائلیں ڈیٹا کے اصل فولڈر میں رہیں گی۔</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>کوئی والیٹ نہیں بنا۔ یہ فولڈر پرانا اسنیپ شاٹ استعمال کرتا ہے۔ نئے والیٹ کے لیے بلاک چین کے تازہ ڈیٹا والا الگ فولڈر درکار ہے۔</translation>
     </message>
 </context>
 <context>
@@ -6001,11 +6085,11 @@ The new node will need time to verify wallet history before you can create a wal
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>آپ کی والیٹ فائلیں اب بھی یہاں ہیں:
 %1
 
-یہ فولڈر حذف نہ کریں۔ اگر والیٹ میں موجودہ اسنیپ شاٹ سے پہلے کے کوائن ہیں تو بیلنس پر بھروسا کرنے سے پہلے پوری تاریخ کی جانچ ضروری ہے۔ بحالی کے الفاظ محفوظ رکھیں اور موجودہ والیٹ بحال کرنے کے لیے Dinero سپورٹ سے مدد لیں۔ بعد میں ایپ دوبارہ کھول کر الگ نیا والیٹ بنا سکتے ہیں۔</translation>
+یہ فولڈر حذف نہ کریں۔ اگر والیٹ میں موجودہ اسنیپ شاٹ سے پہلے کے کوائن ہیں تو بیلنس پر بھروسا کرنے سے پہلے پوری تاریخ کی جانچ ضروری ہے۔ اپنے بحالی کے الفاظ سنبھال کر رکھیں۔ بعد میں ایپ دوبارہ کھول کر الگ نیا والیٹ بنا سکتے ہیں۔</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -6156,6 +6240,10 @@ Code: %1</source>
     <message>
         <source>its password is needed later</source>
         <translation>اس کا پاس ورڈ بعد میں درکار ہوگا</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>بحالی کی ہدایات پڑھیں</translation>
     </message>
 </context>
 <context>

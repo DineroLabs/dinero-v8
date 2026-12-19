@@ -63,16 +63,16 @@ try:
     # delivery catches up, so it is not a snapshot-readiness predicate.
     ready = (snapshot["assumeutxo_active"] is True and
              snapshot["fatal"] is False and
-             snapshot["snapshot_base_height"] == 202485 and
+             snapshot["snapshot_base_height"] == 202986 and
              snapshot["snapshot_base_block"] ==
-                 "00000019fb90089e9010a40f80162e86e1034ce64b4009099870fd1f2436559b" and
-             chain["blocks"] > 202485)
+                 "0000000a14fd6107caf7688329f7264f6a77fb1be5de5c39abd08c67480a0bc0" and
+             chain["blocks"] > 202986)
 except (ValueError, KeyError, TypeError, IndexError):
     ready = False
 sys.exit(0 if ready else 1)
 PY
         then
-            base_hash="$(docker exec "$container" dinero-cli -datadir=/data getblockhash 202485 2>/dev/null || true)"
+            base_hash="$(docker exec "$container" dinero-cli -datadir=/data getblockhash 202986 2>/dev/null || true)"
             if python3 - "$base_hash" <<'PY'
 import json
 import sys
@@ -83,7 +83,7 @@ try:
         value = value.get("result")
 except (ValueError, IndexError):
     value = sys.argv[1].strip() if len(sys.argv) > 1 else ""
-sys.exit(0 if value == "00000019fb90089e9010a40f80162e86e1034ce64b4009099870fd1f2436559b" else 1)
+sys.exit(0 if value == "0000000a14fd6107caf7688329f7264f6a77fb1be5de5c39abd08c67480a0bc0" else 1)
 PY
             then
                 snapshot_ready=true
@@ -94,7 +94,7 @@ PY
     done
     if [ "$snapshot_ready" != true ]; then
         docker logs "$container" >&2 || true
-        echo "Docker $pass daemon did not select and load the signed H202485 snapshot" >&2
+        echo "Docker $pass daemon did not select and load the signed H202986 snapshot" >&2
         exit 1
     fi
     docker logs "$container" 2>&1 | grep -F 'assumeutxo_snapshot=yes assumeutxo_fallbacks=yes assumeutxo_forward_connect=yes' >/dev/null || {

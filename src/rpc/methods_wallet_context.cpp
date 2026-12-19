@@ -3025,9 +3025,11 @@ din::Json rpc_context_wallet_getinfo(const ExecutionContext& ctx, const din::Jso
             // the in-memory HD seed. Only do so while the wallet is unlocked;
             // Qt will retain its last wallet-scoped identity while locked.
             if (!mgr.isWalletLocked()) {
-                if (auto* hd_wallet = mgr.getHDWallet()) {
-                    result["fingerprint"] = hd_wallet->GetMasterFingerprintHex();
-                }
+                // The open wallet's own seed (not the process-wide HD state,
+                // which gave every wallet the same value). Recorded in the
+                // registry so the wallet list shows it while locked too.
+                const std::string fingerprint = mgr.recordOpenWalletFingerprint();
+                if (!fingerprint.empty()) result["fingerprint"] = fingerprint;
             }
 
             const bool mnemonic_backed = mgr.hasAuthoritativeBip39Mnemonic();
@@ -7916,11 +7918,14 @@ din::Json rpc_context_wallet_listwallets(const ExecutionContext& ctx, const din:
 
     try {
         auto wallets = wallet_service->listWallets();
+        // Each wallet's BIP32 master fingerprint, from the registry: the
+        // identity that is the same on every device for one recovery phrase.
+        const auto fingerprints = wallet_service->get().listWalletFingerprints();
         for (const auto& name : wallets) {
             din::Json wallet_obj;
             wallet_obj["name"] = name;
-            // Note: Additional metadata (encrypted, network) could be added
-            // by opening each wallet, but that's expensive for listing
+            if (const auto it = fingerprints.find(name); it != fingerprints.end())
+                wallet_obj["fingerprint"] = it->second;
             result.append(wallet_obj);
         }
     } catch (const std::exception& e) {
@@ -8399,6 +8404,11 @@ din::Json rpc_context_wallet_createhd(const ExecutionContext& ctx, const din::Js
     if (params.isObject() && params.isMember("allow_deferred_orchard") &&
         !params["allow_deferred_orchard"].isBool()) {
         result["error"] = "allow_deferred_orchard must be a boolean";
+        return result;
+    }
+    if (params.isObject() && params.isMember("name_from_first_address") &&
+        !params["name_from_first_address"].isBool()) {
+        result["error"] = "name_from_first_address must be a boolean";
         return result;
     }
     const bool allow_deferred_orchard = params.isObject() &&

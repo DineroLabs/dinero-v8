@@ -37,6 +37,8 @@ inline const std::unordered_set<std::string>& ReadOnlyAllowedMethods() {
         "blockchain.getutreexocachestats", "blockchain.getutreexocommitment", "blockchain.getutreexogossipstats",
         "blockchain.getutreexoroots", "blockchain.getutreexostats", 
          "blockchain.scantxoutset", "blockchain.shielded.outputs",
+        // Light v2: public chain data a phone verifies against headers.
+        "blockchain.orchard.range", "blockchain.orchard.statepoint",
         "blockchain.verifyutxoproofs_batch",
         "compactblocks.stats", "compactblocks.status",
         "contract.list", "contract.status",
@@ -69,7 +71,7 @@ inline const std::unordered_set<std::string>& ReadOnlyAllowedMethods() {
         // recovery control or access to private payment contents.
         // Orchard observation methods reviewed for this integration. Memo-bearing
         // listreceived remains denied to generic read-only credentials.
-        "wallet.orchard.getwalletbinding", "wallet.orchard.getbalance",
+        "wallet.orchard.getwalletbinding", "wallet.orchard.getbalance", "wallet.orchard.getreadiness",
         "wallet.orchard.listaccounts", "wallet.orchard.listoperations",
         "orchard.getactivationstatus",
         "reorg.status",
