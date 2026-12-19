@@ -69,7 +69,7 @@ inline const std::unordered_set<std::string>& ReadOnlyAllowedMethods() {
         // recovery control or access to private payment contents.
         // Orchard observation methods reviewed for this integration. Memo-bearing
         // listreceived remains denied to generic read-only credentials.
-        "wallet.orchard.getwalletbinding", "wallet.orchard.getbalance",
+        "wallet.orchard.getwalletbinding", "wallet.orchard.getbalance", "wallet.orchard.getreadiness",
         "wallet.orchard.listaccounts", "wallet.orchard.listoperations",
         "orchard.getactivationstatus",
         "reorg.status",

@@ -18,6 +18,8 @@ din::Json rpc_context_wallet_orchard_cancelreserved(const ExecutionContext&,cons
 din::Json rpc_context_wallet_orchard_estimatefee(const ExecutionContext&,const din::Json&);
 din::Json rpc_context_wallet_orchard_cancelsigned(const ExecutionContext&,const din::Json&);
 din::Json rpc_context_wallet_orchard_getbalance(const ExecutionContext&,const din::Json&);
+// Read-only, wallet-scoped mobile recovery observation. Never authorizes a spend.
+din::Json rpc_context_wallet_orchard_getreadiness(const ExecutionContext&,const din::Json&);
 
 // Registry bootstrap: explicit intended name, no wallet switching or enrollment.
 din::Json rpc_context_wallet_orchard_getwalletbinding(const ExecutionContext&,const din::Json&);

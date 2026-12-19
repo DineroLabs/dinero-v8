@@ -1,4 +1,7 @@
 jboolean Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeIsRunning(JNIEnv*, jobject)
+jbyteArray Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeOrchardFacts(JNIEnv* env, jobject, jbyteArray bundle)
+jbyteArray Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeOrchardFrontierAppend(JNIEnv* env, jobject, jbyteArray encoded, jbyteArray commitments)
+jbyteArray Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeOrchardFrontierEmpty(JNIEnv* env, jobject)
 jint Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeStart(JNIEnv* env, jobject, jstring datadir, jstring config_json)
 jint Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeStop(JNIEnv*, jobject)
 jstring Java_org_dinerolabs_dinerodpi_node_NativeNodeCore_nativeP2mrAddresses(JNIEnv* env, jobject, jstring mnemonic, jstring passphrase, jint count, jboolean is_change)

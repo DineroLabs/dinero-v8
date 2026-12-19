@@ -292,6 +292,7 @@ din::Json RpcCreateHDWallet(const din::Json& params, dinero::WalletManager* wall
         std::string encryption_password = "";
         std::string policy = "bip86";  // Default to BIP86 Taproot
         int initial_taproot_addresses = 1;
+        bool name_from_first_address = false;
         bool wallet_created = false;
 
         if (params.isArray()) {
@@ -324,6 +325,13 @@ din::Json RpcCreateHDWallet(const din::Json& params, dinero::WalletManager* wall
                 }
                 initial_taproot_addresses = params["initial_taproot_addresses"].asInt();
             }
+            if (params.isMember("name_from_first_address")) {
+                if (!params["name_from_first_address"].isBool()) {
+                    result["error"] = "name_from_first_address must be a boolean";
+                    return result;
+                }
+                name_from_first_address = params["name_from_first_address"].asBool();
+            }
         }
 
         if (initial_taproot_addresses < 1 || initial_taproot_addresses > 20) {
@@ -346,16 +354,18 @@ din::Json RpcCreateHDWallet(const din::Json& params, dinero::WalletManager* wall
         // Creation establishes a new identity. An old override cannot authorize
         // replacement of a selected or inactive wallet and its durable owners.
         // Refuse before generating a new identity or changing wallet selection.
-        // One name for every later step and for the reply: the name the
-        // wallet is stored under (registry row and wallet file).
-        wallet_name = dinero::WalletManager::canonicalWalletName(wallet_name);
-        if (wallet_name.empty()) {
-            result["error"] = "Invalid wallet name";
-            return result;
-        }
-        if (wallet_manager->exists(wallet_name)) {
-            result["error"] = "Wallet already exists; choose a new wallet name: " + wallet_name;
-            return result;
+        // A mobile wallet derives its name below, after the first address
+        // is available. Only check a caller-supplied name here.
+        if (!name_from_first_address) {
+            wallet_name = dinero::WalletManager::canonicalWalletName(wallet_name);
+            if (wallet_name.empty()) {
+                result["error"] = "Invalid wallet name";
+                return result;
+            }
+            if (wallet_manager->exists(wallet_name)) {
+                result["error"] = "Wallet already exists; choose a new wallet name: " + wallet_name;
+                return result;
+            }
         }
 
         // Complete every fallible cryptographic preflight before creating the
@@ -381,6 +391,25 @@ din::Json RpcCreateHDWallet(const din::Json& params, dinero::WalletManager* wall
         snprintf(fingerprint_hex, sizeof(fingerprint_hex), "%08X", master_fingerprint);
         std::string fingerprint(fingerprint_hex);
         std::string first_address = preflight_first_address.value();
+        if (name_from_first_address) {
+            // The mobile app names a wallet from its index-0 Taproot address.
+            // Core must generate the phrase itself to seal a trustworthy fresh
+            // birth height; deriving the name here lets mobile reopen that
+            // very wallet after the phrase is saved in its encrypted vault.
+            std::array<unsigned char,SHA256_DIGEST_LENGTH> name_hash{};
+            SHA256(reinterpret_cast<const unsigned char*>(first_address.data()),
+                   first_address.size(),name_hash.data());
+            static constexpr char hex[]="0123456789abcdef";
+            wallet_name="dinerodpi-";
+            for(size_t i=0;i<8;++i) {
+                wallet_name.push_back(hex[name_hash[i]>>4]);
+                wallet_name.push_back(hex[name_hash[i]&15]);
+            }
+            if(wallet_manager->exists(wallet_name)) {
+                result["error"]="Generated wallet identity already exists; retry creation";
+                return result;
+            }
+        }
 
         // The creation owner also refuses existing unregistered files. The
         // first seed and recovery record precede registry publication.
