@@ -1069,6 +1069,9 @@ private Q_SLOTS:
         const QString text = WalletCatchUp::banner(*progress);
         QVERIFY2(text.contains("block 158,138 of 168,265"), qPrintable(text));
         QVERIFY2(text.contains("10,127 to go"), qPrintable(text));
+        const QString balanceStatus = WalletCatchUp::balanceStatus(*progress);
+        QCOMPARE(balanceStatus,
+                 QString("Wallet scan: 158,138 / 168,265 (93.98%) · 10,127 blocks remaining · Balance appears when complete"));
         // Not said, or not sensible: no progress is shown.
         const auto without = [&](const char* key) { auto o = live; o.remove(key); return QJsonValue(o); };
         const auto with = [&](const char* key, const QJsonValue& v) { auto o = live; o[key] = v; return QJsonValue(o); };
@@ -1092,8 +1095,9 @@ private Q_SLOTS:
         feedBalance(*window);
         auto* rpc = window->findChild<RpcClient*>();
         auto* total = named<QLabel>(*window, "walletTotalBalance");
+        auto* scope = named<QLabel>(*window, "walletBalanceScope");
         auto* banner = named<QLabel>(*window, "walletGlobalError");
-        QVERIFY(rpc && total && banner);
+        QVERIFY(rpc && total && scope && banner);
         QVERIFY(bindTestWallet(*window, "Other"));
         Q_EMIT rpc->rpcError("wallet.getbalance", -32603, "Legacy transparent wallet is catching up to the selected chain");
         QCoreApplication::processEvents();
@@ -1104,10 +1108,13 @@ private Q_SLOTS:
         QVERIFY2(banner->text().contains("block 158,138 of 168,265"), qPrintable(banner->text()));
         QVERIFY(!banner->isHidden());
         QCOMPARE(total->text(), QString("Balance unavailable"));
+        QCOMPARE(scope->text(), balanceStatus);
+        QVERIFY(!scope->isHidden());
         // The node stops saying it: the page stops saying it.
         Q_EMIT rpc->rpcResult("wallet.getsyncstate", with("is_syncing", false));
         QCoreApplication::processEvents();
         QVERIFY2(!banner->text().contains("catching up"), qPrintable(banner->text()));
+        QVERIFY(scope->isHidden());
         Q_EMIT rpc->rpcResult("wallet.getsyncstate", live);
         QCoreApplication::processEvents();
         QVERIFY(banner->text().contains("catching up"));
