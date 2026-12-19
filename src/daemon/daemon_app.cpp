@@ -8224,6 +8224,10 @@ void DaemonApp::Stop() {
     const auto shutdown_start = ShutdownClock::now();
     LogShutdownPhase("interrupting", shutdown_start, "DaemonApp::Stop entered");
 
+    // The final archive check can hold selected-chain ownership. Ask it to
+    // unwind before any notification detach or service stop waits for it.
+    if (ctx_.chainstate) ctx_.chainstate->RequestBackgroundValidationStop();
+
     // Requests to public Bitcoin servers (the swap code's) are given up now:
     // one in flight in a request handler or in the swap thread would
     // otherwise hold the stop for as long as a quiet server lets it.

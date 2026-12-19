@@ -186,8 +186,10 @@ void OrchardSnapshotCatalog::ForEach(const std::function<void(const uint256&,con
     }
     Check(count==Size());
 }
-void OrchardSnapshotCatalog::ValidateReachability(const storage::catalog::State& parent,const storage::catalog::State& base)const {
+void OrchardSnapshotCatalog::ValidateReachability(const storage::catalog::State& parent,const storage::catalog::State& base,
+    OrchardSnapshotStop stop)const {
     Check(impl_->records.sealed);std::lock_guard lock(impl_->validation);
+    stop.Check();
     // Only cache the structural walk of immutable, process-MAC-checked records.
     // The key covers all six kinds/roots/counts. No domain, frontier, body,
     // header, checksum or selected-chain authentication is cached here.
@@ -197,7 +199,7 @@ void OrchardSnapshotCatalog::ValidateReachability(const storage::catalog::State&
         // I/O errors. Recheck every key/value MAC and the complete count. The
         // MAC authenticates the content hash/encoding checked before tagging;
         // it grants no domain, selected-state, body or proof authority.
-        ForEach([](const auto&,const auto&){});return;
+        ForEach([stop](const auto&,const auto&){stop.Check();});return;
     }
     // A MAC-bound ordinal lets the complete walk mark one bit per stored
     // record instead of building a second randomly written SQLite inventory.
@@ -212,6 +214,7 @@ void OrchardSnapshotCatalog::ValidateReachability(const storage::catalog::State&
     Spool::ReadBatch view(impl_->records.spool);
     WalkRoots(parent,base,[&](bool first_kind) {
             return [&,first_kind](const uint256& id) {
+                stop.Check();
                 auto record=impl_->Lookup(id);Check(bool(record));auto [ordinal,bytes]=std::move(*record);
                 auto& byte=reached[size_t(ordinal/8)];const auto bit=uint8_t(1u<<(ordinal%8));
                 Check(!first_kind||!(byte&bit));
@@ -219,6 +222,7 @@ void OrchardSnapshotCatalog::ValidateReachability(const storage::catalog::State&
                 return bytes;
             };
     });
+    stop.Check();
     Check(reached_count==Size());impl_->validated_roots=identity;
 }
 } // namespace dinero::consensus

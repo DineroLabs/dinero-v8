@@ -1,10 +1,26 @@
 #pragma once
 #include "storage/orchard_catalog_state.h"
+#include <atomic>
 #include <functional>
+#include <stdexcept>
 #include <filesystem>
 #include <memory>
 
 namespace dinero::consensus {
+// Optional, borrowed only for synchronous work on a private replay. Cancellation
+// unwinds the caller. It must never be reported as a successful partial audit.
+class OrchardSnapshotStop {
+public:
+    OrchardSnapshotStop() = default;
+    explicit OrchardSnapshotStop(std::atomic<bool>& flag) : flag_(&flag) {}
+    void Check() const {
+        if (flag_ && flag_->load(std::memory_order_relaxed))
+            throw std::runtime_error("Validation stopped by user");
+    }
+private:
+    const std::atomic<bool>* flag_ = nullptr;
+};
+
 // Disposable, process-local, MAC-checked disk inventory. It is never a selected
 // chainstate, cannot be reopened by filename and grants no consensus authority.
 // Once sealed, copies share immutable records; mutable section metadata is
@@ -32,7 +48,8 @@ public:
     std::optional<std::string> Find(const uint256&)const;
     std::string Read(const uint256&)const;
     void ForEach(const std::function<void(const uint256&,const std::string&)>&)const;
-    void ValidateReachability(const storage::catalog::State&,const storage::catalog::State&)const;
+    void ValidateReachability(const storage::catalog::State&,const storage::catalog::State&,
+                              OrchardSnapshotStop stop = {})const;
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

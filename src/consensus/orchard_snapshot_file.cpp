@@ -85,7 +85,7 @@ class CoinForestAudit {
         Require(hash.size()==32);Spool::Bytes key{2};key.insert(key.end(),hash.begin(),hash.end());return key;
     }
 public:
-    explicit CoinForestAudit(const OrchardSnapshotSection& s)
+    CoinForestAudit(const OrchardSnapshotSection& s,OrchardSnapshotStop stop)
         :index_(s.disk_nodes?s.disk_nodes->WorkDirectory():std::filesystem::path{},true) {
         const auto& bytes=s.accumulator;
         if(bytes.size()<2||bytes[0]!=3||bytes[1]!=1) {
@@ -105,6 +105,7 @@ public:
         std::vector<uint8_t> absent(size_t((leaves_+7)/8),0);uint64_t tombstones=0;
         UtreexoStump rebuilt;std::unique_ptr<Spool::Batch> batch;unsigned pending=0;
         for(uint64_t i=0;i<leaves_;++i) {
+            stop.Check();
             const auto present=number(1);Require(present<=1);UtreexoHash hash(32,0);
             if(present) {
                 const auto wire=raw(32);std::copy(wire.begin(),wire.end(),hash.begin());
@@ -118,6 +119,7 @@ public:
         if(batch){batch->Commit();batch.reset();}index_.Freeze();
         Require(number(4)==tombstones);std::optional<uint64_t> previous;
         for(uint64_t i=0;i<tombstones;++i) {
+            stop.Check();
             const auto position=number(8);Require(position<leaves_&&(!previous||position>*previous)&&
                 (absent[size_t(position/8)]&uint8_t(1u<<(position%8))));previous=position;
         }
@@ -141,9 +143,11 @@ SnapshotMetadata ReadOrchardSnapshotMetadata(std::istream& stream,uint64_t maxim
     Input input(stream,maximum);return Metadata(input);
 }
 namespace {
-void VerifyCatalogCoins(const OrchardSnapshotSection& s,const OrchardSnapshotCoins& coins,uint32_t height) {
+void VerifyCatalogCoins(const OrchardSnapshotSection& s,const OrchardSnapshotCoins& coins,uint32_t height,
+    OrchardSnapshotStop stop = {}) {
+    stop.Check();
     if(s.profile==OrchardSnapshotProfile::Compact){Require(coins.empty());return;}
-    const CoinForestAudit forest(s);
+    const CoinForestAudit forest(s,stop);
     // These fields are not in Utreexo leaves. A transparent full snapshot must
     // not erase authenticated nontransparent membership or invent its contents.
     Require(s.base_catalog.nontransparent_count==0);
@@ -158,6 +162,7 @@ void VerifyCatalogCoins(const OrchardSnapshotSection& s,const OrchardSnapshotCoi
     std::vector<uint8_t> positions(size_t((forest.Leaves()+7)/8),0);
     uint64_t positions_count=0,amount=0,legacy_count=0;
     for(const auto& [point,coin]:coins) {
+        stop.Check();
         Require(UtxoRecordIsSnapshotSafe(coin)&&coin.height<=height&&coin.value.GetUna()<=MAX_MONEY&&
             coin.scriptPubKey.size()<=MaximumScript&&coin.value.GetUna()<=MAX_MONEY-amount);
         amount+=coin.value.GetUna();
@@ -182,6 +187,7 @@ void VerifyCatalogCoins(const OrchardSnapshotSection& s,const OrchardSnapshotCoi
     // exactly matching metadata; equal counts then prove complete coverage.
     uint64_t matched=0;
     legacy.ForEachNode(s.base_catalog.legacy,s.base_catalog.legacy_count,[&](const auto&,const auto& bytes) {
+        stop.Check();
         const auto node=storage::catalog::Node::Decode(bytes);if(node.bit!=256)return true;
         uint256 id;std::copy_n(reinterpret_cast<const uint8_t*>(node.value.data()),32,id.begin());
         const OutPoint point(TxId(id),uint32_t(storage::catalog::Number(node.value,32,4)));
@@ -196,8 +202,10 @@ void VerifyCatalogCoins(const OrchardSnapshotSection& s,const OrchardSnapshotCoi
         Require(genesis_count==genesis.vout.size());
 }
 }
-void VerifyOrchardSnapshotCoins(const OrchardSnapshotSection& s,const OrchardSnapshotCoins& coins) {
-    VerifyCatalogCoins(s,coins,s.state.height);
+void VerifyOrchardSnapshotCoins(const OrchardSnapshotSection& s,const OrchardSnapshotCoins& coins,
+    OrchardSnapshotStop stop) {
+    VerifyCatalogCoins(s,coins,s.state.height,stop);
+    stop.Check();
 }
 void VerifyOrchardSnapshotParentCoins(const OrchardSnapshotSection& proof,
     const std::vector<uint8_t>& forest,const OrchardSnapshotCoins& coins) {

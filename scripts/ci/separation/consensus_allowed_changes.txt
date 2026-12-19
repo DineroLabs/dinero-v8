@@ -62,11 +62,6 @@
 # Chainwork comparison, tie breaking, and selected-header assignment are unchanged.
 6 sha256 src/consensus/header_chain.cpp fe4dc922593cce2aadcf23035563a10de529bc7034e921d166a962eefe517f34
 
-# Compact-v6 cold startup: exact process-local authenticated catalog data reuse.
-# Complete graph, byte-integrity, live-source and selected-state checks remain.
-6 sha256 include/consensus/orchard_snapshot_catalog.h 76dcce54efcd00ca26dd351623983bca3517cbd42cf65507ba596a743bdfd972
-6 sha256 src/consensus/orchard_snapshot_catalog.cpp d069a6af2cee6115560aa3d60f8fee1aa39fe7bdbb083d5a19a63b84e9bd888b
-
 # v8.2.6 (owner approval 2026-11-25, PR #976): undoing a block's leaves rehashes
 # only the trees the truncation changed (99369f436); result-identical to
 # rebuildRoots(), checked by ConsistencyRegressionTest.RemoveLastNLeaves_*.
@@ -94,3 +89,12 @@
 # when the scheduler and Orchard network handler leave sync mode.
 6 sha256 include/consensus/block_download_scheduler.h c837a014933f8032ce7ff6eaa6a02830175bf442e5593c92e8f5956b1016c409
 6 sha256 src/consensus/block_download_scheduler.cpp 653090b5ffbbffe8cff16185ad73ebdfeead433dc39c6fa404ffc04b61d5b576
+
+# Preserve complete compact-v6 catalog, coin and forest checks. Allow the
+# background worker to cancel during full or cached verification on shutdown.
+# An interrupted replay cannot mark the snapshot as verified.
+6 sha256 include/consensus/orchard_snapshot.h a5b5ffddca8b601850c52387c165d98447a8e6ef4c6c3e8c1bf289ae9da05e32
+6 sha256 include/consensus/orchard_snapshot_catalog.h ea512c37fc39f1ca1d3ffc3db2b7970fabbe8b122dd44a4c834c63aca26a9ad4
+6 sha256 src/consensus/orchard_snapshot.cpp 60f4e1d262c13596b96f687ca3b73d4d8e0d4e71525722841534885df5a3ac21
+6 sha256 src/consensus/orchard_snapshot_catalog.cpp f2e8c47b0cf1ef94129c126cacc06b32a88d45094e336278e64619d83de92c49
+6 sha256 src/consensus/orchard_snapshot_file.cpp f4154c3cf6b2b3fa8e6b878084b62829193a58b1568046c4174fb2266a6eec08

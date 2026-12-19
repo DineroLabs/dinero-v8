@@ -749,6 +749,8 @@ public:
 
     // Start background validation of assumed UTXO set
     void StartBackgroundValidation();
+    // Signal only. Stop still joins the worker before releasing chain storage.
+    void RequestBackgroundValidationStop();
     // Get current validation progress
     BackgroundValidationProgress GetBackgroundValidationProgress() const;
     // Check if background validation is complete and successful

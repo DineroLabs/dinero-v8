@@ -149,7 +149,8 @@ storage::OrchardCommitmentSets ComputeOrchardSnapshotSets(const OrchardSnapshotS
     HashNumber(anchors,result.anchor_count);HashNumber(anchors,result.anchor_references);anchors.Finalize(result.anchors.data);
     return result;
 }
-void ValidateOrchardSnapshotSection(const OrchardSnapshotSection& s) {
+void ValidateOrchardSnapshotSection(const OrchardSnapshotSection& s,OrchardSnapshotStop stop) {
+    stop.Check();
     Check(s.profile==OrchardSnapshotProfile::Full||s.profile==OrchardSnapshotProfile::Compact);
     const auto& state=s.state;const auto& retired=s.retirement;const auto& r=retired.record;
     Check(r.network_code<=2&&!r.genesis.IsNull()&&r.branch_id&&r.activation_height&&r.activation_height!=UINT32_MAX&&
@@ -176,12 +177,13 @@ void ValidateOrchardSnapshotSection(const OrchardSnapshotSection& s) {
         s.accumulator.size()<=ORCHARD_SNAPSHOT_MAX_SECTION_BYTES);
     if(s.profile==OrchardSnapshotProfile::Compact)Check(s.accumulator==base.stump);
     Check(!s.disk_nodes||s.nodes.empty());
-    if(s.disk_nodes){s.disk_nodes->ValidateReachability(parent,base);return;}
+    if(s.disk_nodes){s.disk_nodes->ValidateReachability(parent,base,stop);return;}
     // Pointers to immutable map entries require 8 bytes per visit, rather than
     // a separately allocated 32-byte-key tree for every reachable node. Parent
     // and base trees may share records; sort/unique after complete traversal.
     std::vector<const void*> reached;reached.reserve(s.nodes.size());
     const auto read=[&](const uint256& id) {
+        stop.Check();
         const auto it=s.nodes.find(id);Check(it!=s.nodes.end());reached.push_back(&*it);return it->second;
     };
     for(const auto* catalog:{&parent,&base}) {
@@ -210,7 +212,9 @@ void EncodeSection(Writer& w,const OrchardSnapshotSection& s) {
     } else ForEachOrchardSnapshotNode(s,[&](const auto& id,const auto& bytes){w.Hash(id);w.Blob(bytes);});
     w.Blob(s.base_body);w.Blob(s.accumulator);
 }
-template<class R>OrchardSnapshotSection DecodeSection(R& r,bool disk,const std::filesystem::path& workspace={}) {
+template<class R>OrchardSnapshotSection DecodeSection(R& r,bool disk,const std::filesystem::path& workspace={},
+    OrchardSnapshotStop stop = {}) {
+    stop.Check();
     const auto magic=r.Raw(4);Check(std::memcmp(magic.data(),"ORCH",4)==0&&r.Number(4)==ORCHARD_SNAPSHOT_SECTION_VERSION);
     OrchardSnapshotSection s;s.profile=OrchardSnapshotProfile(r.Number(1));
     Check(s.profile==OrchardSnapshotProfile::Full||s.profile==OrchardSnapshotProfile::Compact);
@@ -223,6 +227,7 @@ template<class R>OrchardSnapshotSection DecodeSection(R& r,bool disk,const std::
     count=r.Number(8);Check(count<=r.Remaining()/49);std::optional<uint256> previous;
     auto inventory=disk?std::make_shared<OrchardSnapshotCatalog>(workspace):nullptr;
     for(uint64_t i=0;i<count;++i) {
+        stop.Check();
         const auto id=r.Hash();Check(!previous||OrchardSnapshotRawLess{}(*previous,id));previous=id;
         auto value=r.Text(ORCHARD_SNAPSHOT_MAX_NODE_BYTES);Check(storage::catalog::ValidNode(id,value));
         if(inventory)inventory->InsertUnique(id,value);
@@ -232,7 +237,7 @@ template<class R>OrchardSnapshotSection DecodeSection(R& r,bool disk,const std::
     s.base_body=r.ByteVector(ORCHARD_SNAPSHOT_MAX_BASE_BODY_BYTES);
     const auto accumulator_limit=s.profile==OrchardSnapshotProfile::Compact?uint64_t(9+64*33):ORCHARD_SNAPSHOT_MAX_SECTION_BYTES;
     s.accumulator=r.ByteVector(accumulator_limit);Check(r.Remaining()==0);
-    ValidateOrchardSnapshotSection(s);return s;
+    ValidateOrchardSnapshotSection(s,stop);return s;
 }
 }
 std::vector<uint8_t> EncodeOrchardSnapshotSection(const OrchardSnapshotSection& s) {
@@ -252,15 +257,16 @@ uint256 HashOrchardSnapshotSection(const OrchardSnapshotSection& s) {
 OrchardSnapshotSection DecodeOrchardSnapshotSection(std::span<const uint8_t> bytes) {
     Check(bytes.size()<=ORCHARD_SNAPSHOT_MAX_SECTION_BYTES);Reader r{bytes};return DecodeSection(r,false);
 }
-OrchardSnapshotSection ReadOrchardSnapshotSection(uint64_t size,const OrchardSnapshotSource& source,const std::filesystem::path& workspace) {
-    Check(bool(source)&&size<=ORCHARD_SNAPSHOT_MAX_SECTION_BYTES);StreamReader r{size,source};return DecodeSection(r,true,workspace);
+OrchardSnapshotSection ReadOrchardSnapshotSection(uint64_t size,const OrchardSnapshotSource& source,
+    const std::filesystem::path& workspace,OrchardSnapshotStop stop) {
+    Check(bool(source)&&size<=ORCHARD_SNAPSHOT_MAX_SECTION_BYTES);StreamReader r{size,source};return DecodeSection(r,true,workspace,stop);
 }
 
 void VerifyOrchardSnapshotSection(const OrchardSnapshotSection& s,OrchardSnapshotProfile expected_profile,
     const OrchardBlockContext& context,const BlockHeader& parent,const BlockHeader& base,
     const arith_uint256& parent_work,const arith_uint256& base_work,
     const std::optional<uint256>& selected_ancestor_at_base,uint32_t best_header_height,
-    uint32_t burial_depth,const OrchardBranchMtpLookup& mtp,bool witness) {
+    uint32_t burial_depth,const OrchardBranchMtpLookup& mtp,bool witness,OrchardSnapshotStop stop) {
     Check(s.profile==expected_profile);
     Check(context.height==s.state.height&&context.block_hash==s.state.block_hash&&
         context.parent_hash==s.retirement.parent_hash&&parent.GetHash()==context.parent_hash&&
@@ -273,7 +279,8 @@ void VerifyOrchardSnapshotSection(const OrchardSnapshotSection& s,OrchardSnapsho
     // Reject unknown/unburied bases before walking an attacker-supplied
     // catalog. The outer importer should also screen transport and counts
     // before materializing this staged in-memory representation.
-    ValidateOrchardSnapshotSection(s);
+    ValidateOrchardSnapshotSection(s,stop);
+    stop.Check();
     const auto block=OrchardBlockCandidate::DecodeExact(s.base_body);std::string error;
     Check(block.Header().SerializeForHash()==base.SerializeForHash()&&
         block.CheckSizeLimits(error)&&block.CheckIdentityCommitments(witness,error));
@@ -299,6 +306,7 @@ void VerifyOrchardSnapshotSection(const OrchardSnapshotSection& s,OrchardSnapsho
         BuildOrchardCoinUndo(coins).Serialize(),read,write);
     Check(derived.Encode()==s.base_catalog.Encode());
     if(s.profile==OrchardSnapshotProfile::Full) {
+        stop.Check();
         const auto forest=DecodeOrchardSnapshotForest(s.accumulator);
         Check(UtreexoStump::fromForest(forest).serialize()==s.base_catalog.stump);
     } else Check(s.accumulator==stump.serialize());

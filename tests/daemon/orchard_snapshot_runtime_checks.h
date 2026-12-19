@@ -3111,6 +3111,66 @@ TEST(OrchardSnapshotRuntime, FullNodeRejectsBadDnorst02WithCompactBootstrapOff) 
     const auto accepted=fixture.Submit(valid->WireBytes());EXPECT_TRUE(accepted.connected)<<accepted.reason;
     EXPECT_FALSE(config->CompactSnapshotBootstrapEnabled());
 }
+TEST(OrchardSnapshotRuntime, InterruptedArchiveAuditCanRestartFromTheSameSnapshot) {
+    using namespace consensus;
+    struct RestoreParams { ChainParams saved;~RestoreParams(){MutableParams()=saved;} } restore{Params()};
+    CanonicalPoolFixture source(true);
+    MutableParams().orchard_catalog_commitment_activation_height=102;
+    MutableParams().state_commitment_burial_depth=0;
+    const auto first=SolveCatalogTemplate(source.Build());
+    ASSERT_TRUE(first);
+    const auto accepted=source.Submit(first->WireBytes());
+    ASSERT_TRUE(accepted.connected)<<accepted.reason;
+    auto& live=ShieldedStateStartupTestAccess::CatalogWriterCoins(*source.f.service);
+    const auto full=OrchardSnapshotStoreTestAccess::Capture(
+        source.f.db,OrchardSnapshotProfile::Full,live.GetForest().serialize());
+    const auto encoded=EncodeOrchardSnapshotSection(full);
+    const auto& coins=live.GetUTXOs();
+    ASSERT_FALSE(coins.empty());
+    shielded_store_fixture::TempDir directory;
+    std::atomic<bool> stopping{false};
+    const OrchardSnapshotStop stop(stopping);
+    size_t offset=0;
+    const auto read=[&](bool cancel) {
+        offset=0;
+        return ReadOrchardSnapshotSection(encoded.size(),[&](std::span<uint8_t> bytes) {
+            if(bytes.size()>encoded.size()-offset)throw std::runtime_error("Truncated test snapshot");
+            std::copy_n(encoded.data()+offset,bytes.size(),bytes.data());
+            offset+=bytes.size();
+            if(cancel&&offset>=encoded.size()/3)stopping.store(true);
+        },directory.path,stop);
+    };
+    const auto interrupted=[](auto&& operation) {
+        try {
+            operation();
+            FAIL()<<"Interrupted work returned success";
+        } catch(const std::runtime_error& error) {
+            EXPECT_STREQ(error.what(),"Validation stopped by user");
+        }
+    };
+    // Request cancellation inside the source callback, after some rows were
+    // actually consumed. A partial disk inventory must never be returned.
+    interrupted([&]{(void)read(true);});
+    ASSERT_TRUE(stopping.load());
+    ASSERT_LT(offset,encoded.size());
+    stopping.store(false);
+    const auto replay=read(false);
+    ASSERT_EQ(offset,encoded.size());
+    ASSERT_TRUE(replay.disk_nodes);
+    ASSERT_NO_THROW(VerifyOrchardSnapshotCoins(replay,coins,stop));
+
+    // Stop again after the catalog has been fully walked and cached. Neither
+    // the cached authentication nor the final coin audit can grant completion.
+    stopping.store(true);
+    interrupted([&]{replay.disk_nodes->ValidateReachability(replay.parent_catalog,replay.base_catalog,stop);});
+    interrupted([&]{VerifyOrchardSnapshotCoins(replay,coins,stop);});
+    stopping.store(false);
+    ASSERT_NO_THROW(ValidateOrchardSnapshotSection(replay,stop));
+    ASSERT_NO_THROW(VerifyOrchardSnapshotCoins(replay,coins,stop));
+    EXPECT_EQ(EncodeOrchardSnapshotSection(replay),encoded);
+    EXPECT_ANY_THROW(VerifyOrchardSnapshotCoins(replay,{},stop));
+}
+
 TEST(OrchardSnapshotRuntime, RealRegtestActivationFullAndCompactImportReopenAndFloor) {
     using namespace consensus;using Access=OrchardSnapshotStoreTestAccess;
     struct RestoreParams { ChainParams saved;~RestoreParams(){MutableParams()=saved;} } restore{Params()};
