@@ -6807,6 +6807,62 @@ Unesite odredišnu adresu:</translation>
         <source>Wallet setup stopped</source>
         <translation>Podešavanje novčanika je zaustavljeno</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Preimenuj…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Preimenuj odabrani novčanik</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Preimenuj novčanik</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Preimenovanje novčanika nije uspjelo (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>isplata iz trezora</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>privatni prijenos</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>uključivanje ili uklanjanje zaštite</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>operacija privatnog ugovora</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>U novčaniku „%1“ još traje radnja (%2). Otvorite novčanik i sačekajte da se radnja završi ili je otkažite prije preimenovanja.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Novi naziv novčanika „%1“</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Novčanik „%1“ sada se zove „%2“. Neki zapisi u aplikaciji nisu preneseni (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Odaberite novčanik za preimenovanje</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Preimenuj novčanik „%1“</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Otvorite drugi novčanik da biste preimenovali „%1“.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

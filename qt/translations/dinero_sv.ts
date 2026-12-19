@@ -6807,6 +6807,62 @@ Ange destinationsadress:</translation>
         <source>Wallet setup stopped</source>
         <translation>Inställningen av plånboken stoppades</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Byt namn…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Byt namn på den valda plånboken</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Byt namn på plånbok</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Det gick inte att byta namn på plånboken (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>ett uttag från valvet</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>en privat överföring</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>skydd eller borttagning av skydd</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>en privat kontraktsåtgärd</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>En åtgärd pågår i plånboken ”%1” (%2). Öppna plånboken och vänta tills åtgärden är klar eller avbryt den innan du byter namn.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Nytt namn på plånboken ”%1”</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Plånboken ”%1” heter nu ”%2”. Vissa poster i appen kunde inte flyttas (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Välj den plånbok du vill byta namn på</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Byt namn på plånboken ”%1”</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Öppna en annan plånbok för att byta namn på ”%1”.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

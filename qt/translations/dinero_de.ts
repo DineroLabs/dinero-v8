@@ -6807,6 +6807,62 @@ Zieladresse eingeben:</translation>
         <source>Wallet setup stopped</source>
         <translation>Wallet-Einrichtung angehalten</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Umbenennen…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Ausgewählte Wallet umbenennen</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Wallet umbenennen</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Die Wallet konnte nicht umbenannt werden (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>eine Tresorauszahlung</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>eine private Überweisung</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>eine Abschirmung oder deren Aufhebung</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>ein privater Covenant-Vorgang</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>In „%1“ läuft noch ein Vorgang (%2). Öffnen Sie die Wallet und warten Sie den Abschluss ab oder brechen Sie den Vorgang vor dem Umbenennen ab.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Neuer Name für Wallet „%1“</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Wallet „%1“ heißt jetzt „%2“. Einige Einträge in dieser App konnten nicht verschoben werden (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Wallet zum Umbenennen auswählen</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Wallet „%1“ umbenennen</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Öffnen Sie eine andere Wallet, um „%1“ umzubenennen.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

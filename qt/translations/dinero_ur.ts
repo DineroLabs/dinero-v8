@@ -4186,6 +4186,62 @@ Enter destination address:</source>
         <source>Wallet setup stopped</source>
         <translation>والیٹ کا سیٹ اپ رک گیا</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>نام بدلیں…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>منتخب والیٹ کا نام بدلیں</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>والیٹ کا نام بدلیں</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>والیٹ کا نام تبدیل نہیں ہو سکا (%1)۔</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>تجوری سے رقم نکالنا</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>نجی منتقلی</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>تحفظ لگانا یا ہٹانا</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>نجی معاہدے کی کارروائی</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>والیٹ ”%1“ میں ایک کارروائی جاری ہے (%2)۔ نام بدلنے سے پہلے والیٹ کھولیں اور کارروائی مکمل ہونے کا انتظار کریں یا اسے منسوخ کر دیں۔</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>والیٹ ”%1“ کا نیا نام</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>والیٹ ”%1“ کا نیا نام ”%2“ ہے۔ اس ایپ میں کچھ ریکارڈ منتقل نہیں ہو سکے (%3)۔</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>نام بدلنے کے لیے والیٹ منتخب کریں</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>والیٹ ”%1“ کا نام بدلیں</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>”%1“ کا نام بدلنے کے لیے دوسرا والیٹ کھولیں۔</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

@@ -6807,6 +6807,62 @@ Enter destination address:</source>
         <source>Wallet setup stopped</source>
         <translation>钱包设置已停止</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>重命名…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>重命名所选钱包</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>重命名钱包</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>钱包重命名失败（%1）。</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>从金库提取资金</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>隐私转账</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>屏蔽或解除屏蔽</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>隐私契约操作</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>钱包“%1”中仍有操作正在进行（%2）。请打开钱包，等待操作完成或取消操作后再重命名。</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>钱包“%1”的新名称</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>钱包“%1”已更名为“%2”。应用中的部分记录未能移至新名称下（%3）。</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>请选择要重命名的钱包</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>重命名钱包“%1”</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>请先打开另一个钱包，再重命名“%1”。</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

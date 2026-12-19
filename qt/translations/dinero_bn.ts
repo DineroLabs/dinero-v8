@@ -4186,6 +4186,62 @@ Enter destination address:</source>
         <source>Wallet setup stopped</source>
         <translation>ওয়ালেট সেটআপ থেমে গেছে</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>নাম বদলান…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>নির্বাচিত ওয়ালেটের নাম বদলান</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>ওয়ালেটের নাম বদলান</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>ওয়ালেটের নাম বদলানো যায়নি (%1)।</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>ভল্ট থেকে টাকা তোলা</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>ব্যক্তিগত স্থানান্তর</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>সুরক্ষা যোগ করা বা সরানো</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>ব্যক্তিগত চুক্তির কাজ</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>“%1” ওয়ালেটে এখনও একটি কাজ চলছে (%2)। নাম বদলানোর আগে ওয়ালেট খুলে কাজ শেষ হওয়া পর্যন্ত অপেক্ষা করুন বা কাজটি বাতিল করুন।</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>“%1” ওয়ালেটের নতুন নাম</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>“%1” ওয়ালেটের নাম এখন “%2”। এই অ্যাপের কিছু রেকর্ড সরানো যায়নি (%3)।</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>নাম বদলাতে একটি ওয়ালেট বেছে নিন</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>“%1” ওয়ালেটের নাম বদলান</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>“%1”-এর নাম বদলাতে অন্য একটি ওয়ালেট খুলুন।</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

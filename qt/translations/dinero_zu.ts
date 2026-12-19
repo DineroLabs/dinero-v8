@@ -4186,6 +4186,62 @@ Faka ikheli lalapho iya khona:</translation>
         <source>Wallet setup stopped</source>
         <translation>Ukusethwa kwesikhwama kumisiwe</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Qamba kabusha…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Qamba kabusha isikhwama esikhethiwe</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Qamba kabusha isikhwama</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Igama lesikhwama alishintshwanga (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>ukukhipha imali esisefweni</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>ukudlulisa imali okuyimfihlo</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>ukuvikela noma ukususa ukuvikelwa</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>umsebenzi wenkontileka eyimfihlo</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>Kunomsebenzi oqhubekayo esikhwameni esithi “%1” (%2). Vula isikhwama ulinde umsebenzi uphele noma uwukhansele ngaphambi kokushintsha igama.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Igama elisha lesikhwama esithi “%1”</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Isikhwama esithi “%1” manje sesibizwa ngokuthi “%2”. Amanye amarekhodi kulolu hlelo lokusebenza awakwazanga ukuhanjiswa (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Khetha isikhwama ofuna ukusiqamba kabusha</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Qamba kabusha isikhwama esithi “%1”</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Vula esinye isikhwama ukuze uqambe kabusha esithi “%1”.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

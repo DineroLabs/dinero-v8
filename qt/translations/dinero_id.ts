@@ -4186,6 +4186,62 @@ Masukkan alamat tujuan:</translation>
         <source>Wallet setup stopped</source>
         <translation>Penyiapan dompet dihentikan</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Ubah nama…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Ubah nama dompet yang dipilih</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Ubah nama dompet</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Nama dompet gagal diubah (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>penarikan dari brankas</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>transfer privat</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>pemasangan atau pelepasan perlindungan</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>operasi kontrak privat</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>Ada operasi yang masih berlangsung di dompet “%1” (%2). Buka dompet dan tunggu hingga operasi selesai atau batalkan sebelum mengubah nama.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Nama baru untuk dompet “%1”</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Nama dompet “%1” telah diubah menjadi “%2”. Beberapa catatan di aplikasi ini gagal dipindahkan (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Pilih dompet yang ingin diubah namanya</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Ubah nama dompet “%1”</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Buka dompet lain untuk mengubah nama “%1”.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

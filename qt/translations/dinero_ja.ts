@@ -4186,6 +4186,62 @@ Enter destination address:</source>
         <source>Wallet setup stopped</source>
         <translation>ウォレットの設定が停止しました</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>名前を変更…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>選択したウォレットの名前を変更</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>ウォレット名の変更</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>ウォレット名を変更できませんでした（%1）。</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>金庫からの出金</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>プライベート送金</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>シールド化またはシールド解除</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>プライベートコベナントの操作</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>ウォレット「%1」で処理（%2）が進行中です。ウォレットを開いて処理の完了を待つか、処理をキャンセルしてから名前を変更してください。</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>ウォレット「%1」の新しい名前</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>ウォレット「%1」の名前が「%2」に変わりました。アプリ内の一部の記録を移動できませんでした（%3）。</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>名前を変更するウォレットを選択してください</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>ウォレット「%1」の名前を変更</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>「%1」の名前を変更するには、別のウォレットを開いてください。</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

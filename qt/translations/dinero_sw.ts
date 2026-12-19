@@ -4186,6 +4186,62 @@ Weka anwani lengwa:</translation>
         <source>Wallet setup stopped</source>
         <translation>Usanidi wa pochi umesimamishwa</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Badili jina…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Badili jina la pochi iliyochaguliwa</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Badili jina la pochi</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Jina la pochi halikuweza kubadilishwa (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>utoaji wa fedha kutoka kwenye sefu</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>uhamisho wa faragha</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>kuweka au kuondoa ulinzi</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>shughuli ya mkataba wa faragha</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>Kuna shughuli inayoendelea katika pochi “%1” (%2). Fungua pochi na usubiri shughuli ikamilike au uighairi kabla ya kubadili jina.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Jina jipya la pochi “%1”</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Pochi “%1” sasa inaitwa “%2”. Baadhi ya rekodi katika programu hii hazikuweza kuhamishwa (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Chagua pochi unayotaka kubadili jina</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Badili jina la pochi “%1”</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Fungua pochi nyingine ili kubadili jina la “%1”.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

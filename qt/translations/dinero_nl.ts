@@ -4186,6 +4186,62 @@ Voer het bestemmingsadres in:</translation>
         <source>Wallet setup stopped</source>
         <translation>Instellen van wallet gestopt</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Naam wijzigen…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Naam van geselecteerde wallet wijzigen</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Walletnaam wijzigen</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>De naam van de wallet kon niet worden gewijzigd (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>een opname uit de kluis</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>een privéoverboeking</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>het in- of uitschakelen van afscherming</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>een privécontractbewerking</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>In wallet ‘%1’ loopt nog een bewerking (%2). Open de wallet en wacht tot de bewerking klaar is of annuleer deze voordat u de naam wijzigt.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Nieuwe naam voor wallet ‘%1’</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Wallet ‘%1’ heet nu ‘%2’. Sommige gegevens in deze app konden niet worden verplaatst (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Kies de wallet waarvan u de naam wilt wijzigen</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Naam van wallet ‘%1’ wijzigen</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Open een andere wallet om de naam van ‘%1’ te wijzigen.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

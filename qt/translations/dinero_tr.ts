@@ -6807,6 +6807,62 @@ Hedef adresi girin:</translation>
         <source>Wallet setup stopped</source>
         <translation>Cüzdan kurulumu durduruldu</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Yeniden adlandır…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Seçili cüzdanı yeniden adlandır</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Cüzdanı yeniden adlandır</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Cüzdanın adı değiştirilemedi (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>kasadan para çekme</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>özel transfer</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>koruma ekleme veya kaldırma</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>özel sözleşme işlemi</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>“%1” cüzdanında devam eden bir işlem var (%2). Adını değiştirmeden önce cüzdanı açıp işlemin bitmesini bekleyin veya işlemi iptal edin.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>“%1” cüzdanının yeni adı</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>“%1” cüzdanının yeni adı “%2”. Uygulamadaki bazı kayıtlar taşınamadı (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Adını değiştirmek istediğiniz cüzdanı seçin</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>“%1” cüzdanını yeniden adlandır</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>“%1” adını değiştirmek için başka bir cüzdan açın.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

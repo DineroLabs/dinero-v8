@@ -4186,6 +4186,62 @@ Enter destination address:</source>
         <source>Wallet setup stopped</source>
         <translation>راه‌اندازی کیف پول متوقف شد</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>تغییر نام…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>تغییر نام کیف پول انتخاب‌شده</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>تغییر نام کیف پول</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>نام کیف پول تغییر نکرد (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>برداشت از گاوصندوق</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>انتقال خصوصی</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>اعمال یا برداشتن محافظت</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>عملیات قرارداد خصوصی</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>در کیف پول «%1» هنوز عملیاتی در جریان است (%2). پیش از تغییر نام، کیف پول را باز کنید و منتظر پایان عملیات بمانید یا آن را لغو کنید.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>نام جدید کیف پول «%1»</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>نام کیف پول «%1» به «%2» تغییر کرد. انتقال برخی از سوابق در این برنامه ممکن نبود (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>کیف پولی را برای تغییر نام انتخاب کنید</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>تغییر نام کیف پول «%1»</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>برای تغییر نام «%1» کیف پول دیگری را باز کنید.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

@@ -4186,6 +4186,62 @@ Anna kohdeosoite:</translation>
         <source>Wallet setup stopped</source>
         <translation>Lompakon käyttöönotto keskeytyi</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Nimeä uudelleen…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Nimeä valittu lompakko uudelleen</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Nimeä lompakko uudelleen</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Lompakon nimeä ei voitu muuttaa (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>nosto holvista</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>yksityinen siirto</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>suojaus tai suojauksen poisto</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>yksityisen sopimuksen toiminto</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>Lompakossa ”%1” on keskeneräinen toiminto (%2). Avaa lompakko ja odota toiminnon päättymistä tai peru se ennen nimen muuttamista.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Lompakon ”%1” uusi nimi</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Lompakon ”%1” uusi nimi on ”%2”. Joitakin sovelluksen tietueita ei voitu siirtää (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Valitse uudelleen nimettävä lompakko</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Nimeä lompakko ”%1” uudelleen</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Avaa toinen lompakko, jotta voit nimetä lompakon ”%1” uudelleen.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

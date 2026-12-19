@@ -4186,6 +4186,62 @@ Introduza o endereço de destino:</translation>
         <source>Wallet setup stopped</source>
         <translation>Configuração da carteira interrompida</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Mudar o nome…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Mudar o nome da carteira selecionada</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Mudar o nome da carteira</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Não foi possível mudar o nome da carteira (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>um levantamento do cofre</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>uma transferência privada</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>uma blindagem ou desblindagem</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>uma operação de contrato privado</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>A carteira «%1» tem uma operação em curso (%2). Abra a carteira e aguarde a conclusão da operação ou cancele-a antes de mudar o nome.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Novo nome da carteira «%1»</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>A carteira «%1» chama-se agora «%2». Não foi possível mover alguns registos da aplicação (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Selecione a carteira cujo nome pretende mudar</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Mudar o nome da carteira «%1»</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Abra outra carteira para mudar o nome de «%1».</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

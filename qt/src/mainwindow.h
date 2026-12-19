@@ -128,6 +128,7 @@ private Q_SLOTS:
   void onUnlockWallet();
   void onEncryptWallet();
   void onLoadSelectedWallet();
+  void onRenameSelectedWallet();
   void onRescanWallet();
   void onDeriveNewAddress();
   void onUnlockCountdownTick();  // Update countdown timer display
@@ -781,6 +782,10 @@ private:
   QPushButton* btnEncryptWallet_;
   class QComboBox* cmbWalletSelector_;
   QPushButton* btnLoadWallet_;
+  QPushButton* btnRenameWallet_ = nullptr;
+  // After the node renamed a wallet: moves the app's own per-wallet state
+  // to the new name and refreshes the wallet list.
+  void handleWalletRenamed(const QJsonObject& result);
   QPushButton* btnRescanWallet_;
   QLabel* lblWalletName_;           // Shows active wallet name
   bool singleWalletMode_;

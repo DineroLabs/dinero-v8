@@ -6814,6 +6814,62 @@ Introduce la dirección de destino:</translation>
         <source>Wallet setup stopped</source>
         <translation>Configuración de la billetera detenida</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Cambiar nombre…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Cambiar el nombre de la billetera seleccionada</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Cambiar nombre de la billetera</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>No se pudo cambiar el nombre de la billetera (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>un retiro de la bóveda</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>una transferencia privada</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>un blindaje o desblindaje</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>una operación de contrato privado</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>Hay una operación en curso en «%1» (%2). Abra la billetera y espere a que termine o cancélela antes de cambiar el nombre.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Nuevo nombre de la billetera «%1»</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>La billetera «%1» ahora se llama «%2». No se pudieron mover algunos registros de la aplicación (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Seleccione una billetera para cambiarle el nombre</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Cambiar el nombre de «%1»</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Abra otra billetera para cambiar el nombre de «%1»</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

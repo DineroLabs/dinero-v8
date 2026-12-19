@@ -4186,6 +4186,62 @@ Enter destination address:</source>
         <source>Wallet setup stopped</source>
         <translation>የቦርሳ ማዋቀር ቆሟል</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>ስም ቀይር…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>የተመረጠውን ቦርሳ ስም ቀይር</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>የቦርሳ ስም ቀይር</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>የቦርሳውን ስም መቀየር አልተቻለም (%1)።</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>ከካዝና ገንዘብ ማውጣት</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>የግል ዝውውር</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>ከለላ ማድረግ ወይም ማንሳት</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>የግል ውል ክዋኔ</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>በ«%1» ቦርሳ ውስጥ ክዋኔ በሂደት ላይ ነው (%2)። ስሙን ከመቀየርዎ በፊት ቦርሳውን ከፍተው ክዋኔው እስኪጠናቀቅ ይጠብቁ ወይም ይሰርዙት።</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>የ«%1» ቦርሳ አዲስ ስም</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>የ«%1» ቦርሳ ስም ወደ «%2» ተቀይሯል። በመተግበሪያው ውስጥ ያሉ አንዳንድ መዝገቦች ሊዛወሩ አልቻሉም (%3)።</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>ስሙን ለመቀየር ቦርሳ ይምረጡ</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>የ«%1» ቦርሳ ስም ቀይር</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>የ«%1» ስም ለመቀየር ሌላ ቦርሳ ይክፈቱ።</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

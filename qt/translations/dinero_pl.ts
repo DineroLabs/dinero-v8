@@ -6807,6 +6807,62 @@ Wpisz adres docelowy:</translation>
         <source>Wallet setup stopped</source>
         <translation>Konfiguracja portfela została zatrzymana</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Zmień nazwę…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Zmień nazwę wybranego portfela</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Zmień nazwę portfela</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Nie udało się zmienić nazwy portfela (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>wypłata ze skarbca</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>przelew prywatny</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>osłonięcie lub odsłonięcie środków</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>operacja na prywatnym kontrakcie</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>W portfelu „%1” trwa operacja (%2). Otwórz portfel i poczekaj na jej zakończenie lub anuluj ją przed zmianą nazwy.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Nowa nazwa portfela „%1”</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Portfel „%1” nosi teraz nazwę „%2”. Nie udało się przenieść niektórych wpisów w aplikacji (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Wybierz portfel, którego nazwę chcesz zmienić</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Zmień nazwę portfela „%1”</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Otwórz inny portfel, aby zmienić nazwę „%1”.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

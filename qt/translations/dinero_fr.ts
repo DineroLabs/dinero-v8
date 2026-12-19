@@ -4186,6 +4186,62 @@ Saisissez l’adresse de destination :</translation>
         <source>Wallet setup stopped</source>
         <translation>Configuration du portefeuille interrompue</translation>
     </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Renommer…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Renommer le portefeuille sélectionné</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Renommer le portefeuille</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Impossible de renommer le portefeuille (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>un retrait du coffre</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>un transfert privé</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>une protection ou un retour au mode public</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>une opération de contrat privé</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>Une opération est en cours dans « %1 » (%2). Ouvrez le portefeuille et attendez la fin de l’opération ou annulez-la avant de le renommer.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Nouveau nom du portefeuille « %1 »</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Le portefeuille « %1 » s’appelle désormais « %2 ». Certaines données de l’application n’ont pas pu être déplacées (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Sélectionnez le portefeuille à renommer</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Renommer le portefeuille « %1 »</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Ouvrez un autre portefeuille pour renommer « %1 ».</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

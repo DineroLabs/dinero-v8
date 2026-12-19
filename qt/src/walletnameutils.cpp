@@ -97,6 +97,21 @@ QString vaultJournalKeyForWalletName(const QString& walletName) {
   return QStringLiteral("wallet:%1").arg(capWalletScope(scope, 96));
 }
 
+QString shieldedSettingsWalletScope(const QString& walletName) {
+  QString scope = walletName.trimmed();
+  if (scope.isEmpty()) return QStringLiteral("no-wallet");
+  scope.replace(QStringLiteral("/"), QStringLiteral("_"));
+  scope.replace(QStringLiteral("\\"), QStringLiteral("_"));
+  return scope;
+}
+
+QString privateCovenantJournalKey(const QString& dataDir, const QString& walletName) {
+  const QByteArray key = dataDir.toUtf8() + QByteArray(1, '\0') + walletName.toUtf8();
+  return QStringLiteral("privateCovenant/") +
+         QString::fromLatin1(QCryptographicHash::hash(key, QCryptographicHash::Sha256).toHex()) +
+         QStringLiteral("/operation");
+}
+
 QString validateWalletNameInput(const QString& rawName, QString* normalizedName) {
   const QString normalized = normalizeWalletName(rawName);
   if (normalizedName) {
