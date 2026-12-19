@@ -12,6 +12,12 @@ int main() {
         return ok;
     };
     bool pass = true;
+    pass &= require(OrchardLightNodeNotice(params, false, 149999).empty(), "full node light notice");
+    pass &= require(OrchardLightNodeNotice(params, true, 149998).find("will stop") != std::string::npos,
+                    "legacy stateless approach notice");
+    pass &= require(OrchardLightNodeNotice(params, true, 149999).find("is at block 149999") != std::string::npos,
+                    "legacy stateless boundary notice");
+    pass &= require(OrchardLightNodeNotice(params, true, 173033).empty(), "compact Orchard past activation");
     pass &= require(OrchardStorageUpgradeNotice(params, StorageUpgradeIssue::None).empty(), "healthy notice");
     pass &= require(ClassifyStorageUpgradeIssue("not enough free disk: /private/secret") ==
                     StorageUpgradeIssue::InsufficientDisk, "disk classification");
