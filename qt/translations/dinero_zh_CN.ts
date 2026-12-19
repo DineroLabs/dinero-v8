@@ -10238,11 +10238,11 @@ The new node will need time to verify wallet history before you can create a wal
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>您的钱包文件仍在：
 %1
 
-请勿删除此文件夹。如果钱包中有早于当前快照的币，必须核对其完整历史记录，才能信任余额。请保留恢复词，并联系 Dinero 支持人员协助恢复现有钱包。您可以稍后重新打开应用，创建一个单独的新钱包。</translation>
+请勿删除此文件夹。如果钱包中有早于当前快照的币，必须核对其完整历史记录，才能信任余额。请保留恢复词。您可以稍后重新打开应用，创建一个单独的新钱包。</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

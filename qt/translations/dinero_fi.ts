@@ -5977,11 +5977,11 @@ Uusi solmu tarvitsee aikaa lompakkohistorian tarkistamiseen ennen kuin voit luod
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Lompakkotiedostosi ovat edelleen täällä:
 %1
 
-Älä poista tätä kansiota. Jos lompakossa on nykyistä tilannekuvaa vanhempia kolikoita, koko historia on tarkistettava ennen kuin saldoon voi luottaa. Säilytä palautussanasi ja pyydä Dinero-tuelta apua aiemman lompakon palauttamiseen. Voit avata sovelluksen myöhemmin uudelleen ja luoda erillisen uuden lompakon.</translation>
+Älä poista tätä kansiota. Jos lompakossa on nykyistä tilannekuvaa vanhempia kolikoita, koko historia on tarkistettava ennen kuin saldoon voi luottaa. Säilytä palautussanasi. Voit avata sovelluksen myöhemmin uudelleen ja luoda erillisen uuden lompakon.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/DineroLabs/dinero-v8/releases/latest"><img src="https://img.shields.io/badge/release-v8.1.12-blue" alt="Release"></a>
+  <a href="https://github.com/DineroLabs/dinero-v8/releases/latest"><img src="https://img.shields.io/badge/release-latest_stable-blue" alt="Release"></a>
   <a href="https://github.com/DineroLabs/dinero-v8/releases/latest"><img src="https://img.shields.io/badge/status-stable-brightgreen" alt="Status"></a>
   <a href="https://dinerolabs.org"><img src="https://img.shields.io/badge/site-dinerolabs.org-blue" alt="Website"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="License"></a>
@@ -58,15 +58,21 @@ working directly with the v8 source tree.
 
 ## Run a Node
 
+For packaged Linux, Windows, or macOS installs, choose the operator asset and
+follow the notes on the [latest stable release](https://github.com/DineroLabs/dinero-v8/releases/latest).
+For a container, the following example pins a published Linux amd64 image to a
+specific version. Check the release notes and registry before changing the tag.
+
 ```bash
 docker run -d --name dinero --stop-timeout 60 \
   --log-opt max-size=50m --log-opt max-file=3 \
-  -v dinero-data:/data -p 20999:20999 ghcr.io/dinerolabs/dinero-v8:8.1.12
+  -v dinero-data:/data -p 20999:20999 ghcr.io/dinerolabs/dinero-v8:8.2.9
 ```
 
-That is a full validating node. It fast-syncs from a bundled AssumeUTXO snapshot, so
-it reaches the chain tip in minutes rather than replaying from genesis — and because
-validation is Utreexo-native, it does so without a multi-gigabyte UTXO database on disk.
+The container starts a full validating node with a bundled AssumeUTXO snapshot.
+It can reach the active network tip while historical validation is still running.
+See the [operator checklist](docs/wiki/Operator-Checklist.md#chain-health) for the
+separate history check.
 
 Check on it:
 
@@ -96,27 +102,16 @@ stays small.
 
 Chain data lives in the `dinero-data` volume and survives `docker rm`.
 
-Images are built and published by CI on each `v8.*` release, always to GHCR
-(`ghcr.io/dinerolabs/dinero-v8`). amd64 only for now. The tag is pinned deliberately:
-CI publishes `:latest` only from a real (non-draft, non-prerelease) release event, so a
-manually dispatched build publishes the version tag alone and an unpinned reference
-would not resolve.
-
-Until the first release lands in a registry, build the image yourself from this repo:
-
-```bash
-docker build -t ghcr.io/dinerolabs/dinero-v8:8.1.12 .
-```
-
-That builds the v8.1.12 image the workflow publishes today, under the same name the
-command above uses; pass `--build-arg DINERO_VERSION=<version>` for any other release.
+Images are published to [GHCR](https://github.com/DineroLabs/dinero-v8/pkgs/container/dinero-v8).
+The example deliberately uses a versioned tag. A tag existing in GitHub Releases
+does not by itself establish that a matching container image is available.
 
 ## Current Downloads
 
-Use the current stable `v8.1.12` release from:
-
-- [Dinero v8 releases](https://github.com/DineroLabs/dinero-v8/releases)
-- [dinerolabs.org](https://dinerolabs.org)
+Use the [latest stable release](https://github.com/DineroLabs/dinero-v8/releases/latest).
+The release notes identify the desktop wallet and operator packages for each
+platform, along with their verification instructions. The project website is
+[dinerolabs.org](https://dinerolabs.org).
 
 Older `v2.x` and `v3.0.0-alpha` material is historical and should not be used
 for new installs or fleet deployment.
@@ -236,58 +231,38 @@ These invariants prevent architectural drift and ensure that advanced features r
 
 ---
 
-## 🚀 Quick Start
+## Developer Quick Start: Disposable Regtest
 
-### **1. Start the Daemon**
-```bash
-# Foreground regtest node, using the v8 regtest RPC default (20996).
-dinerod -regtest -daemon=0 -server=1
+These commands create a private test chain with no real funds. Do not point them
+at your desktop wallet or production data. Use a new temporary directory for each
+fresh start; nothing in your existing directories needs to be removed.
 
-# The daemon writes the effective RPC/P2P/cookie paths here.
-cat ~/.dinero/regtest/nodeinfo.json
-```
-
-If you need fixed custom ports for a multi-node test, pass them explicitly:
+### 1. Start the daemon in one terminal
 
 ```bash
-dinerod -regtest -daemon=0 -server=1 -rpcport=20996 -port=20999
+REGTEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/dinero-regtest.XXXXXXXX") || exit 1
+printf 'Regtest datadir: %s\n' "$REGTEST_DIR"
+dinerod -regtest -datadir="$REGTEST_DIR" -daemon=0 -server=1 -rpcport=21996 -port=21999
 ```
 
-### **2. Create Your First Wallet**
+If a port is already in use, pick another unused port and keep the RPC port
+consistent in both terminals. Do not stop the unrelated process.
+
+### 2. Create a test wallet and mine test blocks in another terminal
+
+Set `REGTEST_DIR` to the exact path printed in the first terminal. Do not continue
+if that path is not the disposable directory you just created. These examples use `jq`.
+
 ```bash
-# Create an HD wallet for this regtest datadir.
-dinero-cli -regtest wallet.createhd my_wallet
+test -d "${REGTEST_DIR:?Set REGTEST_DIR to the printed test directory}" || exit 1
+dinero-cli -regtest -datadir="$REGTEST_DIR" -rpcport=21996 wallet.createhd test_wallet
+ADDRESS=$(dinero-cli -regtest -datadir="$REGTEST_DIR" -rpcport=21996 wallet.getnewaddress |
+  jq -er 'if type == "object" then .address else . end | strings | select(length > 0)') || exit 1
+dinero-cli -regtest -datadir="$REGTEST_DIR" -rpcport=21996 generatetoaddress 10 "$ADDRESS"
 ```
 
-### **3. Generate Your First Address**
-```bash
-# Generate a wallet address. The RPC may return either a JSON string or
-# an object with an address field, depending on the active wallet backend.
-ADDRESS=$(dinero-cli -regtest wallet.getnewaddress | jq -r '.address // .')
-echo "New address: $ADDRESS"
-
-# Validate address ownership
-dinero-cli -regtest wallet.validateaddress "$ADDRESS"
-```
-
-### **4. Start Mining**
-```bash
-# Set wallet-owned mining address
-dinero-cli -regtest mining.setaddress "$ADDRESS"
-
-# Verify mining configuration
-dinero-cli -regtest mining.getaddress
-
-# Generate test blocks immediately (regtest only)
-dinero-cli -regtest generatetoaddress 10 "$ADDRESS"
-
-# Start mining with 1 thread
-dinero-cli -regtest mining.start 1
-
-# Check status, then stop mining
-dinero-cli -regtest mining.info
-dinero-cli -regtest mining.stop
-```
+To stop, press Ctrl+C in the daemon terminal and wait for it to exit. To start
+from an empty chain again, create a different temporary directory as in step 1.
 
 ---
 
@@ -347,45 +322,17 @@ cmake --build build
 ./build/bin/dinero-simple-test
 ```
 
-### **🛑 Stopping the System**
+### Stop or restart an existing node
 
-#### **Stop Daemon Gracefully**
-```bash
-# Find daemon PID
-ps aux | grep dinerod | grep -v grep
+Close the desktop wallet normally if it manages the daemon. For an operator
+service, use the same service manager or container that launched it. For a daemon
+you started in a foreground terminal, press Ctrl+C in that terminal. Wait for the
+target process to exit cleanly before starting another process on the same data
+directory. Do not stop unrelated Dinero instances.
 
-# Kill by PID
-kill <PID>
-
-# Force kill if needed
-kill -9 <PID>
-```
-
-#### **Stop All Dinero Processes**
-```bash
-# Kill all dinerod and Qt processes
-pkill -f "dinerod|dinero-"
-
-# Force kill all
-pkill -9 -f "dinerod|dinero-"
-```
-
-### **🧹 Cleanup Commands**
-
-#### **Clean All Databases and Restart Fresh**
-```bash
-# Stop all processes
-pkill -f "dinerod|dinero-"
-
-# Remove all database files
-rm -f data/*.db* data/*.db-shm data/*.db-wal
-
-# Remove lock files
-find data/ -name "*LOCK*" -type f -delete
-
-# Start fresh
-./build/bin/dinerod -datadir=./data -rpcport=20998 -port=20999 -daemon=0 -server=1
-```
+For lock, storage, or restart problems, use the
+[non-destructive operator procedure](docs/wiki/Troubleshooting.md#database-locked-or-data-directory-in-use).
+Do not delete databases or lock files to reset an existing node.
 
 ---
 
@@ -526,35 +473,21 @@ dinero-cli wallet.createhd default
 ```
 
 #### **"Unauthorized" RPC Error**
-```bash
-# Check if cookie file exists and has correct format
-cat data/.cookie
 
-# Should show: __cookie__:long_hex_string
-# If missing or wrong format, restart daemon
-```
+Check that the CLI points to the intended node and data directory, and that the
+configured RPC cookie is readable by your account. Do not print or share the
+cookie. An authentication error alone is not a reason to restart the node.
 
 #### **Port Already in Use**
-```bash
-# Check what's using the port
-lsof -i :20998
 
-# Kill the process using the port
-kill -9 <PID>
-
-# Or use different ports
-./build/bin/dinerod -datadir=./data -rpcport=20998 -port=20999 -daemon=0 -server=1
-```
+Identify the process already using the configured port (for example,
+`lsof -iTCP:20998 -sTCP:LISTEN` on macOS or Linux). If it belongs to another
+service, leave it running and choose a different port for the new instance.
+Do not start another process against a data directory already in use.
 
 #### **Database Locked**
-```bash
-# Clean shutdown and restart
-pkill -f "dinerod|dinero-"
-sleep 2
-rm -f data/*.db* data/*.db-shm data/*.db-wal
-find data/ -name "*LOCK*" -type f -delete
-# Then restart daemon
-```
+
+Use the [non-destructive troubleshooting procedure](docs/wiki/Troubleshooting.md#database-locked-or-data-directory-in-use).
 
 ### **Debug Commands**
 
@@ -651,27 +584,11 @@ export DINERO_NETWORK=mainnet
 
 ---
 
-## 🎯 **Quick Reference Card**
+## Quick Reference
 
-### **Essential Commands (Copy & Paste)**
-```bash
-# Start daemon
-./build/bin/dinerod -datadir=./data -rpcport=20998 -port=20999 -daemon=0 -server=1
-
-# Create HD wallet
-./build/bin/dinero-cli -datadir=./data wallet.createhd my_wallet
-
-# Generate address
-ADDRESS=$(./build/bin/dinero-cli -datadir=./data wallet.getnewaddress | jq -r '.address // .')
-
-# Start mining
-./build/bin/dinero-cli -datadir=./data mining.setaddress "$ADDRESS"
-./build/bin/dinero-cli -datadir=./data mining.start 1
-
-# Stop everything
-./build/bin/dinero-cli -datadir=./data mining.stop
-pkill -f "dinerod"
-```
+For local development, use the [disposable regtest quick start](#developer-quick-start-disposable-regtest).
+For a running node, use the [operator checklist](docs/wiki/Operator-Checklist.md)
+and the [troubleshooting guide](docs/wiki/Troubleshooting.md).
 
 ---
 
@@ -685,8 +602,9 @@ At this point you have exercised the core Dinero v8 daemon/CLI flow:
 - Run local test mining when using regtest
 - Use the same RPC surfaces that the mainnet v8 release line exposes
 
-For mainnet or operator deployments, use the current stable release
-from the Dinero v8 releases page and verify the published checksums.
+For mainnet or operator deployments, use the
+[latest stable release](https://github.com/DineroLabs/dinero-v8/releases/latest)
+and verify the published checksums.
 
 ---
 
@@ -699,6 +617,4 @@ from the Dinero v8 releases page and verify the published checksums.
 
 ---
 
-*Last updated: August 9, 2026*
-*Dinero Version: **v8.1.12 stable***
-*Release: [Dinero v8 releases](https://github.com/DineroLabs/dinero-v8/releases)*
+*Release: [Latest stable Dinero v8 release](https://github.com/DineroLabs/dinero-v8/releases/latest)*

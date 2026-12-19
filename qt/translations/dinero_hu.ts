@@ -5977,11 +5977,11 @@ Tárca létrehozása előtt az új csomópontnak időre lesz szüksége a tárca
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>A tárcafájljaid továbbra is itt vannak:
 %1
 
-Ne töröld ezt a mappát. Ha a tárcában a jelenlegi pillanatképnél régebbi érmék vannak, az egyenleg csak a teljes előzmény ellenőrzése után megbízható. Őrizd meg a helyreállító szavakat, és kérj segítséget a Dinero ügyfélszolgálatától a meglévő tárca helyreállításához. Később újra megnyithatod az alkalmazást egy különálló új tárca létrehozásához.</translation>
+Ne töröld ezt a mappát. Ha a tárcában a jelenlegi pillanatképnél régebbi érmék vannak, az egyenleg csak a teljes előzmény ellenőrzése után megbízható. Őrizd meg a helyreállító szavaidat. Később újra megnyithatod az alkalmazást egy különálló új tárca létrehozásához.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

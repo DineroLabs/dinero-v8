@@ -1721,12 +1721,12 @@ static std::optional<QString> selectLegacySnapshotDataDir(const QString& origina
         wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Your wallet files are still in:\n%1\n\n"
                 "Do not delete this folder. A wallet with coins from before the current "
                 "snapshot needs its full history checked before its balance can be trusted. "
-                "Keep your recovery words and ask Dinero support to help recover the existing wallet. "
+                "Keep your recovery words. "
                 "You can reopen the app later to create a separate new wallet."),
                 "Datoteke vaše denarnice so še vedno v mapi:\n%1\n\n"
                 "Te mape ne izbrišite. Preden lahko zaupate stanju denarnice s kovanci iz časa "
                 "pred novejšim snapshotom, je treba preveriti njeno celotno zgodovino. "
-                "Ohranite obnovitvene besede in se za pomoč pri obnovi obrnite na podporo Dinero. "
+                "Ohranite obnovitvene besede. "
                 "Aplikacijo lahko pozneje znova odprete in ustvarite ločeno novo denarnico."),
         original, dinero::qt::i18n::TextDirection(languageCode), catalog);
     return std::nullopt;

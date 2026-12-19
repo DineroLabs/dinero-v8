@@ -58,6 +58,14 @@ private Q_SLOTS:
         QCOMPARE(seen, message.arg(QDir::toNativeSeparators(path)));
     }
 
+    void controlCharactersAreShownAsFourHexDigits() {
+        const auto path = QStringLiteral("/demo/") + QChar(0x202e) + QStringLiteral("wallet\n");
+        const auto visible = dinero::qt::rtlRecoveryFolderForDisplay(path, QChar('/'));
+        QVERIFY(visible.contains(QStringLiteral("\\u202ewallet\\u000a")));
+        QVERIFY(!visible.contains(QChar(0x202e)));
+        QVERIFY(!visible.contains(QChar('\n')));
+    }
+
     void visualOrderAndCopy_data() {
         QTest::addColumn<QString>("path");
         QTest::addColumn<QChar>("separator");

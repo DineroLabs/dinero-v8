@@ -5977,11 +5977,11 @@ De nieuwe node heeft tijd nodig om de walletgeschiedenis te controleren voordat 
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Je walletbestanden staan nog in:
 %1
 
-Verwijder deze map niet. Als een wallet munten van vóór de huidige momentopname bevat, moet de hele geschiedenis worden gecontroleerd voordat je op het saldo kunt vertrouwen. Bewaar je herstelwoorden en vraag Dinero-ondersteuning om hulp bij het herstellen van de bestaande wallet. Je kunt de app later opnieuw openen om een nieuwe, aparte wallet aan te maken.</translation>
+Verwijder deze map niet. Als een wallet munten van vóór de huidige momentopname bevat, moet de hele geschiedenis worden gecontroleerd voordat je op het saldo kunt vertrouwen. Bewaar je herstelwoorden. Je kunt de app later opnieuw openen om een nieuwe, aparte wallet aan te maken.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

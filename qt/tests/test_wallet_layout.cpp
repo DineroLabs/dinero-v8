@@ -640,7 +640,7 @@ private Q_SLOTS:
         Q_EMIT rpc->rpcResult("wallet.getbalance", balance);
         Q_EMIT rpc->rpcError("wallet.getinfo", -32603,
             "Wallet setup stopped: this wallet records history that is not on this chain "
-            "(3 entries, first at block 101). The wallet's keys are unchanged. Contact Dinero support.");
+            "(3 entries, first at block 101). The wallet's keys are unchanged.");
         QCoreApplication::processEvents();
         QVERIFY2(!scope->text().contains("still syncing"),
                  qPrintable("a stopped wallet was described as syncing: " + scope->text()));
@@ -1304,9 +1304,9 @@ private Q_SLOTS:
         QVERIFY(bindTestWallet(*window, "Sierra"));
         const QStringList messages{
             "Wallet setup stopped: this wallet records history that is not on this chain "
-            "(3 entries, first at block 120000). The wallet's keys are unchanged. Contact Dinero support.",
+            "(3 entries, first at block 120000). The wallet's keys are unchanged.",
             "Wallet setup stopped: this wallet has unconfirmed transactions this node cannot finish "
-            "(1 entry). The wallet's keys are unchanged. Contact Dinero support."};
+            "(1 entry). The wallet's keys are unchanged."};
         for (const auto& message : messages) {
             window->walletRecoveryUnlockNeeded_ = true;
             window->lblErrorMessage_->setVisible(false);

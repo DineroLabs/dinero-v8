@@ -10254,11 +10254,11 @@ El nuevo nodo necesitará tiempo para verificar el historial de la billetera ant
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Los archivos de tu billetera todavía están en:
 %1
 
-No elimine esta carpeta. Una billetera con monedas anteriores a la instantánea actual necesita verificar su historial completo antes de que se pueda confiar en su saldo. Mantenga sus palabras de recuperación y solicite al soporte de Dinero que le ayude a recuperar la billetera existente. Puede volver a abrir la aplicación más tarde para crear una nueva billetera separada.</translation>
+No elimine esta carpeta. Una billetera con monedas anteriores a la instantánea actual necesita verificar su historial completo antes de que se pueda confiar en su saldo. Conserve sus palabras de recuperación. Puede volver a abrir la aplicación más tarde para crear una nueva billetera separada.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

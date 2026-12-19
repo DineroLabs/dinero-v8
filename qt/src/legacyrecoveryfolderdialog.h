@@ -36,7 +36,7 @@ inline QString rtlRecoveryFolderForDisplay(const QString& nativePath, QChar sepa
                 u == '\n' || u == '\r') {
                 // A filename can contain these characters on Unix. Don't let
                 // them terminate or override the display-only isolation.
-                visible += QStringLiteral("\\u%1").arg(u, 4, 16, QLatin1Char('0'));
+                visible += QStringLiteral("\\u%1").arg(static_cast<unsigned int>(u), 4, 16, QLatin1Char('0'));
             } else {
                 visible += c;
             }

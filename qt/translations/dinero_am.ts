@@ -5977,11 +5977,11 @@ The new node will need time to verify wallet history before you can create a wal
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>የቦርሳ ፋይሎችዎ አሁንም እዚህ ናቸው፦
 %1
 
-ይህን አቃፊ አይሰርዙ። ከአሁኑ ቅጽበታዊ ቅጂ በፊት ሳንቲሞች የነበሩት ቦርሳ ቀሪ ሂሳብ ሊታመን የሚችለው ሙሉ ታሪኩ ከተፈተሸ በኋላ ነው። የመልሶ ማግኛ ቃላትዎን ይጠብቁ፣ ነባሩን ቦርሳ ለመመለስ የDinero ድጋፍ ይጠይቁ። የተለየ አዲስ ቦርሳ ለመፍጠር መተግበሪያውን ቆይተው መክፈት ይችላሉ።</translation>
+ይህን አቃፊ አይሰርዙ። ከአሁኑ ቅጽበታዊ ቅጂ በፊት ሳንቲሞች የነበሩት ቦርሳ ቀሪ ሂሳብ ሊታመን የሚችለው ሙሉ ታሪኩ ከተፈተሸ በኋላ ነው። የመልሶ ማግኛ ቃላትዎን ይጠብቁ። የተለየ አዲስ ቦርሳ ለመፍጠር መተግበሪያውን ቆይተው መክፈት ይችላሉ።</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
