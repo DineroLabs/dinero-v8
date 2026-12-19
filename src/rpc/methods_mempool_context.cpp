@@ -39,6 +39,7 @@
 #include <iomanip>
 #include <set>                      // Phase M.1.B: For ancestor/descendant tracking
 #include <ctime>                    // Phase 38: For std::time
+#include <chrono>
 
 using dinero::uint256;  // Phase M.0: Make uint256 available without namespace prefix
 using dinero::Transaction;  // Phase 38: Make Transaction available
@@ -53,6 +54,16 @@ bool SignalsRBF(const Transaction& tx) {
         }
     }
     return false;
+}
+
+// MempoolEntry::time is a steady_clock point (monotonic, epoch = an unspecified
+// start such as system boot), so its time_since_epoch() is not a Unix time.
+// Report the wall-clock moment the entry was added: now minus its age.
+Json::Int64 MempoolEntryUnixTime(std::chrono::steady_clock::time_point added) {
+    const auto age = std::chrono::steady_clock::now() - added;
+    const auto wall = std::chrono::system_clock::now() - age;
+    return static_cast<Json::Int64>(
+        std::chrono::duration_cast<std::chrono::seconds>(wall.time_since_epoch()).count());
 }
 }  // namespace
 
@@ -160,10 +171,7 @@ din::Json rpc_context_mempool_getrawmempool(const ExecutionContext& ctx, const d
                     tx_info["fee"] = static_cast<double>(entry.fee) / 100000000.0;  // Convert una to DIN
                     tx_info["modifiedfee"] = static_cast<double>(entry.fee) / 100000000.0;
 
-                    // Convert time point to Unix timestamp
-                    auto time_since_epoch = entry.time.time_since_epoch();
-                    auto seconds = std::chrono::duration_cast<std::chrono::seconds>(time_since_epoch);
-                    tx_info["time"] = static_cast<int>(seconds.count());
+                    tx_info["time"] = MempoolEntryUnixTime(entry.time);
 
                     tx_info["height"] = static_cast<int>(entry.height);
 
@@ -312,10 +320,7 @@ din::Json rpc_context_mempool_getmempoolentry(const ExecutionContext& ctx, const
         result["fee"] = static_cast<double>(entry.fee) / 100000000.0;  // Convert una to DIN
         result["modifiedfee"] = static_cast<double>(entry.fee) / 100000000.0;
 
-        // Convert time point to Unix timestamp
-        auto time_since_epoch = entry.time.time_since_epoch();
-        auto seconds = std::chrono::duration_cast<std::chrono::seconds>(time_since_epoch);
-        result["time"] = static_cast<int>(seconds.count());
+        result["time"] = MempoolEntryUnixTime(entry.time);
 
         result["height"] = static_cast<int>(entry.height);
 
@@ -457,9 +462,7 @@ din::Json rpc_context_mempool_getmempoolancestors(const ExecutionContext& ctx, c
                     tx_info["fee"] = static_cast<double>(entry.fee) / 100000000.0;
                     tx_info["modifiedfee"] = static_cast<double>(entry.fee) / 100000000.0;
 
-                    auto time_since_epoch = entry.time.time_since_epoch();
-                    auto seconds = std::chrono::duration_cast<std::chrono::seconds>(time_since_epoch);
-                    tx_info["time"] = static_cast<int>(seconds.count());
+                    tx_info["time"] = MempoolEntryUnixTime(entry.time);
 
                     tx_info["height"] = static_cast<int>(entry.height);
 
@@ -579,9 +582,7 @@ din::Json rpc_context_mempool_getmempooldescendants(const ExecutionContext& ctx,
                     tx_info["fee"] = static_cast<double>(entry.fee) / 100000000.0;
                     tx_info["modifiedfee"] = static_cast<double>(entry.fee) / 100000000.0;
 
-                    auto time_since_epoch = entry.time.time_since_epoch();
-                    auto seconds = std::chrono::duration_cast<std::chrono::seconds>(time_since_epoch);
-                    tx_info["time"] = static_cast<int>(seconds.count());
+                    tx_info["time"] = MempoolEntryUnixTime(entry.time);
 
                     tx_info["height"] = static_cast<int>(entry.height);
 

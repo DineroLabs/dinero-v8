@@ -16,7 +16,31 @@ bool Lookup(const std::function<StatusOr<bool>(const uint256&)>& fn, const uint2
     if (!result.ok()) throw OrchardStateLookupError(result.status());
     return result.value();
 }
+uint256 EmptyRoot() { return WireHash(orchard::OrchardFrontier::Empty().Root()); }
+// Draft eligibility: empty root or a root of the selected active parent
+// history. Never accept roots produced earlier inside this block.
+void CheckAnchor(const VerifiedOrchardAuthorizations& verified, const uint256& empty_root,
+    const OrchardStateLookups& lookups, bool every_bundle) {
+    const auto& facts = verified.Orchard().Orchard().Facts();
+    constexpr uint8_t spends_enabled_flag = 0x01; // Orchard flag-byte bit 0.
+    const auto anchor = WireHash(facts.anchor);
+    if ((every_bundle || (facts.flags & spends_enabled_flag)) && anchor != empty_root &&
+        !Lookup(lookups.active_anchor, anchor)) Fail(Error::Anchor);
+}
 } // namespace
+uint32_t OrchardAnchorRuleHeight(uint8_t network_code) {
+    switch (network_code) {
+        case 0: return 180000;     // mainnet: owner-chosen; no earlier bundle has a non-empty, spends-disabled anchor
+        case 1: return UINT32_MAX; // testnet: Orchard is not active there
+        case 2: return 0;          // regtest: from Orchard activation
+        default: Fail(Error::Context);
+    }
+}
+void CheckOrchardAnchorPolicy(std::span<const VerifiedOrchardAuthorizations> transactions,
+    const OrchardStateLookups& lookups) {
+    const auto empty_root = EmptyRoot();
+    for (const auto& verified : transactions) CheckAnchor(verified, empty_root, lookups, true);
+}
 CheckedOrchardTransactions CheckOrchardTransactions(const OrchardTransactionContext& context,
     const std::optional<storage::OrchardStoredState>& parent,
     std::span<const VerifiedOrchardAuthorizations> transactions, const OrchardStateLookups& lookups) {
@@ -29,6 +53,7 @@ CheckedOrchardTransactions CheckOrchardTransactions(const OrchardTransactionCont
     if (transactions.size() > storage::ORCHARD_STORED_BLOCK_NULLIFIER_LIMIT) Fail(Error::ResourceLimit);
     auto frontier = std::make_unique<orchard::OrchardFrontier>(orchard::OrchardFrontier::Empty());
     const auto empty_root = WireHash(frontier->Root());
+    const bool every_bundle_anchor = context.height >= OrchardAnchorRuleHeight(context.domain.network_code);
     uint64_t balance = 0;
     if (context.height == context.activation_height) {
         if (parent) Fail(Error::ParentState);
@@ -66,12 +91,7 @@ CheckedOrchardTransactions CheckOrchardTransactions(const OrchardTransactionCont
         if (facts.action_count == 0 || facts.action_count > orchard::kMaxActionsV1 ||
             facts.action_count > storage::ORCHARD_STORED_BLOCK_NULLIFIER_LIMIT - nullifiers.size())
             Fail(Error::ResourceLimit);
-        const auto anchor = WireHash(facts.anchor);
-        // Draft eligibility: empty root or a root of the selected active parent
-        // history. Never accept roots produced earlier inside this block.
-        constexpr uint8_t spends_enabled_flag = 0x01; // Orchard flag-byte bit 0.
-        if ((facts.flags & spends_enabled_flag) && anchor != empty_root &&
-            !Lookup(lookups.active_anchor, anchor)) Fail(Error::Anchor);
+        CheckAnchor(verified, empty_root, lookups, every_bundle_anchor);
         std::vector<orchard::Hash> commitments;
         for (size_t i = 0; i < facts.action_count; ++i) {
             const auto nf = WireHash(facts.nullifiers[i]);

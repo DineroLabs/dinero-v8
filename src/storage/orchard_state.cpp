@@ -1,3 +1,4 @@
+#include <map>
 #include "storage/chain_db.h"
 #include "consensus/orchard_pool_balance.h"
 #include "consensus/tx_validation.h"
@@ -266,6 +267,79 @@ StatusOr<uint64_t> ChainDB::getOrchardAnchorReferences(const uint256& anchor) co
     OrchardRecordReader r{bytes}; auto count = r.number(8);
     if (count == 0 || count > uint64_t(std::numeric_limits<int32_t>::max())) return Status::Corruption;
     return count;
+}
+StatusOr<storage::OrchardForkState> ChainDB::readOrchardStateAtFork(
+    const std::vector<uint256>& outgoing, const uint256& fork_hash) const {
+    if (!db_) return Status::Internal;
+    if (!hasSeparatedShieldedState() || fork_hash.IsNull()) return Status::Invalid;
+    // One snapshot for every read: rows above F are deleted by a concurrent
+    // disconnect and added by a concurrent connect.
+    struct Pinned {
+        rocksdb::DB* db; const rocksdb::Snapshot* snapshot;
+        ~Pinned() { db->ReleaseSnapshot(snapshot); }
+    } pinned{db_.get(), db_->GetSnapshot()};
+    rocksdb::ReadOptions reads; reads.snapshot = pinned.snapshot;
+    auto* cf = shieldedStateHandle();
+    const auto get = [&](const std::string& key, std::string& bytes) {
+        return db_->Get(reads, cf, key, &bytes);
+    };
+    storage::OrchardForkState result;
+    std::string bytes;
+    if (auto status = get(state_key, bytes); !status.ok()) return convertRocksDBStatus(status);
+    const auto live = Decode(bytes);
+    if (!live.ok()) return live.status();
+    result.live = *live;
+    const auto less = [](const uint256& a, const uint256& b) { return std::memcmp(a.data, b.data, 32) < 0; };
+    std::vector<uint256> removed;
+    std::map<uint256, uint64_t, decltype(less)> released(less);
+    auto current = *live;
+    for (const auto& hash : outgoing) {
+        if (current.block_hash != hash) return Status::Corruption;
+        const auto status = get(Key('U', hash), bytes);
+        if (!status.ok()) return status.IsNotFound() ? Status::Corruption : convertRocksDBStatus(status);
+        const auto undo = DecodeUndo(bytes);
+        if (!undo.ok()) return undo.status();
+        if (undo->after != current) return Status::Corruption;
+        if (!undo->before) return Status::Invalid;  // would cross activation
+        for (const auto& nf : undo->nullifiers) {
+            std::string owner;
+            const auto found = get(Key('N', nf), owner);
+            if (!found.ok()) return found.IsNotFound() ? Status::Corruption : convertRocksDBStatus(found);
+            if (owner.size() != 32 || std::memcmp(owner.data(), hash.data, 32) != 0) return Status::Corruption;
+            removed.push_back(nf);
+        }
+        if (++released[current.anchor] == 0) return Status::Corruption;
+        current = *undo->before;
+    }
+    if (current.block_hash != fork_hash) return Status::Corruption;
+    result.at_fork = current;
+    std::sort(removed.begin(), removed.end(), less);
+    if (std::adjacent_find(removed.begin(), removed.end()) != removed.end()) return Status::Corruption;
+    std::unique_ptr<rocksdb::Iterator> it(db_->NewIterator(reads, cf));
+    size_t skip = 0;
+    for (it->Seek("O1N"); it->Valid() && it->key().starts_with("O1N"); it->Next()) {
+        if (it->key().size() != 35 || it->value().size() != 32) return Status::Corruption;
+        uint256 nf; std::memcpy(nf.data, it->key().data() + 3, 32);
+        if (skip < removed.size() && removed[skip] == nf) { ++skip; continue; }
+        result.nullifiers.push_back(nf);
+    }
+    if (!it->status().ok()) return convertRocksDBStatus(it->status());
+    if (skip != removed.size() || result.nullifiers.size() != current.tree_size) return Status::Corruption;
+    for (it->Seek("O1A"); it->Valid() && it->key().starts_with("O1A"); it->Next()) {
+        if (it->key().size() != 35 || it->value().size() != 8) return Status::Corruption;
+        uint256 anchor; std::memcpy(anchor.data, it->key().data() + 3, 32);
+        OrchardRecordReader r{std::string_view(it->value().data(), it->value().size())};
+        auto refs = r.number(8);
+        if (!refs || refs > uint64_t(INT32_MAX)) return Status::Corruption;
+        if (const auto drop = released.find(anchor); drop != released.end()) {
+            if (drop->second > refs) return Status::Corruption;
+            refs -= drop->second; released.erase(drop);
+        }
+        if (refs) result.anchors.push_back({anchor, refs});
+    }
+    if (!it->status().ok()) return convertRocksDBStatus(it->status());
+    if (!released.empty()) return Status::Corruption;
+    return result;
 }
 Status ChainDB::stageOrchardConnect(const ChainWriteToken& token,
     const std::optional<OrchardStoredState>& expected_parent, const OrchardStoredState& next,

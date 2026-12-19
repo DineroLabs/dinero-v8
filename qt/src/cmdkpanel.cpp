@@ -10,6 +10,7 @@
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QVBoxLayout>
+#include <QSettings>
 
 namespace dinero::qt::dashboard {
 
@@ -56,6 +57,7 @@ void CmdKPanel::setLocalMiningProvider(LocalMiningProvider provider) {
 
 void CmdKPanel::togglePanel() {
     slideAnim_->stop();
+    slideAnim_->setDuration(QSettings().value("desktop/reducedMotion",false).toBool()?0:200);
     if (panelOpen_) {
         slideAnim_->setStartValue(targetWidth_);
         slideAnim_->setEndValue(0);

@@ -94,6 +94,10 @@ private:
     QLabel* reviewSell_;
     QLabel* reviewReceive_;
     QLabel* reviewRate_;
+    QLabel* comparison_;
+    QPushButton* rememberRate_;
+    QString pinnedRate_;
+    QString pinnedPair_;
     QLabel* reviewRefund_;
     QLabel* reviewClaim_;
     QPushButton* createOffer_;

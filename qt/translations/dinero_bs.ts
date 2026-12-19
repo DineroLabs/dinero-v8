@@ -31,7 +31,7 @@
     <message>
         <location filename="../src/aipanel.cpp" line="272"/>
         <source>/opt/homebrew/bin/claude</source>
-        <translation type="unfinished"></translation>
+        <translation>/opt/homebrew/bin/claude</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="300"/>
@@ -42,12 +42,12 @@
         <location filename="../src/aipanel.cpp" line="303"/>
         <location filename="../src/aipanel.cpp" line="408"/>
         <source>http://localhost:11434</source>
-        <translation type="unfinished"></translation>
+        <translation>http://localhost:11434</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="309"/>
         <source>llama3.2</source>
-        <translation type="unfinished"></translation>
+        <translation>llama3.2</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="323"/>
@@ -62,7 +62,7 @@
     <message>
         <location filename="../src/aipanel.cpp" line="331"/>
         <source>&lt;a href=&apos;https://bridge.dinero-coin.com&apos; style=&apos;color:#5c7cfa;&apos;&gt;Bridge DIN → wDIN&lt;/a&gt; · contract: 0x0C979…1119</source>
-        <translation type="unfinished"></translation>
+        <translation>&lt;a href=&apos;https://bridge.dinero-coin.com&apos; style=&apos;color:#5c7cfa;&apos;&gt;Premosti DIN → wDIN&lt;/a&gt; · ugovor: 0x0C979…1119</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="352"/>
@@ -97,12 +97,12 @@
     <message>
         <location filename="../src/aipanel.cpp" line="401"/>
         <source>pip install mlx-lm  |  python -m mlx_lm.server --model &lt;model&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>pip install mlx-lm  |  python -m mlx_lm.server --model &lt;model&gt;</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="406"/>
         <source>http://localhost:8080</source>
-        <translation type="unfinished"></translation>
+        <translation>http://localhost:8080</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="421"/>
@@ -122,7 +122,7 @@
     <message>
         <location filename="../src/aipanel.cpp" line="565"/>
         <source>DineroAI</source>
-        <translation type="unfinished"></translation>
+        <translation>DineroAI</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="585"/>
@@ -324,6 +324,22 @@
         <source>❌ No password provided</source>
         <translation>❌ Lozinka nije unesena</translation>
     </message>
+    <message>
+        <source>Taproot Address:</source>
+        <translation>Taproot adresa:</translation>
+    </message>
+    <message>
+        <source>Quantum-Safe (P2MR) Address:</source>
+        <translation>Kvantno otporna adresa (P2MR):</translation>
+    </message>
+    <message>
+        <source>Private (Orchard) Address:</source>
+        <translation>Privatna adresa (Orchard):</translation>
+    </message>
+    <message>
+        <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
+        <translation>Novčanik je kreiran i otključan. Možete primati na Taproot i P2MR adrese. Za privatni prijem otvorite Zaštićeno → Orchard i odaberite podešavanje Orchard računa kada dugme postane dostupno.</translation>
+    </message>
 </context>
 <context>
     <name>ConfirmSeedPage</name>
@@ -480,6 +496,92 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <translation>Morate zapisati svoju seed frazu prije nego nastavite.
 
 Bez te kopije ne možete vratiti novčanik ako računar izgubite ili se ošteti.</translation>
+    </message>
+    <message>
+        <source>Your node is still loading its starting snapshot. No wallet was created. Retry in a few minutes.</source>
+        <translation>Čvor još učitava početni snimak stanja. Novčanik nije kreiran. Pokušajte ponovo za nekoliko minuta.</translation>
+    </message>
+    <message>
+        <source>Orchard history is still downloading and verifying. No wallet was created.</source>
+        <translation>Historija Orchard se još preuzima i provjerava. Novčanik nije kreiran.</translation>
+    </message>
+    <message>
+        <source>Error creating wallet: </source>
+        <translation>Greška pri kreiranju novčanika: </translation>
+    </message>
+    <message>
+        <source>Rollback warning:</source>
+        <translation>Upozorenje o vraćanju izmjena:</translation>
+    </message>
+    <message>
+        <source>Still verifying Orchard history. Keep this window open; the wallet creation request is still running.</source>
+        <translation>Historija Orchard se još provjerava. Ostavite ovaj prozor otvoren dok se obrađuje zahtjev za kreiranje novčanika.</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Keep your recovery words private.&lt;/b&gt; Anyone who knows them can use your funds. Write them on paper and keep them safe. Avoid screenshots or digital copies.</source>
+        <translation>&lt;b&gt;Čuvajte riječi za oporavak u tajnosti.&lt;/b&gt; Ko ih zna može raspolagati vašim sredstvima. Zapišite ih na papir i čuvajte na sigurnom. Izbjegavajte snimke ekrana i digitalne kopije.</translation>
+    </message>
+    <message>
+        <source>Checking Orchard history before creating the wallet...</source>
+        <translation>Provjera historije Orchard prije kreiranja novčanika…</translation>
+    </message>
+    <message>
+        <source>Retry wallet creation</source>
+        <translation>Ponovo pokušaj kreirati novčanik</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;Vaša BIP39 fraza vraća Taproot adrese u podržanim Dinero novčanicima.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; — adrese za mobilna plaćanja&lt;br&gt;✅ &lt;b&gt;Kvantna otpornost:&lt;/b&gt; namjena 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; — adrese s ML-DSA-65 u Qt&lt;br&gt;&lt;br&gt;P2MR ključevi se izvode iz iste fraze. Oporavkom fraze vraćate i te ključeve i sredstva. Samo za P2MR ključeve uvezene iz druge fraze potrebna je i sigurnosna kopija novčanika.</translation>
+    </message>
+    <message>
+        <source>Write down these 12 words for wallet &apos;%1&apos;. Keep them safe and NEVER share them.</source>
+        <translation>Zapišite ovih 12 riječi za novčanik „%1“. Čuvajte ih na sigurnom i NIKADA ih ne dijelite.</translation>
+    </message>
+    <message>
+        <source>Orchard history verified. Finalizing wallet setup...</source>
+        <translation>Historija Orchard je provjerena. Završava se podešavanje novčanika…</translation>
+    </message>
+    <message>
+        <source>Orchard history: %1 of %2 blocks verified. Wallet setup will continue automatically.</source>
+        <translation>Historija Orchard · provjereno %1 od %2 blokova. Podešavanje novčanika nastavit će se automatski.</translation>
+    </message>
+    <message>
+        <source>Orchard blocks received. Verifying final history state before wallet setup...</source>
+        <translation>Orchard blokovi su primljeni. Provjera konačnog stanja historije prije podešavanja novčanika…</translation>
+    </message>
+    <message>
+        <source>Connecting to peers and checking Orchard history. Wallet setup will continue automatically.</source>
+        <translation>Povezivanje s drugim čvorovima i provjera historije Orchard. Podešavanje novčanika nastavit će se automatski.</translation>
+    </message>
+    <message>
+        <source>Waiting here and retrying automatically while the node catches up.</source>
+        <translation>Sačekajte ovdje. Dok se čvor sinhronizuje, pokušaji se automatski ponavljaju.</translation>
+    </message>
+    <message>
+        <source>Press Retry when the node is ready.</source>
+        <translation>Kada čvor bude spreman, pritisnite „Pokušaj ponovo“.</translation>
+    </message>
+    <message>
+        <source>Preparing wallet &apos;%1&apos;. Orchard history may continue loading after your wallet is ready...</source>
+        <translation>Priprema novčanika „%1“. Učitavanje historije Orchard može se nastaviti i nakon što novčanik bude spreman…</translation>
+    </message>
+    <message>
+        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>❌ Greška: Novčanik je kreiran, ali fraza za oporavak nije vraćena.</translation>
+    </message>
+    <message>
+        <source>Mnemonic export fallback also returned no seed.</source>
+        <translation>Ni rezervni izvoz nije vratio frazu za oporavak.</translation>
+    </message>
+    <message>
+        <source>Rollback warning:
+%1</source>
+        <translation>Upozorenje pri poništavanju promjena:
+%1</translation>
+    </message>
+    <message>
+        <source>Mnemonic export fallback failed: %1</source>
+        <translation>Rezervni izvoz fraze za oporavak nije uspio: %1</translation>
     </message>
 </context>
 <context>
@@ -722,6 +824,88 @@ Bez te kopije ne možete vratiti novčanik ako računar izgubite ili se ošteti.
         <location filename="../src/dpiwidget.cpp" line="508"/>
         <location filename="../src/dpiwidget.cpp" line="773"/>
         <source>EXPIRED</source>
+        <translation>ISTEKAO</translation>
+    </message>
+    <message>
+        <source>Request a payment</source>
+        <translation>Zatraži uplatu</translation>
+    </message>
+    <message>
+        <source>Expires in:</source>
+        <translation>Ističe za:</translation>
+    </message>
+    <message>
+        <source>Your invoice</source>
+        <translation>Vaš račun</translation>
+    </message>
+    <message>
+        <source>Your invoice and its QR code will appear here.
+Share it with the payer from the Dinero phone app (DineroDPI) or another Dinero wallet.</source>
+        <translation>Ovdje će se prikazati račun i njegov QR kod.
+Podijelite račun s platiocem putem aplikacije DineroDPI ili drugog Dinero novčanika.</translation>
+    </message>
+    <message>
+        <source>Pays to:</source>
+        <translation>Primalac:</translation>
+    </message>
+    <message>
+        <source>Invoice time remaining in seconds</source>
+        <translation>Preostalo vrijeme računa u sekundama</translation>
+    </message>
+    <message>
+        <source>Copy invoice</source>
+        <translation>Kopiraj račun</translation>
+    </message>
+    <message>
+        <source>Confirm you were paid</source>
+        <translation>Provjerite jeste li primili uplatu</translation>
+    </message>
+    <message>
+        <source>Paste the payment package the payer sent you:</source>
+        <translation>Zalijepite paket plaćanja koji vam je poslao platilac:</translation>
+    </message>
+    <message>
+        <source>Pay an invoice</source>
+        <translation>Plati račun</translation>
+    </message>
+    <message>
+        <source>Paste an invoice, a dinero: payment link or a Dinero address, for example from the Dinero phone app (DineroDPI):</source>
+        <translation>Zalijepite račun, link za plaćanje dinero: ili Dinero adresu, npr. iz mobilne aplikacije DineroDPI:</translation>
+    </message>
+    <message>
+        <source>Paste invoice, payment link or address here...</source>
+        <translation>Ovdje zalijepite račun, link za plaćanje ili adresu…</translation>
+    </message>
+    <message>
+        <source>Invoice details</source>
+        <translation>Detalji računa</translation>
+    </message>
+    <message>
+        <source>Plain payment: no payment package is produced, so the recipient confirms it in their own wallet.</source>
+        <translation>Kod običnog plaćanja ne stvara se paket. Primalac provjerava uplatu u svom novčaniku.</translation>
+    </message>
+    <message>
+        <source>Payment package</source>
+        <translation>Paket plaćanja</translation>
+    </message>
+    <message>
+        <source>Send this to the person you paid, so they can confirm the payment:</source>
+        <translation>Pošaljite ovo primaocu da može potvrditi uplatu:</translation>
+    </message>
+    <message>
+        <source>Copy package</source>
+        <translation>Kopiraj paket</translation>
+    </message>
+    <message>
+        <source>Continue in Send</source>
+        <translation>Nastavi u odjeljku Šalji</translation>
+    </message>
+    <message>
+        <source>Expires %1 (local time)</source>
+        <translation>Ističe %1 (lokalno vrijeme)</translation>
+    </message>
+    <message>
+        <source>Expired</source>
         <translation>ISTEKAO</translation>
     </message>
 </context>
@@ -1334,7 +1518,7 @@ PSBT ovdje znači djelimično potpisana Dinero transakcija. To je binarni spremn
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="278"/>
         <source>/Volumes/COLDCARD/unsigned.psbt</source>
-        <translation type="unfinished"></translation>
+        <translation>/Volumes/COLDCARD/unsigned.psbt</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="280"/>
@@ -1360,7 +1544,7 @@ PSBT ovdje znači djelimično potpisana Dinero transakcija. To je binarni spremn
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="312"/>
         <source>/Volumes/COLDCARD/signed.psbt</source>
-        <translation type="unfinished"></translation>
+        <translation>/Volumes/COLDCARD/signed.psbt</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="328"/>
@@ -1869,6 +2053,254 @@ Kliknite „Otkrij uređaje“ da provjerite vidi li ova verzija daemona povezan
         <location filename="../src/hardwarewalletwidget.cpp" line="1660"/>
         <source>Hardware Wallet</source>
         <translation>Hardverski novčanik</translation>
+    </message>
+    <message>
+        <source>Hardware Wallet Integration</source>
+        <translation>Integracija hardverskog novčanika</translation>
+    </message>
+    <message>
+        <source>Next signing step</source>
+        <translation>Sljedeći korak potpisivanja</translation>
+    </message>
+    <message>
+        <source>How it works</source>
+        <translation>Kako radi</translation>
+    </message>
+    <message>
+        <source>Export to Hardware Wallet</source>
+        <translation>Izvezi na hardverski novčanik</translation>
+    </message>
+    <message>
+        <source>Import from Hardware Wallet</source>
+        <translation>Uvezi s hardverskog novčanika</translation>
+    </message>
+    <message>
+        <source>Analyze Dinero PSBT</source>
+        <translation>Analiziraj Dinero PSBT</translation>
+    </message>
+    <message>
+        <source>Sign via Connected USB</source>
+        <translation>Potpiši preko povezanog USB-a</translation>
+    </message>
+    <message>
+        <source>Finalize Dinero PSBT</source>
+        <translation>Finaliziraj Dinero PSBT</translation>
+    </message>
+    <message>
+        <source>Broadcast Transaction</source>
+        <translation>Objavi transakciju</translation>
+    </message>
+    <message>
+        <source>QR Code Workflow</source>
+        <translation>Rad s QR kodom</translation>
+    </message>
+    <message>
+        <source>QR Code Display</source>
+        <translation>Prikaz QR koda</translation>
+    </message>
+    <message>
+        <source>Show QR Code</source>
+        <translation>Prikaži QR kod</translation>
+    </message>
+    <message>
+        <source>Scan Signed QR</source>
+        <translation>Skeniraj potpisani QR</translation>
+    </message>
+    <message>
+        <source>USB Hardware Wallets</source>
+        <translation>USB hardverski novčanici</translation>
+    </message>
+    <message>
+        <source>Device Detection</source>
+        <translation>Otkrivanje uređaja</translation>
+    </message>
+    <message>
+        <source>Detect Devices</source>
+        <translation>Otkrij uređaje</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Poveži</translation>
+    </message>
+    <message>
+        <source>Address Verification</source>
+        <translation>Provjera adrese</translation>
+    </message>
+    <message>
+        <source>Get Address</source>
+        <translation>Preuzmi adresu</translation>
+    </message>
+    <message>
+        <source>Verify on Device</source>
+        <translation>Provjeri na uređaju</translation>
+    </message>
+    <message>
+        <source>Watch-Only Descriptor Export</source>
+        <translation>Izvoz descriptora samo za praćenje</translation>
+    </message>
+    <message>
+        <source>Export Account Descriptors</source>
+        <translation>Izvezi descriptore računa</translation>
+    </message>
+    <message>
+        <source>Import Into Active Wallet</source>
+        <translation>Uvezi u aktivni novčanik</translation>
+    </message>
+    <message>
+        <source>Activity Log</source>
+        <translation>Zapis aktivnosti</translation>
+    </message>
+    <message>
+        <source>Detecting USB hardware wallets...</source>
+        <translation>Otkrivam USB hardverske novčanike …</translation>
+    </message>
+    <message>
+        <source>Disconnecting active USB session...</source>
+        <translation>Zatvaram aktivnu USB sesiju …</translation>
+    </message>
+    <message>
+        <source>Opening USB session...</source>
+        <translation>Otvaram USB sesiju …</translation>
+    </message>
+    <message>
+        <source>Fetching address from active USB session...</source>
+        <translation>Preuzimam adresu iz aktivne USB sesije …</translation>
+    </message>
+    <message>
+        <source>Waiting for device address confirmation...</source>
+        <translation>Čekam potvrdu adrese na uređaju …</translation>
+    </message>
+    <message>
+        <source>Exporting account descriptors...</source>
+        <translation>Izvozim descriptore računa …</translation>
+    </message>
+    <message>
+        <source>Importing watch-only descriptors into the active wallet...</source>
+        <translation>Uvozim descriptore samo za praćenje u aktivni novčanik …</translation>
+    </message>
+    <message>
+        <source>PSBT analysis failed; QR was not displayed.</source>
+        <translation>Analiza PSBT-a nije uspjela; QR kod nije prikazan.</translation>
+    </message>
+    <message>
+        <source>USB operation failed</source>
+        <translation>USB operacija nije uspjela</translation>
+    </message>
+    <message>
+        <source>USB signing failed</source>
+        <translation>Potpisivanje preko USB-a nije uspjelo</translation>
+    </message>
+    <message>
+        <source>Operation failed</source>
+        <translation>Operacija nije uspjela</translation>
+    </message>
+    <message>
+        <source>Export complete</source>
+        <translation>Izvoz je završen</translation>
+    </message>
+    <message>
+        <source>Export failed</source>
+        <translation>Izvoz nije uspio</translation>
+    </message>
+    <message>
+        <source>Import failed</source>
+        <translation>Uvoz nije uspio</translation>
+    </message>
+    <message>
+        <source>Analysis complete; QR ready</source>
+        <translation>Analiza je završena; QR je spreman</translation>
+    </message>
+    <message>
+        <source>Analysis complete</source>
+        <translation>Analiza je završena</translation>
+    </message>
+    <message>
+        <source>Analysis failed</source>
+        <translation>Analiza nije uspjela</translation>
+    </message>
+    <message>
+        <source>No address returned</source>
+        <translation>Nijedna adresa nije vraćena</translation>
+    </message>
+    <message>
+        <source>Account descriptors exported</source>
+        <translation>Descriptori računa su izvezeni</translation>
+    </message>
+    <message>
+        <source>Descriptor import returned an unexpected response</source>
+        <translation>Uvoz descriptora je vratio neočekivan odgovor</translation>
+    </message>
+    <message>
+        <source>Descriptor import returned incomplete results</source>
+        <translation>Uvoz descriptora je vratio nepotpune rezultate</translation>
+    </message>
+    <message>
+        <source>Watch-only descriptor import failed</source>
+        <translation>Uvoz descriptora samo za praćenje nije uspio</translation>
+    </message>
+    <message>
+        <source>Watch-only descriptors imported into the active wallet</source>
+        <translation>Descriptori samo za praćenje su uvezeni u aktivni novčanik</translation>
+    </message>
+    <message>
+        <source>Finalize failed</source>
+        <translation>Finaliziranje nije uspjelo</translation>
+    </message>
+    <message>
+        <source>Finalized. Ready to broadcast</source>
+        <translation>Finalizirano. Spremno za objavu</translation>
+    </message>
+    <message>
+        <source>Finalization incomplete</source>
+        <translation>Finaliziranje nije potpuno</translation>
+    </message>
+    <message>
+        <source>Broadcast failed</source>
+        <translation>Objava nije uspjela</translation>
+    </message>
+    <message>
+        <source>Broadcast submitted   ·   Check confirmations in Transactions.</source>
+        <translation>Zahtjev za slanje je predan · Provjerite potvrde u odjeljku Transakcije.</translation>
+    </message>
+    <message>
+        <source>No USB hardware wallets found</source>
+        <translation>Nije pronađen nijedan USB hardverski novčanik</translation>
+    </message>
+    <message>
+        <source>Device detection failed</source>
+        <translation>Otkrivanje uređaja nije uspjelo</translation>
+    </message>
+    <message>
+        <source>USB session closed</source>
+        <translation>USB sesija je zatvorena</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Prekini vezu</translation>
+    </message>
+    <message>
+        <source>3 of 3   ·   Ready to broadcast. Check the destination and fee once more.</source>
+        <translation>3 od 3 · Spremno za slanje. Još jednom provjerite odredište i naknadu.</translation>
+    </message>
+    <message>
+        <source>2 of 3   ·   Review on the device, collect signatures and finalize.</source>
+        <translation>2 od 3 · Provjerite na uređaju, prikupite potpise i dovršite.</translation>
+    </message>
+    <message>
+        <source>1 of 3   ·   Load a transaction by file, QR code or from Send.</source>
+        <translation>1 od 3 · Učitajte transakciju iz datoteke, QR koda ili odjeljka Šalji.</translation>
+    </message>
+    <message>
+        <source>Signed Dinero PSBT ready to broadcast</source>
+        <translation>Potpisani Dinero PSBT je spreman za objavu</translation>
+    </message>
+    <message>
+        <source>Signed Dinero PSBT imported</source>
+        <translation>Potpisani Dinero PSBT je uvezen</translation>
+    </message>
+    <message>
+        <source>Dinero PSBT still needs more signatures</source>
+        <translation>Dinero PSBT još treba dodatne potpise</translation>
     </message>
 </context>
 <context>
@@ -2411,13 +2843,6 @@ Za provjeru je potreban autentifikovani RPC tog node-a.</translation>
         <translation>💰 Stanje</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2937"/>
-        <location filename="../src/mainwindow.cpp" line="2999"/>
-        <location filename="../src/mainwindow.cpp" line="3004"/>
-        <source>0.00 DIN</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2940"/>
         <source>Total wallet balance: public and shielded funds, including covenant-locked value. See Shielded for funds available for ordinary private payments.</source>
         <translation>Ukupno stanje novčanika: javna i zaštićena sredstva, uključujući vrijednost zaključanu u covenantima. Za sredstva raspoloživa za obična privatna plaćanja vidi Zaštićeno.</translation>
@@ -2430,7 +2855,7 @@ Za provjeru je potreban autentifikovani RPC tog node-a.</translation>
         <location filename="../src/mainwindow.cpp" line="5899"/>
         <location filename="../src/mainwindow.cpp" line="14200"/>
         <source>0.00000000 DIN</source>
-        <translation type="unfinished"></translation>
+        <translation>0.00000000 DIN</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2955"/>
@@ -2530,7 +2955,7 @@ Odaberite privatno ili transparentno u kartici Šalji.</translation>
     <message>
         <location filename="../src/mainwindow.cpp" line="3087"/>
         <source>din1...</source>
-        <translation type="unfinished"></translation>
+        <translation>din1...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3091"/>
@@ -2632,7 +3057,7 @@ Odaberite privatno ili transparentno u kartici Šalji.</translation>
     <message>
         <location filename="../src/mainwindow.cpp" line="3291"/>
         <source>una/vB</source>
-        <translation type="unfinished"></translation>
+        <translation>una/vB</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3298"/>
@@ -2916,7 +3341,7 @@ Iznosi i primaoci su javni. Za plaćanja jednom ili dvoje unaprijed određenih z
         <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
         <translation>&lt;h2&gt;⛏️ Rudari&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Koristite rudara iz komandne linije:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generišite adresu u kartici Novčanik&lt;/p&gt;&lt;p&gt;2. Pokrenite u terminalu:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
-  --address VASA_ADRESA --threads 8&lt;/pre&gt;</translation>
+  --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4124"/>
@@ -3650,7 +4075,7 @@ Nastaviti?</translation>
     <message>
         <location filename="../src/mainwindow.cpp" line="5682"/>
         <source>Path: m/88&apos;/1448&apos;/0&apos;/0/i | din1r</source>
-        <translation type="unfinished"></translation>
+        <translation>Putanja: m/88&apos;/1448&apos;/0&apos;/0/i | din1r</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5683"/>
@@ -3662,7 +4087,7 @@ Kvantno sigurne ML-DSA-65 adrese za primanje izvode se iz istog BIP39 seeda.</tr
     <message>
         <location filename="../src/mainwindow.cpp" line="5687"/>
         <source>Path: m/86&apos;/1448&apos;/0&apos;/0/i | din1p</source>
-        <translation type="unfinished"></translation>
+        <translation>Putanja: m/86&apos;/1448&apos;/0&apos;/0/i | din1p</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5688"/>
@@ -3715,7 +4140,7 @@ Adrese za primanje pogodne za mobitel izvode se iz istog BIP39 seeda.</translati
     <message>
         <location filename="../src/mainwindow.cpp" line="5807"/>
         <source>din1p... or din1r...</source>
-        <translation type="unfinished"></translation>
+        <translation>din1p... ili din1r...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5813"/>
@@ -4159,7 +4584,7 @@ Would you like to unlock your wallet now?</source>
 
 Please generate a new Taproot address first:
 1. Go to Receive tab
-2. Click &apos;New Transparent Address&apos; to generate a Taproot address
+2. Click &apos;New Taproot Address&apos; to generate a Taproot address
 3. Return here and click &apos;Use Wallet&apos; again</source>
         <translation>U vašem novčaniku nema adresa.
 
@@ -4326,19 +4751,19 @@ Prvo pokrenite daemon:
 Steps to set up mining:
 1. Go to the Receive tab
 2. Unlock your wallet (if encrypted)
-3. Click &apos;New Transparent Address&apos; to generate a Taproot address
+3. Click &apos;New Taproot Address&apos; to generate a Taproot address
 4. Return here and click &apos;Use Wallet&apos;
 
 Mining rewards will be sent to your wallet&apos;s Taproot address.</source>
-        <translation>Prvo postavite adresu za Rudare.
+        <translation>Prvo postavite adresu za rudarenje.
 
 Koraci za podešavanje:
 1. Idite u karticu Primi
 2. Otključajte novčanik (ako je šifrovan)
-3. Kliknite „Nova transparentna adresa“ da generišete Taproot adresu
+3. Kliknite „Nova Taproot adresa“ da generišete Taproot adresu
 4. Vratite se ovdje i kliknite „Koristi novčanik“
 
-Nagrade Rudara će biti poslane na Taproot adresu vašeg novčanika.</translation>
+Nagrade za rudarenje će biti poslane na Taproot adresu vašeg novčanika.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11653"/>
@@ -4346,7 +4771,7 @@ Nagrade Rudara će biti poslane na Taproot adresu vašeg novčanika.</translatio
         <location filename="../src/mainwindow.cpp" line="11988"/>
         <location filename="../src/mainwindow.cpp" line="12746"/>
         <source>0.00 MH/s</source>
-        <translation type="unfinished"></translation>
+        <translation>0.00 MH/s</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11678"/>
@@ -4631,7 +5056,7 @@ Kvantno sigurni P2MR: m/88&apos;/1448&apos;/0&apos;/0/i, din1r…</translation>
     <message>
         <location filename="../src/mainwindow.cpp" line="13089"/>
         <source>OK</source>
-        <translation>U redu</translation>
+        <translation>OK</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="13102"/>
@@ -5075,7 +5500,7 @@ Koristite Šifruj novčanik da zaštitite privatne ključeve.</translation>
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
-• SAVE YOUR 12-WORD SEED PHRASE - it&apos;s the only backup!
+• SAVE YOUR 12-WORD SEED PHRASE and keep a separate wallet backup for imported keys.
 
 Make sure you have written down your seed phrase.
 
@@ -5084,7 +5509,7 @@ Do you want to continue?</source>
 
 • Za otključavanje i trošenje novčića trebat će vam lozinka
 • Novčanik će nakon šifrovanja biti zaključan
-• SAČUVAJTE SVOJU SEED FRAZU OD 12 RIJEČI – to je jedina kopija.
+• SAČUVAJTE FRAZU ZA OPORAVAK OD 12 RIJEČI i čuvajte zasebnu sigurnosnu kopiju novčanika za uvezene ključeve.
 
 Provjerite jeste li je zapisali.
 
@@ -5206,11 +5631,6 @@ Ostavite primaoca praznim da zaštitite u vlastitu privatnu traku.</translation>
         <location filename="../src/mainwindow.cpp" line="14943"/>
         <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
         <translation>❌ PSBT hardverskog novčanika još ne može trošiti P2MR ulaze.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="14963"/>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware Wallet tab.</source>
-        <translation>✅ Slanje s hardverskog novčanika je pripremljeno. Nastavite u kartici Hardverski novčanik.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15031"/>
@@ -5367,10 +5787,10 @@ Would you like to unlock your wallet now?</source>
         <location filename="../src/mainwindow.cpp" line="15620"/>
         <source>To request a block template, enter a Taproot mining address first.
 
-Tip: Wallet → Receive → New Transparent Address generates a Taproot (din1p/tdin1p/rdin1p) address by default.</source>
-        <translation>Za zahtjev za šablon bloka prvo unesite Taproot adresu za Rudare.
+Tip: Wallet → Receive → New Taproot Address generates a Taproot (din1p/tdin1p/rdin1p) address by default.</source>
+        <translation>Za zahtjev za šablon bloka prvo unesite Taproot adresu za rudarenje.
 
-Savjet: Novčanik → Primi → Nova transparentna adresa po zadanom generiše Taproot (din1p/tdin1p/rdin1p) adresu.</translation>
+Savjet: Novčanik → Primi → Nova Taproot adresa po zadanom generiše Taproot (din1p/tdin1p/rdin1p) adresu.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15641"/>
@@ -5430,7 +5850,7 @@ Label,Address</source>
         <translation>U CSV datoteci nema ispravnih Dinero adresa.
 
 Očekivani format:
-Oznaka,Adresa</translation>
+Label,Address</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15746"/>
@@ -5512,6 +5932,880 @@ Oznaka,Adresa</translation>
         <location filename="../src/mainwindow.cpp" line="16880"/>
         <source>Connection failed</source>
         <translation>Veza nije uspjela</translation>
+    </message>
+    <message>
+        <source>Dinero Wallet</source>
+        <translation>Dinero novčanik</translation>
+    </message>
+    <message>
+        <source>Starting Dinero.</source>
+        <translation>Dinero se pokreće.</translation>
+    </message>
+    <message>
+        <source>No pending transactions in this local node</source>
+        <translation>Na ovom lokalnom čvoru nema transakcija na čekanju</translation>
+    </message>
+    <message>
+        <source>Validated chain height self-reported by the peer (extended ping).
+Shows — for peers on older builds that do not report it.</source>
+        <translation>Visina provjerenog lanca koju prijavljuje drugi čvor (prošireni ping).
+Za starije verzije bez tog podatka prikazuje se —.</translation>
+    </message>
+    <message>
+        <source>My mining rewards</source>
+        <translation>Moje nagrade za rudarenje</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;One recovery phrase for every address type:&lt;/b&gt; your BIP39 seed restores Taproot and P2MR addresses. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;Jedna fraza za sve vrste adresa.&lt;/b&gt; BIP39 fraza vraća Taproot i P2MR adrese. Samo za P2MR ključeve uvezene iz druge fraze potrebna je i sigurnosna kopija novčanika.</translation>
+    </message>
+    <message>
+        <source>About seed compatibility</source>
+        <translation>O kompatibilnosti fraze za oporavak</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;Čuvajte sigurnosnu kopiju novčanika i frazu za oporavak.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 fraza&lt;/b&gt; vraća BIP86 Taproot adrese (&lt;code&gt;din1p...&lt;/code&gt;) u podržanim računarskim i mobilnim novčanicima. &lt;b&gt;P2MR&lt;/b&gt; adrese (&lt;code&gt;din1r...&lt;/code&gt;) koriste kvantno otporne ključeve. P2MR ključevi se izvode iz iste fraze. Oporavkom fraze vraćate i te ključeve i sredstva. Pri oporavku se P2MR adrese provjeravaju dok se ne pronađe 20 uzastopnih nekorištenih adresa. P2MR ključevi uvezeni iz druge fraze nisu obuhvaćeni ovom frazom. Vratite ih iz sigurnosne kopije novčanika.&lt;br&gt;&lt;br&gt;✅ Računar (Qt Wallet) — puni čvor, rudarenje, Taproot, kvantno otporni prijem i trošenje putem P2MR&lt;br&gt;✅ Mobilni uređaj — Taproot plaćanja istom frazom u podržanim aplikacijama</translation>
+    </message>
+    <message>
+        <source>Awaiting wallet</source>
+        <translation>Čeka se novčanik</translation>
+    </message>
+    <message>
+        <source>Share of public spendable funds held in quantum-safe P2MR outputs</source>
+        <translation>Udio javnih raspoloživih sredstava u kvantno otpornim P2MR izlazima</translation>
+    </message>
+    <message>
+        <source>Orchard:</source>
+        <translation>Orchard:</translation>
+    </message>
+    <message>
+        <source>Retired pool:</source>
+        <translation>Stari fond:</translation>
+    </message>
+    <message>
+        <source>The shielded pool Orchard replaced. Funds still in it are listed here.</source>
+        <translation>Zaštićeni fond koji je zamijenio Orchard. Ovdje su preostala sredstva starog fonda.</translation>
+    </message>
+    <message>
+        <source>Not yet spendable:</source>
+        <translation>Još nije za trošenje:</translation>
+    </message>
+    <message>
+        <source>Pending</source>
+        <translation>Na čekanju</translation>
+    </message>
+    <message>
+        <source>Mining (maturing)</source>
+        <translation>Rudarenje (sazrijeva)</translation>
+    </message>
+    <message>
+        <source>Taproot</source>
+        <translation>Taproot</translation>
+    </message>
+    <message>
+        <source>Quantum-safe (P2MR)</source>
+        <translation>Kvantno otporno (P2MR)</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>Provjeri</translation>
+    </message>
+    <message>
+        <source>Public covenant</source>
+        <translation>Javni Covenant</translation>
+    </message>
+    <message>
+        <source>Amounts and recipients are visible on-chain</source>
+        <translation>Iznosi i primaoci su vidljivi na lancu</translation>
+    </message>
+    <message>
+        <source>Private covenant</source>
+        <translation>Privatni Covenant</translation>
+    </message>
+    <message>
+        <source>Funded from shielded notes; requires network activation</source>
+        <translation>Finansira se iz zaštićenih zapisa, potrebna je aktivacija na mreži</translation>
+    </message>
+    <message>
+        <source>Simple Lock: funds locked to one withdrawal address (CTV)
+Batch Payment: payment to multiple recipients (CTV)
+Recovery key, time lock and custom scripts are coming soon</source>
+        <translation>Jednostavno zaključavanje — sredstva zaključana na jednu adresu za povlačenje (CTV)
+Grupno plaćanje — više primalaca (CTV)
+Uskoro stižu ključ za oporavak, vremenska blokada i prilagođene skripte</translation>
+    </message>
+    <message>
+        <source>Estimated from the network&apos;s current block time. The lock starts at funding confirmation and is enforced in blocks, not wall-clock time.</source>
+        <translation>Procjena prema trenutnom vremenu bloka. Zaključavanje počinje potvrdom uplate i traje zadani broj blokova, bez obzira na proteklo vrijeme.</translation>
+    </message>
+    <message>
+        <source>Send transaction</source>
+        <translation>Pošalji transakciju</translation>
+    </message>
+    <message>
+        <source>Hardware wallet PSBT</source>
+        <translation>PSBT hardverskog novčanika</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Sve</translation>
+    </message>
+    <message>
+        <source>New address</source>
+        <translation>Nova adresa</translation>
+    </message>
+    <message>
+        <source>Reload</source>
+        <translation>Ponovo učitaj</translation>
+    </message>
+    <message>
+        <source>Transaction history</source>
+        <translation>Historija transakcija</translation>
+    </message>
+    <message>
+        <source>Show older</source>
+        <translation>Prikaži starije</translation>
+    </message>
+    <message>
+        <source>Load more of this wallet&apos;s earlier transactions.</source>
+        <translation>Učitaj još starijih transakcija ovog novčanika.</translation>
+    </message>
+    <message>
+        <source>Unspent outputs (UTXOs)</source>
+        <translation>Nepotrošeni izlazi (UTXO)</translation>
+    </message>
+    <message>
+        <source>Hardware</source>
+        <translation>Hardver</translation>
+    </message>
+    <message>
+        <source>Swap</source>
+        <translation>Razmjena</translation>
+    </message>
+    <message>
+        <source>Use your wallet&apos;s first Taproot receive address (requires unlock)</source>
+        <translation>Koristi prvu Taproot adresu novčanika za prijem (potrebno otključavanje)</translation>
+    </message>
+    <message>
+        <source>Block candidates:</source>
+        <translation>Kandidati za blok:</translation>
+    </message>
+    <message>
+        <source>Local block-target submissions. Pool and node acceptance is not confirmed here.</source>
+        <translation>Lokalno poslani kandidati koji ispunjavaju cilj bloka. Ovdje se ne potvrđuje prihvatanje od strane poola ili čvora.</translation>
+    </message>
+    <message>
+        <source>Target:</source>
+        <translation>Cilj:</translation>
+    </message>
+    <message>
+        <source>Compact proof-of-work target (nBits); this can stay at the network&apos;s easiest allowed target.</source>
+        <translation>Kompaktni cilj dokaza rada (nBits) može ostati na najlakšem nivou koji mreža dopušta.</translation>
+    </message>
+    <message>
+        <source>Blocks found this mining session</source>
+        <translation>Blokovi pronađeni u ovoj sesiji rudarenja</translation>
+    </message>
+    <message>
+        <source>Blocks Found This Session</source>
+        <translation>Blokovi pronađeni u ovoj sesiji</translation>
+    </message>
+    <message>
+        <source>Target bits:</source>
+        <translation>Bitovi cilja:</translation>
+    </message>
+    <message>
+        <source>Compact proof-of-work target (nBits).</source>
+        <translation>Kompaktni cilj dokaza rada (nBits).</translation>
+    </message>
+    <message>
+        <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
+        <translation>Zaustavite daemon pa iz njegovog direktorija s podacima napravite kopije wallets/, hd_wallet/ i wallet_registry.db.</translation>
+    </message>
+    <message>
+        <source>Stop Daemon Before Backup</source>
+        <translation>Zaustavite daemon prije kopiranja</translation>
+    </message>
+    <message>
+        <source>Wallet databases can change while the daemon is running. Use Stop Daemon, wait for it to finish, then run Backup Wallet Data again.</source>
+        <translation>Baze novčanika mogu se mijenjati dok daemon radi. Odaberite zaustavljanje daemona, sačekajte da se zaustavi i ponovo pokrenite kopiranje podataka novčanika.</translation>
+    </message>
+    <message>
+        <source>Could not resolve the wallet or backup directory.</source>
+        <translation>Nije moguće odrediti direktorij novčanika ili kopije.</translation>
+    </message>
+    <message>
+        <source>Choose Another Backup Location</source>
+        <translation>Odaberite drugo mjesto za kopiju</translation>
+    </message>
+    <message>
+        <source>Save the backup outside the daemon&apos;s data directory.</source>
+        <translation>Sačuvajte kopiju izvan direktorija podataka daemona.</translation>
+    </message>
+    <message>
+        <source>The wallet registry is missing. No complete wallet backup can be made.</source>
+        <translation>Nedostaje registar novčanika. Potpuna sigurnosna kopija nije moguća.</translation>
+    </message>
+    <message>
+        <source>The selected data directory is in use or cannot be locked. Stop every daemon using it, then retry the backup.</source>
+        <translation>Odabrani direktorij podataka se koristi ili se ne može zaključati. Zaustavite sve daemone koji ga koriste pa pokušajte ponovo.</translation>
+    </message>
+    <message>
+        <source>Backup Incomplete</source>
+        <translation>Nepotpuna sigurnosna kopija</translation>
+    </message>
+    <message>
+        <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
+        <translation>Nakon zaustavljanja daemona kopira wallets/, hd_wallet/, registar novčanika i lokalni ključ SV2 poola.</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Ažuriranja</translation>
+    </message>
+    <message>
+        <source>Check for updates and network upgrades</source>
+        <translation>Provjeri ažuriranja i nadogradnje mreže</translation>
+    </message>
+    <message>
+        <source>Asks GitHub for the latest Dinero release and any scheduled network upgrade. Nothing about you or your wallet is sent.</source>
+        <translation>Od GitHuba traži najnoviju verziju Dinera i planirane nadogradnje mreže. Ne šalje podatke o vama ili vašem novčaniku.</translation>
+    </message>
+    <message>
+        <source>This recovered wallet supports public transfers only</source>
+        <translation>Ovaj oporavljeni novčanik podržava samo javne prijenose</translation>
+    </message>
+    <message>
+        <source>This recovered wallet supports public transfers only.</source>
+        <translation>Ovaj oporavljeni novčanik podržava samo javne prijenose.</translation>
+    </message>
+    <message>
+        <source>Funds can only go to the listed recipients, in exactly these amounts. Everything is visible on-chain.</source>
+        <translation>Sredstva mogu dobiti samo navedeni primaoci i to u tačno ovim iznosima. Sve je vidljivo na lancu.</translation>
+    </message>
+    <message>
+        <source>Only the address above can receive these funds, after the lock period. Everything is visible on-chain.</source>
+        <translation>Nakon isteka zaključavanja sredstva se mogu poslati samo na gornju adresu. Sve je vidljivo na lancu.</translation>
+    </message>
+    <message>
+        <source>Ready. Create Contract shows a final confirmation before anything is sent.</source>
+        <translation>Spremno. Nakon klika na kreiranje ugovora slijedi završna potvrda prije slanja.</translation>
+    </message>
+    <message>
+        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
+        <translation>Oporavljeno javno stanje · Javno slanje dostupno · Orchard i privatne radnje nedostupne</translation>
+    </message>
+    <message>
+        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
+        <translation>Oporavljeni novčanik koristi postojeće adrese do završetka registracije u Orchard.</translation>
+    </message>
+    <message>
+        <source>Mining Address Unavailable</source>
+        <translation>Adresa za rudarenje nije dostupna</translation>
+    </message>
+    <message>
+        <source>No Taproot Wallet Address</source>
+        <translation>Novčanik nema Taproot adresu</translation>
+    </message>
+    <message>
+        <source>The wallet&apos;s first Taproot receive address is unavailable. Check the Receive tab before using this wallet for mining.</source>
+        <translation>Prva Taproot adresa za prijem nije dostupna. Prije rudarenja ovim novčanikom provjerite karticu Primi.</translation>
+    </message>
+    <message>
+        <source>Wallet selected; balance current</source>
+        <translation>Novčanik odabran · Stanje ažurno</translation>
+    </message>
+    <message>
+        <source>Average fee rate, una per virtual byte</source>
+        <translation>Prosječna naknada u una po virtualnom bajtu</translation>
+    </message>
+    <message>
+        <source>Transaction history is unavailable. Refresh to try again.</source>
+        <translation>Historija transakcija nije dostupna. Osvježite za novi pokušaj.</translation>
+    </message>
+    <message>
+        <source>UTXOs unavailable</source>
+        <translation>UTXOs nisu dostupni</translation>
+    </message>
+    <message>
+        <source>Addresses are unavailable. Reload to try again.</source>
+        <translation>Adrese nisu dostupne. Ponovo učitajte za novi pokušaj.</translation>
+    </message>
+    <message>
+        <source>Wallet is catching up. Addresses will refresh automatically.</source>
+        <translation>Novčanik se sinhronizuje. Adrese će se automatski osvježiti.</translation>
+    </message>
+    <message>
+        <source>Wallet is catching up. Transaction history will refresh automatically.</source>
+        <translation>Novčanik se sinhronizuje. Historija transakcija će se automatski osvježiti.</translation>
+    </message>
+    <message>
+        <source>Wallet not supported on this node yet</source>
+        <translation>Ovaj čvor još ne podržava novčanik</translation>
+    </message>
+    <message>
+        <source>Unlock wallet to finish setup</source>
+        <translation>Otključajte novčanik za završetak podešavanja</translation>
+    </message>
+    <message>
+        <source>SOLO MINING</source>
+        <translation>SOLO RUDARENJE</translation>
+    </message>
+    <message>
+        <source>POOL  /  SV2</source>
+        <translation>POOL / SV2</translation>
+    </message>
+    <message>
+        <source>DAEMON MINING</source>
+        <translation>RUDARENJE DAEMONA</translation>
+    </message>
+    <message>
+        <source>POOL MINING</source>
+        <translation>RUDARENJE U POOLU</translation>
+    </message>
+    <message>
+        <source>MINING</source>
+        <translation>RUDARENJE</translation>
+    </message>
+    <message>
+        <source>Recovery Words Not Confirmed</source>
+        <translation>Riječi za oporavak nisu potvrđene</translation>
+    </message>
+    <message>
+        <source>Node Still Starting</source>
+        <translation>Čvor se još pokreće</translation>
+    </message>
+    <message>
+        <source>Dinero has not connected to its local node after five minutes.</source>
+        <translation>Dinero se ni nakon pet minuta nije povezao s lokalnim čvorom.</translation>
+    </message>
+    <message>
+        <source>Wallet selected; history recovering</source>
+        <translation>Novčanik odabran · Historija se obnavlja</translation>
+    </message>
+    <message>
+        <source>Use your wallet&apos;s first Taproot receive address</source>
+        <translation>Koristi prvu Taproot adresu novčanika za prijem</translation>
+    </message>
+    <message>
+        <source>Address Derivation Unavailable</source>
+        <translation>Izvođenje adrese nije dostupno</translation>
+    </message>
+    <message>
+        <source>This recovered wallet can send public transfers only.</source>
+        <translation>Ovaj oporavljeni novčanik podržava samo javne prijenose.</translation>
+    </message>
+    <message>
+        <source>Estimated fee  %1 DIN at %2 una/vB
+Estimated total  %3 DIN</source>
+        <translation>Procijenjena naknada %1 DIN po stopi %2 una/vB
+Procijenjeni ukupni iznos %3 DIN</translation>
+    </message>
+    <message>
+        <source>The node sets the fee. The fee and final total are unknown.</source>
+        <translation>Čvor određuje naknadu. Naknada i konačni iznos još nisu poznati.</translation>
+    </message>
+    <message>
+        <source>The wallet, payment, or fee changed. Review the payment again.</source>
+        <translation>Promijenjen je novčanik, plaćanje ili naknada. Ponovo provjerite plaćanje.</translation>
+    </message>
+    <message>
+        <source>Hardware-wallet sends are unavailable for this recovered wallet.</source>
+        <translation>Ovaj oporavljeni novčanik ne podržava slanje putem hardverskog novčanika.</translation>
+    </message>
+    <message>
+        <source>Consolidation is unavailable for this recovered wallet.</source>
+        <translation>Objedinjavanje nije dostupno za ovaj oporavljeni novčanik.</translation>
+    </message>
+    <message>
+        <source>Node unavailable — retrying</source>
+        <translation>Čvor nedostupan — ponovni pokušaj</translation>
+    </message>
+    <message>
+        <source>Public / Taproot</source>
+        <translation>Javno / Taproot</translation>
+    </message>
+    <message>
+        <source>descriptor tracked</source>
+        <translation>praćenje deskriptora</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Nepoznato</translation>
+    </message>
+    <message>
+        <source>Tracked</source>
+        <translation>Prati se</translation>
+    </message>
+    <message>
+        <source>%1 descriptor-backed contract(s). Spending is offered only when a confirmed matching covenant UTXO is discovered.</source>
+        <translation>Ugovori s deskriptorom: %1. Trošenje je moguće tek kad se pronađe odgovarajući potvrđeni Covenant UTXO.</translation>
+    </message>
+    <message>
+        <source>Simple Lock</source>
+        <translation>Jednostavno zaključavanje</translation>
+    </message>
+    <message>
+        <source>Private</source>
+        <translation>Privatno</translation>
+    </message>
+    <message>
+        <source>Confidential</source>
+        <translation>Povjerljivo</translation>
+    </message>
+    <message>
+        <source>Public</source>
+        <translation>Javno</translation>
+    </message>
+    <message>
+        <source>confidential</source>
+        <translation>povjerljivo</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>Blok %1</translation>
+    </message>
+    <message>
+        <source>Unconfirmed</source>
+        <translation>Nepotvrđeno</translation>
+    </message>
+    <message>
+        <source>Confirming (%1/6)</source>
+        <translation>Potvrđivanje (%1/6)</translation>
+    </message>
+    <message>
+        <source>Spent</source>
+        <translation>Potrošeno</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Aktivno</translation>
+    </message>
+    <message>
+        <source>Spend Contract</source>
+        <translation>Potroši sredstva ugovora</translation>
+    </message>
+    <message>
+        <source>Contract: %1 vout:%2
+Amount: %3 DIN
+
+Enter destination address:</source>
+        <translation>Ugovor: %1 vout:%2
+Iznos: %3 DIN
+
+Unesite odredišnu adresu:</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Spend Contract&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Contract UTXO:&lt;/b&gt; %1:%2&lt;br&gt;&lt;b&gt;Amount:&lt;/b&gt; %3 DIN&lt;br&gt;&lt;b&gt;Destination:&lt;/b&gt; %4&lt;br&gt;&lt;br&gt;The full contract balance (minus network fee) will be sent to the destination.</source>
+        <translation>&lt;b&gt;Potroši sredstva ugovora&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;UTXO ugovora:&lt;/b&gt; %1:%2&lt;br&gt;&lt;b&gt;Iznos:&lt;/b&gt; %3 DIN&lt;br&gt;&lt;b&gt;Odredište:&lt;/b&gt; %4&lt;br&gt;&lt;br&gt;Cijelo stanje ugovora umanjeno za mrežnu naknadu šalje se na odredište.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Otkaži</translation>
+    </message>
+    <message>
+        <source>Contracts found: %1.</source>
+        <translation>Pronađeni ugovori: %1.</translation>
+    </message>
+    <message>
+        <source>Total visible value: %1 DIN.</source>
+        <translation>Ukupna vidljiva vrijednost: %1 DIN.</translation>
+    </message>
+    <message>
+        <source>Contract locks are transparent on-chain.</source>
+        <translation>Zaključavanja ugovora su javno vidljiva na lancu.</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Wallet backup:&lt;/b&gt; stop the daemon first, then copy wallet databases, HD wallet state, and wallet registry. Back up P2MR keys imported from a separate seed. This wallet&apos;s recovery phrase does not restore those keys. &lt;b&gt;Chain backup:&lt;/b&gt; optional; it can be large and can always be rebuilt by syncing again.</source>
+        <translation>&lt;b&gt;Sigurnosna kopija novčanika:&lt;/b&gt; prvo zaustavite daemon, zatim kopirajte baze podataka novčanika, stanje HD novčanika i registar novčanika. P2MR ključevi uvezeni iz druge fraze nisu obuhvaćeni ovom frazom. Vratite ih iz sigurnosne kopije novčanika. &lt;b&gt;Sigurnosna kopija lanca:&lt;/b&gt; nije obavezna. Može biti velika, a lanac se može obnoviti ponovnom sinhronizacijom.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Aktivnost</translation>
+    </message>
+    <message>
+        <source>Live node participation status. Manage Tor and relay controls in Settings → Network &amp; Privacy.</source>
+        <translation>Trenutni status učešća čvora. Tor i relej podesite u Postavke → Mreža i privatnost.</translation>
+    </message>
+    <message>
+        <source>Network settings</source>
+        <translation>Mrežne postavke</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Provjera…</translation>
+    </message>
+    <message>
+        <source>REACHABILITY</source>
+        <translation>DOSTUPNOST</translation>
+    </message>
+    <message>
+        <source>CONTRIBUTION</source>
+        <translation>DOPRINOS</translation>
+    </message>
+    <message>
+        <source>CONNECTIVITY</source>
+        <translation>POVEZANOST</translation>
+    </message>
+    <message>
+        <source>Transaction</source>
+        <translation>Transakcija</translation>
+    </message>
+    <message>
+        <source>Fee</source>
+        <translation>Naknada</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Veličina</translation>
+    </message>
+    <message>
+        <source>Age</source>
+        <translation>Starost</translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation>Lokacija</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>Zadnji put viđen</translation>
+    </message>
+    <message>
+        <source>Blocks Adv.</source>
+        <translation>Najav. blokovi</translation>
+    </message>
+    <message>
+        <source>Headers Adv.</source>
+        <translation>Najav. zaglavlja</translation>
+    </message>
+    <message>
+        <source>Validated</source>
+        <translation>Potvrđeno</translation>
+    </message>
+    <message>
+        <source>Client</source>
+        <translation>Klijent</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Vrsta</translation>
+    </message>
+    <message>
+        <source>Visibility</source>
+        <translation>Vidljivost</translation>
+    </message>
+    <message>
+        <source>Amount</source>
+        <translation>Iznos</translation>
+    </message>
+    <message>
+        <source>Created</source>
+        <translation>Kreirano</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Radnje</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Adresa</translation>
+    </message>
+    <message>
+        <source>Amount (DIN)</source>
+        <translation>Iznos (DIN)</translation>
+    </message>
+    <message>
+        <source>Index</source>
+        <translation>Indeks</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>Oznaka</translation>
+    </message>
+    <message>
+        <source>Balance (DIN)</source>
+        <translation>Stanje (DIN)</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>Putanja</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Datum</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Vrijeme</translation>
+    </message>
+    <message>
+        <source>Confirmations</source>
+        <translation>Potvrde</translation>
+    </message>
+    <message>
+        <source>Maturity</source>
+        <translation>Dospijeće</translation>
+    </message>
+    <message>
+        <source>Spendable</source>
+        <translation>Raspoloživo</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Visina</translation>
+    </message>
+    <message>
+        <source>Txns</source>
+        <translation>Trans.</translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation>Ulazi</translation>
+    </message>
+    <message>
+        <source>Outputs</source>
+        <translation>Izlazi</translation>
+    </message>
+    <message>
+        <source>Total Out</source>
+        <translation>Ukupno izlaza</translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation>Ulaz</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Izlaz</translation>
+    </message>
+    <message>
+        <source>Address / Script</source>
+        <translation>Adresa / skripta</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Blok</translation>
+    </message>
+    <message>
+        <source>Extra</source>
+        <translation>Dodatno</translation>
+    </message>
+    <message>
+        <source>Solo Mining (Default)</source>
+        <translation>Samostalno rudarenje (zadano)</translation>
+    </message>
+    <message>
+        <source>Pool Mining (Stratum V1)</source>
+        <translation>Rudarenje u grupi (Stratum V1)</translation>
+    </message>
+    <message>
+        <source>Pool Mining (SV2)</source>
+        <translation>Rudarenje u grupi (SV2)</translation>
+    </message>
+    <message>
+        <source>Pool Shared</source>
+        <translation>Zajednička nagrada grupe</translation>
+    </message>
+    <message>
+        <source>Pool Solo</source>
+        <translation>Samostalno u grupi</translation>
+    </message>
+    <message>
+        <source>Solo CPU</source>
+        <translation>Samostalno na CPU-u</translation>
+    </message>
+    <message>
+        <source>Solo GPU (NVIDIA CUDA)</source>
+        <translation>Samostalno na GPU-u (NVIDIA CUDA)</translation>
+    </message>
+    <message>
+        <source>Solo GPU (Metal)</source>
+        <translation>Samostalno na GPU-u (Metal)</translation>
+    </message>
+    <message>
+        <source>Session</source>
+        <translation>Sesija</translation>
+    </message>
+    <message>
+        <source>Target Bits</source>
+        <translation>Ciljni bitovi</translation>
+    </message>
+    <message>
+        <source>Green mining hashes</source>
+        <translation>Zeleni heševi rudarenja</translation>
+    </message>
+    <message>
+        <source>Blue mining hashes</source>
+        <translation>Plavi heševi rudarenja</translation>
+    </message>
+    <message>
+        <source>White mining hashes</source>
+        <translation>Bijeli heševi rudarenja</translation>
+    </message>
+    <message>
+        <source>Red mining hashes</source>
+        <translation>Crveni heševi rudarenja</translation>
+    </message>
+    <message>
+        <source>Smaller text (%1)</source>
+        <translation>Manji tekst (%1)</translation>
+    </message>
+    <message>
+        <source>Larger text (%1)</source>
+        <translation>Veći tekst (%1)</translation>
+    </message>
+    <message>
+        <source>Session (%1)</source>
+        <translation>Sesija (%1)</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Smjer</translation>
+    </message>
+    <message>
+        <source>%1 peers</source>
+        <translation>Broj čvorova: %1</translation>
+    </message>
+    <message>
+        <source>The wallet did not record your backup. Please try again.</source>
+        <translation>Novčanik nije zabilježio potvrdu sigurnosne kopije. Pokušajte ponovo.</translation>
+    </message>
+    <message>
+        <source>Relay active</source>
+        <translation>Relej aktivan</translation>
+    </message>
+    <message>
+        <source>Ordinary peer</source>
+        <translation>Obični čvor</translation>
+    </message>
+    <message>
+        <source>%1 peers · %2 inbound</source>
+        <translation>Čvorova: %1 · Dolaznih: %2</translation>
+    </message>
+    <message>
+        <source>Batch Payment</source>
+        <translation>Grupno plaćanje</translation>
+    </message>
+    <message>
+        <source>CPU (multi-thread)</source>
+        <translation>CPU (više niti)</translation>
+    </message>
+    <message>
+        <source>Contract</source>
+        <translation>Ugovor</translation>
+    </message>
+    <message>
+        <source>Create public covenant</source>
+        <translation>Kreiraj javni covenant</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Prilagođeno</translation>
+    </message>
+    <message>
+        <source>Fee rate</source>
+        <translation>Stopa naknade</translation>
+    </message>
+    <message>
+        <source>GPU (Metal)</source>
+        <translation>GPU (Metal)</translation>
+    </message>
+    <message>
+        <source>High (2 blocks)</source>
+        <translation>Visok (2 bloka)</translation>
+    </message>
+    <message>
+        <source>High (2 blocks, %1)</source>
+        <translation>Visok (2 bloka, %1)</translation>
+    </message>
+    <message>
+        <source>Low (25+ blocks)</source>
+        <translation>Nizak (25+ blokova)</translation>
+    </message>
+    <message>
+        <source>Low (25+ blocks, %1)</source>
+        <translation>Nizak (25+ blokova, %1)</translation>
+    </message>
+    <message>
+        <source>Mined</source>
+        <translation>Izrudareno</translation>
+    </message>
+    <message>
+        <source>No active contracts found. Open Covenants to create one.</source>
+        <translation>Nisu pronađeni aktivni ugovori. Otvorite „Covenants“ da kreirate ugovor.</translation>
+    </message>
+    <message>
+        <source>Normal (6 blocks)</source>
+        <translation>Normalan (6 blokova)</translation>
+    </message>
+    <message>
+        <source>Normal (6 blocks, %1)</source>
+        <translation>Normalan (6 blokova, %1)</translation>
+    </message>
+    <message>
+        <source>Oldest</source>
+        <translation>Najstarija</translation>
+    </message>
+    <message>
+        <source>Previous attempt failed: %1 (click to retry)</source>
+        <translation>Prethodni pokušaj nije uspio: %1 (kliknite da pokušate ponovo)</translation>
+    </message>
+    <message>
+        <source>Private covenants</source>
+        <translation>Privatni covenanti</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <translation>Primljeno</translation>
+    </message>
+    <message>
+        <source>Send privately / convert…</source>
+        <translation>Pošalji privatno / pretvori…</translation>
+    </message>
+    <message>
+        <source>Send publicly</source>
+        <translation>Pošalji javno</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <translation>Poslano</translation>
+    </message>
+    <message>
+        <source>Shield (into Orchard)</source>
+        <translation>Zaštiti (u Orchard)</translation>
+    </message>
+    <message>
+        <source>Unshield (out of Orchard)</source>
+        <translation>Skini zaštitu (iz Orchard računa)</translation>
+    </message>
+    <message>
+        <source>Wallet data folders</source>
+        <translation>Mape s podacima novčanika</translation>
+    </message>
+    <message>
+        <source>blocks</source>
+        <translation>blokova</translation>
+    </message>
+    <message>
+        <source>days (estimated)</source>
+        <translation>dana (procjena)</translation>
+    </message>
+    <message>
+        <source>hours (estimated)</source>
+        <translation>sati (procjena)</translation>
+    </message>
+    <message>
+        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>✅ Slanje s hardverskog novčanika je pripremljeno. Nastavite na kartici „Hardver“.</translation>
+    </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>Podešavanje novčanika je zaustavljeno</translation>
     </message>
 </context>
 <context>
@@ -6009,12 +7303,12 @@ Oznaka,Adresa</translation>
         <location filename="../src/poolpanel.cpp" line="163"/>
         <location filename="../src/poolpanel.cpp" line="457"/>
         <source>Point this at your pool&apos;s read-only status endpoint. It is loopback-only on the pool host by design, so from another machine open an SSH tunnel first:&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 you@your.host&lt;/code&gt;</source>
-        <translation>Usmjerite ovo na endpoint statusa vašeg poola koji je samo za čitanje. Namjerno je dostupan samo lokalno na hostu poola, pa s drugog računara prvo otvorite SSH tunel:&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 vi@vas.host&lt;/code&gt;</translation>
+        <translation>Usmjerite ovo na endpoint statusa vašeg poola koji je samo za čitanje. Namjerno je dostupan samo lokalno na hostu poola, pa s drugog računara prvo otvorite SSH tunel:&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 you@your.host&lt;/code&gt;</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="180"/>
         <source>http://127.0.0.1:4445</source>
-        <translation type="unfinished"></translation>
+        <translation>http://127.0.0.1:4445</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="187"/>
@@ -6038,7 +7332,7 @@ Oznaka,Adresa</translation>
         <location filename="../src/poolpanel.cpp" line="398"/>
         <location filename="../src/poolpanel.cpp" line="404"/>
         <source>–</source>
-        <translation type="unfinished"></translation>
+        <translation>–</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="201"/>
@@ -6317,6 +7611,122 @@ Oznaka,Adresa</translation>
         <location filename="../src/poolpanel.cpp" line="1265"/>
         <source>&lt;span style=&apos;color:#e06c75;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style=&apos;color:#e06c75;&apos;&gt;Node nije vratio ispravno potvrđeno nepotrošeno stanje.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Pools you have connected to before</source>
+        <translation>Poolovi s kojima ste se ranije povezali</translation>
+    </message>
+    <message>
+        <source>Forget</source>
+        <translation>Zaboravi</translation>
+    </message>
+    <message>
+        <source>Remove this saved pool and its remembered token</source>
+        <translation>Ukloni sačuvani pool i njegov zapamćeni token</translation>
+    </message>
+    <message>
+        <source>a name for this pool, e.g. SJ</source>
+        <translation>naziv poola, npr. SJ</translation>
+    </message>
+    <message>
+        <source>Remember the token on this Mac (stored in the Keychain)</source>
+        <translation>Zapamti token na ovom Macu (u Keychainu)</translation>
+    </message>
+    <message>
+        <source>The token goes to your login Keychain, never to the app&apos;s settings. The pool then reconnects by itself when the wallet starts.</source>
+        <translation>Token se čuva samo u vašem Keychainu za prijavu, nikad u postavkama aplikacije. Novčanik se pri pokretanju automatski povezuje s poolom.</translation>
+    </message>
+    <message>
+        <source>Remember the token (not available on this platform yet)</source>
+        <translation>Zapamti token (još nije dostupno na ovoj platformi)</translation>
+    </message>
+    <message>
+        <source>Waiting for share counts</source>
+        <translation>Čekaju se podaci o udjelima</translation>
+    </message>
+    <message>
+        <source>Read from your node, not from the pool — so it is still right when the pool is down, and it cannot be overstated by a pool reporting on itself.&lt;br/&gt;&lt;b&gt;Lifetime&lt;/b&gt; is available when the node confirms complete history on one chain. Otherwise receipts are marked observed, or the check asks you to retry. &lt;b&gt;Unspent&lt;/b&gt; is what is still sitting there, so it falls when you move funds out.</source>
+        <translation>Podatke daje vaš čvor. Tačni su i kada pool ne radi, a pool ne može uvećati svoj rezultat.&lt;br/&gt;&lt;b&gt;Ukupno&lt;/b&gt; je dostupno kada čvor potvrdi cijelu historiju jednog lanca. Inače se primici označavaju kao zapaženi ili se traži novi pokušaj. &lt;b&gt;Nepotrošeno&lt;/b&gt; je preostali iznos i smanjuje se pri povlačenju.</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Use HTTPS, or plain HTTP only through a loopback/SSH-tunnel endpoint such as 127.0.0.1.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Koristite HTTPS. Obični HTTP koristite samo preko lokalne povratne adrese ili SSH tunela, npr. 127.0.0.1.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Connect to the pool before changing its fee.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Prije promjene naknade povežite se s poolom.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Not sent: the local fee-policy journal could not be saved.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Nije poslano. Lokalni dnevnik pravila naknade nije moguće sačuvati.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Runtime fee changes are disabled on this pool. Re-run its installer with &lt;code&gt;--allow-fee-change&lt;/code&gt;.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Promjene naknade tokom rada su onemogućene. Ponovo pokrenite instalaciju poola s opcijom &lt;code&gt;--allow-fee-change&lt;/code&gt;.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Rejected: wrong ops token.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Odbijeno. Pogrešan operatorski token.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Safety conflict: the pool did not confirm the exact fee you reviewed. Further changes are locked pending inspection.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Pool nije potvrdio tačnu naknadu koju ste provjerili. Daljnje izmjene su sigurnosno blokirane do provjere.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Fee-change outcome uncertain. Reconnecting to reconcile the live policy.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Ishod promjene naknade nije poznat. Ponovno povezivanje radi provjere važećih pravila.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Acceptance rate unavailable</source>
+        <translation>Stopa prihvatanja nije dostupna</translation>
+    </message>
+    <message>
+        <source>No shares reported</source>
+        <translation>Nema prijavljenih udjela</translation>
+    </message>
+    <message>
+        <source>%1% accepted   ·   %2% rejected   ·   Last reported pool totals</source>
+        <translation>Prihvaćeno %1% · Odbijeno %2% · Zadnji zbirni podaci poola</translation>
+    </message>
+    <message>
+        <source>Counter reset during this period</source>
+        <translation>Brojač je poništen u ovom periodu</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;A previous fee change has an uncertain outcome. Connect to reconcile it.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Ishod ranije promjene naknade nije jasan. Povežite se radi provjere.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#51cf66;&apos;&gt;Reconciled: the requested operator fee is live.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#51cf66;&apos;&gt;Provjereno. Zatražena naknada operatera je na snazi.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Reconciled: the previous operator fee remains live.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Provjereno. Prethodna naknada operatera je još na snazi.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Fee-policy reconciliation conflict. Inspect the pool before changing it again.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Pravila naknade se ne slažu. Pregledajte pool prije nove izmjene.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Enter your fee address.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Unesite adresu za primanje naknada.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Unexpected history reply from the node.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Čvor je vratio neočekivan odgovor za historiju.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node returned a balance for another address.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Čvor je vratio stanje druge adrese.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Unexpected reply from the node.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Neočekivan odgovor čvora.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Čvor nije vratio ispravno potvrđeno nepotrošeno stanje.&lt;/span&gt;</translation>
     </message>
 </context>
 <context>
@@ -6608,6 +8018,26 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
 
 Provjerite jeste li unijeli ispravnu BIP-39 seed frazu od 12/15/18/21/24 riječi.</translation>
     </message>
+    <message>
+        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>⚠️ &lt;b&gt;Samo za oporavak:&lt;/b&gt; od vaše fraze se kreira novi novčanik s imenom.&lt;br&gt;&lt;br&gt;Novi novčanik se dodaje uz postojeće. Ništa se ne prepisuje.&lt;br&gt;&lt;br&gt;📱 Uvoz iz iOS novčanika — unesite 12 riječi ispod samo za prijenos ili oporavak.</translation>
+    </message>
+    <message>
+        <source>Restore Not Complete</source>
+        <translation>Oporavak nije završen</translation>
+    </message>
+    <message>
+        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>⏳ Čvor još radi na oporavku. Napredak se vidi u odjeljku Novčanik. Prije novog pokušaja sačekajte pa provjerite listu novčanika.</translation>
+    </message>
+    <message>
+        <source>Choose Another Name</source>
+        <translation>Odaberite drugo ime</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
+        <translation>Novčanik s tim imenom već postoji. Ništa nije promijenjeno. Odaberite novo ime za oporavljeni novčanik.</translation>
+    </message>
 </context>
 <context>
     <name>SetPasswordPage</name>
@@ -6690,6 +8120,10 @@ Please try again.</source>
         <translation>Unesene lozinke se ne poklapaju.
 
 Pokušajte ponovo.</translation>
+    </message>
+    <message>
+        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>⚠️ &lt;b&gt;Važno:&lt;/b&gt; Čuvajte frazu za oporavak na sigurnom. Fraza za oporavak vraća vaše Taproot i P2MR adrese i sredstva na njima. Samo za P2MR ključeve uvezene iz druge fraze potrebna je i sigurnosna kopija novčanika.</translation>
     </message>
 </context>
 <context>
@@ -7088,7 +8522,7 @@ Pokušajte ponovo.</translation>
         <location filename="../src/vaultpanel.cpp" line="273"/>
         <location filename="../src/vaultpanel.cpp" line="331"/>
         <source>–</source>
-        <translation type="unfinished"></translation>
+        <translation>–</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="249"/>
@@ -7243,6 +8677,38 @@ Pokušajte ponovo.</translation>
         <source>Wallet Setup Rollback Failed</source>
         <translation>Vraćanje podešavanja nije uspjelo</translation>
     </message>
+    <message>
+        <source>Choose a setup method</source>
+        <translation>Odaberite način podešavanja</translation>
+    </message>
+    <message>
+        <source>Step %1 of %2</source>
+        <translation>Korak %1 od %2</translation>
+    </message>
+    <message>
+        <source>Dinero Wallet Setup  ·  %1</source>
+        <translation>Podešavanje Dinero novčanika · %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Nazad</translation>
+    </message>
+    <message>
+        <source>Finish</source>
+        <translation>Završi</translation>
+    </message>
+    <message>
+        <source>Check recovery words</source>
+        <translation>Provjeri riječi za oporavak</translation>
+    </message>
+    <message>
+        <source>Set password</source>
+        <translation>Postavi lozinku</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Nastavi</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7336,6 +8802,10 @@ Prvo učitajte novčanik ili otkažite ovo podešavanje i otvorite ga ponovo kad
         <location filename="../src/walletwizard.cpp" line="667"/>
         <source>Unload Current Wallet</source>
         <translation>Isključi trenutni novčanik</translation>
+    </message>
+    <message>
+        <source>Wallet Name In Use</source>
+        <translation>Ime novčanika se već koristi</translation>
     </message>
 </context>
 <context>
@@ -8251,6 +9721,10 @@ Ovo je jedan od vaših podešenih početnih peer-ova. Zabranite ga samo ako otkl
         <source>Error: %1</source>
         <translation>Greška: %1</translation>
     </message>
+    <message>
+        <source>Seeder service unavailable on this node</source>
+        <translation>Seeder usluga nije dostupna na ovom čvoru</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::DiscoverySection</name>
@@ -8575,6 +10049,22 @@ Ovo je jedan od vaših podešenih početnih peer-ova. Zabranite ga samo ako otkl
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>Ovaj daemon je stariji i ne podržava upravljanje Torom uživo. Obični P2P nastavlja normalno.</translation>
     </message>
+    <message>
+        <source>Help other home nodes connect (relay, up to 20 GB a month)</source>
+        <translation>Pomozi drugim kućnim čvorovima da se povežu (relej do 20 GB mjesečno)</translation>
+    </message>
+    <message>
+        <source>Paused while this node catches up with the chain.</source>
+        <translation>Pauzirano dok se čvor ne sinhronizuje s lancem.</translation>
+    </message>
+    <message>
+        <source>Paused until next month: this month&apos;s relay allowance is used.</source>
+        <translation>Pauzirano do sljedećeg mjeseca. Mjesečna kvota releja je potrošena.</translation>
+    </message>
+    <message>
+        <source>This month: %1 GB of %2 GB relayed.</source>
+        <translation>Ovaj mjesec proslijeđeno %1 GB od %2 GB.</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::PeersSection</name>
@@ -8757,11 +10247,11 @@ Novom čvoru će trebati vrijeme da provjeri historiju novčanika prije nego št
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Vaši fajlovi novčanika su još uvijek u:
 %1
 
-Nemojte brisati ovaj folder. Novčaniku s novčićima prije trenutnog snimka potrebno je provjeriti potpunu historiju prije nego što se može vjerovati njegovom stanju. Zadržite svoje riječi za oporavak i zamolite Dinero podršku da vam pomogne u oporavku postojećeg novčanika. Aplikaciju možete ponovo otvoriti kasnije da kreirate poseban novi novčanik.</translation>
+Nemojte brisati ovaj folder. Novčaniku s novčićima prije trenutnog snimka potrebno je provjeriti potpunu historiju prije nego što se može vjerovati njegovom stanju. Zadržite svoje riječi za oporavak. Aplikaciju možete ponovo otvoriti kasnije da kreirate poseban novi novčanik.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -8786,6 +10276,1527 @@ Nemojte brisati ovaj folder. Novčaniku s novčićima prije trenutnog snimka pot
     <message>
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero nije mogao sačuvati novu lokaciju mape podataka. Stari podaci su netaknuti.</translation>
+    </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>Dinero čvor koristi jednu od ovih mapa. Zatvorite sve Dinero prozore i čvorove, a zatim pokušajte ponovo.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Otkaži</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>Odaberite drugu mapu…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>Odaberite gdje će se smjestiti oporavljeni novčanici</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Zatvori</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>Kopiraj novčanike</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>Kopiranje novčanika…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero nije mogao provjeriti stare novčanike. Ništa nije promijenjeno. Zadržite svoje riječi za oporavak.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero nije mogao automatski oporaviti novčanike. Ništa u staroj mapi nije promijenjeno. Zadržite svoje riječi za oporavak.
+
+Kod: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero će kopirati ove novčanike u novu mapu koja provjerava cijeli blockchain od prvog bloka. Stara mapa se samo čita i ostaje nepromijenjena.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>Zadržite staru mapu. U njoj su još uvijek datoteke ranije izbrisanih novčanika, a te datoteke se ne kopiraju. One mogu sadržavati sredstva koja riječi za oporavak ne mogu vratiti.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>Nova mapa:
+%1
+
+Potreban prostor: %2 (slobodno tamo: %3)
+
+Prva sinhronizacija provjerava svaki blok i može trajati danima, a mnogo duže ako je ova mapa na tvrdom disku umjesto na SSD-u. Kada se novčanici kopiraju, možete zatvoriti Dinero tokom sinhronizacije; ona se nastavlja tamo gdje je stala. Stanja se prikazuju kada se provjeri historija svakog novčanika.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>Odabrana lokacija sadrži staru mapu podataka. Odaberite mapu koja nije iznad stare.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>Nova mapa bi bila unutar stare mape podataka. Odaberite mapu izvan stare.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Stara mapa sadrži datoteku novčanika koju Dinero ne prepoznaje:
+%1
+
+Ništa nije kopirano. Nemojte brisati niti premještati tu datoteku. Zadržite svoje riječi za oporavak.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>Stara mapa sadrži swap datoteke čije se tajne ne mogu automatski premjestiti. Ništa u staroj mapi nije promijenjeno. Najprije završite ili otkažite te swapove u staroj mapi.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>Stara mapa sadrži evidenciju isplata rudarskog poola, koja se ne može automatski premjestiti. Ništa u staroj mapi nije promijenjeno.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Stara mapa sadrži stariji oblik datoteke sa seedom novčanika (wallet.conf), koja se ne može automatski premjestiti. Ništa u staroj mapi nije promijenjeno. Nemojte brisati niti premještati tu datoteku. Zadržite svoje riječi za oporavak.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>Kopiranje novčanika nije završeno. Stara mapa nije promijenjena. Ponovo otvorite Dinero da pokušate ponovo.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>Novčanici su kopirani u:
+%1
+
+ali Dinero nije mogao sačuvati tu lokaciju. Stari podaci su netaknuti.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>Tamo nema dovoljno slobodnog prostora. Za oporavak novčanika potrebno je %1 slobodnog prostora; slobodno je %2. Odaberite mapu na disku s više prostora.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>Ova lokacija se ne može koristiti za oporavak novčanika. Odaberite drugu mapu.
+
+Kod: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>lozinka će biti potrebna kasnije</translation>
+    </message>
+</context>
+<context>
+    <name>DesktopShell</name>
+    <message>
+        <source>Recent lookups</source>
+        <translation>Nedavne pretrage</translation>
+    </message>
+    <message>
+        <source>Explorer history for this session</source>
+        <translation>Historija pretraga u ovoj sesiji</translation>
+    </message>
+    <message>
+        <source>This session only</source>
+        <translation>Samo ova sesija</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Očisti</translation>
+    </message>
+    <message>
+        <source>LOCAL MINING</source>
+        <translation>LOKALNO RUDARENJE</translation>
+    </message>
+    <message>
+        <source>Mining display</source>
+        <translation>Prikaz rudarenja</translation>
+    </message>
+    <message>
+        <source>Classic Matrix</source>
+        <translation>Classic Matrix</translation>
+    </message>
+    <message>
+        <source>Matrix Immersive</source>
+        <translation>Matrix Immersive</translation>
+    </message>
+    <message>
+        <source>Effects</source>
+        <translation>Efekti</translation>
+    </message>
+    <message>
+        <source>Digital rain density and frame rate</source>
+        <translation>Gustoća digitalne kiše i broj kadrova u sekundi</translation>
+    </message>
+    <message>
+        <source>Rain density</source>
+        <translation>Gustoća kiše</translation>
+    </message>
+    <message>
+        <source>Sparse</source>
+        <translation>Rijetka</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Umjerena</translation>
+    </message>
+    <message>
+        <source>Dense</source>
+        <translation>Gusta</translation>
+    </message>
+    <message>
+        <source>Frame rate</source>
+        <translation>Broj kadrova u sekundi</translation>
+    </message>
+    <message>
+        <source>%1 fps</source>
+        <translation>%1 fps</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Dnevnik</translation>
+    </message>
+    <message>
+        <source>Show the original miner log without animation</source>
+        <translation>Prikaži izvorni dnevnik rudara bez animacije</translation>
+    </message>
+    <message>
+        <source>Back to display</source>
+        <translation>Nazad na prikaz</translation>
+    </message>
+    <message>
+        <source>Detach</source>
+        <translation>Odvoji</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>Cijeli ekran</translation>
+    </message>
+    <message>
+        <source>Block candidate found</source>
+        <translation>Pronađen kandidat za blok</translation>
+    </message>
+    <message>
+        <source>Block candidate found  ·  Acceptance requires node confirmation</source>
+        <translation>Pronađen kandidat za blok · Čvor još mora potvrditi prihvatanje</translation>
+    </message>
+    <message>
+        <source>Miner reported a problem  ·  Open Log for details</source>
+        <translation>Rudar je prijavio problem · Otvorite Dnevnik za detalje</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Povezano</translation>
+    </message>
+    <message>
+        <source>Disconnected</source>
+        <translation>Veza prekinuta</translation>
+    </message>
+    <message>
+        <source>Node reconnected</source>
+        <translation>Ponovo ste povezani s čvorom</translation>
+    </message>
+    <message>
+        <source>Node disconnected</source>
+        <translation>Veza s čvorom je prekinuta</translation>
+    </message>
+    <message>
+        <source>Block %1   ·   %2   ·   %3</source>
+        <translation>Blok %1   ·   %2   ·   %3</translation>
+    </message>
+    <message>
+        <source>Waiting for node data</source>
+        <translation>Čekaju se podaci čvora</translation>
+    </message>
+    <message>
+        <source>Switching wallet…</source>
+        <translation>Promjena novčanika…</translation>
+    </message>
+    <message>
+        <source>No wallet selected</source>
+        <translation>Novčanik nije odabran</translation>
+    </message>
+    <message>
+        <source>Default wallet</source>
+        <translation>Zadani novčanik</translation>
+    </message>
+    <message>
+        <source>Awaiting wallet</source>
+        <translation>Čeka se novčanik</translation>
+    </message>
+    <message>
+        <source>Balance unavailable</source>
+        <translation>Stanje nije dostupno</translation>
+    </message>
+    <message>
+        <source>Checking balance…</source>
+        <translation>Provjera stanja…</translation>
+    </message>
+    <message>
+        <source>Waiting for a current wallet balance</source>
+        <translation>Čeka se ažurirano stanje novčanika</translation>
+    </message>
+    <message>
+        <source>Open a wallet to view your balance</source>
+        <translation>Otvorite novčanik za prikaz stanja</translation>
+    </message>
+    <message>
+        <source>Open Activity to load transactions</source>
+        <translation>Otvorite Aktivnost za učitavanje transakcija</translation>
+    </message>
+    <message>
+        <source>Idle</source>
+        <translation>Neaktivno</translation>
+    </message>
+    <message>
+        <source>Measuring…</source>
+        <translation>Mjerenje…</translation>
+    </message>
+    <message>
+        <source>%1 GH/s</source>
+        <translation>%1 GH/s</translation>
+    </message>
+    <message>
+        <source>%1 MH/s</source>
+        <translation>%1 MH/s</translation>
+    </message>
+    <message>
+        <source>%1 kH/s</source>
+        <translation>%1 kH/s</translation>
+    </message>
+    <message>
+        <source>%1 H/s</source>
+        <translation>%1 H/s</translation>
+    </message>
+    <message>
+        <source>Dinero · My node</source>
+        <translation>Dinero · Moj čvor</translation>
+    </message>
+    <message>
+        <source>Reattach</source>
+        <translation>Vrati u prozor</translation>
+    </message>
+    <message>
+        <source>Exit full screen</source>
+        <translation>Izađi iz cijelog ekrana</translation>
+    </message>
+    <message>
+        <source>Exit full screen (Esc)</source>
+        <translation>Izađi iz cijelog ekrana (Esc)</translation>
+    </message>
+    <message>
+        <source>Dinero · Mining</source>
+        <translation>Dinero · Rudarenje</translation>
+    </message>
+    <message>
+        <source>Return mining here</source>
+        <translation>Vrati rudarenje ovdje</translation>
+    </message>
+    <message>
+        <source>Dinero · Diagnostics</source>
+        <translation>Dinero · Dijagnostika</translation>
+    </message>
+    <message>
+        <source>Read-only local status. No wallet data or arguments. Use the arrow keys for this session’s history.</source>
+        <translation>Lokalni status samo za čitanje, bez podataka novčanika i argumenata. Strelicama pregledajte historiju ove sesije.</translation>
+    </message>
+    <message>
+        <source>Diagnostic results</source>
+        <translation>Rezultati dijagnostike</translation>
+    </message>
+    <message>
+        <source>Diagnostic command</source>
+        <translation>Dijagnostička naredba</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Pokreni</translation>
+    </message>
+    <message>
+        <source>Unknown command. Enter help to list the local commands.</source>
+        <translation>Nepoznata naredba. Unesite help za popis lokalnih naredbi.</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Nedostupno</translation>
+    </message>
+    <message>
+        <source>Node disconnected. Current data unavailable.</source>
+        <translation>Veza s čvorom je prekinuta. Trenutni podaci nisu dostupni.</translation>
+    </message>
+    <message>
+        <source>Blocks %1 · Headers %2 · %3</source>
+        <translation>Blokovi %1 · Zaglavlja %2 · %3</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <translation>Meni</translation>
+    </message>
+    <message>
+        <source>Go to page</source>
+        <translation>Idi na stranicu</translation>
+    </message>
+    <message>
+        <source>Notices</source>
+        <translation>Obavijesti</translation>
+    </message>
+    <message>
+        <source>Hide data</source>
+        <translation>Sakrij podatke</translation>
+    </message>
+    <message>
+        <source>Hide wallet data in all Dinero windows</source>
+        <translation>Sakrij podatke novčanika u svim Dinero prozorima</translation>
+    </message>
+    <message>
+        <source>&amp;View</source>
+        <translation>&amp;Prikaz</translation>
+    </message>
+    <message>
+        <source>My node</source>
+        <translation>Moj čvor</translation>
+    </message>
+    <message>
+        <source>Open explorer</source>
+        <translation>Otvori preglednik blokova</translation>
+    </message>
+    <message>
+        <source>Detach mining</source>
+        <translation>Odvoji prikaz rudarenja</translation>
+    </message>
+    <message>
+        <source>Full-screen mining</source>
+        <translation>Rudarenje preko cijelog ekrana</translation>
+    </message>
+    <message>
+        <source>Diagnostics console</source>
+        <translation>Dijagnostička konzola</translation>
+    </message>
+    <message>
+        <source>Notification history</source>
+        <translation>Historija obavijesti</translation>
+    </message>
+    <message>
+        <source>Toggle privacy screen</source>
+        <translation>Uključi ili isključi zaštitu prikaza</translation>
+    </message>
+    <message>
+        <source>Payment replaced</source>
+        <translation>Plaćanje zamijenjeno</translation>
+    </message>
+    <message>
+        <source>Payment failed</source>
+        <translation>Plaćanje neuspješno</translation>
+    </message>
+    <message>
+        <source>Payment left the mempool</source>
+        <translation>Plaćanje više nije u mempoolu</translation>
+    </message>
+    <message>
+        <source>Payment status changed</source>
+        <translation>Status plaćanja promijenjen</translation>
+    </message>
+    <message>
+        <source>WALLET</source>
+        <translation>NOVČANIK</translation>
+    </message>
+    <message>
+        <source>NETWORK</source>
+        <translation>MREŽA</translation>
+    </message>
+    <message>
+        <source>Explorer</source>
+        <translation>Preglednik</translation>
+    </message>
+    <message>
+        <source>MANAGE</source>
+        <translation>UPRAVLJANJE</translation>
+    </message>
+    <message>
+        <source>Fewer tools</source>
+        <translation>Manje alata</translation>
+    </message>
+    <message>
+        <source>More tools</source>
+        <translation>Više alata</translation>
+    </message>
+    <message>
+        <source>Collapse</source>
+        <translation>Skupi</translation>
+    </message>
+    <message>
+        <source>Expand</source>
+        <translation>Proširi</translation>
+    </message>
+    <message>
+        <source>Notices (%1)</source>
+        <translation>Obavijesti (%1)</translation>
+    </message>
+    <message>
+        <source>Recent events on this device</source>
+        <translation>Nedavni događaji na ovom uređaju</translation>
+    </message>
+    <message>
+        <source>Clear history</source>
+        <translation>Obriši historiju</translation>
+    </message>
+    <message>
+        <source>Show data</source>
+        <translation>Prikaži podatke</translation>
+    </message>
+    <message>
+        <source>Privacy screen · Wallet lock unchanged</source>
+        <translation>Zaštita prikaza · Zaključanost novčanika je nepromijenjena</translation>
+    </message>
+    <message>
+        <source>Appearance and navigation</source>
+        <translation>Izgled i navigacija</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Tema</translation>
+    </message>
+    <message>
+        <source>Graphite and copper</source>
+        <translation>Grafit i bakar</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Svijetla</translation>
+    </message>
+    <message>
+        <source>Follow system</source>
+        <translation>Prema sistemu</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>Izgled</translation>
+    </message>
+    <message>
+        <source>Reduce motion</source>
+        <translation>Smanji animacije</translation>
+    </message>
+    <message>
+        <source>Navigation mode</source>
+        <translation>Način navigacije</translation>
+    </message>
+    <message>
+        <source>Simple</source>
+        <translation>Jednostavni</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Napredni</translation>
+    </message>
+    <message>
+        <source>Classic tabs</source>
+        <translation>Klasične kartice</translation>
+    </message>
+    <message>
+        <source>Navigation</source>
+        <translation>Navigacija</translation>
+    </message>
+    <message>
+        <source>Find a setting or category</source>
+        <translation>Pronađi postavku ili kategoriju</translation>
+    </message>
+    <message>
+        <source>No matching settings</source>
+        <translation>Nema odgovarajućih postavki</translation>
+    </message>
+    <message>
+        <source>WALLET TOTAL</source>
+        <translation>UKUPNO U NOVČANIKU</translation>
+    </message>
+    <message>
+        <source>Reported wallet total</source>
+        <translation>Prijavljeno ukupno stanje novčanika</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Šalji</translation>
+    </message>
+    <message>
+        <source>Receive</source>
+        <translation>Primi</translation>
+    </message>
+    <message>
+        <source>Balance details</source>
+        <translation>Detalji stanja</translation>
+    </message>
+    <message>
+        <source>Customize</source>
+        <translation>Prilagodi</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Aktivnost</translation>
+    </message>
+    <message>
+        <source>Recent activity</source>
+        <translation>Nedavne aktivnosti</translation>
+    </message>
+    <message>
+        <source>Network and consensus</source>
+        <translation>Mreža i konsenzus</translation>
+    </message>
+    <message>
+        <source>Node and rewards</source>
+        <translation>Čvor i nagrade</translation>
+    </message>
+    <message>
+        <source>Blocks and resources</source>
+        <translation>Blokovi i resursi</translation>
+    </message>
+    <message>
+        <source>Recent alerts</source>
+        <translation>Nedavna upozorenja</translation>
+    </message>
+    <message>
+        <source>Show panel</source>
+        <translation>Prikaži panel</translation>
+    </message>
+    <message>
+        <source>Move to top</source>
+        <translation>Premjesti na vrh</translation>
+    </message>
+    <message>
+        <source>Fit content</source>
+        <translation>Prilagodi sadržaju</translation>
+    </message>
+    <message>
+        <source>Make taller</source>
+        <translation>Povećaj visinu</translation>
+    </message>
+    <message>
+        <source>Review public payment</source>
+        <translation>Provjerite javno plaćanje</translation>
+    </message>
+    <message>
+        <source>Send %1 DIN</source>
+        <translation>Pošalji %1 DIN</translation>
+    </message>
+    <message>
+        <source>From  %1</source>
+        <translation>Iz novčanika %1</translation>
+    </message>
+    <message>
+        <source>Recipient address</source>
+        <translation>Adresa primaoca</translation>
+    </message>
+    <message>
+        <source>Full recipient address</source>
+        <translation>Puna adresa primaoca</translation>
+    </message>
+    <message>
+        <source>The destination and amount are public. Check the full address before sending.</source>
+        <translation>Odredište i iznos su javni. Prije slanja provjerite cijelu adresu.</translation>
+    </message>
+    <message>
+        <source>Send payment</source>
+        <translation>Pošalji uplatu</translation>
+    </message>
+    <message>
+        <source>Receive address</source>
+        <translation>Adresa za prijem</translation>
+    </message>
+    <message>
+        <source>Output details</source>
+        <translation>Detalji izlaza</translation>
+    </message>
+    <message>
+        <source>Transaction receipt</source>
+        <translation>Potvrda transakcije</translation>
+    </message>
+    <message>
+        <source>QR code for the full address below</source>
+        <translation>QR kod za punu adresu ispod</translation>
+    </message>
+    <message>
+        <source>QR unavailable. Check the full address below.</source>
+        <translation>QR kod nije dostupan. Provjerite cijelu adresu ispod.</translation>
+    </message>
+    <message>
+        <source>No QR backend in this build. Use the address below.</source>
+        <translation>Ova verzija ne podržava QR kodove. Koristite adresu ispod.</translation>
+    </message>
+    <message>
+        <source>Public receive address · Check the network and address before sharing.</source>
+        <translation>Javna adresa za prijem · Prije dijeljenja provjerite mrežu i adresu.</translation>
+    </message>
+    <message>
+        <source>Copy address</source>
+        <translation>Kopiraj adresu</translation>
+    </message>
+    <message>
+        <source>Open in Explorer</source>
+        <translation>Otvori u pregledniku blokova</translation>
+    </message>
+    <message>
+        <source>Show QR and address</source>
+        <translation>Prikaži QR kod i adresu</translation>
+    </message>
+    <message>
+        <source>View details</source>
+        <translation>Prikaži detalje</translation>
+    </message>
+    <message>
+        <source>No selection</source>
+        <translation>Ništa nije odabrano</translation>
+    </message>
+    <message>
+        <source>%1 selected · %2 DIN</source>
+        <translation>Odabrano %1 · %2 DIN</translation>
+    </message>
+    <message>
+        <source>Preview consolidation</source>
+        <translation>Pregled objedinjavanja</translation>
+    </message>
+    <message>
+        <source>Daemon selects the inputs. Row selection is for comparison only.</source>
+        <translation>Daemon bira ulaze. Redove birate samo za poređenje.</translation>
+    </message>
+    <message>
+        <source>Selection totals are for inspection. Consolidation chooses eligible coins automatically and previews its fee.</source>
+        <translation>Zbir odabranog je informativan. Objedinjavanje automatski bira odgovarajuće novčiće i unaprijed prikazuje naknadu.</translation>
+    </message>
+    <message>
+        <source>Find an address or label</source>
+        <translation>Pronađi adresu ili oznaku</translation>
+    </message>
+    <message>
+        <source>Search loaded activity by transaction ID, address, date or amount</source>
+        <translation>Pretraži učitane transakcije po ID-u, adresi, datumu ili iznosu</translation>
+    </message>
+    <message>
+        <source>Find an output on this page</source>
+        <translation>Pronađi izlaz na ovoj stranici</translation>
+    </message>
+    <message>
+        <source>Select a contract to see its current stage.</source>
+        <translation>Odaberite ugovor za prikaz trenutne faze.</translation>
+    </message>
+    <message>
+        <source>Descriptor saved. Inspect for a confirmed matching output.</source>
+        <translation>Deskriptor je sačuvan. Provjerite postoji li potvrđeni odgovarajući izlaz.</translation>
+    </message>
+    <message>
+        <source>The output has been spent.</source>
+        <translation>Izlaz je potrošen.</translation>
+    </message>
+    <message>
+        <source>Review the spending conditions and any lock period.</source>
+        <translation>Provjerite uslove trošenja i trajanje zaključavanja.</translation>
+    </message>
+    <message>
+        <source>Waiting for confirmations.</source>
+        <translation>Čekaju se potvrde.</translation>
+    </message>
+    <message>
+        <source>Spending conditions unverified.</source>
+        <translation>Uslovi trošenja nisu provjereni.</translation>
+    </message>
+    <message>
+        <source>Payment recipient</source>
+        <translation>Primalac uplate</translation>
+    </message>
+    <message>
+        <source>Amount in DIN</source>
+        <translation>Iznos u DIN</translation>
+    </message>
+    <message>
+        <source>Fee priority</source>
+        <translation>Prioritet naknade</translation>
+    </message>
+    <message>
+        <source>Receive address type</source>
+        <translation>Vrsta adrese za prijem</translation>
+    </message>
+    <message>
+        <source>Create invoice</source>
+        <translation>Kreiraj račun</translation>
+    </message>
+    <message>
+        <source>Private receiving</source>
+        <translation>Privatni prijem</translation>
+    </message>
+    <message>
+        <source>Local hashrate, most recent 90 samples</source>
+        <translation>Lokalna brzina hashiranja, posljednjih 90 mjerenja</translation>
+    </message>
+    <message>
+        <source>Updated %1  ·  May include locked funds</source>
+        <translation>Ažurirano %1 · Može uključivati zaključana sredstva</translation>
+    </message>
+    <message>
+        <source>Offline · Last checked %1  ·  May include locked funds</source>
+        <translation>Van mreže · Posljednja provjera %1 · Može uključivati zaključana sredstva</translation>
+    </message>
+    <message>
+        <source>Latest loaded   ·   %1</source>
+        <translation>Zadnje učitano · %1</translation>
+    </message>
+    <message>
+        <source>Collapse navigation</source>
+        <translation>Skupi navigaciju</translation>
+    </message>
+    <message>
+        <source>Expand navigation</source>
+        <translation>Proširi navigaciju</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Zatvori</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Otkaži</translation>
+    </message>
+</context>
+<context>
+    <name>MiningCinema</name>
+    <message>
+        <source>Matrix Immersive mining display</source>
+        <translation>Prikaz rudarenja Matrix Immersive</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>VISINA BLOKA</translation>
+    </message>
+    <message>
+        <source>SESSION TIME</source>
+        <translation>TRAJANJE SESIJE</translation>
+    </message>
+    <message>
+        <source>HASHRATE  ·  %1</source>
+        <translation>HASHRATE  ·  %1</translation>
+    </message>
+    <message>
+        <source>HASHRATE</source>
+        <translation>HASHRATE</translation>
+    </message>
+    <message>
+        <source>BLOCK CANDIDATE</source>
+        <translation>KANDIDAT ZA BLOK</translation>
+    </message>
+    <message>
+        <source>Found at height %1</source>
+        <translation>Pronađen na visini %1</translation>
+    </message>
+    <message>
+        <source>Reported by miner</source>
+        <translation>Prijavio rudar</translation>
+    </message>
+    <message>
+        <source>MINER IDLE</source>
+        <translation>RUDAR MIRUJE</translation>
+    </message>
+    <message>
+        <source>STANDBY</source>
+        <translation>NA ČEKANJU</translation>
+    </message>
+    <message>
+        <source>REDUCED MOTION</source>
+        <translation>MANJE ANIMACIJA</translation>
+    </message>
+    <message>
+        <source>DIGITAL RAIN</source>
+        <translation>DIGITALNA KIŠA</translation>
+    </message>
+    <message>
+        <source>NONCE  %1     HASH  %2</source>
+        <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+</context>
+<context>
+    <name>OrchardWidget</name>
+    <message>
+        <source>Choose an existing account reported by this wallet. Account numbers need not be consecutive.</source>
+        <translation>Odaberite postojeći račun koji je prijavio ovaj novčanik. Brojevi računa ne moraju biti uzastopni.</translation>
+    </message>
+    <message>
+        <source>Shown as Unknown until the node can report it; never assumed to be zero</source>
+        <translation>Dok čvor ne dostavi podatke, prikazuje se „Nepoznato“. Ne pretpostavlja se nula.</translation>
+    </message>
+    <message>
+        <source>What this payment does</source>
+        <translation>Šta se dešava pri plaćanju</translation>
+    </message>
+    <message>
+        <source>Who receives it</source>
+        <translation>Ko prima uplatu</translation>
+    </message>
+    <message>
+        <source>Amount in DIN (up to 8 decimals)</source>
+        <translation>Iznos u DIN (do 8 decimala)</translation>
+    </message>
+    <message>
+        <source>Network fee in DIN</source>
+        <translation>Mrežna naknada u DIN</translation>
+    </message>
+    <message>
+        <source>Optional private note to the recipient</source>
+        <translation>Neobavezna privatna poruka primaocu</translation>
+    </message>
+    <message>
+        <source>Only the recipient can read it (up to 512 bytes)</source>
+        <translation>Samo primalac može pročitati poruku (do 512 bajtova)</translation>
+    </message>
+    <message>
+        <source>Public → Orchard   ·   The public funding amount is visible.</source>
+        <translation>Javno → Orchard   ·   Iznos javne uplate je vidljiv.</translation>
+    </message>
+    <message>
+        <source>Orchard → Public   ·   The destination and amount will be public.</source>
+        <translation>Orchard → Javno   ·   Odredište i iznos bit će javni.</translation>
+    </message>
+    <message>
+        <source>Orchard → Orchard   ·   Check the private address and note before review.</source>
+        <translation>Orchard → Orchard   ·   Prije pregleda provjerite privatnu adresu i poruku.</translation>
+    </message>
+    <message>
+        <source>Share this address to be paid privately</source>
+        <translation>Podijelite ovu adresu za privatni prijem uplate</translation>
+    </message>
+    <message>
+        <source>Complete this node&apos;s saved request using its original recipients and fee. This may submit the payment.</source>
+        <translation>Dovršite zahtjev sačuvan na ovom čvoru s izvornim primaocima i naknadom. Time se može poslati uplata.</translation>
+    </message>
+    <message>
+        <source>Connection changed — check the original node</source>
+        <translation>Veza je promijenjena — provjerite prvobitni čvor</translation>
+    </message>
+    <message>
+        <source>An earlier request may still complete on the previous node.</source>
+        <translation>Raniji zahtjev se još može izvršiti na prethodnom čvoru.</translation>
+    </message>
+    <message>
+        <source>Connection changed — reopen the wallet</source>
+        <translation>Veza je promijenjena — ponovo otvorite novčanik</translation>
+    </message>
+    <message>
+        <source>Loading receipt history…</source>
+        <translation>Učitavanje historije potvrda…</translation>
+    </message>
+    <message>
+        <source>Resume saved payment</source>
+        <translation>Nastavi sačuvano plaćanje</translation>
+    </message>
+    <message>
+        <source>Review payment</source>
+        <translation>Pregledaj plaćanje</translation>
+    </message>
+    <message>
+        <source>No payment in progress</source>
+        <translation>Nema plaćanja u toku</translation>
+    </message>
+    <message>
+        <source>Selected account is missing — reopen the wallet</source>
+        <translation>Odabrani račun nedostaje — ponovo otvorite novčanik</translation>
+    </message>
+    <message>
+        <source>No accounts in the authenticated catalog</source>
+        <translation>U provjerenom katalogu nema računa</translation>
+    </message>
+    <message>
+        <source>Select an operation above to see its details.</source>
+        <translation>Za detalje odaberite radnju iznad.</translation>
+    </message>
+    <message>
+        <source>A finished proof is not a payment: it counts only once it is submitted and then confirmed in a block.</source>
+        <translation>Samim dovršetkom dokaza plaćanje nije izvršeno. Računa se tek nakon slanja i potvrde u bloku.</translation>
+    </message>
+    <message>
+        <source>A key that lets someone see every payment of this account. It cannot spend.</source>
+        <translation>Ovaj ključ omogućava uvid u sva plaćanja na ovom računu. Njime se ne može trošiti novac.</translation>
+    </message>
+    <message>
+        <source>Account %1 — checking saved payments</source>
+        <translation>Račun %1 — provjeravam sačuvana plaćanja</translation>
+    </message>
+    <message>
+        <source>Accounts unknown</source>
+        <translation>Računi nisu poznati</translation>
+    </message>
+    <message>
+        <source>Address copied</source>
+        <translation>Adresa je kopirana</translation>
+    </message>
+    <message>
+        <source>Amount (DIN):</source>
+        <translation>Iznos (DIN):</translation>
+    </message>
+    <message>
+        <source>Anyone who has this key can see every payment this account has received and made, and every one it receives or makes from now on. It cannot be taken back once shared. The key cannot spend your money. Give it only to someone who should see all of that, such as an accountant.</source>
+        <translation>Svako ko ima ovaj ključ može vidjeti sve dosadašnje i buduće uplate i isplate na ovom računu. Nakon što podijelite ključ, taj pristup ne možete opozvati. Ključ ne omogućava trošenje vašeg novca. Dajte ga samo osobi koja treba imati uvid u sve te podatke, kao što je vaš računovođa.</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Blok</translation>
+    </message>
+    <message>
+        <source>Building the private proof can take a while. The payment counts only once it is submitted and confirmed.</source>
+        <translation>Izrada dokaza za privatno plaćanje može potrajati. Plaćanje se računa tek nakon slanja i potvrde.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Otkaži</translation>
+    </message>
+    <message>
+        <source>Cancel selected request</source>
+        <translation>Otkaži odabrani zahtjev</translation>
+    </message>
+    <message>
+        <source>Check the payment before anything is sent</source>
+        <translation>Provjerite plaćanje prije bilo kakvog slanja</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Provjera…</translation>
+    </message>
+    <message>
+        <source>Confirmed receipts, including notes already spent. Change is listed separately from incoming payments.</source>
+        <translation>Potvrđeni primici, uključujući već potrošene note. Kusur je prikazan odvojeno od primljenih uplata.</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopiraj</translation>
+    </message>
+    <message>
+        <source>Copy the address to the clipboard</source>
+        <translation>Kopiraj adresu u međuspremnik</translation>
+    </message>
+    <message>
+        <source>Copy the viewing key to the clipboard</source>
+        <translation>Kopiraj ključ za pregled u međuspremnik</translation>
+    </message>
+    <message>
+        <source>Create a fresh private receiving address</source>
+        <translation>Kreiraj novu adresu za privatni prijem</translation>
+    </message>
+    <message>
+        <source>Create the Orchard account in this wallet (account 0). Needs the wallet unlocked.</source>
+        <translation>Kreirajte Orchard račun u ovom novčaniku (račun 0). Novčanik mora biti otključan.</translation>
+    </message>
+    <message>
+        <source>Create the first private receiving account for this wallet.</source>
+        <translation>Kreiraj prvi račun za privatni prijem u ovom novčaniku.</translation>
+    </message>
+    <message>
+        <source>Current payment</source>
+        <translation>Trenutno plaćanje</translation>
+    </message>
+    <message>
+        <source>DIN received</source>
+        <translation>Primljeno u DIN</translation>
+    </message>
+    <message>
+        <source>Fee (DIN):</source>
+        <translation>Naknada (DIN):</translation>
+    </message>
+    <message>
+        <source>Fee:</source>
+        <translation>Naknada:</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Sakrij</translation>
+    </message>
+    <message>
+        <source>History unknown</source>
+        <translation>Historija nije poznata</translation>
+    </message>
+    <message>
+        <source>Keep it private</source>
+        <translation>Zadrži ključ u tajnosti</translation>
+    </message>
+    <message>
+        <source>Let someone see this account's payments</source>
+        <translation>Omogućite nekome uvid u plaćanja ovog računa</translation>
+    </message>
+    <message>
+        <source>New Orchard address</source>
+        <translation>Nova Orchard adresa</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Dalje</translation>
+    </message>
+    <message>
+        <source>No Orchard operations yet.</source>
+        <translation>Još nema Orchard operacija.</translation>
+    </message>
+    <message>
+        <source>No wallet loaded</source>
+        <translation>Nijedan novčanik nije učitan</translation>
+    </message>
+    <message>
+        <source>Note:</source>
+        <translation>Poruka:</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <translation>Operacija</translation>
+    </message>
+    <message>
+        <source>Orchard account</source>
+        <translation>Orchard račun</translation>
+    </message>
+    <message>
+        <source>Orchard balance</source>
+        <translation>Stanje na Orchard računu</translation>
+    </message>
+    <message>
+        <source>Orchard rules are active.</source>
+        <translation>Pravila za Orchard su aktivna.</translation>
+    </message>
+    <message>
+        <source>Orchard — checking activation status with the node…</source>
+        <translation>Orchard — provjeravam status aktivacije na čvoru…</translation>
+    </message>
+    <message>
+        <source>Payment:</source>
+        <translation>Plaćanje:</translation>
+    </message>
+    <message>
+        <source>Payments this wallet started. Incoming payments are not listed here.</source>
+        <translation>Plaćanja pokrenuta iz ovog novčanika. Dolazne uplate nisu prikazane ovdje.</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Nazad</translation>
+    </message>
+    <message>
+        <source>Read the latest authenticated receipt history.</source>
+        <translation>Učitaj najnoviju historiju primitaka čija je autentičnost potvrđena.</translation>
+    </message>
+    <message>
+        <source>Read the next page from this account revision.</source>
+        <translation>Učitaj sljedeću stranicu ove verzije podataka o računu.</translation>
+    </message>
+    <message>
+        <source>Read the previous page from this account revision.</source>
+        <translation>Učitaj prethodnu stranicu ove verzije podataka o računu.</translation>
+    </message>
+    <message>
+        <source>Ready. Review shows the payment before anything is sent.</source>
+        <translation>Sve je spremno. Odaberite „Provjeri“ da vidite plaćanje prije nego što se išta pošalje.</translation>
+    </message>
+    <message>
+        <source>Receive privately</source>
+        <translation>Primi privatno</translation>
+    </message>
+    <message>
+        <source>Received notes</source>
+        <translation>Primljene note</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Osvježi</translation>
+    </message>
+    <message>
+        <source>Remove the viewing key from the screen</source>
+        <translation>Ukloni ključ za pregled s ekrana</translation>
+    </message>
+    <message>
+        <source>Resume selected</source>
+        <translation>Nastavi odabrani zahtjev</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Pokušaj ponovo</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>Provjeri</translation>
+    </message>
+    <message>
+        <source>Send %1 DIN privately</source>
+        <translation>Privatno pošalji %1 DIN</translation>
+    </message>
+    <message>
+        <source>Send payment</source>
+        <translation>Pošalji uplatu</translation>
+    </message>
+    <message>
+        <source>Send privately to an Orchard address</source>
+        <translation>Pošalji privatno na Orchard adresu</translation>
+    </message>
+    <message>
+        <source>Send the same request again. It can never create a second payment.</source>
+        <translation>Ponovo pošaljite isti zahtjev. Time se ne može kreirati drugo plaćanje.</translation>
+    </message>
+    <message>
+        <source>Set up Orchard account</source>
+        <translation>Podesi Orchard račun</translation>
+    </message>
+    <message>
+        <source>Shield %1 DIN</source>
+        <translation>Zaštiti %1 DIN</translation>
+    </message>
+    <message>
+        <source>Shield, send or unshield</source>
+        <translation>Zaštiti, pošalji ili skini zaštitu</translation>
+    </message>
+    <message>
+        <source>Shield: public DIN into Orchard</source>
+        <translation>Zaštiti: prenesi javni iznos u DIN na Orchard račun</translation>
+    </message>
+    <message>
+        <source>Show the key</source>
+        <translation>Prikaži ključ</translation>
+    </message>
+    <message>
+        <source>Show the viewing key of this private account?</source>
+        <translation>Prikazati ključ za pregled ovog privatnog računa?</translation>
+    </message>
+    <message>
+        <source>Show viewing key</source>
+        <translation>Prikaži ključ za pregled</translation>
+    </message>
+    <message>
+        <source>Show viewing key…</source>
+        <translation>Prikaži ključ za pregled…</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Stanje</translation>
+    </message>
+    <message>
+        <source>To continue: %1</source>
+        <translation>Za nastavak %1</translation>
+    </message>
+    <message>
+        <source>To:</source>
+        <translation>Za:</translation>
+    </message>
+    <message>
+        <source>Transaction</source>
+        <translation>Transakcija</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Vrsta</translation>
+    </message>
+    <message>
+        <source>Unshield %1 DIN</source>
+        <translation>Skini zaštitu s iznosa od %1 DIN</translation>
+    </message>
+    <message>
+        <source>Unshield: Orchard to a public address</source>
+        <translation>Skini zaštitu: iz Orchard računa na javnu adresu</translation>
+    </message>
+    <message>
+        <source>Viewing key copied</source>
+        <translation>Ključ za pregled je kopiran</translation>
+    </message>
+    <message>
+        <source>Waiting for verified Orchard history before account setup.</source>
+        <translation>Čekam provjeru historije za Orchard prije podešavanja računa.</translation>
+    </message>
+    <message>
+        <source>Wallet or account changed; ask for the viewing key again.</source>
+        <translation>Novčanik ili račun se promijenio. Ponovo zatražite ključ za pregled.</translation>
+    </message>
+    <message>
+        <source>Wallet selection changed; review the payment again.</source>
+        <translation>Promijenjen je odabir novčanika. Ponovo pregledajte plaćanje.</translation>
+    </message>
+    <message>
+        <source>Your operations</source>
+        <translation>Vaše operacije</translation>
+    </message>
+    <message>
+        <source>check the saved payments before starting another</source>
+        <translation>provjerite sačuvana plaćanja prije pokretanja novog</translation>
+    </message>
+    <message>
+        <source>discover and select an Orchard account</source>
+        <translation>pronađite i odaberite Orchard račun</translation>
+    </message>
+    <message>
+        <source>enter a public address (%1…)</source>
+        <translation>unesite javnu adresu (%1…)</translation>
+    </message>
+    <message>
+        <source>enter an Orchard address (%1…)</source>
+        <translation>unesite Orchard adresu (%1…)</translation>
+    </message>
+    <message>
+        <source>enter an amount in DIN (up to 8 decimals)</source>
+        <translation>unesite iznos u DIN (do 8 decimala)</translation>
+    </message>
+    <message>
+        <source>enter the fee in DIN</source>
+        <translation>unesite naknadu u DIN</translation>
+    </message>
+    <message>
+        <source>enter who receives it</source>
+        <translation>unesite primaoca</translation>
+    </message>
+    <message>
+        <source>load a wallet</source>
+        <translation>učitajte novčanik</translation>
+    </message>
+    <message>
+        <source>lower the amount: this account cannot cover it plus the network fee</source>
+        <translation>smanjite iznos jer na ovom računu nema dovoljno sredstava za iznos i mrežnu naknadu</translation>
+    </message>
+    <message>
+        <source>raise the fee to at least %1 DIN (the network minimum for this payment)</source>
+        <translation>povećajte naknadu na najmanje %1 DIN (minimum koji mreža zahtijeva za ovo plaćanje)</translation>
+    </message>
+    <message>
+        <source>remove the note (public payments cannot carry one)</source>
+        <translation>uklonite poruku (javna plaćanja ne mogu sadržavati poruku)</translation>
+    </message>
+    <message>
+        <source>shorten the note (512 bytes at most)</source>
+        <translation>skratite poruku (najviše 512 bajtova)</translation>
+    </message>
+    <message>
+        <source>unlock the wallet</source>
+        <translation>otključajte novčanik</translation>
+    </message>
+    <message>
+        <source>verify the selected wallet</source>
+        <translation>provjerite odabrani novčanik</translation>
+    </message>
+    <message>
+        <source>wait for Orchard availability on this node</source>
+        <translation>sačekajte da Orchard postane dostupan na ovom čvoru</translation>
+    </message>
+    <message>
+        <source>wait for saved-payment discovery</source>
+        <translation>sačekajte da se završi pretraga sačuvanih plaćanja</translation>
+    </message>
+    <message>
+        <source>wait for the account state</source>
+        <translation>sačekajte podatke o stanju računa</translation>
+    </message>
+    <message>
+        <source>wait for the current payment to finish</source>
+        <translation>sačekajte završetak trenutnog plaćanja</translation>
+    </message>
+</context>
+<context>
+    <name>SwapWidget</name>
+    <message>
+        <source>Pin rate</source>
+        <translation>Zakači kurs</translation>
+    </message>
+    <message>
+        <source>Compare your entries in this session</source>
+        <translation>Uporedi unose u ovoj sesiji</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Otkači</translation>
+    </message>
+    <message>
+        <source>Compare your entries here. No market feed.</source>
+        <translation>Ovdje uporedite svoje unose. Nema tržišnih podataka.</translation>
+    </message>
+    <message>
+        <source>Pinned entry  %1</source>
+        <translation>Zakačeni unos %1</translation>
+    </message>
+</context>
+<context>
+    <name>WalletRecovery</name>
+    <message>
+        <source>Enter a wallet name.</source>
+        <translation>Unesite ime novčanika.</translation>
+    </message>
+    <message>
+        <source>Wallet name must contain letters, numbers, spaces, &apos;-&apos; or &apos;_&apos;.</source>
+        <translation>Za ime novčanika koristite slova, brojeve, razmake, &apos;-&apos; ili &apos;_&apos;.</translation>
+    </message>
+    <message>
+        <source>Wallet name must be 64 characters or fewer.</source>
+        <translation>Ime novčanika može imati najviše 64 znaka.</translation>
+    </message>
+    <message>
+        <source>Restore seed phrase into wallet &apos;%1&apos;?
+
+This creates a new named wallet for migration or recovery.
+If you already have this wallet locally, cancel and use Load + Unlock + Rescan instead.
+The seed phrase restores your Taproot and P2MR addresses and their funds. The restore keeps checking P2MR addresses until it finds 20 unused in a row. P2MR keys imported from a separate seed are not in the phrase: restore those from your wallet backup.
+
+Continue with restore?</source>
+        <translation>Vratiti novčanik „%1“ iz fraze za oporavak?
+
+Za prijenos ili oporavak kreirat će se novi novčanik s imenom.
+Ako ga već imate lokalno, otkažite, učitajte postojeći novčanik, otključajte ga i ponovo skenirajte.
+Fraza za oporavak vraća vaše Taproot i P2MR adrese i sredstva na njima. Pri oporavku se P2MR adrese provjeravaju dok se ne pronađe 20 uzastopnih nekorištenih adresa. P2MR ključevi uvezeni iz druge fraze nisu obuhvaćeni ovom frazom. Vratite ih iz sigurnosne kopije novčanika.
+
+Nastaviti oporavak?</translation>
+    </message>
+    <message>
+        <source>Wallet &apos;%1&apos; was restored, but its P2MR addresses were not recovered (%2).
+
+Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock it, then click Rescan Wallet.</source>
+        <translation>Novčanik „%1“ je vraćen, ali P2MR adrese nisu (%2).
+
+Taproot adrese su vraćene. Za oporavak P2MR sredstava otvorite Novčanik, otključajte ga i kliknite „Ponovo skeniraj novčanik“.</translation>
+    </message>
+    <message>
+        <source>The wallet is still unlocked. Lock it now in Wallet.</source>
+        <translation>Novčanik je i dalje otključan. Odmah ga zaključajte u odjeljku Novčanik.</translation>
+    </message>
+    <message>
+        <source>Wallet &apos;%1&apos; was restored, but its chain rescan failed%2, so its balance and history may be incomplete. Open Wallet and click Rescan Wallet.</source>
+        <translation>Novčanik „%1“ je vraćen, ali ponovno skeniranje lanca nije uspjelo%2. Stanje i historija mogu biti nepotpuni. Otvorite Novčanik i kliknite „Ponovo skeniraj novčanik“.</translation>
+    </message>
+    <message>
+        <source>✅ Restore complete: this wallet&apos;s history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>✅ Oporavak je završen. Provjereni su historija novčanika i P2MR adrese do 20 uzastopnih nekorištenih adresa.</translation>
+    </message>
+    <message>
+        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>🔒 Oporavak nije završen. Otključajte novčanik da pronađe historiju i P2MR sredstva. Do tada stanje može biti nepotpuno.</translation>
+    </message>
+    <message>
+        <source>⏳ Restore in progress: finding this wallet&apos;s history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>⏳ Oporavak je u toku. Traže se historija novčanika i P2MR sredstva. Stanje do završetka može biti nepotpuno.</translation>
+    </message>
+    <message>
+        <source>⚠️ The restore stopped before it finished finding this wallet&apos;s funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>⚠️ Oporavak je prekinut prije nego što su pronađena sva sredstva. Ako je novčanik zaključan, otključajte ga i kliknite „Ponovo skeniraj novčanik“.</translation>
+    </message>
+    <message>
+        <source>⚠️ This wallet&apos;s P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>⚠️ Ovaj novčanik nema glavni P2MR ključ. P2MR sredstva se ne mogu vratiti frazom. Vratite ih iz sigurnosne kopije novčanika.</translation>
+    </message>
+    <message>
+        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>⚠️ Oporavak je nepotpun%1. Ako je novčanik zaključan, otključajte ga i kliknite „Ponovo skeniraj novčanik“.</translation>
+    </message>
+</context>
+<context>
+    <name>RecoveryWordsPolicy</name>
+    <message>
+        <source>&lt;b&gt;Your recovery words are not confirmed.&lt;/b&gt; Write them on paper, keep them offline, then confirm. Back up imported keys separately.</source>
+        <translation>&lt;b&gt;Riječi za oporavak nisu potvrđene.&lt;/b&gt; Zapišite ih na papir, čuvajte ih van mreže, pa potvrdite. Zasebno napravite sigurnosnu kopiju uvezenih ključeva.</translation>
+    </message>
+    <message>
+        <source>Show my recovery words</source>
+        <translation>Prikaži moje riječi za oporavak</translation>
+    </message>
+    <message>
+        <source>I have written down these words and my passphrase</source>
+        <translation>Zapisao/la sam ove riječi i svoju pristupnu frazu</translation>
+    </message>
+    <message>
+        <source>I have written these words down</source>
+        <translation>Zapisao/la sam ove riječi</translation>
+    </message>
+</context>
+<context>
+    <name>ConnectionManager</name>
+    <message>
+        <source>All queued RPC calls processed</source>
+        <translation>Svi RPC pozivi iz reda čekanja su obrađeni</translation>
+    </message>
+    <message>
+        <source>Connecting to daemon...</source>
+        <translation>Povezujem se s daemonom…</translation>
+    </message>
+    <message>
+        <source>Disconnected from daemon</source>
+        <translation>Veza s daemonom je prekinuta</translation>
+    </message>
+    <message>
+        <source>Lost connection to daemon</source>
+        <translation>Izgubljena je veza s daemonom</translation>
+    </message>
+    <message>
+        <source>Lost connection to daemon (cookie missing)</source>
+        <translation>Izgubljena je veza s daemonom (nedostaje kolačić)</translation>
+    </message>
+    <message>
+        <source>Node is not ready yet; checking again every 30 seconds</source>
+        <translation>Čvor još nije spreman. Ponavljam provjeru svakih 30 sekundi</translation>
+    </message>
+    <message>
+        <source>RPC call '%1' queued (daemon not connected)</source>
+        <translation>RPC poziv „%1“ je u redu čekanja (nema veze s daemonom)</translation>
+    </message>
+    <message>
+        <source>Reconnecting in %1 s…</source>
+        <translation>Ponovno povezivanje za %1 s…</translation>
+    </message>
+    <message>
+        <source>Waiting for the daemon to finish starting…</source>
+        <translation>Čekam da se daemon pokrene…</translation>
+    </message>
+    <message>
+        <source>✅ Connected to daemon</source>
+        <translation>✅ Veza s daemonom je uspostavljena</translation>
+    </message>
+</context>
+<context>
+    <name>InfoRow</name>
+    <message>
+        <source>Connections</source>
+        <translation>Veze</translation>
+    </message>
+    <message>
+        <source>Headers</source>
+        <translation>Zaglavlja</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Visina</translation>
+    </message>
+    <message>
+        <source>Next Reward</source>
+        <translation>Sljedeća nagrada</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>Sljedeće prepolovljavanje nagrade</translation>
+    </message>
+    <message>
+        <source>Supply</source>
+        <translation>Količina</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Podešavanjem ovog novčanika uklonjeni su zapisi koje ovaj lanac ne sadrži (broj: %1). Navedeni su u %2, a potpuna kopija novčanika od prije čuva se kao %3, oboje u mapi novčanika. Vaši ključevi su nepromijenjeni, a Vaše stanje sada odgovara ovom lancu.</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Podešavanjem ovog novčanika uklonjen je 1 zapis koji ovaj lanac ne sadrži. Naveden je u %1, a potpuna kopija novčanika od prije čuva se kao %2, oboje u mapi novčanika. Vaši ključevi su nepromijenjeni, a Vaše stanje sada odgovara ovom lancu.</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Neki od tih zapisa bili su plaćanja koja nikada nisu potvrđena. Prije nego što ponovo platite istoj osobi, provjerite s njom: staro plaćanje se i dalje može potvrditi kasnije.</translation>
+    </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Taj zapis je bio plaćanje koje nikada nije potvrđeno. Prije nego što ponovo platite istoj osobi, provjerite s njom: staro plaćanje se i dalje može potvrditi kasnije.</translation>
     </message>
 </context>
 </TS>

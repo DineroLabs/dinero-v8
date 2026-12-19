@@ -2,6 +2,17 @@ cmake_minimum_required(VERSION 3.20)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   project(dinero_orchard_backend LANGUAGES C CXX)
   include(CTest)
+  if(NOT "$ENV{DINERO_SHIELDED_QUALIFICATION}" STREQUAL "1")
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    execute_process(
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../owned_sources/materialize.py"
+      WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../.."
+      RESULT_VARIABLE DINERO_OWNED_RUST_RESULT
+      ERROR_VARIABLE DINERO_OWNED_RUST_ERROR)
+    if(NOT DINERO_OWNED_RUST_RESULT EQUAL 0)
+      message(FATAL_ERROR "Dinero-owned Rust source verification failed: ${DINERO_OWNED_RUST_ERROR}")
+    endif()
+  endif()
 endif()
 if(NOT TARGET secp256k1)
   # Use the repository-pinned library, never a system secp256k1 substitute.
@@ -396,6 +407,8 @@ if(TARGET dinero_chainstate)
     set_tests_properties(OrchardTypedFork PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;mandatory")
     add_test(NAME OrchardBranchReplay COMMAND test_assumeutxo_replay --gtest_filter=OrchardBranchReplay.*)
     set_tests_properties(OrchardBranchReplay PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;mandatory")
+    add_test(NAME OrchardForkBaseline COMMAND test_assumeutxo_replay --gtest_filter=OrchardForkBaseline.*)
+    set_tests_properties(OrchardForkBaseline PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;mandatory")
     add_test(NAME OrchardExtension COMMAND test_assumeutxo_replay --gtest_filter=OrchardExtension.*)
     set_tests_properties(OrchardExtension PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;mandatory")
     add_test(NAME OrchardHistoryCapture COMMAND test_assumeutxo_replay --gtest_filter=OrchardHistoryCapture.*)

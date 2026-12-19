@@ -85,7 +85,8 @@ inline const std::unordered_set<std::string>& ReadOnlyAllowedMethods() {
         "wallet.combinepsbt", "wallet.covenant.inspect", "wallet.covenant.list", "wallet.createrawtransaction",
         "wallet.decoderawtransaction", "wallet.deriveaddress", "wallet.deriveaddresses", "wallet.estimatefee",
         "wallet.generateqrcode", "wallet.getbalance", "wallet.getdescriptorinfo", "wallet.getinfo", "wallet.getlabel",
-        "wallet.getrawtransaction", "wallet.getreceivepolicy", "wallet.getreorginfo", "wallet.getslowreason",
+        "wallet.getrawtransaction", "wallet.getreceivepolicy", "wallet.getreorginfo", "wallet.getrestorestatus",
+        "wallet.getslowreason",
         "wallet.getstatus", "wallet.getsyncstate", "wallet.getsyncstatus", "wallet.gettransaction",
         "wallet.getwalletinfo",  "wallet.listaddresseswithbalances",
           // private descriptors are redacted

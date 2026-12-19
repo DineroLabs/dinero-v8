@@ -125,27 +125,27 @@ void OrchardWidget::setupUi() {
     auto* root = new QVBoxLayout(this);
     root->setSpacing(kGutter);
     root->addWidget(Pill(Tone::Info,
-                         "Orchard — checking activation status with the node…",
+                         tr("Orchard — checking activation status with the node…"),
                          "orchardIntro", this));
 
     // --- Row 1: account | balance ---
-    auto* account = new QGroupBox("Orchard account", this);
+    auto* account = new QGroupBox(tr("Orchard account"), this);
     account->setObjectName("orchardAccount");
     auto* accountGrid = new QGridLayout(account);
     accountSelector_=new QComboBox(account);
     accountSelector_->setObjectName("orchardAccountSelector");
     accountSelector_->setToolTip(tr("Choose an existing account reported by this wallet. Account numbers need not be consecutive."));
-    accountStatus_ = Plain("Accounts unknown", account);
+    accountStatus_ = Plain(tr("Accounts unknown"), account);
     accountStatus_->setObjectName("orchardAccountStatus");
-    createAccount_ = ChromeButton("Set up Orchard account",
-                                  "Create the Orchard account in this wallet (account 0). Needs the wallet unlocked.",
+    createAccount_ = ChromeButton(tr("Set up Orchard account"),
+                                  tr("Create the Orchard account in this wallet (account 0). Needs the wallet unlocked."),
                                   "orchardCreateAccount", account);
     accountGrid->addWidget(accountSelector_,0,0);
     accountGrid->addWidget(accountStatus_, 1, 0);
     accountGrid->addWidget(createAccount_, 2, 0, Qt::AlignLeft);
     connect(accountSelector_,&QComboBox::currentIndexChanged,this,&OrchardWidget::onAccountChanged);
 
-    auto* balanceCard = new QGroupBox("Orchard balance", this);
+    auto* balanceCard = new QGroupBox(tr("Orchard balance"), this);
     balanceCard->setObjectName("orchardBalanceCard");
     auto* balanceLayout = new QVBoxLayout(balanceCard);
     balance_ = Plain(kUnknown, balanceCard);
@@ -157,7 +157,7 @@ void OrchardWidget::setupUi() {
     root->addLayout(row1);
 
     // --- Row 2: pay form | current payment ---
-    auto* pay = new QGroupBox("Shield, send or unshield", this);
+    auto* pay = new QGroupBox(tr("Shield, send or unshield"), this);
     pay->setObjectName("orchardPayForm");
     auto* g = new QGridLayout(pay);
     g->setHorizontalSpacing(12);
@@ -165,70 +165,89 @@ void OrchardWidget::setupUi() {
     g->setColumnStretch(1, 1);
     mode_ = new QComboBox(pay);
     mode_->setObjectName("orchardMode");
-    mode_->addItem("Shield: public DIN into Orchard", "shield");
-    mode_->addItem("Send privately to an Orchard address", "send");
-    mode_->addItem("Unshield: Orchard to a public address", "unshield");
+    mode_->addItem(tr("Shield: public DIN into Orchard"), "shield");
+    mode_->addItem(tr("Send privately to an Orchard address"), "send");
+    mode_->addItem(tr("Unshield: Orchard to a public address"), "unshield");
     mode_->setToolTip(tr("What this payment does"));
     recipient_ = new QLineEdit(pay);
+    recipient_->setLayoutDirection(Qt::LeftToRight);
     recipient_->setObjectName("orchardRecipient");
     recipient_->setToolTip(tr("Who receives it"));
     amount_ = new QLineEdit(pay);
+    amount_->setLayoutDirection(Qt::LeftToRight);
     amount_->setObjectName("orchardAmount");
     amount_->setPlaceholderText("e.g. 1.5");
     amount_->setToolTip(tr("Amount in DIN (up to 8 decimals)"));
     fee_ = new QLineEdit("0.0001", pay);
+    fee_->setLayoutDirection(Qt::LeftToRight);
     fee_->setObjectName("orchardFee");
     fee_->setToolTip(tr("Network fee in DIN"));
     memo_ = new QLineEdit(pay);
     memo_->setObjectName("orchardMemo");
     memo_->setPlaceholderText(tr("Optional private note to the recipient"));
     memo_->setToolTip(tr("Only the recipient can read it (up to 512 bytes)"));
-    g->addWidget(Plain("Payment:", pay), 0, 0);
+    g->addWidget(Plain(tr("Payment:"), pay), 0, 0);
     g->addWidget(mode_, 0, 1);
-    g->addWidget(Plain("To:", pay), 1, 0);
+    auto* route = Plain("", pay);
+    route->setObjectName("orchardRoute");
+    route->setWordWrap(true);
+    route->setStyleSheet("QLabel { background:#20252c; color:#efb573; padding:8px; border-radius:6px; }");
+    const auto describeRoute = [this, route] {
+        const auto kind = mode_->currentData().toString();
+        const auto text = kind == "shield" ? tr("Public → Orchard   ·   The public funding amount is visible.")
+                        : kind == "unshield" ? tr("Orchard → Public   ·   The destination and amount will be public.")
+                        : tr("Orchard → Orchard   ·   Check the private address and note before review.");
+        route->setText(text);
+        mode_->setAccessibleDescription(text);
+    };
+    connect(mode_, &QComboBox::currentIndexChanged, route, describeRoute);
+    describeRoute();
+    g->addWidget(route, 7, 0, 1, 2);
+    g->addWidget(Plain(tr("To:"), pay), 1, 0);
     g->addWidget(recipient_, 1, 1);
-    g->addWidget(Plain("Amount (DIN):", pay), 2, 0);
+    g->addWidget(Plain(tr("Amount (DIN):"), pay), 2, 0);
     g->addWidget(amount_, 2, 1);
-    g->addWidget(Plain("Fee (DIN):", pay), 3, 0);
+    g->addWidget(Plain(tr("Fee (DIN):"), pay), 3, 0);
     g->addWidget(fee_, 3, 1);
-    g->addWidget(Plain("Note:", pay), 4, 0);
+    g->addWidget(Plain(tr("Note:"), pay), 4, 0);
     g->addWidget(memo_, 4, 1);
     formHint_ = Pill(Tone::Warn, "", "orchardFormHint", pay);
     g->addWidget(formHint_, 5, 0, 1, 2);
-    review_ = ChromeButton("Review", "Check the payment before anything is sent", "orchardReview", pay);
+    review_ = ChromeButton(tr("Review"), tr("Check the payment before anything is sent"), "orchardReview", pay);
     g->addWidget(review_, 6, 0, 1, 2, Qt::AlignLeft);
 
-    auto* current = new QGroupBox("Current payment", this);
+    auto* current = new QGroupBox(tr("Current payment"), this);
     current->setObjectName("orchardCurrentPayment");
     auto* cl = new QVBoxLayout(current);
-    paymentState_ = Pill(Tone::Neutral, "No payment in progress", "orchardPaymentState", current);
+    paymentState_ = Pill(Tone::Neutral, tr("No payment in progress"), "orchardPaymentState", current);
     paymentDetail_ = Muted("", current);
     paymentDetail_->setObjectName("orchardPaymentDetail");
     paymentDetail_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    retry_ = ChromeButton("Retry", "Send the same request again. It can never create a second payment.",
+    retry_ = ChromeButton(tr("Retry"), tr("Send the same request again. It can never create a second payment."),
                           "orchardRetry", current);
     retry_->setVisible(false);
     cl->addWidget(paymentState_);
     cl->addWidget(paymentDetail_);
     cl->addWidget(retry_, 0, Qt::AlignLeft);
-    cl->addWidget(Muted("A finished proof is not a payment: it counts only once it is submitted and then "
-                        "confirmed in a block.", current));
+    cl->addWidget(Muted(tr("A finished proof is not a payment: it counts only once it is submitted and then "
+                        "confirmed in a block."), current));
     auto* row2 = new QHBoxLayout;
     ShareRow(row2, pay, current);
     root->addLayout(row2);
 
     // --- Receive ---
-    auto* receive = new QGroupBox("Receive privately", this);
+    auto* receive = new QGroupBox(tr("Receive privately"), this);
     receive->setObjectName("orchardReceive");
     auto* rl = new QHBoxLayout(receive);
-    newAddress_ = ChromeButton("New Orchard address", "Create a fresh private receiving address", "orchardNewAddress",
+    newAddress_ = ChromeButton(tr("New Orchard address"), tr("Create a fresh private receiving address"), "orchardNewAddress",
                                receive);
     receiveAddress_ = new QLineEdit(receive);
+    receiveAddress_->setLayoutDirection(Qt::LeftToRight);
     receiveAddress_->setObjectName("orchardReceiveAddress");
     receiveAddress_->setReadOnly(true);
     receiveAddress_->setToolTip(tr("Share this address to be paid privately"));
     receiveAddress_->setVisible(false);
-    copyAddress_ = ChromeButton("Copy", "Copy the address to the clipboard", "orchardCopyAddress", receive);
+    copyAddress_ = ChromeButton(tr("Copy"), tr("Copy the address to the clipboard"), "orchardCopyAddress", receive);
     copyAddress_->setVisible(false);
     receiveAddress_->setMinimumWidth(420);
     rl->addWidget(newAddress_);
@@ -238,19 +257,20 @@ void OrchardWidget::setupUi() {
     root->addWidget(receive);
 
     // --- Viewing key (for an auditor or accountant) ---
-    auto* viewing = new QGroupBox("Let someone see this account's payments", this);
+    auto* viewing = new QGroupBox(tr("Let someone see this account's payments"), this);
     viewing->setObjectName("orchardViewing");
     auto* vl = new QHBoxLayout(viewing);
-    viewingKeyButton_ = ChromeButton(QString::fromUtf8("Show viewing key…"),
-        "A key that lets someone see every payment of this account. It cannot spend.", "orchardViewingKeyButton", viewing);
+    viewingKeyButton_ = ChromeButton(tr("Show viewing key…"),
+        tr("A key that lets someone see every payment of this account. It cannot spend."), "orchardViewingKeyButton", viewing);
     viewingKey_ = new QLineEdit(viewing);
+    viewingKey_->setLayoutDirection(Qt::LeftToRight);
     viewingKey_->setObjectName("orchardViewingKey");
     viewingKey_->setReadOnly(true);
     viewingKey_->setMinimumWidth(420);
     viewingKey_->setVisible(false);
-    copyViewingKey_ = ChromeButton("Copy", "Copy the viewing key to the clipboard", "orchardCopyViewingKey", viewing);
+    copyViewingKey_ = ChromeButton(tr("Copy"), tr("Copy the viewing key to the clipboard"), "orchardCopyViewingKey", viewing);
     copyViewingKey_->setVisible(false);
-    hideViewingKey_ = ChromeButton("Hide", "Remove the viewing key from the screen", "orchardHideViewingKey", viewing);
+    hideViewingKey_ = ChromeButton(tr("Hide"), tr("Remove the viewing key from the screen"), "orchardHideViewingKey", viewing);
     hideViewingKey_->setVisible(false);
     vl->addWidget(viewingKeyButton_);
     vl->addWidget(viewingKey_, 1);
@@ -266,18 +286,18 @@ void OrchardWidget::setupUi() {
     root->addWidget(status_);
 
     // --- Your operations (payments you started; not incoming history) ---
-    auto* ops = new QGroupBox("Your operations", this);
+    auto* ops = new QGroupBox(tr("Your operations"), this);
     ops->setObjectName("orchardOperations");
     auto* ol = new QVBoxLayout(ops);
-    ol->addWidget(Muted("Payments this wallet started. Incoming payments are not listed here.", ops));
-    operationsEmpty_ = new QLabel("No Orchard operations yet.", ops);
+    ol->addWidget(Muted(tr("Payments this wallet started. Incoming payments are not listed here."), ops));
+    operationsEmpty_ = new QLabel(tr("No Orchard operations yet."), ops);
     operationsEmpty_->setObjectName("orchardOperationsEmpty");
     operationsEmpty_->setAlignment(Qt::AlignCenter);
     operationsEmpty_->setStyleSheet(
         "QLabel { color: #8b949e; padding: 24px; border: 1px dashed #3d434d; border-radius: 8px; background: transparent; }");
     operations_ = new QTableWidget(0, 3, ops);
     operations_->setObjectName("orchardOperationsTable");
-    operations_->setHorizontalHeaderLabels({"Operation", "State", "Transaction"});
+    operations_->setHorizontalHeaderLabels({tr("Operation"), tr("State"), tr("Transaction")});
     operations_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     operations_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     operations_->setAlternatingRowColors(true);
@@ -287,19 +307,19 @@ void OrchardWidget::setupUi() {
     ol->addWidget(operations_);
     operations_->setSelectionBehavior(QAbstractItemView::SelectRows);
     operations_->setSelectionMode(QAbstractItemView::SingleSelection);
-    resume_=new QPushButton("Resume selected",ops);
+    resume_=new QPushButton(tr("Resume selected"),ops);
     resume_->setObjectName("orchardResume");
     resume_->setStyleSheet(chromeButtonStyle());
     resume_->setToolTip(tr("Complete this node's saved request using its original recipients and fee. This may submit the payment."));
     ol->addWidget(resume_);
     connect(resume_,&QPushButton::clicked,this,&OrchardWidget::onResumeSelected);
-    cancel_=new QPushButton("Cancel selected request",ops);
+    cancel_=new QPushButton(tr("Cancel selected request"),ops);
     cancel_->setObjectName("orchardCancel");
     cancel_->setStyleSheet(chromeButtonStyle());
     ol->addWidget(cancel_);
     connect(cancel_,&QPushButton::clicked,this,&OrchardWidget::onCancelSelected);
     connect(operations_,&QTableWidget::itemSelectionChanged,this,&OrchardWidget::updateForm);
-    operationDetail_=new QLabel("Select an operation above to see its details.",ops);
+    operationDetail_=new QLabel(tr("Select an operation above to see its details."),ops);
     operationDetail_->setObjectName("orchardOperationDetail");
     operationDetail_->setWordWrap(true);
     operationDetail_->setTextInteractionFlags(Qt::TextSelectableByMouse|Qt::TextSelectableByKeyboard);
@@ -309,19 +329,19 @@ void OrchardWidget::setupUi() {
     connect(operations_,&QTableWidget::itemSelectionChanged,this,&OrchardWidget::showOperationDetail);
     root->addWidget(ops);
 
-    auto* received=new QGroupBox("Received notes",this);
+    auto* received=new QGroupBox(tr("Received notes"),this);
     auto* hl=new QVBoxLayout(received);
-    hl->addWidget(Muted("Confirmed receipts, including notes already spent. Change is listed separately from incoming payments.",received));
-    historyStatus_=new QLabel("History unknown",received);historyStatus_->setObjectName("orchardHistoryStatus");historyStatus_->setWordWrap(true);hl->addWidget(historyStatus_);
+    hl->addWidget(Muted(tr("Confirmed receipts, including notes already spent. Change is listed separately from incoming payments."),received));
+    historyStatus_=new QLabel(tr("History unknown"),received);historyStatus_->setObjectName("orchardHistoryStatus");historyStatus_->setWordWrap(true);hl->addWidget(historyStatus_);
     history_=new QTableWidget(0,4,received);history_->setObjectName("orchardHistoryTable");
-    history_->setHorizontalHeaderLabels({"Type","DIN received","Block","Transaction"});
+    history_->setHorizontalHeaderLabels({tr("Type"),tr("DIN received"),tr("Block"),tr("Transaction")});
     history_->setStyleSheet("QTableWidget { background: #181b20; alternate-background-color: #242932; color: #d6dde6; selection-background-color: #3e4550; selection-color: #f2f5f8; }");
     history_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);history_->verticalHeader()->setVisible(false);
     history_->setEditTriggers(QAbstractItemView::NoEditTriggers);history_->setAlternatingRowColors(true);history_->setMaximumHeight(210);history_->setVisible(false);hl->addWidget(history_);
     auto* hp=new QHBoxLayout();
-    historyRefresh_=ChromeButton("Refresh","Read the latest authenticated receipt history.","orchardHistoryRefresh",received);
-    historyPrevious_=ChromeButton("Previous","Read the previous page from this account revision.","orchardHistoryPrevious",received);
-    historyNext_=ChromeButton("Next","Read the next page from this account revision.","orchardHistoryNext",received);
+    historyRefresh_=ChromeButton(tr("Refresh"),tr("Read the latest authenticated receipt history."),"orchardHistoryRefresh",received);
+    historyPrevious_=ChromeButton(tr("Previous"),tr("Read the previous page from this account revision."),"orchardHistoryPrevious",received);
+    historyNext_=ChromeButton(tr("Next"),tr("Read the next page from this account revision."),"orchardHistoryNext",received);
     hp->addWidget(historyRefresh_);hp->addStretch();hp->addWidget(historyPrevious_);hp->addWidget(historyNext_);hl->addLayout(hp);root->addWidget(received);
     connect(historyRefresh_,&QPushButton::clicked,this,[this]{requestHistory(0);});
     connect(historyPrevious_,&QPushButton::clicked,this,[this]{if(historySnapshot_ && historySnapshot_->offset)requestHistory(historySnapshot_->offset>=100?historySnapshot_->offset-100:0,historySnapshot_->revision);});
@@ -332,12 +352,12 @@ void OrchardWidget::setupUi() {
     connect(newAddress_, &QPushButton::clicked, this, &OrchardWidget::onNewAddress);
     connect(viewingKeyButton_, &QPushButton::clicked, this, &OrchardWidget::onExportViewingKey);
     connect(copyViewingKey_, &QPushButton::clicked, this,
-            [this] { QApplication::clipboard()->setText(viewingKey_->text()); showStatus("Viewing key copied", false); });
+            [this] { QApplication::clipboard()->setText(viewingKey_->text()); showStatus(tr("Viewing key copied"), false); });
     connect(hideViewingKey_, &QPushButton::clicked, this, [this] { hideViewingKey(); updateForm(); });
     connect(review_, &QPushButton::clicked, this, &OrchardWidget::onReview);
     connect(retry_, &QPushButton::clicked, this, &OrchardWidget::onRetry);
     connect(copyAddress_, &QPushButton::clicked, this,
-            [this] { QApplication::clipboard()->setText(receiveAddress_->text()); showStatus("Address copied", false); });
+            [this] { QApplication::clipboard()->setText(receiveAddress_->text()); showStatus(tr("Address copied"), false); });
     for (auto* e : {recipient_, amount_, fee_, memo_}) connect(e, &QLineEdit::textChanged, this, &OrchardWidget::updateForm);
     connect(fee_, &QLineEdit::textEdited, this, [this] { feeChosenByUser_ = true; });
     estimateTimer_ = new QTimer(this);
@@ -369,7 +389,7 @@ void OrchardWidget::setWalletScope(const QString& walletName) {
     callInFlight_ = false;
     operationsInFlight_=balanceInFlight_=activationInFlight_=false;
     poll_->stop();
-    accountStatus_->setText(wallet_.isEmpty() ? "No wallet loaded" : "Checking…");
+    accountStatus_->setText(wallet_.isEmpty() ? tr("No wallet loaded") : tr("Checking…"));
     forgetBalance();
     receiveAddress_->clear();
     receiveAddress_->setVisible(false);
@@ -487,7 +507,7 @@ void OrchardWidget::onAccountChanged(int index) {
         receiveAddress_->setText(next.firstReceiveAddress);
         receiveAddress_->setVisible(true);copyAddress_->setVisible(true);
     }
-    accountStatus_->setText(QString("Account %1 — checking saved payments").arg(account_));
+    accountStatus_->setText(tr("Account %1 — checking saved payments").arg(account_));
     showPayment();refreshOperations();refreshBalance();refreshHistory();
     activationInFlight_=true;send("activation",OC::kActivationStatus,{});updateForm();
     markRead();
@@ -554,18 +574,18 @@ void OrchardWidget::hideViewingKey() {
 void OrchardWidget::onExportViewingKey() {
     if(!accountKnown() || !unlocked_ || !OC::ValidBinding(walletBinding_) || viewingKeyInFlight_)return;
     const auto generation=generation_;const auto binding=walletBinding_;
-    QMessageBox box(this);box.setWindowTitle("Show viewing key");box.setIcon(QMessageBox::Warning);
-    box.setText("Show the viewing key of this private account?");
-    box.setInformativeText("Anyone who has this key can see every payment this account has received and made, "
+    QMessageBox box(this);box.setWindowTitle(tr("Show viewing key"));box.setIcon(QMessageBox::Warning);
+    box.setText(tr("Show the viewing key of this private account?"));
+    box.setInformativeText(tr("Anyone who has this key can see every payment this account has received and made, "
                            "and every one it receives or makes from now on. It cannot be taken back once shared. "
                            "The key cannot spend your money. Give it only to someone who should see all of that, "
-                           "such as an accountant.");
-    auto* go=box.addButton("Show the key",QMessageBox::AcceptRole);
-    auto* keep=box.addButton("Keep it private",QMessageBox::RejectRole);box.setDefaultButton(keep);box.exec();
+                           "such as an accountant."));
+    auto* go=box.addButton(tr("Show the key"),QMessageBox::AcceptRole);
+    auto* keep=box.addButton(tr("Keep it private"),QMessageBox::RejectRole);box.setDefaultButton(keep);box.exec();
     if(box.clickedButton()!=go)return;
     // The dialog processes events: act only on the same wallet and account.
     if(generation!=generation_ || binding!=walletBinding_ || !accountKnown() || !unlocked_) {
-        showStatus("Wallet or account changed; ask for the viewing key again.",true);return;
+        showStatus(tr("Wallet or account changed; ask for the viewing key again."),true);return;
     }
     viewingKeyInFlight_=true;
     send("viewkey", OC::kExportViewingKey, OC::ViewingKeyParams(account_));
@@ -692,27 +712,27 @@ void OrchardWidget::updateForm() {
         if (estimateTimer_) { if (key.isEmpty()) estimateTimer_->stop(); else estimateTimer_->start(); }
     }
     QString blocker;
-    if (wallet_.isEmpty()) blocker = "load a wallet";
-    else if (walletBinding_.isEmpty()) blocker = "verify the selected wallet";
-    else if (!activationObserved_) blocker = "wait for Orchard availability on this node";
-    else if (!unlocked_) blocker = "unlock the wallet";
-    else if (!accountKnown()) blocker = "discover and select an Orchard account";
-    else if (revision_ == 0) blocker = "wait for the account state";
-    else if (payment_ && !OF::IsFinal(payment_->state())) blocker = "wait for the current payment to finish";
-    else if (!discoveryReady()) blocker = "wait for saved-payment discovery";
-    else if (hasOtherPendingOperation()) blocker = "check the saved payments before starting another";
-    else if (to.isEmpty()) blocker = "enter who receives it";
+    if (wallet_.isEmpty()) blocker = tr("load a wallet");
+    else if (walletBinding_.isEmpty()) blocker = tr("verify the selected wallet");
+    else if (!activationObserved_) blocker = tr("wait for Orchard availability on this node");
+    else if (!unlocked_) blocker = tr("unlock the wallet");
+    else if (!accountKnown()) blocker = tr("discover and select an Orchard account");
+    else if (revision_ == 0) blocker = tr("wait for the account state");
+    else if (payment_ && !OF::IsFinal(payment_->state())) blocker = tr("wait for the current payment to finish");
+    else if (!discoveryReady()) blocker = tr("wait for saved-payment discovery");
+    else if (hasOtherPendingOperation()) blocker = tr("check the saved payments before starting another");
+    else if (to.isEmpty()) blocker = tr("enter who receives it");
     else if (mode != "unshield" && !OF::LooksLikeOrchardAddress(to, chain_))
-        blocker = "enter an Orchard address (" + OF::OrchardHrp(chain_) + "1…)";
+        blocker = tr("enter an Orchard address (%1…)").arg(OF::OrchardHrp(chain_) + "1");
     else if (mode == "unshield" && !OF::LooksLikeTransparentAddress(to, chain_))
-        blocker = "enter a public address (" + OF::TransparentHrp(chain_) + "1…)";
-    else if (!OF::ParseDin(amount_->text())) blocker = "enter an amount in DIN (up to 8 decimals)";
-    else if (!ParseFee(fee_->text())) blocker = "enter the fee in DIN";
-    else if (estimateInsufficient_) blocker = "lower the amount: this account cannot cover it plus the network fee";
+        blocker = tr("enter a public address (%1…)").arg(OF::TransparentHrp(chain_) + "1");
+    else if (!OF::ParseDin(amount_->text())) blocker = tr("enter an amount in DIN (up to 8 decimals)");
+    else if (!ParseFee(fee_->text())) blocker = tr("enter the fee in DIN");
+    else if (estimateInsufficient_) blocker = tr("lower the amount: this account cannot cover it plus the network fee");
     else if (estimatedFeeUna_ && *ParseFee(fee_->text()) < *estimatedFeeUna_)
-        blocker = QString("raise the fee to at least %1 DIN (the network minimum for this payment)").arg(OF::FormatDin(*estimatedFeeUna_));
-    else if (memo_->text().toUtf8().size() > OC::kMaxMemoBytes) blocker = "shorten the note (512 bytes at most)";
-    else if (mode == "unshield" && !memo_->text().isEmpty()) blocker = "remove the note (public payments cannot carry one)";
+        blocker = tr("raise the fee to at least %1 DIN (the network minimum for this payment)").arg(OF::FormatDin(*estimatedFeeUna_));
+    else if (memo_->text().toUtf8().size() > OC::kMaxMemoBytes) blocker = tr("shorten the note (512 bytes at most)");
+    else if (mode == "unshield" && !memo_->text().isEmpty()) blocker = tr("remove the note (public payments cannot carry one)");
     memo_->setEnabled(mode != "unshield");
     const bool emptyCatalog=accountsSnapshot_ && accountsSnapshot_->accounts.isEmpty();
     // Keep the setup action discoverable while the node is fetching the
@@ -721,8 +741,8 @@ void OrchardWidget::updateForm() {
     createAccount_->setVisible(!wallet_.isEmpty() && (!accountsSnapshot_ || emptyCatalog));
     createAccount_->setEnabled(emptyCatalog && !creatingAccount_ && canChooseAccount() && unlocked_ && activationObserved_ && OC::ValidBinding(walletBinding_));
     createAccount_->setToolTip(!accountsSnapshot_
-        ? "Waiting for verified Orchard history before account setup."
-        : "Create the first private receiving account for this wallet.");
+        ? tr("Waiting for verified Orchard history before account setup.")
+        : tr("Create the first private receiving account for this wallet."));
     accountSelector_->setEnabled(accountsSnapshot_ && canChooseAccount() && OC::ValidBinding(walletBinding_));
     newAddress_->setEnabled(accountKnown() && unlocked_ && activationObserved_ && OC::ValidBinding(walletBinding_) && revision_!=0);
     viewingKeyButton_->setEnabled(accountKnown() && unlocked_ && OC::ValidBinding(walletBinding_) && !viewingKeyInFlight_);
@@ -744,8 +764,8 @@ void OrchardWidget::updateForm() {
             : "Remove this queued request. Nothing was sent for it; what it set aside is released.");
     }
     historyRefresh_->setEnabled(!historyInFlight_ && accountKnown() && OC::ValidBinding(walletBinding_));
-    formHint_->setText(blocker.isEmpty() ? "Ready. Review shows the payment before anything is sent."
-                                         : "To continue: " + blocker);
+    formHint_->setText(blocker.isEmpty() ? tr("Ready. Review shows the payment before anything is sent.")
+                                         : tr("To continue: %1").arg(blocker));
     formHint_->setStyleSheet(PayCollectPolicy::pillStyle(blocker.isEmpty() ? Tone::Good : Tone::Warn));
 }
 
@@ -770,18 +790,19 @@ void OrchardWidget::onReview() {
     QMessageBox box(this);
     box.setWindowTitle(tr("Review payment"));
     box.setIcon(QMessageBox::Information);
-    box.setText("<b>" + QString(mode == "shield" ? "Shield %1 DIN" : mode == "send" ? "Send %1 DIN privately"
-                                                                                    : "Unshield %1 DIN")
+    box.setText("<b>" + (mode == "shield" ? tr("Shield %1 DIN") : mode == "send" ? tr("Send %1 DIN privately")
+                                                                                    : tr("Unshield %1 DIN"))
                             .arg(OF::FormatDin(*amount)) + "</b>");
     box.setInformativeText(
-        QString("<table style='border-spacing: 6px;'><tr><td><b>To:</b></td><td>%1</td></tr>"
-                "<tr><td><b>Fee:</b></td><td>%2 DIN</td></tr></table><br>"
-                "Building the private proof can take a while. The payment counts only once it is "
-                "submitted and confirmed.")
-            .arg(to.address.toHtmlEscaped(), OF::FormatDin(*fee)));
-    QPushButton* go = box.addButton("Send payment", QMessageBox::AcceptRole);
-    box.addButton(QMessageBox::Cancel);
-    box.setDefaultButton(QMessageBox::Cancel);
+        QStringLiteral("<table style='border-spacing: 6px;'><tr><td><b>%1</b></td><td dir='ltr'>%2</td></tr>"
+                       "<tr><td><b>%3</b></td><td dir='ltr'>%4 DIN</td></tr></table><br>%5")
+            .arg(tr("To:").toHtmlEscaped(), to.address.toHtmlEscaped(), tr("Fee:").toHtmlEscaped(),
+                 OF::FormatDin(*fee), tr("Building the private proof can take a while. The payment counts "
+                                         "only once it is submitted and confirmed.").toHtmlEscaped()));
+    QPushButton* go = box.addButton(tr("Send payment"), QMessageBox::AcceptRole);
+    auto* cancel = box.addButton(QMessageBox::Cancel);
+    cancel->setText(tr("Cancel"));
+    box.setDefaultButton(cancel);
     box.exec();
     if (box.clickedButton() != go) return;
     // A modal dialog processes wallet-switch events. Approval is for the
@@ -789,7 +810,7 @@ void OrchardWidget::onReview() {
     if (reviewedGeneration!=generation_ || reviewedBinding!=walletBinding_ ||
         !unlocked_ || !activationObserved_ || !discoveryReady() || hasOtherPendingOperation() ||
         (payment_ && !OF::IsFinal(payment_->state()))) {
-        showStatus("Wallet selection changed; review the payment again.",true);return;
+        showStatus(tr("Wallet selection changed; review the payment again."),true);return;
     }
     startPayment(std::move(r));
 }
@@ -1118,7 +1139,7 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
         const auto state=observed?observed->state:QString();
         activationObserved_=observed && observed->activeAtTip && observed->walletBackend && observed->nodeSupported;
         auto* intro=findChild<QLabel*>("orchardIntro");
-        if (intro) intro->setText(activationObserved_ ? "Orchard rules are active."
+        if (intro) intro->setText(activationObserved_ ? tr("Orchard rules are active.")
             : observed && !observed->nodeSupported ? observed->nodeNotice
             : state=="unscheduled" ? "Orchard activation is not scheduled on this node."
             : state=="scheduled" ? "Orchard is scheduled but not active on this node."

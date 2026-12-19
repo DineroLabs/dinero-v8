@@ -323,6 +323,21 @@ set_tests_properties(DaemonStartupPolicy PROPERTIES
   TIMEOUT 5
 )
 
+# Desktop wallet-recovery decisions (status parsing, next step, marker). Pure
+# C++ for the same reason as DaemonStartupPolicy: CI builds without Qt.
+add_executable(test_wallet_recovery_policy
+  qt/tests/test_wallet_recovery_policy.cpp
+  qt/src/walletrecoverypolicy.cpp
+)
+target_include_directories(test_wallet_recovery_policy PRIVATE
+  ${CMAKE_SOURCE_DIR}/qt/src
+)
+add_test(NAME WalletRecoveryPolicy COMMAND test_wallet_recovery_policy)
+set_tests_properties(WalletRecoveryPolicy PROPERTIES
+  LABELS "qt;wallet;regression"
+  TIMEOUT 5
+)
+
 # Keep this source-level regression in the default non-Qt test build. The
 # Windows failure is caused by styling semantics, and CI's ordinary full-test
 # lane deliberately configures DINERO_BUILD_QT=OFF.
@@ -1630,6 +1645,14 @@ endif()
 # Behavior-matrix regression for the canonical sync snapshot (#439). Pure logic:
 # includes only consensus/header_convergence.h, so it links nothing heavy and
 # runs in milliseconds. See docs/architecture/sync-state-behavior-matrix.md.
+# Mining tip-freshness rules (header-only, links nothing).
+if(EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_mining_tip_freshness.cpp)
+  add_executable(test_mining_tip_freshness tests/mining/test_mining_tip_freshness.cpp)
+  target_include_directories(test_mining_tip_freshness PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  add_test(NAME MiningTipFreshness COMMAND test_mining_tip_freshness)
+  set_tests_properties(MiningTipFreshness PROPERTIES LABELS "mining;mandatory" TIMEOUT 60)
+endif()
+
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_sync_snapshot_matrix.cpp)
   add_executable(test_sync_snapshot_matrix
     tests/consensus/test_sync_snapshot_matrix.cpp
@@ -6310,6 +6333,18 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
     add_test(NAME WalletV3UnlockRequired COMMAND test_assumeutxo_replay
       --gtest_filter=WalletV3RecoveryRoute.LockedUnenrolledWalletReportsUnlockRequired)
     set_tests_properties(WalletV3UnlockRequired PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    # A complete wallet between durable and published heights reports the
+    # retryable catch-up on every balance route, not a bare error.
+    add_test(NAME WalletV3HeightPublication COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3RecoveryRoute.HeightPublicationPendingReportsCatchingUp)
+    set_tests_properties(WalletV3HeightPublication PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    # Typed reconcile refusal: history not on this chain / unconfirmed shields,
+    # rows above the checked tip keep catching up, never-mined sends cancel only
+    # at a known tip, sends confirmed after the copy record their height, a
+    # no-coins wallet reconciles.
+    add_test(NAME WalletV3ReconcileRefusal COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3RecoveryRoute.HistoryNotOnChainIsSetAsideAtAKnownTip:WalletV3RecoveryRoute.SetAsideFileIsNeverOverwrittenAndARetryReusesIt:WalletV3RecoveryRoute.SnapshotStartedFolderNeverSetsRowsAside:WalletV3RecoveryRoute.HistoryRecordedDifferentlyIsRecreatedFromTheChain:WalletV3RecoveryRoute.LegacyRowsAboveTheCheckedTipKeepCatchingUp:WalletV3RecoveryRoute.UnconfirmedLegacySendsAreCancelledOnlyAtAKnownTip:WalletV3RecoveryRoute.SendConfirmedAfterTheCopyIsRecordedAtItsHeight:WalletV3RecoveryRoute.UnconfirmedCoinWithoutHistoryIsKeptWhileBehind:WalletV3RecoveryRoute.RealSyncSignalsPeerAboveTheTipKeepsWaiting:WalletV3RecoveryRoute.RealSyncSignalsAtTheTipCancel:WalletV3RecoveryRoute.PreparedPaymentIsSetAsideAtAKnownTip:WalletV3RecoveryRoute.CancelledSendsInputSpentElsewhereStaysSpent:WalletV3RecoveryRoute.HeightZeroCoinCreatedAndSpentOnChainIsProvedInPlace:WalletV3RecoveryRoute.CancelledSendThatMinesLaterIsFollowedWithChange:WalletV3RecoveryRoute.CancelledSendThatMinesLaterIsFollowedWithoutChange:WalletV3RecoveryRoute.LegacyWalletWithHistoryButNoCoinRowsGetsTheChainBalance:WalletV3RecoveryRoute.LegacySpendWithoutHeightIsNotSyncedYetOrCancelled:WalletV3RecoveryRoute.StaleUnspentRowTakesTheChainsSpend)
+    set_tests_properties(WalletV3ReconcileRefusal PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
     # #939 interim: native (Orchard-owner) wallets on v3 report honestly.
     add_test(NAME WalletV3NativeInterim COMMAND test_assumeutxo_replay
       --gtest_filter=WalletV3NativeInterim.*)
@@ -8905,6 +8940,8 @@ if(NOT WIN32)
 
   add_executable(test_wallet_database_lease
     tests/wallet/test_wallet_database_lease.cpp
+    tests/wallet/test_wallet_name_letters.cpp
+    tests/wallet/test_restore_recovery.cpp
     src/wallet/wallet_worker.cpp
     src/daemon/config.cpp  # GetConfig() for chainstate members GNU ld pulls (Linux qualification fix)
     src/daemon/lightning_stubs.cpp
@@ -8943,6 +8980,12 @@ if(NOT WIN32)
     LABELS "wallet;recovery;persistence;concurrency"
     TIMEOUT 30
   )
+  add_test(NAME WalletNameLetters
+    COMMAND test_wallet_database_lease --gtest_filter=WalletNameLetters.*)
+  set_tests_properties(WalletNameLetters PROPERTIES TIMEOUT 30 LABELS "wallet;regression")
+  add_test(NAME RestoreRecovery
+    COMMAND test_wallet_database_lease --gtest_filter=RestoreRecovery.*)
+  set_tests_properties(RestoreRecovery PROPERTIES TIMEOUT 30 LABELS "wallet;regression")
   add_test(NAME WalletSeedWrite
     COMMAND test_wallet_database_lease --gtest_filter=WalletSeedWriteTest.*)
   set_tests_properties(WalletSeedWrite PROPERTIES TIMEOUT 90 LABELS "wallet;persistence;recovery")
@@ -9044,6 +9087,45 @@ if(NOT WIN32)
     TIMEOUT 30
   )
 endif()
+
+# Paths built from wallet names with non-English letters (wallet/wallet_paths.h).
+# Built on every platform, Windows included, and never given the UTF-8 code
+# page manifest: there it runs in the ANSI code page, where a narrow-string
+# path would name another file.
+add_executable(test_wallet_name_paths
+  tests/wallet/test_wallet_name_paths.cpp
+  src/wallet/wallet_worker.cpp
+  src/daemon/config.cpp
+  src/daemon/lightning_stubs.cpp
+  tests/stubs/mempool_test_stubs.cpp
+  tests/stubs/vault_test_stubs.cpp
+)
+add_dependencies(test_wallet_name_paths gtest gtest_main)
+target_link_libraries(test_wallet_name_paths PRIVATE
+  dinero_pq_wallet_handlers
+  dinero_wallet
+  dinero_chainstate
+  dinero_consensus
+  dinero_crypto
+  jsoncpp_static
+  OpenSSL::Crypto
+  secp256k1
+  RocksDB::rocksdb
+  sqlite3
+  gtest
+  gtest_main
+)
+link_zstd_if_needed(test_wallet_name_paths)
+target_include_directories(test_wallet_name_paths PRIVATE
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_SOURCE_DIR}/src
+  ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+)
+if(APPLE)
+  target_link_libraries(test_wallet_name_paths PRIVATE "-framework Security")
+endif()
+add_test(NAME WalletNamePaths COMMAND test_wallet_name_paths)
+set_tests_properties(WalletNamePaths PROPERTIES TIMEOUT 120 LABELS "wallet;regression")
 
 # Phase 29: Covenant Integration Layer Tests
 # DELETED registration: this test was superseded by Phase C.2, which moved
@@ -10980,6 +11062,36 @@ add_executable(test_orchard_storage_upgrade_notice tests/daemon/test_orchard_sto
 target_include_directories(test_orchard_storage_upgrade_notice PRIVATE ${CMAKE_SOURCE_DIR}/include)
 add_test(NAME OrchardStorageUpgradeNotice COMMAND test_orchard_storage_upgrade_notice)
 set_tests_properties(OrchardStorageUpgradeNotice PROPERTIES LABELS "orchard;storage;smoke" TIMEOUT 30)
+
+# Carrying wallets from an old-snapshot data folder into a full-history one
+# (file-level rules; links only SQLite).
+add_executable(test_wallet_adoption tests/daemon/test_wallet_adoption.cpp src/daemon/wallet_adoption.cpp)
+target_include_directories(test_wallet_adoption PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(test_wallet_adoption PRIVATE sqlite3)
+add_test(NAME WalletAdoption COMMAND test_wallet_adoption)
+set_tests_properties(WalletAdoption PROPERTIES LABELS "daemon;wallet;mandatory" TIMEOUT 60)
+# --repair-db opens wallet_<name>.db only, never the copies kept beside it
+# (links only SQLite).
+add_executable(test_db_repair_wallet_files tests/daemon/test_db_repair_wallet_files.cpp src/daemon/db_repair.cpp)
+target_include_directories(test_db_repair_wallet_files PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/daemon)
+target_link_libraries(test_db_repair_wallet_files PRIVATE sqlite3)
+add_test(NAME DbRepairWalletFiles COMMAND test_db_repair_wallet_files)
+set_tests_properties(DbRepairWalletFiles PROPERTIES LABELS "daemon;wallet;mandatory" TIMEOUT 60)
+# The same folder through the real dinerod: start-up refusals and the
+# first-start conversion to wallet index v3. Starts offline nodes on
+# throwaway folders; needs bash, python3 and a POSIX shell environment.
+if(UNIX AND NOT IOS AND TARGET dinerod)
+  add_test(NAME WalletRecoveryFolderStartup
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_recovery_folder_startup.sh $<TARGET_FILE:dinerod>
+            $<IF:$<BOOL:${DINERO_BUILD_ORCHARD_BACKEND}>,orchard,no-orchard>)
+  set_tests_properties(WalletRecoveryFolderStartup PROPERTIES
+    LABELS "daemon;wallet;mandatory" TIMEOUT 600 RUN_SERIAL TRUE)
+  # The copy killed at random moments: always safe, always completed by a rerun.
+  add_test(NAME WalletAdoptionInterrupted
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_adoption_interrupted.sh $<TARGET_FILE:dinerod> 24)
+  set_tests_properties(WalletAdoptionInterrupted PROPERTIES
+    LABELS "daemon;wallet;mandatory" TIMEOUT 600 RUN_SERIAL TRUE)
+endif()
 
 # Generated offline-copy qualification only. Not installed or linked into
 # dinerod/NodeCore: whole-datadir eligibility and cutover remain separate gates.
@@ -15700,6 +15812,12 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_forward_sync_activation_retry.cp
   target_include_directories(test_forward_sync_activation_retry PRIVATE
     ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/include)
   add_test(NAME ForwardSyncActivationRetry COMMAND test_forward_sync_activation_retry)
+  # A pass over many stored-but-unconnected blocks must not walk each one's
+  # whole ancestry (a full sync slowed to a crawl once blocks connect one at a time).
+  add_test(NAME ForwardImportCost
+    COMMAND test_forward_sync_activation_retry --forward-import-cost)
+  set_tests_properties(ForwardImportCost PROPERTIES
+    LABELS "daemon;consensus;regression;mandatory" TIMEOUT 120)
   add_test(NAME CsnLegacyContextRetrySibling
     COMMAND test_forward_sync_activation_retry --csn-abc-legacy-retry-sibling)
   set_tests_properties(CsnLegacyContextRetrySibling PROPERTIES
@@ -16626,6 +16744,17 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/wallet/test_wallet_mainnet_readiness.cpp)
     StagedUnlockLegacyCredentialsPreserved
     InitialOwnerPreservesGeneratedPqAcrossWrapperLoss
     InitialOwnerRecoveryNeverGeneratesHistoricalPq
+    RecoveredPqMasterOutcomeKeptWhileTheWalletIsOpen
+    RecoveredPqMasterIssuedAgainWhenRemovedWhileOpen
+    RecoveredPqMasterRetriedAfterPassingRefusal
+    DeleteRefusedByTheRegistryLeavesTheStoresInPlace
+    DeleteWhoseStoresCannotBeMovedStillDeletes
+    DeleteRefusedWhenTheWalletDatabaseCannotBeRead
+    StoresMovedAsideAllOrNothing
+    DeleteMovesTheSetAsideCopiesToLeftover
+    CreateMovesAnEarlierWalletsSetAsideCopiesAside
+    RenameCarriesTheSetAsideCopiesAndItsNotice
+    SetupRefusalDoesNotSendUsersToSupport
     InitialOwnerBindingAndConsumedGeneration
     InitialOwnerSeedAndRecordRollbackTogether
     RestoreRefusesUnencryptedAndUnregisteredTargets
@@ -18689,6 +18818,25 @@ if(UNIX AND TARGET dinerod)
     ${CMAKE_SOURCE_DIR}/tests/integration/test_address_history_legacy.py $<TARGET_FILE:dinerod>)
   set_tests_properties(AddressHistoryCoverage PROPERTIES
     TIMEOUT 300 RUN_SERIAL TRUE LABELS "rpc;wallet;regression;mandatory")
+endif()
+
+if(UNIX AND TARGET dinerod)
+  add_test(NAME WalletNameLettersDaemon COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_name_letters.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(WalletNameLettersDaemon PROPERTIES
+    TIMEOUT 600 RUN_SERIAL TRUE LABELS "rpc;wallet;regression")
+  add_test(NAME WalletRename COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_rename.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(WalletRename PROPERTIES
+    TIMEOUT 600 RUN_SERIAL TRUE LABELS "rpc;wallet;regression")
+  add_test(NAME WalletDeleteLeftovers COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_delete_leftovers.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(WalletDeleteLeftovers PROPERTIES
+    TIMEOUT 600 RUN_SERIAL TRUE LABELS "rpc;wallet;regression")
+  add_test(NAME P2MRRestoreFromPhrase COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_p2mr_restore_from_phrase.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(P2MRRestoreFromPhrase PROPERTIES
+    TIMEOUT 2400 RUN_SERIAL TRUE LABELS "rpc;wallet;pq;regression")
 endif()
 
 # Reproduce wingdi.h's ERROR macro on every compiler, including non-Windows CI.

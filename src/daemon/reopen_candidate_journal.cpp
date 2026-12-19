@@ -4,6 +4,7 @@
 #include "daemon/utreexo_tx_reader.h"
 #include "consensus/chainparams.h"
 #include "crypto/sha256.h"
+#include "util/rename_no_replace.h"
 #include <algorithm>
 #include <array>
 #include <cerrno>
@@ -132,6 +133,9 @@ bool Absent(int root,const char* name){
     struct stat st{};if(::fstatat(root,name,&st,AT_SYMLINK_NOFOLLOW)==0)return false;
     Require(errno==ENOENT);return true;
 }
+void PublishJournalFile(int directory, const char* from, const char* to) {
+    Require(util::RenameNoReplaceAt(directory, from, to));
+}
 void WalletName(const std::string& name){
     Require(name.size()<=255&&name.find('\0')==std::string::npos&&
         name.find('/')==std::string::npos&&name.find('\\')==std::string::npos);
@@ -256,10 +260,7 @@ std::unique_ptr<ReopenCandidateJournal> ReopenCandidateJournal::Capture(const Da
         Same(original,Named(dir.value,"candidates.partial"))&&uint64_t(original.st_size)==writer.size);
     Fd current(OpenRoot(guard));Require(Same(Stat(root.value),Stat(current.value))&&Same(Stat(dir.value),Named(root.value,name.c_str())));
     Require(::fchmod(file.value,0400)==0&&::fsync(file.value)==0);
-    // linkat gives no-replace publication. A crash before unlink leaves BOTH
-    // names/nlink2 and therefore refuses, never an assumed complete journal.
-    Require(::linkat(dir.value,"candidates.partial",dir.value,Sealed,0)==0);
-    Require(::unlinkat(dir.value,"candidates.partial",0)==0);
+    PublishJournalFile(dir.value,"candidates.partial",Sealed);
     Require(::fsync(dir.value)==0&&::fsync(root.value)==0);
     auto result=Open(guard,name);Require(result->Count()==rows);result->data_->captured_here=true;return result;
 }
@@ -287,8 +288,8 @@ void ReopenCandidateJournal::SelectForReopen(const DatadirGuard& guard,const std
     Require(::fchmod(file.value,0400)==0&&::fsync(file.value)==0);data_->Check(guard);
     before_publish(); // Any failure from here must leave transport CLOSED.
     data_->captured_here=false;
-    Require(::linkat(root.value,Partial,root.value,Pending,0)==0);
-    Require(::unlinkat(root.value,Partial,0)==0&&::fsync(root.value)==0);
+    PublishJournalFile(root.value,Partial,Pending);
+    Require(::fsync(root.value)==0);
     CheckPending(guard,wallet);
 }
 void ReopenCandidateJournal::CheckPending(const DatadirGuard& guard,const std::string& wallet)const {
@@ -297,10 +298,8 @@ void ReopenCandidateJournal::CheckPending(const DatadirGuard& guard,const std::s
 void ReopenCandidateJournal::ArchivePending(const DatadirGuard& guard,const std::string& wallet){
     CheckPending(guard,wallet);Fd root(OpenRoot(guard));
     const auto archive=std::string(Pending)+".completed-"+data_->name.substr(std::strlen(Prefix));
-    // Preserve completed intent AND original journal. Dual-name interruption
-    // has nlink2 and refuses; do not silently resolve an uncertain completion.
-    Require(::linkat(root.value,Pending,root.value,archive.c_str(),0)==0);
-    Require(::unlinkat(root.value,Pending,0)==0&&::fsync(root.value)==0);
+    PublishJournalFile(root.value,Pending,archive.c_str());
+    Require(::fsync(root.value)==0);
     Require(Control(root.value).empty());data_->Check(guard);
 }
 void ReopenCandidateJournal::ForEach(const DatadirGuard& guard,const std::function<void(const Candidate&)>& visitor)const {

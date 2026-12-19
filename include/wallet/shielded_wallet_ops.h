@@ -105,6 +105,14 @@ UnshieldResult Unshield(UnshieldParams params,
 bool EnsureWalletRuntime(dinero::WalletManager& wallet, std::string* error = nullptr);
 
 /**
+ * Close the cached shielded note store if it belongs to the named wallet, so
+ * nothing keeps using it under that name (call before that wallet's files
+ * are renamed). The store is reopened from disk the next time the wallet is
+ * active.
+ */
+void ReleaseRuntimeStoreOfWallet(const std::string& wallet_name);
+
+/**
  * Prepare a new local shielded note without guessing its eventual
  * on-chain leaf index. The note remains pending until block sync
  * confirms its commitment in the shielded output stream.
