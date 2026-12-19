@@ -1,0 +1,188 @@
+# Data folders with non-English letters on Windows (MSVC).
+#
+# A new user's data folder lives under their profile folder, so a user named
+# "Jürgen", "Ćurić", "Иван" or "山田" runs the node from such a path on the
+# first start. Builds dinerod and dinero-cli with the Windows server release
+# flags and runs tests/integration/test_windows_unicode_datadir.py: for each
+# name, start the node there, create a wallet, restart, reopen it. Also checks
+# that dinerod, dinero-cli, dinero-qt and dinero-seeder carry the UTF-8 code
+# page setting in their manifest.
+#
+# No path filter on purpose: any change can break this, and a user who
+# cannot start the app is worth two Windows builds per pull request.
+name: Windows Unicode Paths
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [dinero-main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-unicode-paths-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unicode-datadir:
+    name: Windows MSVC — data folder with non-English letters
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Cache vendored OpenSSL
+        uses: actions/cache@v4
+        with:
+          path: |
+            third_party/openssl-3.5.7
+          key: windows-msvc-openssl-3.5.7-${{ hashFiles('scripts/build-openssl-vendored.ps1') }}
+
+      - name: Build vendored OpenSSL 3.5.7
+        shell: powershell
+        run: |
+          $env:OPENSSL_VERSION = '3.5.7'
+          .\scripts\build-openssl-vendored.ps1
+
+      - name: Cache vendored curl
+        uses: actions/cache@v4
+        with:
+          path: |
+            third_party/curl-8.21.0
+          key: windows-msvc-curl-8.21.0-${{ hashFiles('scripts/build-curl-vendored.ps1') }}
+
+      - name: Build vendored static libcurl (OpenSSL 3.5.7)
+        shell: powershell
+        run: |
+          $env:OPENSSL_VERSION = '3.5.7'
+          .\scripts\build-curl-vendored.ps1
+
+      - name: Provision curl via runner vcpkg
+        shell: powershell
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install curl:x64-windows --no-print-usage
+
+      - name: Configure (same flags as the Windows server release)
+        shell: powershell
+        run: |
+          cmake -S . -B build-msvc-unicode -G 'Visual Studio 17 2022' -A x64 `
+            -DDINERO_WINDOWS_SERVER_BUILD=ON -DDINERO_BUILD_SEEDER=OFF -DDINERO_BUILD_MINER=OFF `
+            -DDINERO_ENABLE_QUIC=ON -DDINERO_SWAP_LIGHT_BTC=ON `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build dinerod and dinero-cli
+        shell: powershell
+        run: |
+          cmake --build build-msvc-unicode --config Release --parallel 2 --target dinerod dinero-cli
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Show the runner's code page
+        shell: powershell
+        run: |
+          Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage' -Name ACP, OEMCP | Format-List
+
+      - name: Start the node from data folders with non-English letters
+        shell: powershell
+        run: |
+          $daemon = @(Get-ChildItem -Path 'build-msvc-unicode' -Recurse -Filter 'dinerod.exe')
+          $cli = @(Get-ChildItem -Path 'build-msvc-unicode' -Recurse -Filter 'dinero-cli.exe')
+          if ($daemon.Count -ne 1 -or $cli.Count -ne 1) { throw "expected one dinerod.exe and one dinero-cli.exe, found $($daemon.Count) and $($cli.Count)" }
+          python -B tests/integration/test_windows_unicode_datadir.py $daemon[0].FullName $cli[0].FullName 2>&1 | Tee-Object unicode.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Must have run every case, not just exited 0.
+          if (-not (Select-String -Path unicode.log -SimpleMatch 'ALL 6 UNICODE DATA FOLDERS PASSED' -Quiet)) { throw 'the summary line is missing' }
+          if (@(Select-String -Path unicode.log -SimpleMatch 'PASS unicode data folder').Count -ne 6) { throw 'not every data folder case passed' }
+
+      - name: Both programs carry the UTF-8 code page setting
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          .\scripts\ci\check-windows-utf8-manifest.ps1 -BuildDir 'build-msvc-unicode' -Names 'dinerod.exe', 'dinero-cli.exe'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  unicode-desktop-manifest:
+    name: Windows MSVC — dinero-qt and dinero-seeder carry the UTF-8 code page
+    runs-on: windows-2022
+    timeout-minutes: 150
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install Qt 6.9.1 (MSVC 2022 x86_64)
+        uses: jurplel/install-qt-action@48d3ad6db93f3627c8ee7a0454bc6f3744f7e730 # v4.3.1
+        with:
+          version: '6.9.1'
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Cache vendored OpenSSL
+        uses: actions/cache@v4
+        with:
+          path: |
+            third_party/openssl-3.5.7
+          key: windows-msvc-openssl-3.5.7-${{ hashFiles('scripts/build-openssl-vendored.ps1') }}
+
+      - name: Build vendored OpenSSL 3.5.7
+        shell: powershell
+        run: |
+          $env:OPENSSL_VERSION = '3.5.7'
+          .\scripts\build-openssl-vendored.ps1
+
+      - name: Cache vendored curl
+        uses: actions/cache@v4
+        with:
+          path: |
+            third_party/curl-8.21.0
+          key: windows-msvc-curl-8.21.0-${{ hashFiles('scripts/build-curl-vendored.ps1') }}
+
+      - name: Build vendored static libcurl (OpenSSL 3.5.7)
+        shell: powershell
+        run: |
+          $env:OPENSSL_VERSION = '3.5.7'
+          .\scripts\build-curl-vendored.ps1
+
+      - name: Provision curl via runner vcpkg
+        shell: powershell
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install curl:x64-windows --no-print-usage
+
+      - name: Configure (desktop flags, no GPU miners)
+        shell: powershell
+        run: |
+          cmake -S . -B build-msvc-qt -G 'Visual Studio 17 2022' -A x64 `
+            -DDINERO_BUILD_QT=ON -DDINERO_BUILD_MINER=OFF -DDINERO_BUILD_SEEDER=ON `
+            -DENABLE_GPU_MINING=OFF -DMINER_ENABLE_CUDA=OFF -DDINERO_QT_ENABLE_SOLO_CUDA=OFF `
+            -DENABLE_GRPC=OFF -DDINERO_ENABLE_QUIC=ON `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" `
+            "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build dinero-qt and dinero-seeder
+        shell: powershell
+        run: |
+          cmake --build build-msvc-qt --config Release --parallel 2 --target dinero-qt dinero-seeder
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Both programs carry the UTF-8 code page setting
+        shell: powershell
+        run: |
+          .\scripts\ci\check-windows-utf8-manifest.ps1 -BuildDir 'build-msvc-qt' -Names 'dinero-qt.exe', 'dinero-seeder.exe'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
