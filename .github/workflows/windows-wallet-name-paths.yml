@@ -1,0 +1,110 @@
+# Wallet names with non-English letters on Windows (MSVC), without the UTF-8
+# code page.
+#
+# Names are UTF-8 and SQLite reads narrow paths as UTF-8. A std::filesystem
+# path built from a narrow string uses the ANSI code page on Windows, so on a
+# Windows that does not honour the UTF-8 code page manifest (before Windows 10
+# 1903), or in a program without it, "Štednja" names another file than the
+# one SQLite created. test_wallet_name_paths is never given the manifest: it
+# runs in the ANSI code page (it checks that), creates wallets named
+# "Štednja" and "山田 表", restarts, and reopens them.
+name: Windows Wallet Name Paths
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [dinero-main]
+    paths:
+      - 'src/wallet/**'
+      - 'include/wallet/**'
+      - 'tests/wallet/**'
+      - 'src/rpc/methods_wallet_context.cpp'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - 'tests/CMakeLists.txt'
+      - 'scripts/build-openssl-vendored.ps1'
+      - 'scripts/build-curl-vendored.ps1'
+      - '.github/workflows/windows-wallet-name-paths.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-wallet-name-paths-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  wallet-name-paths:
+    name: Windows MSVC — wallet names with non-English letters, ANSI code page
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Cache vendored OpenSSL
+        uses: actions/cache@v4
+        with:
+          path: |
+            third_party/openssl-3.5.7
+          key: windows-msvc-openssl-3.5.7-${{ hashFiles('scripts/build-openssl-vendored.ps1') }}
+
+      - name: Build vendored OpenSSL 3.5.7
+        shell: powershell
+        run: |
+          $env:OPENSSL_VERSION = '3.5.7'
+          .\scripts\build-openssl-vendored.ps1
+
+      - name: Cache vendored curl
+        uses: actions/cache@v4
+        with:
+          path: |
+            third_party/curl-8.21.0
+          key: windows-msvc-curl-8.21.0-${{ hashFiles('scripts/build-curl-vendored.ps1') }}
+
+      - name: Build vendored static libcurl (OpenSSL 3.5.7)
+        shell: powershell
+        run: |
+          $env:OPENSSL_VERSION = '3.5.7'
+          .\scripts\build-curl-vendored.ps1
+
+      - name: Provision curl via runner vcpkg
+        shell: powershell
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install curl:x64-windows --no-print-usage
+
+      - name: Configure (same flags as the Windows server release)
+        shell: powershell
+        run: |
+          cmake -S . -B build-msvc-names -G 'Visual Studio 17 2022' -A x64 `
+            -DDINERO_WINDOWS_SERVER_BUILD=ON -DDINERO_BUILD_SEEDER=OFF -DDINERO_BUILD_MINER=OFF `
+            -DDINERO_ENABLE_QUIC=ON -DDINERO_SWAP_LIGHT_BTC=ON `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build test_wallet_name_paths
+        shell: powershell
+        run: |
+          cmake --build build-msvc-names --config Release --parallel 2 --target test_wallet_name_paths
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Show the runner's code page
+        shell: powershell
+        run: |
+          Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage' -Name ACP, OEMCP | Format-List
+
+      - name: Wallets named with non-English letters reopen under their names
+        shell: powershell
+        run: |
+          $exe = @(Get-ChildItem -Path 'build-msvc-names' -Recurse -Filter 'test_wallet_name_paths.exe')
+          if ($exe.Count -ne 1) { throw "expected one test_wallet_name_paths.exe, found $($exe.Count)" }
+          & $exe[0].FullName 2>&1 | Tee-Object names.log
+          $rc = $LASTEXITCODE
+          # Must have run every case, not just exited 0.
+          if ($rc -ne 0) { exit $rc }
+          if (-not (Select-String -Path names.log -SimpleMatch '[  PASSED  ] 9 tests.' -Quiet)) { throw 'not every case ran and passed' }

@@ -8,7 +8,6 @@
 
 // ── Serialization helpers ──────────────────────────────────────────
 
-
 static QString statusToString(TxStatus s) {
     switch (s) {
     case TxStatus::Pending:   return "pending";

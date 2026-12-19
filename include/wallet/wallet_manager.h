@@ -92,6 +92,10 @@ struct Bip39RecoveryMaterial {
 // This enables IsMine logic to query wallet keys for script ownership
 class WalletManager : public WalletNotifier, public dinero::wallet::WalletKeyStore {
 public:
+    // A per-wallet database holds one wallet, under this id (wallet_meta,
+    // the P2MR store). The open wallet's id, and every per-wallet read.
+    static constexpr int kOpenWalletId = 1;
+
 #ifdef FFI_WALLET_ONLY
     explicit WalletManager(const std::string& dataDir,
                            ILogger* logger = nullptr,
@@ -213,6 +217,30 @@ public:
     // when another database session (wallet switch or reopen) is active.
     bool NoteLegacyRecoveryRequiresFullArchive(uint64_t session);
     [[nodiscard]] bool LegacyRecoveryRequiresFullArchive(uint64_t session) const;
+    // Recorded by chainstate when a legacy wallet's full-archive v3
+    // reconcile finds rows that this tip proves can never reconcile: history
+    // the chain does not contain, or sends that never confirmed. Kept for this
+    // database session only (a reopen re-derives it); chainstate re-checks
+    // when the selected tip moves and clears it on success.
+    struct LegacyReconcileRefusal {
+        enum class Kind { HistoryNotOnChain, UnconfirmedSends };
+        Kind kind = Kind::HistoryNotOnChain;
+        uint64_t count = 0;
+        uint32_t first_height = 0;  // HistoryNotOnChain only
+        std::string tip_hash;       // hex of the source tip that was checked
+        [[nodiscard]] std::string Message() const;
+    };
+    // Returns true when this session had no record or a different one, so
+    // callers can log the reason once.
+    bool NoteLegacyReconcileRefusal(uint64_t session, const LegacyReconcileRefusal& refusal);
+    [[nodiscard]] std::optional<LegacyReconcileRefusal> LegacyReconcileRefusalFor(uint64_t session) const;
+    // Also clears the wait reason below.
+    void ClearLegacyReconcileRefusal(uint64_t session);
+    // Why the last legacy reconcile of this session waits (retryable):
+    // "node_behind" (the node does not know it is at the checked tip) or
+    // "rows_above_tip". Same lifetime as the refusal record.
+    void NoteLegacyReconcileWait(uint64_t session, std::string reason);
+    [[nodiscard]] std::optional<std::string> LegacyReconcileWaitFor(uint64_t session) const;
 // A full-archive v3 node has not yet enrolled this wallet, and enrollment
     // needs the wallet's seed: the wallet is locked. Only the user can clear it.
     // #939: a wallet with an Orchard owner that the native v3 route cannot
@@ -220,6 +248,8 @@ public:
     // v8.2.4 (#939): set by wallet.restore on a v3 node; the runtime worker
     // continues Orchard account-0 recovery for that wallet until it completes.
     static constexpr const char* kOrchardAccount0RestorePendingSetting = "orchard_account0_restore_pending_v1";
+    // The P2MR master a wallet restored from its phrase was given (sealed).
+    static constexpr const char* kRecoveredPqMasterSetting = "wallet_recovered_pq_master_v1";
     // v8.2.5: swaps bind to a wallet with an Orchard owner (a delivery
     // identity with binding authority); a legacy-class wallet has none.
     static constexpr const char* kSwapLegacyWalletUnsupported =
@@ -259,6 +289,11 @@ public:
     static constexpr const char* kWalletUnlockRequiredForV3Enrollment =
         "Wallet is locked: unlock it once so this node can finish setting it up. "
         "Addresses and balance appear when setup completes.";
+    // The desktop app matches these two by prefix; keep them byte-identical.
+    static constexpr const char* kWalletHistoryNotOnChainPrefix =
+        "Wallet setup stopped: this wallet records history that is not on this chain";
+    static constexpr const char* kWalletUnconfirmedSendsPrefix =
+        "Wallet setup stopped: this wallet has unconfirmed transactions this node cannot finish";
         static constexpr const char* kLegacyWalletRequiresFullArchive =
         "This wallet's history predates this node's snapshot base, so it cannot be "
         "recovered on this node. Recover it on a full-archive node (full sync from "
@@ -268,6 +303,14 @@ public:
         "Wallet index upgrade required: stop dinerod and run "
         "`dinerod --upgrade-wallet-index-v3 --datadir=<dir>`, then restart. "
         "Balances stay unavailable until the upgrade completes.";
+    // A complete legacy wallet whose durable tip, scan height and in-memory
+    // height are not yet one published height (delivery is still finishing).
+    // Typed so balance readers can report the retryable catch-up state;
+    // what() is unchanged for every other caller.
+    struct HeightPublicationPending final : std::runtime_error {
+        HeightPublicationPending()
+            : std::runtime_error("Legacy transparent wallet height publication pending") {}
+    };
 
     // Descriptor Store integration (inject DescriptorStore pointer for descriptor-based address generation)
     void setDescriptorStore(din::DescriptorStore* descriptor_store) { descriptor_store_ = descriptor_store; }
@@ -530,6 +573,16 @@ public:
         // The caller retains the lease/seed through its own checked completion.
         [[nodiscard]] std::vector<PendingPayment> ReadPendingPaymentsInTransaction(
             const RecoverySeed&);
+        // Legacy v3 recovery only, inside the caller's transaction: removes
+        // the named payments from the retained owner (their inputs become
+        // spendable) and keeps them in a sealed set-aside list that every
+        // later request lookup still consults, so a request whose payment was
+        // set aside is never issued again. Returns the removed payments.
+        std::vector<PendingPayment> SetAsidePendingPaymentsInTransaction(
+            const RecoverySeed&,const std::set<std::string>& txids);
+        // The notice a legacy v3 recovery stored when it set rows aside (JSON:
+        // count, payments, file, backup, tip_height); nullopt when none.
+        [[nodiscard]] std::optional<std::string> RecoverySetAsideNotice() const;
         // Read-only current-wallet coin and ordinary-reservation check under
         // the caller's transaction/seed pin. Does not establish selected-chain
         // unspentness, maturity or admission; that remains the source owner's job.
@@ -671,6 +724,16 @@ public:
      * JSON-RPC — callers must use it in-process only.
      */
     std::optional<std::array<uint8_t, 32>> GetV7PqMasterKey() const;
+
+    /**
+     * For the open unencrypted wallet, when it is a restored wallet with no
+     * PQ master and nothing sealed under one: issues its master, once, in its
+     * own transaction. Called when P2MR keys are first needed (a restore, a
+     * P2MR address request), never by open(): opening a wallet writes
+     * nothing. An encrypted wallet gets it at unlock instead. A failure
+     * leaves P2MR unavailable only.
+     */
+    void ensureRecoveredPqMaster();
 
     /**
      * Walk m/88'/1448'/account'/change/address_index against the
@@ -1375,6 +1438,7 @@ private:
     BalanceSummary ReadBalanceSummaryInTransaction(DatabaseLease&,int64_t,
         const std::set<std::string>& additional_reservations,const RecoverySeed* existing_seed = nullptr) const;
     std::vector<PendingPayment> ReadPendingPaymentsOwned(std::span<const uint8_t> seed) const;
+    std::vector<PendingPayment> ReadSetAsidePaymentsOwned(std::span<const uint8_t> seed) const;
     std::optional<std::vector<uint8_t>> deriveKeyForScriptPubKeyOwned(
         const std::string& script_pubkey, SigningKeyPolicy* policy, bool pinned_signing = false, bool owned_transaction = false);
     void rewriteEncryptionPolicy(const std::string& old_passphrase,
@@ -1385,6 +1449,16 @@ private:
                               bool reset_address_state, const std::string* initial_owner,
                               std::optional<InitialSeedKind> catalog_kind = std::nullopt);
     std::optional<std::array<uint8_t, 32>> loadInitialPqMaster(const std::vector<uint8_t>& seed) const;
+    // The PQ master of a wallet restored from its phrase (kept apart from the
+    // initial-owner envelope, which still says "recovered"); nullopt if none.
+    std::optional<std::array<uint8_t, 32>> loadRecoveredPqMaster(const std::vector<uint8_t>& seed) const;
+    // The wallet's PQ master from either owner: generated (envelope) or
+    // issued after a restore.
+    std::optional<std::array<uint8_t, 32>> loadOwnedPqMaster(const std::vector<uint8_t>& seed) const;
+    // For a restored wallet with no PQ master and nothing sealed under one:
+    // issues a new master, once. Must run inside the caller's transaction.
+    // Returns why it did not issue one ("" when issued or already present).
+    std::string issueRecoveredPqMasterIfEligible(const std::vector<uint8_t>& seed);
     void createWithInitialSeed(const std::string& name,
                                const std::vector<uint8_t>& initial_master_seed,
                                const std::string* authoritative_mnemonic,
@@ -1412,6 +1486,9 @@ private:
     friend class RuntimeWalletRecovery;
     friend class wallet::OrchardAccountDelivery;
     int current_wallet_id_ = -1;
+    // database_session_ in which ensureRecoveredPqMaster's answer became
+    // final (a master, or a lasting refusal); 0 = ask again.
+    uint64_t recovered_pq_master_settled_session_ = 0;
 
     // ═══════════════════════════════════════════════════════════════
     // Per-Wallet Database Architecture
@@ -1422,6 +1499,8 @@ private:
     bool full_archive_v3_legacy_rescans_disabled_ = false; // same lock; one-way per manager
     bool full_archive_v2_legacy_source_ = false; // same lock; one-way per manager
     std::optional<uint64_t> legacy_full_archive_refused_session_; // same lock
+    std::optional<std::pair<uint64_t, LegacyReconcileRefusal>> legacy_reconcile_refusal_; // same lock
+    std::optional<std::pair<uint64_t, std::string>> legacy_reconcile_wait_; // same lock
     size_t database_leases_ = 0; // protected by database_lifecycle_mutex_
     size_t recovery_seeds_ = 0; // same lock; recovery seed must die before last lease
     const std::shared_ptr<const uint8_t> instance_token_ = std::make_shared<const uint8_t>(0);

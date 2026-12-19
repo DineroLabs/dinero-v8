@@ -268,3 +268,6 @@ packaging/mac/snapshot/
 
 # Qt AUTOGEN output from in-source configures
 *_autogen/
+# Materialized, checksum-verified Option A Rust sources; the pinned archive is tracked.
+/rust/owned_sources/materialized/
+/rust/owned_sources/materializing-*/

@@ -3,6 +3,8 @@
 #include <QString>
 #include <QStringList>
 
+class QJsonObject;
+
 QString normalizeWalletName(const QString& rawName);
 QString validateWalletNameInput(const QString& rawName, QString* normalizedName = nullptr);
 
@@ -19,12 +21,15 @@ QString encodeWalletNameForScope(const QString& name);
 // never reach the limits used, so their files and keys are unchanged.
 QString capWalletScope(const QString& scope, int maxLength);
 
+// A wallet name as it goes into a per-wallet file name (the transaction
+// tracker's and the advisory banner's files): encoded as above, anything but
+// [A-Za-z0-9._-] made '_', capped at 200 characters to leave room for the
+// longest prefix and ".json" within the 255-byte file name limit. Empty for
+// an empty name. One function, so both keep naming the same files.
+QString walletScopeFileComponent(const QString& walletScope);
+
 // Key of a wallet's vault withdrawal journal in the settings.
 QString vaultJournalKeyForWalletName(const QString& walletName);
-
-// File-name part for a wallet's tracked transactions and advisory events
-// (empty for no wallet).
-QString walletScopeFileComponent(const QString& walletName);
 
 // Settings group for a wallet's shielded address book and journals.
 QString shieldedSettingsWalletScope(const QString& walletName);
@@ -40,6 +45,29 @@ QString uniqueRestoreName(const QString& base, const QStringList& existing);
 enum class RestoreErrorKind { None, NameExists, Other };
 // Classifies a wallet.restore error; NameExists means the daemon refused to overwrite.
 RestoreErrorKind classifyRestoreError(const QString& error);
+
+// The question asked before a restore. A phrase restores Taproot and P2MR
+// addresses; the restore checks P2MR addresses until 20 in a row are unused.
+QString restoreConfirmationText(const QString& walletName);
+
+// A wallet.restore reply that succeeded but carries "p2mr_error" (its P2MR
+// addresses were not all recovered) or rescan_success=false (its chain rescan
+// failed). Returns the warning to show the user, or an empty string. Asks the
+// user to lock the wallet only when the reply carries wallet_left_unlocked.
+QString restoreReplyWarning(const QString& walletName, const QJsonObject& reply);
+
+// The lasting status of a restore from the phrase, from wallet.getwalletinfo
+// ("restore_recovery"): shown on the Wallet page until it is complete, and
+// once when it is. Empty text when the wallet has no restore status.
+struct RestoreRecoveryNotice {
+  QString text;
+  bool warning = false;   // something needs the user's action
+  bool complete = false;  // the restore has finished finding the wallet's funds
+};
+RestoreRecoveryNotice restoreRecoveryNotice(const QJsonObject& walletInfo);
+
+// Settings key recording that a wallet's completed restore was shown.
+QString restoreCompleteSeenKey(const QString& walletName);
 
 // A name is safe to delete only after the node confirmed that this wizard
 // created the wallet. A timeout leaves ownership unknown: the same name may

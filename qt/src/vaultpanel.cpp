@@ -260,6 +260,7 @@ void VaultPanel::setupUi() {
     account_group_ = new QGroupBox(tr("Vault Balance"));
     auto* acc_layout = new QVBoxLayout(account_group_);
     account_id_input_ = new QLineEdit();
+    account_id_input_->setLayoutDirection(Qt::LeftToRight);
     account_id_input_->setText(activeAccountKey());
     account_id_input_->hide();
 
@@ -295,14 +296,17 @@ void VaultPanel::setupUi() {
     auto* wd_layout = new QVBoxLayout(withdraw_group_);
     auto* wd_form = new QFormLayout();
     withdraw_account_input_ = new QLineEdit(activeAccountKey());
+    withdraw_account_input_->setLayoutDirection(Qt::LeftToRight);
     withdraw_account_input_->hide();
     withdraw_amount_input_ = new QLineEdit(QStringLiteral("0.001"));
+    withdraw_amount_input_->setLayoutDirection(Qt::LeftToRight);
     withdraw_amount_input_->setPlaceholderText("0.00000001");
     withdraw_amount_input_->setValidator(new QRegularExpressionValidator(
         QRegularExpression(QStringLiteral("^(0|[1-9][0-9]{0,10})(?:\\.[0-9]{0,8})?$")),
         withdraw_amount_input_));
     wd_form->addRow("Amount (DIN):", withdraw_amount_input_);
     withdraw_destination_input_ = new QLineEdit();
+    withdraw_destination_input_->setLayoutDirection(Qt::LeftToRight);
     withdraw_destination_input_->setPlaceholderText(tr(
         "din1p… Taproot address"));
     wd_form->addRow("Destination:", withdraw_destination_input_);
@@ -322,6 +326,7 @@ void VaultPanel::setupUi() {
     auto* status_row = new QHBoxLayout();
     status_row->addWidget(new QLabel(tr("Status of:")));
     status_request_id_input_ = new QLineEdit();
+    status_request_id_input_->setLayoutDirection(Qt::LeftToRight);
     status_request_id_input_->setPlaceholderText(tr("withdrawal_id"));
     status_row->addWidget(status_request_id_input_);
     btn_check_status_ = new QPushButton(tr("Check"));

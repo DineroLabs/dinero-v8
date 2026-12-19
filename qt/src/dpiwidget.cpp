@@ -16,7 +16,6 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QScrollArea>
-#include <QCoreApplication>
 
 namespace {
 constexpr int kFormStretch = 3;
@@ -85,6 +84,7 @@ void DpiWidget::clearWalletState() {
     if (invoiceDestLabel_)  invoiceDestLabel_->setText(kEmptyValue);
     if (invoiceAmountLabel_) invoiceAmountLabel_->setText(kEmptyValue);
     if (invoiceExpiryLabel_) invoiceExpiryLabel_->setText(kEmptyValue);
+    if (lifetime_) lifetime_->hide();
     if (invoiceTextEdit_)   invoiceTextEdit_->clear();
     if (packageInputEdit_)  packageInputEdit_->clear();
     if (verifyResultLabel_) verifyResultLabel_->clear();
@@ -135,6 +135,7 @@ void DpiWidget::setupCollectTab() {
 
     createLayout->addWidget(new QLabel(tr("Amount (DIN):")), 0, 0);
     collectAmountEdit_ = new QLineEdit;
+    collectAmountEdit_->setLayoutDirection(Qt::LeftToRight);
     collectAmountEdit_->setObjectName("collectAmount");
     collectAmountEdit_->setPlaceholderText("e.g. 50.0");
     createLayout->addWidget(collectAmountEdit_, 0, 1);
@@ -214,9 +215,19 @@ void DpiWidget::setupCollectTab() {
     invoiceExpiryLabel_ = new QLabel(QString::fromUtf8("\xE2\x80\x94"));
     invoiceExpiryLabel_->setObjectName("collectInvoiceExpiry");
     infoGrid->addWidget(invoiceExpiryLabel_, 3, 1);
+    lifetime_ = new QProgressBar;
+    lifetime_->setObjectName("collectLifetime");
+    lifetime_->setAccessibleName(tr("Invoice time remaining in seconds"));
+    lifetime_->setFixedHeight(7);
+    lifetime_->setTextVisible(false);
+    lifetime_->setStyleSheet("QProgressBar { border:0; background:#373f4b; border-radius:3px; }"
+                            "QProgressBar::chunk { background:#e6a567; border-radius:3px; }");
+    lifetime_->hide();
+    infoGrid->addWidget(lifetime_, 4, 0, 1, 2);
     detailsLayout->addLayout(infoGrid);
 
     invoiceTextEdit_ = new QTextEdit;
+    invoiceTextEdit_->setLayoutDirection(Qt::LeftToRight);
     invoiceTextEdit_->setReadOnly(true);
     invoiceTextEdit_->setMaximumHeight(50);
     detailsLayout->addWidget(invoiceTextEdit_);
@@ -243,6 +254,7 @@ void DpiWidget::setupCollectTab() {
     pastePrompt->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     verifyLayout->addWidget(pastePrompt);
     packageInputEdit_ = new QTextEdit;
+    packageInputEdit_->setLayoutDirection(Qt::LeftToRight);
     packageInputEdit_->setMaximumHeight(60);
     packageInputEdit_->setPlaceholderText(tr("Paste payment package here..."));
     connect(packageInputEdit_, &QTextEdit::textChanged, this, &DpiWidget::updateHints);
@@ -312,6 +324,7 @@ void DpiWidget::setupPayTab() {
     payPrompt->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     inputLayout->addWidget(payPrompt);
     payInvoiceInputEdit_ = new QTextEdit;
+    payInvoiceInputEdit_->setLayoutDirection(Qt::LeftToRight);
     payInvoiceInputEdit_->setObjectName("payInvoiceInput");
     payInvoiceInputEdit_->setMaximumHeight(60);
     payInvoiceInputEdit_->setPlaceholderText(tr("Paste invoice, payment link or address here..."));
@@ -397,6 +410,7 @@ void DpiWidget::setupPayTab() {
     sendPrompt->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     packageLayout->addWidget(sendPrompt);
     packageOutputEdit_ = new QTextEdit;
+    packageOutputEdit_->setLayoutDirection(Qt::LeftToRight);
     packageOutputEdit_->setReadOnly(true);
     packageOutputEdit_->setMaximumHeight(60);
     packageLayout->addWidget(packageOutputEdit_);
@@ -659,14 +673,15 @@ void DpiWidget::onRpcResult(const QString& method, const QJsonValue& result) {
         qint64 ts = static_cast<qint64>(obj["timestamp"].toDouble());
         int expiry = obj["expiry_seconds"].toInt();
         invoiceExpiryTimestamp_ = ts + expiry;
+        lifetime_->setRange(0, qMax(1, expiry));
+        lifetime_->setVisible(expiry > 0 && ts > 0);
+        lifetime_->setToolTip(tr("Expires %1 (local time)").arg(
+            QDateTime::fromSecsSinceEpoch(invoiceExpiryTimestamp_).toString("yyyy-MM-dd hh:mm:ss")));
         countdownTimer_->start();
         onCountdownTick();
 
-        // QR code with Dinero logo overlay (generate at 256 for quality, scale to label)
-        // QR contains raw invoice base64, matching DineroDPI invoice mode.
-        QString logoPath = QCoreApplication::applicationDirPath()
-                           + "/../Resources/Dinero-Coin.png";
-        QImage qr = QrUtil::makeQrWithLogo(collectInvoiceBase64_, logoPath, 320, 4);
+        // The invoice QR encodes the raw base64, as in the mobile wallets.
+        QImage qr = QrUtil::makeQr(collectInvoiceBase64_, 320, 4, /*ecLevel=*/3);
         if (!qr.isNull()) {
             invoiceQrLabel_->setPixmap(
                 QPixmap::fromImage(qr).scaled(invoiceQrLabel_->size(),
@@ -937,6 +952,7 @@ void DpiWidget::onCountdownTick() {
     if (invoiceExpiryTimestamp_ == 0) return;
 
     qint64 remaining = invoiceExpiryTimestamp_ - QDateTime::currentSecsSinceEpoch();
+    lifetime_->setValue(int(qBound(qint64(0), remaining, qint64(lifetime_->maximum()))));
     if (remaining <= 0) {
         invoiceExpiryLabel_->setText(tr("Expired"));
         invoiceExpiryLabel_->setStyleSheet(toneText(Tone::Bad, true));
