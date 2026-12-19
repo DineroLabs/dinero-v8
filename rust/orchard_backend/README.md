@@ -2,14 +2,16 @@
 
 ## Current dependency and qualification scope
 
-The current integration uses **unmodified Orchard 0.16.0 from crates.io**,
-pinned by `Cargo.toml` and by its checksum in `Cargo.lock`. There is no
-`[patch]` entry and no vendored copy. (Until v8.2.8 a local copy carried one
-extra function that replayed an older action shuffle for plans saved by the
-first Orchard builds. It is gone: the wallet cancels an unsigned operation that
-still holds such a plan when it is asked to finish, and
-`committed_saved_plans_rebuild_to_the_recorded_transaction` fails if a library
-upgrade ever changes how current plans rebuild.) The selected bundle is
+The Option A release source uses Dinero's SHA-256-pinned copy of Orchard
+0.16.0 and Halo 2 0.4.0. The two qualified source corrections improve error
+reporting and do not alter proof arithmetic. The full Rust graph resolves from
+the committed Dinero source bundle with Cargo offline; see
+[the source archive guide](../../docs/RUST_SOURCE_ARCHIVE.md). (Until v8.2.8
+a different local copy carried one extra function that replayed an older action
+shuffle for plans saved by the first Orchard builds. It is gone: the wallet
+cancels an unsigned operation that still holds such a plan when it is asked
+to finish, and `committed_saved_plans_rebuild_to_the_recorded_transaction`
+fails if a library upgrade ever changes how current plans rebuild.) The selected bundle is
 `orchard_v2()`, with the `FixedPostNu6_2` circuit key and version-5 commitments.
 
 Host transaction, wallet, provider and desktop integration now exists. Its

@@ -465,6 +465,13 @@ public:
     StatusOr<std::optional<storage::OrchardStoredState>> getOrchardUndoParent(
         const storage::OrchardStoredState& expected_tip) const;
     StatusOr<uint256> getOrchardNullifierOwner(const uint256& nullifier) const;
+    // Orchard state, nullifier and anchor sets after fork block `fork_hash`,
+    // read from ONE snapshot: the undo chain must start at the live state with
+    // outgoing[0] and step through each outgoing block (tip first) to the fork.
+    // Every removed nullifier must be owned by the block whose undo lists it.
+    // Corruption when the chain does not match; Invalid below activation.
+    StatusOr<storage::OrchardForkState> readOrchardStateAtFork(
+        const std::vector<uint256>& outgoing, const uint256& fork_hash) const;
     StatusOr<uint64_t> getOrchardAnchorReferences(const uint256& anchor) const;
     // Ordered, checked logical membership export; caller owns the selected
     // writer across the complete scan. Visitor refusal is not a successful scan.
@@ -841,6 +848,7 @@ private:
     friend class OrchardReindexOwner;
     // Unit-store seeding only; no selected-owner or ancestry authority.
     friend struct OrchardCatalogFixtureTestAccess;
+    friend struct OrchardForkBranchCorruptionTestAccess;
     Status stageOrchardCatalogState(const ChainWriteToken&,const uint256&,
         const std::string&,rocksdb::WriteBatch&);
     Status stageHistoricalCompactCatalogState(const ChainWriteToken&,const uint256&,

@@ -73,6 +73,7 @@ static inline char* mkdtemp(char* tmpl) {
 #include "wallet/bip39.h"
 #include "wallet/taproot_keys.h"
 #include "wallet/wallet_manager.h"
+#include "wallet/wallet_store_files.h"
 #include "wallet/v7_p2mr_store.h"
 #include "wallet/p2mr_address.h"
 #include "wallet/secure_keypair.h"
@@ -1790,17 +1791,487 @@ TEST(WalletMainnetReadiness, InitialOwnerRecoveryNeverGeneratesHistoricalPq) {
         dinero::WalletManager wallet(data);
         assert_rpc_success(dinero::rpc::RpcRestoreWallet(
             make_restore_params("recovered",mnemonic,"","password","bip86"), &wallet));
+        // A restore never recovers or invents the historical (generated)
+        // master: the initial owner stays "recovered", byte for byte. With
+        // nothing sealed under any master yet, the restored wallet gets a new
+        // master of its own (P2MR keys are derived from the phrase; the master
+        // only seals them at rest), issued once and kept apart from the owner.
         const auto owner = wallet.getSetting("wallet_initial_owner_v1");
         ASSERT_FALSE(owner.empty());
         wallet.unlockWallet("password");
-        EXPECT_FALSE(wallet.GetV7PqMasterKey());
-        EXPECT_TRUE(wallet.getSetting("v7_pq_master_key_encrypted").empty());
+        const auto first = wallet.GetV7PqMasterKey();
+        ASSERT_TRUE(first);
+        EXPECT_FALSE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+        EXPECT_FALSE(wallet.getSetting("v7_pq_master_key_encrypted").empty());
         wallet.open("recovered");
         wallet.unlockWallet("password");
-        EXPECT_FALSE(wallet.GetV7PqMasterKey());
+        const auto again = wallet.GetV7PqMasterKey();
+        ASSERT_TRUE(again);
+        EXPECT_EQ(*again, *first);  // the same master after reopening, never a second one
         EXPECT_EQ(wallet.getSetting("wallet_initial_owner_v1"), owner);
-        EXPECT_TRUE(wallet.getSetting("v7_pq_master_key_encrypted").empty());
     }
+    fs::remove_all(root);
+}
+
+namespace {
+// Write transactions begun on `db` (IssuedAddressTransaction: BEGIN IMMEDIATE).
+struct WriteTransactionCount {
+    int value = 0;
+    explicit WriteTransactionCount(sqlite3* db) {
+        sqlite3_trace_v2(db, SQLITE_TRACE_STMT, [](unsigned, void* self, void*, void* sql) {
+            if (sql && std::strncmp(static_cast<const char*>(sql), "BEGIN IMMEDIATE", 15) == 0)
+                ++static_cast<WriteTransactionCount*>(self)->value;
+            return 0;
+        }, this);
+    }
+};
+}  // namespace
+
+// ensureRecoveredPqMaster runs on every P2MR request. Once a wallet's answer
+// cannot change while it is open (it has a master, or it is refused for good),
+// it is not asked again: no write transaction, no envelope decrypt, no log.
+TEST(WalletMainnetReadiness, RecoveredPqMasterOutcomeKeptWhileTheWalletIsOpen) {
+    const auto root = make_temp_dir("din_recovered_pq_outcome_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    const std::string mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    {
+        dinero::WalletManager wallet(data);
+        // A generated wallet: its initial owner carries the master.
+        wallet.createFromGeneratedBip39("generated", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        ASSERT_FALSE(wallet.isWalletEncrypted());
+        WriteTransactionCount generated(wallet.getCurrentDatabase());
+        for (int i = 0; i < 3; ++i) wallet.ensureRecoveredPqMaster();
+        EXPECT_LE(generated.value, 1);
+        EXPECT_TRUE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+
+        // A restored wallet refused for good (a passphrase wrapper exists).
+        assert_rpc_success(dinero::rpc::RpcRestoreWallet(
+            make_restore_params("refused", mnemonic, "", "", "bip86"), &wallet));
+        ASSERT_EQ(sqlite3_exec(wallet.getCurrentDatabase(),
+            "DELETE FROM settings WHERE key='wallet_recovered_pq_master_v1';"
+            "INSERT INTO settings(key,value,updated_at) VALUES('v7_pq_master_key_encrypted','00',0)",
+            nullptr, nullptr, nullptr), SQLITE_OK);
+        wallet.open("refused");
+        WriteTransactionCount refused(wallet.getCurrentDatabase());
+        for (int i = 0; i < 3; ++i) wallet.ensureRecoveredPqMaster();
+        EXPECT_LE(refused.value, 1);
+        EXPECT_TRUE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+
+        // The outcome lasts only while the wallet is open: reopened without
+        // the wrapper, it gets its master.
+        ASSERT_EQ(sqlite3_exec(wallet.getCurrentDatabase(),
+            "DELETE FROM settings WHERE key='v7_pq_master_key_encrypted'", nullptr, nullptr, nullptr), SQLITE_OK);
+        wallet.open("refused");
+        wallet.ensureRecoveredPqMaster();
+        EXPECT_FALSE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+    }
+    fs::remove_all(root);
+}
+
+// An issued master is not kept as an outcome (the setting itself answers):
+// removed while the wallet is open, as a wallet restored by an older release
+// lacks it, it is issued again at the next request.
+TEST(WalletMainnetReadiness, RecoveredPqMasterIssuedAgainWhenRemovedWhileOpen) {
+    const auto root = make_temp_dir("din_recovered_pq_removed_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    const std::string mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    {
+        dinero::WalletManager wallet(data);
+        assert_rpc_success(dinero::rpc::RpcRestoreWallet(
+            make_restore_params("restored", mnemonic, "", "", "bip86"), &wallet));
+        wallet.ensureRecoveredPqMaster();
+        ASSERT_FALSE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+        ASSERT_EQ(sqlite3_exec(wallet.getCurrentDatabase(),
+            "DELETE FROM settings WHERE key='wallet_recovered_pq_master_v1'", nullptr, nullptr, nullptr), SQLITE_OK);
+        wallet.ensureRecoveredPqMaster();
+        EXPECT_FALSE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+    }
+    fs::remove_all(root);
+}
+
+// A refusal that can clear while the wallet is open (its P2MR store is a link
+// to a volume that is not mounted) is asked again: the master is issued once
+// the store can be read.
+TEST(WalletMainnetReadiness, RecoveredPqMasterRetriedAfterPassingRefusal) {
+    const auto root = make_temp_dir("din_recovered_pq_retry_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    const std::string mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    {
+        dinero::WalletManager wallet(data);
+        assert_rpc_success(dinero::rpc::RpcRestoreWallet(
+            make_restore_params("restored", mnemonic, "", "", "bip86"), &wallet));
+        ASSERT_EQ(sqlite3_exec(wallet.getCurrentDatabase(),
+            "DELETE FROM settings WHERE key='wallet_recovered_pq_master_v1'", nullptr, nullptr, nullptr), SQLITE_OK);
+        wallet.open("restored");
+        const fs::path store = wallet.GetV7P2MRStorePath();
+        ASSERT_FALSE(store.empty());
+        ASSERT_FALSE(fs::exists(fs::symlink_status(store)));
+        fs::create_symlink(root / "unmounted" / "store.db", store);
+        wallet.ensureRecoveredPqMaster();
+        EXPECT_TRUE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+        fs::remove(store);
+        wallet.ensureRecoveredPqMaster();
+        EXPECT_FALSE(wallet.getSetting("wallet_recovered_pq_master_v1").empty());
+    }
+    fs::remove_all(root);
+}
+
+namespace {
+std::string ReadAll(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+}
+void WriteAll(const fs::path& file, const std::string& bytes) {
+    std::ofstream(file, std::ios::binary) << bytes;
+}
+// Files under wallets/leftover/, if any.
+size_t LeftoverFiles(const fs::path& wallets) {
+    size_t n = 0;
+    std::error_code ec;
+    if (!fs::exists(wallets / "leftover", ec)) return 0;
+    for (const auto& entry : fs::recursive_directory_iterator(wallets / "leftover"))
+        n += entry.is_regular_file() ? 1 : 0;
+    return n;
+}
+}  // namespace
+
+// wallet.delete is all or nothing: if the registry cannot drop the wallet,
+// it stays registered with its P2MR and note stores where they were (they
+// used to be moved aside first, and left there).
+TEST(WalletMainnetReadiness, DeleteRefusedByTheRegistryLeavesTheStoresInPlace) {
+    const auto root = make_temp_dir("din_delete_registry_refused_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    {
+        dinero::WalletManager wallet(data);
+        wallet.createFromGeneratedBip39("keep", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("other", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open("other");
+        const auto wallets = data / "wallets";
+        WriteAll(wallets / "v7_p2mr_keep.sqlite", "p2mr keys of keep");
+        WriteAll(wallets / "v7_p2mr_keep.sqlite-wal", "p2mr log of keep");
+        {
+            sqlite3* notes = nullptr;
+            ASSERT_EQ(sqlite3_open((wallets / "shielded_notes_keep.sqlite").string().c_str(), &notes), SQLITE_OK);
+            ASSERT_EQ(sqlite3_exec(notes, "CREATE TABLE marker(x)", nullptr, nullptr, nullptr), SQLITE_OK);
+            sqlite3_close(notes);
+        }
+        const auto notes_bytes = ReadAll(wallets / "shielded_notes_keep.sqlite");
+
+        sqlite3* registry = nullptr;
+        ASSERT_EQ(sqlite3_open((data / "wallet_registry.db").string().c_str(), &registry), SQLITE_OK);
+        ASSERT_EQ(sqlite3_exec(registry, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr), SQLITE_OK);
+        EXPECT_THROW(wallet.remove("keep"), std::runtime_error);
+        sqlite3_exec(registry, "ROLLBACK", nullptr, nullptr, nullptr);
+        sqlite3_close(registry);
+
+        EXPECT_TRUE(wallet.exists("keep"));
+        EXPECT_EQ(ReadAll(wallets / "v7_p2mr_keep.sqlite"), "p2mr keys of keep");
+        EXPECT_EQ(ReadAll(wallets / "v7_p2mr_keep.sqlite-wal"), "p2mr log of keep");
+        EXPECT_EQ(ReadAll(wallets / "shielded_notes_keep.sqlite"), notes_bytes);
+        EXPECT_EQ(LeftoverFiles(wallets), 0u);
+        wallet.open("keep");  // still a whole wallet
+        EXPECT_EQ(wallet.current(), "keep");
+        wallet.open("other");
+
+        // Once the registry can drop it, the delete goes through.
+        wallet.remove("keep");
+        EXPECT_FALSE(wallet.exists("keep"));
+        EXPECT_FALSE(fs::exists(wallets / "v7_p2mr_keep.sqlite"));
+        EXPECT_EQ(LeftoverFiles(wallets), 3u);
+    }
+    fs::remove_all(root);
+}
+
+// The registry row goes first, then the stores are moved aside. A move that
+// fails after that (or a crash between the two) leaves a deleted wallet's
+// stores under its name, never a registered wallet whose stores are in
+// wallets/leftover/. A later wallet under the name never picks them up:
+// create() moves them aside first.
+TEST(WalletMainnetReadiness, DeleteWhoseStoresCannotBeMovedStillDeletes) {
+    const auto root = make_temp_dir("din_delete_move_fails_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    {
+        dinero::WalletManager wallet(data);
+        wallet.createFromGeneratedBip39("gone", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("other", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open("other");
+        const auto wallets = data / "wallets";
+        WriteAll(wallets / "v7_p2mr_gone.sqlite", "p2mr keys of gone");
+        WriteAll(wallets / "leftover", "a file where the leftover folder goes");  // the move cannot happen
+
+        ASSERT_NO_THROW(wallet.remove("gone"));
+        EXPECT_FALSE(wallet.exists("gone"));
+        EXPECT_FALSE(fs::exists(wallets / "wallet_gone.db"));
+        EXPECT_EQ(ReadAll(wallets / "v7_p2mr_gone.sqlite"), "p2mr keys of gone");
+
+        // A new wallet under the name sets the old store aside, kept.
+        fs::remove(wallets / "leftover");
+        wallet.createFromGeneratedBip39("gone", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        EXPECT_NE(ReadAll(wallets / "v7_p2mr_gone.sqlite"), "p2mr keys of gone");
+        EXPECT_EQ(LeftoverFiles(wallets), 1u);
+    }
+    fs::remove_all(root);
+}
+
+// The unspent-coin check fails closed: a wallet database that exists but
+// cannot be read counts as holding coins, so the delete is refused and
+// nothing changes. A wallet whose database is missing holds no coins.
+TEST(WalletMainnetReadiness, DeleteRefusedWhenTheWalletDatabaseCannotBeRead) {
+    const auto root = make_temp_dir("din_delete_unreadable_db_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    {
+        dinero::WalletManager wallet(data);
+        wallet.createFromGeneratedBip39("keep", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("lost", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("other", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open("other");
+        const auto wallets = data / "wallets";
+        const auto db = wallets / "wallet_keep.db";
+        ASSERT_TRUE(fs::exists(db));
+        const auto names = [&] {
+            std::vector<std::string> out;
+            for (const auto& e : fs::directory_iterator(wallets)) out.push_back(e.path().filename().string());
+            std::sort(out.begin(), out.end());
+            return out;
+        };
+
+        // An unspent coin refuses the delete, and the check leaves no file
+        // behind (a read-only connection would leave -wal/-shm here).
+        {
+            sqlite3* w = nullptr;
+            ASSERT_EQ(sqlite3_open(db.string().c_str(), &w), SQLITE_OK);
+            ASSERT_EQ(sqlite3_exec(w, "INSERT INTO utxos (wallet_id, txid, vout, address, amount, script_pubkey, height) "
+                                      "VALUES (1, 'aa', 0, 'addr', 5000, '51', 1)", nullptr, nullptr, nullptr), SQLITE_OK);
+            sqlite3_close(w);
+        }
+        const auto before = names();
+        EXPECT_THROW(wallet.remove("keep"), std::runtime_error);
+        EXPECT_TRUE(wallet.exists("keep"));
+        EXPECT_EQ(names(), before);
+        {
+            sqlite3* w = nullptr;
+            ASSERT_EQ(sqlite3_open(db.string().c_str(), &w), SQLITE_OK);
+            ASSERT_EQ(sqlite3_exec(w, "DELETE FROM utxos", nullptr, nullptr, nullptr), SQLITE_OK);
+            sqlite3_close(w);
+        }
+
+        const auto good = ReadAll(db);
+        WriteAll(db, std::string(4096, 'x'));  // not a database
+
+        EXPECT_THROW(wallet.remove("keep"), std::runtime_error);
+        EXPECT_TRUE(wallet.exists("keep"));
+        EXPECT_EQ(ReadAll(db), std::string(4096, 'x'));
+        EXPECT_EQ(LeftoverFiles(wallets), 0u);
+
+        // Readable again, it deletes.
+        WriteAll(db, good);
+        ASSERT_NO_THROW(wallet.remove("keep"));
+        EXPECT_FALSE(wallet.exists("keep"));
+
+        // No database at all: nothing to hold coins, and none is created.
+        fs::remove(wallets / "wallet_lost.db");
+        ASSERT_NO_THROW(wallet.remove("lost"));
+        EXPECT_FALSE(wallet.exists("lost"));
+        EXPECT_FALSE(fs::exists(wallets / "wallet_lost.db"));
+    }
+    fs::remove_all(root);
+}
+
+// A move that fails partway puts back what it had moved, so a wallet's
+// stores are never split between wallets/ and wallets/leftover/.
+TEST(WalletMainnetReadiness, StoresMovedAsideAllOrNothing) {
+    const auto root = make_temp_dir("din_stores_aside_");
+    const auto wallets = root / "wallets";
+    fs::create_directories(wallets);
+    const std::vector<std::string> names = {"v7_p2mr_w.sqlite", "v7_p2mr_w.sqlite-wal", "v7_p2mr_w.sqlite-shm",
+                                            "shielded_notes_w.sqlite"};
+    for (const auto& name : names) WriteAll(wallets / name, "bytes of " + name);
+
+    int calls = 0;
+    const dinero::wallet::StoreRename third_fails =
+        [&](const fs::path& from, const fs::path& to, std::error_code& ec) {
+            if (++calls == 3) { ec = std::make_error_code(std::errc::io_error); return; }
+            fs::rename(from, to, ec);
+        };
+    EXPECT_THROW(dinero::wallet::MoveWalletStoresAside(wallets, "w", third_fails), std::runtime_error);
+    EXPECT_GE(calls, 3);
+    for (const auto& name : names) EXPECT_EQ(ReadAll(wallets / name), "bytes of " + name) << name;
+    EXPECT_EQ(LeftoverFiles(wallets), 0u);
+
+    // A whole move can be put back too (a later step of a delete failed).
+    auto aside = dinero::wallet::MoveWalletStoresAside(wallets, "w");
+    EXPECT_EQ(aside.moved.size(), names.size());
+    EXPECT_FALSE(fs::exists(wallets / "v7_p2mr_w.sqlite"));
+    EXPECT_TRUE(aside.PutBack());
+    for (const auto& name : names) EXPECT_EQ(ReadAll(wallets / name), "bytes of " + name) << name;
+    EXPECT_EQ(LeftoverFiles(wallets), 0u);
+    fs::remove_all(root);
+}
+
+// A node that trimmed a wallet to its chain keeps, beside the wallet's
+// database, a full copy from before and a list of what it removed. Deleting
+// the wallet moves them to wallets/leftover/ with its stores (kept, never
+// destroyed); a later wallet under the same name must not find a copy of the
+// old one under its own name. Files of other wallets, and names that only look
+// alike, stay where they are.
+TEST(WalletMainnetReadiness, DeleteMovesTheSetAsideCopiesToLeftover) {
+    const auto root = make_temp_dir("din_delete_set_aside_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    {
+        dinero::WalletManager wallet(data);
+        wallet.createFromGeneratedBip39("keep", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("other", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open("other");
+        const auto wallets = data / "wallets";
+        ASSERT_TRUE(fs::exists(wallets / "wallet_keep.db"));
+        const std::string tip = "0123456789abcdef";
+        const std::vector<std::string> companions = {
+            "wallet_keep.db.backup-before-set-aside-" + tip + ".sqlite",
+            "wallet_keep.db.backup-before-set-aside-" + tip + ".sqlite.tmp",
+            "wallet_keep.db.recovery-set-aside-" + tip + ".jsonl",
+            "wallet_keep.db.recovery-set-aside-" + tip + "-2.jsonl",
+            "wallet_keep.db.recovery-set-aside-" + tip + ".jsonl.tmp",
+        };
+        const std::vector<std::string> stay = {
+            "wallet_other.db.recovery-set-aside-" + tip + ".jsonl",        // another wallet's
+            "wallet_keep.db.recovery-set-aside-0123456789abcdeg.jsonl",    // not hex
+            "wallet_keep.db.recovery-set-aside-" + tip + "-0.jsonl",       // not a retry number
+            "wallet_keep.db.backup-before-set-aside-" + tip + ".sqlite.bak",
+        };
+        for (const auto& name : companions) WriteAll(wallets / name, "bytes of " + name);
+        for (const auto& name : stay) WriteAll(wallets / name, "bytes of " + name);
+
+        wallet.remove("keep");
+        EXPECT_FALSE(wallet.exists("keep"));
+        for (const auto& name : companions) EXPECT_FALSE(fs::exists(wallets / name)) << name;
+        for (const auto& name : stay) EXPECT_EQ(ReadAll(wallets / name), "bytes of " + name) << name;
+        std::map<std::string, std::string> aside;
+        for (const auto& entry : fs::recursive_directory_iterator(wallets / "leftover"))
+            if (entry.is_regular_file()) aside[entry.path().filename().string()] = ReadAll(entry.path());
+        for (const auto& name : companions) {
+            ASSERT_TRUE(aside.count(name)) << name;
+            EXPECT_EQ(aside[name], "bytes of " + name) << name;
+        }
+        EXPECT_EQ(aside.size(), companions.size());
+
+        // A new wallet under the name starts with none of them.
+        wallet.createFromGeneratedBip39("keep", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        for (const auto& name : companions) EXPECT_FALSE(fs::exists(wallets / name)) << name;
+    }
+    fs::remove_all(root);
+}
+
+namespace {
+// The notice a node stores in the wallet when it sets records aside
+// (runtime_index_delivery.cpp WriteRecoverySetAsideNotice), read or written
+// here directly: the wallet is not open.
+std::string ReadSetAsideNotice(const fs::path& db_file) {
+    sqlite3* db = nullptr;
+    std::string out;
+    if (sqlite3_open_v2(db_file.string().c_str(), &db, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK) {
+        sqlite3_stmt* q = nullptr;
+        if (sqlite3_prepare_v2(db, "SELECT recovery_set_aside_notice FROM wallet_meta WHERE id=1", -1, &q, nullptr) ==
+                SQLITE_OK &&
+            sqlite3_step(q) == SQLITE_ROW && sqlite3_column_type(q, 0) == SQLITE_TEXT)
+            out = reinterpret_cast<const char*>(sqlite3_column_text(q, 0));
+        sqlite3_finalize(q);
+    }
+    sqlite3_close(db);
+    return out;
+}
+void WriteSetAsideNotice(const fs::path& db_file, const std::string& notice) {
+    sqlite3* db = nullptr;
+    ASSERT_EQ(sqlite3_open(db_file.string().c_str(), &db), SQLITE_OK);
+    sqlite3_exec(db, "ALTER TABLE wallet_meta ADD COLUMN recovery_set_aside_notice TEXT", nullptr, nullptr, nullptr);
+    sqlite3_stmt* q = nullptr;
+    ASSERT_EQ(sqlite3_prepare_v2(db, "UPDATE wallet_meta SET recovery_set_aside_notice=? WHERE id=1", -1, &q, nullptr),
+              SQLITE_OK);
+    sqlite3_bind_text(q, 1, notice.c_str(), -1, SQLITE_TRANSIENT);
+    ASSERT_EQ(sqlite3_step(q), SQLITE_DONE);
+    sqlite3_finalize(q);
+    ASSERT_EQ(sqlite3_changes(db), 1);
+    sqlite3_close(db);
+}
+}  // namespace
+
+// Renaming a wallet takes its set-aside copies with it, under the new name,
+// and the notice it keeps names them there: neither is left under the old
+// name for a later wallet of that name to take over. Copies an earlier
+// wallet left under the new name refuse the rename, and nothing moves.
+TEST(WalletMainnetReadiness, RenameCarriesTheSetAsideCopiesAndItsNotice) {
+    const auto root = make_temp_dir("din_rename_set_aside_");
+    ScopedHomeEnv home(root / "home");
+    const auto data = root / "node";
+    fs::create_directories(data);
+    {
+        dinero::WalletManager wallet(data);
+        wallet.createFromGeneratedBip39("keep", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.createFromGeneratedBip39("other", dinero::WalletManager::GenerateBip39Identity(12, "bip39"), "bip39");
+        wallet.open("other");
+        const auto wallets = data / "wallets";
+        const std::string tip = "0123456789abcdef";
+        const std::string list = ".recovery-set-aside-" + tip + ".jsonl";
+        const std::string copy = ".backup-before-set-aside-" + tip + ".sqlite";
+        const std::vector<std::string> tails = {list, copy, ".recovery-set-aside-" + tip + "-2.jsonl"};
+        for (const auto& tail : tails) WriteAll(wallets / ("wallet_keep.db" + tail), "bytes of " + tail);
+        const std::string notice = "{\"count\":2,\"payments\":0,\"file\":\"wallet_keep.db" + list +
+                                   "\",\"backup\":\"wallet_keep.db" + copy + "\",\"tip_height\":198000}";
+        WriteSetAsideNotice(wallets / "wallet_keep.db", notice);
+
+        // An earlier wallet's copy under the new name: refused, nothing moved.
+        // (another tip than this wallet's, so no file of its own would clash).
+        const std::string earlier = ".backup-before-set-aside-fedcba9876543210.sqlite";
+        WriteAll(wallets / ("wallet_taken.db" + earlier), "an earlier wallet's copy");
+        EXPECT_THROW(wallet.rename("keep", "taken"), std::runtime_error);
+        EXPECT_TRUE(wallet.exists("keep"));
+        for (const auto& tail : tails) EXPECT_EQ(ReadAll(wallets / ("wallet_keep.db" + tail)), "bytes of " + tail) << tail;
+        EXPECT_EQ(ReadSetAsideNotice(wallets / "wallet_keep.db"), notice);
+        EXPECT_EQ(ReadAll(wallets / ("wallet_taken.db" + earlier)), "an earlier wallet's copy");
+
+        wallet.rename("keep", "kept");
+        EXPECT_TRUE(wallet.exists("kept"));
+        for (const auto& tail : tails) {
+            EXPECT_FALSE(fs::exists(wallets / ("wallet_keep.db" + tail))) << tail;
+            EXPECT_EQ(ReadAll(wallets / ("wallet_kept.db" + tail)), "bytes of " + tail) << tail;
+        }
+        EXPECT_EQ(ReadSetAsideNotice(wallets / "wallet_kept.db"),
+                  "{\"count\":2,\"payments\":0,\"file\":\"wallet_kept.db" + list + "\",\"backup\":\"wallet_kept.db" +
+                      copy + "\",\"tip_height\":198000}");
+        // The renamed wallet still opens.
+        wallet.open("kept");
+        EXPECT_EQ(wallet.current(), "kept");
+    }
+    fs::remove_all(root);
+}
+
+// Copies an older delete left under a name are moved aside before a new
+// wallet takes the name, the same way its stores are.
+TEST(WalletMainnetReadiness, CreateMovesAnEarlierWalletsSetAsideCopiesAside) {
+    const auto root = make_temp_dir("din_create_set_aside_");
+    const auto wallets = root / "wallets";
+    fs::create_directories(wallets);
+    const std::string file = "wallet_w.db.backup-before-set-aside-0123456789abcdef.sqlite";
+    WriteAll(wallets / file, "old copy");
+    auto aside = dinero::wallet::MoveWalletStoresAside(wallets, "w");
+    ASSERT_EQ(aside.moved.size(), 1u);
+    EXPECT_FALSE(fs::exists(wallets / file));
+    EXPECT_EQ(ReadAll(aside.folder / file), "old copy");
+    EXPECT_TRUE(aside.PutBack());
+    EXPECT_EQ(ReadAll(wallets / file), "old copy");
     fs::remove_all(root);
 }
 
@@ -2622,4 +3093,19 @@ TEST(WalletMainnetReadiness, WalletSelectionWriteFailureAndLegacyFallback) {
     // A present but broken reference is an error, never a fallback to another owner.
     SelectionFixtureSql(data, "PRAGMA foreign_keys=OFF; UPDATE wallet_selection SET wallet_id=999999;");
     EXPECT_THROW(wallet.getMostRecentlyOpenedWallet(), std::runtime_error);
+}
+
+// The refusal a node reports when a recovered wallet cannot be set up says
+// what happened and that the keys are safe; it does not send users to a
+// support channel (owner decision).
+TEST(WalletMainnetReadiness, SetupRefusalDoesNotSendUsersToSupport) {
+    using Refusal = dinero::WalletManager::LegacyReconcileRefusal;
+    Refusal history{Refusal::Kind::HistoryNotOnChain, 2, 150000, "00"};
+    Refusal sends{Refusal::Kind::UnconfirmedSends, 1, 0, "00"};
+    EXPECT_EQ(history.Message(),
+              std::string(dinero::WalletManager::kWalletHistoryNotOnChainPrefix) +
+                  " (2 entries, first at block 150000). The wallet's keys are unchanged.");
+    EXPECT_EQ(sends.Message(),
+              std::string(dinero::WalletManager::kWalletUnconfirmedSendsPrefix) +
+                  " (1 entry). The wallet's keys are unchanged.");
 }

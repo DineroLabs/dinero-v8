@@ -143,5 +143,118 @@ TEST(OrchardDownloadPeerCredit, DuplicateReceiptCannotEarnRepeatedCredit) {
     EXPECT_EQ(f.scheduler->GetLocalTipHeight(),101u);
     EXPECT_EQ(f.f.service->GetActiveTip(),f.parent);EXPECT_EQ(f.notices->published,0u);
 }
+
+TEST(OrchardDownloadDrain, FirstOrchardBodyForSnapshotAndLiveSync) {
+    DownloadDrainFixture fixture;
+    const auto body = fixture.Build();
+    ASSERT_TRUE(body);
+    fixture.Enroll(body->Header());
+    ASSERT_EQ(fixture.requests, 1u);
+    const auto hash = body->Header().GetHash();
+    const auto& wire = body->WireBytes();
+    constexpr uint32_t height = 102;
+    ASSERT_EQ(Params().orchard_activation_height, height);
+    const auto entry = fixture.headers.GetHeaderValue(hash);
+    ASSERT_TRUE(entry);
+    ASSERT_EQ(fixture.f.db.putHeader(fixture.f.token, hash, body->Header(), height, entry->chainwork), Status::Ok);
+    ChainDB::PersistedHeaderMetadata header;
+    header.height = height;
+    header.parent_hash = entry->prev_hash;
+    header.chainwork = entry->chainwork;
+    header.status_flags = BLOCK_VALID_HEADER;
+    ASSERT_EQ(fixture.f.db.putHeaderMetadata(fixture.f.token, hash, header), Status::Ok);
+
+    // Simulate the background queue of a node which started from this base.
+    // Its network send callback records the request. No networking is involved.
+    consensus::BlockDownloadScheduler history(&fixture.headers, fixture.files.get());
+    history.SetLocalTipHeight(height);
+    unsigned requested = 0, stored = 0;
+    history.SetHasBlockBodyCallback([&](const auto& id, uint32_t) { return fixture.f.service->hasBlockByHash(id); });
+    history.SetSendGetDataCallback([&](const auto& id, uint32_t h) {
+        EXPECT_EQ(id, hash);
+        EXPECT_EQ(h, height);
+        ++requested;
+    });
+    history.SetOnBackfillBodyStored([&] {
+        EXPECT_EQ(history.GetBackfillProgress().completed, 1u);
+        EXPECT_TRUE(fixture.f.service->hasBlockByHash(hash));
+        ++stored;
+    });
+    history.EnableBackfill(height, height, hash);
+    ASSERT_TRUE(history.GetBackfillProgress().enabled);
+    ASSERT_EQ(history.GetBackfillProgress().total, 1u);
+    history.Tick();
+    ASSERT_EQ(requested, 1u);
+    ASSERT_TRUE(history.IsBlockKnown(hash));
+    ASSERT_EQ(history.GetBackfillProgress().in_flight, 1u);
+    EXPECT_FALSE(history.OnOrchardBlockReceived(wire));  // No locator publisher yet.
+    // A failed position write cannot complete the request. Both callbacks
+    // can safely query the scheduler and a duplicate cannot double-count.
+    unsigned publications = 0;
+    history.SetPersistBodyPositionCallback([&](const auto& id, const FilePosition& pos) {
+        EXPECT_EQ(history.GetBackfillProgress().completed, 0u);
+        EXPECT_TRUE(history.IsBlockKnown(id));
+        if (++publications == 1) {
+            EXPECT_FALSE(history.OnOrchardBlockReceived(wire));
+            return false;
+        }
+        if (publications == 2) {
+            // A reset while the publication callback is unlocked replaces
+            // the window, even when it selects the very same base.
+            history.DisableBackfill();
+            history.EnableBackfill(height, height, hash);
+            return true;
+        }
+        return fixture.f.service->PersistStoredBodyPosition(id, pos);
+    });
+    history.SetStatelessMode(true);
+    EXPECT_FALSE(history.OnOrchardBlockReceived(wire));
+    history.SetStatelessMode(false);
+    EXPECT_EQ(publications, 0u);
+    EXPECT_FALSE(history.OnOrchardBlockReceived(wire));
+    EXPECT_TRUE(history.IsBlockKnown(hash));
+    EXPECT_EQ(history.GetBackfillProgress().completed, 0u);
+    EXPECT_EQ(stored, 0u);
+    EXPECT_FALSE(history.OnOrchardBlockReceived(wire));
+    EXPECT_EQ(history.GetBackfillProgress().completed, 0u);
+    EXPECT_EQ(stored, 0u);
+    history.Tick();
+    EXPECT_EQ(requested, 2u);
+    EXPECT_EQ(history.GetBackfillProgress().in_flight, 1u);
+    ASSERT_TRUE(history.OnOrchardBlockReceived(wire));
+    EXPECT_FALSE(history.OnOrchardBlockReceived(wire));
+    EXPECT_EQ(publications, 3u);
+    const auto progress = history.GetBackfillProgress();
+    EXPECT_EQ(progress.completed, 1u);
+    EXPECT_EQ(progress.in_flight, 0u);
+    EXPECT_EQ(stored, 1u);
+    EXPECT_FALSE(history.HasReceivedBlock(hash));
+    EXPECT_FALSE(history.IsBlockKnown(hash));
+    const auto metadata = fixture.f.db.getHeaderMetadata(hash);
+    ASSERT_TRUE(metadata.ok());
+    EXPECT_EQ(metadata->data_size, wire.size());
+    const auto disk = ReadRuntimeBlockUnderLock(fixture.f.db, fixture.files.get(), hash, height);
+    ASSERT_TRUE(disk.ok());
+    ASSERT_TRUE(disk->IsOrchardProfile());
+    EXPECT_EQ(disk->Orchard().WireBytes(), wire);
+    EXPECT_EQ(fixture.f.service->GetActiveTip(), fixture.parent);
+    EXPECT_EQ(fixture.notices->published, 0u);
+    history.DisableBackfill();
+
+    // Control: send the identical valid body through the normal tip queue.
+    unsigned offered = 0;
+    fixture.scheduler->SetConnectBlockBytesCallback([&](const auto& raw, const auto& id, uint32_t h, const auto&) {
+        ++offered;
+        EXPECT_EQ(wire, raw);
+        EXPECT_EQ(hash, id);
+        EXPECT_EQ(height, h);
+        return fixture.Apply(raw, id, h);
+    });
+    ASSERT_TRUE(fixture.scheduler->OnOrchardBlockReceived(wire));
+    fixture.scheduler->Tick();
+    EXPECT_EQ(offered, 1u);
+    EXPECT_EQ(fixture.scheduler->GetLocalTipHeight(), height);
+    EXPECT_EQ(fixture.notices->published, 1u);
+}
 #endif
 } // namespace dinero

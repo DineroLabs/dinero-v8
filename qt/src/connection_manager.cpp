@@ -88,7 +88,7 @@ void ConnectionManager::connectToDaemon() {
     currentRetryAttempt_ = 0;
     consecutiveFailures_ = 0;
     
-    Q_EMIT statusMessage("Connecting to daemon...", "info");
+    Q_EMIT statusMessage(tr("Connecting to daemon..."), "info");
     
     // Perform initial connection check
     performHealthCheck();
@@ -113,7 +113,7 @@ void ConnectionManager::disconnectFromDaemon() {
     }
     
     setState(Disconnected);
-    Q_EMIT statusMessage("Disconnected from daemon", "info");
+    Q_EMIT statusMessage(tr("Disconnected from daemon"), "info");
 }
 
 void ConnectionManager::reconnect() {
@@ -123,7 +123,7 @@ void ConnectionManager::reconnect() {
     
     if (currentRetryAttempt_ >= maxRetries_) {
         setState(Failed);
-        Q_EMIT statusMessage("Node is not ready yet; checking again every 30 seconds", "warning");
+        Q_EMIT statusMessage(tr("Node is not ready yet; checking again every 30 seconds"), "warning");
         return;
     }
     
@@ -132,7 +132,7 @@ void ConnectionManager::reconnect() {
     Q_EMIT reconnecting(currentRetryAttempt_, maxRetries_);
     
     int backoff = calculateBackoff(currentRetryAttempt_);
-    Q_EMIT statusMessage(QString("Reconnecting in %1 seconds...").arg(backoff / 1000), "warning");
+    Q_EMIT statusMessage(tr("Reconnecting in %1 s…").arg(backoff / 1000), "warning");
     
     reconnectTimer_->setInterval(backoff);
     reconnectTimer_->start();
@@ -164,7 +164,7 @@ void ConnectionManager::call(const QString& method, const QJsonObject& params,
             queueProcessTimer_->start();
         }
         
-        Q_EMIT statusMessage(QString("RPC call '%1' queued (daemon not connected)").arg(method), "warning");
+        Q_EMIT statusMessage(tr("RPC call '%1' queued (daemon not connected)").arg(method), "warning");
     }
 }
 
@@ -193,7 +193,7 @@ void ConnectionManager::callNamed(const QString& method, const QJsonObject& para
             queueProcessTimer_->start();
         }
         
-        Q_EMIT statusMessage(QString("RPC call '%1' queued (daemon not connected)").arg(method), "warning");
+        Q_EMIT statusMessage(tr("RPC call '%1' queued (daemon not connected)").arg(method), "warning");
     }
 }
 
@@ -215,7 +215,7 @@ void ConnectionManager::setState(ConnectionState newState) {
         healthCheckTimer_->start(healthCheckInterval_);
         queueProcessTimer_->start();
         Q_EMIT connected();
-        Q_EMIT statusMessage("✅ Connected to daemon", "info");
+        Q_EMIT statusMessage(tr("✅ Connected to daemon"), "info");
     } else if (newState == Failed) {
         // Large pre-Orchard databases can need nearly an hour for the one-time
         // migration. Exhausting the fast reconnect budget must not strand a
@@ -252,7 +252,7 @@ void ConnectionManager::performHealthCheck() {
     if (cookie.isEmpty()) {
         if (state_ == Failed) return; // Keep the slow probe, without reviving fast retries.
         if (state_ == Connected) {
-            Q_EMIT statusMessage("Lost connection to daemon (cookie missing)", "error");
+            Q_EMIT statusMessage(tr("Lost connection to daemon (cookie missing)"), "error");
             setState(Reconnecting);
             reconnect();
         } else {
@@ -265,7 +265,7 @@ void ConnectionManager::performHealthCheck() {
             // the "daemon didn't start even after 3 minutes" bug. Keep retrying
             // within the retry budget (reconnect() still Fails after maxRetries_
             // if the cookie genuinely never appears).
-            Q_EMIT statusMessage("Waiting for the daemon to finish starting…", "info");
+            Q_EMIT statusMessage(tr("Waiting for the daemon to finish starting…"), "info");
             // Re-entry guard: reconnect() ends with a synchronous
             // performHealthCheck() probe, so calling it unconditionally
             // here recurses (probe -> miss -> reconnect -> probe -> ...)
@@ -331,7 +331,7 @@ void ConnectionManager::performHealthCheck() {
             consecutiveFailures_++;
             
             if (state_ == Connected && consecutiveFailures_ >= 3) {
-                Q_EMIT statusMessage("Lost connection to daemon", "error");
+                Q_EMIT statusMessage(tr("Lost connection to daemon"), "error");
                 setState(Reconnecting);
                 reconnect();
             } else if (state_ == Connecting || state_ == Reconnecting) {
@@ -370,7 +370,7 @@ void ConnectionManager::processRpcQueue() {
     
     if (rpcQueue_.isEmpty()) {
         queueProcessTimer_->stop();
-        Q_EMIT statusMessage("All queued RPC calls processed", "info");
+        Q_EMIT statusMessage(tr("All queued RPC calls processed"), "info");
     }
 }
 

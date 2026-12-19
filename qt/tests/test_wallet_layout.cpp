@@ -13,6 +13,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
+#include <QSet>
 #include <QSignalBlocker>
 #include <QTabBar>
 #include <QTabWidget>
@@ -28,10 +29,14 @@
 #include "connection_manager.h"
 #include "rpcclient.h"
 #include "walletwizard.h"
+#include "walletrecoverypending.h"
+#include "walletrecoverypolicy.h"
 #if defined(DIN_ENABLE_ORCHARD_UI) && DIN_ENABLE_ORCHARD_UI
 #include "orchardwidget.h"
 #include "walletcatchup.h"
+#include "walletsetaside.h"
 #include "walletcreaterefusal.h"
+#include "walletnameutils.h"
 #endif
 
 // The Wallet tab must never start or clean up daemon processes.
@@ -101,6 +106,25 @@ class WalletLayoutTest : public QObject {
     }
 
 private Q_SLOTS:
+    // Vault withdrawal journals are kept per wallet. Names that differ only
+    // in letters outside English must get different journals; English names
+    // keep the key they always had.
+    void vaultJournalKeysKeepNonEnglishWalletsApart() {
+        QStringList keys;
+        for (const QString& name : {QStringLiteral("Иван"), QStringLiteral("Петр"), QStringLiteral("山田"),
+                                    QStringLiteral("田中"), QStringLiteral("Štednja"), QStringLiteral("Žtednja")})
+            keys << vaultJournalKeyForWalletName(name);
+        QCOMPARE(QSet<QString>(keys.begin(), keys.end()).size(), keys.size());
+        QCOMPARE(vaultJournalKeyForWalletName(QStringLiteral("My Wallet")), QStringLiteral("wallet:My_Wallet"));
+        QCOMPARE(vaultJournalKeyForWalletName(QString()), QStringLiteral("wallet:wallet"));
+        // Long names that differ only at the end keep different journals.
+        const QString longName = QString(QStringLiteral("Сбережения ")).repeated(5);
+        const QString a = vaultJournalKeyForWalletName(longName + QStringLiteral("2026"));
+        const QString b = vaultJournalKeyForWalletName(longName + QStringLiteral("2027"));
+        QVERIFY(a != b);
+        QVERIFY(a.size() <= 7 + 96 && b.size() <= 7 + 96);
+    }
+
     // A node that can never credit a new wallet says so in its own words;
     // the wizard shows that sentence as it is, calmly, and offers no Retry
     // (waiting does not help). Mainnet 2026-11-24: 1,100 DIN mined to a
@@ -463,6 +487,165 @@ private Q_SLOTS:
         QVERIFY(!send->isEnabled());
     }
 
+    // A recovery folder syncs from the first block for days. Each new block
+    // makes the wallet catch up again, so the global warning must not come and
+    // go with every block while the node itself is far behind.
+    void catchUpWhileTheNodeIsStillSyncingReadsAsProgress() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto* rpc = window->findChild<RpcClient*>();
+        QVERIFY(rpc);
+        QVERIFY(bindTestWallet(*window, "RecoveryTestWallet"));
+        QSignalBlocker connectionSignals(window->connectionMgr_);
+        auto* total = named<QLabel>(*window, "walletTotalBalance");
+        auto* scope = named<QLabel>(*window, "walletBalanceScope");
+        auto* error = named<QLabel>(*window, "walletGlobalError");
+        auto* send = named<QPushButton>(*window, "walletSendButton");
+        QVERIFY(total && scope && error && send);
+        window->checkRescanStatus();
+        Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{
+            {"blocks", 150000}, {"headers", 185000}});
+        Q_EMIT rpc->rpcResult("wallet.getinfo", QJsonObject{
+            {"hd_enabled", true}, {"wallet_name", "RecoveryTestWallet"},
+            {"unlocked", true}, {"scanning", false}});
+        Q_EMIT rpc->rpcResult("wallet.getbalance", QJsonObject{
+            {"walletname", "RecoveryTestWallet"}, {"confirmed", 12.0},
+            {"unconfirmed", 0.0}, {"immature", 5.0}, {"send_ready", true}});
+        QVERIFY(send->isEnabled());
+
+        Q_EMIT rpc->rpcError("wallet.getbalance", -32603,
+            "Legacy transparent wallet is catching up to the selected chain");
+        QTest::qWait(7000);
+        QVERIFY2(error->isHidden() || !error->text().startsWith("Wallet balance unavailable;"),
+                 qPrintable("a node that is still syncing showed the balance warning: " + error->text()));
+        QCOMPARE(total->text(), QString("12.00000000 DIN"));
+        QVERIFY(!scope->isHidden());
+        QVERIFY2(scope->text().contains("still syncing"), qPrintable(scope->text()));
+        QVERIFY(!window->walletSendReady_);
+        QVERIFY(!send->isEnabled());
+
+        // The node reaches the tip but the wallet is still stale: that is no
+        // longer progress, so the usual warning appears.
+        Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{
+            {"blocks", 185000}, {"headers", 185000}});
+        QCoreApplication::processEvents();
+        QVERIFY2(!scope->text().contains("still syncing"), qPrintable(scope->text()));
+        QTest::qWait(6500);
+        QVERIFY2(error->isVisible() && error->text().startsWith("Wallet balance unavailable;"),
+                 qPrintable("no warning once the node caught up: " + error->text()));
+        QVERIFY2(!scope->text().contains("still syncing"), qPrintable(scope->text()));
+        QVERIFY(!send->isEnabled());
+    }
+
+    // A wallet copy cut short (the app quit during it) is resumed by the next
+    // "Recover existing wallets" from the same old folder, not left behind.
+    void unfinishedWalletCopyIsResumedFromTheSameOldFolderOnly() {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        QSettings settings(root.filePath("settings.ini"), QSettings::IniFormat);
+        const QString oldFolder = root.filePath("Dinero");
+        const QString target = root.filePath("Dinero-recovered-1");
+        QVERIFY(QDir().mkpath(oldFolder));
+        QVERIFY(QDir().mkpath(target));
+        const auto writeMarker = [&](const QString& source) {
+            QFile marker(QDir(target).filePath(QString::fromLatin1(dinero::qt::kWalletRecoveryTargetMarker)));
+            QVERIFY(marker.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            marker.write(QString("state=unfinished\nsource=%1\n").arg(source).toUtf8());
+        };
+
+        QVERIFY(!dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder));
+        dinero::qt::RememberPendingWalletRecovery(settings, target);
+        // Killed before dinerod wrote its marker: nothing to resume yet, but
+        // the folder is still remembered for when the marker appears.
+        QVERIFY(!dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder));
+
+        writeMarker(oldFolder);
+        QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder).value_or(QString()), target);
+        QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder + "/").value_or(QString()), target);
+        QVERIFY(QFile::link(oldFolder, root.filePath("old-link")));
+        QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(settings, root.filePath("old-link")).value_or(QString()),
+                 target);
+
+        // Another old folder never picks it up, and does not forget it.
+        const QString otherOld = root.filePath("Other");
+        QVERIFY(QDir().mkpath(otherOld));
+        QVERIFY(!dinero::qt::ResumableWalletRecoveryTarget(settings, otherOld));
+        QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder).value_or(QString()), target);
+
+        dinero::qt::ForgetPendingWalletRecovery(settings);
+        QVERIFY(!dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder));
+
+        // A remembered folder that was deleted is forgotten.
+        dinero::qt::RememberPendingWalletRecovery(settings, target);
+        QVERIFY(QDir(target).removeRecursively());
+        QVERIFY(!dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder));
+        QVERIFY(!settings.contains(QString::fromLatin1(dinero::qt::kPendingWalletRecoveryKey)));
+    }
+
+    // A days-long sync shows how fast blocks arrive, measured over the last
+    // few minutes, and no time estimate.
+    void syncProgressShowsTheRecentBlockRate() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto* rpc = window->findChild<RpcClient*>();
+        QVERIFY(rpc);
+        QSignalBlocker connectionSignals(window->connectionMgr_);
+        // Four minutes back, inside the five-minute window: a sample at exactly
+        // five minutes falls out of it if the reply is handled a millisecond later.
+        window->syncRate_.Add(QDateTime::currentMSecsSinceEpoch() - 4 * 60 * 1000, 149968);
+        Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{
+            {"blocks", 150000}, {"headers", 185000}});
+        QCoreApplication::processEvents();
+        const QString text = window->lblSyncProgress_->text();
+        QVERIFY2(text.contains("150000 / 185000"), qPrintable(text));
+        QVERIFY2(text.contains("8.0 blocks/min"), qPrintable(text));
+        QVERIFY2(!text.contains("remaining") && !text.contains("left"), qPrintable(text));
+
+        Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{
+            {"blocks", 185000}, {"headers", 185000}});
+        QCoreApplication::processEvents();
+        QVERIFY2(!window->lblSyncProgress_->text().contains("blocks/min"),
+                 qPrintable(window->lblSyncProgress_->text()));
+    }
+
+    // Only the catching-up answer is progress. Any other reason a balance is
+    // unavailable keeps its warning, even while the node is still syncing.
+    void otherBalanceFailuresWhileTheNodeSyncsStillWarn() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto* rpc = window->findChild<RpcClient*>();
+        QVERIFY(rpc);
+        QVERIFY(bindTestWallet(*window, "RecoveryTestWallet"));
+        QSignalBlocker connectionSignals(window->connectionMgr_);
+        auto* scope = named<QLabel>(*window, "walletBalanceScope");
+        auto* error = named<QLabel>(*window, "walletGlobalError");
+        QVERIFY(scope && error);
+        window->checkRescanStatus();
+        Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{
+            {"blocks", 150000}, {"headers", 185000}});
+        Q_EMIT rpc->rpcResult("wallet.getinfo", QJsonObject{
+            {"hd_enabled", true}, {"wallet_name", "RecoveryTestWallet"},
+            {"unlocked", true}, {"scanning", false}});
+        const QJsonObject balance{{"walletname", "RecoveryTestWallet"},
+                                  {"confirmed", 12.0}, {"unconfirmed", 0.0},
+                                  {"immature", 5.0}, {"send_ready", true}};
+        Q_EMIT rpc->rpcResult("wallet.getbalance", balance);
+
+        Q_EMIT rpc->rpcError("wallet.getbalance", -32603, "Wallet database is busy");
+        QCoreApplication::processEvents();
+        QVERIFY2(error->isVisible() && error->text().startsWith("Wallet balance unavailable;"),
+                 qPrintable("another balance failure lost its warning: " + error->text()));
+        QVERIFY2(!scope->text().contains("still syncing"), qPrintable(scope->text()));
+
+        Q_EMIT rpc->rpcResult("wallet.getbalance", balance);
+        Q_EMIT rpc->rpcError("wallet.getinfo", -32603,
+            "Wallet setup stopped: this wallet records history that is not on this chain "
+            "(3 entries, first at block 101). The wallet's keys are unchanged.");
+        QCoreApplication::processEvents();
+        QVERIFY2(!scope->text().contains("still syncing"),
+                 qPrintable("a stopped wallet was described as syncing: " + scope->text()));
+    }
+
     void addressAndHistoryCatchUpStayInTheirPanelsAndClearOnSuccess() {
         auto window = makeWindow();
         QVERIFY(window);
@@ -819,6 +1002,57 @@ private Q_SLOTS:
         QCOMPARE(orchard->text(), QString("Balance unavailable"));
     }
 
+    // The set-aside notice says only what the node reported, whole and
+    // sensible, and names files, never paths. One record reads as one.
+    void setAsideNoticeSaysOnlyWhatTheNodeReported() {
+        using WalletSetAside::parse;
+        const QJsonObject aside{{"count", 3}, {"payments", 1}, {"file", "wallet_w.db.recovery-set-aside-0123456789abcdef.jsonl"},
+                                {"backup", "wallet_w.db.backup-before-set-aside-0123456789abcdef.sqlite"},
+                                {"tip_height", 198000}};
+        const auto with = [&](const char* key, const QJsonValue& v) {
+            auto o = aside; o[key] = v; return QJsonObject{{"recovery_set_aside", o}};
+        };
+        const auto without = [&](const char* key) {
+            auto o = aside; o.remove(key); return QJsonObject{{"recovery_set_aside", o}};
+        };
+        const auto notice = parse(QJsonObject{{"recovery_set_aside", aside}});
+        QVERIFY(notice.has_value());
+        QCOMPARE(notice->count, quint64(3));
+        QCOMPARE(notice->payments, quint64(1));
+        QVERIFY(!parse(QJsonObject{}));
+        QVERIFY(!parse(QJsonObject{{"recovery_set_aside", "yes"}}));
+        for (const char* key : {"count", "payments", "file", "backup", "tip_height"}) QVERIFY2(!parse(without(key)), key);
+        QVERIFY(!parse(with("count", 0)));
+        QVERIFY(!parse(with("count", 2.5)));
+        QVERIFY(!parse(with("count", "3")));
+        QVERIFY(!parse(with("payments", 4)));  // more payments than records
+        QVERIFY(!parse(with("file", "../wallet_w.db.recovery-set-aside-0123456789abcdef.jsonl")));
+        QVERIFY(!parse(with("backup", "C:\\wallets\\copy.sqlite")));
+        QVERIFY(!parse(with("file", "")));
+
+        auto one = *notice;
+        one.count = 1;
+        QVERIFY2(WalletSetAside::text(one, false).startsWith("Setting up this wallet removed 1 record that this chain "
+                                                             "does not contain. It is listed in "),
+                 qPrintable(WalletSetAside::text(one, false)));
+        QVERIFY(!WalletSetAside::text(one, false).contains("never confirmed"));
+        // One record that was a payment is spoken of as one, not as "some of them".
+        QVERIFY2(WalletSetAside::text(one, true).endsWith(
+                     "\n\nIt was a payment that never confirmed. Before paying the same person again, check with "
+                     "them: an old payment can still confirm later."),
+                 qPrintable(WalletSetAside::text(one, true)));
+        QVERIFY2(WalletSetAside::text(*notice, true).endsWith(
+                     "\n\nSome of them were payments that never confirmed. Before paying the same person again, "
+                     "check with them: an old payment can still confirm later."),
+                 qPrintable(WalletSetAside::text(*notice, true)));
+
+        // Payments or sends in the list; receipts and coins alone are not.
+        QVERIFY(!WalletSetAside::listHasPayments("{\"format\":1}\n{\"kind\":\"coin\"}\n{\"kind\":\"history\",\"category\":\"receive\"}\n"));
+        QVERIFY(WalletSetAside::listHasPayments("{\"kind\":\"history\",\"category\":\"send\"}"));
+        QVERIFY(WalletSetAside::listHasPayments("{\"kind\":\"history\",\"category\":\"shield\"}\n"));
+        QVERIFY(WalletSetAside::listHasPayments("not json\n{\"kind\":\"payment\",\"txid\":\"ab\"}\n"));
+    }
+
     // Owner, 2026-11-26, v8.2.6: a legacy wallet that had been closed for a
     // while showed only "Balance unavailable" for about an hour while the
     // node read the blocks it had missed. The node reports how far it is;
@@ -1057,6 +1291,34 @@ private Q_SLOTS:
         QCOMPARE(window->lblConnectionStatus_->text(), QString("Wallet not supported on this node yet"));
         QVERIFY(window->lblErrorMessage_->text().contains("cannot track it yet"));
         QVERIFY(!window->lblErrorMessage_->text().contains("Unlock this wallet"));
+    }
+
+    // A legacy wallet whose v3 setup stopped (history not on this chain, or
+    // sends the node cannot finish) says so instead of "catching up", never
+    // asks for an unlock, and its message clears once the same call succeeds.
+    void walletSetupStoppedRefusalExplainsAndNeverAsksForUnlock() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto* rpc = window->findChild<RpcClient*>();
+        QVERIFY(rpc);
+        QVERIFY(bindTestWallet(*window, "Sierra"));
+        const QStringList messages{
+            "Wallet setup stopped: this wallet records history that is not on this chain "
+            "(3 entries, first at block 120000). The wallet's keys are unchanged.",
+            "Wallet setup stopped: this wallet has unconfirmed transactions this node cannot finish "
+            "(1 entry). The wallet's keys are unchanged."};
+        for (const auto& message : messages) {
+            window->walletRecoveryUnlockNeeded_ = true;
+            window->lblErrorMessage_->setVisible(false);
+            Q_EMIT rpc->rpcError("wallet.getinfo", -32603, message);
+            QCoreApplication::processEvents();
+            QVERIFY(!window->walletRecoveryUnlockNeeded_);
+            QCOMPARE(window->lblConnectionStatus_->text(), QString("Wallet setup stopped"));
+            QVERIFY2(window->lblErrorMessage_->text().contains(message),
+                     qPrintable(window->lblErrorMessage_->text()));
+            QVERIFY(!window->lblErrorMessage_->text().contains("wallet.getinfo failed"));
+            QCOMPARE(window->errorMessageMethod_, QString("wallet.getinfo"));
+        }
     }
 
     // Issue #939: the setup wizard encrypts the new wallet itself. The main

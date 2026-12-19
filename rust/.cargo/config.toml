@@ -1,0 +1,8 @@
+[net]
+offline = true
+
+[source.crates-io]
+replace-with = "dinero-owned"
+
+[source.dinero-owned]
+directory = "owned_sources/materialized/dinero-rust-sources/vendor"

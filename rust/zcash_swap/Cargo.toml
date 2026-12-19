@@ -27,5 +27,8 @@ zcash_protocol = { version = "=0.11.0", default-features = false, features = ["s
 zcash_script = { version = "=0.6.0", default-features = false, features = ["std"] }
 zcash_transparent = { version = "=0.11.0", default-features = false, features = ["std"] }
 
+[patch.crates-io]
+orchard = { path = "../owned_sources/materialized/overrides/orchard" }
+
 [profile.release]
 panic = "unwind"  # every C entry point catches panics; abort would take the wallet down
