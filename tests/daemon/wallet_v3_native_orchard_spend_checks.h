@@ -710,6 +710,10 @@ TEST(WalletV3NativeOrchardSpend, AMinedBlockThatLosesToAKeptSiblingIsReportedAsK
             if(target<hash)continue;                               // not enough work
             ++enough_work;
             if((hash<sibling)!=submitted_wins)continue;            // on the other side of the tie
+            // A job issued in the same second as the sibling's is the same
+            // header, so one of its nonces is the sibling itself: sending it
+            // again reconnects the sibling, which is not the case under test.
+            if(hash==sibling)continue;
             din::Json solution;solution["job_id"]=job["job_id"];solution["nonce"]=nonce;
             answer=::rpc_mining_submit(f.execution,solution);tried=true;
         }

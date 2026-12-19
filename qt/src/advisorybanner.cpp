@@ -9,7 +9,6 @@
 
 // ── AdvisoryBannerQueue ────────────────────────────────────────────
 
-
 AdvisoryBannerQueue::AdvisoryBannerQueue(const QString& dataDir,
                                            QWidget* parentWidget,
                                            QObject* parent)

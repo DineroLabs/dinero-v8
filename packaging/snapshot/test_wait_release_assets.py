@@ -20,6 +20,18 @@ NAMES = target.REQUIRED
 
 
 class WaitReleaseAssetsTests(unittest.TestCase):
+    def test_full_v6_groups_match_the_installer_catalog(self):
+        catalog = json.loads((ROOT / "packaging/snapshot/desktop-inputs-candidate.json").read_text())
+        expected = []
+        for entry in [catalog["primary"], *catalog["fallbacks"]]:
+            if entry["format_version"] != 6:
+                continue
+            name = entry["filename"]
+            expected.extend([name, name + ".manifest.json", name + ".publisher.manifest.json",
+                             name + ".publisher.manifest.sig",
+                             f"SHA256SUMS-assumeutxo-{entry['height']}"])
+        self.assertEqual(NAMES, tuple(expected))
+
     @staticmethod
     def uploaded(names):
         return [{"name": name, "size": 1, "state": "uploaded"} for name in names]

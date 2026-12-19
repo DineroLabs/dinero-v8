@@ -31,6 +31,7 @@ PrivateCovenantWidget::PrivateCovenantWidget(RpcClient* rpc,QWidget* parent):QWi
     source_=new QComboBox; source_->addItem("Public balance","public"); source_->addItem("Private balance","private");
     form->addRow("Funding source:",source_);
     owner_=new QLineEdit; owner_->setObjectName("privateCovenantOwner");
+    owner_->setLayoutDirection(Qt::LeftToRight);
     owner_->setPlaceholderText(tr("Your shielded address; its wallet will control the contract"));
     form->addRow("Contract owner:",owner_);
     auto* ownAddress=new QPushButton(tr("Use my shielded address"));
@@ -48,9 +49,11 @@ PrivateCovenantWidget::PrivateCovenantWidget(RpcClient* rpc,QWidget* parent):QWi
     height_->setToolTip(tr("Absolute block height, not a duration. Zero permits spending after confirmation."));
     form->addRow("Earliest spend height:",height_);
     fee_=new QLineEdit("0.01000000"); fee_->setObjectName("privateCovenantFee");
+    fee_->setLayoutDirection(Qt::LeftToRight);
     fee_->setToolTip(tr("Reserved in the contract. The exact payment outputs cannot be reduced later to raise this fee. Funding fee is additional and estimated by the daemon."));
     form->addRow("Reserved spend fee (DIN):",fee_);
     fundingFee_=new QLineEdit("0.01000000"); fundingFee_->setObjectName("privateCovenantFundingFee");
+    fundingFee_->setLayoutDirection(Qt::LeftToRight);
     fundingFee_->setToolTip(tr("Exact fee paid to fund this contract. If below relay policy, the daemon rejects the transaction without raising the fee."));
     form->addRow("Funding fee (DIN):",fundingFee_); layout->addLayout(form);
     outputs_=new QTableWidget(2,2); outputs_->setObjectName("privateCovenantOutputs");

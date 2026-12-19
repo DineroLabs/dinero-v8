@@ -31,7 +31,7 @@
     <message>
         <location filename="../src/aipanel.cpp" line="272"/>
         <source>/opt/homebrew/bin/claude</source>
-        <translation type="unfinished"></translation>
+        <translation>/opt/homebrew/bin/claude</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="300"/>
@@ -42,12 +42,12 @@
         <location filename="../src/aipanel.cpp" line="303"/>
         <location filename="../src/aipanel.cpp" line="408"/>
         <source>http://localhost:11434</source>
-        <translation type="unfinished"></translation>
+        <translation>http://localhost:11434</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="309"/>
         <source>llama3.2</source>
-        <translation type="unfinished"></translation>
+        <translation>llama3.2</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="323"/>
@@ -62,7 +62,7 @@
     <message>
         <location filename="../src/aipanel.cpp" line="331"/>
         <source>&lt;a href=&apos;https://bridge.dinero-coin.com&apos; style=&apos;color:#5c7cfa;&apos;&gt;Bridge DIN → wDIN&lt;/a&gt; · contract: 0x0C979…1119</source>
-        <translation type="unfinished"></translation>
+        <translation>&lt;a href=&apos;https://bridge.dinero-coin.com&apos; style=&apos;color:#5c7cfa;&apos;&gt;DIN → wDIN übertragen&lt;/a&gt; · Vertrag: 0x0C979…1119</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="352"/>
@@ -97,12 +97,12 @@
     <message>
         <location filename="../src/aipanel.cpp" line="401"/>
         <source>pip install mlx-lm  |  python -m mlx_lm.server --model &lt;model&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>pip install mlx-lm  |  python -m mlx_lm.server --model &lt;model&gt;</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="406"/>
         <source>http://localhost:8080</source>
-        <translation type="unfinished"></translation>
+        <translation>http://localhost:8080</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="421"/>
@@ -122,7 +122,7 @@
     <message>
         <location filename="../src/aipanel.cpp" line="565"/>
         <source>DineroAI</source>
-        <translation type="unfinished"></translation>
+        <translation>DineroAI</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="585"/>
@@ -324,6 +324,22 @@
         <source>❌ No password provided</source>
         <translation>❌ Kein Passwort angegeben</translation>
     </message>
+    <message>
+        <source>Taproot Address:</source>
+        <translation>Taproot-Adresse:</translation>
+    </message>
+    <message>
+        <source>Quantum-Safe (P2MR) Address:</source>
+        <translation>Quantensichere Adresse (P2MR):</translation>
+    </message>
+    <message>
+        <source>Private (Orchard) Address:</source>
+        <translation>Private Adresse (Orchard):</translation>
+    </message>
+    <message>
+        <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
+        <translation>Wallet erstellt und entsperrt. Empfang über Taproot und P2MR ist möglich. Für privaten Empfang öffnen Sie Abgeschirmt → Orchard und richten das Orchard-Konto ein, sobald die Schaltfläche verfügbar ist.</translation>
+    </message>
 </context>
 <context>
     <name>ConfirmSeedPage</name>
@@ -480,6 +496,92 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <translation>Sie müssen Ihre Seed-Phrase notieren, bevor Sie fortfahren.
 
 Ohne dieses Backup können Sie Ihre Wallet nicht wiederherstellen, wenn Ihr Computer verloren geht oder beschädigt wird.</translation>
+    </message>
+    <message>
+        <source>Your node is still loading its starting snapshot. No wallet was created. Retry in a few minutes.</source>
+        <translation>Der Knoten lädt noch den Start-Snapshot. Es wurde keine Wallet erstellt. Versuchen Sie es in einigen Minuten erneut.</translation>
+    </message>
+    <message>
+        <source>Orchard history is still downloading and verifying. No wallet was created.</source>
+        <translation>Der Orchard-Verlauf wird noch heruntergeladen und geprüft. Es wurde keine Wallet erstellt.</translation>
+    </message>
+    <message>
+        <source>Error creating wallet: </source>
+        <translation>Fehler beim Erstellen der Wallet: </translation>
+    </message>
+    <message>
+        <source>Rollback warning:</source>
+        <translation>Warnung beim Zurücksetzen:</translation>
+    </message>
+    <message>
+        <source>Still verifying Orchard history. Keep this window open; the wallet creation request is still running.</source>
+        <translation>Der Orchard-Verlauf wird noch geprüft. Lassen Sie dieses Fenster offen. Die Wallet-Erstellung läuft weiter.</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Keep your recovery words private.&lt;/b&gt; Anyone who knows them can use your funds. Write them on paper and keep them safe. Avoid screenshots or digital copies.</source>
+        <translation>&lt;b&gt;Halten Sie Ihre Wiederherstellungswörter geheim.&lt;/b&gt; Wer sie kennt, kann über Ihr Guthaben verfügen. Schreiben Sie sie auf Papier und verwahren Sie es sicher. Vermeiden Sie Bildschirmfotos und digitale Kopien.</translation>
+    </message>
+    <message>
+        <source>Checking Orchard history before creating the wallet...</source>
+        <translation>Orchard-Verlauf wird vor der Wallet-Erstellung geprüft…</translation>
+    </message>
+    <message>
+        <source>Retry wallet creation</source>
+        <translation>Wallet-Erstellung erneut versuchen</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;Ihre BIP39-Phrase stellt Taproot-Adressen in unterstützten Dinero-Wallets wieder her.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; — Adressen für mobile Zahlungen&lt;br&gt;✅ &lt;b&gt;Quantensicher:&lt;/b&gt; Zweck 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; — Adressen mit ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR-Schlüssel werden aus derselben Phrase abgeleitet. Mit der Phrase stellen Sie diese Schlüssel und ihr Guthaben wieder her. Nur für P2MR-Schlüssel, die aus einer anderen Phrase importiert wurden, benötigen Sie zusätzlich eine Wallet-Sicherung.</translation>
+    </message>
+    <message>
+        <source>Write down these 12 words for wallet &apos;%1&apos;. Keep them safe and NEVER share them.</source>
+        <translation>Schreiben Sie diese 12 Wörter für die Wallet „%1“ auf. Verwahren Sie sie sicher und geben Sie sie NIEMALS weiter.</translation>
+    </message>
+    <message>
+        <source>Orchard history verified. Finalizing wallet setup...</source>
+        <translation>Orchard-Verlauf geprüft. Wallet-Einrichtung wird abgeschlossen…</translation>
+    </message>
+    <message>
+        <source>Orchard history: %1 of %2 blocks verified. Wallet setup will continue automatically.</source>
+        <translation>Orchard-Verlauf · %1 von %2 Blöcken geprüft. Die Wallet-Einrichtung wird automatisch fortgesetzt.</translation>
+    </message>
+    <message>
+        <source>Orchard blocks received. Verifying final history state before wallet setup...</source>
+        <translation>Orchard-Blöcke empfangen. Abschließende Prüfung des Verlaufs vor der Wallet-Einrichtung…</translation>
+    </message>
+    <message>
+        <source>Connecting to peers and checking Orchard history. Wallet setup will continue automatically.</source>
+        <translation>Verbindung zu Peers und Prüfung des Orchard-Verlaufs laufen. Die Wallet-Einrichtung wird automatisch fortgesetzt.</translation>
+    </message>
+    <message>
+        <source>Waiting here and retrying automatically while the node catches up.</source>
+        <translation>Bitte warten. Während der Knoten aufholt, wird der Versuch automatisch wiederholt.</translation>
+    </message>
+    <message>
+        <source>Press Retry when the node is ready.</source>
+        <translation>Klicken Sie auf „Erneut versuchen“, sobald der Knoten bereit ist.</translation>
+    </message>
+    <message>
+        <source>Preparing wallet &apos;%1&apos;. Orchard history may continue loading after your wallet is ready...</source>
+        <translation>Wallet „%1“ wird vorbereitet. Der Orchard-Verlauf kann danach noch weiter geladen werden…</translation>
+    </message>
+    <message>
+        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>❌ Fehler: Das Wallet wurde erstellt, aber es wurde keine Wiederherstellungsphrase zurückgegeben.</translation>
+    </message>
+    <message>
+        <source>Mnemonic export fallback also returned no seed.</source>
+        <translation>Auch der alternative Export lieferte keine Wiederherstellungsphrase.</translation>
+    </message>
+    <message>
+        <source>Rollback warning:
+%1</source>
+        <translation>Warnung beim Rückgängigmachen:
+%1</translation>
+    </message>
+    <message>
+        <source>Mnemonic export fallback failed: %1</source>
+        <translation>Alternativer Export der Wiederherstellungsphrase fehlgeschlagen: %1</translation>
     </message>
 </context>
 <context>
@@ -722,6 +824,88 @@ Ohne dieses Backup können Sie Ihre Wallet nicht wiederherstellen, wenn Ihr Comp
         <location filename="../src/dpiwidget.cpp" line="508"/>
         <location filename="../src/dpiwidget.cpp" line="773"/>
         <source>EXPIRED</source>
+        <translation>ABGELAUFEN</translation>
+    </message>
+    <message>
+        <source>Request a payment</source>
+        <translation>Zahlung anfordern</translation>
+    </message>
+    <message>
+        <source>Expires in:</source>
+        <translation>Gültig für:</translation>
+    </message>
+    <message>
+        <source>Your invoice</source>
+        <translation>Ihre Rechnung</translation>
+    </message>
+    <message>
+        <source>Your invoice and its QR code will appear here.
+Share it with the payer from the Dinero phone app (DineroDPI) or another Dinero wallet.</source>
+        <translation>Hier erscheinen Ihre Rechnung und ihr QR-Code.
+Teilen Sie die Rechnung über die Handy-App DineroDPI oder eine andere Dinero-Wallet mit der zahlenden Person.</translation>
+    </message>
+    <message>
+        <source>Pays to:</source>
+        <translation>Zahlung an:</translation>
+    </message>
+    <message>
+        <source>Invoice time remaining in seconds</source>
+        <translation>Verbleibende Gültigkeit der Rechnung in Sekunden</translation>
+    </message>
+    <message>
+        <source>Copy invoice</source>
+        <translation>Rechnung kopieren</translation>
+    </message>
+    <message>
+        <source>Confirm you were paid</source>
+        <translation>Zahlungseingang prüfen</translation>
+    </message>
+    <message>
+        <source>Paste the payment package the payer sent you:</source>
+        <translation>Vom Zahler erhaltenes Zahlungspaket einfügen:</translation>
+    </message>
+    <message>
+        <source>Pay an invoice</source>
+        <translation>Rechnung bezahlen</translation>
+    </message>
+    <message>
+        <source>Paste an invoice, a dinero: payment link or a Dinero address, for example from the Dinero phone app (DineroDPI):</source>
+        <translation>Rechnung, Zahlungslink mit dinero: oder Dinero-Adresse einfügen, etwa aus der Handy-App DineroDPI:</translation>
+    </message>
+    <message>
+        <source>Paste invoice, payment link or address here...</source>
+        <translation>Rechnung, Zahlungslink oder Adresse hier einfügen…</translation>
+    </message>
+    <message>
+        <source>Invoice details</source>
+        <translation>Rechnungsdetails</translation>
+    </message>
+    <message>
+        <source>Plain payment: no payment package is produced, so the recipient confirms it in their own wallet.</source>
+        <translation>Bei einer einfachen Zahlung entsteht kein Zahlungspaket. Der Empfänger prüft den Eingang in seiner Wallet.</translation>
+    </message>
+    <message>
+        <source>Payment package</source>
+        <translation>Zahlungspaket</translation>
+    </message>
+    <message>
+        <source>Send this to the person you paid, so they can confirm the payment:</source>
+        <translation>Senden Sie dies dem Empfänger, damit er die Zahlung prüfen kann:</translation>
+    </message>
+    <message>
+        <source>Copy package</source>
+        <translation>Paket kopieren</translation>
+    </message>
+    <message>
+        <source>Continue in Send</source>
+        <translation>Weiter unter „Senden“</translation>
+    </message>
+    <message>
+        <source>Expires %1 (local time)</source>
+        <translation>Gültig bis %1 (Ortszeit)</translation>
+    </message>
+    <message>
+        <source>Expired</source>
         <translation>ABGELAUFEN</translation>
     </message>
 </context>
@@ -1314,7 +1498,7 @@ PSBT bedeutet hier teilweise signierte Dinero-Transaktion. Es ist ein binärer S
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="251"/>
         <source>Dinero PSBT (Base64):</source>
-        <translation>Dinero-PSBT (Base64):</translation>
+        <translation>Dinero PSBT (Base64):</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="253"/>
@@ -1334,7 +1518,7 @@ PSBT bedeutet hier teilweise signierte Dinero-Transaktion. Es ist ein binärer S
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="278"/>
         <source>/Volumes/COLDCARD/unsigned.psbt</source>
-        <translation type="unfinished"></translation>
+        <translation>/Volumes/COLDCARD/unsigned.psbt</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="280"/>
@@ -1360,7 +1544,7 @@ PSBT bedeutet hier teilweise signierte Dinero-Transaktion. Es ist ein binärer S
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="312"/>
         <source>/Volumes/COLDCARD/signed.psbt</source>
-        <translation type="unfinished"></translation>
+        <translation>/Volumes/COLDCARD/signed.psbt</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="328"/>
@@ -1869,6 +2053,254 @@ Klicken Sie auf „Geräte erkennen“, um zu prüfen, ob dieser Daemon-Build ve
         <location filename="../src/hardwarewalletwidget.cpp" line="1660"/>
         <source>Hardware Wallet</source>
         <translation>Hardware-Wallet</translation>
+    </message>
+    <message>
+        <source>Hardware Wallet Integration</source>
+        <translation>Hardware-Wallet-Integration</translation>
+    </message>
+    <message>
+        <source>Next signing step</source>
+        <translation>Nächster Signaturschritt</translation>
+    </message>
+    <message>
+        <source>How it works</source>
+        <translation>So funktioniert es</translation>
+    </message>
+    <message>
+        <source>Export to Hardware Wallet</source>
+        <translation>An Hardware-Wallet exportieren</translation>
+    </message>
+    <message>
+        <source>Import from Hardware Wallet</source>
+        <translation>Von Hardware-Wallet importieren</translation>
+    </message>
+    <message>
+        <source>Analyze Dinero PSBT</source>
+        <translation>Dinero-PSBT analysieren</translation>
+    </message>
+    <message>
+        <source>Sign via Connected USB</source>
+        <translation>Über verbundenes USB signieren</translation>
+    </message>
+    <message>
+        <source>Finalize Dinero PSBT</source>
+        <translation>Dinero-PSBT finalisieren</translation>
+    </message>
+    <message>
+        <source>Broadcast Transaction</source>
+        <translation>Transaktion senden</translation>
+    </message>
+    <message>
+        <source>QR Code Workflow</source>
+        <translation>QR-Code-Ablauf</translation>
+    </message>
+    <message>
+        <source>QR Code Display</source>
+        <translation>QR-Code-Anzeige</translation>
+    </message>
+    <message>
+        <source>Show QR Code</source>
+        <translation>QR-Code anzeigen</translation>
+    </message>
+    <message>
+        <source>Scan Signed QR</source>
+        <translation>Signierten QR scannen</translation>
+    </message>
+    <message>
+        <source>USB Hardware Wallets</source>
+        <translation>USB-Hardware-Wallets</translation>
+    </message>
+    <message>
+        <source>Device Detection</source>
+        <translation>Geräteerkennung</translation>
+    </message>
+    <message>
+        <source>Detect Devices</source>
+        <translation>Geräte erkennen</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Verbinden</translation>
+    </message>
+    <message>
+        <source>Address Verification</source>
+        <translation>Adressprüfung</translation>
+    </message>
+    <message>
+        <source>Get Address</source>
+        <translation>Adresse abrufen</translation>
+    </message>
+    <message>
+        <source>Verify on Device</source>
+        <translation>Auf dem Gerät prüfen</translation>
+    </message>
+    <message>
+        <source>Watch-Only Descriptor Export</source>
+        <translation>Watch-Only-Descriptor-Export</translation>
+    </message>
+    <message>
+        <source>Export Account Descriptors</source>
+        <translation>Konto-Descriptoren exportieren</translation>
+    </message>
+    <message>
+        <source>Import Into Active Wallet</source>
+        <translation>In die aktive Wallet importieren</translation>
+    </message>
+    <message>
+        <source>Activity Log</source>
+        <translation>Aktivitätsprotokoll</translation>
+    </message>
+    <message>
+        <source>Detecting USB hardware wallets...</source>
+        <translation>USB-Hardware-Wallets werden erkannt …</translation>
+    </message>
+    <message>
+        <source>Disconnecting active USB session...</source>
+        <translation>Aktive USB-Sitzung wird geschlossen …</translation>
+    </message>
+    <message>
+        <source>Opening USB session...</source>
+        <translation>USB-Sitzung wird geöffnet …</translation>
+    </message>
+    <message>
+        <source>Fetching address from active USB session...</source>
+        <translation>Adresse wird aus der aktiven USB-Sitzung abgerufen …</translation>
+    </message>
+    <message>
+        <source>Waiting for device address confirmation...</source>
+        <translation>Warte auf die Adressbestätigung am Gerät …</translation>
+    </message>
+    <message>
+        <source>Exporting account descriptors...</source>
+        <translation>Konto-Descriptoren werden exportiert …</translation>
+    </message>
+    <message>
+        <source>Importing watch-only descriptors into the active wallet...</source>
+        <translation>Watch-Only-Descriptoren werden in die aktive Wallet importiert …</translation>
+    </message>
+    <message>
+        <source>PSBT analysis failed; QR was not displayed.</source>
+        <translation>PSBT-Analyse fehlgeschlagen; der QR wurde nicht angezeigt.</translation>
+    </message>
+    <message>
+        <source>USB operation failed</source>
+        <translation>USB-Operation fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>USB signing failed</source>
+        <translation>USB-Signierung fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Operation failed</source>
+        <translation>Operation fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Export complete</source>
+        <translation>Export abgeschlossen</translation>
+    </message>
+    <message>
+        <source>Export failed</source>
+        <translation>Export fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Import failed</source>
+        <translation>Import fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Analysis complete; QR ready</source>
+        <translation>Analyse abgeschlossen; QR bereit</translation>
+    </message>
+    <message>
+        <source>Analysis complete</source>
+        <translation>Analyse abgeschlossen</translation>
+    </message>
+    <message>
+        <source>Analysis failed</source>
+        <translation>Analyse fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>No address returned</source>
+        <translation>Keine Adresse zurückgegeben</translation>
+    </message>
+    <message>
+        <source>Account descriptors exported</source>
+        <translation>Konto-Descriptoren exportiert</translation>
+    </message>
+    <message>
+        <source>Descriptor import returned an unexpected response</source>
+        <translation>Der Descriptor-Import lieferte eine unerwartete Antwort</translation>
+    </message>
+    <message>
+        <source>Descriptor import returned incomplete results</source>
+        <translation>Der Descriptor-Import lieferte unvollständige Ergebnisse</translation>
+    </message>
+    <message>
+        <source>Watch-only descriptor import failed</source>
+        <translation>Import der Watch-Only-Descriptoren fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Watch-only descriptors imported into the active wallet</source>
+        <translation>Watch-Only-Descriptoren in die aktive Wallet importiert</translation>
+    </message>
+    <message>
+        <source>Finalize failed</source>
+        <translation>Finalisierung fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Finalized. Ready to broadcast</source>
+        <translation>Finalisiert. Bereit zum Senden</translation>
+    </message>
+    <message>
+        <source>Finalization incomplete</source>
+        <translation>Finalisierung unvollständig</translation>
+    </message>
+    <message>
+        <source>Broadcast failed</source>
+        <translation>Senden fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Broadcast submitted   ·   Check confirmations in Transactions.</source>
+        <translation>Übermittlung angefordert · Bestätigungen unter „Transaktionen“ prüfen.</translation>
+    </message>
+    <message>
+        <source>No USB hardware wallets found</source>
+        <translation>Keine USB-Hardware-Wallets gefunden</translation>
+    </message>
+    <message>
+        <source>Device detection failed</source>
+        <translation>Geräteerkennung fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>USB session closed</source>
+        <translation>USB-Sitzung beendet</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Trennen</translation>
+    </message>
+    <message>
+        <source>3 of 3   ·   Ready to broadcast. Check the destination and fee once more.</source>
+        <translation>3 von 3 · Bereit zur Übertragung. Ziel und Gebühr erneut prüfen.</translation>
+    </message>
+    <message>
+        <source>2 of 3   ·   Review on the device, collect signatures and finalize.</source>
+        <translation>2 von 3 · Auf dem Gerät prüfen, Signaturen sammeln und abschließen.</translation>
+    </message>
+    <message>
+        <source>1 of 3   ·   Load a transaction by file, QR code or from Send.</source>
+        <translation>1 von 3 · Transaktion aus einer Datei, einem QR-Code oder aus „Senden“ laden.</translation>
+    </message>
+    <message>
+        <source>Signed Dinero PSBT ready to broadcast</source>
+        <translation>Signierte Dinero-PSBT bereit zum Senden</translation>
+    </message>
+    <message>
+        <source>Signed Dinero PSBT imported</source>
+        <translation>Signierte Dinero-PSBT importiert</translation>
+    </message>
+    <message>
+        <source>Dinero PSBT still needs more signatures</source>
+        <translation>Die Dinero-PSBT benötigt noch weitere Signaturen</translation>
     </message>
 </context>
 <context>
@@ -2411,13 +2843,6 @@ Eine Validierung erfordert dessen authentifizierte Blockchain-RPC.</translation>
         <translation>💰 Guthaben</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2937"/>
-        <location filename="../src/mainwindow.cpp" line="2999"/>
-        <location filename="../src/mainwindow.cpp" line="3004"/>
-        <source>0.00 DIN</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2940"/>
         <source>Total wallet balance: public and shielded funds, including covenant-locked value. See Shielded for funds available for ordinary private payments.</source>
         <translation>Gesamtguthaben der Wallet: öffentliche und Shielded-Mittel, einschließlich in Covenants gebundener Werte. Für Mittel, die für gewöhnliche private Zahlungen verfügbar sind, siehe Shielded.</translation>
@@ -2430,7 +2855,7 @@ Eine Validierung erfordert dessen authentifizierte Blockchain-RPC.</translation>
         <location filename="../src/mainwindow.cpp" line="5899"/>
         <location filename="../src/mainwindow.cpp" line="14200"/>
         <source>0.00000000 DIN</source>
-        <translation type="unfinished"></translation>
+        <translation>0.00000000 DIN</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2955"/>
@@ -2530,7 +2955,7 @@ Wählen Sie privat oder transparent im Tab Senden.</translation>
     <message>
         <location filename="../src/mainwindow.cpp" line="3087"/>
         <source>din1...</source>
-        <translation type="unfinished"></translation>
+        <translation>din1...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3091"/>
@@ -2632,7 +3057,7 @@ Wählen Sie privat oder transparent im Tab Senden.</translation>
     <message>
         <location filename="../src/mainwindow.cpp" line="3291"/>
         <source>una/vB</source>
-        <translation type="unfinished"></translation>
+        <translation>una/vB</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3298"/>
@@ -2916,7 +3341,7 @@ Beträge und Empfänger sind öffentlich. Für Zahlungen an einen oder zwei fest
         <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
         <translation>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Kommandozeilen-Miner verwenden:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Adresse im Tab Wallet erzeugen&lt;/p&gt;&lt;p&gt;2. Im Terminal ausführen:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
-  --address IHRE_ADRESSE --threads 8&lt;/pre&gt;</translation>
+  --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4124"/>
@@ -3650,7 +4075,7 @@ Fortfahren?</translation>
     <message>
         <location filename="../src/mainwindow.cpp" line="5682"/>
         <source>Path: m/88&apos;/1448&apos;/0&apos;/0/i | din1r</source>
-        <translation type="unfinished"></translation>
+        <translation>Pfad: m/88&apos;/1448&apos;/0&apos;/0/i | din1r</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5683"/>
@@ -3662,7 +4087,7 @@ Quantensichere ML-DSA-65-Empfangsadressen leiten sich aus demselben BIP39-Seed a
     <message>
         <location filename="../src/mainwindow.cpp" line="5687"/>
         <source>Path: m/86&apos;/1448&apos;/0&apos;/0/i | din1p</source>
-        <translation type="unfinished"></translation>
+        <translation>Pfad: m/86&apos;/1448&apos;/0&apos;/0/i | din1p</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5688"/>
@@ -4159,7 +4584,7 @@ Möchten Sie sie jetzt entsperren?</translation>
 
 Please generate a new Taproot address first:
 1. Go to Receive tab
-2. Click &apos;New Transparent Address&apos; to generate a Taproot address
+2. Click &apos;New Taproot Address&apos; to generate a Taproot address
 3. Return here and click &apos;Use Wallet&apos; again</source>
         <translation>In Ihrer Wallet wurden keine Adressen gefunden.
 
@@ -4326,7 +4751,7 @@ Starten Sie zuerst den Daemon:
 Steps to set up mining:
 1. Go to the Receive tab
 2. Unlock your wallet (if encrypted)
-3. Click &apos;New Transparent Address&apos; to generate a Taproot address
+3. Click &apos;New Taproot Address&apos; to generate a Taproot address
 4. Return here and click &apos;Use Wallet&apos;
 
 Mining rewards will be sent to your wallet&apos;s Taproot address.</source>
@@ -4335,7 +4760,7 @@ Mining rewards will be sent to your wallet&apos;s Taproot address.</source>
 Schritte zur Einrichtung:
 1. Gehen Sie zum Tab Empfangen
 2. Entsperren Sie Ihre Wallet (falls verschlüsselt)
-3. Klicken Sie auf „Neue transparente Adresse“, um eine Taproot-Adresse zu erzeugen
+3. Klicken Sie auf „Neue Taproot-Adresse“, um eine Taproot-Adresse zu erzeugen
 4. Kehren Sie hierher zurück und klicken Sie auf „Wallet verwenden“
 
 Mining-Belohnungen gehen an die Taproot-Adresse Ihrer Wallet.</translation>
@@ -4346,7 +4771,7 @@ Mining-Belohnungen gehen an die Taproot-Adresse Ihrer Wallet.</translation>
         <location filename="../src/mainwindow.cpp" line="11988"/>
         <location filename="../src/mainwindow.cpp" line="12746"/>
         <source>0.00 MH/s</source>
-        <translation type="unfinished"></translation>
+        <translation>0.00 MH/s</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11678"/>
@@ -5075,7 +5500,7 @@ Verwenden Sie Wallet verschlüsseln, um private Schlüssel zu schützen.</transl
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
-• SAVE YOUR 12-WORD SEED PHRASE - it&apos;s the only backup!
+• SAVE YOUR 12-WORD SEED PHRASE and keep a separate wallet backup for imported keys.
 
 Make sure you have written down your seed phrase.
 
@@ -5084,7 +5509,7 @@ Do you want to continue?</source>
 
 • Sie benötigen ein Passwort, um sie zu entsperren und Coins auszugeben
 • Die Wallet wird nach der Verschlüsselung gesperrt
-• SICHERN SIE IHRE 12-WORT-SEED-PHRASE – sie ist das einzige Backup.
+• SICHERN SIE IHRE 12 WÖRTER und bewahren Sie für importierte Schlüssel eine separate Wallet-Sicherung auf.
 
 Stellen Sie sicher, dass Sie sie notiert haben.
 
@@ -5206,11 +5631,6 @@ Lassen Sie den Empfänger leer, um in Ihre eigene private Spur zu shielden.</tra
         <location filename="../src/mainwindow.cpp" line="14943"/>
         <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
         <translation>❌ Die Hardware-Wallet-PSBT kann P2MR-Eingänge noch nicht ausgeben.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="14963"/>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware Wallet tab.</source>
-        <translation>✅ Hardware-Wallet-Sendevorgang vorbereitet. Fahren Sie im Tab Hardware-Wallet fort.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15031"/>
@@ -5367,10 +5787,10 @@ Möchten Sie sie jetzt entsperren?</translation>
         <location filename="../src/mainwindow.cpp" line="15620"/>
         <source>To request a block template, enter a Taproot mining address first.
 
-Tip: Wallet → Receive → New Transparent Address generates a Taproot (din1p/tdin1p/rdin1p) address by default.</source>
+Tip: Wallet → Receive → New Taproot Address generates a Taproot (din1p/tdin1p/rdin1p) address by default.</source>
         <translation>Um eine Block-Vorlage anzufordern, geben Sie zuerst eine Taproot-Mining-Adresse ein.
 
-Tipp: Wallet → Empfangen → Neue transparente Adresse erzeugt standardmäßig eine Taproot-Adresse (din1p/tdin1p/rdin1p).</translation>
+Tipp: Wallet → Empfangen → Neue Taproot-Adresse erzeugt standardmäßig eine Taproot-Adresse (din1p/tdin1p/rdin1p).</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15641"/>
@@ -5430,7 +5850,7 @@ Label,Address</source>
         <translation>In der CSV-Datei wurden keine gültigen Dinero-Adressen gefunden.
 
 Erwartetes Format:
-Bezeichnung,Adresse</translation>
+Label,Address</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15746"/>
@@ -5512,6 +5932,952 @@ Bezeichnung,Adresse</translation>
         <location filename="../src/mainwindow.cpp" line="16880"/>
         <source>Connection failed</source>
         <translation>Verbindung fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Dinero Wallet</source>
+        <translation>Dinero-Wallet</translation>
+    </message>
+    <message>
+        <source>Starting Dinero.</source>
+        <translation>Dinero wird gestartet.</translation>
+    </message>
+    <message>
+        <source>No pending transactions in this local node</source>
+        <translation>Keine ausstehenden Transaktionen auf diesem lokalen Knoten</translation>
+    </message>
+    <message>
+        <source>Validated chain height self-reported by the peer (extended ping).
+Shows — for peers on older builds that do not report it.</source>
+        <translation>Vom Peer gemeldete validierte Kettenhöhe (erweiterter Ping).
+Bei älteren Versionen ohne diese Angabe erscheint —.</translation>
+    </message>
+    <message>
+        <source>My mining rewards</source>
+        <translation>Meine Mining-Erträge</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;One recovery phrase for every address type:&lt;/b&gt; your BIP39 seed restores Taproot and P2MR addresses. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;Eine Phrase für alle Adresstypen.&lt;/b&gt; Ihre BIP39-Phrase stellt Taproot- und P2MR-Adressen wieder her. Nur für P2MR-Schlüssel, die aus einer anderen Phrase importiert wurden, benötigen Sie zusätzlich eine Wallet-Sicherung.</translation>
+    </message>
+    <message>
+        <source>About seed compatibility</source>
+        <translation>Kompatibilität der Wiederherstellungsphrase</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;Bewahren Sie die Wallet-Sicherung und die Wiederherstellungsphrase sicher auf.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Die BIP39-Phrase&lt;/b&gt; stellt BIP86-Taproot-Adressen (&lt;code&gt;din1p...&lt;/code&gt;) in unterstützten Desktop- und Mobil-Wallets wieder her. &lt;b&gt;P2MR&lt;/b&gt;-Adressen (&lt;code&gt;din1r...&lt;/code&gt;) verwenden quantensichere Schlüssel. P2MR-Schlüssel werden aus derselben Phrase abgeleitet. Mit der Phrase stellen Sie diese Schlüssel und ihr Guthaben wieder her. Bei der Wiederherstellung werden P2MR-Adressen geprüft, bis 20 ungenutzte in Folge gefunden wurden. Aus einer anderen Phrase importierte P2MR-Schlüssel sind hier nicht enthalten. Stellen Sie diese aus Ihrer Wallet-Sicherung wieder her.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) — vollständiger Knoten, Mining, Taproot, quantensicherer Empfang und Versand mit P2MR&lt;br&gt;✅ Mobil — Taproot-Zahlungen mit derselben Phrase in unterstützten Apps</translation>
+    </message>
+    <message>
+        <source>Awaiting wallet</source>
+        <translation>Warten auf Wallet</translation>
+    </message>
+    <message>
+        <source>Share of public spendable funds held in quantum-safe P2MR outputs</source>
+        <translation>Anteil des verfügbaren öffentlichen Guthabens in quantensicheren P2MR-Ausgängen</translation>
+    </message>
+    <message>
+        <source>Orchard:</source>
+        <translation>Orchard:</translation>
+    </message>
+    <message>
+        <source>Retired pool:</source>
+        <translation>Alter Pool:</translation>
+    </message>
+    <message>
+        <source>The shielded pool Orchard replaced. Funds still in it are listed here.</source>
+        <translation>Der von Orchard abgelöste geschützte Pool. Hier sehen Sie das darin verbliebene Guthaben.</translation>
+    </message>
+    <message>
+        <source>Not yet spendable:</source>
+        <translation>Noch nicht verfügbar:</translation>
+    </message>
+    <message>
+        <source>Pending</source>
+        <translation>Ausstehend</translation>
+    </message>
+    <message>
+        <source>Mining (maturing)</source>
+        <translation>Mining (noch gesperrt)</translation>
+    </message>
+    <message>
+        <source>Taproot</source>
+        <translation>Taproot</translation>
+    </message>
+    <message>
+        <source>Quantum-safe (P2MR)</source>
+        <translation>Quantensicher (P2MR)</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>Prüfen</translation>
+    </message>
+    <message>
+        <source>Public covenant</source>
+        <translation>Öffentlicher Covenant</translation>
+    </message>
+    <message>
+        <source>Amounts and recipients are visible on-chain</source>
+        <translation>Beträge und Empfänger sind auf der Blockchain sichtbar</translation>
+    </message>
+    <message>
+        <source>Private covenant</source>
+        <translation>Privater Covenant</translation>
+    </message>
+    <message>
+        <source>Funded from shielded notes; requires network activation</source>
+        <translation>Aus geschützten Notes finanziert, Netzwerkaktivierung erforderlich</translation>
+    </message>
+    <message>
+        <source>Simple Lock: funds locked to one withdrawal address (CTV)
+Batch Payment: payment to multiple recipients (CTV)
+Recovery key, time lock and custom scripts are coming soon</source>
+        <translation>Einfache Sperre — Bindung an eine Auszahlungsadresse (CTV)
+Sammelzahlung — mehrere Empfänger (CTV)
+Wiederherstellungsschlüssel, Zeitsperre und eigene Skripte folgen demnächst</translation>
+    </message>
+    <message>
+        <source>Estimated from the network&apos;s current block time. The lock starts at funding confirmation and is enforced in blocks, not wall-clock time.</source>
+        <translation>Schätzung anhand der aktuellen Blockzeit. Die Sperre beginnt mit Bestätigung der Einzahlung. Maßgeblich ist die Blockzahl, keine Uhrzeit.</translation>
+    </message>
+    <message>
+        <source>Send transaction</source>
+        <translation>Transaktion senden</translation>
+    </message>
+    <message>
+        <source>Hardware wallet PSBT</source>
+        <translation>Hardware-Wallet-PSBT</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Alle</translation>
+    </message>
+    <message>
+        <source>New address</source>
+        <translation>Neue Adresse</translation>
+    </message>
+    <message>
+        <source>Reload</source>
+        <translation>Neu laden</translation>
+    </message>
+    <message>
+        <source>Transaction history</source>
+        <translation>Transaktionsverlauf</translation>
+    </message>
+    <message>
+        <source>Show older</source>
+        <translation>Ältere anzeigen</translation>
+    </message>
+    <message>
+        <source>Load more of this wallet&apos;s earlier transactions.</source>
+        <translation>Weitere ältere Transaktionen dieser Wallet laden.</translation>
+    </message>
+    <message>
+        <source>Unspent outputs (UTXOs)</source>
+        <translation>Nicht ausgegebene Outputs (UTXOs)</translation>
+    </message>
+    <message>
+        <source>Hardware</source>
+        <translation>Hardware</translation>
+    </message>
+    <message>
+        <source>Swap</source>
+        <translation>Tausch</translation>
+    </message>
+    <message>
+        <source>Use your wallet&apos;s first Taproot receive address (requires unlock)</source>
+        <translation>Erste Taproot-Empfangsadresse der Wallet verwenden (Entsperren erforderlich)</translation>
+    </message>
+    <message>
+        <source>Block candidates:</source>
+        <translation>Blockkandidaten:</translation>
+    </message>
+    <message>
+        <source>Local block-target submissions. Pool and node acceptance is not confirmed here.</source>
+        <translation>Lokal eingereichte Kandidaten, die das Blockziel erreichen. Die Annahme durch Pool oder Knoten wird hier nicht bestätigt.</translation>
+    </message>
+    <message>
+        <source>Target:</source>
+        <translation>Ziel:</translation>
+    </message>
+    <message>
+        <source>Compact proof-of-work target (nBits); this can stay at the network&apos;s easiest allowed target.</source>
+        <translation>Kompaktes Proof-of-Work-Ziel (nBits). Es kann beim einfachsten zulässigen Netzwerkziel bleiben.</translation>
+    </message>
+    <message>
+        <source>Blocks found this mining session</source>
+        <translation>In dieser Mining-Sitzung gefundene Blöcke</translation>
+    </message>
+    <message>
+        <source>Blocks Found This Session</source>
+        <translation>In dieser Sitzung gefundene Blöcke</translation>
+    </message>
+    <message>
+        <source>Target bits:</source>
+        <translation>Zielbits:</translation>
+    </message>
+    <message>
+        <source>Compact proof-of-work target (nBits).</source>
+        <translation>Kompaktes Proof-of-Work-Ziel (nBits).</translation>
+    </message>
+    <message>
+        <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
+        <translation>Beenden Sie den Daemon und sichern Sie wallets/, hd_wallet/ und wallet_registry.db aus seinem Datenverzeichnis.</translation>
+    </message>
+    <message>
+        <source>Stop Daemon Before Backup</source>
+        <translation>Daemon vor Sicherung beenden</translation>
+    </message>
+    <message>
+        <source>Wallet databases can change while the daemon is running. Use Stop Daemon, wait for it to finish, then run Backup Wallet Data again.</source>
+        <translation>Bei laufendem Daemon können sich Wallet-Datenbanken ändern. Beenden Sie den Daemon, warten Sie auf den vollständigen Stopp und starten Sie die Wallet-Datensicherung erneut.</translation>
+    </message>
+    <message>
+        <source>Could not resolve the wallet or backup directory.</source>
+        <translation>Wallet- oder Sicherungsverzeichnis konnte nicht ermittelt werden.</translation>
+    </message>
+    <message>
+        <source>Choose Another Backup Location</source>
+        <translation>Anderen Sicherungsort wählen</translation>
+    </message>
+    <message>
+        <source>Save the backup outside the daemon&apos;s data directory.</source>
+        <translation>Speichern Sie die Sicherung außerhalb des Datenverzeichnisses des Daemons.</translation>
+    </message>
+    <message>
+        <source>The wallet registry is missing. No complete wallet backup can be made.</source>
+        <translation>Das Wallet-Register fehlt. Eine vollständige Wallet-Sicherung ist nicht möglich.</translation>
+    </message>
+    <message>
+        <source>The selected data directory is in use or cannot be locked. Stop every daemon using it, then retry the backup.</source>
+        <translation>Das gewählte Datenverzeichnis ist belegt oder nicht sperrbar. Beenden Sie alle Daemons, die es verwenden, und wiederholen Sie die Sicherung.</translation>
+    </message>
+    <message>
+        <source>Backup Incomplete</source>
+        <translation>Sicherung unvollständig</translation>
+    </message>
+    <message>
+        <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
+        <translation>Kopiert nach dem Beenden des Daemons wallets/, hd_wallet/, das Wallet-Register und den lokalen SV2-Poolschlüssel.</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Aktualisierungen</translation>
+    </message>
+    <message>
+        <source>Check for updates and network upgrades</source>
+        <translation>Nach Updates und Netzwerk-Upgrades suchen</translation>
+    </message>
+    <message>
+        <source>Asks GitHub for the latest Dinero release and any scheduled network upgrade. Nothing about you or your wallet is sent.</source>
+        <translation>Fragt bei GitHub die aktuelle Dinero-Version und geplante Netzwerk-Upgrades ab. Es werden keine Angaben zu Ihnen oder Ihrer Wallet gesendet.</translation>
+    </message>
+    <message>
+        <source>This recovered wallet supports public transfers only</source>
+        <translation>Diese wiederhergestellte Wallet unterstützt nur öffentliche Überweisungen</translation>
+    </message>
+    <message>
+        <source>This recovered wallet supports public transfers only.</source>
+        <translation>Diese wiederhergestellte Wallet unterstützt nur öffentliche Überweisungen.</translation>
+    </message>
+    <message>
+        <source>Funds can only go to the listed recipients, in exactly these amounts. Everything is visible on-chain.</source>
+        <translation>Nur die aufgeführten Empfänger können genau diese Beträge erhalten. Alle Angaben sind auf der Blockchain sichtbar.</translation>
+    </message>
+    <message>
+        <source>Only the address above can receive these funds, after the lock period. Everything is visible on-chain.</source>
+        <translation>Nach der Sperrfrist können die Mittel nur an die obige Adresse gehen. Alle Angaben sind auf der Blockchain sichtbar.</translation>
+    </message>
+    <message>
+        <source>Ready. Create Contract shows a final confirmation before anything is sent.</source>
+        <translation>Bereit. „Vertrag erstellen“ zeigt vor dem Senden eine letzte Bestätigung.</translation>
+    </message>
+    <message>
+        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
+        <translation>Transparentes Guthaben wiederhergestellt · Öffentliches Senden möglich · Orchard und private Vorgänge nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
+        <translation>Die wiederhergestellte Wallet nutzt bis zum Abschluss der Orchard-Einrichtung bestehende Adressen.</translation>
+    </message>
+    <message>
+        <source>Mining Address Unavailable</source>
+        <translation>Mining-Adresse nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>No Taproot Wallet Address</source>
+        <translation>Keine Taproot-Adresse in der Wallet</translation>
+    </message>
+    <message>
+        <source>The wallet&apos;s first Taproot receive address is unavailable. Check the Receive tab before using this wallet for mining.</source>
+        <translation>Die erste Taproot-Empfangsadresse fehlt. Prüfen Sie „Empfangen“, bevor Sie diese Wallet zum Mining nutzen.</translation>
+    </message>
+    <message>
+        <source>Wallet selected; balance current</source>
+        <translation>Wallet ausgewählt · Guthaben aktuell</translation>
+    </message>
+    <message>
+        <source>Average fee rate, una per virtual byte</source>
+        <translation>Durchschnittliche Gebühr in una pro virtuellem Byte</translation>
+    </message>
+    <message>
+        <source>Transaction history is unavailable. Refresh to try again.</source>
+        <translation>Transaktionsverlauf nicht verfügbar. Zum erneuten Versuch aktualisieren.</translation>
+    </message>
+    <message>
+        <source>UTXOs unavailable</source>
+        <translation>UTXOs nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>Addresses are unavailable. Reload to try again.</source>
+        <translation>Adressen nicht verfügbar. Zum erneuten Versuch neu laden.</translation>
+    </message>
+    <message>
+        <source>Wallet is catching up. Addresses will refresh automatically.</source>
+        <translation>Wallet wird synchronisiert. Adressen werden automatisch aktualisiert.</translation>
+    </message>
+    <message>
+        <source>Wallet is catching up. Transaction history will refresh automatically.</source>
+        <translation>Wallet wird synchronisiert. Der Transaktionsverlauf wird automatisch aktualisiert.</translation>
+    </message>
+    <message>
+        <source>Wallet not supported on this node yet</source>
+        <translation>Wallet auf diesem Knoten noch nicht unterstützt</translation>
+    </message>
+    <message>
+        <source>Unlock wallet to finish setup</source>
+        <translation>Zum Abschließen der Einrichtung Wallet entsperren</translation>
+    </message>
+    <message>
+        <source>SOLO MINING</source>
+        <translation>SOLO-MINING</translation>
+    </message>
+    <message>
+        <source>POOL  /  SV2</source>
+        <translation>POOL / SV2</translation>
+    </message>
+    <message>
+        <source>DAEMON MINING</source>
+        <translation>DAEMON-MINING</translation>
+    </message>
+    <message>
+        <source>POOL MINING</source>
+        <translation>POOL-MINING</translation>
+    </message>
+    <message>
+        <source>MINING</source>
+        <translation>MINING</translation>
+    </message>
+    <message>
+        <source>Recovery Words Not Confirmed</source>
+        <translation>Wiederherstellungswörter nicht bestätigt</translation>
+    </message>
+    <message>
+        <source>Node Still Starting</source>
+        <translation>Knoten startet noch</translation>
+    </message>
+    <message>
+        <source>Dinero has not connected to its local node after five minutes.</source>
+        <translation>Dinero hat nach fünf Minuten noch keine Verbindung zum lokalen Knoten.</translation>
+    </message>
+    <message>
+        <source>Wallet selected; history recovering</source>
+        <translation>Wallet ausgewählt · Verlauf wird wiederhergestellt</translation>
+    </message>
+    <message>
+        <source>Use your wallet&apos;s first Taproot receive address</source>
+        <translation>Erste Taproot-Empfangsadresse der Wallet verwenden</translation>
+    </message>
+    <message>
+        <source>Address Derivation Unavailable</source>
+        <translation>Adressableitung nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>This recovered wallet can send public transfers only.</source>
+        <translation>Diese wiederhergestellte Wallet unterstützt nur öffentliche Überweisungen.</translation>
+    </message>
+    <message>
+        <source>Estimated fee  %1 DIN at %2 una/vB
+Estimated total  %3 DIN</source>
+        <translation>Geschätzte Gebühr %1 DIN bei %2 una/vB
+Geschätzte Gesamtsumme %3 DIN</translation>
+    </message>
+    <message>
+        <source>The node sets the fee. The fee and final total are unknown.</source>
+        <translation>Der Knoten bestimmt die Gebühr. Gebühr und Endbetrag sind noch unbekannt.</translation>
+    </message>
+    <message>
+        <source>The wallet, payment, or fee changed. Review the payment again.</source>
+        <translation>Wallet, Zahlung oder Gebühr hat sich geändert. Prüfen Sie die Zahlung erneut.</translation>
+    </message>
+    <message>
+        <source>Hardware-wallet sends are unavailable for this recovered wallet.</source>
+        <translation>Mit dieser wiederhergestellten Wallet ist kein Versand über eine Hardware-Wallet möglich.</translation>
+    </message>
+    <message>
+        <source>Consolidation is unavailable for this recovered wallet.</source>
+        <translation>Konsolidierung ist in dieser wiederhergestellten Wallet nicht verfügbar.</translation>
+    </message>
+    <message>
+        <source>Node unavailable — retrying</source>
+        <translation>Knoten nicht erreichbar — neuer Versuch</translation>
+    </message>
+    <message>
+        <source>Public / Taproot</source>
+        <translation>Öffentlich / Taproot</translation>
+    </message>
+    <message>
+        <source>descriptor tracked</source>
+        <translation>Deskriptor erfasst</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Unbekannt</translation>
+    </message>
+    <message>
+        <source>Tracked</source>
+        <translation>Erfasst</translation>
+    </message>
+    <message>
+        <source>%1 descriptor-backed contract(s). Spending is offered only when a confirmed matching covenant UTXO is discovered.</source>
+        <translation>Verträge mit Deskriptor: %1. Ausgeben wird erst angeboten, wenn ein passender bestätigter Covenant-UTXO gefunden wurde.</translation>
+    </message>
+    <message>
+        <source>Simple Lock</source>
+        <translation>Einfache Sperre</translation>
+    </message>
+    <message>
+        <source>Private</source>
+        <translation>Privat</translation>
+    </message>
+    <message>
+        <source>Confidential</source>
+        <translation>Vertraulich</translation>
+    </message>
+    <message>
+        <source>Public</source>
+        <translation>Öffentlich</translation>
+    </message>
+    <message>
+        <source>confidential</source>
+        <translation>vertraulich</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>Block %1</translation>
+    </message>
+    <message>
+        <source>Unconfirmed</source>
+        <translation>Unbestätigt</translation>
+    </message>
+    <message>
+        <source>Confirming (%1/6)</source>
+        <translation>Bestätigung läuft (%1/6)</translation>
+    </message>
+    <message>
+        <source>Spent</source>
+        <translation>Ausgegeben</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Aktiv</translation>
+    </message>
+    <message>
+        <source>Spend Contract</source>
+        <translation>Vertragsguthaben ausgeben</translation>
+    </message>
+    <message>
+        <source>Contract: %1 vout:%2
+Amount: %3 DIN
+
+Enter destination address:</source>
+        <translation>Vertrag: %1 vout:%2
+Betrag: %3 DIN
+
+Zieladresse eingeben:</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Spend Contract&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Contract UTXO:&lt;/b&gt; %1:%2&lt;br&gt;&lt;b&gt;Amount:&lt;/b&gt; %3 DIN&lt;br&gt;&lt;b&gt;Destination:&lt;/b&gt; %4&lt;br&gt;&lt;br&gt;The full contract balance (minus network fee) will be sent to the destination.</source>
+        <translation>&lt;b&gt;Vertragsguthaben ausgeben&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Vertrags-UTXO:&lt;/b&gt; %1:%2&lt;br&gt;&lt;b&gt;Betrag:&lt;/b&gt; %3 DIN&lt;br&gt;&lt;b&gt;Ziel:&lt;/b&gt; %4&lt;br&gt;&lt;br&gt;Das gesamte Vertragsguthaben abzüglich der Netzwerkgebühr wird an das Ziel gesendet.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Contracts found: %1.</source>
+        <translation>Gefundene Verträge: %1.</translation>
+    </message>
+    <message>
+        <source>Total visible value: %1 DIN.</source>
+        <translation>Sichtbarer Gesamtwert: %1 DIN.</translation>
+    </message>
+    <message>
+        <source>Contract locks are transparent on-chain.</source>
+        <translation>Vertragssperren sind auf der Blockchain öffentlich sichtbar.</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Wallet backup:&lt;/b&gt; stop the daemon first, then copy wallet databases, HD wallet state, and wallet registry. Back up P2MR keys imported from a separate seed. This wallet&apos;s recovery phrase does not restore those keys. &lt;b&gt;Chain backup:&lt;/b&gt; optional; it can be large and can always be rebuilt by syncing again.</source>
+        <translation>&lt;b&gt;Wallet-Sicherung:&lt;/b&gt; Beenden Sie zuerst den Daemon und kopieren Sie dann Wallet-Datenbanken, HD-Wallet-Status und Wallet-Register. Aus einer anderen Phrase importierte P2MR-Schlüssel sind hier nicht enthalten. Stellen Sie diese aus Ihrer Wallet-Sicherung wieder her. &lt;b&gt;Blockchain-Sicherung:&lt;/b&gt; Optional und eventuell sehr groß. Die Blockchain lässt sich durch erneute Synchronisierung wiederherstellen.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Aktivität</translation>
+    </message>
+    <message>
+        <source>Live node participation status. Manage Tor and relay controls in Settings → Network &amp; Privacy.</source>
+        <translation>Aktuelle Beteiligung des Knotens. Tor und Relay unter Einstellungen → Netzwerk und Datenschutz verwalten.</translation>
+    </message>
+    <message>
+        <source>Network settings</source>
+        <translation>Netzwerkeinstellungen</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Wird geprüft…</translation>
+    </message>
+    <message>
+        <source>REACHABILITY</source>
+        <translation>ERREICHBARKEIT</translation>
+    </message>
+    <message>
+        <source>CONTRIBUTION</source>
+        <translation>BEITRAG</translation>
+    </message>
+    <message>
+        <source>CONNECTIVITY</source>
+        <translation>VERBINDUNGEN</translation>
+    </message>
+    <message>
+        <source>Transaction</source>
+        <translation>Transaktion</translation>
+    </message>
+    <message>
+        <source>Fee</source>
+        <translation>Gebühr</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Größe</translation>
+    </message>
+    <message>
+        <source>Age</source>
+        <translation>Alter</translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation>Standort</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>Zuletzt gesehen</translation>
+    </message>
+    <message>
+        <source>Blocks Adv.</source>
+        <translation>Gemeldete Blöcke</translation>
+    </message>
+    <message>
+        <source>Headers Adv.</source>
+        <translation>Gemeldete Header</translation>
+    </message>
+    <message>
+        <source>Validated</source>
+        <translation>Validiert</translation>
+    </message>
+    <message>
+        <source>Client</source>
+        <translation>Client</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>Visibility</source>
+        <translation>Sichtbarkeit</translation>
+    </message>
+    <message>
+        <source>Amount</source>
+        <translation>Betrag</translation>
+    </message>
+    <message>
+        <source>Created</source>
+        <translation>Erstellt</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Aktionen</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Adresse</translation>
+    </message>
+    <message>
+        <source>Amount (DIN)</source>
+        <translation>Betrag (DIN)</translation>
+    </message>
+    <message>
+        <source>Index</source>
+        <translation>Index</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>Bezeichnung</translation>
+    </message>
+    <message>
+        <source>Balance (DIN)</source>
+        <translation>Guthaben (DIN)</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>Pfad</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Datum</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Uhrzeit</translation>
+    </message>
+    <message>
+        <source>Confirmations</source>
+        <translation>Bestätigungen</translation>
+    </message>
+    <message>
+        <source>Maturity</source>
+        <translation>Reife</translation>
+    </message>
+    <message>
+        <source>Spendable</source>
+        <translation>Ausgebbar</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Höhe</translation>
+    </message>
+    <message>
+        <source>Txns</source>
+        <translation>Transakt.</translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation>Eingänge</translation>
+    </message>
+    <message>
+        <source>Outputs</source>
+        <translation>Ausgänge</translation>
+    </message>
+    <message>
+        <source>Total Out</source>
+        <translation>Ausgangssumme</translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation>Eingang</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Ausgang</translation>
+    </message>
+    <message>
+        <source>Address / Script</source>
+        <translation>Adresse / Skript</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Block</translation>
+    </message>
+    <message>
+        <source>Extra</source>
+        <translation>Zusatz</translation>
+    </message>
+    <message>
+        <source>Solo Mining (Default)</source>
+        <translation>Solo-Mining (Standard)</translation>
+    </message>
+    <message>
+        <source>Pool Mining (Stratum V1)</source>
+        <translation>Pool-Mining (Stratum V1)</translation>
+    </message>
+    <message>
+        <source>Pool Mining (SV2)</source>
+        <translation>Pool-Mining (SV2)</translation>
+    </message>
+    <message>
+        <source>Pool Shared</source>
+        <translation>Geteilte Pool-Belohnung</translation>
+    </message>
+    <message>
+        <source>Pool Solo</source>
+        <translation>Solo im Pool</translation>
+    </message>
+    <message>
+        <source>Solo CPU</source>
+        <translation>Solo mit CPU</translation>
+    </message>
+    <message>
+        <source>Solo GPU (NVIDIA CUDA)</source>
+        <translation>Solo mit GPU (NVIDIA CUDA)</translation>
+    </message>
+    <message>
+        <source>Solo GPU (Metal)</source>
+        <translation>Solo mit GPU (Metal)</translation>
+    </message>
+    <message>
+        <source>Session</source>
+        <translation>Sitzung</translation>
+    </message>
+    <message>
+        <source>Target Bits</source>
+        <translation>Zielbits</translation>
+    </message>
+    <message>
+        <source>Green mining hashes</source>
+        <translation>Grüne Mining-Hashes</translation>
+    </message>
+    <message>
+        <source>Blue mining hashes</source>
+        <translation>Blaue Mining-Hashes</translation>
+    </message>
+    <message>
+        <source>White mining hashes</source>
+        <translation>Weiße Mining-Hashes</translation>
+    </message>
+    <message>
+        <source>Red mining hashes</source>
+        <translation>Rote Mining-Hashes</translation>
+    </message>
+    <message>
+        <source>Smaller text (%1)</source>
+        <translation>Kleinere Schrift (%1)</translation>
+    </message>
+    <message>
+        <source>Larger text (%1)</source>
+        <translation>Größere Schrift (%1)</translation>
+    </message>
+    <message>
+        <source>Session (%1)</source>
+        <translation>Sitzung (%1)</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Richtung</translation>
+    </message>
+    <message>
+        <source>%1 peers</source>
+        <translation>Peers: %1</translation>
+    </message>
+    <message>
+        <source>The wallet did not record your backup. Please try again.</source>
+        <translation>Das Wallet hat die Sicherungsbestätigung nicht gespeichert. Versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <source>Relay active</source>
+        <translation>Relay aktiv</translation>
+    </message>
+    <message>
+        <source>Ordinary peer</source>
+        <translation>Normaler Peer</translation>
+    </message>
+    <message>
+        <source>%1 peers · %2 inbound</source>
+        <translation>Peers: %1 · Eingehend: %2</translation>
+    </message>
+    <message>
+        <source>Batch Payment</source>
+        <translation>Sammelzahlung</translation>
+    </message>
+    <message>
+        <source>CPU (multi-thread)</source>
+        <translation>CPU (mehrere Threads)</translation>
+    </message>
+    <message>
+        <source>Contract</source>
+        <translation>Vertrag</translation>
+    </message>
+    <message>
+        <source>Create public covenant</source>
+        <translation>Öffentlichen Covenant erstellen</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Benutzerdefiniert</translation>
+    </message>
+    <message>
+        <source>Fee rate</source>
+        <translation>Gebührensatz</translation>
+    </message>
+    <message>
+        <source>GPU (Metal)</source>
+        <translation>GPU (Metal)</translation>
+    </message>
+    <message>
+        <source>High (2 blocks)</source>
+        <translation>Hoch (2 Blöcke)</translation>
+    </message>
+    <message>
+        <source>High (2 blocks, %1)</source>
+        <translation>Hoch (2 Blöcke, %1)</translation>
+    </message>
+    <message>
+        <source>Low (25+ blocks)</source>
+        <translation>Niedrig (25+ Blöcke)</translation>
+    </message>
+    <message>
+        <source>Low (25+ blocks, %1)</source>
+        <translation>Niedrig (25+ Blöcke, %1)</translation>
+    </message>
+    <message>
+        <source>Mined</source>
+        <translation>Geschürft</translation>
+    </message>
+    <message>
+        <source>No active contracts found. Open Covenants to create one.</source>
+        <translation>Keine aktiven Verträge gefunden. Öffnen Sie „Covenants“, um einen Vertrag zu erstellen.</translation>
+    </message>
+    <message>
+        <source>Normal (6 blocks)</source>
+        <translation>Normal (6 Blöcke)</translation>
+    </message>
+    <message>
+        <source>Normal (6 blocks, %1)</source>
+        <translation>Normal (6 Blöcke, %1)</translation>
+    </message>
+    <message>
+        <source>Oldest</source>
+        <translation>Älteste</translation>
+    </message>
+    <message>
+        <source>Previous attempt failed: %1 (click to retry)</source>
+        <translation>Letzter Versuch fehlgeschlagen: %1 (für einen neuen Versuch klicken)</translation>
+    </message>
+    <message>
+        <source>Private covenants</source>
+        <translation>Private Covenants</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <translation>Empfangen</translation>
+    </message>
+    <message>
+        <source>Send privately / convert…</source>
+        <translation>Privat senden / umwandeln …</translation>
+    </message>
+    <message>
+        <source>Send publicly</source>
+        <translation>Öffentlich senden</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <translation>Gesendet</translation>
+    </message>
+    <message>
+        <source>Shield (into Orchard)</source>
+        <translation>Abschirmen (in Orchard)</translation>
+    </message>
+    <message>
+        <source>Unshield (out of Orchard)</source>
+        <translation>Abschirmung aufheben (aus Orchard)</translation>
+    </message>
+    <message>
+        <source>Wallet data folders</source>
+        <translation>Ordner mit Wallet-Daten</translation>
+    </message>
+    <message>
+        <source>blocks</source>
+        <translation>Blöcke</translation>
+    </message>
+    <message>
+        <source>days (estimated)</source>
+        <translation>Tage (geschätzt)</translation>
+    </message>
+    <message>
+        <source>hours (estimated)</source>
+        <translation>Stunden (geschätzt)</translation>
+    </message>
+    <message>
+        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>✅ Der Versand mit der Hardware-Wallet ist vorbereitet. Fahren Sie im Tab „Hardware“ fort.</translation>
+    </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>Wallet-Einrichtung angehalten</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Umbenennen…</translation>
+    </message>
+    <message>
+        <source>Rename the selected wallet</source>
+        <translation>Ausgewählte Wallet umbenennen</translation>
+    </message>
+    <message>
+        <source>Rename Wallet</source>
+        <translation>Wallet umbenennen</translation>
+    </message>
+    <message>
+        <source>The wallet was not renamed: %1</source>
+        <translation>Die Wallet konnte nicht umbenannt werden (%1).</translation>
+    </message>
+    <message>
+        <source>a vault withdrawal</source>
+        <translation>eine Tresorauszahlung</translation>
+    </message>
+    <message>
+        <source>a private transfer</source>
+        <translation>eine private Überweisung</translation>
+    </message>
+    <message>
+        <source>a shield or unshield</source>
+        <translation>eine Abschirmung oder deren Aufhebung</translation>
+    </message>
+    <message>
+        <source>a private covenant operation</source>
+        <translation>ein privater Covenant-Vorgang</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' still has an operation in progress: %2. Open the wallet and let it finish (or cancel it) before renaming the wallet.</source>
+        <translation>In „%1“ läuft noch ein Vorgang (%2). Öffnen Sie die Wallet und warten Sie den Abschluss ab oder brechen Sie den Vorgang vor dem Umbenennen ab.</translation>
+    </message>
+    <message>
+        <source>New name for wallet '%1':</source>
+        <translation>Neuer Name für Wallet „%1“</translation>
+    </message>
+    <message>
+        <source>Wallet '%1' is now named '%2', but some of its records in this app could not be moved: %3</source>
+        <translation>Wallet „%1“ heißt jetzt „%2“. Einige Einträge in dieser App konnten nicht verschoben werden (%3).</translation>
+    </message>
+    <message>
+        <source>Select a wallet to rename</source>
+        <translation>Wallet zum Umbenennen auswählen</translation>
+    </message>
+    <message>
+        <source>Rename wallet '%1'</source>
+        <translation>Wallet „%1“ umbenennen</translation>
+    </message>
+    <message>
+        <source>Open another wallet to rename '%1'</source>
+        <translation>Öffnen Sie eine andere Wallet, um „%1“ umzubenennen.</translation>
+    </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Fingerabdruck %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Fingerabdruck —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Öffnen und entsperren Sie die Wallet „%1“ einmal, um ihren Fingerabdruck anzuzeigen.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>Der Fingerabdruck von „%1“ ergibt sich aus den Wiederherstellungswörtern und der optionalen zusätzlichen Passphrase. Er ist auf allen Geräten gleich, unabhängig vom Namen der Wallet.</translation>
     </message>
 </context>
 <context>
@@ -6009,12 +7375,12 @@ Bezeichnung,Adresse</translation>
         <location filename="../src/poolpanel.cpp" line="163"/>
         <location filename="../src/poolpanel.cpp" line="457"/>
         <source>Point this at your pool&apos;s read-only status endpoint. It is loopback-only on the pool host by design, so from another machine open an SSH tunnel first:&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 you@your.host&lt;/code&gt;</source>
-        <translation>Richten Sie dies auf den schreibgeschützten Status-Endpunkt Ihres Pools. Er ist auf dem Pool-Host absichtlich nur lokal erreichbar, öffnen Sie daher von einem anderen Rechner zuerst einen SSH-Tunnel:&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 sie@ihr.host&lt;/code&gt;</translation>
+        <translation>Richten Sie dies auf den schreibgeschützten Status-Endpunkt Ihres Pools. Er ist auf dem Pool-Host absichtlich nur lokal erreichbar, öffnen Sie daher von einem anderen Rechner zuerst einen SSH-Tunnel:&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 you@your.host&lt;/code&gt;</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="180"/>
         <source>http://127.0.0.1:4445</source>
-        <translation type="unfinished"></translation>
+        <translation>http://127.0.0.1:4445</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="187"/>
@@ -6038,7 +7404,7 @@ Bezeichnung,Adresse</translation>
         <location filename="../src/poolpanel.cpp" line="398"/>
         <location filename="../src/poolpanel.cpp" line="404"/>
         <source>–</source>
-        <translation type="unfinished"></translation>
+        <translation>–</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="201"/>
@@ -6317,6 +7683,122 @@ Bezeichnung,Adresse</translation>
         <location filename="../src/poolpanel.cpp" line="1265"/>
         <source>&lt;span style=&apos;color:#e06c75;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style=&apos;color:#e06c75;&apos;&gt;Der Node hat kein gültiges bestätigtes, nicht ausgegebenes Guthaben zurückgegeben.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Pools you have connected to before</source>
+        <translation>Bisher verbundene Pools</translation>
+    </message>
+    <message>
+        <source>Forget</source>
+        <translation>Vergessen</translation>
+    </message>
+    <message>
+        <source>Remove this saved pool and its remembered token</source>
+        <translation>Gespeicherten Pool und sein gespeichertes Token entfernen</translation>
+    </message>
+    <message>
+        <source>a name for this pool, e.g. SJ</source>
+        <translation>Name für diesen Pool, z. B. SJ</translation>
+    </message>
+    <message>
+        <source>Remember the token on this Mac (stored in the Keychain)</source>
+        <translation>Token auf diesem Mac im Schlüsselbund speichern</translation>
+    </message>
+    <message>
+        <source>The token goes to your login Keychain, never to the app&apos;s settings. The pool then reconnects by itself when the wallet starts.</source>
+        <translation>Das Token wird im Anmeldeschlüsselbund gespeichert, nie in den App-Einstellungen. Beim Wallet-Start verbindet sich der Pool automatisch.</translation>
+    </message>
+    <message>
+        <source>Remember the token (not available on this platform yet)</source>
+        <translation>Token speichern (auf dieser Plattform noch nicht verfügbar)</translation>
+    </message>
+    <message>
+        <source>Waiting for share counts</source>
+        <translation>Warten auf Share-Zähler</translation>
+    </message>
+    <message>
+        <source>Read from your node, not from the pool — so it is still right when the pool is down, and it cannot be overstated by a pool reporting on itself.&lt;br/&gt;&lt;b&gt;Lifetime&lt;/b&gt; is available when the node confirms complete history on one chain. Otherwise receipts are marked observed, or the check asks you to retry. &lt;b&gt;Unspent&lt;/b&gt; is what is still sitting there, so it falls when you move funds out.</source>
+        <translation>Die Daten stammen von Ihrem Knoten. Sie bleiben bei Pool-Ausfällen korrekt und der Pool kann sie nicht überhöht melden.&lt;br/&gt;&lt;b&gt;Gesamt&lt;/b&gt; ist verfügbar, wenn der Knoten den vollständigen Verlauf einer Kette bestätigt. Sonst werden Eingänge als beobachtet markiert oder Sie werden um einen neuen Versuch gebeten. &lt;b&gt;Nicht ausgegeben&lt;/b&gt; ist der Restbetrag. Er sinkt bei Auszahlungen.</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Use HTTPS, or plain HTTP only through a loopback/SSH-tunnel endpoint such as 127.0.0.1.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Nutzen Sie HTTPS. Unverschlüsseltes HTTP nur über Loopback oder einen SSH-Tunnel wie 127.0.0.1 verwenden.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Connect to the pool before changing its fee.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Vor Änderung der Gebühr mit dem Pool verbinden.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Not sent: the local fee-policy journal could not be saved.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Nicht gesendet. Das lokale Gebührenprotokoll konnte nicht gespeichert werden.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Runtime fee changes are disabled on this pool. Re-run its installer with &lt;code&gt;--allow-fee-change&lt;/code&gt;.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Gebührenänderungen im Betrieb sind deaktiviert. Pool-Installer mit &lt;code&gt;--allow-fee-change&lt;/code&gt; erneut ausführen.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Rejected: wrong ops token.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Abgelehnt. Falsches Betreiber-Token.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Safety conflict: the pool did not confirm the exact fee you reviewed. Further changes are locked pending inspection.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Der Pool hat die geprüfte Gebühr nicht exakt bestätigt. Weitere Änderungen sind aus Sicherheitsgründen bis zur Prüfung gesperrt.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Fee-change outcome uncertain. Reconnecting to reconcile the live policy.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Ergebnis der Gebührenänderung unklar. Erneute Verbindung zum Abgleich der geltenden Regeln.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Acceptance rate unavailable</source>
+        <translation>Annahmequote nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>No shares reported</source>
+        <translation>Keine Shares gemeldet</translation>
+    </message>
+    <message>
+        <source>%1% accepted   ·   %2% rejected   ·   Last reported pool totals</source>
+        <translation>%1% angenommen · %2% abgelehnt · Letzte Pool-Gesamtwerte</translation>
+    </message>
+    <message>
+        <source>Counter reset during this period</source>
+        <translation>Zähler im Zeitraum zurückgesetzt</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;A previous fee change has an uncertain outcome. Connect to reconcile it.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Eine frühere Gebührenänderung ist ungeklärt. Zum Abgleich verbinden.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#51cf66;&apos;&gt;Reconciled: the requested operator fee is live.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#51cf66;&apos;&gt;Abgeglichen. Die gewünschte Betreibergebühr gilt jetzt.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Reconciled: the previous operator fee remains live.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Abgeglichen. Die bisherige Betreibergebühr gilt weiterhin.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Fee-policy reconciliation conflict. Inspect the pool before changing it again.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Widerspruch beim Gebührenabgleich. Prüfen Sie den Pool vor weiteren Änderungen.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Enter your fee address.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Geben Sie Ihre Gebührenadresse ein.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Unexpected history reply from the node.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Unerwartete Antwort des Knotens zum Verlauf.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node returned a balance for another address.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Der Knoten hat das Guthaben einer anderen Adresse gemeldet.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Unexpected reply from the node.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Unerwartete Antwort des Knotens.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Der Knoten hat kein gültiges bestätigtes, nicht ausgegebenes Guthaben gemeldet.&lt;/span&gt;</translation>
     </message>
 </context>
 <context>
@@ -6608,6 +8090,26 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
 
 Prüfen Sie, ob Sie eine gültige BIP-39-Seed-Phrase mit 12/15/18/21/24 Wörtern eingegeben haben.</translation>
     </message>
+    <message>
+        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>⚠️ &lt;b&gt;Nur zur Wiederherstellung:&lt;/b&gt; Aus Ihrer Phrase wird eine neue benannte Wallet erstellt.&lt;br&gt;&lt;br&gt;Sie wird neben den vorhandenen Wallets angelegt. Nichts wird überschrieben.&lt;br&gt;&lt;br&gt;📱 Import aus der iOS-Wallet — Geben Sie die 12 Wörter nur zur Übertragung oder Wiederherstellung unten ein.</translation>
+    </message>
+    <message>
+        <source>Restore Not Complete</source>
+        <translation>Wiederherstellung nicht abgeschlossen</translation>
+    </message>
+    <message>
+        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>⏳ Der Knoten arbeitet noch an der Wiederherstellung. Den Fortschritt sehen Sie unter „Wallet“. Prüfen Sie gleich die Wallet-Liste, bevor Sie es erneut versuchen.</translation>
+    </message>
+    <message>
+        <source>Choose Another Name</source>
+        <translation>Anderen Namen wählen</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
+        <translation>Eine Wallet mit diesem Namen ist vorhanden. Nichts wurde geändert. Wählen Sie einen anderen Namen für die wiederhergestellte Wallet.</translation>
+    </message>
 </context>
 <context>
     <name>SetPasswordPage</name>
@@ -6691,6 +8193,10 @@ Please try again.</source>
 
 Bitte versuchen Sie es erneut.</translation>
     </message>
+    <message>
+        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>⚠️ &lt;b&gt;Wichtig:&lt;/b&gt; Bewahren Sie Ihre Wiederherstellungsphrase sicher auf. Die Wiederherstellungsphrase stellt Ihre Taproot- und P2MR-Adressen samt Guthaben wieder her. Nur für P2MR-Schlüssel, die aus einer anderen Phrase importiert wurden, benötigen Sie zusätzlich eine Wallet-Sicherung.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6757,7 +8263,7 @@ Bitte versuchen Sie es erneut.</translation>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="161"/>
         <source>Shield (transparent → shielded)</source>
-        <translation>Shield (transparent → shielded)</translation>
+        <translation>Abschirmen (transparent → abgeschirmt)</translation>
     </message>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="164"/>
@@ -6784,7 +8290,7 @@ Bitte versuchen Sie es erneut.</translation>
         <location filename="../src/shieldedwidget.cpp" line="623"/>
         <location filename="../src/shieldedwidget.cpp" line="633"/>
         <source>Shield</source>
-        <translation>Shield</translation>
+        <translation>Abschirmen</translation>
     </message>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="187"/>
@@ -6843,7 +8349,7 @@ Bitte versuchen Sie es erneut.</translation>
         <location filename="../src/shieldedwidget.cpp" line="768"/>
         <location filename="../src/shieldedwidget.cpp" line="778"/>
         <source>Unshield</source>
-        <translation>Unshield</translation>
+        <translation>Abschirmung aufheben</translation>
     </message>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="261"/>
@@ -6854,7 +8360,7 @@ Bitte versuchen Sie es erneut.</translation>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="271"/>
         <source>Shielded Notes</source>
-        <translation>Shielded Notes</translation>
+        <translation>Abgeschirmte Notes</translation>
     </message>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="293"/>
@@ -7088,7 +8594,7 @@ Bitte versuchen Sie es erneut.</translation>
         <location filename="../src/vaultpanel.cpp" line="273"/>
         <location filename="../src/vaultpanel.cpp" line="331"/>
         <source>–</source>
-        <translation type="unfinished"></translation>
+        <translation>–</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="249"/>
@@ -7243,6 +8749,38 @@ Bitte versuchen Sie es erneut.</translation>
         <source>Wallet Setup Rollback Failed</source>
         <translation>Zurücksetzen der Einrichtung fehlgeschlagen</translation>
     </message>
+    <message>
+        <source>Choose a setup method</source>
+        <translation>Einrichtungsmethode wählen</translation>
+    </message>
+    <message>
+        <source>Step %1 of %2</source>
+        <translation>Schritt %1 von %2</translation>
+    </message>
+    <message>
+        <source>Dinero Wallet Setup  ·  %1</source>
+        <translation>Dinero-Wallet einrichten · %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <source>Finish</source>
+        <translation>Fertigstellen</translation>
+    </message>
+    <message>
+        <source>Check recovery words</source>
+        <translation>Wiederherstellungswörter prüfen</translation>
+    </message>
+    <message>
+        <source>Set password</source>
+        <translation>Passwort festlegen</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Weiter</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7336,6 +8874,10 @@ Laden Sie zuerst eine Wallet oder brechen Sie die Einrichtung ab und öffnen Sie
         <location filename="../src/walletwizard.cpp" line="667"/>
         <source>Unload Current Wallet</source>
         <translation>Aktuelle Wallet entladen</translation>
+    </message>
+    <message>
+        <source>Wallet Name In Use</source>
+        <translation>Wallet-Name bereits vergeben</translation>
     </message>
 </context>
 <context>
@@ -8251,6 +9793,10 @@ Dies ist einer Ihrer konfigurierten Bootstrap-Peers. Sperren Sie ihn nur, wenn S
         <source>Error: %1</source>
         <translation>Fehler: %1</translation>
     </message>
+    <message>
+        <source>Seeder service unavailable on this node</source>
+        <translation>Seeder-Dienst auf diesem Knoten nicht verfügbar</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::DiscoverySection</name>
@@ -8575,6 +10121,22 @@ Dies ist einer Ihrer konfigurierten Bootstrap-Peers. Sperren Sie ihn nur, wenn S
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>Dieser Daemon ist älter und unterstützt keine Live-Tor-Steuerung. Gewöhnliches P2P läuft normal weiter.</translation>
     </message>
+    <message>
+        <source>Help other home nodes connect (relay, up to 20 GB a month)</source>
+        <translation>Anderen Heimknoten beim Verbinden helfen (Relay, bis zu 20 GB pro Monat)</translation>
+    </message>
+    <message>
+        <source>Paused while this node catches up with the chain.</source>
+        <translation>Pausiert, bis der Knoten mit der Blockchain synchron ist.</translation>
+    </message>
+    <message>
+        <source>Paused until next month: this month&apos;s relay allowance is used.</source>
+        <translation>Bis nächsten Monat pausiert. Das monatliche Relay-Kontingent ist aufgebraucht.</translation>
+    </message>
+    <message>
+        <source>This month: %1 GB of %2 GB relayed.</source>
+        <translation>Diesen Monat %1 GB von %2 GB weitergeleitet.</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::PeersSection</name>
@@ -8757,11 +10319,11 @@ Der neue Knoten benötigt Zeit, um den Wallet-Verlauf zu überprüfen, bevor Sie
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Ihre Wallet-Dateien befinden sich noch in:
 %1
 
-Löschen Sie diesen Ordner nicht. Bei einem Wallet mit Münzen aus der Zeit vor dem aktuellen Snapshot muss der gesamte Verlauf überprüft werden, bevor man seinem Guthaben vertrauen kann. Behalten Sie Ihre Wiederherstellungsworte bei und bitten Sie den Dinero-Support, Ihnen bei der Wiederherstellung der vorhandenen Wallet zu helfen. Sie können die App später erneut öffnen, um eine separate neue Wallet zu erstellen.</translation>
+Löschen Sie diesen Ordner nicht. Bei einem Wallet mit Münzen aus der Zeit vor dem aktuellen Snapshot muss der gesamte Verlauf überprüft werden, bevor man seinem Guthaben vertrauen kann. Bewahren Sie Ihre Wiederherstellungswörter auf. Sie können die App später erneut öffnen, um eine separate neue Wallet zu erstellen.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -8786,6 +10348,1527 @@ Löschen Sie diesen Ordner nicht. Bei einem Wallet mit Münzen aus der Zeit vor 
     <message>
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero konnte den neuen Speicherort des Datenordners nicht speichern. Die alten Daten bleiben unberührt.</translation>
+    </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>Einer dieser Ordner wird von einem Dinero-Knoten verwendet. Schließen Sie alle Dinero-Fenster und -Knoten und versuchen Sie es dann erneut.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>Anderen Ordner wählen …</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>Wählen Sie, wo die wiederhergestellten Wallets abgelegt werden sollen</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>Wallets kopieren</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>Wallets werden kopiert …</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero konnte die alten Wallets nicht prüfen. Es wurde nichts geändert. Bewahren Sie Ihre Wiederherstellungswörter auf.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero konnte die Wallets nicht automatisch wiederherstellen. Im alten Ordner wurde nichts geändert. Bewahren Sie Ihre Wiederherstellungswörter auf.
+
+Code: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero kopiert diese Wallets in einen neuen Ordner, der die gesamte Blockchain ab dem ersten Block prüft. Der alte Ordner wird nur gelesen und bleibt unverändert.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>Behalten Sie den alten Ordner. Er enthält noch Dateien von früher gelöschten Wallets, die nicht kopiert werden. Darin können sich Guthaben befinden, die mit den Wiederherstellungswörtern nicht zurückgeholt werden können.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>Neuer Ordner:
+%1
+
+Benötigter Speicherplatz: %2 (dort frei: %3)
+
+Die erste Synchronisierung prüft jeden Block und kann Tage dauern, und noch viel länger, wenn sich dieser Ordner auf einer Festplatte statt auf einer SSD befindet. Sobald die Wallets kopiert sind, können Sie Dinero während der Synchronisierung beenden; sie wird dort fortgesetzt, wo sie angehalten wurde. Guthaben werden angezeigt, sobald der Verlauf des jeweiligen Wallets geprüft ist.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>Der gewählte Speicherort enthält den alten Datenordner. Wählen Sie einen Ordner, der nicht über dem alten liegt.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>Der neue Ordner läge innerhalb des alten Datenordners. Wählen Sie einen Ordner außerhalb des alten.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Der alte Ordner enthält eine Wallet-Datei, die Dinero nicht erkennt:
+%1
+
+Es wurde nichts kopiert. Löschen oder verschieben Sie diese Datei nicht. Bewahren Sie Ihre Wiederherstellungswörter auf.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>Der alte Ordner enthält Swap-Dateien, deren Geheimnisse nicht automatisch übertragen werden können. Im alten Ordner wurde nichts geändert. Schließen Sie diese Swaps zuerst im alten Ordner ab oder brechen Sie sie dort ab.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>Der alte Ordner enthält das Auszahlungsbuch eines Mining-Pools, das nicht automatisch übertragen werden kann. Im alten Ordner wurde nichts geändert.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>Der alte Ordner enthält eine Wallet-Seed-Datei in einem älteren Format (wallet.conf), die nicht automatisch übertragen werden kann. Im alten Ordner wurde nichts geändert. Löschen oder verschieben Sie diese Datei nicht. Bewahren Sie Ihre Wiederherstellungswörter auf.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>Das Kopieren der Wallets wurde nicht abgeschlossen. Der alte Ordner wurde nicht geändert. Öffnen Sie Dinero erneut, um es noch einmal zu versuchen.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>Die Wallets wurden kopiert nach:
+%1
+
+Dinero konnte diesen Speicherort jedoch nicht speichern. Die alten Daten bleiben unberührt.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>Dort ist nicht genügend freier Speicherplatz vorhanden. Die Wallet-Wiederherstellung benötigt %1 freien Speicherplatz; frei sind %2. Wählen Sie einen Ordner auf einem Laufwerk mit mehr Speicherplatz.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>Dieser Speicherort kann nicht für die Wallet-Wiederherstellung verwendet werden. Wählen Sie einen anderen Ordner.
+
+Code: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>sein Passwort wird später benötigt</translation>
+    </message>
+</context>
+<context>
+    <name>DesktopShell</name>
+    <message>
+        <source>Recent lookups</source>
+        <translation>Letzte Abfragen</translation>
+    </message>
+    <message>
+        <source>Explorer history for this session</source>
+        <translation>Explorer-Verlauf dieser Sitzung</translation>
+    </message>
+    <message>
+        <source>This session only</source>
+        <translation>Nur diese Sitzung</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Leeren</translation>
+    </message>
+    <message>
+        <source>LOCAL MINING</source>
+        <translation>LOKALES MINING</translation>
+    </message>
+    <message>
+        <source>Mining display</source>
+        <translation>Mining-Ansicht</translation>
+    </message>
+    <message>
+        <source>Classic Matrix</source>
+        <translation>Classic Matrix</translation>
+    </message>
+    <message>
+        <source>Matrix Immersive</source>
+        <translation>Matrix Immersive</translation>
+    </message>
+    <message>
+        <source>Effects</source>
+        <translation>Effekte</translation>
+    </message>
+    <message>
+        <source>Digital rain density and frame rate</source>
+        <translation>Dichte des digitalen Regens und Bildrate</translation>
+    </message>
+    <message>
+        <source>Rain density</source>
+        <translation>Regendichte</translation>
+    </message>
+    <message>
+        <source>Sparse</source>
+        <translation>Gering</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Mittel</translation>
+    </message>
+    <message>
+        <source>Dense</source>
+        <translation>Hoch</translation>
+    </message>
+    <message>
+        <source>Frame rate</source>
+        <translation>Bildrate</translation>
+    </message>
+    <message>
+        <source>%1 fps</source>
+        <translation>%1 fps</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Protokoll</translation>
+    </message>
+    <message>
+        <source>Show the original miner log without animation</source>
+        <translation>Originales Mining-Protokoll ohne Animation anzeigen</translation>
+    </message>
+    <message>
+        <source>Back to display</source>
+        <translation>Zurück zur Ansicht</translation>
+    </message>
+    <message>
+        <source>Detach</source>
+        <translation>Ablösen</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>Vollbild</translation>
+    </message>
+    <message>
+        <source>Block candidate found</source>
+        <translation>Blockkandidat gefunden</translation>
+    </message>
+    <message>
+        <source>Block candidate found  ·  Acceptance requires node confirmation</source>
+        <translation>Blockkandidat gefunden · Der Knoten muss die Annahme noch bestätigen</translation>
+    </message>
+    <message>
+        <source>Miner reported a problem  ·  Open Log for details</source>
+        <translation>Miner meldet ein Problem · Details im Protokoll</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Verbunden</translation>
+    </message>
+    <message>
+        <source>Disconnected</source>
+        <translation>Getrennt</translation>
+    </message>
+    <message>
+        <source>Node reconnected</source>
+        <translation>Verbindung zum Knoten wiederhergestellt</translation>
+    </message>
+    <message>
+        <source>Node disconnected</source>
+        <translation>Verbindung zum Knoten getrennt</translation>
+    </message>
+    <message>
+        <source>Block %1   ·   %2   ·   %3</source>
+        <translation>Block %1   ·   %2   ·   %3</translation>
+    </message>
+    <message>
+        <source>Waiting for node data</source>
+        <translation>Warten auf Knotendaten</translation>
+    </message>
+    <message>
+        <source>Switching wallet…</source>
+        <translation>Wallet wird gewechselt…</translation>
+    </message>
+    <message>
+        <source>No wallet selected</source>
+        <translation>Keine Wallet ausgewählt</translation>
+    </message>
+    <message>
+        <source>Default wallet</source>
+        <translation>Standard-Wallet</translation>
+    </message>
+    <message>
+        <source>Awaiting wallet</source>
+        <translation>Warten auf Wallet</translation>
+    </message>
+    <message>
+        <source>Balance unavailable</source>
+        <translation>Guthaben nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>Checking balance…</source>
+        <translation>Guthaben wird geprüft…</translation>
+    </message>
+    <message>
+        <source>Waiting for a current wallet balance</source>
+        <translation>Warten auf aktuelles Wallet-Guthaben</translation>
+    </message>
+    <message>
+        <source>Open a wallet to view your balance</source>
+        <translation>Wallet öffnen, um das Guthaben zu sehen</translation>
+    </message>
+    <message>
+        <source>Open Activity to load transactions</source>
+        <translation>Zum Laden der Transaktionen „Aktivität“ öffnen</translation>
+    </message>
+    <message>
+        <source>Idle</source>
+        <translation>Inaktiv</translation>
+    </message>
+    <message>
+        <source>Measuring…</source>
+        <translation>Messung läuft…</translation>
+    </message>
+    <message>
+        <source>%1 GH/s</source>
+        <translation>%1 GH/s</translation>
+    </message>
+    <message>
+        <source>%1 MH/s</source>
+        <translation>%1 MH/s</translation>
+    </message>
+    <message>
+        <source>%1 kH/s</source>
+        <translation>%1 kH/s</translation>
+    </message>
+    <message>
+        <source>%1 H/s</source>
+        <translation>%1 H/s</translation>
+    </message>
+    <message>
+        <source>Dinero · My node</source>
+        <translation>Dinero · Mein Knoten</translation>
+    </message>
+    <message>
+        <source>Reattach</source>
+        <translation>Andocken</translation>
+    </message>
+    <message>
+        <source>Exit full screen</source>
+        <translation>Vollbild verlassen</translation>
+    </message>
+    <message>
+        <source>Exit full screen (Esc)</source>
+        <translation>Vollbild verlassen (Esc)</translation>
+    </message>
+    <message>
+        <source>Dinero · Mining</source>
+        <translation>Dinero · Mining</translation>
+    </message>
+    <message>
+        <source>Return mining here</source>
+        <translation>Mining hier andocken</translation>
+    </message>
+    <message>
+        <source>Dinero · Diagnostics</source>
+        <translation>Dinero · Diagnose</translation>
+    </message>
+    <message>
+        <source>Read-only local status. No wallet data or arguments. Use the arrow keys for this session’s history.</source>
+        <translation>Lokaler Status, nur lesbar. Keine Wallet-Daten oder Argumente. Mit den Pfeiltasten den Sitzungsverlauf durchsuchen.</translation>
+    </message>
+    <message>
+        <source>Diagnostic results</source>
+        <translation>Diagnoseergebnisse</translation>
+    </message>
+    <message>
+        <source>Diagnostic command</source>
+        <translation>Diagnosebefehl</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Ausführen</translation>
+    </message>
+    <message>
+        <source>Unknown command. Enter help to list the local commands.</source>
+        <translation>Unbekannter Befehl. Mit help lokale Befehle auflisten.</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>Node disconnected. Current data unavailable.</source>
+        <translation>Verbindung zum Knoten getrennt. Aktuelle Daten fehlen.</translation>
+    </message>
+    <message>
+        <source>Blocks %1 · Headers %2 · %3</source>
+        <translation>Blöcke %1 · Header %2 · %3</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <translation>Menü</translation>
+    </message>
+    <message>
+        <source>Go to page</source>
+        <translation>Zur Seite</translation>
+    </message>
+    <message>
+        <source>Notices</source>
+        <translation>Hinweise</translation>
+    </message>
+    <message>
+        <source>Hide data</source>
+        <translation>Daten ausblenden</translation>
+    </message>
+    <message>
+        <source>Hide wallet data in all Dinero windows</source>
+        <translation>Wallet-Daten in allen Dinero-Fenstern ausblenden</translation>
+    </message>
+    <message>
+        <source>&amp;View</source>
+        <translation>&amp;Ansicht</translation>
+    </message>
+    <message>
+        <source>My node</source>
+        <translation>Mein Knoten</translation>
+    </message>
+    <message>
+        <source>Open explorer</source>
+        <translation>Explorer öffnen</translation>
+    </message>
+    <message>
+        <source>Detach mining</source>
+        <translation>Mining-Fenster ablösen</translation>
+    </message>
+    <message>
+        <source>Full-screen mining</source>
+        <translation>Mining im Vollbild</translation>
+    </message>
+    <message>
+        <source>Diagnostics console</source>
+        <translation>Diagnosekonsole</translation>
+    </message>
+    <message>
+        <source>Notification history</source>
+        <translation>Benachrichtigungsverlauf</translation>
+    </message>
+    <message>
+        <source>Toggle privacy screen</source>
+        <translation>Sichtschutz umschalten</translation>
+    </message>
+    <message>
+        <source>Payment replaced</source>
+        <translation>Zahlung ersetzt</translation>
+    </message>
+    <message>
+        <source>Payment failed</source>
+        <translation>Zahlung fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Payment left the mempool</source>
+        <translation>Zahlung nicht mehr im Mempool</translation>
+    </message>
+    <message>
+        <source>Payment status changed</source>
+        <translation>Zahlungsstatus geändert</translation>
+    </message>
+    <message>
+        <source>WALLET</source>
+        <translation>WALLET</translation>
+    </message>
+    <message>
+        <source>NETWORK</source>
+        <translation>NETZWERK</translation>
+    </message>
+    <message>
+        <source>Explorer</source>
+        <translation>Explorer</translation>
+    </message>
+    <message>
+        <source>MANAGE</source>
+        <translation>VERWALTUNG</translation>
+    </message>
+    <message>
+        <source>Fewer tools</source>
+        <translation>Weniger Tools</translation>
+    </message>
+    <message>
+        <source>More tools</source>
+        <translation>Mehr Tools</translation>
+    </message>
+    <message>
+        <source>Collapse</source>
+        <translation>Einklappen</translation>
+    </message>
+    <message>
+        <source>Expand</source>
+        <translation>Ausklappen</translation>
+    </message>
+    <message>
+        <source>Notices (%1)</source>
+        <translation>Hinweise (%1)</translation>
+    </message>
+    <message>
+        <source>Recent events on this device</source>
+        <translation>Letzte Ereignisse auf diesem Gerät</translation>
+    </message>
+    <message>
+        <source>Clear history</source>
+        <translation>Verlauf löschen</translation>
+    </message>
+    <message>
+        <source>Show data</source>
+        <translation>Daten anzeigen</translation>
+    </message>
+    <message>
+        <source>Privacy screen · Wallet lock unchanged</source>
+        <translation>Sichtschutz · Sperrstatus der Wallet unverändert</translation>
+    </message>
+    <message>
+        <source>Appearance and navigation</source>
+        <translation>Darstellung und Navigation</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Design</translation>
+    </message>
+    <message>
+        <source>Graphite and copper</source>
+        <translation>Graphit und Kupfer</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Hell</translation>
+    </message>
+    <message>
+        <source>Follow system</source>
+        <translation>Systemeinstellung</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>Darstellung</translation>
+    </message>
+    <message>
+        <source>Reduce motion</source>
+        <translation>Bewegung reduzieren</translation>
+    </message>
+    <message>
+        <source>Navigation mode</source>
+        <translation>Navigationsmodus</translation>
+    </message>
+    <message>
+        <source>Simple</source>
+        <translation>Einfach</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Erweitert</translation>
+    </message>
+    <message>
+        <source>Classic tabs</source>
+        <translation>Klassische Tabs</translation>
+    </message>
+    <message>
+        <source>Navigation</source>
+        <translation>Navigation</translation>
+    </message>
+    <message>
+        <source>Find a setting or category</source>
+        <translation>Einstellung oder Kategorie suchen</translation>
+    </message>
+    <message>
+        <source>No matching settings</source>
+        <translation>Keine passenden Einstellungen</translation>
+    </message>
+    <message>
+        <source>WALLET TOTAL</source>
+        <translation>GESAMTGUTHABEN</translation>
+    </message>
+    <message>
+        <source>Reported wallet total</source>
+        <translation>Gemeldetes Wallet-Gesamtguthaben</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Senden</translation>
+    </message>
+    <message>
+        <source>Receive</source>
+        <translation>Empfangen</translation>
+    </message>
+    <message>
+        <source>Balance details</source>
+        <translation>Guthabendetails</translation>
+    </message>
+    <message>
+        <source>Customize</source>
+        <translation>Anpassen</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Aktivität</translation>
+    </message>
+    <message>
+        <source>Recent activity</source>
+        <translation>Letzte Aktivitäten</translation>
+    </message>
+    <message>
+        <source>Network and consensus</source>
+        <translation>Netzwerk und Konsens</translation>
+    </message>
+    <message>
+        <source>Node and rewards</source>
+        <translation>Knoten und Belohnungen</translation>
+    </message>
+    <message>
+        <source>Blocks and resources</source>
+        <translation>Blöcke und Ressourcen</translation>
+    </message>
+    <message>
+        <source>Recent alerts</source>
+        <translation>Letzte Warnungen</translation>
+    </message>
+    <message>
+        <source>Show panel</source>
+        <translation>Bereich anzeigen</translation>
+    </message>
+    <message>
+        <source>Move to top</source>
+        <translation>Ganz nach oben</translation>
+    </message>
+    <message>
+        <source>Fit content</source>
+        <translation>An Inhalt anpassen</translation>
+    </message>
+    <message>
+        <source>Make taller</source>
+        <translation>Höhe vergrößern</translation>
+    </message>
+    <message>
+        <source>Review public payment</source>
+        <translation>Öffentliche Zahlung prüfen</translation>
+    </message>
+    <message>
+        <source>Send %1 DIN</source>
+        <translation>%1 DIN senden</translation>
+    </message>
+    <message>
+        <source>From  %1</source>
+        <translation>Aus %1</translation>
+    </message>
+    <message>
+        <source>Recipient address</source>
+        <translation>Empfängeradresse</translation>
+    </message>
+    <message>
+        <source>Full recipient address</source>
+        <translation>Vollständige Empfängeradresse</translation>
+    </message>
+    <message>
+        <source>The destination and amount are public. Check the full address before sending.</source>
+        <translation>Ziel und Betrag sind öffentlich. Prüfen Sie vor dem Senden die vollständige Adresse.</translation>
+    </message>
+    <message>
+        <source>Send payment</source>
+        <translation>Zahlung senden</translation>
+    </message>
+    <message>
+        <source>Receive address</source>
+        <translation>Empfangsadresse</translation>
+    </message>
+    <message>
+        <source>Output details</source>
+        <translation>Ausgabedetails</translation>
+    </message>
+    <message>
+        <source>Transaction receipt</source>
+        <translation>Transaktionsbeleg</translation>
+    </message>
+    <message>
+        <source>QR code for the full address below</source>
+        <translation>QR-Code für die vollständige Adresse unten</translation>
+    </message>
+    <message>
+        <source>QR unavailable. Check the full address below.</source>
+        <translation>QR-Code nicht verfügbar. Prüfen Sie unten die vollständige Adresse.</translation>
+    </message>
+    <message>
+        <source>No QR backend in this build. Use the address below.</source>
+        <translation>Diese Version unterstützt keine QR-Codes. Verwenden Sie die Adresse unten.</translation>
+    </message>
+    <message>
+        <source>Public receive address · Check the network and address before sharing.</source>
+        <translation>Öffentliche Empfangsadresse · Vor der Weitergabe Netzwerk und Adresse prüfen.</translation>
+    </message>
+    <message>
+        <source>Copy address</source>
+        <translation>Adresse kopieren</translation>
+    </message>
+    <message>
+        <source>Open in Explorer</source>
+        <translation>Im Explorer öffnen</translation>
+    </message>
+    <message>
+        <source>Show QR and address</source>
+        <translation>QR-Code und Adresse anzeigen</translation>
+    </message>
+    <message>
+        <source>View details</source>
+        <translation>Details anzeigen</translation>
+    </message>
+    <message>
+        <source>No selection</source>
+        <translation>Keine Auswahl</translation>
+    </message>
+    <message>
+        <source>%1 selected · %2 DIN</source>
+        <translation>Ausgewählt %1 · %2 DIN</translation>
+    </message>
+    <message>
+        <source>Preview consolidation</source>
+        <translation>Konsolidierung prüfen</translation>
+    </message>
+    <message>
+        <source>Daemon selects the inputs. Row selection is for comparison only.</source>
+        <translation>Der Daemon wählt die Eingänge. Die Zeilenauswahl dient nur zum Vergleich.</translation>
+    </message>
+    <message>
+        <source>Selection totals are for inspection. Consolidation chooses eligible coins automatically and previews its fee.</source>
+        <translation>Die Auswahlsumme dient nur zur Kontrolle. Die Konsolidierung wählt geeignete Coins automatisch und zeigt die Gebühr vorab.</translation>
+    </message>
+    <message>
+        <source>Find an address or label</source>
+        <translation>Adresse oder Bezeichnung suchen</translation>
+    </message>
+    <message>
+        <source>Search loaded activity by transaction ID, address, date or amount</source>
+        <translation>Geladene Aktivitäten nach Transaktions-ID, Adresse, Datum oder Betrag durchsuchen</translation>
+    </message>
+    <message>
+        <source>Find an output on this page</source>
+        <translation>Ausgang auf dieser Seite suchen</translation>
+    </message>
+    <message>
+        <source>Select a contract to see its current stage.</source>
+        <translation>Vertrag auswählen, um den aktuellen Stand zu sehen.</translation>
+    </message>
+    <message>
+        <source>Descriptor saved. Inspect for a confirmed matching output.</source>
+        <translation>Deskriptor gespeichert. Prüfen Sie, ob ein passender bestätigter Ausgang vorliegt.</translation>
+    </message>
+    <message>
+        <source>The output has been spent.</source>
+        <translation>Der Ausgang wurde ausgegeben.</translation>
+    </message>
+    <message>
+        <source>Review the spending conditions and any lock period.</source>
+        <translation>Ausgabebedingungen und mögliche Sperrfrist prüfen.</translation>
+    </message>
+    <message>
+        <source>Waiting for confirmations.</source>
+        <translation>Warten auf Bestätigungen.</translation>
+    </message>
+    <message>
+        <source>Spending conditions unverified.</source>
+        <translation>Ausgabebedingungen ungeprüft.</translation>
+    </message>
+    <message>
+        <source>Payment recipient</source>
+        <translation>Zahlungsempfänger</translation>
+    </message>
+    <message>
+        <source>Amount in DIN</source>
+        <translation>Betrag in DIN</translation>
+    </message>
+    <message>
+        <source>Fee priority</source>
+        <translation>Gebührenpriorität</translation>
+    </message>
+    <message>
+        <source>Receive address type</source>
+        <translation>Typ der Empfangsadresse</translation>
+    </message>
+    <message>
+        <source>Create invoice</source>
+        <translation>Rechnung erstellen</translation>
+    </message>
+    <message>
+        <source>Private receiving</source>
+        <translation>Privat empfangen</translation>
+    </message>
+    <message>
+        <source>Local hashrate, most recent 90 samples</source>
+        <translation>Lokale Hashrate, letzte 90 Messwerte</translation>
+    </message>
+    <message>
+        <source>Updated %1  ·  May include locked funds</source>
+        <translation>Aktualisiert %1 · Kann gesperrtes Guthaben enthalten</translation>
+    </message>
+    <message>
+        <source>Offline · Last checked %1  ·  May include locked funds</source>
+        <translation>Offline · Zuletzt geprüft %1 · Kann gesperrtes Guthaben enthalten</translation>
+    </message>
+    <message>
+        <source>Latest loaded   ·   %1</source>
+        <translation>Zuletzt geladen · %1</translation>
+    </message>
+    <message>
+        <source>Collapse navigation</source>
+        <translation>Navigation einklappen</translation>
+    </message>
+    <message>
+        <source>Expand navigation</source>
+        <translation>Navigation ausklappen</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+</context>
+<context>
+    <name>MiningCinema</name>
+    <message>
+        <source>Matrix Immersive mining display</source>
+        <translation>Mining-Ansicht Matrix Immersive</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>BLOCKHÖHE</translation>
+    </message>
+    <message>
+        <source>SESSION TIME</source>
+        <translation>SITZUNGSDAUER</translation>
+    </message>
+    <message>
+        <source>HASHRATE  ·  %1</source>
+        <translation>HASHRATE  ·  %1</translation>
+    </message>
+    <message>
+        <source>HASHRATE</source>
+        <translation>HASHRATE</translation>
+    </message>
+    <message>
+        <source>BLOCK CANDIDATE</source>
+        <translation>BLOCKKANDIDAT</translation>
+    </message>
+    <message>
+        <source>Found at height %1</source>
+        <translation>Auf Höhe %1 gefunden</translation>
+    </message>
+    <message>
+        <source>Reported by miner</source>
+        <translation>Vom Miner gemeldet</translation>
+    </message>
+    <message>
+        <source>MINER IDLE</source>
+        <translation>MINER INAKTIV</translation>
+    </message>
+    <message>
+        <source>STANDBY</source>
+        <translation>BEREIT</translation>
+    </message>
+    <message>
+        <source>REDUCED MOTION</source>
+        <translation>WENIG BEWEGUNG</translation>
+    </message>
+    <message>
+        <source>DIGITAL RAIN</source>
+        <translation>DIGITALER REGEN</translation>
+    </message>
+    <message>
+        <source>NONCE  %1     HASH  %2</source>
+        <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+</context>
+<context>
+    <name>OrchardWidget</name>
+    <message>
+        <source>Choose an existing account reported by this wallet. Account numbers need not be consecutive.</source>
+        <translation>Wählen Sie ein von dieser Wallet gemeldetes Konto. Kontonummern müssen nicht fortlaufend sein.</translation>
+    </message>
+    <message>
+        <source>Shown as Unknown until the node can report it; never assumed to be zero</source>
+        <translation>Bis zur Meldung des Knotens als „Unbekannt“ angezeigt. Null wird nie vorausgesetzt.</translation>
+    </message>
+    <message>
+        <source>What this payment does</source>
+        <translation>Wirkung dieser Zahlung</translation>
+    </message>
+    <message>
+        <source>Who receives it</source>
+        <translation>Wer das Geld erhält</translation>
+    </message>
+    <message>
+        <source>Amount in DIN (up to 8 decimals)</source>
+        <translation>Betrag in DIN (bis zu 8 Nachkommastellen)</translation>
+    </message>
+    <message>
+        <source>Network fee in DIN</source>
+        <translation>Netzwerkgebühr in DIN</translation>
+    </message>
+    <message>
+        <source>Optional private note to the recipient</source>
+        <translation>Optionale private Nachricht an den Empfänger</translation>
+    </message>
+    <message>
+        <source>Only the recipient can read it (up to 512 bytes)</source>
+        <translation>Nur der Empfänger kann sie lesen (bis zu 512 Byte)</translation>
+    </message>
+    <message>
+        <source>Public → Orchard   ·   The public funding amount is visible.</source>
+        <translation>Öffentlich → Orchard   ·   Der öffentliche Einzahlungsbetrag ist sichtbar.</translation>
+    </message>
+    <message>
+        <source>Orchard → Public   ·   The destination and amount will be public.</source>
+        <translation>Orchard → Öffentlich   ·   Ziel und Betrag werden öffentlich.</translation>
+    </message>
+    <message>
+        <source>Orchard → Orchard   ·   Check the private address and note before review.</source>
+        <translation>Orchard → Orchard   ·   Vor der Zahlungsprüfung private Adresse und Nachricht kontrollieren.</translation>
+    </message>
+    <message>
+        <source>Share this address to be paid privately</source>
+        <translation>Diese Adresse für private Zahlungen weitergeben</translation>
+    </message>
+    <message>
+        <source>Complete this node&apos;s saved request using its original recipients and fee. This may submit the payment.</source>
+        <translation>Gespeicherte Anfrage dieses Knotens mit ursprünglichen Empfängern und ursprünglicher Gebühr abschließen. Dies kann die Zahlung auslösen.</translation>
+    </message>
+    <message>
+        <source>Connection changed — check the original node</source>
+        <translation>Verbindung geändert — ursprünglichen Knoten prüfen</translation>
+    </message>
+    <message>
+        <source>An earlier request may still complete on the previous node.</source>
+        <translation>Eine frühere Anfrage kann auf dem vorherigen Knoten noch abgeschlossen werden.</translation>
+    </message>
+    <message>
+        <source>Connection changed — reopen the wallet</source>
+        <translation>Verbindung geändert — Wallet erneut öffnen</translation>
+    </message>
+    <message>
+        <source>Loading receipt history…</source>
+        <translation>Belegverlauf wird geladen…</translation>
+    </message>
+    <message>
+        <source>Resume saved payment</source>
+        <translation>Gespeicherte Zahlung fortsetzen</translation>
+    </message>
+    <message>
+        <source>Review payment</source>
+        <translation>Zahlung prüfen</translation>
+    </message>
+    <message>
+        <source>No payment in progress</source>
+        <translation>Keine laufende Zahlung</translation>
+    </message>
+    <message>
+        <source>Selected account is missing — reopen the wallet</source>
+        <translation>Ausgewähltes Konto fehlt — Wallet erneut öffnen</translation>
+    </message>
+    <message>
+        <source>No accounts in the authenticated catalog</source>
+        <translation>Keine Konten im authentifizierten Verzeichnis</translation>
+    </message>
+    <message>
+        <source>Select an operation above to see its details.</source>
+        <translation>Für Details oben einen Vorgang auswählen.</translation>
+    </message>
+    <message>
+        <source>A finished proof is not a payment: it counts only once it is submitted and then confirmed in a block.</source>
+        <translation>Ein fertiger Nachweis allein ist noch keine Zahlung. Die Zahlung zählt erst, wenn sie übermittelt und anschließend in einem Block bestätigt wurde.</translation>
+    </message>
+    <message>
+        <source>A key that lets someone see every payment of this account. It cannot spend.</source>
+        <translation>Mit diesem Schlüssel kann man alle Zahlungen dieses Kontos einsehen, aber kein Geld ausgeben.</translation>
+    </message>
+    <message>
+        <source>Account %1 — checking saved payments</source>
+        <translation>Konto %1 — gespeicherte Zahlungen werden geprüft</translation>
+    </message>
+    <message>
+        <source>Accounts unknown</source>
+        <translation>Konten unbekannt</translation>
+    </message>
+    <message>
+        <source>Address copied</source>
+        <translation>Adresse kopiert</translation>
+    </message>
+    <message>
+        <source>Amount (DIN):</source>
+        <translation>Betrag (DIN):</translation>
+    </message>
+    <message>
+        <source>Anyone who has this key can see every payment this account has received and made, and every one it receives or makes from now on. It cannot be taken back once shared. The key cannot spend your money. Give it only to someone who should see all of that, such as an accountant.</source>
+        <translation>Wer diesen Schlüssel hat, kann alle bisherigen und künftigen Zahlungseingänge und -ausgänge dieses Kontos einsehen. Sobald Sie den Schlüssel weitergeben, können Sie diesen Zugriff nicht mehr widerrufen. Mit dem Schlüssel lässt sich Ihr Geld nicht ausgeben. Geben Sie ihn nur Personen, die all diese Daten sehen dürfen, etwa Ihrer Buchhaltung.</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Block</translation>
+    </message>
+    <message>
+        <source>Building the private proof can take a while. The payment counts only once it is submitted and confirmed.</source>
+        <translation>Das Erstellen des privaten Nachweises kann etwas dauern. Die Zahlung zählt erst nach Übermittlung und Bestätigung.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Cancel selected request</source>
+        <translation>Ausgewählte Anfrage abbrechen</translation>
+    </message>
+    <message>
+        <source>Check the payment before anything is sent</source>
+        <translation>Zahlung prüfen, bevor etwas gesendet wird</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Wird geprüft…</translation>
+    </message>
+    <message>
+        <source>Confirmed receipts, including notes already spent. Change is listed separately from incoming payments.</source>
+        <translation>Bestätigte Eingänge einschließlich bereits ausgegebener Notes. Wechselgeld wird getrennt von eingehenden Zahlungen aufgeführt.</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopieren</translation>
+    </message>
+    <message>
+        <source>Copy the address to the clipboard</source>
+        <translation>Adresse in die Zwischenablage kopieren</translation>
+    </message>
+    <message>
+        <source>Copy the viewing key to the clipboard</source>
+        <translation>Ansichtsschlüssel in die Zwischenablage kopieren</translation>
+    </message>
+    <message>
+        <source>Create a fresh private receiving address</source>
+        <translation>Neue private Empfangsadresse erstellen</translation>
+    </message>
+    <message>
+        <source>Create the Orchard account in this wallet (account 0). Needs the wallet unlocked.</source>
+        <translation>Orchard-Konto in dieser Wallet erstellen (Konto 0). Dafür muss die Wallet entsperrt sein.</translation>
+    </message>
+    <message>
+        <source>Create the first private receiving account for this wallet.</source>
+        <translation>Erstes Konto für privaten Empfang in dieser Wallet erstellen.</translation>
+    </message>
+    <message>
+        <source>Current payment</source>
+        <translation>Aktuelle Zahlung</translation>
+    </message>
+    <message>
+        <source>DIN received</source>
+        <translation>Empfangene DIN</translation>
+    </message>
+    <message>
+        <source>Fee (DIN):</source>
+        <translation>Gebühr (DIN):</translation>
+    </message>
+    <message>
+        <source>Fee:</source>
+        <translation>Gebühr:</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Ausblenden</translation>
+    </message>
+    <message>
+        <source>History unknown</source>
+        <translation>Verlauf unbekannt</translation>
+    </message>
+    <message>
+        <source>Keep it private</source>
+        <translation>Schlüssel geheim halten</translation>
+    </message>
+    <message>
+        <source>Let someone see this account's payments</source>
+        <translation>Einer anderen Person Einblick in die Zahlungen dieses Kontos geben</translation>
+    </message>
+    <message>
+        <source>New Orchard address</source>
+        <translation>Neue Orchard-Adresse</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Weiter</translation>
+    </message>
+    <message>
+        <source>No Orchard operations yet.</source>
+        <translation>Noch keine Orchard-Vorgänge.</translation>
+    </message>
+    <message>
+        <source>No wallet loaded</source>
+        <translation>Keine Wallet geladen</translation>
+    </message>
+    <message>
+        <source>Note:</source>
+        <translation>Nachricht:</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <translation>Vorgang</translation>
+    </message>
+    <message>
+        <source>Orchard account</source>
+        <translation>Orchard-Konto</translation>
+    </message>
+    <message>
+        <source>Orchard balance</source>
+        <translation>Orchard-Guthaben</translation>
+    </message>
+    <message>
+        <source>Orchard rules are active.</source>
+        <translation>Die Regeln für Orchard sind aktiv.</translation>
+    </message>
+    <message>
+        <source>Orchard — checking activation status with the node…</source>
+        <translation>Orchard — Aktivierungsstatus wird beim Knoten abgefragt …</translation>
+    </message>
+    <message>
+        <source>Payment:</source>
+        <translation>Zahlung:</translation>
+    </message>
+    <message>
+        <source>Payments this wallet started. Incoming payments are not listed here.</source>
+        <translation>Von dieser Wallet veranlasste Zahlungen. Eingehende Zahlungen werden hier nicht angezeigt.</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <source>Read the latest authenticated receipt history.</source>
+        <translation>Aktuellen, auf Echtheit geprüften Verlauf der Eingänge laden.</translation>
+    </message>
+    <message>
+        <source>Read the next page from this account revision.</source>
+        <translation>Nächste Seite dieses Datenstands des Kontos laden.</translation>
+    </message>
+    <message>
+        <source>Read the previous page from this account revision.</source>
+        <translation>Vorige Seite dieses Datenstands des Kontos laden.</translation>
+    </message>
+    <message>
+        <source>Ready. Review shows the payment before anything is sent.</source>
+        <translation>Bereit. Mit „Prüfen“ sehen Sie die Zahlung, bevor etwas gesendet wird.</translation>
+    </message>
+    <message>
+        <source>Receive privately</source>
+        <translation>Privat empfangen</translation>
+    </message>
+    <message>
+        <source>Received notes</source>
+        <translation>Empfangene Notes</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aktualisieren</translation>
+    </message>
+    <message>
+        <source>Remove the viewing key from the screen</source>
+        <translation>Ansichtsschlüssel auf dem Bildschirm ausblenden</translation>
+    </message>
+    <message>
+        <source>Resume selected</source>
+        <translation>Ausgewählte Anfrage fortsetzen</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>Prüfen</translation>
+    </message>
+    <message>
+        <source>Send %1 DIN privately</source>
+        <translation>%1 DIN privat senden</translation>
+    </message>
+    <message>
+        <source>Send payment</source>
+        <translation>Zahlung senden</translation>
+    </message>
+    <message>
+        <source>Send privately to an Orchard address</source>
+        <translation>Privat an eine Orchard-Adresse senden</translation>
+    </message>
+    <message>
+        <source>Send the same request again. It can never create a second payment.</source>
+        <translation>Dieselbe Anfrage erneut senden. Dadurch kann keine zweite Zahlung entstehen.</translation>
+    </message>
+    <message>
+        <source>Set up Orchard account</source>
+        <translation>Orchard-Konto einrichten</translation>
+    </message>
+    <message>
+        <source>Shield %1 DIN</source>
+        <translation>%1 DIN abschirmen</translation>
+    </message>
+    <message>
+        <source>Shield, send or unshield</source>
+        <translation>Abschirmen, senden oder Abschirmung aufheben</translation>
+    </message>
+    <message>
+        <source>Shield: public DIN into Orchard</source>
+        <translation>Abschirmen: öffentliche DIN in Orchard übertragen</translation>
+    </message>
+    <message>
+        <source>Show the key</source>
+        <translation>Schlüssel anzeigen</translation>
+    </message>
+    <message>
+        <source>Show the viewing key of this private account?</source>
+        <translation>Ansichtsschlüssel dieses privaten Kontos anzeigen?</translation>
+    </message>
+    <message>
+        <source>Show viewing key</source>
+        <translation>Ansichtsschlüssel anzeigen</translation>
+    </message>
+    <message>
+        <source>Show viewing key…</source>
+        <translation>Ansichtsschlüssel anzeigen …</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>To continue: %1</source>
+        <translation>Zum Fortfahren %1</translation>
+    </message>
+    <message>
+        <source>To:</source>
+        <translation>An:</translation>
+    </message>
+    <message>
+        <source>Transaction</source>
+        <translation>Transaktion</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>Unshield %1 DIN</source>
+        <translation>Abschirmung für %1 DIN aufheben</translation>
+    </message>
+    <message>
+        <source>Unshield: Orchard to a public address</source>
+        <translation>Abschirmung aufheben: von Orchard an eine öffentliche Adresse</translation>
+    </message>
+    <message>
+        <source>Viewing key copied</source>
+        <translation>Ansichtsschlüssel kopiert</translation>
+    </message>
+    <message>
+        <source>Waiting for verified Orchard history before account setup.</source>
+        <translation>Vor der Kontoeinrichtung wird auf die Prüfung des Orchard-Verlaufs gewartet.</translation>
+    </message>
+    <message>
+        <source>Wallet or account changed; ask for the viewing key again.</source>
+        <translation>Wallet oder Konto hat sich geändert. Fordern Sie den Ansichtsschlüssel erneut an.</translation>
+    </message>
+    <message>
+        <source>Wallet selection changed; review the payment again.</source>
+        <translation>Die Wallet-Auswahl hat sich geändert. Prüfen Sie die Zahlung erneut.</translation>
+    </message>
+    <message>
+        <source>Your operations</source>
+        <translation>Ihre Vorgänge</translation>
+    </message>
+    <message>
+        <source>check the saved payments before starting another</source>
+        <translation>die gespeicherten Zahlungen prüfen, bevor Sie eine weitere starten</translation>
+    </message>
+    <message>
+        <source>discover and select an Orchard account</source>
+        <translation>ein Orchard-Konto suchen und auswählen</translation>
+    </message>
+    <message>
+        <source>enter a public address (%1…)</source>
+        <translation>eine öffentliche Adresse eingeben (%1…)</translation>
+    </message>
+    <message>
+        <source>enter an Orchard address (%1…)</source>
+        <translation>eine Orchard-Adresse eingeben (%1…)</translation>
+    </message>
+    <message>
+        <source>enter an amount in DIN (up to 8 decimals)</source>
+        <translation>einen Betrag in DIN eingeben (bis zu 8 Nachkommastellen)</translation>
+    </message>
+    <message>
+        <source>enter the fee in DIN</source>
+        <translation>die Gebühr in DIN eingeben</translation>
+    </message>
+    <message>
+        <source>enter who receives it</source>
+        <translation>den Empfänger angeben</translation>
+    </message>
+    <message>
+        <source>load a wallet</source>
+        <translation>eine Wallet laden</translation>
+    </message>
+    <message>
+        <source>lower the amount: this account cannot cover it plus the network fee</source>
+        <translation>den Betrag verringern. Das Kontoguthaben reicht für den Betrag zuzüglich der Netzwerkgebühr nicht aus</translation>
+    </message>
+    <message>
+        <source>raise the fee to at least %1 DIN (the network minimum for this payment)</source>
+        <translation>die Gebühr auf mindestens %1 DIN erhöhen (Mindestgebühr des Netzwerks für diese Zahlung)</translation>
+    </message>
+    <message>
+        <source>remove the note (public payments cannot carry one)</source>
+        <translation>die Nachricht entfernen (öffentliche Zahlungen können keine Nachricht enthalten)</translation>
+    </message>
+    <message>
+        <source>shorten the note (512 bytes at most)</source>
+        <translation>die Nachricht kürzen (höchstens 512 Byte)</translation>
+    </message>
+    <message>
+        <source>unlock the wallet</source>
+        <translation>die Wallet entsperren</translation>
+    </message>
+    <message>
+        <source>verify the selected wallet</source>
+        <translation>die ausgewählte Wallet prüfen</translation>
+    </message>
+    <message>
+        <source>wait for Orchard availability on this node</source>
+        <translation>warten, bis Orchard auf diesem Knoten verfügbar ist</translation>
+    </message>
+    <message>
+        <source>wait for saved-payment discovery</source>
+        <translation>das Ende der Suche nach gespeicherten Zahlungen abwarten</translation>
+    </message>
+    <message>
+        <source>wait for the account state</source>
+        <translation>auf den Kontostatus warten</translation>
+    </message>
+    <message>
+        <source>wait for the current payment to finish</source>
+        <translation>warten, bis die aktuelle Zahlung abgeschlossen ist</translation>
+    </message>
+</context>
+<context>
+    <name>SwapWidget</name>
+    <message>
+        <source>Pin rate</source>
+        <translation>Kurs anheften</translation>
+    </message>
+    <message>
+        <source>Compare your entries in this session</source>
+        <translation>Eingaben dieser Sitzung vergleichen</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Lösen</translation>
+    </message>
+    <message>
+        <source>Compare your entries here. No market feed.</source>
+        <translation>Hier eigene Eingaben vergleichen. Keine Marktdaten.</translation>
+    </message>
+    <message>
+        <source>Pinned entry  %1</source>
+        <translation>Angehefteter Eintrag %1</translation>
+    </message>
+</context>
+<context>
+    <name>WalletRecovery</name>
+    <message>
+        <source>Enter a wallet name.</source>
+        <translation>Geben Sie einen Wallet-Namen ein.</translation>
+    </message>
+    <message>
+        <source>Wallet name must contain letters, numbers, spaces, &apos;-&apos; or &apos;_&apos;.</source>
+        <translation>Verwenden Sie für den Wallet-Namen Buchstaben, Zahlen, Leerzeichen, &apos;-&apos; oder &apos;_&apos;.</translation>
+    </message>
+    <message>
+        <source>Wallet name must be 64 characters or fewer.</source>
+        <translation>Der Wallet-Name darf höchstens 64 Zeichen enthalten.</translation>
+    </message>
+    <message>
+        <source>Restore seed phrase into wallet &apos;%1&apos;?
+
+This creates a new named wallet for migration or recovery.
+If you already have this wallet locally, cancel and use Load + Unlock + Rescan instead.
+The seed phrase restores your Taproot and P2MR addresses and their funds. The restore keeps checking P2MR addresses until it finds 20 unused in a row. P2MR keys imported from a separate seed are not in the phrase: restore those from your wallet backup.
+
+Continue with restore?</source>
+        <translation>Wallet „%1“ aus der Wiederherstellungsphrase wiederherstellen?
+
+Für die Übertragung oder Wiederherstellung wird eine neue benannte Wallet angelegt.
+Ist diese Wallet hier bereits vorhanden, brechen Sie ab. Laden und entsperren Sie die Wallet und scannen Sie sie erneut.
+Die Wiederherstellungsphrase stellt Ihre Taproot- und P2MR-Adressen samt Guthaben wieder her. Bei der Wiederherstellung werden P2MR-Adressen geprüft, bis 20 ungenutzte in Folge gefunden wurden. Aus einer anderen Phrase importierte P2MR-Schlüssel sind hier nicht enthalten. Stellen Sie diese aus Ihrer Wallet-Sicherung wieder her.
+
+Mit der Wiederherstellung fortfahren?</translation>
+    </message>
+    <message>
+        <source>Wallet &apos;%1&apos; was restored, but its P2MR addresses were not recovered (%2).
+
+Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock it, then click Rescan Wallet.</source>
+        <translation>Wallet „%1“ wurde wiederhergestellt, die P2MR-Adressen jedoch nicht (%2).
+
+Die Taproot-Adressen sind wiederhergestellt. Öffnen Sie für P2MR-Guthaben „Wallet“, entsperren Sie diese und klicken Sie auf „Wallet erneut scannen“.</translation>
+    </message>
+    <message>
+        <source>The wallet is still unlocked. Lock it now in Wallet.</source>
+        <translation>Die Wallet ist noch entsperrt. Sperren Sie sie jetzt unter „Wallet“.</translation>
+    </message>
+    <message>
+        <source>Wallet &apos;%1&apos; was restored, but its chain rescan failed%2, so its balance and history may be incomplete. Open Wallet and click Rescan Wallet.</source>
+        <translation>Wallet „%1“ wiederhergestellt. Der erneute Scan der Blockchain ist fehlgeschlagen%2. Guthaben und Verlauf können unvollständig sein. Öffnen Sie „Wallet“ und klicken Sie auf „Wallet erneut scannen“.</translation>
+    </message>
+    <message>
+        <source>✅ Restore complete: this wallet&apos;s history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>✅ Wiederherstellung abgeschlossen. Verlauf und P2MR-Adressen der Wallet wurden bis zu 20 ungenutzten Adressen in Folge geprüft.</translation>
+    </message>
+    <message>
+        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>🔒 Wiederherstellung unvollständig. Entsperren Sie die Wallet, um Verlauf und P2MR-Guthaben zu finden. Bis dahin können Beträge unvollständig sein.</translation>
+    </message>
+    <message>
+        <source>⏳ Restore in progress: finding this wallet&apos;s history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>⏳ Wiederherstellung läuft. Verlauf und P2MR-Guthaben werden gesucht. Guthaben kann bis zum Abschluss unvollständig sein.</translation>
+    </message>
+    <message>
+        <source>⚠️ The restore stopped before it finished finding this wallet&apos;s funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>⚠️ Wiederherstellung unterbrochen, bevor alle Mittel gefunden wurden. Entsperren Sie die Wallet bei Bedarf und klicken Sie auf „Wallet erneut scannen“.</translation>
+    </message>
+    <message>
+        <source>⚠️ This wallet&apos;s P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>⚠️ Dieser Wallet fehlt der P2MR-Hauptschlüssel. Die Phrase kann das P2MR-Guthaben nicht wiederherstellen. Verwenden Sie Ihre Wallet-Sicherung.</translation>
+    </message>
+    <message>
+        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>⚠️ Wiederherstellung unvollständig%1. Entsperren Sie die Wallet bei Bedarf und klicken Sie auf „Wallet erneut scannen“.</translation>
+    </message>
+</context>
+<context>
+    <name>RecoveryWordsPolicy</name>
+    <message>
+        <source>&lt;b&gt;Your recovery words are not confirmed.&lt;/b&gt; Write them on paper, keep them offline, then confirm. Back up imported keys separately.</source>
+        <translation>&lt;b&gt;Ihre Wiederherstellungswörter sind noch nicht bestätigt.&lt;/b&gt; Schreiben Sie sie auf Papier, bewahren Sie sie offline auf und bestätigen Sie danach. Sichern Sie importierte Schlüssel separat.</translation>
+    </message>
+    <message>
+        <source>Show my recovery words</source>
+        <translation>Meine Wiederherstellungswörter anzeigen</translation>
+    </message>
+    <message>
+        <source>I have written down these words and my passphrase</source>
+        <translation>Ich habe diese Wörter und meine Passphrase aufgeschrieben</translation>
+    </message>
+    <message>
+        <source>I have written these words down</source>
+        <translation>Ich habe diese Wörter aufgeschrieben</translation>
+    </message>
+</context>
+<context>
+    <name>ConnectionManager</name>
+    <message>
+        <source>All queued RPC calls processed</source>
+        <translation>Alle RPC-Aufrufe in der Warteschlange wurden verarbeitet</translation>
+    </message>
+    <message>
+        <source>Connecting to daemon...</source>
+        <translation>Verbindung zum Daemon wird hergestellt …</translation>
+    </message>
+    <message>
+        <source>Disconnected from daemon</source>
+        <translation>Verbindung zum Daemon getrennt</translation>
+    </message>
+    <message>
+        <source>Lost connection to daemon</source>
+        <translation>Verbindung zum Daemon verloren</translation>
+    </message>
+    <message>
+        <source>Lost connection to daemon (cookie missing)</source>
+        <translation>Verbindung zum Daemon verloren (Cookie fehlt)</translation>
+    </message>
+    <message>
+        <source>Node is not ready yet; checking again every 30 seconds</source>
+        <translation>Knoten noch nicht bereit. Erneute Prüfung alle 30 Sekunden</translation>
+    </message>
+    <message>
+        <source>RPC call '%1' queued (daemon not connected)</source>
+        <translation>RPC-Aufruf „%1“ in die Warteschlange gestellt (keine Verbindung zum Daemon)</translation>
+    </message>
+    <message>
+        <source>Reconnecting in %1 s…</source>
+        <translation>Erneuter Verbindungsversuch in %1 s …</translation>
+    </message>
+    <message>
+        <source>Waiting for the daemon to finish starting…</source>
+        <translation>Warten auf den Abschluss des Daemon-Starts …</translation>
+    </message>
+    <message>
+        <source>✅ Connected to daemon</source>
+        <translation>✅ Mit dem Daemon verbunden</translation>
+    </message>
+</context>
+<context>
+    <name>InfoRow</name>
+    <message>
+        <source>Connections</source>
+        <translation>Verbindungen</translation>
+    </message>
+    <message>
+        <source>Headers</source>
+        <translation>Header</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Höhe</translation>
+    </message>
+    <message>
+        <source>Next Reward</source>
+        <translation>Nächste Belohnung</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>Nächste Halbierung</translation>
+    </message>
+    <message>
+        <source>Supply</source>
+        <translation>Umlaufmenge</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Beim Einrichten dieses Wallets wurden %1 Einträge entfernt, die in dieser Chain nicht enthalten sind. Sie sind in %2 aufgeführt, und eine vollständige Kopie des Wallets vom vorherigen Stand wird als %3 aufbewahrt, beide im Wallet-Ordner. Ihre Schlüssel sind unverändert, und Ihr Guthaben stimmt jetzt mit dieser Chain überein.</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>Beim Einrichten dieses Wallets wurde 1 Eintrag entfernt, der in dieser Chain nicht enthalten ist. Er ist in %1 aufgeführt, und eine vollständige Kopie des Wallets vom vorherigen Stand wird als %2 aufbewahrt, beide im Wallet-Ordner. Ihre Schlüssel sind unverändert, und Ihr Guthaben stimmt jetzt mit dieser Chain überein.</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Einige davon waren Zahlungen, die nie bestätigt wurden. Bevor Sie dieselbe Person erneut bezahlen, klären Sie das mit ihr ab: Eine alte Zahlung kann später noch bestätigt werden.</translation>
+    </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Es war eine Zahlung, die nie bestätigt wurde. Bevor Sie dieselbe Person erneut bezahlen, klären Sie das mit ihr ab: Eine alte Zahlung kann später noch bestätigt werden.</translation>
     </message>
 </context>
 </TS>

@@ -5,8 +5,6 @@
 #include <QGridLayout>
 #include <QMessageBox>
 #include <QFileInfo>
-#include <QDir>
-#include <QCoreApplication>
 #include <QDateTime>
 #include <QStandardPaths>
 #include <QJsonArray>
@@ -144,25 +142,6 @@ bool hwPathUsesRetiredCoinType(const QString& path)
 QString hwRetiredCoinTypeMessage()
 {
     return QStringLiteral("coin_type 1447 is permanently retired. Use coin_type 1448 paths such as m/86'/1448'/0'/0/0.");
-}
-
-QString dineroQrLogoPath()
-{
-    const QString appDir = QCoreApplication::applicationDirPath();
-    const QStringList candidates = {
-        appDir + QStringLiteral("/../Resources/Dinero-Coin.png"),
-        appDir + QStringLiteral("/Dinero-Coin.png"),
-        appDir + QStringLiteral("/../Dinero-Coin.png"),
-        QDir::currentPath() + QStringLiteral("/Dinero-Coin.png")
-    };
-
-    for (const QString& candidate : candidates) {
-        if (QFileInfo::exists(candidate)) {
-            return candidate;
-        }
-    }
-
-    return QString();
 }
 
 QString demoQrPayload()
@@ -304,6 +283,13 @@ void HardwareWalletWidget::setupUI() {
     desc->setWordWrap(true);
     desc->setStyleSheet(hwSubtleLabelStyle());
     mainLayout->addWidget(desc);
+    signingStep_ = new QLabel;
+    signingStep_->setObjectName("signingStep");
+    signingStep_->setAccessibleName(tr("Next signing step"));
+    signingStep_->setTextFormat(Qt::PlainText);
+    signingStep_->setWordWrap(true);
+    signingStep_->setStyleSheet("QLabel { padding:8px; background:#20252c; color:#efb573; border-radius:6px; }");
+    mainLayout->addWidget(signingStep_);
 
     // Tab widget for different transport methods
     tabs_ = new QTabWidget;
@@ -345,6 +331,7 @@ void HardwareWalletWidget::setupFileBasedTab() {
 
     auto* psbtLabel = new QLabel(tr("Dinero PSBT (Base64):"));
     psbtTextEdit_ = new QTextEdit;
+    psbtTextEdit_->setLayoutDirection(Qt::LeftToRight);
     psbtTextEdit_->setPlaceholderText(tr("Paste Partially Signed Dinero Transaction here or create one from the Send tab..."));
     psbtTextEdit_->setMaximumHeight(100);
     connect(psbtTextEdit_, &QTextEdit::textChanged, this, [this]() {
@@ -503,6 +490,7 @@ void HardwareWalletWidget::setupQRCodeTab() {
     auto* psbtGroup = new QGroupBox(tr("Partially Signed Dinero Transaction (PSBT)"));
     auto* psbtLayout = new QVBoxLayout(psbtGroup);
     qrPsbtEdit_ = new QTextEdit;
+    qrPsbtEdit_->setLayoutDirection(Qt::LeftToRight);
     qrPsbtEdit_->setPlaceholderText(tr("Paste Partially Signed Dinero Transaction here..."));
     qrPsbtEdit_->setMaximumHeight(80);
     connect(qrPsbtEdit_, &QTextEdit::textChanged, this, [this]() {
@@ -597,11 +585,8 @@ void HardwareWalletWidget::renderDemoQrDisplay() {
     }
 
     try {
-        const QString logoPath = dineroQrLogoPath();
         const int qrSize = qMin(qrDisplayLabel_->width(), qrDisplayLabel_->height());
-        const QImage qrImage = logoPath.isEmpty()
-            ? QrUtil::makeQr(demoQrPayload(), qrSize, 4, /*ecLevel=*/3)
-            : QrUtil::makeQrWithLogo(demoQrPayload(), logoPath, qrSize, 4);
+        const QImage qrImage = QrUtil::makeQr(demoQrPayload(), qrSize, 4, /*ecLevel=*/3);
         if (qrImage.isNull()) {
             qrDisplayLabel_->setText(tr("Demo QR unavailable"));
             return;
@@ -609,12 +594,8 @@ void HardwareWalletWidget::renderDemoQrDisplay() {
 
         qrDisplayLabel_->setPixmap(QPixmap::fromImage(qrImage));
         if (qrStatusLabel_) {
-            const QString logoNote = logoPath.isEmpty()
-                ? QStringLiteral(" Logo file not found; demo generated without center logo.")
-                : QString();
             qrStatusLabel_->setText(
-                QStringLiteral("Demo QR only. A real signing QR appears after a Dinero PSBT is created or pasted.%1")
-                    .arg(logoNote));
+                QStringLiteral("Demo QR only. A real signing QR appears after a Dinero PSBT is created or pasted."));
             qrStatusLabel_->setStyleSheet(hwPanelStyle());
         }
     } catch (const std::exception& e) {
@@ -663,11 +644,8 @@ void HardwareWalletWidget::renderPsbtQrImage(const QString& psbt) {
     }
 
     try {
-        const QString logoPath = dineroQrLogoPath();
         const int qrSize = qMin(qrDisplayLabel_->width(), qrDisplayLabel_->height());
-        const QImage qrImage = logoPath.isEmpty()
-            ? QrUtil::makeQr(psbt, qrSize, 4, /*ecLevel=*/3)
-            : QrUtil::makeQrWithLogo(psbt, logoPath, qrSize, 4);
+        const QImage qrImage = QrUtil::makeQr(psbt, qrSize, 4, /*ecLevel=*/3);
         if (qrImage.isNull()) {
             showError("QR generation failed");
             return;
@@ -676,13 +654,9 @@ void HardwareWalletWidget::renderPsbtQrImage(const QString& psbt) {
         qrDisplayLabel_->setPixmap(QPixmap::fromImage(qrImage));
         if (qrStatusLabel_) {
             const int bytes = psbt.toUtf8().size();
-            const QString logoNote = logoPath.isEmpty()
-                ? QStringLiteral(" Logo file not found; generated without center logo.")
-                : QString();
             qrStatusLabel_->setText(
-                QStringLiteral("Dinero PSBT QR generated (%1 bytes). Scan with your hardware wallet.%2")
-                    .arg(bytes)
-                    .arg(logoNote));
+                QStringLiteral("Dinero PSBT QR generated (%1 bytes). Scan with your hardware wallet.")
+                    .arg(bytes));
             qrStatusLabel_->setStyleSheet(hwPanelStyle());
         }
     } catch (const std::exception& e) {
@@ -758,6 +732,7 @@ void HardwareWalletWidget::setupUSBTab() {
 
     auto* derivationLabel = new QLabel(tr("Derivation Path:"));
     usbDerivationPathEdit_ = new QLineEdit("m/86'/1448'/0'/0/0");
+    usbDerivationPathEdit_->setLayoutDirection(Qt::LeftToRight);
     usbDerivationPathEdit_->setPlaceholderText("m/86'/1448'/0'/0/0");
     connect(usbDerivationPathEdit_, &QLineEdit::textChanged, this, [this]() {
         updateUsbAddressButtons();
@@ -791,6 +766,7 @@ void HardwareWalletWidget::setupUSBTab() {
 
     auto* accountPathLabel = new QLabel(tr("Account Path:"));
     usbAccountPathEdit_ = new QLineEdit("m/86'/1448'/0'");
+    usbAccountPathEdit_->setLayoutDirection(Qt::LeftToRight);
     usbAccountPathEdit_->setPlaceholderText("m/86'/1448'/0'");
     connect(usbAccountPathEdit_, &QLineEdit::textChanged, this, [this]() {
         updateUsbDescriptorControls();
@@ -816,6 +792,7 @@ void HardwareWalletWidget::setupUSBTab() {
     connect(usbImportDescriptorBtn_, &QPushButton::clicked, this, &HardwareWalletWidget::onUsbImportAccountDescriptor);
 
     usbDescriptorResultEdit_ = new QTextEdit;
+    usbDescriptorResultEdit_->setLayoutDirection(Qt::LeftToRight);
     usbDescriptorResultEdit_->setReadOnly(true);
     usbDescriptorResultEdit_->setMaximumHeight(170);
     usbDescriptorResultEdit_->setPlaceholderText(tr("Exported receive/change descriptors will appear here."));
@@ -1526,6 +1503,7 @@ void HardwareWalletWidget::handleBroadcastResult(const QJsonObject& result) {
     updateFileActionButtons();
 
     if (!txid.isEmpty()) {
+        signingStep_->setText(tr("Broadcast submitted   ·   Check confirmations in Transactions."));
         const bool linkedSendFlow = linkedSendContext_;
         linkedSendContext_ = false;
         Q_EMIT transactionBroadcasted(txid, linkedSendFlow);
@@ -1721,6 +1699,12 @@ void HardwareWalletWidget::updateFileActionButtons() {
     usbSignBtn_->setEnabled(hasPsbt && !connectedUsbDeviceId_.isEmpty() && connectedUsbCanSign_);
     finalizeBtn_->setEnabled(hasPsbt);
     broadcastBtn_->setEnabled(!pendingBroadcastHex_.isEmpty());
+    if (signingStep_) {
+        signingStep_->setText(!pendingBroadcastHex_.isEmpty()
+            ? tr("3 of 3   ·   Ready to broadcast. Check the destination and fee once more.")
+            : hasPsbt ? tr("2 of 3   ·   Review on the device, collect signatures and finalize.")
+                      : tr("1 of 3   ·   Load a transaction by file, QR code or from Send."));
+    }
 }
 
 void HardwareWalletWidget::applySignedPsbtResult(const QJsonObject& result, const QString& actionLabel) {

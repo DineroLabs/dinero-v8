@@ -4,7 +4,7 @@ A Dinero v8 node can be run as a local wallet backend, an operator node, a bridg
 
 ## Normal Operator Guidance
 
-- Use the current stable v8.1.3 release from the Releases page.
+- Use the operator package from the [latest stable release](https://github.com/DineroLabs/dinero-v8/releases/latest).
 - Keep RPC behind TLS or a trusted local proxy.
 - Do not expose unauthenticated RPC publicly.
 - Monitor height, best hash, peer count, disk free space, and logs.
@@ -21,4 +21,6 @@ A Dinero v8 node can be run as a local wallet backend, an operator node, a bridg
 
 ## Fresh Sync Expectations
 
-Fresh-from-genesis validation is the strongest model, but it can take time and depends on healthy peers serving historical blocks. Snapshot/AssumeUTXO bootstrap is a faster operational path when configured and verified correctly.
+Fresh-from-genesis validation is the strongest model, but it can take time and depends on healthy peers serving historical blocks. Snapshot/AssumeUTXO bootstrap is a faster operational path when configured and verified correctly. A snapshot node can reach the network tip
+before it finishes validating history. Check both stages in the
+[operator checklist](https://github.com/DineroLabs/dinero-v8/blob/dinero-main/docs/wiki/Operator-Checklist.md#chain-health).
