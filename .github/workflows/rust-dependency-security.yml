@@ -33,6 +33,8 @@ jobs:
         include:
           - name: orchard
             lock: rust/orchard_backend/Cargo.lock
+          - name: zcash-swap
+            lock: rust/zcash_swap/Cargo.lock
           - name: bulletproofs
             lock: third_party/bulletproofs_ffi/Cargo.lock
     env:

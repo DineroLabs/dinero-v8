@@ -1,0 +1,14 @@
+[package]
+name = "dinero-stack-probe"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+dinero-orchard-backend = { path = "BACKEND_PATH" }
+orchard = "=0.16.0"
+halo2_proofs = "=0.4.0"
+pasta_curves = "=0.6.1"
+incrementalmerkletree = "=0.9.0"
+sha2 = "=0.10.9"
+zip32 = "=0.3.0"

@@ -5,8 +5,10 @@ on:
     paths:
       - 'rust/orchard_backend/**'
       - '.github/workflows/orchard-backend.yml'
-      - 'scripts/ci/check_orchard_unpatched.py'
-      - 'scripts/ci/test_check_orchard_unpatched.py'
+      - 'scripts/ci/check_owned_rust_sources.py'
+      - 'rust/owned_sources/**'
+      - 'rust/.cargo/config.toml'
+      - 'third_party/bulletproofs_ffi/.cargo/config.toml'
       - 'CMakeLists.txt'
       - 'include/**'
       - 'src/**'
@@ -21,8 +23,10 @@ on:
     paths:
       - 'rust/orchard_backend/**'
       - '.github/workflows/orchard-backend.yml'
-      - 'scripts/ci/check_orchard_unpatched.py'
-      - 'scripts/ci/test_check_orchard_unpatched.py'
+      - 'scripts/ci/check_owned_rust_sources.py'
+      - 'rust/owned_sources/**'
+      - 'rust/.cargo/config.toml'
+      - 'third_party/bulletproofs_ffi/.cargo/config.toml'
       - 'CMakeLists.txt'
       - 'include/**'
       - 'src/**'
@@ -48,13 +52,6 @@ jobs:
       CARGO_BUILD_JOBS: '2'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Orchard is the unmodified crates.io crate, with no local copy
-        # No pipe: without `shell: bash` a step runs `bash -e` with no
-        # pipefail, and a pipe into tee would report tee's success for a
-        # failed check.
-        run: |
-          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/ci -p test_check_orchard_unpatched.py
-          python3 scripts/ci/check_orchard_unpatched.py
       - name: Read pinned compiler
         id: rust-pin
         run: |
@@ -66,9 +63,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
         with:
           toolchain: ${{ steps.rust-pin.outputs.version }}
+      - name: Require the pinned Dinero-owned Rust source graph
+        run: python3 scripts/ci/check_owned_rust_sources.py
       - name: Install exact audit tool with its locked dependencies
         run: |
-          cargo +${{ steps.rust-pin.outputs.version }} install cargo-audit --version 0.22.2 --locked --jobs 2 --root build-orchard-audit-tools
+          (cd "$RUNNER_TEMP" && cargo +${{ steps.rust-pin.outputs.version }} install cargo-audit --version 0.22.2 --locked --jobs 2 --root "$GITHUB_WORKSPACE/build-orchard-audit-tools")
           build-orchard-audit-tools/bin/cargo-audit --version > orchard-audit-tool.txt
       - name: Audit committed graph against fresh advisories
         run: |
@@ -141,8 +140,9 @@ jobs:
           cmake --version
       - name: Format and lint pinned dependency graph
         run: |
-          cargo +${{ steps.rust-pin.outputs.version }} fmt --manifest-path rust/orchard_backend/Cargo.toml -- --check
-          cargo +${{ steps.rust-pin.outputs.version }} clippy --locked --release --manifest-path rust/orchard_backend/Cargo.toml --target-dir build-orchard-backend/cargo --all-targets -- -D warnings
+          python3 rust/owned_sources/materialize.py
+          (cd rust/orchard_backend && cargo +${{ steps.rust-pin.outputs.version }} fmt -- --check)
+          (cd rust/orchard_backend && cargo +${{ steps.rust-pin.outputs.version }} clippy --locked --release --target-dir "$GITHUB_WORKSPACE/build-orchard-backend/cargo" --all-targets -- -D warnings)
       - name: Check independent envelope vectors
         run: |
           python3 rust/orchard_backend/tests/make_envelope_vector.py --check
@@ -242,7 +242,7 @@ jobs:
           log=open('snapshot-shutdown-execution.log').read()
           assert sorted(re.findall(r'Test\s+#\d+:\s+(\S+)\s+\.+\s+Passed',log))==['NotifyDrainWorker','OrchardSnapshotRuntime']
           for suite,cases in {
-              'OrchardSnapshotRuntime': ['FullNodeRejectsBadDnorst02WithCompactBootstrapOff','RealRegtestActivationFullAndCompactImportReopenAndFloor','DeferredV5WaitsForBurialBeforeLoaderAttempt','StoredCompetitorAtOrBelowTheTipHeightDoesNotRefuseStartup','CompactPreloadedHeadersDeferImportUntilStart','ActualServiceBootstrapExportAndRestartBothProfiles','ImportedPrebirthKeyCannotUseFreshSnapshotOrigin','IndependentLaterRegtestGatePreservesRoot1ThenExportsRoot2','DormantCoinbaseProfileV6FileImportsUnderH1Schedule','QueuedDownloadedHeaderIsRevalidatedWithoutSelectedPublication','UnmarkedEmptyReadyStoreCannotSelfInitializeGenesis'],
+              'OrchardSnapshotRuntime': ['FullNodeRejectsBadDnorst02WithCompactBootstrapOff','RealRegtestActivationFullAndCompactImportReopenAndFloor','DeferredV5WaitsForBurialBeforeLoaderAttempt','StoredCompetitorAtOrBelowTheTipHeightDoesNotRefuseStartup','CompactPreloadedHeadersDeferImportUntilStart','ActualServiceBootstrapExportAndRestartBothProfiles','ImportedPrebirthKeyCannotUseFreshSnapshotOrigin','IndependentLaterRegtestGatePreservesRoot1ThenExportsRoot2','DormantCoinbaseProfileV6FileImportsUnderH1Schedule','QueuedDownloadedHeaderIsRevalidatedWithoutSelectedPublication','UnmarkedEmptyReadyStoreCannotSelfInitializeGenesis','BackfillsFirstOrchardBodyAndReportsUnreadableFile'],
               'NotifyDrainWorker': ['NotifierNeverBlocksOnSlowDrain','DrainRunsOnWorkerThread','NotifyDuringDrainIsNotLost','DrainsAllQueuedWorkWithoutFurtherNotifies','StopInterruptsContinuousProgress','StopJoinsPromptly'],
           }.items():
               assert sorted(re.findall(r'\[       OK \] '+suite+r'\.(\w+)',log))==sorted(cases),suite
@@ -281,6 +281,19 @@ jobs:
         run: |
           ctest --test-dir build-orchard-root -R '^WalletV3ProvedHistoricalSpend$' \
             --verbose --no-tests=error --output-log wallet-v3-proved-historical-spend-execution.log
+      - name: Start a wallet recovery folder end to end
+        run: |
+          # The Linux full build has no private payments, so there this test
+          # only checks the refusal. This is the lane that runs the whole path.
+          # WalletV3ReconcileRefusal is registered only with private payments
+          # built in, so no other lane runs it either.
+          cmake --build build-orchard-root --target test_wallet_adoption --parallel 2
+          ctest --test-dir build-orchard-root -R '^(WalletAdoption|WalletRecoveryFolderStartup|WalletAdoptionInterrupted|WalletV3ReconcileRefusal|WalletV3HeightPublication)$' \
+            --verbose --no-tests=error --output-log wallet-recovery-folder-execution.log
+          grep -Eq '100% tests passed(, 0 tests failed)? out of 5$' wallet-recovery-folder-execution.log
+          grep -q 'wallet adoption: all [0-9]* checks passed' wallet-recovery-folder-execution.log
+          test "$(grep -c '\[       OK \] WalletV3RecoveryRoute\.' wallet-recovery-folder-execution.log)" -eq 19
+          grep -q 'wallet recovery folder start-up: all [0-9]* checks passed' wallet-recovery-folder-execution.log
       - name: Exercise real Orchard-enabled SDK runtime
         run: |
           ctest --test-dir build-orchard-root -R '^(NodeCoreRuntimeLifecycle|NodeCoreStorageReadiness|OrchardActivationRuntime|OrchardMigrationDatadirAlias)$' --verbose --no-tests=error --output-log orchard-sdk-runtime-execution.log
@@ -642,7 +655,7 @@ jobs:
           import re
           log=open('orchard-mining-rpc-result-execution.log').read()
           assert re.findall(r'Test\s+#\d+:\s+(\S+)\s+\.+\s+Passed',log)==['MiningRpcResult']
-          for marker in ['PASS actual RPC returns accepted body and exact transaction fees','PASS exclusion and actual mining.getjob preserve the admitted pool','PASS returned RPC template accepted and later response has no stale fees']:
+          for marker in ['PASS mempool entry time is a wall-clock Unix timestamp','PASS actual RPC returns accepted body and exact transaction fees','PASS exclusion and actual mining.getjob preserve the admitted pool','PASS returned RPC template accepted and later response has no stale fees']:
               assert marker in log
           PYINNER
       - name: Full-node mining of foreign-wallet inputs
@@ -1084,6 +1097,8 @@ jobs:
               assert log.count('[       OK ] MempoolTypedPackage.'+case+' ')==1
           assert '100% tests passed, 0 tests failed out of 2' in log
           assert 'PREBASE_MEMPOOL_MODE ASSERTIONS PASSED' in log
+          old_ports = [37200, 37201, 37202, 37300, 37301, 37302, 37400, 37401, 37402]
+          assert log.count(f'[hold_ports] verified busy ports: {old_ports}') == 1
           assert 'C (NO ADMISSION): both refused transaction identities are absent' in log
           PYTEST
 
@@ -2552,7 +2567,7 @@ jobs:
           python3 - <<'PYTEST'
           from pathlib import Path
           log=Path('orchard-download-drain-execution.log').read_text()
-          for case in ['MissingOwnerNeverAcknowledgesStorage','ActualStoredBodyQueueRetryAndReopen','ChangedInventoryCannotAcknowledgeCapturedOffer','ExactFramingAndTypedCallbackRequired']:
+          for case in ['MissingOwnerNeverAcknowledgesStorage','ActualStoredBodyQueueRetryAndReopen','ChangedInventoryCannotAcknowledgeCapturedOffer','ExactFramingAndTypedCallbackRequired','FirstOrchardBodyForSnapshotAndLiveSync']:
               assert log.count('[       OK ] OrchardDownloadDrain.'+case+' (')==1
           assert '100% tests passed, 0 tests failed out of 3' in log
           PYTEST

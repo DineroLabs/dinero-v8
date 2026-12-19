@@ -65,7 +65,8 @@ struct WalletServiceIndexFixture : WalletIndexOwnerFixture {
 void LegacyizeForV3Enrollment(WalletManager& wallet) {
     auto* db=wallet.getCurrentDatabase();
     if(!db || sqlite3_exec(db,
-        "DELETE FROM settings WHERE key IN ('orchard_account_catalog_v1','wallet_initial_owner_v1');"
+        "DELETE FROM settings WHERE key IN ('orchard_account_catalog_v1','wallet_initial_owner_v1',"
+        "'wallet_recovered_pq_master_v1');"
         "DROP TABLE IF EXISTS orchard_wallet_retained;"
         "DROP TABLE IF EXISTS orchard_wallet_snapshots;"
         "DROP TABLE IF EXISTS orchard_wallet_schema;"

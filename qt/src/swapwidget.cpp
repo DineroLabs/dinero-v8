@@ -311,7 +311,24 @@ void SwapWidget::setupUi() {
     auto* rule = new QLabel("Times are counted from when you create the offer.", review);
     rule->setWordWrap(true);
     rule->setStyleSheet("QLabel { color: #9fb3c8; background: transparent; }");
-    reviewGrid->addWidget(rule, r, 0, 1, 2);
+    reviewGrid->addWidget(rule, r++, 0, 1, 2);
+    rememberRate_ = ChromeButton(tr("Pin rate"), tr("Compare your entries in this session"),
+                                 "swapPinRate", review);
+    comparison_ = Value("swapCompare", review);
+    comparison_->setWordWrap(true);
+    comparison_->setTextFormat(Qt::PlainText);
+    reviewGrid->addWidget(rememberRate_, r, 0);
+    reviewGrid->addWidget(comparison_, r, 1);
+    connect(rememberRate_, &QPushButton::clicked, this, [this] {
+        if (!pinnedRate_.isEmpty()) {
+            pinnedRate_.clear();
+            pinnedPair_.clear();
+        } else {
+            pinnedRate_ = reviewRate_->text();
+            pinnedPair_ = chain_ + (sellZec_ ? "/ZEC" : "/BTC");
+        }
+        updateOfferReview();
+    });
 
     auto* row1 = new QHBoxLayout;
     ShareRow(row1, sell, review);
@@ -583,6 +600,11 @@ void SwapWidget::updateOfferReview() {
     reviewSell_->setText(ok ? SwapFormPolicy::formatUnits(r.dinUna) + " DIN" : kDash);
     reviewReceive_->setText(ok ? SwapFormPolicy::formatUnits(r.btcSat) + (sellZec_ ? " ZEC" : " BTC") : kDash);
     reviewRate_->setText(ok ? SwapFormPolicy::rate(r.dinUna, r.btcSat, sellZec_ ? "zat" : "sat") : kDash);
+    if (pinnedPair_ != chain_ + (sellZec_ ? "/ZEC" : "/BTC")) pinnedRate_.clear();
+    rememberRate_->setEnabled(ok || !pinnedRate_.isEmpty());
+    rememberRate_->setText(pinnedRate_.isEmpty() ? tr("Pin rate") : tr("Unpin"));
+    comparison_->setText(pinnedRate_.isEmpty() ? tr("Compare your entries here. No market feed.")
+                                               : tr("Pinned entry  %1").arg(pinnedRate_));
     reviewClaim_->setText(ok ? SwapFormPolicy::timeLeft(48 * 3600) + " (minus 6 h)" : kDash);
     reviewRefund_->setText(ok ? "after " + SwapFormPolicy::timeLeft(96 * 3600) : kDash);
 }

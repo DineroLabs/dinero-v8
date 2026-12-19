@@ -346,6 +346,13 @@ din::Json RpcCreateHDWallet(const din::Json& params, dinero::WalletManager* wall
         // Creation establishes a new identity. An old override cannot authorize
         // replacement of a selected or inactive wallet and its durable owners.
         // Refuse before generating a new identity or changing wallet selection.
+        // One name for every later step and for the reply: the name the
+        // wallet is stored under (registry row and wallet file).
+        wallet_name = dinero::WalletManager::canonicalWalletName(wallet_name);
+        if (wallet_name.empty()) {
+            result["error"] = "Invalid wallet name";
+            return result;
+        }
         if (wallet_manager->exists(wallet_name)) {
             result["error"] = "Wallet already exists; choose a new wallet name: " + wallet_name;
             return result;
@@ -667,6 +674,13 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
 
         // Restore always creates a separate wallet. Legacy replace_existing
         // arguments are accepted for compatibility but cannot authorize an overwrite.
+        // One name for every later step and for the reply: the name the
+        // wallet is stored under (registry row and wallet file).
+        wallet_name = dinero::WalletManager::canonicalWalletName(wallet_name);
+        if (wallet_name.empty()) {
+            result["error"] = "Invalid wallet name";
+            return result;
+        }
         if (wallet_manager->exists(wallet_name)) {
             result["error"] = "Wallet already exists: " + wallet_name +
                 ". Restore under a new wallet name; existing wallets cannot be overwritten.";
@@ -679,6 +693,9 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
             wallet_name, mnemonic, bip39_passphrase, skip_checksum);
         wallet_created = true;
         wallet_manager->open(wallet_name);
+        // The restored wallet gets its P2MR master now, before any encryption
+        // below wraps it (open() itself writes nothing).
+        wallet_manager->ensureRecoveredPqMaster();
 
         std::string policy_error;
         if (!PersistWalletPolicyWithRetry(wallet_manager, wallet_name, policy, "RpcRestoreWallet", &policy_error)) {

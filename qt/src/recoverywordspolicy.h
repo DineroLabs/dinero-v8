@@ -5,9 +5,10 @@
 //
 // The words are shown once when a wallet is created. A user who closes that
 // window early (wallet creation can take minutes on a first run) has a wallet
-// and has never seen its only backup. The node can show the words again
+// and has never seen its recovery words. The node can show the words again
 // (wallet.exportseed) and records the confirmation
 // (wallet.acknowledgeseedbackup); the reminder is what tells the user.
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
@@ -25,17 +26,20 @@ inline bool reminderNeeded(const QJsonObject& walletInfo) {
 }
 
 inline QString reminderText() {
-    return QStringLiteral("<b>Your recovery words are not confirmed.</b> They are the only backup of this wallet: "
-                          "without them, a lost or broken computer means lost coins. Show them, write them down on "
-                          "paper, and confirm.");
+    return QCoreApplication::translate(
+        "RecoveryWordsPolicy",
+        "<b>Your recovery words are not confirmed.</b> Write them on paper, keep them offline, "
+        "then confirm. Back up imported keys separately.");
 }
-inline QString reminderButton() { return QStringLiteral("Show my recovery words"); }
+inline QString reminderButton() {
+    return QCoreApplication::translate("RecoveryWordsPolicy", "Show my recovery words");
+}
 
 // `shown`: the node's wallet.exportseed answer the words came from.
 inline QString confirmButton(const QJsonObject& shown) {
     return shown.value("passphrase_required").toBool(false)
-               ? QStringLiteral("I have written down these words and my passphrase")
-               : QStringLiteral("I have written these words down");
+               ? QCoreApplication::translate("RecoveryWordsPolicy", "I have written down these words and my passphrase")
+               : QCoreApplication::translate("RecoveryWordsPolicy", "I have written these words down");
 }
 // wallet.acknowledgeseedbackup [mnemonic, passphrase_backed_up]: the node
 // checks the words against the wallet's own before it records anything.
