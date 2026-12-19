@@ -1,6 +1,7 @@
 #pragma once
 #include "consensus/block_index.h"
 #include "consensus/chainwork.h"
+#include "consensus/header_chain.h"
 #include "consensus/orchard_header.h"
 #include "consensus/orchard_state_root.h"
 #include "consensus/state_commitment.h"
@@ -69,9 +70,12 @@ inline storage::OrchardCommitmentSets ComputeOrchardCommitmentSets(
 // owner so `fork` and `outgoing` are a consistent view of the block index;
 // the storage reads themselves use one RocksDB snapshot.
 // Value form for detached completion (no block-index pointers).
+// History comes from `headers` when given (compact and snapshot-started
+// nodes, like the snapshot replay), otherwise from stored headers.
 inline StatusOr<OrchardForkBaseline> CaptureOrchardForkBaseline(
     const ChainDB& db,const std::vector<uint256>& outgoing,uint32_t fork_height,
-    const uint256& fork_hash,const arith_uint256& fork_work) {
+    const uint256& fork_hash,const arith_uint256& fork_work,
+    const consensus::HeaderChainSelector* headers=nullptr) {
     try {
         const auto read=db.readOrchardStateAtFork(outgoing,fork_hash);
         if(!read.ok())return read.status();
@@ -92,6 +96,11 @@ inline StatusOr<OrchardForkBaseline> CaptureOrchardForkBaseline(
         b.history.resize(size_t(fork_height)+1);
         uint256 hash=fork_hash;
         for(size_t i=b.history.size();i-->0;) {
+            if(headers) {
+                const auto row=headers->GetHeaderValue(hash);
+                if(!row || row->height!=i || row->header.GetHash()!=hash)return Status::NotFound;
+                b.history[i]=row->header;hash=row->prev_hash;continue;
+            }
             const auto header=db.getHeader(hash);
             if(!header.ok())return header.status();
             if(header->GetHash()!=hash)return Status::Corruption;
