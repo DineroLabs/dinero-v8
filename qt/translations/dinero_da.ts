@@ -4751,6 +4751,18 @@ Uden denne sikkerhedskopi kan du ikke gendanne din tegnebog, hvis din computer g
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Alternativ eksport af gendannelsesord mislykkedes: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Tegnebogen blev ikke oprettet</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Filerne til dine eksisterende tegnebøger ligger stadig i den oprindelige mappe.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Der blev ikke oprettet en tegnebog. Denne mappe bruger et ældre øjebliksbillede. En ny tegnebog kræver en separat mappe med aktuelle blockchaindata.</translation>
+    </message>
 </context>
 <context>
     <name>PoolPanel</name>
@@ -6188,6 +6200,10 @@ Kode: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>adgangskoden skal bruges senere</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Læs vejledningen til gendannelse</translation>
     </message>
 </context>
 <context>

@@ -583,6 +583,18 @@ Ohne dieses Backup können Sie Ihre Wallet nicht wiederherstellen, wenn Ihr Comp
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Alternativer Export der Wiederherstellungsphrase fehlgeschlagen: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Wallet nicht erstellt</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Ihre vorhandenen Wallet-Dateien bleiben im ursprünglichen Datenordner.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Es wurde keine Wallet erstellt. Dieser Ordner verwendet einen älteren Snapshot. Eine neue Wallet benötigt einen eigenen Ordner mit aktuellen Blockchain-Daten.</translation>
+    </message>
 </context>
 <context>
     <name>DpiWidget</name>
@@ -10458,6 +10470,10 @@ Code: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>sein Passwort wird später benötigt</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Hinweise zur Wiederherstellung lesen</translation>
     </message>
 </context>
 <context>

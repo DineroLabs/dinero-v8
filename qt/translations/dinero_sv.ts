@@ -583,6 +583,18 @@ Utan den säkerhetskopian kan du inte återställa din plånbok om datorn tappas
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Alternativ export av återställningsfrasen misslyckades: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Plånboken skapades inte</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Dina befintliga plånboksfiler finns kvar i den ursprungliga datamappen.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Ingen plånbok skapades. Den här mappen använder en äldre ögonblicksbild. En ny plånbok kräver en separat mapp med aktuella blockkedjedata.</translation>
+    </message>
 </context>
 <context>
     <name>DpiWidget</name>
@@ -10449,6 +10461,10 @@ Kod: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>lösenordet behövs senare</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Läs anvisningarna för återställning</translation>
     </message>
 </context>
 <context>

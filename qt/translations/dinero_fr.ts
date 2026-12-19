@@ -4751,6 +4751,18 @@ Sans cette sauvegarde, vous ne pourrez pas récupérer votre portefeuille si vot
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Échec de l’exportation de secours de la phrase de récupération : %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Portefeuille non créé</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Les fichiers de vos portefeuilles existants restent dans leur dossier d’origine.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Aucun portefeuille n’a été créé. Ce dossier utilise un ancien instantané. Un nouveau portefeuille nécessite un dossier distinct contenant les données à jour de la chaîne de blocs.</translation>
+    </message>
 </context>
 <context>
     <name>PoolPanel</name>
@@ -6188,6 +6200,10 @@ Code : %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>son mot de passe sera nécessaire plus tard</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Lire les instructions de récupération</translation>
     </message>
 </context>
 <context>

@@ -4751,6 +4751,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <source>Mnemonic export fallback failed: %1</source>
         <translation>تعذّرت المحاولة البديلة لتصدير كلمات الاسترداد: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>لم تُنشأ المحفظة</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>تبقى ملفات محافظك الحالية في مجلد البيانات الأصلي.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>لم تُنشأ أي محفظة. يستخدم هذا المجلد لقطة قديمة. تتطلب المحفظة الجديدة مجلدًا منفصلًا يحتوي على بيانات حديثة لسلسلة الكتل.</translation>
+    </message>
 </context>
 <context>
     <name>PoolPanel</name>
@@ -6188,6 +6200,10 @@ Code: %1</source>
     <message>
         <source>its password is needed later</source>
         <translation>ستلزم كلمة مرورها لاحقًا</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>قراءة إرشادات الاسترداد</translation>
     </message>
 </context>
 <context>

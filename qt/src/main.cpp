@@ -1686,7 +1686,11 @@ static std::optional<QString> selectLegacySnapshotDataDir(const QString& origina
       if (language.code == languageCode) { nativeLanguage = language.nativeName; break; }
     }
     switchLanguage->setText(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Language"), "Jezik") + QStringLiteral(": ") + nativeLanguage);
-    if (helpButton) helpButton->setText(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Recover existing wallets"), "Obnovi obstoječe denarnice"));
+    if (helpButton) {
+      helpButton->setText(help.output.contains(QStringLiteral("--adopt-wallets-status"))
+          ? wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Recover existing wallets"), "Obnovi obstoječe denarnice")
+          : wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog", "Read recovery guidance"), "Preberi navodila za obnovitev"));
+    }
     if (acknowledge) acknowledge->setText(wording(QT_TRANSLATE_NOOP("LegacySnapshotDialog",
         "I understand this does not move my existing wallets or coins"),
         "Razumem, da to ne prenese mojih obstoječih denarnic ali kovancev"));

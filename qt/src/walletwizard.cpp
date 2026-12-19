@@ -807,9 +807,9 @@ CreateSeedPage::CreateSeedPage(ConnectionManager* connMgr, QWidget* parent)
   layout->addWidget(btnRetry_);
   
   // Compatibility info
-  auto* compatGroup = new QGroupBox(tr("📱 Seed & Address Compatibility"));
-  auto* compatLayout = new QVBoxLayout(compatGroup);
-  compatGroup->setStyleSheet("QGroupBox { background: #e7f5ff; padding: 10px; border-radius: 8px; }");
+  compatGroup_ = new QGroupBox(tr("📱 Seed & Address Compatibility"));
+  auto* compatLayout = new QVBoxLayout(compatGroup_);
+  compatGroup_->setStyleSheet("QGroupBox { background: #e7f5ff; padding: 10px; border-radius: 8px; }");
   
   auto* compatInfo = new QLabel(tr(
     "<b>Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.</b><br><br>"
@@ -820,7 +820,7 @@ CreateSeedPage::CreateSeedPage(ConnectionManager* connMgr, QWidget* parent)
   ));
   compatInfo->setWordWrap(true);
   compatLayout->addWidget(compatInfo);
-  layout->addWidget(compatGroup);
+  layout->addWidget(compatGroup_);
   
   // Confirmation checkbox
   chkCopied_ = new QCheckBox(tr("✅ I have written down my seed phrase on paper"));
@@ -835,6 +835,12 @@ CreateSeedPage::CreateSeedPage(ConnectionManager* connMgr, QWidget* parent)
 }
 
 void CreateSeedPage::initializePage() {
+  oldSnapshotBlocked_ = false;
+  setTitle(tr("Your Seed Phrase"));
+  setSubTitle(tr("Write down these 12 words in order. Keep them safe and NEVER share them."));
+  btnReveal_->setVisible(true);
+  compatGroup_->setVisible(true);
+  chkCopied_->setVisible(true);
   if (wizard())
     connect(wizard(), &QDialog::finished, creationRetryTimer_, &QTimer::stop,
             Qt::UniqueConnection);
@@ -859,7 +865,7 @@ void CreateSeedPage::cleanupPage() {
 }
 
 void CreateSeedPage::refreshHistoryProgress() {
-  if (!connMgr_ || historyRequestPending_ || seedGenerated_ || !wizard() ||
+  if (!connMgr_ || historyRequestPending_ || seedGenerated_ || oldSnapshotBlocked_ || !wizard() ||
       wizard()->currentPage() != this) return;
   historyRequestPending_ = true;
   const QPointer<CreateSeedPage> alive(this);
@@ -867,7 +873,7 @@ void CreateSeedPage::refreshHistoryProgress() {
     [this, alive](const QJsonObject& response) {
       if (!alive) return;
       historyRequestPending_ = false;
-      if (seedGenerated_ || !wizard() || wizard()->currentPage() != this) return;
+      if (seedGenerated_ || oldSnapshotBlocked_ || !wizard() || wizard()->currentPage() != this) return;
       const QJsonObject payload = response.value("result").isObject()
           ? response.value("result").toObject() : response;
       const QJsonObject history = payload.value("orchard_history").toObject();
@@ -922,6 +928,18 @@ void CreateSeedPage::showCreationRefusal(const QString& code, bool retryable,
   const auto refusal = code.isEmpty()
       ? WalletCreateRefusal::shownFromTransportError(error, rollbackError)
       : WalletCreateRefusal::shown(code, error, rollbackError);
+  if (refusal.oldSnapshotBlock) {
+    oldSnapshotBlocked_ = true;
+    creationRetryTimer_->stop();
+    historyProgressTimer_->stop();
+    lblHistoryProgress_->hide();
+    historyProgress_->hide();
+    btnReveal_->hide();
+    compatGroup_->hide();
+    chkCopied_->hide();
+    setTitle(tr("Wallet not created"));
+    setSubTitle(tr("Your existing wallet files remain in their original data folder."));
+  }
   // A fresh Windows v6 snapshot took over 90 minutes to verify Orchard
   // history in the field. Keep retrying typed no-wallet refusals for as long
   // as this page is open; the user must never need to restart creation after
@@ -943,7 +961,7 @@ void CreateSeedPage::showCreationRefusal(const QString& code, bool retryable,
 
 void CreateSeedPage::onGenerateSeed() {
   // 🛡️ Bulletproof wallet creation via ConnectionManager
-  if (rpcPending_) return;
+  if (rpcPending_ || oldSnapshotBlocked_) return;
   creationRetryTimer_->stop();
   if (!connMgr_) {
     lblSeed_->setText(tr("❌ Error: Connection manager not available"));

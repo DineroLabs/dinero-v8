@@ -583,6 +583,18 @@ Sin esa copia no podrá recuperar su billetera si pierde el ordenador o este se 
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Falló la exportación alternativa de la frase de recuperación: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Billetera no creada</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Los archivos de las billeteras existentes siguen en su carpeta original.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>No se creó ninguna billetera. Esta carpeta usa una instantánea antigua. Una billetera nueva requiere una carpeta aparte con datos actuales de la cadena de bloques.</translation>
+    </message>
 </context>
 <context>
     <name>DpiWidget</name>
@@ -10465,6 +10477,10 @@ Código: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>su contraseña se necesitará más adelante</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Leer las instrucciones de recuperación</translation>
     </message>
 </context>
 <context>

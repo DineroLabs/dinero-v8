@@ -4751,6 +4751,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <source>Mnemonic export fallback failed: %1</source>
         <translation>代替のニーモニックエクスポートに失敗しました: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>ウォレットは作成されませんでした</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>既存のウォレットファイルは元のデータフォルダに残っています。</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>ウォレットは作成されませんでした。このフォルダは古いスナップショットを使用しています。新しいウォレットには、最新のブロックチェーンデータを保存した別のフォルダが必要です。</translation>
+    </message>
 </context>
 <context>
     <name>PoolPanel</name>
@@ -6188,6 +6200,10 @@ Code: %1</source>
     <message>
         <source>its password is needed later</source>
         <translation>後でパスワードが必要です</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>復元手順を読む</translation>
     </message>
 </context>
 <context>

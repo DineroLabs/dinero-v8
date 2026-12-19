@@ -583,6 +583,18 @@ Bez te kopije ne možete vratiti novčanik ako računar izgubite ili se ošteti.
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Rezervni izvoz fraze za oporavak nije uspio: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Novčanik nije kreiran</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Datoteke postojećih novčanika ostaju u izvornoj mapi.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Novčanik nije kreiran. Ova mapa koristi stariji snimak stanja. Za novi novčanik potrebna je posebna mapa s ažurnim podacima lanca blokova.</translation>
+    </message>
 </context>
 <context>
     <name>DpiWidget</name>
@@ -10458,6 +10470,10 @@ Kod: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>lozinka će biti potrebna kasnije</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Pročitaj upute za oporavak</translation>
     </message>
 </context>
 <context>

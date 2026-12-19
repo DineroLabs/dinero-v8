@@ -4751,6 +4751,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <source>Mnemonic export fallback failed: %1</source>
         <translation>বিকল্প পদ্ধতিতে স্মারক শব্দ রপ্তানি ব্যর্থ: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>ওয়ালেট তৈরি হয়নি</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>বিদ্যমান ওয়ালেটের ফাইলগুলো আগের ডেটা ফোল্ডারেই থাকবে।</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>কোনো ওয়ালেট তৈরি হয়নি। এই ফোল্ডারে পুরোনো স্ন্যাপশট ব্যবহার করা হচ্ছে। নতুন ওয়ালেটের জন্য ব্লকচেইনের হালনাগাদ ডেটা সহ আলাদা ফোল্ডার প্রয়োজন।</translation>
+    </message>
 </context>
 <context>
     <name>PoolPanel</name>
@@ -6188,6 +6200,10 @@ Code: %1</source>
     <message>
         <source>its password is needed later</source>
         <translation>পরে এর পাসওয়ার্ড লাগবে</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>পুনরুদ্ধারের নির্দেশিকা পড়ুন</translation>
     </message>
 </context>
 <context>

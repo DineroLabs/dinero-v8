@@ -4751,6 +4751,18 @@ Bila nakala hii ya akiba, hutaweza kurejesha pochi kompyuta yako ikipotea au kuh
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Njia mbadala ya kuhamisha maneno ya urejeshaji imeshindwa: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Pochi haikuundwa</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Faili za pochi zilizopo zinasalia katika folda ya awali ya data.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Hakuna pochi iliyoundwa. Folda hii inatumia nakala ya zamani ya hali ya mnyororo. Pochi mpya inahitaji folda tofauti yenye data ya sasa ya mnyororo wa bloku.</translation>
+    </message>
 </context>
 <context>
     <name>PoolPanel</name>
@@ -6188,6 +6200,10 @@ Msimbo: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>nenosiri lake litahitajika baadaye</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Soma mwongozo wa kurejesha pochi</translation>
     </message>
 </context>
 <context>

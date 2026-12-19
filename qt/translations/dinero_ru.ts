@@ -583,6 +583,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Не удалось экспортировать фразу восстановления другим способом: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Кошелёк не создан</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Файлы существующих кошельков остаются в исходной папке данных.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Кошелёк не создан. В этой папке используется старый снимок состояния. Для нового кошелька нужна отдельная папка с актуальными данными блокчейна.</translation>
+    </message>
 </context>
 <context>
     <name>DpiWidget</name>
@@ -10449,6 +10461,10 @@ Code: %1</source>
     <message>
         <source>its password is needed later</source>
         <translation>его пароль понадобится позже</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Прочитать инструкцию по восстановлению</translation>
     </message>
 </context>
 <context>

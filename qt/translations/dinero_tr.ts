@@ -583,6 +583,18 @@ Bu yedek olmadan, bilgisayarınız kaybolur veya zarar görürse cüzdanınızı
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Kurtarma ifadesinin alternatif yöntemle dışa aktarılması başarısız oldu: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Cüzdan oluşturulmadı</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Mevcut cüzdan dosyalarınız asıl veri klasöründe kalır.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Cüzdan oluşturulmadı. Bu klasör eski bir anlık görüntü kullanıyor. Yeni bir cüzdan için güncel blok zinciri verilerini içeren ayrı bir klasör gerekir.</translation>
+    </message>
 </context>
 <context>
     <name>DpiWidget</name>
@@ -10449,6 +10461,10 @@ Kod: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>parolası daha sonra gerekecek</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Kurtarma talimatlarını oku</translation>
     </message>
 </context>
 <context>

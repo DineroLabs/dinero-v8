@@ -480,6 +480,18 @@ Brez te kopije denarnice ne boste mogli obnoviti, če izgubite ali poškodujete 
             <source>Mnemonic export fallback failed: %1</source>
             <translation>Nadomestni izvoz obnovitvene fraze ni uspel: %1</translation>
         </message>
+        <message>
+            <source>Wallet not created</source>
+            <translation>Denarnica ni bila ustvarjena</translation>
+        </message>
+        <message>
+            <source>Your existing wallet files remain in their original data folder.</source>
+            <translation>Datoteke obstoječih denarnic ostanejo v izvirni podatkovni mapi.</translation>
+        </message>
+        <message>
+            <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+            <translation>Denarnica ni bila ustvarjena. Ta mapa uporablja starejši posnetek stanja. Nova denarnica potrebuje ločeno mapo s trenutnimi podatki verige blokov.</translation>
+        </message>
     </context>
     <context>
         <name>DpiWidget</name>
@@ -8156,6 +8168,10 @@ Koda: %1</translation>
         <source>its password is needed later</source>
         <translation>pozneje bo potrebno njeno geslo</translation>
     </message>
+        <message>
+            <source>Read recovery guidance</source>
+            <translation>Preberi navodila za obnovitev</translation>
+        </message>
     </context>
     <context>
         <name>DesktopShell</name>

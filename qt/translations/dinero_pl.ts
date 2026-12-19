@@ -583,6 +583,18 @@ Bez tej kopii zapasowej nie odzyskasz portfela, jeśli komputer zostanie zgubion
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Nie udało się wyeksportować frazy odzyskiwania alternatywną metodą: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Nie utworzono portfela</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Pliki istniejących portfeli pozostają w pierwotnym folderze danych.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Nie utworzono portfela. Ten folder korzysta ze starszej migawki. Nowy portfel wymaga osobnego folderu z aktualnymi danymi łańcucha bloków.</translation>
+    </message>
 </context>
 <context>
     <name>DpiWidget</name>
@@ -10449,6 +10461,10 @@ Kod: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>hasło będzie potrzebne później</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Przeczytaj instrukcje odzyskiwania</translation>
     </message>
 </context>
 <context>

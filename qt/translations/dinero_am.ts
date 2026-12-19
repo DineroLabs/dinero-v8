@@ -4751,6 +4751,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <source>Mnemonic export fallback failed: %1</source>
         <translation>አማራጭ የቃላት ማውጫው አልተሳካም፦ %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>ቦርሳ አልተፈጠረም</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>ያሉት የቦርሳ ፋይሎች በመጀመሪያው የውሂብ ማህደር ውስጥ ይቆያሉ።</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>ቦርሳ አልተፈጠረም። ይህ ማህደር የቆየ የሁኔታ ቅጂ ይጠቀማል። አዲስ ቦርሳ ወቅታዊ የብሎክቼይን ውሂብ ያለው የተለየ ማህደር ይፈልጋል።</translation>
+    </message>
 </context>
 <context>
     <name>PoolPanel</name>
@@ -6188,6 +6200,10 @@ Code: %1</source>
     <message>
         <source>its password is needed later</source>
         <translation>የይለፍ ቃሉ በኋላ ያስፈልጋል</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>የመልሶ ማግኛ መመሪያውን ያንብቡ</translation>
     </message>
 </context>
 <context>

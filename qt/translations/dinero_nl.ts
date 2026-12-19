@@ -4751,6 +4751,18 @@ Zonder deze back-up kun je je wallet niet herstellen als je computer kwijtraakt 
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Alternatieve export van herstelwoorden mislukt: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Wallet niet aangemaakt</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Uw bestaande walletbestanden blijven in de oorspronkelijke gegevensmap.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Er is geen wallet aangemaakt. Deze map gebruikt een oudere momentopname. Voor een nieuwe wallet is een aparte map met actuele blockchaingegevens nodig.</translation>
+    </message>
 </context>
 <context>
     <name>PoolPanel</name>
@@ -6188,6 +6200,10 @@ Code: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>het wachtwoord ervan is later nodig</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Herstelinstructies lezen</translation>
     </message>
 </context>
 <context>

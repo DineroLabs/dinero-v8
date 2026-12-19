@@ -4751,6 +4751,18 @@ Enélkül nem állíthatod vissza a tárcádat, ha a számítógéped elveszik v
         <source>Mnemonic export fallback failed: %1</source>
         <translation>A helyreállító szavak tartalék exportálása sikertelen: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>A tárca nem jött létre</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>A meglévő tárcafájlok az eredeti adatmappában maradnak.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Nem jött létre tárca. Ez a mappa régebbi pillanatképet használ. Az új tárcához külön mappa szükséges a blokklánc aktuális adataival.</translation>
+    </message>
 </context>
 <context>
     <name>PoolPanel</name>
@@ -6188,6 +6200,10 @@ Kód: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>a jelszavára később szükség lesz</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Helyreállítási útmutató elolvasása</translation>
     </message>
 </context>
 <context>

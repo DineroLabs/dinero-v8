@@ -4751,6 +4751,18 @@ Ngaphandle kwalesi sipele ngeke ukwazi ukubuyisela isikhwama sakho uma ikhompyut
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Enye indlela yokukhipha amagama ihlulekile: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Isikhwama asidalwanga</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Amafayela ezikhwama zakho asekhona kufolda yedatha yokuqala.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Asikho isikhwama esidaliwe. Le folda isebenzisa ikhophi yesimo esidala. Isikhwama esisha sidinga ifolda ehlukile enedatha yamanje ye-blockchain.</translation>
+    </message>
 </context>
 <context>
     <name>PoolPanel</name>
@@ -6188,6 +6200,10 @@ Ikhodi: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>iphasiwedi yaso izodingeka kamuva</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Funda imiyalelo yokubuyisela</translation>
     </message>
 </context>
 <context>

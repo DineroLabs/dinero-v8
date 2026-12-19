@@ -4751,6 +4751,18 @@ Tanpa cadangan ini, Anda tidak dapat memulihkan dompet jika komputer hilang atau
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Metode alternatif ekspor mnemonik gagal: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Dompet tidak dibuat</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Berkas dompet yang sudah ada tetap di folder data asalnya.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Dompet tidak dibuat. Folder ini menggunakan snapshot lama. Dompet baru memerlukan folder terpisah dengan data blockchain terkini.</translation>
+    </message>
 </context>
 <context>
     <name>PoolPanel</name>
@@ -6188,6 +6200,10 @@ Kode: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>kata sandinya diperlukan nanti</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Baca panduan pemulihan</translation>
     </message>
 </context>
 <context>

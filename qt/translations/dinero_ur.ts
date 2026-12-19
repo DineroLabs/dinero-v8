@@ -4751,6 +4751,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <source>Mnemonic export fallback failed: %1</source>
         <translation>یادداشت کے الفاظ کی متبادل برآمد ناکام ہوئی: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>والیٹ نہیں بنا</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>آپ کے موجودہ والیٹ کی فائلیں ڈیٹا کے اصل فولڈر میں رہیں گی۔</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>کوئی والیٹ نہیں بنا۔ یہ فولڈر پرانا اسنیپ شاٹ استعمال کرتا ہے۔ نئے والیٹ کے لیے بلاک چین کے تازہ ڈیٹا والا الگ فولڈر درکار ہے۔</translation>
+    </message>
 </context>
 <context>
     <name>PoolPanel</name>
@@ -6188,6 +6200,10 @@ Code: %1</source>
     <message>
         <source>its password is needed later</source>
         <translation>اس کا پاس ورڈ بعد میں درکار ہوگا</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>بحالی کی ہدایات پڑھیں</translation>
     </message>
 </context>
 <context>

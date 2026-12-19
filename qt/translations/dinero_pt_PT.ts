@@ -4751,6 +4751,18 @@ Sem esta cópia, poderá perder o acesso à carteira se perder o computador ou s
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Falha na exportação alternativa da frase de recuperação: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Carteira não criada</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Os ficheiros das carteiras existentes continuam na pasta original.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Nenhuma carteira foi criada. Esta pasta usa um instantâneo antigo. Uma nova carteira requer uma pasta separada com dados atuais da cadeia de blocos.</translation>
+    </message>
 </context>
 <context>
     <name>PoolPanel</name>
@@ -6188,6 +6200,10 @@ Código: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>a palavra-passe dela será necessária mais tarde</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Ler instruções de recuperação</translation>
     </message>
 </context>
 <context>

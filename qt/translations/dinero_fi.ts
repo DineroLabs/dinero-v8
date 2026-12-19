@@ -4751,6 +4751,18 @@ Ilman tätä varmuuskopiota et voi palauttaa lompakkoasi, jos tietokoneesi katoa
         <source>Mnemonic export fallback failed: %1</source>
         <translation>Palautussanojen vaihtoehtoinen vienti epäonnistui: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Lompakkoa ei luotu</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Nykyiset lompakkotiedostot säilyvät alkuperäisessä kansiossa.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Lompakkoa ei luotu. Tässä kansiossa on vanhempi tilannevedos. Uusi lompakko tarvitsee erillisen kansion, jossa on ajantasaiset lohkoketjun tiedot.</translation>
+    </message>
 </context>
 <context>
     <name>PoolPanel</name>
@@ -6188,6 +6200,10 @@ Koodi: %1</translation>
     <message>
         <source>its password is needed later</source>
         <translation>salasana tarvitaan myöhemmin</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Lue palautusohjeet</translation>
     </message>
 </context>
 <context>

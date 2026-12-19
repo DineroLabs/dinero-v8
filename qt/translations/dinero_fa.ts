@@ -4751,6 +4751,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <source>Mnemonic export fallback failed: %1</source>
         <translation>روش جایگزین صدور کلمات بازیابی ناموفق بود: %1</translation>
     </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>کیف پول ساخته نشد</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>فایل‌های کیف پول‌های موجود در پوشهٔ اصلی داده باقی می‌مانند.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>کیف پولی ساخته نشد. این پوشه از تصویر قدیمی وضعیت زنجیره استفاده می‌کند. کیف پول جدید به پوشه‌ای جداگانه با داده‌های به‌روز زنجیرهٔ بلوک نیاز دارد.</translation>
+    </message>
 </context>
 <context>
     <name>PoolPanel</name>
@@ -6188,6 +6200,10 @@ Code: %1</source>
     <message>
         <source>its password is needed later</source>
         <translation>گذرواژهٔ آن بعداً لازم است</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>مطالعهٔ راهنمای بازیابی</translation>
     </message>
 </context>
 <context>
