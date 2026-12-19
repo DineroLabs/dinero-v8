@@ -4242,6 +4242,22 @@ Introduza o endereço de destino:</translation>
         <source>Open another wallet to rename '%1'</source>
         <translation>Abra outra carteira para mudar o nome de «%1».</translation>
     </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Impressão digital %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Impressão digital —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Abra e desbloqueie a carteira «%1» uma vez para ver a impressão digital.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>A impressão digital de «%1» deriva das palavras de recuperação e da frase secreta adicional, caso exista. É igual em todos os dispositivos, independentemente do nome da carteira.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

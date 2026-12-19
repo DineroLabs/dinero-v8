@@ -4242,6 +4242,22 @@ Enter destination address:</source>
         <source>Open another wallet to rename '%1'</source>
         <translation>برای تغییر نام «%1» کیف پول دیگری را باز کنید.</translation>
     </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>اثر انگشت %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>اثر انگشت —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>برای نمایش اثر انگشت، یک‌بار کیف پول «%1» را باز کنید و قفل آن را بگشایید.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>اثر انگشت کیف پول «%1» از کلمات بازیابی و در صورت وجود، عبارت عبور اضافی به دست می‌آید. این اثر انگشت صرف‌نظر از نام کیف پول در همهٔ دستگاه‌ها یکسان است.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

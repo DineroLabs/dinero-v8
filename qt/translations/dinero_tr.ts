@@ -6875,6 +6875,22 @@ Hedef adresi girin:</translation>
         <source>Open another wallet to rename '%1'</source>
         <translation>“%1” adını değiştirmek için başka bir cüzdan açın.</translation>
     </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Parmak izi %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Parmak izi —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Parmak izini görmek için “%1” cüzdanını bir kez açıp kilidini kaldırın.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>“%1” cüzdanının parmak izi, kurtarma sözcüklerinden ve varsa ek parola ifadesinden oluşturulur. Cüzdan adı ne olursa olsun her cihazda aynıdır.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

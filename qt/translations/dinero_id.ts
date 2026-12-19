@@ -4242,6 +4242,22 @@ Masukkan alamat tujuan:</translation>
         <source>Open another wallet to rename '%1'</source>
         <translation>Buka dompet lain untuk mengubah nama “%1”.</translation>
     </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Sidik jari %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Sidik jari —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Buka dompet “%1” dan buka kuncinya sekali untuk melihat sidik jari.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>Sidik jari dompet “%1” berasal dari kata pemulihan dan frasa sandi tambahan jika ada. Nilainya sama di setiap perangkat, apa pun nama dompetnya.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

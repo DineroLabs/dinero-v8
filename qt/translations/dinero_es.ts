@@ -6882,6 +6882,22 @@ Introduce la dirección de destino:</translation>
         <source>Open another wallet to rename '%1'</source>
         <translation>Abra otra billetera para cambiar el nombre de «%1»</translation>
     </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Huella %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Huella —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Abra y desbloquee la billetera «%1» una vez para ver su huella.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>La huella de «%1» se obtiene de sus palabras de recuperación y de su frase de contraseña adicional, si la tiene. Es la misma en todos los dispositivos, aunque cambie el nombre.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

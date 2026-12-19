@@ -6875,6 +6875,22 @@ Insira o endereço de destino:</translation>
         <source>Open another wallet to rename '%1'</source>
         <translation>Abra outra carteira para renomear “%1”.</translation>
     </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Impressão digital %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Impressão digital —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Abra e desbloqueie a carteira “%1” uma vez para ver a impressão digital.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>A impressão digital de “%1” vem das palavras de recuperação e da frase secreta adicional, se houver. Ela é a mesma em todos os dispositivos, independentemente do nome da carteira.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

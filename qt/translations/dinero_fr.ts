@@ -4242,6 +4242,22 @@ Saisissez l’adresse de destination :</translation>
         <source>Open another wallet to rename '%1'</source>
         <translation>Ouvrez un autre portefeuille pour renommer « %1 ».</translation>
     </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Empreinte %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Empreinte —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Ouvrez et déverrouillez le portefeuille « %1 » une fois pour voir son empreinte.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>L’empreinte de « %1 » provient des mots de récupération et de la phrase secrète supplémentaire éventuelle. Elle reste identique sur tous les appareils, quel que soit le nom du portefeuille.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

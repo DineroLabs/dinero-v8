@@ -6875,6 +6875,22 @@ Ange destinationsadress:</translation>
         <source>Open another wallet to rename '%1'</source>
         <translation>Öppna en annan plånbok för att byta namn på ”%1”.</translation>
     </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Fingeravtryck %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Fingeravtryck —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Öppna och lås upp plånboken ”%1” en gång för att se fingeravtrycket.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>Fingeravtrycket för ”%1” skapas från återställningsorden och en eventuell extra lösenfras. Det är likadant på alla enheter oavsett plånbokens namn.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

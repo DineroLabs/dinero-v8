@@ -4242,6 +4242,22 @@ Indtast destinationsadresse:</translation>
         <source>Open another wallet to rename '%1'</source>
         <translation>Åbn en anden tegnebog for at omdøbe »%1«.</translation>
     </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Fingeraftryk %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Fingeraftryk —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Åbn og lås tegnebogen »%1« op én gang for at se fingeraftrykket.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>Fingeraftrykket for »%1« dannes ud fra gendannelsesordene og en eventuel ekstra adgangssætning. Det er ens på alle enheder uanset tegnebogens navn.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

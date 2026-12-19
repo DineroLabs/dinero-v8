@@ -4242,6 +4242,22 @@ Enter destination address:</source>
         <source>Open another wallet to rename '%1'</source>
         <translation>የ«%1» ስም ለመቀየር ሌላ ቦርሳ ይክፈቱ።</translation>
     </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>የጣት አሻራ %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>የጣት አሻራ —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>የጣት አሻራውን ለማየት የ«%1» ቦርሳን ከፍተው መቆለፊያውን አንድ ጊዜ ይፍቱ።</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>የ«%1» ቦርሳ የጣት አሻራ ከመልሶ ማግኛ ቃላትና ካለም ከተጨማሪ የይለፍ ሐረግ ይገኛል። የቦርሳው ስም ቢለያይም አሻራው በሁሉም መሣሪያዎች ላይ አንድ ነው።</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

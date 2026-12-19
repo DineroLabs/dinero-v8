@@ -4242,6 +4242,22 @@ Voer het bestemmingsadres in:</translation>
         <source>Open another wallet to rename '%1'</source>
         <translation>Open een andere wallet om de naam van ‘%1’ te wijzigen.</translation>
     </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Vingerafdruk %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Vingerafdruk —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Open en ontgrendel wallet ‘%1’ eenmaal om de vingerafdruk te zien.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>De vingerafdruk van ‘%1’ wordt afgeleid van de herstelwoorden en de eventuele extra wachtwoordzin. De vingerafdruk is op elk apparaat dezelfde, ongeacht de naam van de wallet.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

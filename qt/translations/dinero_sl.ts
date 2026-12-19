@@ -5669,6 +5669,22 @@ Vnesite ciljni naslov:</translation>
             <source>Open another wallet to rename '%1'</source>
             <translation>Če želite preimenovati »%1«, odprite drugo denarnico.</translation>
         </message>
+        <message>
+            <source>Fingerprint %1</source>
+            <translation>Prstni odtis %1</translation>
+        </message>
+        <message>
+            <source>Fingerprint —</source>
+            <translation>Prstni odtis —</translation>
+        </message>
+        <message>
+            <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+            <translation>Za prikaz prstnega odtisa enkrat odprite in odklenite denarnico »%1«.</translation>
+        </message>
+        <message>
+            <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+            <translation>Prstni odtis denarnice »%1« izhaja iz besed za obnovitev in morebitnega dodatnega gesla. Na vseh napravah je enak ne glede na ime denarnice.</translation>
+        </message>
     </context>
 
 

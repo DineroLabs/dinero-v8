@@ -18854,6 +18854,10 @@ if(UNIX AND TARGET dinerod)
     ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_delete_leftovers.py $<TARGET_FILE:dinerod>)
   set_tests_properties(WalletDeleteLeftovers PROPERTIES
     TIMEOUT 600 RUN_SERIAL TRUE LABELS "rpc;wallet;regression")
+  add_test(NAME WalletFingerprint COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_fingerprint.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(WalletFingerprint PROPERTIES
+    TIMEOUT 600 RUN_SERIAL TRUE LABELS "rpc;wallet;regression")
   add_test(NAME P2MRRestoreFromPhrase COMMAND python3
     ${CMAKE_SOURCE_DIR}/tests/integration/test_p2mr_restore_from_phrase.py $<TARGET_FILE:dinerod>)
   set_tests_properties(P2MRRestoreFromPhrase PROPERTIES

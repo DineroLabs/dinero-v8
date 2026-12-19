@@ -4242,6 +4242,22 @@ Enter destination address:</source>
         <source>Open another wallet to rename '%1'</source>
         <translation>“%1”-এর নাম বদলাতে অন্য একটি ওয়ালেট খুলুন।</translation>
     </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>ফিঙ্গারপ্রিন্ট %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>ফিঙ্গারপ্রিন্ট —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>ফিঙ্গারপ্রিন্ট দেখতে “%1” ওয়ালেটটি একবার খুলে আনলক করুন।</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>“%1” ওয়ালেটের ফিঙ্গারপ্রিন্ট পুনরুদ্ধারের শব্দ ও অতিরিক্ত পাসফ্রেজ (যদি থাকে) থেকে তৈরি হয়। ওয়ালেটের নাম যা-ই হোক, এটি সব ডিভাইসে একই থাকে।</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

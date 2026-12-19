@@ -4242,6 +4242,22 @@ Weka anwani lengwa:</translation>
         <source>Open another wallet to rename '%1'</source>
         <translation>Fungua pochi nyingine ili kubadili jina la “%1”.</translation>
     </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>Alama %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>Alama —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>Fungua pochi “%1” na uiondolee kufuli mara moja ili kuona alama yake.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>Alama ya pochi “%1” hutokana na maneno ya kurejesha pochi na kaulisiri ya ziada ikiwa ipo. Alama ni sawa kwenye kila kifaa hata ukibadili jina la pochi.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

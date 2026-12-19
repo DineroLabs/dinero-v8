@@ -4242,6 +4242,22 @@ Enter destination address:</source>
         <source>Open another wallet to rename '%1'</source>
         <translation>افتح محفظة أخرى لإعادة تسمية «%1».</translation>
     </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>البصمة %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>البصمة —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>افتح المحفظة «%1» وألغِ قفلها مرة واحدة لإظهار بصمتها.</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>تُشتق بصمة المحفظة «%1» من كلمات الاسترداد وعبارة المرور الإضافية إن وُجدت. تبقى البصمة نفسها على كل الأجهزة مهما اختلف اسم المحفظة.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

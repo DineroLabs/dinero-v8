@@ -6875,6 +6875,22 @@ Enter destination address:</source>
         <source>Open another wallet to rename '%1'</source>
         <translation>请先打开另一个钱包，再重命名“%1”。</translation>
     </message>
+    <message>
+        <source>Fingerprint %1</source>
+        <translation>钱包指纹 %1</translation>
+    </message>
+    <message>
+        <source>Fingerprint —</source>
+        <translation>钱包指纹 —</translation>
+    </message>
+    <message>
+        <source>Open and unlock wallet '%1' once to show its fingerprint.</source>
+        <translation>打开并解锁一次钱包“%1”即可查看指纹。</translation>
+    </message>
+    <message>
+        <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
+        <translation>钱包“%1”的指纹由恢复助记词和附加密码短语（如有）生成。无论钱包名称如何，指纹在所有设备上都相同。</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
