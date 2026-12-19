@@ -107,7 +107,7 @@ private:
   QLineEdit* edtWord2_;
   QLineEdit* edtWord3_;
   int index1_, index2_, index3_;
-  QLabel* lblPrompt_;
+  QLabel* wordLabels_[3]{};
 };
 
 // ============================================================================

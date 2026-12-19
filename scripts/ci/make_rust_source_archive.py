@@ -1,16 +1,10 @@
 #!/usr/bin/env python3
 """Make, and check, an archive of every Rust dependency Dinero builds.
 
-Why: Dinero takes its Rust dependencies (the Orchard library and the few
-hundred packages under it) from crates.io, pinned by checksum in the lock
-files. Nobody can change those packages under us, but a fresh machine can only
-download them while crates.io serves them. This archive is our own copy: with
-it, every Rust part of a release can be built with no network at all.
-
-It is NOT a copy inside the source tree. Nothing here may be edited or
-committed; the normal build keeps using the published, checksum-pinned
-packages, and scripts/ci/check_orchard_unpatched.py forbids a vendored copy in
-the tree.
+For Option A release sources, the repository contains a SHA-256-pinned
+Dinero-owned source bundle. This tool copies its registry archive byte for
+byte and verifies production builds against the bundle with no network or
+cache. Earlier release sources retain the historical cargo-vendor path.
 
   make    <out-dir>   collect the sources and write
                       <out-dir>/dinero-rust-sources.tar.gz, its .sha256, and
@@ -34,6 +28,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import json
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # Every Rust project the release builds. Each has its own committed lock file.
@@ -44,6 +39,9 @@ MANIFESTS = [
 ]
 ARCHIVE = "dinero-rust-sources.tar.gz"
 CONFIG = "cargo-config.toml"
+OWNED_BUNDLE = ROOT / "rust/owned_sources/dinero-shielded-stack.tar"
+OWNED_MATERIALIZER = ROOT / "rust/owned_sources/materialize.py"
+PINS = ROOT / "scripts/ci/shielded_stack/stack.json"
 
 
 def run(cmd, **kw):
@@ -65,6 +63,24 @@ def files_under(base: pathlib.Path):
 
 def make(out: pathlib.Path) -> int:
     out.mkdir(parents=True, exist_ok=True)
+    if OWNED_BUNDLE.is_file():
+        pins = json.loads(PINS.read_text())
+        if sha256(OWNED_BUNDLE) != pins["vendored_archive_sha256"]:
+            raise ValueError("wrong Dinero-owned Rust source bundle")
+        with tarfile.open(OWNED_BUNDLE) as bundle:
+            source = bundle.extractfile("dinero-rust-sources.tar.gz").read()
+        if hashlib.sha256(source).hexdigest() != pins["upstream_archive_sha256"]:
+            raise ValueError("wrong archived registry source")
+        (out / ARCHIVE).write_bytes(source)
+        with tarfile.open(fileobj=io.BytesIO(source), mode="r:gz") as archive:
+            listing = archive.extractfile("dinero-rust-sources/FILES.sha256").read()
+        (out / "FILES.sha256").write_bytes(listing)
+        (out / (ARCHIVE + ".sha256")).write_text(f"{pins['upstream_archive_sha256']}  {ARCHIVE}\n")
+        packages = len({line.split("  ", 1)[1].split("/")[1]
+                        for line in listing.decode().splitlines() if "  vendor/" in line})
+        print(f"Rust source archive: {out / ARCHIVE} ({len(source)} bytes, {packages} packages)")
+        print(f"sha256 {pins['upstream_archive_sha256']}")
+        return 0
     with tempfile.TemporaryDirectory() as tmp:
         stage = pathlib.Path(tmp) / "dinero-rust-sources"
         stage.mkdir()
@@ -119,6 +135,12 @@ def make(out: pathlib.Path) -> int:
 
 
 def verify(archive: pathlib.Path) -> int:
+    owned = OWNED_BUNDLE.is_file()
+    if owned:
+        pins = json.loads(PINS.read_text())
+        if sha256(archive) != pins["upstream_archive_sha256"]:
+            raise ValueError("archive differs from the Dinero-owned source pin")
+        run([sys.executable, str(OWNED_MATERIALIZER)], cwd=ROOT)
     recorded = archive.with_name(archive.name + ".sha256")
     if recorded.exists() and recorded.read_text().split()[0] != sha256(archive):
         print("Rust source archive: FAIL: the archive does not match its recorded sha256", file=sys.stderr)
@@ -136,7 +158,13 @@ def verify(archive: pathlib.Path) -> int:
         for manifest in MANIFESTS:
             lock = ROOT / manifest.replace("Cargo.toml", "Cargo.lock")
             kept = base / "locks" / manifest.replace("Cargo.toml", "Cargo.lock")
-            if lock.read_bytes() != kept.read_bytes():
+            if owned and manifest.startswith("rust/orchard_backend/"):
+                if sha256(lock) != pins["vendored_lock_sha256"]:
+                    raise ValueError("production Orchard lock differs from the qualified owned graph")
+            elif owned and manifest.startswith("rust/zcash_swap/"):
+                if sha256(lock) != pins["vendored_swap_lock_sha256"]:
+                    raise ValueError("production swap lock differs from the qualified owned graph")
+            elif lock.read_bytes() != kept.read_bytes():
                 print(f"Rust source archive: FAIL: it was made for another {lock.relative_to(ROOT)}", file=sys.stderr)
                 return 1
         config = (base / CONFIG).read_text().replace(
@@ -148,12 +176,17 @@ def verify(archive: pathlib.Path) -> int:
         env["CARGO_NET_OFFLINE"] = "true"
         (tmp / "empty-cargo-home").mkdir()
         for manifest in MANIFESTS:
-            run(["cargo", "build", "--release", "--frozen", "--offline",
-                 "--config", str(used),
+            cmd = ["cargo", "build", "--release", "--frozen", "--offline"]
+            if not owned:
+                cmd += ["--config", str(used)]
+            run([*cmd,
                  "--manifest-path", str(ROOT / manifest),
                  "--target-dir", str(tmp / "target" / pathlib.Path(manifest).parent.name)],
-                env=env, cwd=ROOT)
-    print("Rust source archive: OK: every Rust project built from the archive alone, with no network and no cache")
+                env=env, cwd=(ROOT / manifest).parent if owned else ROOT)
+    if owned:
+        print("Rust source archive: OK: every Rust project built from the pinned Dinero bundle, with no network and no cache")
+    else:
+        print("Rust source archive: OK: every Rust project built from the archive alone, with no network and no cache")
     return 0
 
 

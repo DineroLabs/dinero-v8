@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QFile>
+#include <QLocale>
 #include <QSettings>
 #include <QTranslator>
 
@@ -39,6 +40,20 @@ constexpr Candidate kCandidates[] = {
     {"sl", "Slovenščina", "si"},
     // Wave 4
     {"sv", "Svenska", "se"},
+    {"pt_PT", "Português (Portugal)", "pt"},
+    {"ms", "Bahasa Melayu", "my"},
+    {"id", "Bahasa Indonesia", "id"},
+    {"bn", "বাংলা", "bd"},
+    {"hu", "Magyar", "hu"},
+    {"fi", "Suomi", "fi"},
+    {"da", "Dansk", "dk"},
+    {"nl", "Nederlands", "nl"},
+    {"am", "አማርኛ", "et"},
+    {"zu", "isiZulu", "za"},
+    {"sw", "Kiswahili", "ke"},
+    {"ar", "العربية", "sa"},
+    {"fa", "فارسی", "ir"},
+    {"ur", "اردو", "pk"},
 };
 
 bool CatalogExists(const QString& code) {
@@ -70,6 +85,12 @@ QVector<Language> AvailableLanguages() {
   return languages;
 }
 
+Qt::LayoutDirection TextDirection(const QString& code) {
+  // The user's explicit choice controls layout only. Do not change the
+  // process locale, amount parsing or the daemon's protocol strings.
+  return QLocale(code).textDirection();
+}
+
 QString CurrentLanguageCode() {
   const QString stored = QSettings().value(LanguageSettingsKey()).toString().trimmed();
   if (stored.isEmpty() || stored == SourceLanguageCode()) {
@@ -78,7 +99,10 @@ QString CurrentLanguageCode() {
   // A stored language whose catalog is absent (downgrade, or a catalog dropped
   // from a later build) falls back to English rather than showing a half-
   // translated interface from a stale selection.
-  return CatalogExists(stored) ? stored : SourceLanguageCode();
+  for (const auto& language : AvailableLanguages()) {
+    if (language.code == stored) return stored;
+  }
+  return SourceLanguageCode();
 }
 
 void SetLanguageCode(const QString& code) {

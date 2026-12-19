@@ -1,5 +1,9 @@
 # Dinero Symbol Pack
 
+The Dinero mark is a transparent orange D (`#FF993D`) with two vertical strokes. Preserve the gap after the D’s upright and the gap between the strokes. At 16 px both gaps in the small variant occupy a full pixel.
+
+The [master artwork](../dinero-coin.svg) and `dinero-symbol-small.svg` are the inputs to `scripts/render-dinero-icon.sh`. Use the desktop 1024 px PNG as the iOS app icon layer and Android reference. Keep the paths aligned with the native Qt painter and the mobile clients.
+
 ## Files
 - `dinero-symbol.svg`: primary Dinero currency symbol
 - `dinero-symbol-small.svg`: small-size version for 16-24px UI

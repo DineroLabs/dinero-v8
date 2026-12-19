@@ -31,7 +31,7 @@
     <message>
         <location filename="../src/aipanel.cpp" line="272"/>
         <source>/opt/homebrew/bin/claude</source>
-        <translation type="unfinished"></translation>
+        <translation>/opt/homebrew/bin/claude</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="300"/>
@@ -42,12 +42,12 @@
         <location filename="../src/aipanel.cpp" line="303"/>
         <location filename="../src/aipanel.cpp" line="408"/>
         <source>http://localhost:11434</source>
-        <translation type="unfinished"></translation>
+        <translation>http://localhost:11434</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="309"/>
         <source>llama3.2</source>
-        <translation type="unfinished"></translation>
+        <translation>llama3.2</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="323"/>
@@ -97,12 +97,12 @@
     <message>
         <location filename="../src/aipanel.cpp" line="401"/>
         <source>pip install mlx-lm  |  python -m mlx_lm.server --model &lt;model&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>pip install mlx-lm  |  python -m mlx_lm.server --model &lt;model&gt;</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="406"/>
         <source>http://localhost:8080</source>
-        <translation type="unfinished"></translation>
+        <translation>http://localhost:8080</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="421"/>
@@ -324,6 +324,22 @@
         <source>❌ No password provided</source>
         <translation>❌ 未提供密码</translation>
     </message>
+    <message>
+        <source>Taproot Address:</source>
+        <translation>Taproot 地址：</translation>
+    </message>
+    <message>
+        <source>Quantum-Safe (P2MR) Address:</source>
+        <translation>抗量子地址（P2MR）：</translation>
+    </message>
+    <message>
+        <source>Private (Orchard) Address:</source>
+        <translation>隐私地址（Orchard）：</translation>
+    </message>
+    <message>
+        <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
+        <translation>钱包已创建并解锁，可通过 Taproot 和 P2MR 收款。如需隐私收款，请打开“屏蔽 → Orchard”，待按钮可用后设置 Orchard 账户。</translation>
+    </message>
 </context>
 <context>
     <name>ConfirmSeedPage</name>
@@ -480,6 +496,104 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <translation>继续之前，您必须先记录助记词。
 
 没有该备份，若计算机丢失或损坏，您将无法恢复钱包。</translation>
+    </message>
+    <message>
+        <source>Your node is still loading its starting snapshot. No wallet was created. Retry in a few minutes.</source>
+        <translation>节点仍在加载初始快照。钱包尚未创建，请稍后重试。</translation>
+    </message>
+    <message>
+        <source>Orchard history is still downloading and verifying. No wallet was created.</source>
+        <translation>仍在下载并验证 Orchard 历史记录。钱包尚未创建。</translation>
+    </message>
+    <message>
+        <source>Error creating wallet: </source>
+        <translation>创建钱包出错： </translation>
+    </message>
+    <message>
+        <source>Rollback warning:</source>
+        <translation>回滚警告：</translation>
+    </message>
+    <message>
+        <source>Still verifying Orchard history. Keep this window open; the wallet creation request is still running.</source>
+        <translation>仍在验证 Orchard 历史记录。创建钱包的请求仍在处理中，请保持此窗口打开。</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Keep your recovery words private.&lt;/b&gt; Anyone who knows them can use your funds. Write them on paper and keep them safe. Avoid screenshots or digital copies.</source>
+        <translation>&lt;b&gt;请对助记词严格保密。&lt;/b&gt;任何知道助记词的人都可以动用您的资金。请抄写在纸上并妥善保管，避免截屏或保存电子副本。</translation>
+    </message>
+    <message>
+        <source>Checking Orchard history before creating the wallet...</source>
+        <translation>正在创建钱包前检查 Orchard 历史记录…</translation>
+    </message>
+    <message>
+        <source>Retry wallet creation</source>
+        <translation>重新尝试创建钱包</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;您的 BIP39 助记词可在受支持的 Dinero 钱包中恢复 Taproot 地址。&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; — 适合移动支付的地址&lt;br&gt;✅ &lt;b&gt;抗量子:&lt;/b&gt; 用途 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; — 在 Qt 中使用 ML-DSA-65 的地址&lt;br&gt;&lt;br&gt;P2MR 密钥由同一组助记词派生，恢复助记词即可恢复这些密钥和资金。 只有从其他助记词导入的 P2MR 密钥还需要钱包备份。</translation>
+    </message>
+    <message>
+        <source>Write down these 12 words for wallet &apos;%1&apos;. Keep them safe and NEVER share them.</source>
+        <translation>请抄下钱包“%1”的这 12 个助记词。妥善保管，切勿与任何人分享。</translation>
+    </message>
+    <message>
+        <source>Orchard history verified. Finalizing wallet setup...</source>
+        <translation>Orchard 历史记录已验证。正在完成钱包设置…</translation>
+    </message>
+    <message>
+        <source>Orchard history: %1 of %2 blocks verified. Wallet setup will continue automatically.</source>
+        <translation>Orchard 历史记录已验证 %1 个区块，共 %2 个。 钱包设置将自动继续。</translation>
+    </message>
+    <message>
+        <source>Orchard blocks received. Verifying final history state before wallet setup...</source>
+        <translation>已收到 Orchard 区块。正在设置钱包前验证历史记录的最终状态…</translation>
+    </message>
+    <message>
+        <source>Connecting to peers and checking Orchard history. Wallet setup will continue automatically.</source>
+        <translation>正在连接对等节点并检查 Orchard 历史记录。 钱包设置将自动继续。</translation>
+    </message>
+    <message>
+        <source>Waiting here and retrying automatically while the node catches up.</source>
+        <translation>请留在此处。节点同步期间会自动重试。</translation>
+    </message>
+    <message>
+        <source>Press Retry when the node is ready.</source>
+        <translation>节点就绪后，请点击“重试”。</translation>
+    </message>
+    <message>
+        <source>Preparing wallet &apos;%1&apos;. Orchard history may continue loading after your wallet is ready...</source>
+        <translation>正在准备钱包“%1”。钱包就绪后，Orchard 历史记录可能仍在加载…</translation>
+    </message>
+    <message>
+        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>❌ 错误：钱包已创建，但未返回助记词。</translation>
+    </message>
+    <message>
+        <source>Mnemonic export fallback also returned no seed.</source>
+        <translation>备用导出方式也未返回助记词。</translation>
+    </message>
+    <message>
+        <source>Rollback warning:
+%1</source>
+        <translation>回滚警告：
+%1</translation>
+    </message>
+    <message>
+        <source>Mnemonic export fallback failed: %1</source>
+        <translation>使用备用方式导出助记词失败：%1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>未创建钱包</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>现有钱包文件仍保存在原来的数据文件夹中。</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>未创建钱包。此文件夹使用较旧的快照。新钱包需要单独的文件夹，其中应包含最新的区块链数据。</translation>
     </message>
 </context>
 <context>
@@ -722,6 +836,88 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <location filename="../src/dpiwidget.cpp" line="508"/>
         <location filename="../src/dpiwidget.cpp" line="773"/>
         <source>EXPIRED</source>
+        <translation>已过期</translation>
+    </message>
+    <message>
+        <source>Request a payment</source>
+        <translation>请求付款</translation>
+    </message>
+    <message>
+        <source>Expires in:</source>
+        <translation>剩余有效时间：</translation>
+    </message>
+    <message>
+        <source>Your invoice</source>
+        <translation>您的账单</translation>
+    </message>
+    <message>
+        <source>Your invoice and its QR code will appear here.
+Share it with the payer from the Dinero phone app (DineroDPI) or another Dinero wallet.</source>
+        <translation>账单及其二维码会显示在这里。
+请通过手机应用 DineroDPI 或其他 Dinero 钱包将账单分享给付款人。</translation>
+    </message>
+    <message>
+        <source>Pays to:</source>
+        <translation>收款方：</translation>
+    </message>
+    <message>
+        <source>Invoice time remaining in seconds</source>
+        <translation>账单剩余有效秒数</translation>
+    </message>
+    <message>
+        <source>Copy invoice</source>
+        <translation>复制账单</translation>
+    </message>
+    <message>
+        <source>Confirm you were paid</source>
+        <translation>确认是否已收款</translation>
+    </message>
+    <message>
+        <source>Paste the payment package the payer sent you:</source>
+        <translation>请粘贴付款人发来的付款数据包：</translation>
+    </message>
+    <message>
+        <source>Pay an invoice</source>
+        <translation>支付账单</translation>
+    </message>
+    <message>
+        <source>Paste an invoice, a dinero: payment link or a Dinero address, for example from the Dinero phone app (DineroDPI):</source>
+        <translation>请粘贴账单、以 dinero: 开头的付款链接或 Dinero 地址，例如从手机应用 DineroDPI 复制的内容：</translation>
+    </message>
+    <message>
+        <source>Paste invoice, payment link or address here...</source>
+        <translation>在此粘贴账单、付款链接或地址…</translation>
+    </message>
+    <message>
+        <source>Invoice details</source>
+        <translation>账单详情</translation>
+    </message>
+    <message>
+        <source>Plain payment: no payment package is produced, so the recipient confirms it in their own wallet.</source>
+        <translation>普通付款不会生成付款数据包，收款人需在自己的钱包中确认到账。</translation>
+    </message>
+    <message>
+        <source>Payment package</source>
+        <translation>支付包</translation>
+    </message>
+    <message>
+        <source>Send this to the person you paid, so they can confirm the payment:</source>
+        <translation>请把以下内容发给收款人，以便对方确认收款：</translation>
+    </message>
+    <message>
+        <source>Copy package</source>
+        <translation>复制数据包</translation>
+    </message>
+    <message>
+        <source>Continue in Send</source>
+        <translation>前往“发送”继续</translation>
+    </message>
+    <message>
+        <source>Expires %1 (local time)</source>
+        <translation>到期时间 %1（本地时间）</translation>
+    </message>
+    <message>
+        <source>Expired</source>
         <translation>已过期</translation>
     </message>
 </context>
@@ -1314,7 +1510,7 @@ PSBT here means Partially Signed Dinero Transaction. It is a binary signing cont
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="251"/>
         <source>Dinero PSBT (Base64):</source>
-        <translation>Dinero PSBT（Base64）：</translation>
+        <translation>Dinero PSBT (Base64):</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="253"/>
@@ -1334,7 +1530,7 @@ PSBT here means Partially Signed Dinero Transaction. It is a binary signing cont
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="278"/>
         <source>/Volumes/COLDCARD/unsigned.psbt</source>
-        <translation type="unfinished"></translation>
+        <translation>/Volumes/COLDCARD/unsigned.psbt</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="280"/>
@@ -1360,7 +1556,7 @@ PSBT here means Partially Signed Dinero Transaction. It is a binary signing cont
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="312"/>
         <source>/Volumes/COLDCARD/signed.psbt</source>
-        <translation type="unfinished"></translation>
+        <translation>/Volumes/COLDCARD/signed.psbt</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="328"/>
@@ -1870,6 +2066,254 @@ Click &apos;Detect Devices&apos; to check whether this daemon build can see conn
         <source>Hardware Wallet</source>
         <translation>硬件钱包</translation>
     </message>
+    <message>
+        <source>Hardware Wallet Integration</source>
+        <translation>硬件钱包集成</translation>
+    </message>
+    <message>
+        <source>Next signing step</source>
+        <translation>下一签名步骤</translation>
+    </message>
+    <message>
+        <source>How it works</source>
+        <translation>工作原理</translation>
+    </message>
+    <message>
+        <source>Export to Hardware Wallet</source>
+        <translation>导出到硬件钱包</translation>
+    </message>
+    <message>
+        <source>Import from Hardware Wallet</source>
+        <translation>从硬件钱包导入</translation>
+    </message>
+    <message>
+        <source>Analyze Dinero PSBT</source>
+        <translation>分析 Dinero PSBT</translation>
+    </message>
+    <message>
+        <source>Sign via Connected USB</source>
+        <translation>通过已连接的 USB 签名</translation>
+    </message>
+    <message>
+        <source>Finalize Dinero PSBT</source>
+        <translation>最终化 Dinero PSBT</translation>
+    </message>
+    <message>
+        <source>Broadcast Transaction</source>
+        <translation>广播交易</translation>
+    </message>
+    <message>
+        <source>QR Code Workflow</source>
+        <translation>二维码工作流程</translation>
+    </message>
+    <message>
+        <source>QR Code Display</source>
+        <translation>二维码显示</translation>
+    </message>
+    <message>
+        <source>Show QR Code</source>
+        <translation>显示二维码</translation>
+    </message>
+    <message>
+        <source>Scan Signed QR</source>
+        <translation>扫描已签名二维码</translation>
+    </message>
+    <message>
+        <source>USB Hardware Wallets</source>
+        <translation>USB 硬件钱包</translation>
+    </message>
+    <message>
+        <source>Device Detection</source>
+        <translation>设备检测</translation>
+    </message>
+    <message>
+        <source>Detect Devices</source>
+        <translation>检测设备</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>连接</translation>
+    </message>
+    <message>
+        <source>Address Verification</source>
+        <translation>地址验证</translation>
+    </message>
+    <message>
+        <source>Get Address</source>
+        <translation>获取地址</translation>
+    </message>
+    <message>
+        <source>Verify on Device</source>
+        <translation>在设备上验证</translation>
+    </message>
+    <message>
+        <source>Watch-Only Descriptor Export</source>
+        <translation>仅观察描述符导出</translation>
+    </message>
+    <message>
+        <source>Export Account Descriptors</source>
+        <translation>导出账户描述符</translation>
+    </message>
+    <message>
+        <source>Import Into Active Wallet</source>
+        <translation>导入到活动钱包</translation>
+    </message>
+    <message>
+        <source>Activity Log</source>
+        <translation>活动日志</translation>
+    </message>
+    <message>
+        <source>Detecting USB hardware wallets...</source>
+        <translation>正在检测 USB 硬件钱包…</translation>
+    </message>
+    <message>
+        <source>Disconnecting active USB session...</source>
+        <translation>正在断开活动 USB 会话…</translation>
+    </message>
+    <message>
+        <source>Opening USB session...</source>
+        <translation>正在打开 USB 会话…</translation>
+    </message>
+    <message>
+        <source>Fetching address from active USB session...</source>
+        <translation>正在从活动 USB 会话获取地址…</translation>
+    </message>
+    <message>
+        <source>Waiting for device address confirmation...</source>
+        <translation>正在等待设备确认地址…</translation>
+    </message>
+    <message>
+        <source>Exporting account descriptors...</source>
+        <translation>正在导出账户描述符…</translation>
+    </message>
+    <message>
+        <source>Importing watch-only descriptors into the active wallet...</source>
+        <translation>正在将仅观察描述符导入活动钱包…</translation>
+    </message>
+    <message>
+        <source>PSBT analysis failed; QR was not displayed.</source>
+        <translation>PSBT 分析失败；未显示二维码。</translation>
+    </message>
+    <message>
+        <source>USB operation failed</source>
+        <translation>USB 操作失败</translation>
+    </message>
+    <message>
+        <source>USB signing failed</source>
+        <translation>USB 签名失败</translation>
+    </message>
+    <message>
+        <source>Operation failed</source>
+        <translation>操作失败</translation>
+    </message>
+    <message>
+        <source>Export complete</source>
+        <translation>导出完成</translation>
+    </message>
+    <message>
+        <source>Export failed</source>
+        <translation>导出失败</translation>
+    </message>
+    <message>
+        <source>Import failed</source>
+        <translation>导入失败</translation>
+    </message>
+    <message>
+        <source>Analysis complete; QR ready</source>
+        <translation>分析完成；二维码已就绪</translation>
+    </message>
+    <message>
+        <source>Analysis complete</source>
+        <translation>分析完成</translation>
+    </message>
+    <message>
+        <source>Analysis failed</source>
+        <translation>分析失败</translation>
+    </message>
+    <message>
+        <source>No address returned</source>
+        <translation>未返回地址</translation>
+    </message>
+    <message>
+        <source>Account descriptors exported</source>
+        <translation>账户描述符已导出</translation>
+    </message>
+    <message>
+        <source>Descriptor import returned an unexpected response</source>
+        <translation>描述符导入返回了意外响应</translation>
+    </message>
+    <message>
+        <source>Descriptor import returned incomplete results</source>
+        <translation>描述符导入返回的结果不完整</translation>
+    </message>
+    <message>
+        <source>Watch-only descriptor import failed</source>
+        <translation>仅观察描述符导入失败</translation>
+    </message>
+    <message>
+        <source>Watch-only descriptors imported into the active wallet</source>
+        <translation>仅观察描述符已导入活动钱包</translation>
+    </message>
+    <message>
+        <source>Finalize failed</source>
+        <translation>最终化失败</translation>
+    </message>
+    <message>
+        <source>Finalized. Ready to broadcast</source>
+        <translation>已最终化。可以广播</translation>
+    </message>
+    <message>
+        <source>Finalization incomplete</source>
+        <translation>最终化未完成</translation>
+    </message>
+    <message>
+        <source>Broadcast failed</source>
+        <translation>广播失败</translation>
+    </message>
+    <message>
+        <source>Broadcast submitted   ·   Check confirmations in Transactions.</source>
+        <translation>已提交广播请求 · 请到“交易”查看确认情况。</translation>
+    </message>
+    <message>
+        <source>No USB hardware wallets found</source>
+        <translation>未找到 USB 硬件钱包</translation>
+    </message>
+    <message>
+        <source>Device detection failed</source>
+        <translation>设备检测失败</translation>
+    </message>
+    <message>
+        <source>USB session closed</source>
+        <translation>USB 会话已关闭</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>断开连接</translation>
+    </message>
+    <message>
+        <source>3 of 3   ·   Ready to broadcast. Check the destination and fee once more.</source>
+        <translation>第 3 步，共 3 步 · 可以广播了。请再次核对目标地址及手续费。</translation>
+    </message>
+    <message>
+        <source>2 of 3   ·   Review on the device, collect signatures and finalize.</source>
+        <translation>第 2 步，共 3 步 · 在设备上核对，收集签名并完成签署。</translation>
+    </message>
+    <message>
+        <source>1 of 3   ·   Load a transaction by file, QR code or from Send.</source>
+        <translation>第 1 步，共 3 步 · 从文件、二维码或“发送”页面载入交易。</translation>
+    </message>
+    <message>
+        <source>Signed Dinero PSBT ready to broadcast</source>
+        <translation>已签名的 Dinero PSBT 可以广播</translation>
+    </message>
+    <message>
+        <source>Signed Dinero PSBT imported</source>
+        <translation>已导入已签名的 Dinero PSBT</translation>
+    </message>
+    <message>
+        <source>Dinero PSBT still needs more signatures</source>
+        <translation>该 Dinero PSBT 仍需要更多签名</translation>
+    </message>
 </context>
 <context>
     <name>ImportTaprootPage</name>
@@ -2256,7 +2700,7 @@ Please wait — do NOT close or restart. The wallet opens automatically once the
     <message>
         <location filename="../src/mainwindow.cpp" line="2740"/>
         <source>GPU: --</source>
-        <translation>GPU：--</translation>
+        <translation>GPU: --</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2741"/>
@@ -2411,13 +2855,6 @@ Validation requires that node&apos;s authenticated blockchain RPC.</source>
         <translation>💰 余额</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2937"/>
-        <location filename="../src/mainwindow.cpp" line="2999"/>
-        <location filename="../src/mainwindow.cpp" line="3004"/>
-        <source>0.00 DIN</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2940"/>
         <source>Total wallet balance: public and shielded funds, including covenant-locked value. See Shielded for funds available for ordinary private payments.</source>
         <translation>钱包总余额：公开与屏蔽资金，包括被契约锁定的价值。可用于普通私密支付的资金请查看“屏蔽”。</translation>
@@ -2430,7 +2867,7 @@ Validation requires that node&apos;s authenticated blockchain RPC.</source>
         <location filename="../src/mainwindow.cpp" line="5899"/>
         <location filename="../src/mainwindow.cpp" line="14200"/>
         <source>0.00000000 DIN</source>
-        <translation type="unfinished"></translation>
+        <translation>0.00000000 DIN</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2955"/>
@@ -2440,7 +2877,7 @@ Validation requires that node&apos;s authenticated blockchain RPC.</source>
     <message>
         <location filename="../src/mainwindow.cpp" line="2959"/>
         <source>Taproot:</source>
-        <translation>Taproot：</translation>
+        <translation>Taproot:</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2962"/>
@@ -2530,7 +2967,7 @@ Select private/transparent on the Send tab.</source>
     <message>
         <location filename="../src/mainwindow.cpp" line="3087"/>
         <source>din1...</source>
-        <translation type="unfinished"></translation>
+        <translation>din1...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3091"/>
@@ -2916,7 +3353,7 @@ CTV 模板承诺确切的输出集合。
         <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
         <translation>&lt;h2&gt;⛏️ 挖矿&lt;/h2&gt;&lt;p&gt;&lt;b&gt;使用命令行矿工：&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. 在“钱包”标签页中生成地址&lt;/p&gt;&lt;p&gt;2. 在终端中运行：&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
-  --address 您的地址 --threads 8&lt;/pre&gt;</translation>
+  --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4124"/>
@@ -3091,7 +3528,7 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     <message>
         <location filename="../src/mainwindow.cpp" line="4416"/>
         <source>MH/s:</source>
-        <translation>MH/s：</translation>
+        <translation>MH/s:</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4421"/>
@@ -4159,7 +4596,7 @@ Would you like to unlock your wallet now?</source>
 
 Please generate a new Taproot address first:
 1. Go to Receive tab
-2. Click &apos;New Transparent Address&apos; to generate a Taproot address
+2. Click &apos;New Taproot Address&apos; to generate a Taproot address
 3. Return here and click &apos;Use Wallet&apos; again</source>
         <translation>在您的钱包中未找到任何地址。
 
@@ -4326,7 +4763,7 @@ Please start the daemon first:
 Steps to set up mining:
 1. Go to the Receive tab
 2. Unlock your wallet (if encrypted)
-3. Click &apos;New Transparent Address&apos; to generate a Taproot address
+3. Click &apos;New Taproot Address&apos; to generate a Taproot address
 4. Return here and click &apos;Use Wallet&apos;
 
 Mining rewards will be sent to your wallet&apos;s Taproot address.</source>
@@ -4335,7 +4772,7 @@ Mining rewards will be sent to your wallet&apos;s Taproot address.</source>
 设置挖矿的步骤：
 1. 前往“接收”标签页
 2. 解锁您的钱包（如果已加密）
-3. 点击“新建透明地址”以生成 Taproot 地址
+3. 点击“新建 Taproot 地址”以生成 Taproot 地址
 4. 返回此处并点击“使用钱包”
 
 挖矿奖励将发送到您钱包的 Taproot 地址。</translation>
@@ -4631,7 +5068,7 @@ Taproot 支付：m/86&apos;/1448&apos;/0&apos;/0/i，din1p...
     <message>
         <location filename="../src/mainwindow.cpp" line="13089"/>
         <source>OK</source>
-        <translation>确定</translation>
+        <translation>OK</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="13102"/>
@@ -5075,7 +5512,7 @@ Use Encrypt Wallet to protect private keys.</source>
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
-• SAVE YOUR 12-WORD SEED PHRASE - it&apos;s the only backup!
+• SAVE YOUR 12-WORD SEED PHRASE and keep a separate wallet backup for imported keys.
 
 Make sure you have written down your seed phrase.
 
@@ -5084,7 +5521,7 @@ Do you want to continue?</source>
 
 • 之后需要密码才能解锁并花费币
 • 加密后您的钱包将被锁定
-• 请保存好您的 12 词助记词——那是唯一的备份！
+• 请妥善保存 12 个助记词，并为导入的密钥单独保留一份钱包备份。
 
 请确认您已记录下助记词。
 
@@ -5206,11 +5643,6 @@ Leave recipient blank to shield to your own private lane.</source>
         <location filename="../src/mainwindow.cpp" line="14943"/>
         <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
         <translation>❌ 硬件钱包 PSBT 目前还不能花费 P2MR 输入。</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="14963"/>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware Wallet tab.</source>
-        <translation>✅ 硬件钱包发送已准备就绪。请在“硬件钱包”标签页中继续。</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15031"/>
@@ -5367,10 +5799,10 @@ Would you like to unlock your wallet now?</source>
         <location filename="../src/mainwindow.cpp" line="15620"/>
         <source>To request a block template, enter a Taproot mining address first.
 
-Tip: Wallet → Receive → New Transparent Address generates a Taproot (din1p/tdin1p/rdin1p) address by default.</source>
+Tip: Wallet → Receive → New Taproot Address generates a Taproot (din1p/tdin1p/rdin1p) address by default.</source>
         <translation>要请求区块模板，请先输入 Taproot 挖矿地址。
 
-提示：钱包 → 接收 → 新建透明地址，默认会生成一个 Taproot（din1p/tdin1p/rdin1p）地址。</translation>
+提示：钱包 → 接收 → 新建 Taproot 地址，默认会生成一个 Taproot（din1p/tdin1p/rdin1p）地址。</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15641"/>
@@ -5430,7 +5862,7 @@ Label,Address</source>
         <translation>在 CSV 文件中未找到有效的 Dinero 地址。
 
 预期格式：
-标签,地址</translation>
+Label,Address</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15746"/>
@@ -5512,6 +5944,880 @@ Label,Address</source>
         <location filename="../src/mainwindow.cpp" line="16880"/>
         <source>Connection failed</source>
         <translation>连接失败</translation>
+    </message>
+    <message>
+        <source>Dinero Wallet</source>
+        <translation>Dinero 钱包</translation>
+    </message>
+    <message>
+        <source>Starting Dinero.</source>
+        <translation>正在启动 Dinero。</translation>
+    </message>
+    <message>
+        <source>No pending transactions in this local node</source>
+        <translation>本地节点没有待处理的交易</translation>
+    </message>
+    <message>
+        <source>Validated chain height self-reported by the peer (extended ping).
+Shows — for peers on older builds that do not report it.</source>
+        <translation>对等节点自行报告的已验证链高度（扩展 ping）。
+旧版本未报告此值时显示 —。</translation>
+    </message>
+    <message>
+        <source>My mining rewards</source>
+        <translation>我的挖矿奖励</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;One recovery phrase for every address type:&lt;/b&gt; your BIP39 seed restores Taproot and P2MR addresses. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;所有地址类型共用一组助记词。&lt;/b&gt;BIP39 助记词可恢复 Taproot 和 P2MR 地址。 只有从其他助记词导入的 P2MR 密钥还需要钱包备份。</translation>
+    </message>
+    <message>
+        <source>About seed compatibility</source>
+        <translation>助记词兼容性说明</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;请妥善保存钱包备份和助记词。&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 助记词&lt;/b&gt; 可以恢复 BIP86 Taproot 地址 (&lt;code&gt;din1p...&lt;/code&gt;) ，适用于受支持的桌面和手机钱包。 &lt;b&gt;P2MR&lt;/b&gt; 地址 (&lt;code&gt;din1r...&lt;/code&gt;) 使用抗量子密钥。 P2MR 密钥由同一组助记词派生，恢复助记词即可恢复这些密钥和资金。 恢复时会持续检查 P2MR 地址，直到连续发现 20 个未使用的地址。 本助记词不含从其他助记词导入的 P2MR 密钥。请从钱包备份恢复这些密钥。&lt;br&gt;&lt;br&gt;✅ 桌面端（Qt Wallet）— 全节点、挖矿、Taproot 和抗量子 P2MR 收款及支出&lt;br&gt;✅ 移动端 — 在支持的应用中使用相同助记词进行 Taproot 付款</translation>
+    </message>
+    <message>
+        <source>Awaiting wallet</source>
+        <translation>正在等待钱包</translation>
+    </message>
+    <message>
+        <source>Share of public spendable funds held in quantum-safe P2MR outputs</source>
+        <translation>公开可用资金中存放在抗量子 P2MR 输出里的比例</translation>
+    </message>
+    <message>
+        <source>Orchard:</source>
+        <translation>Orchard:</translation>
+    </message>
+    <message>
+        <source>Retired pool:</source>
+        <translation>已停用的资金池：</translation>
+    </message>
+    <message>
+        <source>The shielded pool Orchard replaced. Funds still in it are listed here.</source>
+        <translation>Orchard 接替的旧隐私资金池。此处列出仍留在旧池中的资金。</translation>
+    </message>
+    <message>
+        <source>Not yet spendable:</source>
+        <translation>暂不可花费：</translation>
+    </message>
+    <message>
+        <source>Pending</source>
+        <translation>待处理</translation>
+    </message>
+    <message>
+        <source>Mining (maturing)</source>
+        <translation>挖矿奖励（成熟中）</translation>
+    </message>
+    <message>
+        <source>Taproot</source>
+        <translation>Taproot</translation>
+    </message>
+    <message>
+        <source>Quantum-safe (P2MR)</source>
+        <translation>抗量子（P2MR）</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>核对</translation>
+    </message>
+    <message>
+        <source>Public covenant</source>
+        <translation>公开 Covenant</translation>
+    </message>
+    <message>
+        <source>Amounts and recipients are visible on-chain</source>
+        <translation>金额和收款人在链上可见</translation>
+    </message>
+    <message>
+        <source>Private covenant</source>
+        <translation>隐私 Covenant</translation>
+    </message>
+    <message>
+        <source>Funded from shielded notes; requires network activation</source>
+        <translation>使用隐私票据提供资金，需网络激活</translation>
+    </message>
+    <message>
+        <source>Simple Lock: funds locked to one withdrawal address (CTV)
+Batch Payment: payment to multiple recipients (CTV)
+Recovery key, time lock and custom scripts are coming soon</source>
+        <translation>简单锁定 — 资金仅限提至一个地址（CTV）
+批量付款 — 向多名收款人付款（CTV）
+即将支持恢复密钥、时间锁和自定义脚本</translation>
+    </message>
+    <message>
+        <source>Estimated from the network&apos;s current block time. The lock starts at funding confirmation and is enforced in blocks, not wall-clock time.</source>
+        <translation>根据当前出块时间估算。资金确认到账后开始锁定，实际按区块数执行，不按时钟计时。</translation>
+    </message>
+    <message>
+        <source>Send transaction</source>
+        <translation>发送交易</translation>
+    </message>
+    <message>
+        <source>Hardware wallet PSBT</source>
+        <translation>硬件钱包 PSBT</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>全部</translation>
+    </message>
+    <message>
+        <source>New address</source>
+        <translation>新地址</translation>
+    </message>
+    <message>
+        <source>Reload</source>
+        <translation>重新加载</translation>
+    </message>
+    <message>
+        <source>Transaction history</source>
+        <translation>交易历史</translation>
+    </message>
+    <message>
+        <source>Show older</source>
+        <translation>显示更早记录</translation>
+    </message>
+    <message>
+        <source>Load more of this wallet&apos;s earlier transactions.</source>
+        <translation>加载此钱包更早的交易记录。</translation>
+    </message>
+    <message>
+        <source>Unspent outputs (UTXOs)</source>
+        <translation>未花费输出（UTXO）</translation>
+    </message>
+    <message>
+        <source>Hardware</source>
+        <translation>硬件</translation>
+    </message>
+    <message>
+        <source>Swap</source>
+        <translation>兑换</translation>
+    </message>
+    <message>
+        <source>Use your wallet&apos;s first Taproot receive address (requires unlock)</source>
+        <translation>使用钱包的首个 Taproot 收款地址（需要解锁）</translation>
+    </message>
+    <message>
+        <source>Block candidates:</source>
+        <translation>候选区块：</translation>
+    </message>
+    <message>
+        <source>Local block-target submissions. Pool and node acceptance is not confirmed here.</source>
+        <translation>本地提交的候选区块达到了区块目标。此处无法确认矿池或节点是否接受。</translation>
+    </message>
+    <message>
+        <source>Target:</source>
+        <translation>目标：</translation>
+    </message>
+    <message>
+        <source>Compact proof-of-work target (nBits); this can stay at the network&apos;s easiest allowed target.</source>
+        <translation>工作量证明的紧凑目标值（nBits），可能保持在网络允许的最容易达到的目标。</translation>
+    </message>
+    <message>
+        <source>Blocks found this mining session</source>
+        <translation>本次挖矿会话发现的区块</translation>
+    </message>
+    <message>
+        <source>Blocks Found This Session</source>
+        <translation>本次会话找到的区块数</translation>
+    </message>
+    <message>
+        <source>Target bits:</source>
+        <translation>目标位：</translation>
+    </message>
+    <message>
+        <source>Compact proof-of-work target (nBits).</source>
+        <translation>工作量证明的紧凑目标值（nBits）。</translation>
+    </message>
+    <message>
+        <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
+        <translation>请停止守护进程，然后备份其数据目录下的 wallets/、hd_wallet/ 和 wallet_registry.db。</translation>
+    </message>
+    <message>
+        <source>Stop Daemon Before Backup</source>
+        <translation>备份前请停止守护进程</translation>
+    </message>
+    <message>
+        <source>Wallet databases can change while the daemon is running. Use Stop Daemon, wait for it to finish, then run Backup Wallet Data again.</source>
+        <translation>守护进程运行时钱包数据库可能发生变化。点击“停止守护进程”，等待其完全停止，然后重新执行“备份钱包数据”。</translation>
+    </message>
+    <message>
+        <source>Could not resolve the wallet or backup directory.</source>
+        <translation>无法确定钱包目录或备份目录。</translation>
+    </message>
+    <message>
+        <source>Choose Another Backup Location</source>
+        <translation>请选择其他备份位置</translation>
+    </message>
+    <message>
+        <source>Save the backup outside the daemon&apos;s data directory.</source>
+        <translation>请将备份保存到守护进程的数据目录之外。</translation>
+    </message>
+    <message>
+        <source>The wallet registry is missing. No complete wallet backup can be made.</source>
+        <translation>钱包注册表缺失，无法创建完整的钱包备份。</translation>
+    </message>
+    <message>
+        <source>The selected data directory is in use or cannot be locked. Stop every daemon using it, then retry the backup.</source>
+        <translation>所选数据目录正在使用或无法锁定。请停止所有使用此目录的守护进程，再次尝试备份。</translation>
+    </message>
+    <message>
+        <source>Backup Incomplete</source>
+        <translation>备份不完整</translation>
+    </message>
+    <message>
+        <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
+        <translation>停止守护进程后，复制 wallets/、hd_wallet/、钱包注册表和本地 SV2 矿池密钥。</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>更新</translation>
+    </message>
+    <message>
+        <source>Check for updates and network upgrades</source>
+        <translation>检查软件更新和网络升级</translation>
+    </message>
+    <message>
+        <source>Asks GitHub for the latest Dinero release and any scheduled network upgrade. Nothing about you or your wallet is sent.</source>
+        <translation>向 GitHub 查询最新 Dinero 版本和计划中的网络升级。不会发送您或钱包的相关信息。</translation>
+    </message>
+    <message>
+        <source>This recovered wallet supports public transfers only</source>
+        <translation>此恢复的钱包仅支持公开转账</translation>
+    </message>
+    <message>
+        <source>This recovered wallet supports public transfers only.</source>
+        <translation>此恢复的钱包仅支持公开转账。</translation>
+    </message>
+    <message>
+        <source>Funds can only go to the listed recipients, in exactly these amounts. Everything is visible on-chain.</source>
+        <translation>资金只能按列出的确切金额支付给指定收款人。 所有信息在链上公开可见。</translation>
+    </message>
+    <message>
+        <source>Only the address above can receive these funds, after the lock period. Everything is visible on-chain.</source>
+        <translation>锁定期结束后，资金只能发往上述地址。 所有信息在链上公开可见。</translation>
+    </message>
+    <message>
+        <source>Ready. Create Contract shows a final confirmation before anything is sent.</source>
+        <translation>已就绪。点击“创建合约”后，发送前还会要求您最终确认。</translation>
+    </message>
+    <message>
+        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
+        <translation>透明余额已恢复 · 可公开转账 · 无法使用 Orchard 和隐私操作</translation>
+    </message>
+    <message>
+        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
+        <translation>在完成 Orchard 注册前，恢复的钱包将继续使用现有地址。</translation>
+    </message>
+    <message>
+        <source>Mining Address Unavailable</source>
+        <translation>挖矿地址不可用</translation>
+    </message>
+    <message>
+        <source>No Taproot Wallet Address</source>
+        <translation>钱包没有 Taproot 地址</translation>
+    </message>
+    <message>
+        <source>The wallet&apos;s first Taproot receive address is unavailable. Check the Receive tab before using this wallet for mining.</source>
+        <translation>钱包的首个 Taproot 收款地址不可用。用于挖矿前，请检查“接收”页面。</translation>
+    </message>
+    <message>
+        <source>Wallet selected; balance current</source>
+        <translation>已选择钱包 · 余额已更新</translation>
+    </message>
+    <message>
+        <source>Average fee rate, una per virtual byte</source>
+        <translation>平均费率，每虚拟字节的 una 数</translation>
+    </message>
+    <message>
+        <source>Transaction history is unavailable. Refresh to try again.</source>
+        <translation>交易历史不可用。请刷新重试。</translation>
+    </message>
+    <message>
+        <source>UTXOs unavailable</source>
+        <translation>UTXOs 不可用</translation>
+    </message>
+    <message>
+        <source>Addresses are unavailable. Reload to try again.</source>
+        <translation>地址不可用。请重新加载后再试。</translation>
+    </message>
+    <message>
+        <source>Wallet is catching up. Addresses will refresh automatically.</source>
+        <translation>钱包正在同步。地址会自动刷新。</translation>
+    </message>
+    <message>
+        <source>Wallet is catching up. Transaction history will refresh automatically.</source>
+        <translation>钱包正在同步。交易历史会自动刷新。</translation>
+    </message>
+    <message>
+        <source>Wallet not supported on this node yet</source>
+        <translation>此节点暂不支持该钱包</translation>
+    </message>
+    <message>
+        <source>Unlock wallet to finish setup</source>
+        <translation>请解锁钱包以完成设置</translation>
+    </message>
+    <message>
+        <source>SOLO MINING</source>
+        <translation>独立挖矿</translation>
+    </message>
+    <message>
+        <source>POOL  /  SV2</source>
+        <translation>矿池 / SV2</translation>
+    </message>
+    <message>
+        <source>DAEMON MINING</source>
+        <translation>守护进程挖矿</translation>
+    </message>
+    <message>
+        <source>POOL MINING</source>
+        <translation>矿池挖矿</translation>
+    </message>
+    <message>
+        <source>MINING</source>
+        <translation>挖矿</translation>
+    </message>
+    <message>
+        <source>Recovery Words Not Confirmed</source>
+        <translation>助记词尚未确认</translation>
+    </message>
+    <message>
+        <source>Node Still Starting</source>
+        <translation>节点仍在启动</translation>
+    </message>
+    <message>
+        <source>Dinero has not connected to its local node after five minutes.</source>
+        <translation>五分钟后 Dinero 仍未连接到本地节点。</translation>
+    </message>
+    <message>
+        <source>Wallet selected; history recovering</source>
+        <translation>已选择钱包 · 正在恢复历史记录</translation>
+    </message>
+    <message>
+        <source>Use your wallet&apos;s first Taproot receive address</source>
+        <translation>使用钱包的首个 Taproot 收款地址</translation>
+    </message>
+    <message>
+        <source>Address Derivation Unavailable</source>
+        <translation>地址派生不可用</translation>
+    </message>
+    <message>
+        <source>This recovered wallet can send public transfers only.</source>
+        <translation>此恢复的钱包仅支持公开转账。</translation>
+    </message>
+    <message>
+        <source>Estimated fee  %1 DIN at %2 una/vB
+Estimated total  %3 DIN</source>
+        <translation>预计手续费 %1 DIN，费率 %2 una/vB
+预计总额 %3 DIN</translation>
+    </message>
+    <message>
+        <source>The node sets the fee. The fee and final total are unknown.</source>
+        <translation>手续费由节点决定。手续费和最终总额目前未知。</translation>
+    </message>
+    <message>
+        <source>The wallet, payment, or fee changed. Review the payment again.</source>
+        <translation>钱包、付款信息或手续费已改变。请重新核对付款。</translation>
+    </message>
+    <message>
+        <source>Hardware-wallet sends are unavailable for this recovered wallet.</source>
+        <translation>此恢复的钱包无法通过硬件钱包发送。</translation>
+    </message>
+    <message>
+        <source>Consolidation is unavailable for this recovered wallet.</source>
+        <translation>此恢复的钱包无法归并资金。</translation>
+    </message>
+    <message>
+        <source>Node unavailable — retrying</source>
+        <translation>节点不可用，正在重试</translation>
+    </message>
+    <message>
+        <source>Public / Taproot</source>
+        <translation>公开 / Taproot</translation>
+    </message>
+    <message>
+        <source>descriptor tracked</source>
+        <translation>正在跟踪描述符</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>未知</translation>
+    </message>
+    <message>
+        <source>Tracked</source>
+        <translation>跟踪中</translation>
+    </message>
+    <message>
+        <source>%1 descriptor-backed contract(s). Spending is offered only when a confirmed matching covenant UTXO is discovered.</source>
+        <translation>描述符合约数：%1。只有发现匹配且已确认的 Covenant UTXO 后，才会提供花费选项。</translation>
+    </message>
+    <message>
+        <source>Simple Lock</source>
+        <translation>简单锁定</translation>
+    </message>
+    <message>
+        <source>Private</source>
+        <translation>隐私</translation>
+    </message>
+    <message>
+        <source>Confidential</source>
+        <translation>保密</translation>
+    </message>
+    <message>
+        <source>Public</source>
+        <translation>公开</translation>
+    </message>
+    <message>
+        <source>confidential</source>
+        <translation>保密</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>区块 %1</translation>
+    </message>
+    <message>
+        <source>Unconfirmed</source>
+        <translation>未确认</translation>
+    </message>
+    <message>
+        <source>Confirming (%1/6)</source>
+        <translation>确认中（%1/6）</translation>
+    </message>
+    <message>
+        <source>Spent</source>
+        <translation>已花费</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>有效</translation>
+    </message>
+    <message>
+        <source>Spend Contract</source>
+        <translation>花费合约资金</translation>
+    </message>
+    <message>
+        <source>Contract: %1 vout:%2
+Amount: %3 DIN
+
+Enter destination address:</source>
+        <translation>合约：%1 vout:%2
+金额：%3 DIN
+
+请输入目标地址：</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Spend Contract&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Contract UTXO:&lt;/b&gt; %1:%2&lt;br&gt;&lt;b&gt;Amount:&lt;/b&gt; %3 DIN&lt;br&gt;&lt;b&gt;Destination:&lt;/b&gt; %4&lt;br&gt;&lt;br&gt;The full contract balance (minus network fee) will be sent to the destination.</source>
+        <translation>&lt;b&gt;花费合约资金&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;合约 UTXO:&lt;/b&gt; %1:%2&lt;br&gt;&lt;b&gt;金额:&lt;/b&gt; %3 DIN&lt;br&gt;&lt;b&gt;目标地址:&lt;/b&gt; %4&lt;br&gt;&lt;br&gt;合约全部余额扣除网络手续费后将发送到目标地址。</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Contracts found: %1.</source>
+        <translation>找到的合约数：%1。</translation>
+    </message>
+    <message>
+        <source>Total visible value: %1 DIN.</source>
+        <translation>可见总额：%1 DIN。</translation>
+    </message>
+    <message>
+        <source>Contract locks are transparent on-chain.</source>
+        <translation>合约锁定信息在链上公开可见。</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Wallet backup:&lt;/b&gt; stop the daemon first, then copy wallet databases, HD wallet state, and wallet registry. Back up P2MR keys imported from a separate seed. This wallet&apos;s recovery phrase does not restore those keys. &lt;b&gt;Chain backup:&lt;/b&gt; optional; it can be large and can always be rebuilt by syncing again.</source>
+        <translation>&lt;b&gt;钱包备份:&lt;/b&gt; 先停止守护进程，再复制钱包数据库、HD 钱包状态和钱包注册表。 本助记词不含从其他助记词导入的 P2MR 密钥。请从钱包备份恢复这些密钥。 &lt;b&gt;区块链备份:&lt;/b&gt; 可选，可能占用大量空间。随时可以通过重新同步来重建区块链。</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>活动</translation>
+    </message>
+    <message>
+        <source>Live node participation status. Manage Tor and relay controls in Settings → Network &amp; Privacy.</source>
+        <translation>节点的实时参与状态。在「设置 → 网络与隐私」中管理 Tor 和中继。</translation>
+    </message>
+    <message>
+        <source>Network settings</source>
+        <translation>网络设置</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>正在检查…</translation>
+    </message>
+    <message>
+        <source>REACHABILITY</source>
+        <translation>可达性</translation>
+    </message>
+    <message>
+        <source>CONTRIBUTION</source>
+        <translation>贡献</translation>
+    </message>
+    <message>
+        <source>CONNECTIVITY</source>
+        <translation>连接情况</translation>
+    </message>
+    <message>
+        <source>Transaction</source>
+        <translation>交易</translation>
+    </message>
+    <message>
+        <source>Fee</source>
+        <translation>手续费</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>大小</translation>
+    </message>
+    <message>
+        <source>Age</source>
+        <translation>已等待</translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation>位置</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>上次活动</translation>
+    </message>
+    <message>
+        <source>Blocks Adv.</source>
+        <translation>通报的区块</translation>
+    </message>
+    <message>
+        <source>Headers Adv.</source>
+        <translation>通报的区块头</translation>
+    </message>
+    <message>
+        <source>Validated</source>
+        <translation>已验证</translation>
+    </message>
+    <message>
+        <source>Client</source>
+        <translation>客户端</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>类型</translation>
+    </message>
+    <message>
+        <source>Visibility</source>
+        <translation>可见性</translation>
+    </message>
+    <message>
+        <source>Amount</source>
+        <translation>金额</translation>
+    </message>
+    <message>
+        <source>Created</source>
+        <translation>创建时间</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>状态</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>操作</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>地址</translation>
+    </message>
+    <message>
+        <source>Amount (DIN)</source>
+        <translation>金额 (DIN)</translation>
+    </message>
+    <message>
+        <source>Index</source>
+        <translation>索引</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>标签</translation>
+    </message>
+    <message>
+        <source>Balance (DIN)</source>
+        <translation>余额 (DIN)</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>路径</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>日期</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>时间</translation>
+    </message>
+    <message>
+        <source>Confirmations</source>
+        <translation>确认数</translation>
+    </message>
+    <message>
+        <source>Maturity</source>
+        <translation>成熟度</translation>
+    </message>
+    <message>
+        <source>Spendable</source>
+        <translation>可花费</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>高度</translation>
+    </message>
+    <message>
+        <source>Txns</source>
+        <translation>交易数</translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation>输入</translation>
+    </message>
+    <message>
+        <source>Outputs</source>
+        <translation>输出</translation>
+    </message>
+    <message>
+        <source>Total Out</source>
+        <translation>输出总额</translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation>输入</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>输出</translation>
+    </message>
+    <message>
+        <source>Address / Script</source>
+        <translation>地址 / 脚本</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>区块</translation>
+    </message>
+    <message>
+        <source>Extra</source>
+        <translation>其他</translation>
+    </message>
+    <message>
+        <source>Solo Mining (Default)</source>
+        <translation>独立挖矿（默认）</translation>
+    </message>
+    <message>
+        <source>Pool Mining (Stratum V1)</source>
+        <translation>矿池挖矿 (Stratum V1)</translation>
+    </message>
+    <message>
+        <source>Pool Mining (SV2)</source>
+        <translation>矿池挖矿 (SV2)</translation>
+    </message>
+    <message>
+        <source>Pool Shared</source>
+        <translation>矿池共享奖励</translation>
+    </message>
+    <message>
+        <source>Pool Solo</source>
+        <translation>矿池独享奖励</translation>
+    </message>
+    <message>
+        <source>Solo CPU</source>
+        <translation>CPU 独立挖矿</translation>
+    </message>
+    <message>
+        <source>Solo GPU (NVIDIA CUDA)</source>
+        <translation>GPU 独立挖矿 (NVIDIA CUDA)</translation>
+    </message>
+    <message>
+        <source>Solo GPU (Metal)</source>
+        <translation>GPU 独立挖矿 (Metal)</translation>
+    </message>
+    <message>
+        <source>Session</source>
+        <translation>本次会话</translation>
+    </message>
+    <message>
+        <source>Target Bits</source>
+        <translation>目标位</translation>
+    </message>
+    <message>
+        <source>Green mining hashes</source>
+        <translation>绿色挖矿哈希</translation>
+    </message>
+    <message>
+        <source>Blue mining hashes</source>
+        <translation>蓝色挖矿哈希</translation>
+    </message>
+    <message>
+        <source>White mining hashes</source>
+        <translation>白色挖矿哈希</translation>
+    </message>
+    <message>
+        <source>Red mining hashes</source>
+        <translation>红色挖矿哈希</translation>
+    </message>
+    <message>
+        <source>Smaller text (%1)</source>
+        <translation>缩小文字 (%1)</translation>
+    </message>
+    <message>
+        <source>Larger text (%1)</source>
+        <translation>放大文字 (%1)</translation>
+    </message>
+    <message>
+        <source>Session (%1)</source>
+        <translation>本次会话 (%1)</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>方向</translation>
+    </message>
+    <message>
+        <source>%1 peers</source>
+        <translation>节点数：%1</translation>
+    </message>
+    <message>
+        <source>The wallet did not record your backup. Please try again.</source>
+        <translation>钱包未记录备份确认。请重试。</translation>
+    </message>
+    <message>
+        <source>Relay active</source>
+        <translation>中继已启用</translation>
+    </message>
+    <message>
+        <source>Ordinary peer</source>
+        <translation>普通节点</translation>
+    </message>
+    <message>
+        <source>%1 peers · %2 inbound</source>
+        <translation>%1 个节点 · %2 个入站</translation>
+    </message>
+    <message>
+        <source>Batch Payment</source>
+        <translation>批量付款</translation>
+    </message>
+    <message>
+        <source>CPU (multi-thread)</source>
+        <translation>CPU（多线程）</translation>
+    </message>
+    <message>
+        <source>Contract</source>
+        <translation>合约</translation>
+    </message>
+    <message>
+        <source>Create public covenant</source>
+        <translation>创建公开契约</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>自定义</translation>
+    </message>
+    <message>
+        <source>Fee rate</source>
+        <translation>费率</translation>
+    </message>
+    <message>
+        <source>GPU (Metal)</source>
+        <translation>GPU（Metal）</translation>
+    </message>
+    <message>
+        <source>High (2 blocks)</source>
+        <translation>高（2 个区块）</translation>
+    </message>
+    <message>
+        <source>High (2 blocks, %1)</source>
+        <translation>高（2 个区块，%1）</translation>
+    </message>
+    <message>
+        <source>Low (25+ blocks)</source>
+        <translation>低（至少 25 个区块）</translation>
+    </message>
+    <message>
+        <source>Low (25+ blocks, %1)</source>
+        <translation>低（至少 25 个区块，%1）</translation>
+    </message>
+    <message>
+        <source>Mined</source>
+        <translation>挖矿所得</translation>
+    </message>
+    <message>
+        <source>No active contracts found. Open Covenants to create one.</source>
+        <translation>未找到有效合约。请打开“Covenants”创建合约。</translation>
+    </message>
+    <message>
+        <source>Normal (6 blocks)</source>
+        <translation>普通（6 个区块）</translation>
+    </message>
+    <message>
+        <source>Normal (6 blocks, %1)</source>
+        <translation>普通（6 个区块，%1）</translation>
+    </message>
+    <message>
+        <source>Oldest</source>
+        <translation>最长等待时间</translation>
+    </message>
+    <message>
+        <source>Previous attempt failed: %1 (click to retry)</source>
+        <translation>上一次尝试失败：%1（点击重试）</translation>
+    </message>
+    <message>
+        <source>Private covenants</source>
+        <translation>隐私契约</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <translation>已接收</translation>
+    </message>
+    <message>
+        <source>Send privately / convert…</source>
+        <translation>私密发送 / 兑换…</translation>
+    </message>
+    <message>
+        <source>Send publicly</source>
+        <translation>公开发送</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <translation>已发送</translation>
+    </message>
+    <message>
+        <source>Shield (into Orchard)</source>
+        <translation>屏蔽（转入 Orchard）</translation>
+    </message>
+    <message>
+        <source>Unshield (out of Orchard)</source>
+        <translation>解除屏蔽（转出 Orchard）</translation>
+    </message>
+    <message>
+        <source>Wallet data folders</source>
+        <translation>钱包数据文件夹</translation>
+    </message>
+    <message>
+        <source>blocks</source>
+        <translation>区块</translation>
+    </message>
+    <message>
+        <source>days (estimated)</source>
+        <translation>天（估计）</translation>
+    </message>
+    <message>
+        <source>hours (estimated)</source>
+        <translation>小时（估计）</translation>
+    </message>
+    <message>
+        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>✅ 硬件钱包发送已准备就绪。请在“硬件”标签页中继续。</translation>
+    </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>钱包设置已停止</translation>
     </message>
 </context>
 <context>
@@ -6009,12 +7315,12 @@ Label,Address</source>
         <location filename="../src/poolpanel.cpp" line="163"/>
         <location filename="../src/poolpanel.cpp" line="457"/>
         <source>Point this at your pool&apos;s read-only status endpoint. It is loopback-only on the pool host by design, so from another machine open an SSH tunnel first:&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 you@your.host&lt;/code&gt;</source>
-        <translation>请将此处指向您矿池的只读状态端点。按设计，它在矿池主机上仅监听回环地址，因此从其他机器访问时请先建立 SSH 隧道：&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 您@您的主机&lt;/code&gt;</translation>
+        <translation>请将此处指向您矿池的只读状态端点。按设计，它在矿池主机上仅监听回环地址，因此从其他机器访问时请先建立 SSH 隧道：&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 you@your.host&lt;/code&gt;</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="180"/>
         <source>http://127.0.0.1:4445</source>
-        <translation type="unfinished"></translation>
+        <translation>http://127.0.0.1:4445</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="187"/>
@@ -6038,7 +7344,7 @@ Label,Address</source>
         <location filename="../src/poolpanel.cpp" line="398"/>
         <location filename="../src/poolpanel.cpp" line="404"/>
         <source>–</source>
-        <translation type="unfinished"></translation>
+        <translation>–</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="201"/>
@@ -6106,7 +7412,7 @@ Label,Address</source>
     <message>
         <location filename="../src/poolpanel.cpp" line="277"/>
         <source>Stratum:</source>
-        <translation>Stratum：</translation>
+        <translation>Stratum:</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="285"/>
@@ -6317,6 +7623,122 @@ Label,Address</source>
         <location filename="../src/poolpanel.cpp" line="1265"/>
         <source>&lt;span style=&apos;color:#e06c75;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style=&apos;color:#e06c75;&apos;&gt;节点未返回有效的已确认未花费余额。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Pools you have connected to before</source>
+        <translation>此前连接过的矿池</translation>
+    </message>
+    <message>
+        <source>Forget</source>
+        <translation>忘记</translation>
+    </message>
+    <message>
+        <source>Remove this saved pool and its remembered token</source>
+        <translation>移除此矿池及其保存的令牌</translation>
+    </message>
+    <message>
+        <source>a name for this pool, e.g. SJ</source>
+        <translation>矿池名称，例如 SJ</translation>
+    </message>
+    <message>
+        <source>Remember the token on this Mac (stored in the Keychain)</source>
+        <translation>在此 Mac 上记住令牌（存入钥匙串）</translation>
+    </message>
+    <message>
+        <source>The token goes to your login Keychain, never to the app&apos;s settings. The pool then reconnects by itself when the wallet starts.</source>
+        <translation>令牌只存入登录钥匙串，绝不会写入应用设置。钱包启动时将自动重新连接矿池。</translation>
+    </message>
+    <message>
+        <source>Remember the token (not available on this platform yet)</source>
+        <translation>记住令牌（当前平台暂不支持）</translation>
+    </message>
+    <message>
+        <source>Waiting for share counts</source>
+        <translation>正在等待份额统计</translation>
+    </message>
+    <message>
+        <source>Read from your node, not from the pool — so it is still right when the pool is down, and it cannot be overstated by a pool reporting on itself.&lt;br/&gt;&lt;b&gt;Lifetime&lt;/b&gt; is available when the node confirms complete history on one chain. Otherwise receipts are marked observed, or the check asks you to retry. &lt;b&gt;Unspent&lt;/b&gt; is what is still sitting there, so it falls when you move funds out.</source>
+        <translation>数据来自您的节点。矿池离线时仍准确，矿池也无法夸大自己的数据。&lt;br/&gt;&lt;b&gt;累计收款&lt;/b&gt; 仅在节点确认同一条链上的完整历史后可用。否则收款会标为已观察到，或提示重试。 &lt;b&gt;未花费&lt;/b&gt; 是当前剩余金额，转出资金后会减少。</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Use HTTPS, or plain HTTP only through a loopback/SSH-tunnel endpoint such as 127.0.0.1.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;请使用 HTTPS。仅可通过回环地址或 SSH 隧道端点（如 127.0.0.1）使用明文 HTTP。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Connect to the pool before changing its fee.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;更改费率前请先连接矿池。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Not sent: the local fee-policy journal could not be saved.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;未发送。无法保存本地费率策略日志。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Runtime fee changes are disabled on this pool. Re-run its installer with &lt;code&gt;--allow-fee-change&lt;/code&gt;.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;此矿池禁止运行时更改费率。请使用 &lt;code&gt;--allow-fee-change&lt;/code&gt; 重新运行安装程序。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Rejected: wrong ops token.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;已拒绝。运营令牌不正确。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Safety conflict: the pool did not confirm the exact fee you reviewed. Further changes are locked pending inspection.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;矿池未确认您核对的确切费率。为安全起见，检查完成前已禁止进一步更改。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Fee-change outcome uncertain. Reconnecting to reconcile the live policy.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;费率更改结果不确定。正在重新连接以核对生效的策略。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Acceptance rate unavailable</source>
+        <translation>暂无接受率</translation>
+    </message>
+    <message>
+        <source>No shares reported</source>
+        <translation>未报告份额</translation>
+    </message>
+    <message>
+        <source>%1% accepted   ·   %2% rejected   ·   Last reported pool totals</source>
+        <translation>接受 %1% · 拒绝 %2% · 矿池上次报告的总计</translation>
+    </message>
+    <message>
+        <source>Counter reset during this period</source>
+        <translation>统计期间计数器已重置</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;A previous fee change has an uncertain outcome. Connect to reconcile it.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;上次费率更改结果不确定，请连接以核对。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#51cf66;&apos;&gt;Reconciled: the requested operator fee is live.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#51cf66;&apos;&gt;已核对。请求的运营费率已生效。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Reconciled: the previous operator fee remains live.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;已核对。先前的运营费率仍然生效。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Fee-policy reconciliation conflict. Inspect the pool before changing it again.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;费率策略核对不一致。再次更改前请检查矿池。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Enter your fee address.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;请输入接收手续费的地址。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Unexpected history reply from the node.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;节点返回的历史记录响应异常。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node returned a balance for another address.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;节点返回了另一个地址的余额。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Unexpected reply from the node.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;节点响应异常。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;节点未返回有效的已确认未花费余额。&lt;/span&gt;</translation>
     </message>
 </context>
 <context>
@@ -6547,12 +7969,12 @@ able
     <message>
         <location filename="../src/walletwizard.cpp" line="1199"/>
         <source>Optional: BIP-39 Passphrase (&quot;25th word&quot;)</source>
-        <translation>可选：BIP-39 口令（“第 25 个词”）</translation>
+        <translation>可选：BIP-39 附加口令（“第 25 个词”）</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1202"/>
         <source>Advanced users only. Leave blank if you didn&apos;t use a passphrase when creating the wallet.</source>
-        <translation>仅限高级用户。如果创建钱包时未使用口令，请留空。</translation>
+        <translation>仅供高级用户使用。如果创建钱包时未使用附加口令，请将此栏留空。</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1211"/>
@@ -6607,6 +8029,26 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
         <translation>您输入的助记词无效。
 
 请检查您输入的是否为有效的 12/15/18/21/24 词 BIP-39 助记词。</translation>
+    </message>
+    <message>
+        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>⚠️ &lt;b&gt;仅用于恢复:&lt;/b&gt; 使用助记词新建一个命名钱包。&lt;br&gt;&lt;br&gt;新钱包将与现有钱包并存，不会覆盖已有数据。&lt;br&gt;&lt;br&gt;📱 从 iOS 钱包导入 — 仅在迁移或恢复时，在下方输入 12 个助记词。</translation>
+    </message>
+    <message>
+        <source>Restore Not Complete</source>
+        <translation>恢复尚未完成</translation>
+    </message>
+    <message>
+        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>⏳ 节点仍在恢复。“钱包”页面显示进度。请稍等片刻，先检查钱包列表再重试。</translation>
+    </message>
+    <message>
+        <source>Choose Another Name</source>
+        <translation>请选择其他名称</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
+        <translation>已有同名钱包。未作任何更改。请为恢复的钱包另选一个名称。</translation>
     </message>
 </context>
 <context>
@@ -6690,6 +8132,10 @@ Please try again.</source>
         <translation>您两次输入的密码不一致。
 
 请重试。</translation>
+    </message>
+    <message>
+        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>⚠️ &lt;b&gt;重要:&lt;/b&gt; 请妥善保管助记词。 助记词可恢复您的 Taproot 和 P2MR 地址及其中的资金。 只有从其他助记词导入的 P2MR 密钥还需要钱包备份。</translation>
     </message>
 </context>
 <context>
@@ -7088,7 +8534,7 @@ Please try again.</source>
         <location filename="../src/vaultpanel.cpp" line="273"/>
         <location filename="../src/vaultpanel.cpp" line="331"/>
         <source>–</source>
-        <translation type="unfinished"></translation>
+        <translation>–</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="249"/>
@@ -7148,7 +8594,7 @@ Please try again.</source>
     <message>
         <location filename="../src/vaultpanel.cpp" line="327"/>
         <source>withdrawal_id</source>
-        <translation type="unfinished"></translation>
+        <translation>withdrawal_id</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="329"/>
@@ -7242,6 +8688,38 @@ Please try again.</source>
         <location filename="../src/walletwizard.cpp" line="1808"/>
         <source>Wallet Setup Rollback Failed</source>
         <translation>钱包设置回滚失败</translation>
+    </message>
+    <message>
+        <source>Choose a setup method</source>
+        <translation>选择设置方式</translation>
+    </message>
+    <message>
+        <source>Step %1 of %2</source>
+        <translation>第 %1 步，共 %2 步</translation>
+    </message>
+    <message>
+        <source>Dinero Wallet Setup  ·  %1</source>
+        <translation>Dinero 钱包设置 · %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>返回</translation>
+    </message>
+    <message>
+        <source>Finish</source>
+        <translation>完成</translation>
+    </message>
+    <message>
+        <source>Check recovery words</source>
+        <translation>核对助记词</translation>
+    </message>
+    <message>
+        <source>Set password</source>
+        <translation>设置密码</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>继续</translation>
     </message>
 </context>
 <context>
@@ -7337,6 +8815,10 @@ Load a wallet first, or cancel this setup flow and reopen it when you are ready 
         <source>Unload Current Wallet</source>
         <translation>卸载当前钱包</translation>
     </message>
+    <message>
+        <source>Wallet Name In Use</source>
+        <translation>钱包名称已被使用</translation>
+    </message>
 </context>
 <context>
     <name>dinero::DebugConsole</name>
@@ -7395,15 +8877,6 @@ Load a wallet first, or cancel this setup flow and reopen it when you are ready 
         <location filename="../src/lightningwidget.cpp" line="73"/>
         <source>Channel Statistics</source>
         <translation>通道统计</translation>
-    </message>
-    <message>
-        <location filename="../src/lightningwidget.cpp" line="77"/>
-        <location filename="../src/lightningwidget.cpp" line="78"/>
-        <location filename="../src/lightningwidget.cpp" line="79"/>
-        <location filename="../src/lightningwidget.cpp" line="415"/>
-        <location filename="../src/lightningwidget.cpp" line="416"/>
-        <source>0 DIN</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/lightningwidget.cpp" line="81"/>
@@ -8251,6 +9724,10 @@ This is one of your configured bootstrap peers. Ban only if you are debugging.</
         <source>Error: %1</source>
         <translation>错误：%1</translation>
     </message>
+    <message>
+        <source>Seeder service unavailable on this node</source>
+        <translation>此节点的 Seeder 服务不可用</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::DiscoverySection</name>
@@ -8575,6 +10052,22 @@ This is one of your configured bootstrap peers. Ban only if you are debugging.</
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>此守护进程版本较旧，不支持实时的 Tor 控制。普通 P2P 继续正常工作。</translation>
     </message>
+    <message>
+        <source>Help other home nodes connect (relay, up to 20 GB a month)</source>
+        <translation>帮助其他家庭节点连接（每月最多中继 20 GB）</translation>
+    </message>
+    <message>
+        <source>Paused while this node catches up with the chain.</source>
+        <translation>已暂停，正在等待此节点同步到最新区块。</translation>
+    </message>
+    <message>
+        <source>Paused until next month: this month&apos;s relay allowance is used.</source>
+        <translation>本月中继额度已用完，已暂停至下个月。</translation>
+    </message>
+    <message>
+        <source>This month: %1 GB of %2 GB relayed.</source>
+        <translation>本月已中继 %1 GB，共 %2 GB。</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::PeersSection</name>
@@ -8757,11 +10250,11 @@ The new node will need time to verify wallet history before you can create a wal
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>您的钱包文件仍在：
 %1
 
-请勿删除此文件夹。如果钱包中有早于当前快照的币，必须核对其完整历史记录，才能信任余额。请保留恢复词，并联系 Dinero 支持人员协助恢复现有钱包。您可以稍后重新打开应用，创建一个单独的新钱包。</translation>
+请勿删除此文件夹。如果钱包中有早于当前快照的币，必须核对其完整历史记录，才能信任余额。请保留恢复词。您可以稍后重新打开应用，创建一个单独的新钱包。</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -8786,6 +10279,1531 @@ Do not delete this folder. A wallet with coins from before the current snapshot 
     <message>
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero 无法保存新的数据文件夹位置。旧数据未受影响。</translation>
+    </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>某个 Dinero 节点正在使用其中一个文件夹。请关闭所有 Dinero 窗口和节点，然后重试。</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>选择其他文件夹…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>选择恢复的钱包的存放位置</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>复制钱包</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>正在复制钱包…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero 无法检查旧钱包。未做任何更改。请保留恢复词。</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero 无法自动恢复钱包。旧文件夹中的内容未做任何更改。请保留恢复词。
+
+代码：%1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero 将把这些钱包复制到一个新文件夹，该文件夹会从第一个区块开始检查整个区块链。旧文件夹只会被读取，并保持原样。
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>请保留旧文件夹。其中仍有之前删除的钱包的文件，这些文件不会被复制。它们可能包含恢复词无法找回的资金。</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>新文件夹：
+%1
+
+所需空间：%2（该位置可用空间：%3）
+
+首次同步会检查每个区块，可能需要数天时间；如果此文件夹位于机械硬盘而非 SSD 上，所需时间会长得多。钱包复制完成后，您可以在同步期间退出 Dinero；同步会从停止的位置继续。每个钱包的历史记录检查完成后，才会显示余额。</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>所选位置包含旧数据文件夹。请选择一个不在旧文件夹上层的文件夹。</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>新文件夹将位于旧数据文件夹内。请选择旧文件夹以外的文件夹。</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>旧文件夹包含 Dinero 无法识别的钱包文件：
+%1
+
+未复制任何内容。请勿删除或移动该文件。请保留恢复词。</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>旧文件夹中有兑换交易（swap）文件，其中的机密信息无法自动移动。旧文件夹中的内容未做任何更改。请先在旧文件夹中完成或取消这些兑换交易。</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>旧文件夹包含矿池的支付账本，无法自动移动。旧文件夹中的内容未做任何更改。</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>旧文件夹包含旧格式的钱包种子文件（wallet.conf），无法自动移动。旧文件夹中的内容未做任何更改。请勿删除或移动该文件。请保留恢复词。</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>钱包复制未完成。旧文件夹未做更改。请重新打开 Dinero 重试。</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>钱包已复制到：
+%1
+
+但 Dinero 无法保存该位置。旧数据未受影响。</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>该位置的可用空间不足。钱包恢复需要 %1 可用空间；当前可用 %2。请选择可用空间更大的驱动器上的文件夹。</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>此位置无法用于钱包恢复。请选择其他文件夹。
+
+代码：%1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>稍后需要其密码</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>阅读恢复指南</translation>
+    </message>
+</context>
+<context>
+    <name>DesktopShell</name>
+    <message>
+        <source>Recent lookups</source>
+        <translation>最近查询</translation>
+    </message>
+    <message>
+        <source>Explorer history for this session</source>
+        <translation>本次会话的区块浏览器查询记录</translation>
+    </message>
+    <message>
+        <source>This session only</source>
+        <translation>仅限本次会话</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>清除</translation>
+    </message>
+    <message>
+        <source>LOCAL MINING</source>
+        <translation>本地挖矿</translation>
+    </message>
+    <message>
+        <source>Mining display</source>
+        <translation>挖矿视图</translation>
+    </message>
+    <message>
+        <source>Classic Matrix</source>
+        <translation>Classic Matrix</translation>
+    </message>
+    <message>
+        <source>Matrix Immersive</source>
+        <translation>Matrix Immersive</translation>
+    </message>
+    <message>
+        <source>Effects</source>
+        <translation>特效</translation>
+    </message>
+    <message>
+        <source>Digital rain density and frame rate</source>
+        <translation>数字雨密度和帧率</translation>
+    </message>
+    <message>
+        <source>Rain density</source>
+        <translation>雨滴密度</translation>
+    </message>
+    <message>
+        <source>Sparse</source>
+        <translation>稀疏</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>适中</translation>
+    </message>
+    <message>
+        <source>Dense</source>
+        <translation>密集</translation>
+    </message>
+    <message>
+        <source>Frame rate</source>
+        <translation>帧率</translation>
+    </message>
+    <message>
+        <source>%1 fps</source>
+        <translation>%1 fps</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>日志</translation>
+    </message>
+    <message>
+        <source>Show the original miner log without animation</source>
+        <translation>显示原始挖矿日志，关闭动画</translation>
+    </message>
+    <message>
+        <source>Back to display</source>
+        <translation>返回挖矿视图</translation>
+    </message>
+    <message>
+        <source>Detach</source>
+        <translation>独立窗口</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>全屏</translation>
+    </message>
+    <message>
+        <source>Block candidate found</source>
+        <translation>发现候选区块</translation>
+    </message>
+    <message>
+        <source>Block candidate found  ·  Acceptance requires node confirmation</source>
+        <translation>发现候选区块 · 是否接受仍需节点确认</translation>
+    </message>
+    <message>
+        <source>Miner reported a problem  ·  Open Log for details</source>
+        <translation>矿工报告了问题 · 请打开日志查看详情</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>已连接</translation>
+    </message>
+    <message>
+        <source>Disconnected</source>
+        <translation>已断开连接</translation>
+    </message>
+    <message>
+        <source>Node reconnected</source>
+        <translation>已重新连接节点</translation>
+    </message>
+    <message>
+        <source>Node disconnected</source>
+        <translation>节点连接已断开</translation>
+    </message>
+    <message>
+        <source>Block %1   ·   %2   ·   %3</source>
+        <translation>区块 %1   ·   %2   ·   %3</translation>
+    </message>
+    <message>
+        <source>Waiting for node data</source>
+        <translation>正在等待节点数据</translation>
+    </message>
+    <message>
+        <source>Switching wallet…</source>
+        <translation>正在切换钱包…</translation>
+    </message>
+    <message>
+        <source>No wallet selected</source>
+        <translation>未选择钱包</translation>
+    </message>
+    <message>
+        <source>Default wallet</source>
+        <translation>默认钱包</translation>
+    </message>
+    <message>
+        <source>Awaiting wallet</source>
+        <translation>正在等待钱包</translation>
+    </message>
+    <message>
+        <source>Balance unavailable</source>
+        <translation>余额暂不可用</translation>
+    </message>
+    <message>
+        <source>Checking balance…</source>
+        <translation>正在查询余额…</translation>
+    </message>
+    <message>
+        <source>Waiting for a current wallet balance</source>
+        <translation>正在等待最新钱包余额</translation>
+    </message>
+    <message>
+        <source>Open a wallet to view your balance</source>
+        <translation>打开钱包即可查看余额</translation>
+    </message>
+    <message>
+        <source>Open Activity to load transactions</source>
+        <translation>打开“活动”以加载交易</translation>
+    </message>
+    <message>
+        <source>Idle</source>
+        <translation>空闲</translation>
+    </message>
+    <message>
+        <source>Measuring…</source>
+        <translation>正在测量…</translation>
+    </message>
+    <message>
+        <source>%1 GH/s</source>
+        <translation>%1 GH/s</translation>
+    </message>
+    <message>
+        <source>%1 MH/s</source>
+        <translation>%1 MH/s</translation>
+    </message>
+    <message>
+        <source>%1 kH/s</source>
+        <translation>%1 kH/s</translation>
+    </message>
+    <message>
+        <source>%1 H/s</source>
+        <translation>%1 H/s</translation>
+    </message>
+    <message>
+        <source>Dinero · My node</source>
+        <translation>Dinero · 我的节点</translation>
+    </message>
+    <message>
+        <source>Reattach</source>
+        <translation>停靠回主窗口</translation>
+    </message>
+    <message>
+        <source>Exit full screen</source>
+        <translation>退出全屏</translation>
+    </message>
+    <message>
+        <source>Exit full screen (Esc)</source>
+        <translation>退出全屏 (Esc)</translation>
+    </message>
+    <message>
+        <source>Dinero · Mining</source>
+        <translation>Dinero · 挖矿</translation>
+    </message>
+    <message>
+        <source>Return mining here</source>
+        <translation>将挖矿视图移回此处</translation>
+    </message>
+    <message>
+        <source>Dinero · Diagnostics</source>
+        <translation>Dinero · 诊断</translation>
+    </message>
+    <message>
+        <source>Read-only local status. No wallet data or arguments. Use the arrow keys for this session’s history.</source>
+        <translation>只读本地状态，不含钱包数据，不接受参数。使用方向键查看本次会话的历史记录。</translation>
+    </message>
+    <message>
+        <source>Diagnostic results</source>
+        <translation>诊断结果</translation>
+    </message>
+    <message>
+        <source>Diagnostic command</source>
+        <translation>诊断命令</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>运行</translation>
+    </message>
+    <message>
+        <source>Unknown command. Enter help to list the local commands.</source>
+        <translation>未知命令。输入 help 列出本地命令。</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>不可用</translation>
+    </message>
+    <message>
+        <source>Node disconnected. Current data unavailable.</source>
+        <translation>节点连接已断开。无法获取最新数据。</translation>
+    </message>
+    <message>
+        <source>Blocks %1 · Headers %2 · %3</source>
+        <translation>区块 %1 · 区块头 %2 · %3</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <translation>菜单</translation>
+    </message>
+    <message>
+        <source>Go to page</source>
+        <translation>转到页面</translation>
+    </message>
+    <message>
+        <source>Notices</source>
+        <translation>通知</translation>
+    </message>
+    <message>
+        <source>Hide data</source>
+        <translation>隐藏数据</translation>
+    </message>
+    <message>
+        <source>Hide wallet data in all Dinero windows</source>
+        <translation>在所有 Dinero 窗口中隐藏钱包数据</translation>
+    </message>
+    <message>
+        <source>&amp;View</source>
+        <translation>视图(&amp;V)</translation>
+    </message>
+    <message>
+        <source>My node</source>
+        <translation>我的节点</translation>
+    </message>
+    <message>
+        <source>Open explorer</source>
+        <translation>打开区块浏览器</translation>
+    </message>
+    <message>
+        <source>Detach mining</source>
+        <translation>在独立窗口中显示挖矿</translation>
+    </message>
+    <message>
+        <source>Full-screen mining</source>
+        <translation>全屏显示挖矿</translation>
+    </message>
+    <message>
+        <source>Diagnostics console</source>
+        <translation>诊断控制台</translation>
+    </message>
+    <message>
+        <source>Notification history</source>
+        <translation>通知历史</translation>
+    </message>
+    <message>
+        <source>Toggle privacy screen</source>
+        <translation>切换隐私遮罩</translation>
+    </message>
+    <message>
+        <source>Payment replaced</source>
+        <translation>付款已被替换</translation>
+    </message>
+    <message>
+        <source>Payment failed</source>
+        <translation>付款失败</translation>
+    </message>
+    <message>
+        <source>Payment left the mempool</source>
+        <translation>付款已离开内存池</translation>
+    </message>
+    <message>
+        <source>Payment status changed</source>
+        <translation>付款状态已变化</translation>
+    </message>
+    <message>
+        <source>WALLET</source>
+        <translation>钱包</translation>
+    </message>
+    <message>
+        <source>NETWORK</source>
+        <translation>网络</translation>
+    </message>
+    <message>
+        <source>Explorer</source>
+        <translation>区块浏览器</translation>
+    </message>
+    <message>
+        <source>MANAGE</source>
+        <translation>管理</translation>
+    </message>
+    <message>
+        <source>Fewer tools</source>
+        <translation>收起工具</translation>
+    </message>
+    <message>
+        <source>More tools</source>
+        <translation>更多工具</translation>
+    </message>
+    <message>
+        <source>Collapse</source>
+        <translation>收起</translation>
+    </message>
+    <message>
+        <source>Expand</source>
+        <translation>展开</translation>
+    </message>
+    <message>
+        <source>Notices (%1)</source>
+        <translation>通知 (%1)</translation>
+    </message>
+    <message>
+        <source>Recent events on this device</source>
+        <translation>此设备上的近期事件</translation>
+    </message>
+    <message>
+        <source>Clear history</source>
+        <translation>清除历史</translation>
+    </message>
+    <message>
+        <source>Show data</source>
+        <translation>显示数据</translation>
+    </message>
+    <message>
+        <source>Privacy screen · Wallet lock unchanged</source>
+        <translation>隐私遮罩 · 钱包锁定状态未改变</translation>
+    </message>
+    <message>
+        <source>Appearance and navigation</source>
+        <translation>外观与导航</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>主题</translation>
+    </message>
+    <message>
+        <source>Graphite and copper</source>
+        <translation>石墨与铜色</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>浅色</translation>
+    </message>
+    <message>
+        <source>Follow system</source>
+        <translation>跟随系统</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>外观</translation>
+    </message>
+    <message>
+        <source>Reduce motion</source>
+        <translation>减少动态效果</translation>
+    </message>
+    <message>
+        <source>Navigation mode</source>
+        <translation>导航模式</translation>
+    </message>
+    <message>
+        <source>Simple</source>
+        <translation>简洁</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>高级</translation>
+    </message>
+    <message>
+        <source>Classic tabs</source>
+        <translation>经典标签页</translation>
+    </message>
+    <message>
+        <source>Navigation</source>
+        <translation>导航</translation>
+    </message>
+    <message>
+        <source>Find a setting or category</source>
+        <translation>查找设置或类别</translation>
+    </message>
+    <message>
+        <source>No matching settings</source>
+        <translation>没有匹配的设置</translation>
+    </message>
+    <message>
+        <source>WALLET TOTAL</source>
+        <translation>钱包总额</translation>
+    </message>
+    <message>
+        <source>Reported wallet total</source>
+        <translation>钱包报告的总余额</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>发送</translation>
+    </message>
+    <message>
+        <source>Receive</source>
+        <translation>接收</translation>
+    </message>
+    <message>
+        <source>Balance details</source>
+        <translation>余额详情</translation>
+    </message>
+    <message>
+        <source>Customize</source>
+        <translation>自定义</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>活动</translation>
+    </message>
+    <message>
+        <source>Recent activity</source>
+        <translation>近期活动</translation>
+    </message>
+    <message>
+        <source>Network and consensus</source>
+        <translation>网络与共识</translation>
+    </message>
+    <message>
+        <source>Node and rewards</source>
+        <translation>节点与奖励</translation>
+    </message>
+    <message>
+        <source>Blocks and resources</source>
+        <translation>区块与资源</translation>
+    </message>
+    <message>
+        <source>Recent alerts</source>
+        <translation>近期警报</translation>
+    </message>
+    <message>
+        <source>Show panel</source>
+        <translation>显示面板</translation>
+    </message>
+    <message>
+        <source>Move to top</source>
+        <translation>移至顶部</translation>
+    </message>
+    <message>
+        <source>Fit content</source>
+        <translation>适应内容</translation>
+    </message>
+    <message>
+        <source>Make taller</source>
+        <translation>增加高度</translation>
+    </message>
+    <message>
+        <source>Review public payment</source>
+        <translation>核对公开付款</translation>
+    </message>
+    <message>
+        <source>Send %1 DIN</source>
+        <translation>发送 %1 DIN</translation>
+    </message>
+    <message>
+        <source>From  %1</source>
+        <translation>付款钱包 %1</translation>
+    </message>
+    <message>
+        <source>Recipient address</source>
+        <translation>收款地址</translation>
+    </message>
+    <message>
+        <source>Full recipient address</source>
+        <translation>完整收款地址</translation>
+    </message>
+    <message>
+        <source>The destination and amount are public. Check the full address before sending.</source>
+        <translation>目标地址和金额将公开。发送前请核对完整地址。</translation>
+    </message>
+    <message>
+        <source>Send payment</source>
+        <translation>发送付款</translation>
+    </message>
+    <message>
+        <source>Receive address</source>
+        <translation>收款地址</translation>
+    </message>
+    <message>
+        <source>Output details</source>
+        <translation>交易输出详情</translation>
+    </message>
+    <message>
+        <source>Transaction receipt</source>
+        <translation>交易凭据</translation>
+    </message>
+    <message>
+        <source>QR code for the full address below</source>
+        <translation>下方完整地址的二维码</translation>
+    </message>
+    <message>
+        <source>QR unavailable. Check the full address below.</source>
+        <translation>二维码不可用。请核对下方完整地址。</translation>
+    </message>
+    <message>
+        <source>No QR backend in this build. Use the address below.</source>
+        <translation>此版本不支持二维码。请使用下方地址。</translation>
+    </message>
+    <message>
+        <source>Public receive address · Check the network and address before sharing.</source>
+        <translation>公开收款地址 · 分享前请核对网络和地址。</translation>
+    </message>
+    <message>
+        <source>Copy address</source>
+        <translation>复制地址</translation>
+    </message>
+    <message>
+        <source>Open in Explorer</source>
+        <translation>在区块浏览器中打开</translation>
+    </message>
+    <message>
+        <source>Show QR and address</source>
+        <translation>显示二维码和地址</translation>
+    </message>
+    <message>
+        <source>View details</source>
+        <translation>查看详情</translation>
+    </message>
+    <message>
+        <source>No selection</source>
+        <translation>未选择</translation>
+    </message>
+    <message>
+        <source>%1 selected · %2 DIN</source>
+        <translation>已选 %1 项 · %2 DIN</translation>
+    </message>
+    <message>
+        <source>Preview consolidation</source>
+        <translation>预览归并</translation>
+    </message>
+    <message>
+        <source>Daemon selects the inputs. Row selection is for comparison only.</source>
+        <translation>由守护进程选择输入。勾选行仅供比较。</translation>
+    </message>
+    <message>
+        <source>Selection totals are for inspection. Consolidation chooses eligible coins automatically and previews its fee.</source>
+        <translation>所选总额仅供参考。归并时会自动选择符合条件的币，并预先显示手续费。</translation>
+    </message>
+    <message>
+        <source>Find an address or label</source>
+        <translation>查找地址或标签</translation>
+    </message>
+    <message>
+        <source>Search loaded activity by transaction ID, address, date or amount</source>
+        <translation>按交易 ID、地址、日期或金额搜索已加载的记录</translation>
+    </message>
+    <message>
+        <source>Find an output on this page</source>
+        <translation>在本页查找交易输出</translation>
+    </message>
+    <message>
+        <source>Select a contract to see its current stage.</source>
+        <translation>选择合约以查看当前阶段。</translation>
+    </message>
+    <message>
+        <source>Descriptor saved. Inspect for a confirmed matching output.</source>
+        <translation>描述符已保存。请检查是否有相匹配的已确认输出。</translation>
+    </message>
+    <message>
+        <source>The output has been spent.</source>
+        <translation>该输出已花费。</translation>
+    </message>
+    <message>
+        <source>Review the spending conditions and any lock period.</source>
+        <translation>请核对花费条件和可能的锁定期。</translation>
+    </message>
+    <message>
+        <source>Waiting for confirmations.</source>
+        <translation>正在等待确认。</translation>
+    </message>
+    <message>
+        <source>Spending conditions unverified.</source>
+        <translation>尚未验证花费条件。</translation>
+    </message>
+    <message>
+        <source>Payment recipient</source>
+        <translation>收款人</translation>
+    </message>
+    <message>
+        <source>Amount in DIN</source>
+        <translation>金额（DIN）</translation>
+    </message>
+    <message>
+        <source>Fee priority</source>
+        <translation>手续费优先级</translation>
+    </message>
+    <message>
+        <source>Receive address type</source>
+        <translation>收款地址类型</translation>
+    </message>
+    <message>
+        <source>Create invoice</source>
+        <translation>创建账单</translation>
+    </message>
+    <message>
+        <source>Private receiving</source>
+        <translation>隐私收款</translation>
+    </message>
+    <message>
+        <source>Local hashrate, most recent 90 samples</source>
+        <translation>本地算力，最近 90 次采样</translation>
+    </message>
+    <message>
+        <source>Updated %1  ·  May include locked funds</source>
+        <translation>更新于 %1 · 可能包含已锁定的资金</translation>
+    </message>
+    <message>
+        <source>Offline · Last checked %1  ·  May include locked funds</source>
+        <translation>离线 · 上次检查于 %1 · 可能包含已锁定的资金</translation>
+    </message>
+    <message>
+        <source>Latest loaded   ·   %1</source>
+        <translation>最近加载 · %1</translation>
+    </message>
+    <message>
+        <source>Collapse navigation</source>
+        <translation>收起导航栏</translation>
+    </message>
+    <message>
+        <source>Expand navigation</source>
+        <translation>展开导航栏</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+</context>
+<context>
+    <name>MiningCinema</name>
+    <message>
+        <source>Matrix Immersive mining display</source>
+        <translation>Matrix Immersive 挖矿视图</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>区块高度</translation>
+    </message>
+    <message>
+        <source>SESSION TIME</source>
+        <translation>会话时长</translation>
+    </message>
+    <message>
+        <source>HASHRATE  ·  %1</source>
+        <translation>算力  ·  %1</translation>
+    </message>
+    <message>
+        <source>HASHRATE</source>
+        <translation>算力</translation>
+    </message>
+    <message>
+        <source>BLOCK CANDIDATE</source>
+        <translation>候选区块</translation>
+    </message>
+    <message>
+        <source>Found at height %1</source>
+        <translation>发现于高度 %1</translation>
+    </message>
+    <message>
+        <source>Reported by miner</source>
+        <translation>由矿工报告</translation>
+    </message>
+    <message>
+        <source>MINER IDLE</source>
+        <translation>矿工空闲</translation>
+    </message>
+    <message>
+        <source>STANDBY</source>
+        <translation>待机</translation>
+    </message>
+    <message>
+        <source>REDUCED MOTION</source>
+        <translation>减少动态效果</translation>
+    </message>
+    <message>
+        <source>DIGITAL RAIN</source>
+        <translation>数字雨</translation>
+    </message>
+    <message>
+        <source>NONCE  %1     HASH  %2</source>
+        <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+</context>
+<context>
+    <name>OrchardWidget</name>
+    <message>
+        <source>Choose an existing account reported by this wallet. Account numbers need not be consecutive.</source>
+        <translation>请选择钱包列出的现有账户。账户编号不一定连续。</translation>
+    </message>
+    <message>
+        <source>Shown as Unknown until the node can report it; never assumed to be zero</source>
+        <translation>节点报告数值前显示“未知”，绝不会按零处理。</translation>
+    </message>
+    <message>
+        <source>What this payment does</source>
+        <translation>付款说明</translation>
+    </message>
+    <message>
+        <source>Who receives it</source>
+        <translation>收款方</translation>
+    </message>
+    <message>
+        <source>Amount in DIN (up to 8 decimals)</source>
+        <translation>金额（DIN，最多 8 位小数）</translation>
+    </message>
+    <message>
+        <source>Network fee in DIN</source>
+        <translation>网络手续费（DIN）</translation>
+    </message>
+    <message>
+        <source>Optional private note to the recipient</source>
+        <translation>给收款人的私密留言（可选）</translation>
+    </message>
+    <message>
+        <source>Only the recipient can read it (up to 512 bytes)</source>
+        <translation>仅收款人可读（最多 512 字节）</translation>
+    </message>
+    <message>
+        <source>Public → Orchard   ·   The public funding amount is visible.</source>
+        <translation>公开 → Orchard   ·   转入的公开资金金额可见。</translation>
+    </message>
+    <message>
+        <source>Orchard → Public   ·   The destination and amount will be public.</source>
+        <translation>Orchard → 公开   ·   目标地址与金额将公开。</translation>
+    </message>
+    <message>
+        <source>Orchard → Orchard   ·   Check the private address and note before review.</source>
+        <translation>Orchard → Orchard   ·   预览前请核对隐私地址和留言。</translation>
+    </message>
+    <message>
+        <source>Share this address to be paid privately</source>
+        <translation>分享此地址以接收隐私付款</translation>
+    </message>
+    <message>
+        <source>Complete this node&apos;s saved request using its original recipients and fee. This may submit the payment.</source>
+        <translation>使用原收款人和原手续费完成此节点保存的请求。这可能会提交付款。</translation>
+    </message>
+    <message>
+        <source>Connection changed — check the original node</source>
+        <translation>连接已更改，请检查原节点</translation>
+    </message>
+    <message>
+        <source>An earlier request may still complete on the previous node.</source>
+        <translation>先前的请求仍有可能在原节点上完成。</translation>
+    </message>
+    <message>
+        <source>Connection changed — reopen the wallet</source>
+        <translation>连接已更改，请重新打开钱包</translation>
+    </message>
+    <message>
+        <source>Loading receipt history…</source>
+        <translation>正在加载收据历史…</translation>
+    </message>
+    <message>
+        <source>Resume saved payment</source>
+        <translation>继续已保存的付款</translation>
+    </message>
+    <message>
+        <source>Review payment</source>
+        <translation>查看付款</translation>
+    </message>
+    <message>
+        <source>No payment in progress</source>
+        <translation>没有正在处理的付款</translation>
+    </message>
+    <message>
+        <source>Selected account is missing — reopen the wallet</source>
+        <translation>找不到所选账户，请重新打开钱包</translation>
+    </message>
+    <message>
+        <source>No accounts in the authenticated catalog</source>
+        <translation>已认证的目录中没有账户</translation>
+    </message>
+    <message>
+        <source>Select an operation above to see its details.</source>
+        <translation>选择上方操作以查看详情。</translation>
+    </message>
+    <message>
+        <source>A finished proof is not a payment: it counts only once it is submitted and then confirmed in a block.</source>
+        <translation>完成证明不代表付款成功。只有提交后在区块中得到确认，付款才生效。</translation>
+    </message>
+    <message>
+        <source>A key that lets someone see every payment of this account. It cannot spend.</source>
+        <translation>持有此密钥的人可以查看该账户的所有收付款，但不能花费资金。</translation>
+    </message>
+    <message>
+        <source>Account %1 — checking saved payments</source>
+        <translation>账户 %1 — 正在检查已保存的付款</translation>
+    </message>
+    <message>
+        <source>Accounts unknown</source>
+        <translation>账户未知</translation>
+    </message>
+    <message>
+        <source>Address copied</source>
+        <translation>地址已复制</translation>
+    </message>
+    <message>
+        <source>Amount (DIN):</source>
+        <translation>金额（DIN）：</translation>
+    </message>
+    <message>
+        <source>Anyone who has this key can see every payment this account has received and made, and every one it receives or makes from now on. It cannot be taken back once shared. The key cannot spend your money. Give it only to someone who should see all of that, such as an accountant.</source>
+        <translation>任何持有此密钥的人都能查看该账户过去和今后的每一笔收付款。密钥一经分享就无法收回。此密钥不能用于花费您的资金。请仅将其交给需要查看全部收付款的人，例如会计师。</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>区块</translation>
+    </message>
+    <message>
+        <source>Building the private proof can take a while. The payment counts only once it is submitted and confirmed.</source>
+        <translation>生成隐私证明可能需要一些时间。付款只有在提交并得到确认后才生效。</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Cancel selected request</source>
+        <translation>取消所选请求</translation>
+    </message>
+    <message>
+        <source>Check the payment before anything is sent</source>
+        <translation>发送前核对付款信息</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>正在检查…</translation>
+    </message>
+    <message>
+        <source>Confirmed receipts, including notes already spent. Change is listed separately from incoming payments.</source>
+        <translation>已确认的收款，包括已花费的票据。找零与收到的付款分开列出。</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>复制</translation>
+    </message>
+    <message>
+        <source>Copy the address to the clipboard</source>
+        <translation>将地址复制到剪贴板</translation>
+    </message>
+    <message>
+        <source>Copy the viewing key to the clipboard</source>
+        <translation>将查看密钥复制到剪贴板</translation>
+    </message>
+    <message>
+        <source>Create a fresh private receiving address</source>
+        <translation>新建隐私收款地址</translation>
+    </message>
+    <message>
+        <source>Create the Orchard account in this wallet (account 0). Needs the wallet unlocked.</source>
+        <translation>在此钱包中创建 Orchard 账户（账户 0）。需先解锁钱包。</translation>
+    </message>
+    <message>
+        <source>Create the first private receiving account for this wallet.</source>
+        <translation>为此钱包创建首个隐私收款账户。</translation>
+    </message>
+    <message>
+        <source>Current payment</source>
+        <translation>当前付款</translation>
+    </message>
+    <message>
+        <source>DIN received</source>
+        <translation>已收到的 DIN</translation>
+    </message>
+    <message>
+        <source>Fee (DIN):</source>
+        <translation>手续费（DIN）：</translation>
+    </message>
+    <message>
+        <source>Fee:</source>
+        <translation>手续费：</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>隐藏</translation>
+    </message>
+    <message>
+        <source>History unknown</source>
+        <translation>历史记录未知</translation>
+    </message>
+    <message>
+        <source>Keep it private</source>
+        <translation>保持隐藏</translation>
+    </message>
+    <message>
+        <source>Let someone see this account's payments</source>
+        <translation>允许他人查看此账户的收付款</translation>
+    </message>
+    <message>
+        <source>New Orchard address</source>
+        <translation>新建 Orchard 地址</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>下一页</translation>
+    </message>
+    <message>
+        <source>No Orchard operations yet.</source>
+        <translation>暂无 Orchard 操作。</translation>
+    </message>
+    <message>
+        <source>No wallet loaded</source>
+        <translation>未加载钱包</translation>
+    </message>
+    <message>
+        <source>Note:</source>
+        <translation>留言：</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <translation>操作</translation>
+    </message>
+    <message>
+        <source>Orchard account</source>
+        <translation>Orchard 账户</translation>
+    </message>
+    <message>
+        <source>Orchard balance</source>
+        <translation>Orchard 余额</translation>
+    </message>
+    <message>
+        <source>Orchard rules are active.</source>
+        <translation>Orchard 规则已生效。</translation>
+    </message>
+    <message>
+        <source>Orchard — checking activation status with the node…</source>
+        <translation>Orchard — 正在向节点查询激活状态…</translation>
+    </message>
+    <message>
+        <source>Payment:</source>
+        <translation>付款：</translation>
+    </message>
+    <message>
+        <source>Payments this wallet started. Incoming payments are not listed here.</source>
+        <translation>此钱包发起的付款。收到的付款不会在此列出。</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>上一页</translation>
+    </message>
+    <message>
+        <source>Read the latest authenticated receipt history.</source>
+        <translation>读取最新的已认证收款记录。</translation>
+    </message>
+    <message>
+        <source>Read the next page from this account revision.</source>
+        <translation>读取此账户版本的下一页。</translation>
+    </message>
+    <message>
+        <source>Read the previous page from this account revision.</source>
+        <translation>读取此账户版本的上一页。</translation>
+    </message>
+    <message>
+        <source>Ready. Review shows the payment before anything is sent.</source>
+        <translation>准备就绪。选择“核对”可在发送前查看付款详情。</translation>
+    </message>
+    <message>
+        <source>Receive privately</source>
+        <translation>隐私收款</translation>
+    </message>
+    <message>
+        <source>Received notes</source>
+        <translation>收到的票据</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>刷新</translation>
+    </message>
+    <message>
+        <source>Remove the viewing key from the screen</source>
+        <translation>从屏幕上隐藏查看密钥</translation>
+    </message>
+    <message>
+        <source>Resume selected</source>
+        <translation>继续所选操作</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>重试</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>核对</translation>
+    </message>
+    <message>
+        <source>Send %1 DIN privately</source>
+        <translation>私密发送 %1 DIN</translation>
+    </message>
+    <message>
+        <source>Send payment</source>
+        <translation>发送付款</translation>
+    </message>
+    <message>
+        <source>Send privately to an Orchard address</source>
+        <translation>私密发送至 Orchard 地址</translation>
+    </message>
+    <message>
+        <source>Send the same request again. It can never create a second payment.</source>
+        <translation>重新提交同一请求。此操作绝不会产生第二笔付款。</translation>
+    </message>
+    <message>
+        <source>Set up Orchard account</source>
+        <translation>设置 Orchard 账户</translation>
+    </message>
+    <message>
+        <source>Shield %1 DIN</source>
+        <translation>屏蔽 %1 DIN</translation>
+    </message>
+    <message>
+        <source>Shield, send or unshield</source>
+        <translation>屏蔽、发送或解除屏蔽</translation>
+    </message>
+    <message>
+        <source>Shield: public DIN into Orchard</source>
+        <translation>屏蔽：将公开的 DIN 转入 Orchard</translation>
+    </message>
+    <message>
+        <source>Show the key</source>
+        <translation>显示密钥</translation>
+    </message>
+    <message>
+        <source>Show the viewing key of this private account?</source>
+        <translation>显示此隐私账户的查看密钥？</translation>
+    </message>
+    <message>
+        <source>Show viewing key</source>
+        <translation>显示查看密钥</translation>
+    </message>
+    <message>
+        <source>Show viewing key…</source>
+        <translation>显示查看密钥…</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>状态</translation>
+    </message>
+    <message>
+        <source>To continue: %1</source>
+        <translation>如需继续，请%1</translation>
+    </message>
+    <message>
+        <source>To:</source>
+        <translation>收款方：</translation>
+    </message>
+    <message>
+        <source>Transaction</source>
+        <translation>交易</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>类型</translation>
+    </message>
+    <message>
+        <source>Unshield %1 DIN</source>
+        <translation>解除 %1 DIN 的屏蔽</translation>
+    </message>
+    <message>
+        <source>Unshield: Orchard to a public address</source>
+        <translation>解除屏蔽：从 Orchard 转至公开地址</translation>
+    </message>
+    <message>
+        <source>Viewing key copied</source>
+        <translation>查看密钥已复制</translation>
+    </message>
+    <message>
+        <source>Waiting for verified Orchard history before account setup.</source>
+        <translation>正在等待 Orchard 历史记录验证完成，之后才能设置账户。</translation>
+    </message>
+    <message>
+        <source>Wallet or account changed; ask for the viewing key again.</source>
+        <translation>钱包或账户已更改。请重新请求查看密钥。</translation>
+    </message>
+    <message>
+        <source>Wallet selection changed; review the payment again.</source>
+        <translation>所选钱包已更改。请重新核对付款。</translation>
+    </message>
+    <message>
+        <source>Your operations</source>
+        <translation>您的操作</translation>
+    </message>
+    <message>
+        <source>check the saved payments before starting another</source>
+        <translation>在发起另一笔付款前检查已保存的付款</translation>
+    </message>
+    <message>
+        <source>discover and select an Orchard account</source>
+        <translation>查找并选择 Orchard 账户</translation>
+    </message>
+    <message>
+        <source>enter a public address (%1…)</source>
+        <translation>输入公开地址（%1…）</translation>
+    </message>
+    <message>
+        <source>enter an Orchard address (%1…)</source>
+        <translation>输入 Orchard 地址（%1…）</translation>
+    </message>
+    <message>
+        <source>enter an amount in DIN (up to 8 decimals)</source>
+        <translation>输入以 DIN 为单位的金额（最多 8 位小数）</translation>
+    </message>
+    <message>
+        <source>enter the fee in DIN</source>
+        <translation>输入以 DIN 为单位的手续费</translation>
+    </message>
+    <message>
+        <source>enter who receives it</source>
+        <translation>填写收款方</translation>
+    </message>
+    <message>
+        <source>load a wallet</source>
+        <translation>加载钱包</translation>
+    </message>
+    <message>
+        <source>lower the amount: this account cannot cover it plus the network fee</source>
+        <translation>降低金额，当前账户余额不足以支付此金额及网络手续费</translation>
+    </message>
+    <message>
+        <source>raise the fee to at least %1 DIN (the network minimum for this payment)</source>
+        <translation>将手续费提高到至少 %1 DIN（网络对此笔付款要求的最低手续费）</translation>
+    </message>
+    <message>
+        <source>remove the note (public payments cannot carry one)</source>
+        <translation>删除留言（公开付款不能附带留言）</translation>
+    </message>
+    <message>
+        <source>shorten the note (512 bytes at most)</source>
+        <translation>缩短留言（最多 512 字节）</translation>
+    </message>
+    <message>
+        <source>unlock the wallet</source>
+        <translation>解锁钱包</translation>
+    </message>
+    <message>
+        <source>verify the selected wallet</source>
+        <translation>验证所选钱包</translation>
+    </message>
+    <message>
+        <source>wait for Orchard availability on this node</source>
+        <translation>等待此节点上的 Orchard 可用</translation>
+    </message>
+    <message>
+        <source>wait for saved-payment discovery</source>
+        <translation>等待已保存的付款查找完毕</translation>
+    </message>
+    <message>
+        <source>wait for the account state</source>
+        <translation>等待获取账户状态</translation>
+    </message>
+    <message>
+        <source>wait for the current payment to finish</source>
+        <translation>等待当前付款完成</translation>
+    </message>
+</context>
+<context>
+    <name>SwapWidget</name>
+    <message>
+        <source>Pin rate</source>
+        <translation>固定汇率</translation>
+    </message>
+    <message>
+        <source>Compare your entries in this session</source>
+        <translation>比较本次会话中的输入</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>取消固定</translation>
+    </message>
+    <message>
+        <source>Compare your entries here. No market feed.</source>
+        <translation>在此比较自行输入的数据。没有市场行情源。</translation>
+    </message>
+    <message>
+        <source>Pinned entry  %1</source>
+        <translation>固定项 %1</translation>
+    </message>
+</context>
+<context>
+    <name>WalletRecovery</name>
+    <message>
+        <source>Enter a wallet name.</source>
+        <translation>请输入钱包名称。</translation>
+    </message>
+    <message>
+        <source>Wallet name must contain letters, numbers, spaces, &apos;-&apos; or &apos;_&apos;.</source>
+        <translation>钱包名称请使用字母、数字、空格、连字符 &apos;-&apos; 或下划线 &apos;_&apos;。</translation>
+    </message>
+    <message>
+        <source>Wallet name must be 64 characters or fewer.</source>
+        <translation>钱包名称不得超过 64 个字符。</translation>
+    </message>
+    <message>
+        <source>Restore seed phrase into wallet &apos;%1&apos;?
+
+This creates a new named wallet for migration or recovery.
+If you already have this wallet locally, cancel and use Load + Unlock + Rescan instead.
+The seed phrase restores your Taproot and P2MR addresses and their funds. The restore keeps checking P2MR addresses until it finds 20 unused in a row. P2MR keys imported from a separate seed are not in the phrase: restore those from your wallet backup.
+
+Continue with restore?</source>
+        <translation>要使用助记词恢复钱包“%1”吗？
+
+这将创建一个新的命名钱包，用于迁移或恢复。
+如果本机已有此钱包，请取消，然后依次加载、解锁并重新扫描现有钱包。
+助记词可恢复您的 Taproot 和 P2MR 地址及其中的资金。 恢复时会持续检查 P2MR 地址，直到连续发现 20 个未使用的地址。 本助记词不含从其他助记词导入的 P2MR 密钥。请从钱包备份恢复这些密钥。
+
+继续恢复吗？</translation>
+    </message>
+    <message>
+        <source>Wallet &apos;%1&apos; was restored, but its P2MR addresses were not recovered (%2).
+
+Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock it, then click Rescan Wallet.</source>
+        <translation>钱包“%1”已恢复，但未能恢复 P2MR 地址（%2）。
+
+Taproot 地址已恢复。如需恢复 P2MR 资金，请打开“钱包”，解锁后点击“重新扫描钱包”。</translation>
+    </message>
+    <message>
+        <source>The wallet is still unlocked. Lock it now in Wallet.</source>
+        <translation>钱包仍处于解锁状态。请立即到“钱包”页面锁定。</translation>
+    </message>
+    <message>
+        <source>Wallet &apos;%1&apos; was restored, but its chain rescan failed%2, so its balance and history may be incomplete. Open Wallet and click Rescan Wallet.</source>
+        <translation>钱包“%1”已恢复，但重新扫描区块链失败%2。余额和历史记录可能不完整。请打开“钱包”，点击“重新扫描钱包”。</translation>
+    </message>
+    <message>
+        <source>✅ Restore complete: this wallet&apos;s history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>✅ 恢复完成。已核对钱包历史，并检查 P2MR 地址，直至连续发现 20 个未使用地址。</translation>
+    </message>
+    <message>
+        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>🔒 恢复未完成。请解锁钱包以查找历史记录和 P2MR 资金。在此之前，余额可能不完整。</translation>
+    </message>
+    <message>
+        <source>⏳ Restore in progress: finding this wallet&apos;s history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>⏳ 正在恢复，查找钱包历史和 P2MR 资金。完成前余额可能不完整。</translation>
+    </message>
+    <message>
+        <source>⚠️ The restore stopped before it finished finding this wallet&apos;s funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>⚠️ 尚未完成资金查找，恢复就已停止。 如钱包已锁定，请先解锁，再点击“重新扫描钱包”。</translation>
+    </message>
+    <message>
+        <source>⚠️ This wallet&apos;s P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>⚠️ 此钱包缺少 P2MR 主密钥，无法通过助记词恢复这些 P2MR 资金。请从钱包备份恢复。</translation>
+    </message>
+    <message>
+        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>⚠️ 部分内容未能恢复%1。 如钱包已锁定，请先解锁，再点击“重新扫描钱包”。</translation>
+    </message>
+</context>
+<context>
+    <name>RecoveryWordsPolicy</name>
+    <message>
+        <source>&lt;b&gt;Your recovery words are not confirmed.&lt;/b&gt; Write them on paper, keep them offline, then confirm. Back up imported keys separately.</source>
+        <translation>&lt;b&gt;尚未确认恢复词。&lt;/b&gt;请将恢复词写在纸上，离线妥善保管，然后确认。请单独备份导入的密钥。</translation>
+    </message>
+    <message>
+        <source>Show my recovery words</source>
+        <translation>显示恢复词</translation>
+    </message>
+    <message>
+        <source>I have written down these words and my passphrase</source>
+        <translation>我已写下这些恢复词和附加口令</translation>
+    </message>
+    <message>
+        <source>I have written these words down</source>
+        <translation>我已写下这些恢复词</translation>
+    </message>
+</context>
+<context>
+    <name>ConnectionManager</name>
+    <message>
+        <source>All queued RPC calls processed</source>
+        <translation>已处理队列中的所有 RPC 调用</translation>
+    </message>
+    <message>
+        <source>Connecting to daemon...</source>
+        <translation>正在连接守护进程...</translation>
+    </message>
+    <message>
+        <source>Disconnected from daemon</source>
+        <translation>已断开与守护进程的连接</translation>
+    </message>
+    <message>
+        <source>Lost connection to daemon</source>
+        <translation>与守护进程的连接中断</translation>
+    </message>
+    <message>
+        <source>Lost connection to daemon (cookie missing)</source>
+        <translation>与守护进程的连接中断（缺少 Cookie）</translation>
+    </message>
+    <message>
+        <source>Node is not ready yet; checking again every 30 seconds</source>
+        <translation>节点尚未就绪，每 30 秒重新检查一次</translation>
+    </message>
+    <message>
+        <source>RPC call '%1' queued (daemon not connected)</source>
+        <translation>RPC 调用“%1”已加入队列（未连接守护进程）</translation>
+    </message>
+    <message>
+        <source>Reconnecting in %1 s…</source>
+        <translation>将在 %1 秒后重新连接…</translation>
+    </message>
+    <message>
+        <source>Waiting for the daemon to finish starting…</source>
+        <translation>正在等待守护进程完成启动…</translation>
+    </message>
+    <message>
+        <source>✅ Connected to daemon</source>
+        <translation>✅ 已连接守护进程</translation>
+    </message>
+</context>
+<context>
+    <name>InfoRow</name>
+    <message>
+        <source>Connections</source>
+        <translation>连接数</translation>
+    </message>
+    <message>
+        <source>Headers</source>
+        <translation>区块头</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>高度</translation>
+    </message>
+    <message>
+        <source>Next Reward</source>
+        <translation>下一次奖励</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>下次减半</translation>
+    </message>
+    <message>
+        <source>Supply</source>
+        <translation>供应量</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>设置此钱包时删除了 %1 条此链中不包含的记录。这些记录列在 %2 中，设置前的完整钱包副本保存为 %3，两者都位于钱包文件夹中。您的密钥未改变，余额现已与此链一致。</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>设置此钱包时删除了 1 条此链中不包含的记录。该记录列在 %1 中，设置前的完整钱包副本保存为 %2，两者都位于钱包文件夹中。您的密钥未改变，余额现已与此链一致。</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>其中一些是从未确认的付款。再次向同一人付款之前，请先与对方核实：旧付款之后仍可能被确认。</translation>
+    </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>该记录是一笔从未确认的付款。再次向同一人付款之前，请先与对方核实：旧付款之后仍可能被确认。</translation>
     </message>
 </context>
 </TS>

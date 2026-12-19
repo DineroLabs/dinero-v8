@@ -20,6 +20,7 @@
 #pragma once
 
 #include <QString>
+#include <Qt>
 #include <QVector>
 
 class QCoreApplication;
@@ -48,6 +49,9 @@ QVector<Language> AvailableLanguages();
 // Chosen language code, or English when unset or when the stored value names a
 // language this build has no catalog for.
 QString CurrentLanguageCode();
+
+// Query text direction without changing the system or numeric locale.
+Qt::LayoutDirection TextDirection(const QString& code);
 
 // Persist the chosen language. Takes effect on the next start by design.
 void SetLanguageCode(const QString& code);

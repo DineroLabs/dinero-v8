@@ -1,8 +1,6 @@
 # Downloads and Releases
 
-Most users should use the current stable `v8.1.3` release from the Releases page:
-
-https://github.com/DineroLabs/dinero-v8/releases
+Most users should install from the [latest stable release](https://github.com/DineroLabs/dinero-v8/releases/latest).
 
 The source tree is mainly for developers and operators. If you are not intentionally building from source, use the release assets.
 
@@ -16,5 +14,5 @@ The source tree is mainly for developers and operators. If you are not intention
 
 When checksums or signatures are provided, verify the release asset before running it.
 
-The repository contains older release candidates for provenance. Use `v8.1.3`
-unless a maintainer has asked you to test a specific older build.
+Older releases and release candidates remain available for reference. Choose a
+specific older build or release candidate only when intentionally testing it.

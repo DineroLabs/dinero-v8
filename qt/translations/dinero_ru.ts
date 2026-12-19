@@ -31,7 +31,7 @@
     <message>
         <location filename="../src/aipanel.cpp" line="272"/>
         <source>/opt/homebrew/bin/claude</source>
-        <translation type="unfinished"></translation>
+        <translation>/opt/homebrew/bin/claude</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="300"/>
@@ -42,12 +42,12 @@
         <location filename="../src/aipanel.cpp" line="303"/>
         <location filename="../src/aipanel.cpp" line="408"/>
         <source>http://localhost:11434</source>
-        <translation type="unfinished"></translation>
+        <translation>http://localhost:11434</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="309"/>
         <source>llama3.2</source>
-        <translation type="unfinished"></translation>
+        <translation>llama3.2</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="323"/>
@@ -97,12 +97,12 @@
     <message>
         <location filename="../src/aipanel.cpp" line="401"/>
         <source>pip install mlx-lm  |  python -m mlx_lm.server --model &lt;model&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>pip install mlx-lm  |  python -m mlx_lm.server --model &lt;model&gt;</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="406"/>
         <source>http://localhost:8080</source>
-        <translation type="unfinished"></translation>
+        <translation>http://localhost:8080</translation>
     </message>
     <message>
         <location filename="../src/aipanel.cpp" line="421"/>
@@ -324,6 +324,22 @@
         <source>❌ No password provided</source>
         <translation>❌ Пароль не указан</translation>
     </message>
+    <message>
+        <source>Taproot Address:</source>
+        <translation>Адрес Taproot:</translation>
+    </message>
+    <message>
+        <source>Quantum-Safe (P2MR) Address:</source>
+        <translation>Квантово-устойчивый адрес (P2MR):</translation>
+    </message>
+    <message>
+        <source>Private (Orchard) Address:</source>
+        <translation>Приватный адрес (Orchard):</translation>
+    </message>
+    <message>
+        <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
+        <translation>Кошелёк создан и разблокирован. Можно получать средства на адреса Taproot и P2MR. Для приватного получения откройте «Защищённые» → Orchard и настройте счёт Orchard, когда кнопка станет доступна.</translation>
+    </message>
 </context>
 <context>
     <name>ConfirmSeedPage</name>
@@ -480,6 +496,104 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <translation>Прежде чем продолжить, вы должны записать свою сид-фразу.
 
 Без этой резервной копии вы не сможете восстановить кошелёк, если компьютер будет утерян или повреждён.</translation>
+    </message>
+    <message>
+        <source>Your node is still loading its starting snapshot. No wallet was created. Retry in a few minutes.</source>
+        <translation>Узел ещё загружает начальный снимок. Кошелёк не создан. Повторите попытку через несколько минут.</translation>
+    </message>
+    <message>
+        <source>Orchard history is still downloading and verifying. No wallet was created.</source>
+        <translation>Загрузка и проверка истории Orchard продолжаются. Кошелёк не создан.</translation>
+    </message>
+    <message>
+        <source>Error creating wallet: </source>
+        <translation>Ошибка создания кошелька: </translation>
+    </message>
+    <message>
+        <source>Rollback warning:</source>
+        <translation>Предупреждение об откате:</translation>
+    </message>
+    <message>
+        <source>Still verifying Orchard history. Keep this window open; the wallet creation request is still running.</source>
+        <translation>Проверка истории Orchard продолжается. Оставьте окно открытым, запрос на создание кошелька ещё обрабатывается.</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Keep your recovery words private.&lt;/b&gt; Anyone who knows them can use your funds. Write them on paper and keep them safe. Avoid screenshots or digital copies.</source>
+        <translation>&lt;b&gt;Держите слова восстановления в тайне.&lt;/b&gt; Каждый, кто их знает, может потратить ваши средства. Запишите их на бумаге и храните в надёжном месте. Не делайте снимки экрана и цифровые копии.</translation>
+    </message>
+    <message>
+        <source>Checking Orchard history before creating the wallet...</source>
+        <translation>Проверка истории Orchard перед созданием кошелька…</translation>
+    </message>
+    <message>
+        <source>Retry wallet creation</source>
+        <translation>Повторить создание кошелька</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;Фраза BIP39 восстанавливает адреса Taproot в поддерживаемых кошельках Dinero.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; — адреса для мобильных платежей&lt;br&gt;✅ &lt;b&gt;Квантовая устойчивость:&lt;/b&gt; назначение 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; — адреса с ML-DSA-65 в Qt&lt;br&gt;&lt;br&gt;Ключи P2MR выводятся из той же фразы. Восстановление по ней возвращает эти ключи и средства. Дополнительная резервная копия кошелька нужна только для ключей P2MR, импортированных из другой фразы.</translation>
+    </message>
+    <message>
+        <source>Write down these 12 words for wallet &apos;%1&apos;. Keep them safe and NEVER share them.</source>
+        <translation>Запишите эти 12 слов для кошелька «%1». Храните их в надёжном месте и НИКОМУ не сообщайте.</translation>
+    </message>
+    <message>
+        <source>Orchard history verified. Finalizing wallet setup...</source>
+        <translation>История Orchard проверена. Завершение настройки кошелька…</translation>
+    </message>
+    <message>
+        <source>Orchard history: %1 of %2 blocks verified. Wallet setup will continue automatically.</source>
+        <translation>История Orchard · проверено блоков %1 из %2. Настройка кошелька продолжится автоматически.</translation>
+    </message>
+    <message>
+        <source>Orchard blocks received. Verifying final history state before wallet setup...</source>
+        <translation>Блоки Orchard получены. Итоговая проверка истории перед настройкой кошелька…</translation>
+    </message>
+    <message>
+        <source>Connecting to peers and checking Orchard history. Wallet setup will continue automatically.</source>
+        <translation>Подключение к пирам и проверка истории Orchard. Настройка кошелька продолжится автоматически.</translation>
+    </message>
+    <message>
+        <source>Waiting here and retrying automatically while the node catches up.</source>
+        <translation>Подождите здесь. Пока узел синхронизируется, попытки повторяются автоматически.</translation>
+    </message>
+    <message>
+        <source>Press Retry when the node is ready.</source>
+        <translation>Когда узел будет готов, нажмите «Повторить».</translation>
+    </message>
+    <message>
+        <source>Preparing wallet &apos;%1&apos;. Orchard history may continue loading after your wallet is ready...</source>
+        <translation>Подготовка кошелька «%1». История Orchard может загружаться и после того, как кошелёк будет готов…</translation>
+    </message>
+    <message>
+        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>❌ Ошибка: кошелёк создан, но фраза восстановления не получена.</translation>
+    </message>
+    <message>
+        <source>Mnemonic export fallback also returned no seed.</source>
+        <translation>Повторный экспорт другим способом также не вернул фразу восстановления.</translation>
+    </message>
+    <message>
+        <source>Rollback warning:
+%1</source>
+        <translation>Предупреждение при откате:
+%1</translation>
+    </message>
+    <message>
+        <source>Mnemonic export fallback failed: %1</source>
+        <translation>Не удалось экспортировать фразу восстановления другим способом: %1</translation>
+    </message>
+    <message>
+        <source>Wallet not created</source>
+        <translation>Кошелёк не создан</translation>
+    </message>
+    <message>
+        <source>Your existing wallet files remain in their original data folder.</source>
+        <translation>Файлы существующих кошельков остаются в исходной папке данных.</translation>
+    </message>
+    <message>
+        <source>No wallet was created. This folder uses an older snapshot. A new wallet needs a separate folder with current blockchain data.</source>
+        <translation>Кошелёк не создан. В этой папке используется старый снимок состояния. Для нового кошелька нужна отдельная папка с актуальными данными блокчейна.</translation>
     </message>
 </context>
 <context>
@@ -722,6 +836,88 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <location filename="../src/dpiwidget.cpp" line="508"/>
         <location filename="../src/dpiwidget.cpp" line="773"/>
         <source>EXPIRED</source>
+        <translation>ИСТЁК</translation>
+    </message>
+    <message>
+        <source>Request a payment</source>
+        <translation>Запросить платёж</translation>
+    </message>
+    <message>
+        <source>Expires in:</source>
+        <translation>Истекает через:</translation>
+    </message>
+    <message>
+        <source>Your invoice</source>
+        <translation>Ваш счёт</translation>
+    </message>
+    <message>
+        <source>Your invoice and its QR code will appear here.
+Share it with the payer from the Dinero phone app (DineroDPI) or another Dinero wallet.</source>
+        <translation>Здесь появятся счёт и его QR-код.
+Отправьте счёт плательщику через мобильное приложение DineroDPI или другой кошелёк Dinero.</translation>
+    </message>
+    <message>
+        <source>Pays to:</source>
+        <translation>Получатель:</translation>
+    </message>
+    <message>
+        <source>Invoice time remaining in seconds</source>
+        <translation>Оставшийся срок действия счёта в секундах</translation>
+    </message>
+    <message>
+        <source>Copy invoice</source>
+        <translation>Копировать счёт</translation>
+    </message>
+    <message>
+        <source>Confirm you were paid</source>
+        <translation>Проверить получение оплаты</translation>
+    </message>
+    <message>
+        <source>Paste the payment package the payer sent you:</source>
+        <translation>Вставьте пакет платежа от плательщика:</translation>
+    </message>
+    <message>
+        <source>Pay an invoice</source>
+        <translation>Оплатить счёт</translation>
+    </message>
+    <message>
+        <source>Paste an invoice, a dinero: payment link or a Dinero address, for example from the Dinero phone app (DineroDPI):</source>
+        <translation>Вставьте счёт, ссылку для оплаты dinero: или адрес Dinero, например из мобильного приложения DineroDPI:</translation>
+    </message>
+    <message>
+        <source>Paste invoice, payment link or address here...</source>
+        <translation>Вставьте счёт, ссылку на оплату или адрес…</translation>
+    </message>
+    <message>
+        <source>Invoice details</source>
+        <translation>Детали счёта</translation>
+    </message>
+    <message>
+        <source>Plain payment: no payment package is produced, so the recipient confirms it in their own wallet.</source>
+        <translation>При обычной оплате пакет не создаётся. Получатель проверяет поступление в своём кошельке.</translation>
+    </message>
+    <message>
+        <source>Payment package</source>
+        <translation>Платёжный пакет</translation>
+    </message>
+    <message>
+        <source>Send this to the person you paid, so they can confirm the payment:</source>
+        <translation>Отправьте это получателю для подтверждения платежа:</translation>
+    </message>
+    <message>
+        <source>Copy package</source>
+        <translation>Копировать пакет</translation>
+    </message>
+    <message>
+        <source>Continue in Send</source>
+        <translation>Продолжить в разделе «Отправить»</translation>
+    </message>
+    <message>
+        <source>Expires %1 (local time)</source>
+        <translation>Срок до %1 (местное время)</translation>
+    </message>
+    <message>
+        <source>Expired</source>
         <translation>ИСТЁК</translation>
     </message>
 </context>
@@ -1334,7 +1530,7 @@ PSBT здесь означает «частично подписанная тр�
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="278"/>
         <source>/Volumes/COLDCARD/unsigned.psbt</source>
-        <translation type="unfinished"></translation>
+        <translation>/Volumes/COLDCARD/unsigned.psbt</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="280"/>
@@ -1360,7 +1556,7 @@ PSBT здесь означает «частично подписанная тр�
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="312"/>
         <source>/Volumes/COLDCARD/signed.psbt</source>
-        <translation type="unfinished"></translation>
+        <translation>/Volumes/COLDCARD/signed.psbt</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="328"/>
@@ -1869,6 +2065,254 @@ Click &apos;Detect Devices&apos; to check whether this daemon build can see conn
         <location filename="../src/hardwarewalletwidget.cpp" line="1660"/>
         <source>Hardware Wallet</source>
         <translation>Аппаратный кошелёк</translation>
+    </message>
+    <message>
+        <source>Hardware Wallet Integration</source>
+        <translation>Интеграция с аппаратными кошельками</translation>
+    </message>
+    <message>
+        <source>Next signing step</source>
+        <translation>Следующий шаг подписания</translation>
+    </message>
+    <message>
+        <source>How it works</source>
+        <translation>Как это работает</translation>
+    </message>
+    <message>
+        <source>Export to Hardware Wallet</source>
+        <translation>Экспортировать в аппаратный кошелёк</translation>
+    </message>
+    <message>
+        <source>Import from Hardware Wallet</source>
+        <translation>Импортировать из аппаратного кошелька</translation>
+    </message>
+    <message>
+        <source>Analyze Dinero PSBT</source>
+        <translation>Проанализировать Dinero PSBT</translation>
+    </message>
+    <message>
+        <source>Sign via Connected USB</source>
+        <translation>Подписать через подключённый USB</translation>
+    </message>
+    <message>
+        <source>Finalize Dinero PSBT</source>
+        <translation>Завершить Dinero PSBT</translation>
+    </message>
+    <message>
+        <source>Broadcast Transaction</source>
+        <translation>Транслировать транзакцию</translation>
+    </message>
+    <message>
+        <source>QR Code Workflow</source>
+        <translation>Работа с QR-кодами</translation>
+    </message>
+    <message>
+        <source>QR Code Display</source>
+        <translation>Отображение QR-кода</translation>
+    </message>
+    <message>
+        <source>Show QR Code</source>
+        <translation>Показать QR-код</translation>
+    </message>
+    <message>
+        <source>Scan Signed QR</source>
+        <translation>Сканировать подписанный QR-код</translation>
+    </message>
+    <message>
+        <source>USB Hardware Wallets</source>
+        <translation>USB-аппаратные кошельки</translation>
+    </message>
+    <message>
+        <source>Device Detection</source>
+        <translation>Обнаружение устройств</translation>
+    </message>
+    <message>
+        <source>Detect Devices</source>
+        <translation>Обнаружить устройства</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Подключить</translation>
+    </message>
+    <message>
+        <source>Address Verification</source>
+        <translation>Проверка адреса</translation>
+    </message>
+    <message>
+        <source>Get Address</source>
+        <translation>Получить адрес</translation>
+    </message>
+    <message>
+        <source>Verify on Device</source>
+        <translation>Проверить на устройстве</translation>
+    </message>
+    <message>
+        <source>Watch-Only Descriptor Export</source>
+        <translation>Экспорт дескриптора только для наблюдения</translation>
+    </message>
+    <message>
+        <source>Export Account Descriptors</source>
+        <translation>Экспортировать дескрипторы учётной записи</translation>
+    </message>
+    <message>
+        <source>Import Into Active Wallet</source>
+        <translation>Импортировать в активный кошелёк</translation>
+    </message>
+    <message>
+        <source>Activity Log</source>
+        <translation>Журнал действий</translation>
+    </message>
+    <message>
+        <source>Detecting USB hardware wallets...</source>
+        <translation>Обнаружение USB-аппаратных кошельков...</translation>
+    </message>
+    <message>
+        <source>Disconnecting active USB session...</source>
+        <translation>Отключение активного сеанса USB...</translation>
+    </message>
+    <message>
+        <source>Opening USB session...</source>
+        <translation>Открытие сеанса USB...</translation>
+    </message>
+    <message>
+        <source>Fetching address from active USB session...</source>
+        <translation>Получение адреса из активного сеанса USB...</translation>
+    </message>
+    <message>
+        <source>Waiting for device address confirmation...</source>
+        <translation>Ожидание подтверждения адреса на устройстве...</translation>
+    </message>
+    <message>
+        <source>Exporting account descriptors...</source>
+        <translation>Экспорт дескрипторов учётной записи...</translation>
+    </message>
+    <message>
+        <source>Importing watch-only descriptors into the active wallet...</source>
+        <translation>Импорт дескрипторов только для наблюдения в активный кошелёк...</translation>
+    </message>
+    <message>
+        <source>PSBT analysis failed; QR was not displayed.</source>
+        <translation>Не удалось проанализировать PSBT; QR-код не отображён.</translation>
+    </message>
+    <message>
+        <source>USB operation failed</source>
+        <translation>Не удалось выполнить операцию USB</translation>
+    </message>
+    <message>
+        <source>USB signing failed</source>
+        <translation>Не удалось выполнить подписание через USB</translation>
+    </message>
+    <message>
+        <source>Operation failed</source>
+        <translation>Не удалось выполнить операцию</translation>
+    </message>
+    <message>
+        <source>Export complete</source>
+        <translation>Экспорт завершён</translation>
+    </message>
+    <message>
+        <source>Export failed</source>
+        <translation>Не удалось выполнить экспорт</translation>
+    </message>
+    <message>
+        <source>Import failed</source>
+        <translation>Не удалось выполнить импорт</translation>
+    </message>
+    <message>
+        <source>Analysis complete; QR ready</source>
+        <translation>Анализ завершён; QR-код готов</translation>
+    </message>
+    <message>
+        <source>Analysis complete</source>
+        <translation>Анализ завершён</translation>
+    </message>
+    <message>
+        <source>Analysis failed</source>
+        <translation>Не удалось выполнить анализ</translation>
+    </message>
+    <message>
+        <source>No address returned</source>
+        <translation>Адрес не возвращён</translation>
+    </message>
+    <message>
+        <source>Account descriptors exported</source>
+        <translation>Дескрипторы учётной записи экспортированы</translation>
+    </message>
+    <message>
+        <source>Descriptor import returned an unexpected response</source>
+        <translation>Импорт дескрипторов вернул неожиданный ответ</translation>
+    </message>
+    <message>
+        <source>Descriptor import returned incomplete results</source>
+        <translation>Импорт дескрипторов вернул неполные результаты</translation>
+    </message>
+    <message>
+        <source>Watch-only descriptor import failed</source>
+        <translation>Не удалось импортировать дескрипторы только для наблюдения</translation>
+    </message>
+    <message>
+        <source>Watch-only descriptors imported into the active wallet</source>
+        <translation>Дескрипторы только для наблюдения импортированы в активный кошелёк</translation>
+    </message>
+    <message>
+        <source>Finalize failed</source>
+        <translation>Не удалось выполнить завершение</translation>
+    </message>
+    <message>
+        <source>Finalized. Ready to broadcast</source>
+        <translation>Завершено. Готово к трансляции</translation>
+    </message>
+    <message>
+        <source>Finalization incomplete</source>
+        <translation>Завершение выполнено не полностью</translation>
+    </message>
+    <message>
+        <source>Broadcast failed</source>
+        <translation>Не удалось выполнить трансляцию</translation>
+    </message>
+    <message>
+        <source>Broadcast submitted   ·   Check confirmations in Transactions.</source>
+        <translation>Отправлено на трансляцию · Проверьте подтверждения в разделе «Транзакции».</translation>
+    </message>
+    <message>
+        <source>No USB hardware wallets found</source>
+        <translation>USB-аппаратные кошельки не найдены</translation>
+    </message>
+    <message>
+        <source>Device detection failed</source>
+        <translation>Не удалось обнаружить устройства</translation>
+    </message>
+    <message>
+        <source>USB session closed</source>
+        <translation>Сеанс USB закрыт</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Отключить</translation>
+    </message>
+    <message>
+        <source>3 of 3   ·   Ready to broadcast. Check the destination and fee once more.</source>
+        <translation>3 из 3 · Готово к отправке. Ещё раз проверьте адрес и комиссию.</translation>
+    </message>
+    <message>
+        <source>2 of 3   ·   Review on the device, collect signatures and finalize.</source>
+        <translation>2 из 3 · Проверьте на устройстве, соберите подписи и завершите.</translation>
+    </message>
+    <message>
+        <source>1 of 3   ·   Load a transaction by file, QR code or from Send.</source>
+        <translation>1 из 3 · Загрузите транзакцию из файла, QR-кода или раздела «Отправить».</translation>
+    </message>
+    <message>
+        <source>Signed Dinero PSBT ready to broadcast</source>
+        <translation>Подписанная Dinero PSBT готова к трансляции</translation>
+    </message>
+    <message>
+        <source>Signed Dinero PSBT imported</source>
+        <translation>Подписанная Dinero PSBT импортирована</translation>
+    </message>
+    <message>
+        <source>Dinero PSBT still needs more signatures</source>
+        <translation>Для Dinero PSBT всё ещё нужны дополнительные подписи</translation>
     </message>
 </context>
 <context>
@@ -2411,13 +2855,6 @@ Validation requires that node&apos;s authenticated blockchain RPC.</source>
         <translation>💰 Баланс</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2937"/>
-        <location filename="../src/mainwindow.cpp" line="2999"/>
-        <location filename="../src/mainwindow.cpp" line="3004"/>
-        <source>0.00 DIN</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2940"/>
         <source>Total wallet balance: public and shielded funds, including covenant-locked value. See Shielded for funds available for ordinary private payments.</source>
         <translation>Общий баланс кошелька: публичные и экранированные средства, включая заблокированные ковенантами. Средства, доступные для обычных приватных платежей, см. в разделе «Экранированные».</translation>
@@ -2430,7 +2867,7 @@ Validation requires that node&apos;s authenticated blockchain RPC.</source>
         <location filename="../src/mainwindow.cpp" line="5899"/>
         <location filename="../src/mainwindow.cpp" line="14200"/>
         <source>0.00000000 DIN</source>
-        <translation type="unfinished"></translation>
+        <translation>0.00000000 DIN</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2955"/>
@@ -2530,7 +2967,7 @@ Select private/transparent on the Send tab.</source>
     <message>
         <location filename="../src/mainwindow.cpp" line="3087"/>
         <source>din1...</source>
-        <translation type="unfinished"></translation>
+        <translation>din1...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3091"/>
@@ -2916,7 +3353,7 @@ Amounts and recipients are public. Choose Private covenants for payments to one 
         <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
         <translation>&lt;h2&gt;⛏️ Майнинг&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Используйте майнер из командной строки:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Создайте адрес на вкладке «Кошелёк»&lt;/p&gt;&lt;p&gt;2. Выполните в терминале:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
-  --address ВАШ_АДРЕС --threads 8&lt;/pre&gt;</translation>
+  --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4124"/>
@@ -4159,7 +4596,7 @@ Would you like to unlock your wallet now?</source>
 
 Please generate a new Taproot address first:
 1. Go to Receive tab
-2. Click &apos;New Transparent Address&apos; to generate a Taproot address
+2. Click &apos;New Taproot Address&apos; to generate a Taproot address
 3. Return here and click &apos;Use Wallet&apos; again</source>
         <translation>В вашем кошельке не найдено адресов.
 
@@ -4326,7 +4763,7 @@ Please start the daemon first:
 Steps to set up mining:
 1. Go to the Receive tab
 2. Unlock your wallet (if encrypted)
-3. Click &apos;New Transparent Address&apos; to generate a Taproot address
+3. Click &apos;New Taproot Address&apos; to generate a Taproot address
 4. Return here and click &apos;Use Wallet&apos;
 
 Mining rewards will be sent to your wallet&apos;s Taproot address.</source>
@@ -4335,7 +4772,7 @@ Mining rewards will be sent to your wallet&apos;s Taproot address.</source>
 Шаги для настройки майнинга:
 1. Перейдите на вкладку «Получить»
 2. Разблокируйте кошелёк (если он зашифрован)
-3. Нажмите «Новый прозрачный адрес», чтобы создать адрес Taproot
+3. Нажмите «Новый адрес Taproot», чтобы создать адрес Taproot
 4. Вернитесь сюда и нажмите «Использовать кошелёк»
 
 Награды за майнинг будут отправляться на адрес Taproot вашего кошелька.</translation>
@@ -4346,7 +4783,7 @@ Mining rewards will be sent to your wallet&apos;s Taproot address.</source>
         <location filename="../src/mainwindow.cpp" line="11988"/>
         <location filename="../src/mainwindow.cpp" line="12746"/>
         <source>0.00 MH/s</source>
-        <translation>0,00 MH/s</translation>
+        <translation>0.00 MH/s</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11678"/>
@@ -4631,7 +5068,7 @@ Quantum-safe P2MR: m/88&apos;/1448&apos;/0&apos;/0/i, din1r...</source>
     <message>
         <location filename="../src/mainwindow.cpp" line="13089"/>
         <source>OK</source>
-        <translation>ОК</translation>
+        <translation>OK</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="13102"/>
@@ -5075,7 +5512,7 @@ Use Encrypt Wallet to protect private keys.</source>
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
-• SAVE YOUR 12-WORD SEED PHRASE - it&apos;s the only backup!
+• SAVE YOUR 12-WORD SEED PHRASE and keep a separate wallet backup for imported keys.
 
 Make sure you have written down your seed phrase.
 
@@ -5084,7 +5521,7 @@ Do you want to continue?</source>
 
 • Для разблокировки и траты монет вам понадобится пароль
 • После шифрования кошелёк будет заблокирован
-• СОХРАНИТЕ ВАШУ СИД-ФРАЗУ ИЗ 12 СЛОВ — это единственная резервная копия!
+• СОХРАНИТЕ ФРАЗУ ИЗ 12 СЛОВ и отдельную резервную копию кошелька для импортированных ключей.
 
 Убедитесь, что вы записали свою сид-фразу.
 
@@ -5206,11 +5643,6 @@ Leave recipient blank to shield to your own private lane.</source>
         <location filename="../src/mainwindow.cpp" line="14943"/>
         <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
         <translation>❌ PSBT для аппаратного кошелька пока не может тратить входы P2MR.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="14963"/>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware Wallet tab.</source>
-        <translation>✅ Отправка через аппаратный кошелёк подготовлена. Продолжите на вкладке «Аппаратный кошелёк».</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15031"/>
@@ -5367,10 +5799,10 @@ Would you like to unlock your wallet now?</source>
         <location filename="../src/mainwindow.cpp" line="15620"/>
         <source>To request a block template, enter a Taproot mining address first.
 
-Tip: Wallet → Receive → New Transparent Address generates a Taproot (din1p/tdin1p/rdin1p) address by default.</source>
+Tip: Wallet → Receive → New Taproot Address generates a Taproot (din1p/tdin1p/rdin1p) address by default.</source>
         <translation>Чтобы запросить шаблон блока, сначала введите адрес Taproot для майнинга.
 
-Совет: «Кошелёк» → «Получить» → «Новый прозрачный адрес» по умолчанию создаёт адрес Taproot (din1p/tdin1p/rdin1p).</translation>
+Совет: «Кошелёк» → «Получить» → «Новый адрес Taproot» по умолчанию создаёт адрес Taproot (din1p/tdin1p/rdin1p).</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15641"/>
@@ -5430,7 +5862,7 @@ Label,Address</source>
         <translation>В CSV-файле не найдено корректных адресов Dinero.
 
 Ожидаемый формат:
-Метка,Адрес</translation>
+Label,Address</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15746"/>
@@ -5512,6 +5944,880 @@ Label,Address</source>
         <location filename="../src/mainwindow.cpp" line="16880"/>
         <source>Connection failed</source>
         <translation>Не удалось подключиться</translation>
+    </message>
+    <message>
+        <source>Dinero Wallet</source>
+        <translation>Кошелёк Dinero</translation>
+    </message>
+    <message>
+        <source>Starting Dinero.</source>
+        <translation>Запуск Dinero.</translation>
+    </message>
+    <message>
+        <source>No pending transactions in this local node</source>
+        <translation>На локальном узле нет ожидающих транзакций</translation>
+    </message>
+    <message>
+        <source>Validated chain height self-reported by the peer (extended ping).
+Shows — for peers on older builds that do not report it.</source>
+        <translation>Высота проверенной цепочки со слов самого пира (расширенный ping).
+Для старых версий без этих данных отображается —.</translation>
+    </message>
+    <message>
+        <source>My mining rewards</source>
+        <translation>Мои награды за майнинг</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;One recovery phrase for every address type:&lt;/b&gt; your BIP39 seed restores Taproot and P2MR addresses. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;Одна фраза для всех типов адресов.&lt;/b&gt; Фраза BIP39 восстанавливает адреса Taproot и P2MR. Дополнительная резервная копия кошелька нужна только для ключей P2MR, импортированных из другой фразы.</translation>
+    </message>
+    <message>
+        <source>About seed compatibility</source>
+        <translation>Совместимость фразы восстановления</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;Сохраните резервную копию кошелька и фразу восстановления.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Фраза BIP39&lt;/b&gt; восстанавливает адреса Taproot BIP86 (&lt;code&gt;din1p...&lt;/code&gt;) в поддерживаемых настольных и мобильных кошельках. Адреса &lt;b&gt;P2MR&lt;/b&gt; (&lt;code&gt;din1r...&lt;/code&gt;) используют квантово-устойчивые ключи. Ключи P2MR выводятся из той же фразы. Восстановление по ней возвращает эти ключи и средства. При восстановлении адреса P2MR проверяются до обнаружения 20 неиспользованных адресов подряд. Эта фраза не содержит ключей P2MR, импортированных из другой фразы. Восстановите их из резервной копии кошелька.&lt;br&gt;&lt;br&gt;✅ Компьютер (Qt Wallet) — полный узел, майнинг, Taproot, квантово-устойчивые получение и отправка P2MR&lt;br&gt;✅ Телефон — платежи Taproot с той же фразой в поддерживаемых приложениях</translation>
+    </message>
+    <message>
+        <source>Awaiting wallet</source>
+        <translation>Ожидание кошелька</translation>
+    </message>
+    <message>
+        <source>Share of public spendable funds held in quantum-safe P2MR outputs</source>
+        <translation>Доля доступных публичных средств в квантово-устойчивых выходах P2MR</translation>
+    </message>
+    <message>
+        <source>Orchard:</source>
+        <translation>Orchard:</translation>
+    </message>
+    <message>
+        <source>Retired pool:</source>
+        <translation>Старый пул:</translation>
+    </message>
+    <message>
+        <source>The shielded pool Orchard replaced. Funds still in it are listed here.</source>
+        <translation>Защищённый пул, который заменил Orchard. Здесь показаны оставшиеся в нём средства.</translation>
+    </message>
+    <message>
+        <source>Not yet spendable:</source>
+        <translation>Пока нельзя потратить:</translation>
+    </message>
+    <message>
+        <source>Pending</source>
+        <translation>В ожидании</translation>
+    </message>
+    <message>
+        <source>Mining (maturing)</source>
+        <translation>Майнинг (созревание)</translation>
+    </message>
+    <message>
+        <source>Taproot</source>
+        <translation>Taproot</translation>
+    </message>
+    <message>
+        <source>Quantum-safe (P2MR)</source>
+        <translation>Квантово-устойчивый (P2MR)</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>Проверить</translation>
+    </message>
+    <message>
+        <source>Public covenant</source>
+        <translation>Публичный Covenant</translation>
+    </message>
+    <message>
+        <source>Amounts and recipients are visible on-chain</source>
+        <translation>Суммы и получатели видны в блокчейне</translation>
+    </message>
+    <message>
+        <source>Private covenant</source>
+        <translation>Приватный Covenant</translation>
+    </message>
+    <message>
+        <source>Funded from shielded notes; requires network activation</source>
+        <translation>Использует защищённые ноты, требуется активация в сети</translation>
+    </message>
+    <message>
+        <source>Simple Lock: funds locked to one withdrawal address (CTV)
+Batch Payment: payment to multiple recipients (CTV)
+Recovery key, time lock and custom scripts are coming soon</source>
+        <translation>Простая блокировка — вывод только на один адрес (CTV)
+Групповой платёж — несколько получателей (CTV)
+Скоро появятся ключ восстановления, блокировка по времени и свои скрипты</translation>
+    </message>
+    <message>
+        <source>Estimated from the network&apos;s current block time. The lock starts at funding confirmation and is enforced in blocks, not wall-clock time.</source>
+        <translation>Оценка по текущему интервалу блоков. Блокировка начинается с подтверждения пополнения и отсчитывается в блоках, независимо от времени на часах.</translation>
+    </message>
+    <message>
+        <source>Send transaction</source>
+        <translation>Отправить транзакцию</translation>
+    </message>
+    <message>
+        <source>Hardware wallet PSBT</source>
+        <translation>PSBT для аппаратного кошелька</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Все</translation>
+    </message>
+    <message>
+        <source>New address</source>
+        <translation>Новый адрес</translation>
+    </message>
+    <message>
+        <source>Reload</source>
+        <translation>Перезагрузить</translation>
+    </message>
+    <message>
+        <source>Transaction history</source>
+        <translation>История транзакций</translation>
+    </message>
+    <message>
+        <source>Show older</source>
+        <translation>Показать более ранние</translation>
+    </message>
+    <message>
+        <source>Load more of this wallet&apos;s earlier transactions.</source>
+        <translation>Загрузить более ранние транзакции этого кошелька.</translation>
+    </message>
+    <message>
+        <source>Unspent outputs (UTXOs)</source>
+        <translation>Непотраченные выходы (UTXO)</translation>
+    </message>
+    <message>
+        <source>Hardware</source>
+        <translation>Устройства</translation>
+    </message>
+    <message>
+        <source>Swap</source>
+        <translation>Обмен</translation>
+    </message>
+    <message>
+        <source>Use your wallet&apos;s first Taproot receive address (requires unlock)</source>
+        <translation>Использовать первый адрес получения Taproot кошелька (нужна разблокировка)</translation>
+    </message>
+    <message>
+        <source>Block candidates:</source>
+        <translation>Блоки-кандидаты:</translation>
+    </message>
+    <message>
+        <source>Local block-target submissions. Pool and node acceptance is not confirmed here.</source>
+        <translation>Локальные заявки, достигшие цели блока. Здесь нет подтверждения принятия пулом или узлом.</translation>
+    </message>
+    <message>
+        <source>Target:</source>
+        <translation>Цель:</translation>
+    </message>
+    <message>
+        <source>Compact proof-of-work target (nBits); this can stay at the network&apos;s easiest allowed target.</source>
+        <translation>Компактная цель доказательства работы (nBits) может оставаться на самом лёгком разрешённом сетью уровне.</translation>
+    </message>
+    <message>
+        <source>Blocks found this mining session</source>
+        <translation>Блоки, найденные за сеанс майнинга</translation>
+    </message>
+    <message>
+        <source>Blocks Found This Session</source>
+        <translation>Блоков найдено за этот сеанс</translation>
+    </message>
+    <message>
+        <source>Target bits:</source>
+        <translation>Биты цели:</translation>
+    </message>
+    <message>
+        <source>Compact proof-of-work target (nBits).</source>
+        <translation>Компактная цель доказательства работы (nBits).</translation>
+    </message>
+    <message>
+        <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
+        <translation>Остановите демон и сохраните копии wallets/, hd_wallet/ и wallet_registry.db из его каталога данных.</translation>
+    </message>
+    <message>
+        <source>Stop Daemon Before Backup</source>
+        <translation>Остановите демон перед копированием</translation>
+    </message>
+    <message>
+        <source>Wallet databases can change while the daemon is running. Use Stop Daemon, wait for it to finish, then run Backup Wallet Data again.</source>
+        <translation>Пока работает демон, базы кошельков могут меняться. Нажмите «Остановить демон», дождитесь остановки и снова запустите копирование данных кошелька.</translation>
+    </message>
+    <message>
+        <source>Could not resolve the wallet or backup directory.</source>
+        <translation>Не удалось определить каталог кошелька или копии.</translation>
+    </message>
+    <message>
+        <source>Choose Another Backup Location</source>
+        <translation>Выберите другое место для копии</translation>
+    </message>
+    <message>
+        <source>Save the backup outside the daemon&apos;s data directory.</source>
+        <translation>Сохраните копию за пределами каталога данных демона.</translation>
+    </message>
+    <message>
+        <source>The wallet registry is missing. No complete wallet backup can be made.</source>
+        <translation>Реестр кошельков отсутствует. Создать полную резервную копию нельзя.</translation>
+    </message>
+    <message>
+        <source>The selected data directory is in use or cannot be locked. Stop every daemon using it, then retry the backup.</source>
+        <translation>Выбранный каталог данных занят или его нельзя заблокировать. Остановите все использующие его демоны и повторите копирование.</translation>
+    </message>
+    <message>
+        <source>Backup Incomplete</source>
+        <translation>Неполная резервная копия</translation>
+    </message>
+    <message>
+        <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
+        <translation>После остановки демона копирует wallets/, hd_wallet/, реестр кошельков и локальный ключ пула SV2.</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Обновления</translation>
+    </message>
+    <message>
+        <source>Check for updates and network upgrades</source>
+        <translation>Проверять обновления программы и сети</translation>
+    </message>
+    <message>
+        <source>Asks GitHub for the latest Dinero release and any scheduled network upgrade. Nothing about you or your wallet is sent.</source>
+        <translation>Запрашивает у GitHub последнюю версию Dinero и запланированные обновления сети. Данные о вас и кошельке не отправляются.</translation>
+    </message>
+    <message>
+        <source>This recovered wallet supports public transfers only</source>
+        <translation>Этот восстановленный кошелёк поддерживает только публичные переводы</translation>
+    </message>
+    <message>
+        <source>This recovered wallet supports public transfers only.</source>
+        <translation>Этот восстановленный кошелёк поддерживает только публичные переводы.</translation>
+    </message>
+    <message>
+        <source>Funds can only go to the listed recipients, in exactly these amounts. Everything is visible on-chain.</source>
+        <translation>Средства могут поступить только указанным получателям и строго в этих суммах. Все данные видны в блокчейне.</translation>
+    </message>
+    <message>
+        <source>Only the address above can receive these funds, after the lock period. Everything is visible on-chain.</source>
+        <translation>После истечения блокировки средства могут поступить только на адрес выше. Все данные видны в блокчейне.</translation>
+    </message>
+    <message>
+        <source>Ready. Create Contract shows a final confirmation before anything is sent.</source>
+        <translation>Готово. После нажатия «Создать контракт» появится последнее подтверждение перед отправкой.</translation>
+    </message>
+    <message>
+        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
+        <translation>Публичный баланс восстановлен · Публичные переводы доступны · Orchard и приватные операции недоступны</translation>
+    </message>
+    <message>
+        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
+        <translation>До завершения регистрации в Orchard восстановленный кошелёк использует существующие адреса.</translation>
+    </message>
+    <message>
+        <source>Mining Address Unavailable</source>
+        <translation>Адрес майнинга недоступен</translation>
+    </message>
+    <message>
+        <source>No Taproot Wallet Address</source>
+        <translation>В кошельке нет адреса Taproot</translation>
+    </message>
+    <message>
+        <source>The wallet&apos;s first Taproot receive address is unavailable. Check the Receive tab before using this wallet for mining.</source>
+        <translation>Первый адрес получения Taproot недоступен. Перед майнингом с этим кошельком проверьте вкладку «Получить».</translation>
+    </message>
+    <message>
+        <source>Wallet selected; balance current</source>
+        <translation>Кошелёк выбран · Баланс актуален</translation>
+    </message>
+    <message>
+        <source>Average fee rate, una per virtual byte</source>
+        <translation>Средняя ставка комиссии в una за виртуальный байт</translation>
+    </message>
+    <message>
+        <source>Transaction history is unavailable. Refresh to try again.</source>
+        <translation>История транзакций недоступна. Обновите для повторной попытки.</translation>
+    </message>
+    <message>
+        <source>UTXOs unavailable</source>
+        <translation>UTXOs недоступны</translation>
+    </message>
+    <message>
+        <source>Addresses are unavailable. Reload to try again.</source>
+        <translation>Адреса недоступны. Повторите загрузку.</translation>
+    </message>
+    <message>
+        <source>Wallet is catching up. Addresses will refresh automatically.</source>
+        <translation>Идёт синхронизация кошелька. Адреса обновятся автоматически.</translation>
+    </message>
+    <message>
+        <source>Wallet is catching up. Transaction history will refresh automatically.</source>
+        <translation>Идёт синхронизация кошелька. История транзакций обновится автоматически.</translation>
+    </message>
+    <message>
+        <source>Wallet not supported on this node yet</source>
+        <translation>Узел пока не поддерживает кошелёк</translation>
+    </message>
+    <message>
+        <source>Unlock wallet to finish setup</source>
+        <translation>Разблокируйте кошелёк для завершения настройки</translation>
+    </message>
+    <message>
+        <source>SOLO MINING</source>
+        <translation>СОЛО-МАЙНИНГ</translation>
+    </message>
+    <message>
+        <source>POOL  /  SV2</source>
+        <translation>ПУЛ / SV2</translation>
+    </message>
+    <message>
+        <source>DAEMON MINING</source>
+        <translation>МАЙНИНГ ДЕМОНА</translation>
+    </message>
+    <message>
+        <source>POOL MINING</source>
+        <translation>МАЙНИНГ В ПУЛЕ</translation>
+    </message>
+    <message>
+        <source>MINING</source>
+        <translation>МАЙНИНГ</translation>
+    </message>
+    <message>
+        <source>Recovery Words Not Confirmed</source>
+        <translation>Слова восстановления не подтверждены</translation>
+    </message>
+    <message>
+        <source>Node Still Starting</source>
+        <translation>Узел ещё запускается</translation>
+    </message>
+    <message>
+        <source>Dinero has not connected to its local node after five minutes.</source>
+        <translation>За пять минут Dinero не подключился к локальному узлу.</translation>
+    </message>
+    <message>
+        <source>Wallet selected; history recovering</source>
+        <translation>Кошелёк выбран · История восстанавливается</translation>
+    </message>
+    <message>
+        <source>Use your wallet&apos;s first Taproot receive address</source>
+        <translation>Использовать первый адрес получения Taproot кошелька</translation>
+    </message>
+    <message>
+        <source>Address Derivation Unavailable</source>
+        <translation>Выведение адреса недоступно</translation>
+    </message>
+    <message>
+        <source>This recovered wallet can send public transfers only.</source>
+        <translation>Этот восстановленный кошелёк поддерживает только публичные переводы.</translation>
+    </message>
+    <message>
+        <source>Estimated fee  %1 DIN at %2 una/vB
+Estimated total  %3 DIN</source>
+        <translation>Расчётная комиссия %1 DIN при ставке %2 una/vB
+Примерный итог %3 DIN</translation>
+    </message>
+    <message>
+        <source>The node sets the fee. The fee and final total are unknown.</source>
+        <translation>Комиссию задаёт узел. Комиссия и итоговая сумма пока неизвестны.</translation>
+    </message>
+    <message>
+        <source>The wallet, payment, or fee changed. Review the payment again.</source>
+        <translation>Изменился кошелёк, платёж или комиссия. Проверьте платёж заново.</translation>
+    </message>
+    <message>
+        <source>Hardware-wallet sends are unavailable for this recovered wallet.</source>
+        <translation>В этом восстановленном кошельке недоступна отправка через аппаратный кошелёк.</translation>
+    </message>
+    <message>
+        <source>Consolidation is unavailable for this recovered wallet.</source>
+        <translation>В этом восстановленном кошельке объединение недоступно.</translation>
+    </message>
+    <message>
+        <source>Node unavailable — retrying</source>
+        <translation>Узел недоступен — повторная попытка</translation>
+    </message>
+    <message>
+        <source>Public / Taproot</source>
+        <translation>Публичный / Taproot</translation>
+    </message>
+    <message>
+        <source>descriptor tracked</source>
+        <translation>дескриптор отслеживается</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Неизвестно</translation>
+    </message>
+    <message>
+        <source>Tracked</source>
+        <translation>Отслеживается</translation>
+    </message>
+    <message>
+        <source>%1 descriptor-backed contract(s). Spending is offered only when a confirmed matching covenant UTXO is discovered.</source>
+        <translation>Контрактов с дескриптором: %1. Расходование доступно только после обнаружения подходящего подтверждённого UTXO для Covenant.</translation>
+    </message>
+    <message>
+        <source>Simple Lock</source>
+        <translation>Простая блокировка</translation>
+    </message>
+    <message>
+        <source>Private</source>
+        <translation>Приватный</translation>
+    </message>
+    <message>
+        <source>Confidential</source>
+        <translation>Конфиденциально</translation>
+    </message>
+    <message>
+        <source>Public</source>
+        <translation>Публичный</translation>
+    </message>
+    <message>
+        <source>confidential</source>
+        <translation>конфиденциально</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>Блок %1</translation>
+    </message>
+    <message>
+        <source>Unconfirmed</source>
+        <translation>Не подтверждено</translation>
+    </message>
+    <message>
+        <source>Confirming (%1/6)</source>
+        <translation>Подтверждается (%1/6)</translation>
+    </message>
+    <message>
+        <source>Spent</source>
+        <translation>Потрачен</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Активен</translation>
+    </message>
+    <message>
+        <source>Spend Contract</source>
+        <translation>Потратить средства контракта</translation>
+    </message>
+    <message>
+        <source>Contract: %1 vout:%2
+Amount: %3 DIN
+
+Enter destination address:</source>
+        <translation>Контракт: %1 vout:%2
+Сумма: %3 DIN
+
+Введите адрес назначения:</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Spend Contract&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Contract UTXO:&lt;/b&gt; %1:%2&lt;br&gt;&lt;b&gt;Amount:&lt;/b&gt; %3 DIN&lt;br&gt;&lt;b&gt;Destination:&lt;/b&gt; %4&lt;br&gt;&lt;br&gt;The full contract balance (minus network fee) will be sent to the destination.</source>
+        <translation>&lt;b&gt;Потратить средства контракта&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;UTXO контракта:&lt;/b&gt; %1:%2&lt;br&gt;&lt;b&gt;Сумма:&lt;/b&gt; %3 DIN&lt;br&gt;&lt;b&gt;Получатель:&lt;/b&gt; %4&lt;br&gt;&lt;br&gt;Весь баланс контракта за вычетом сетевой комиссии будет отправлен получателю.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Contracts found: %1.</source>
+        <translation>Найдено контрактов: %1.</translation>
+    </message>
+    <message>
+        <source>Total visible value: %1 DIN.</source>
+        <translation>Видимая сумма: %1 DIN.</translation>
+    </message>
+    <message>
+        <source>Contract locks are transparent on-chain.</source>
+        <translation>Блокировки контрактов видны в блокчейне.</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Wallet backup:&lt;/b&gt; stop the daemon first, then copy wallet databases, HD wallet state, and wallet registry. Back up P2MR keys imported from a separate seed. This wallet&apos;s recovery phrase does not restore those keys. &lt;b&gt;Chain backup:&lt;/b&gt; optional; it can be large and can always be rebuilt by syncing again.</source>
+        <translation>&lt;b&gt;Копия кошелька:&lt;/b&gt; сначала остановите демон, затем скопируйте базы кошельков, состояние HD-кошелька и реестр кошельков. Эта фраза не содержит ключей P2MR, импортированных из другой фразы. Восстановите их из резервной копии кошелька. &lt;b&gt;Копия цепочки:&lt;/b&gt; необязательна и может занимать много места. Цепочку всегда можно восстановить повторной синхронизацией.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Активность</translation>
+    </message>
+    <message>
+        <source>Live node participation status. Manage Tor and relay controls in Settings → Network &amp; Privacy.</source>
+        <translation>Участие узла в сети в реальном времени. Управление Tor и ретрансляцией доступно в разделе «Настройки → Сеть и конфиденциальность».</translation>
+    </message>
+    <message>
+        <source>Network settings</source>
+        <translation>Настройки сети</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Проверка…</translation>
+    </message>
+    <message>
+        <source>REACHABILITY</source>
+        <translation>ДОСТУПНОСТЬ</translation>
+    </message>
+    <message>
+        <source>CONTRIBUTION</source>
+        <translation>ВКЛАД</translation>
+    </message>
+    <message>
+        <source>CONNECTIVITY</source>
+        <translation>ПОДКЛЮЧЕНИЯ</translation>
+    </message>
+    <message>
+        <source>Transaction</source>
+        <translation>Транзакция</translation>
+    </message>
+    <message>
+        <source>Fee</source>
+        <translation>Комиссия</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Размер</translation>
+    </message>
+    <message>
+        <source>Age</source>
+        <translation>Возраст</translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation>Расположение</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>Последняя активность</translation>
+    </message>
+    <message>
+        <source>Blocks Adv.</source>
+        <translation>Заявл. блоки</translation>
+    </message>
+    <message>
+        <source>Headers Adv.</source>
+        <translation>Заявл. заголовки</translation>
+    </message>
+    <message>
+        <source>Validated</source>
+        <translation>Проверено</translation>
+    </message>
+    <message>
+        <source>Client</source>
+        <translation>Клиент</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Тип</translation>
+    </message>
+    <message>
+        <source>Visibility</source>
+        <translation>Видимость</translation>
+    </message>
+    <message>
+        <source>Amount</source>
+        <translation>Сумма</translation>
+    </message>
+    <message>
+        <source>Created</source>
+        <translation>Создано</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Статус</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Действия</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Адрес</translation>
+    </message>
+    <message>
+        <source>Amount (DIN)</source>
+        <translation>Сумма (DIN)</translation>
+    </message>
+    <message>
+        <source>Index</source>
+        <translation>Индекс</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>Метка</translation>
+    </message>
+    <message>
+        <source>Balance (DIN)</source>
+        <translation>Баланс (DIN)</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>Путь</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Дата</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Время</translation>
+    </message>
+    <message>
+        <source>Confirmations</source>
+        <translation>Подтверждения</translation>
+    </message>
+    <message>
+        <source>Maturity</source>
+        <translation>Зрелость</translation>
+    </message>
+    <message>
+        <source>Spendable</source>
+        <translation>Можно потратить</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Высота</translation>
+    </message>
+    <message>
+        <source>Txns</source>
+        <translation>Транз.</translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation>Входы</translation>
+    </message>
+    <message>
+        <source>Outputs</source>
+        <translation>Выходы</translation>
+    </message>
+    <message>
+        <source>Total Out</source>
+        <translation>Сумма выходов</translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation>Вход</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Выход</translation>
+    </message>
+    <message>
+        <source>Address / Script</source>
+        <translation>Адрес / скрипт</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Блок</translation>
+    </message>
+    <message>
+        <source>Extra</source>
+        <translation>Дополнительно</translation>
+    </message>
+    <message>
+        <source>Solo Mining (Default)</source>
+        <translation>Соло-майнинг (по умолчанию)</translation>
+    </message>
+    <message>
+        <source>Pool Mining (Stratum V1)</source>
+        <translation>Майнинг в пуле (Stratum V1)</translation>
+    </message>
+    <message>
+        <source>Pool Mining (SV2)</source>
+        <translation>Майнинг в пуле (SV2)</translation>
+    </message>
+    <message>
+        <source>Pool Shared</source>
+        <translation>Общая награда пула</translation>
+    </message>
+    <message>
+        <source>Pool Solo</source>
+        <translation>Соло в пуле</translation>
+    </message>
+    <message>
+        <source>Solo CPU</source>
+        <translation>Соло на CPU</translation>
+    </message>
+    <message>
+        <source>Solo GPU (NVIDIA CUDA)</source>
+        <translation>Соло на GPU (NVIDIA CUDA)</translation>
+    </message>
+    <message>
+        <source>Solo GPU (Metal)</source>
+        <translation>Соло на GPU (Metal)</translation>
+    </message>
+    <message>
+        <source>Session</source>
+        <translation>Сеанс</translation>
+    </message>
+    <message>
+        <source>Target Bits</source>
+        <translation>Биты цели</translation>
+    </message>
+    <message>
+        <source>Green mining hashes</source>
+        <translation>Зелёные хеши майнинга</translation>
+    </message>
+    <message>
+        <source>Blue mining hashes</source>
+        <translation>Синие хеши майнинга</translation>
+    </message>
+    <message>
+        <source>White mining hashes</source>
+        <translation>Белые хеши майнинга</translation>
+    </message>
+    <message>
+        <source>Red mining hashes</source>
+        <translation>Красные хеши майнинга</translation>
+    </message>
+    <message>
+        <source>Smaller text (%1)</source>
+        <translation>Уменьшить текст (%1)</translation>
+    </message>
+    <message>
+        <source>Larger text (%1)</source>
+        <translation>Увеличить текст (%1)</translation>
+    </message>
+    <message>
+        <source>Session (%1)</source>
+        <translation>Сеанс (%1)</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Направление</translation>
+    </message>
+    <message>
+        <source>%1 peers</source>
+        <translation>Пиров: %1</translation>
+    </message>
+    <message>
+        <source>The wallet did not record your backup. Please try again.</source>
+        <translation>Кошелёк не сохранил подтверждение резервного копирования. Повторите попытку.</translation>
+    </message>
+    <message>
+        <source>Relay active</source>
+        <translation>Ретрансляция активна</translation>
+    </message>
+    <message>
+        <source>Ordinary peer</source>
+        <translation>Обычный пир</translation>
+    </message>
+    <message>
+        <source>%1 peers · %2 inbound</source>
+        <translation>Пиров: %1 · Входящих: %2</translation>
+    </message>
+    <message>
+        <source>Batch Payment</source>
+        <translation>Пакетный платёж</translation>
+    </message>
+    <message>
+        <source>CPU (multi-thread)</source>
+        <translation>CPU (многопоточный режим)</translation>
+    </message>
+    <message>
+        <source>Contract</source>
+        <translation>Контракт</translation>
+    </message>
+    <message>
+        <source>Create public covenant</source>
+        <translation>Создать публичный Covenant</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Своя комиссия</translation>
+    </message>
+    <message>
+        <source>Fee rate</source>
+        <translation>Ставка комиссии</translation>
+    </message>
+    <message>
+        <source>GPU (Metal)</source>
+        <translation>GPU (Metal)</translation>
+    </message>
+    <message>
+        <source>High (2 blocks)</source>
+        <translation>Высокая (2 блока)</translation>
+    </message>
+    <message>
+        <source>High (2 blocks, %1)</source>
+        <translation>Высокая (2 блока, %1)</translation>
+    </message>
+    <message>
+        <source>Low (25+ blocks)</source>
+        <translation>Низкая (25+ блоков)</translation>
+    </message>
+    <message>
+        <source>Low (25+ blocks, %1)</source>
+        <translation>Низкая (25+ блоков, %1)</translation>
+    </message>
+    <message>
+        <source>Mined</source>
+        <translation>Добытые</translation>
+    </message>
+    <message>
+        <source>No active contracts found. Open Covenants to create one.</source>
+        <translation>Активных контрактов нет. Для создания откройте «Covenants».</translation>
+    </message>
+    <message>
+        <source>Normal (6 blocks)</source>
+        <translation>Обычная (6 блоков)</translation>
+    </message>
+    <message>
+        <source>Normal (6 blocks, %1)</source>
+        <translation>Обычная (6 блоков, %1)</translation>
+    </message>
+    <message>
+        <source>Oldest</source>
+        <translation>Самая старая</translation>
+    </message>
+    <message>
+        <source>Previous attempt failed: %1 (click to retry)</source>
+        <translation>Предыдущая попытка не удалась: %1 (нажмите для повтора)</translation>
+    </message>
+    <message>
+        <source>Private covenants</source>
+        <translation>Приватные Covenants</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <translation>Полученные</translation>
+    </message>
+    <message>
+        <source>Send privately / convert…</source>
+        <translation>Отправить приватно / конвертировать…</translation>
+    </message>
+    <message>
+        <source>Send publicly</source>
+        <translation>Отправить публично</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <translation>Отправленные</translation>
+    </message>
+    <message>
+        <source>Shield (into Orchard)</source>
+        <translation>Экранировать (в Orchard)</translation>
+    </message>
+    <message>
+        <source>Unshield (out of Orchard)</source>
+        <translation>Снять экранирование (из Orchard)</translation>
+    </message>
+    <message>
+        <source>Wallet data folders</source>
+        <translation>Папки данных кошелька</translation>
+    </message>
+    <message>
+        <source>blocks</source>
+        <translation>блоки</translation>
+    </message>
+    <message>
+        <source>days (estimated)</source>
+        <translation>дни (примерно)</translation>
+    </message>
+    <message>
+        <source>hours (estimated)</source>
+        <translation>часы (примерно)</translation>
+    </message>
+    <message>
+        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>✅ Отправка через аппаратный кошелёк подготовлена. Продолжите на вкладке «Устройства».</translation>
+    </message>
+    <message>
+        <source>Wallet setup stopped</source>
+        <translation>Настройка кошелька остановлена</translation>
     </message>
 </context>
 <context>
@@ -6009,12 +7315,12 @@ Label,Address</source>
         <location filename="../src/poolpanel.cpp" line="163"/>
         <location filename="../src/poolpanel.cpp" line="457"/>
         <source>Point this at your pool&apos;s read-only status endpoint. It is loopback-only on the pool host by design, so from another machine open an SSH tunnel first:&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 you@your.host&lt;/code&gt;</source>
-        <translation>Укажите здесь конечную точку состояния вашего пула, доступную только для чтения. По умолчанию она доступна только через loopback на хосте пула, поэтому с другой машины сначала откройте туннель SSH:&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 вы@ваш.хост&lt;/code&gt;</translation>
+        <translation>Укажите здесь конечную точку состояния вашего пула, доступную только для чтения. По умолчанию она доступна только через loopback на хосте пула, поэтому с другой машины сначала откройте туннель SSH:&lt;br/&gt;&lt;code&gt;ssh -N -L 4445:127.0.0.1:4445 you@your.host&lt;/code&gt;</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="180"/>
         <source>http://127.0.0.1:4445</source>
-        <translation type="unfinished"></translation>
+        <translation>http://127.0.0.1:4445</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="187"/>
@@ -6038,7 +7344,7 @@ Label,Address</source>
         <location filename="../src/poolpanel.cpp" line="398"/>
         <location filename="../src/poolpanel.cpp" line="404"/>
         <source>–</source>
-        <translation type="unfinished"></translation>
+        <translation>–</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="201"/>
@@ -6317,6 +7623,122 @@ Label,Address</source>
         <location filename="../src/poolpanel.cpp" line="1265"/>
         <source>&lt;span style=&apos;color:#e06c75;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style=&apos;color:#e06c75;&apos;&gt;Узел не вернул корректный подтверждённый непотраченный баланс.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Pools you have connected to before</source>
+        <translation>Пулы, к которым вы подключались</translation>
+    </message>
+    <message>
+        <source>Forget</source>
+        <translation>Забыть</translation>
+    </message>
+    <message>
+        <source>Remove this saved pool and its remembered token</source>
+        <translation>Удалить сохранённый пул и его токен</translation>
+    </message>
+    <message>
+        <source>a name for this pool, e.g. SJ</source>
+        <translation>название пула, например SJ</translation>
+    </message>
+    <message>
+        <source>Remember the token on this Mac (stored in the Keychain)</source>
+        <translation>Запомнить токен в связке ключей этого Mac</translation>
+    </message>
+    <message>
+        <source>The token goes to your login Keychain, never to the app&apos;s settings. The pool then reconnects by itself when the wallet starts.</source>
+        <translation>Токен хранится в связке ключей входа и никогда не попадает в настройки приложения. При старте кошелёк сам подключится к пулу.</translation>
+    </message>
+    <message>
+        <source>Remember the token (not available on this platform yet)</source>
+        <translation>Запомнить токен (пока недоступно на этой платформе)</translation>
+    </message>
+    <message>
+        <source>Waiting for share counts</source>
+        <translation>Ожидание счётчиков шар</translation>
+    </message>
+    <message>
+        <source>Read from your node, not from the pool — so it is still right when the pool is down, and it cannot be overstated by a pool reporting on itself.&lt;br/&gt;&lt;b&gt;Lifetime&lt;/b&gt; is available when the node confirms complete history on one chain. Otherwise receipts are marked observed, or the check asks you to retry. &lt;b&gt;Unspent&lt;/b&gt; is what is still sitting there, so it falls when you move funds out.</source>
+        <translation>Данные поступают от вашего узла. Они верны даже при недоступном пуле, и пул не может их завысить.&lt;br/&gt;&lt;b&gt;За всё время&lt;/b&gt; доступно после подтверждения узлом полной истории одной цепочки. Иначе поступления помечаются как наблюдаемые или предлагается повторить проверку. &lt;b&gt;Не потрачено&lt;/b&gt; показывает остаток. Он уменьшается при выводе.</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Use HTTPS, or plain HTTP only through a loopback/SSH-tunnel endpoint such as 127.0.0.1.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Используйте HTTPS. Обычный HTTP допустим только через петлевой адрес или SSH-туннель, например 127.0.0.1.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Connect to the pool before changing its fee.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Подключитесь к пулу перед изменением комиссии.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Not sent: the local fee-policy journal could not be saved.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Не отправлено. Не удалось сохранить локальный журнал правил комиссии.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Runtime fee changes are disabled on this pool. Re-run its installer with &lt;code&gt;--allow-fee-change&lt;/code&gt;.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Изменение комиссии во время работы пула отключено. Запустите установщик ещё раз с &lt;code&gt;--allow-fee-change&lt;/code&gt;.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Rejected: wrong ops token.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Отклонено. Неверный токен оператора.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Safety conflict: the pool did not confirm the exact fee you reviewed. Further changes are locked pending inspection.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Пул не подтвердил точную проверенную вами комиссию. В целях безопасности дальнейшие изменения заблокированы до проверки.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Fee-change outcome uncertain. Reconnecting to reconcile the live policy.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Результат изменения комиссии неизвестен. Повторное подключение для сверки действующих правил.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Acceptance rate unavailable</source>
+        <translation>Доля принятых шар недоступна</translation>
+    </message>
+    <message>
+        <source>No shares reported</source>
+        <translation>Нет данных о шарах</translation>
+    </message>
+    <message>
+        <source>%1% accepted   ·   %2% rejected   ·   Last reported pool totals</source>
+        <translation>Принято %1% · Отклонено %2% · Последние итоги пула</translation>
+    </message>
+    <message>
+        <source>Counter reset during this period</source>
+        <translation>За этот период счётчик был сброшен</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;A previous fee change has an uncertain outcome. Connect to reconcile it.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Результат предыдущего изменения комиссии неясен. Подключитесь для сверки.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#51cf66;&apos;&gt;Reconciled: the requested operator fee is live.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#51cf66;&apos;&gt;Проверено. Запрошенная комиссия оператора действует.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Reconciled: the previous operator fee remains live.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Проверено. По-прежнему действует прежняя комиссия оператора.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Fee-policy reconciliation conflict. Inspect the pool before changing it again.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Расхождение при сверке правил комиссии. Проверьте пул до следующего изменения.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#f0b429;&apos;&gt;Enter your fee address.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#f0b429;&apos;&gt;Введите адрес для получения комиссии.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Unexpected history reply from the node.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Неожиданный ответ узла на запрос истории.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node returned a balance for another address.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Узел вернул баланс другого адреса.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Unexpected reply from the node.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Неожиданный ответ узла.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Узел не вернул корректный подтверждённый остаток неизрасходованных средств.&lt;/span&gt;</translation>
     </message>
 </context>
 <context>
@@ -6608,6 +8030,26 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
 
 Проверьте, что вы ввели корректную сид-фразу BIP-39 из 12/15/18/21/24 слов.</translation>
     </message>
+    <message>
+        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>⚠️ &lt;b&gt;Только для восстановления:&lt;/b&gt; по фразе создаётся новый именованный кошелёк.&lt;br&gt;&lt;br&gt;Он появится рядом с существующими кошельками. Ничего не перезаписывается.&lt;br&gt;&lt;br&gt;📱 Импорт из кошелька iOS — вводите 12 слов ниже лишь для переноса или восстановления.</translation>
+    </message>
+    <message>
+        <source>Restore Not Complete</source>
+        <translation>Восстановление не завершено</translation>
+    </message>
+    <message>
+        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>⏳ Узел ещё выполняет восстановление. Ход работы виден в разделе «Кошелёк». Немного подождите и проверьте список кошельков перед новой попыткой.</translation>
+    </message>
+    <message>
+        <source>Choose Another Name</source>
+        <translation>Выберите другое имя</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
+        <translation>Кошелёк с таким именем уже существует. Ничего не изменено. Выберите другое имя для восстанавливаемого кошелька.</translation>
+    </message>
 </context>
 <context>
     <name>SetPasswordPage</name>
@@ -6690,6 +8132,10 @@ Please try again.</source>
         <translation>Введённые вами пароли не совпадают.
 
 Попробуйте ещё раз.</translation>
+    </message>
+    <message>
+        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>⚠️ &lt;b&gt;Важно:&lt;/b&gt; Храните фразу восстановления в надёжном месте. Фраза восстановления возвращает ваши адреса Taproot и P2MR и средства на них. Дополнительная резервная копия кошелька нужна только для ключей P2MR, импортированных из другой фразы.</translation>
     </message>
 </context>
 <context>
@@ -7088,7 +8534,7 @@ Please try again.</source>
         <location filename="../src/vaultpanel.cpp" line="273"/>
         <location filename="../src/vaultpanel.cpp" line="331"/>
         <source>–</source>
-        <translation type="unfinished"></translation>
+        <translation>–</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="249"/>
@@ -7148,7 +8594,7 @@ Please try again.</source>
     <message>
         <location filename="../src/vaultpanel.cpp" line="327"/>
         <source>withdrawal_id</source>
-        <translation type="unfinished"></translation>
+        <translation>withdrawal_id</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="329"/>
@@ -7242,6 +8688,38 @@ Please try again.</source>
         <location filename="../src/walletwizard.cpp" line="1808"/>
         <source>Wallet Setup Rollback Failed</source>
         <translation>Не удалось откатить настройку кошелька</translation>
+    </message>
+    <message>
+        <source>Choose a setup method</source>
+        <translation>Выберите способ настройки</translation>
+    </message>
+    <message>
+        <source>Step %1 of %2</source>
+        <translation>Шаг %1 из %2</translation>
+    </message>
+    <message>
+        <source>Dinero Wallet Setup  ·  %1</source>
+        <translation>Настройка кошелька Dinero · %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Finish</source>
+        <translation>Готово</translation>
+    </message>
+    <message>
+        <source>Check recovery words</source>
+        <translation>Проверить слова восстановления</translation>
+    </message>
+    <message>
+        <source>Set password</source>
+        <translation>Задать пароль</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Продолжить</translation>
     </message>
 </context>
 <context>
@@ -7337,6 +8815,10 @@ Load a wallet first, or cancel this setup flow and reopen it when you are ready 
         <source>Unload Current Wallet</source>
         <translation>Выгрузить текущий кошелёк</translation>
     </message>
+    <message>
+        <source>Wallet Name In Use</source>
+        <translation>Имя кошелька занято</translation>
+    </message>
 </context>
 <context>
     <name>dinero::DebugConsole</name>
@@ -7395,15 +8877,6 @@ Load a wallet first, or cancel this setup flow and reopen it when you are ready 
         <location filename="../src/lightningwidget.cpp" line="73"/>
         <source>Channel Statistics</source>
         <translation>Статистика каналов</translation>
-    </message>
-    <message>
-        <location filename="../src/lightningwidget.cpp" line="77"/>
-        <location filename="../src/lightningwidget.cpp" line="78"/>
-        <location filename="../src/lightningwidget.cpp" line="79"/>
-        <location filename="../src/lightningwidget.cpp" line="415"/>
-        <location filename="../src/lightningwidget.cpp" line="416"/>
-        <source>0 DIN</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/lightningwidget.cpp" line="81"/>
@@ -8251,6 +9724,10 @@ This is one of your configured bootstrap peers. Ban only if you are debugging.</
         <source>Error: %1</source>
         <translation>Ошибка: %1</translation>
     </message>
+    <message>
+        <source>Seeder service unavailable on this node</source>
+        <translation>Служба Seeder недоступна на этом узле</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::DiscoverySection</name>
@@ -8575,6 +10052,22 @@ This is one of your configured bootstrap peers. Ban only if you are debugging.</
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>Этот демон устарел и не поддерживает оперативное управление Tor. Обычный P2P продолжает работать нормально.</translation>
     </message>
+    <message>
+        <source>Help other home nodes connect (relay, up to 20 GB a month)</source>
+        <translation>Помогать домашним узлам подключаться (ретрансляция до 20 GB в месяц)</translation>
+    </message>
+    <message>
+        <source>Paused while this node catches up with the chain.</source>
+        <translation>Приостановлено до синхронизации узла с цепочкой.</translation>
+    </message>
+    <message>
+        <source>Paused until next month: this month&apos;s relay allowance is used.</source>
+        <translation>До следующего месяца ретрансляция приостановлена. Месячный лимит исчерпан.</translation>
+    </message>
+    <message>
+        <source>This month: %1 GB of %2 GB relayed.</source>
+        <translation>За месяц передано %1 GB из %2 GB.</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::PeersSection</name>
@@ -8757,11 +10250,11 @@ The new node will need time to verify wallet history before you can create a wal
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Файлы вашего кошелька все еще находятся в:
 %1
 
-Не удаляйте эту папку. Кошелек с монетами до текущего снимка требует проверки полной истории, прежде чем его балансу можно будет доверять. Сохраните слова восстановления и попросите службу поддержки Dinero помочь восстановить существующий кошелек. Вы можете снова открыть приложение позже, чтобы создать отдельный новый кошелек.</translation>
+Не удаляйте эту папку. Кошелек с монетами до текущего снимка требует проверки полной истории, прежде чем его балансу можно будет доверять. Сохраните слова восстановления. Вы можете снова открыть приложение позже, чтобы создать отдельный новый кошелек.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>
@@ -8786,6 +10279,1531 @@ Do not delete this folder. A wallet with coins from before the current snapshot 
     <message>
         <source>Dinero could not save the new data folder location. The old data is untouched.</source>
         <translation>Dinero не удалось сохранить новое местоположение папки с данными. Старые данные нетронуты.</translation>
+    </message>
+    <message>
+        <source>A Dinero node is using one of these folders. Close every Dinero window and node, then try again.</source>
+        <translation>Одну из этих папок использует узел Dinero. Закройте все окна и узлы Dinero, затем повторите попытку.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Choose another folder…</source>
+        <translation>Выбрать другую папку…</translation>
+    </message>
+    <message>
+        <source>Choose where to put the recovered wallets</source>
+        <translation>Выберите, куда поместить восстановленные кошельки</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Copy wallets</source>
+        <translation>Копировать кошельки</translation>
+    </message>
+    <message>
+        <source>Copying wallets…</source>
+        <translation>Копирование кошельков…</translation>
+    </message>
+    <message>
+        <source>Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.</source>
+        <translation>Dinero не удалось проверить старые кошельки. Ничего не изменено. Сохраните слова восстановления.</translation>
+    </message>
+    <message>
+        <source>Dinero could not recover the wallets automatically. Nothing in the old folder was changed. Keep your recovery words.
+
+Code: %1</source>
+        <translation>Dinero не удалось автоматически восстановить кошельки. В старой папке ничего не изменено. Сохраните слова восстановления.
+
+Код: %1</translation>
+    </message>
+    <message>
+        <source>Dinero will copy these wallets into a new folder that checks the whole blockchain from the first block. The old folder is only read and stays as it is.
+
+%1</source>
+        <translation>Dinero скопирует эти кошельки в новую папку, которая проверяет весь блокчейн начиная с первого блока. Старая папка только читается и остается без изменений.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Keep the old folder. It still holds files from wallets deleted earlier, which are not copied. They can hold funds that the recovery words cannot bring back.</source>
+        <translation>Сохраните старую папку. В ней по-прежнему есть файлы ранее удаленных кошельков; эти файлы не копируются. В них могут быть средства, которые нельзя вернуть с помощью слов восстановления.</translation>
+    </message>
+    <message>
+        <source>New folder:
+%1
+
+Space needed: %2 (free there: %3)
+
+The first sync checks every block and can take days, and much longer if this folder is on a hard disk rather than an SSD. Once the wallets are copied you can quit Dinero during the sync; it carries on where it stopped. Balances appear when each wallet&apos;s history is checked.</source>
+        <translation>Новая папка:
+%1
+
+Требуется места: %2 (свободно там: %3)
+
+Первая синхронизация проверяет каждый блок и может занять несколько дней, а если эта папка находится на жестком диске, а не на SSD, — гораздо больше. После копирования кошельков вы можете закрыть Dinero во время синхронизации; она продолжится с того места, где остановилась. Балансы появятся после проверки истории каждого кошелька.</translation>
+    </message>
+    <message>
+        <source>The chosen location contains the old data folder. Choose a folder that is not above the old one.</source>
+        <translation>Выбранное расположение содержит старую папку данных. Выберите папку, которая не находится выше старой.</translation>
+    </message>
+    <message>
+        <source>The new folder would be inside the old data folder. Choose a folder outside the old one.</source>
+        <translation>Новая папка оказалась бы внутри старой папки данных. Выберите папку вне старой.</translation>
+    </message>
+    <message>
+        <source>The old folder contains a wallet file Dinero does not recognise:
+%1
+
+Nothing was copied. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>В старой папке есть файл кошелька, который Dinero не распознает:
+%1
+
+Ничего не скопировано. Не удаляйте и не перемещайте этот файл. Сохраните слова восстановления.</translation>
+    </message>
+    <message>
+        <source>The old folder has swap files whose secrets cannot be moved automatically. Nothing in the old folder was changed. Finish or cancel those swaps in the old folder first.</source>
+        <translation>В старой папке есть файлы обменов (swap), секреты которых нельзя перенести автоматически. В старой папке ничего не изменено. Сначала завершите или отмените эти обмены в старой папке.</translation>
+    </message>
+    <message>
+        <source>The old folder holds a mining pool&apos;s payout ledger, which cannot be moved automatically. Nothing in the old folder was changed.</source>
+        <translation>В старой папке находится журнал выплат майнинг-пула, который нельзя перенести автоматически. В старой папке ничего не изменено.</translation>
+    </message>
+    <message>
+        <source>The old folder holds an older form of wallet seed file (wallet.conf) that cannot be moved automatically. Nothing in the old folder was changed. Do not delete or move that file. Keep your recovery words.</source>
+        <translation>В старой папке находится seed-файл кошелька старого формата (wallet.conf), который нельзя перенести автоматически. В старой папке ничего не изменено. Не удаляйте и не перемещайте этот файл. Сохраните слова восстановления.</translation>
+    </message>
+    <message>
+        <source>The wallet copy did not finish. The old folder was not changed. Reopen Dinero to try again.</source>
+        <translation>Копирование кошельков не завершено. Старая папка не изменена. Чтобы повторить попытку, снова откройте Dinero.</translation>
+    </message>
+    <message>
+        <source>The wallets were copied to:
+%1
+
+but Dinero could not save that location. The old data is untouched.</source>
+        <translation>Кошельки скопированы в:
+%1
+
+но Dinero не удалось сохранить это расположение. Старые данные не затронуты.</translation>
+    </message>
+    <message>
+        <source>There is not enough free space there. Wallet recovery needs %1 free; %2 is free. Choose a folder on a drive with more space.</source>
+        <translation>Там недостаточно свободного места. Для восстановления кошельков требуется %1 свободного места; свободно %2. Выберите папку на диске, где больше места.</translation>
+    </message>
+    <message>
+        <source>This location cannot be used for wallet recovery. Choose another folder.
+
+Code: %1</source>
+        <translation>Это расположение нельзя использовать для восстановления кошельков. Выберите другую папку.
+
+Код: %1</translation>
+    </message>
+    <message>
+        <source>its password is needed later</source>
+        <translation>его пароль понадобится позже</translation>
+    </message>
+    <message>
+        <source>Read recovery guidance</source>
+        <translation>Прочитать инструкцию по восстановлению</translation>
+    </message>
+</context>
+<context>
+    <name>DesktopShell</name>
+    <message>
+        <source>Recent lookups</source>
+        <translation>Недавние запросы</translation>
+    </message>
+    <message>
+        <source>Explorer history for this session</source>
+        <translation>История поиска в обозревателе за этот сеанс</translation>
+    </message>
+    <message>
+        <source>This session only</source>
+        <translation>Только этот сеанс</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Очистить</translation>
+    </message>
+    <message>
+        <source>LOCAL MINING</source>
+        <translation>ЛОКАЛЬНЫЙ МАЙНИНГ</translation>
+    </message>
+    <message>
+        <source>Mining display</source>
+        <translation>Вид майнинга</translation>
+    </message>
+    <message>
+        <source>Classic Matrix</source>
+        <translation>Classic Matrix</translation>
+    </message>
+    <message>
+        <source>Matrix Immersive</source>
+        <translation>Matrix Immersive</translation>
+    </message>
+    <message>
+        <source>Effects</source>
+        <translation>Эффекты</translation>
+    </message>
+    <message>
+        <source>Digital rain density and frame rate</source>
+        <translation>Плотность цифрового дождя и частота кадров</translation>
+    </message>
+    <message>
+        <source>Rain density</source>
+        <translation>Плотность дождя</translation>
+    </message>
+    <message>
+        <source>Sparse</source>
+        <translation>Низкая</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Средняя</translation>
+    </message>
+    <message>
+        <source>Dense</source>
+        <translation>Высокая</translation>
+    </message>
+    <message>
+        <source>Frame rate</source>
+        <translation>Частота кадров</translation>
+    </message>
+    <message>
+        <source>%1 fps</source>
+        <translation>%1 fps</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Журнал</translation>
+    </message>
+    <message>
+        <source>Show the original miner log without animation</source>
+        <translation>Показать исходный журнал майнера без анимации</translation>
+    </message>
+    <message>
+        <source>Back to display</source>
+        <translation>Вернуться к просмотру</translation>
+    </message>
+    <message>
+        <source>Detach</source>
+        <translation>Отделить</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>На весь экран</translation>
+    </message>
+    <message>
+        <source>Block candidate found</source>
+        <translation>Найден блок-кандидат</translation>
+    </message>
+    <message>
+        <source>Block candidate found  ·  Acceptance requires node confirmation</source>
+        <translation>Найден блок-кандидат · Узел ещё не подтвердил принятие</translation>
+    </message>
+    <message>
+        <source>Miner reported a problem  ·  Open Log for details</source>
+        <translation>Майнер сообщил о проблеме · Подробности в журнале</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Подключено</translation>
+    </message>
+    <message>
+        <source>Disconnected</source>
+        <translation>Отключено</translation>
+    </message>
+    <message>
+        <source>Node reconnected</source>
+        <translation>Связь с узлом восстановлена</translation>
+    </message>
+    <message>
+        <source>Node disconnected</source>
+        <translation>Связь с узлом потеряна</translation>
+    </message>
+    <message>
+        <source>Block %1   ·   %2   ·   %3</source>
+        <translation>Блок %1   ·   %2   ·   %3</translation>
+    </message>
+    <message>
+        <source>Waiting for node data</source>
+        <translation>Ожидание данных от узла</translation>
+    </message>
+    <message>
+        <source>Switching wallet…</source>
+        <translation>Смена кошелька…</translation>
+    </message>
+    <message>
+        <source>No wallet selected</source>
+        <translation>Кошелёк не выбран</translation>
+    </message>
+    <message>
+        <source>Default wallet</source>
+        <translation>Кошелёк по умолчанию</translation>
+    </message>
+    <message>
+        <source>Awaiting wallet</source>
+        <translation>Ожидание кошелька</translation>
+    </message>
+    <message>
+        <source>Balance unavailable</source>
+        <translation>Баланс недоступен</translation>
+    </message>
+    <message>
+        <source>Checking balance…</source>
+        <translation>Проверка баланса…</translation>
+    </message>
+    <message>
+        <source>Waiting for a current wallet balance</source>
+        <translation>Ожидание актуального баланса кошелька</translation>
+    </message>
+    <message>
+        <source>Open a wallet to view your balance</source>
+        <translation>Откройте кошелёк, чтобы увидеть баланс</translation>
+    </message>
+    <message>
+        <source>Open Activity to load transactions</source>
+        <translation>Откройте «Активность», чтобы загрузить транзакции</translation>
+    </message>
+    <message>
+        <source>Idle</source>
+        <translation>Простой</translation>
+    </message>
+    <message>
+        <source>Measuring…</source>
+        <translation>Измерение…</translation>
+    </message>
+    <message>
+        <source>%1 GH/s</source>
+        <translation>%1 GH/s</translation>
+    </message>
+    <message>
+        <source>%1 MH/s</source>
+        <translation>%1 MH/s</translation>
+    </message>
+    <message>
+        <source>%1 kH/s</source>
+        <translation>%1 kH/s</translation>
+    </message>
+    <message>
+        <source>%1 H/s</source>
+        <translation>%1 H/s</translation>
+    </message>
+    <message>
+        <source>Dinero · My node</source>
+        <translation>Dinero · Мой узел</translation>
+    </message>
+    <message>
+        <source>Reattach</source>
+        <translation>Вернуть в окно</translation>
+    </message>
+    <message>
+        <source>Exit full screen</source>
+        <translation>Выйти из полноэкранного режима</translation>
+    </message>
+    <message>
+        <source>Exit full screen (Esc)</source>
+        <translation>Выйти из полноэкранного режима (Esc)</translation>
+    </message>
+    <message>
+        <source>Dinero · Mining</source>
+        <translation>Dinero · Майнинг</translation>
+    </message>
+    <message>
+        <source>Return mining here</source>
+        <translation>Вернуть майнинг сюда</translation>
+    </message>
+    <message>
+        <source>Dinero · Diagnostics</source>
+        <translation>Dinero · Диагностика</translation>
+    </message>
+    <message>
+        <source>Read-only local status. No wallet data or arguments. Use the arrow keys for this session’s history.</source>
+        <translation>Локальное состояние только для чтения. Без данных кошелька и аргументов. Стрелки листают историю сеанса.</translation>
+    </message>
+    <message>
+        <source>Diagnostic results</source>
+        <translation>Результаты диагностики</translation>
+    </message>
+    <message>
+        <source>Diagnostic command</source>
+        <translation>Команда диагностики</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Выполнить</translation>
+    </message>
+    <message>
+        <source>Unknown command. Enter help to list the local commands.</source>
+        <translation>Неизвестная команда. Введите help для списка локальных команд.</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Недоступно</translation>
+    </message>
+    <message>
+        <source>Node disconnected. Current data unavailable.</source>
+        <translation>Связь с узлом потеряна. Текущие данные недоступны.</translation>
+    </message>
+    <message>
+        <source>Blocks %1 · Headers %2 · %3</source>
+        <translation>Блоки %1 · Заголовки %2 · %3</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <translation>Меню</translation>
+    </message>
+    <message>
+        <source>Go to page</source>
+        <translation>Перейти на страницу</translation>
+    </message>
+    <message>
+        <source>Notices</source>
+        <translation>Уведомления</translation>
+    </message>
+    <message>
+        <source>Hide data</source>
+        <translation>Скрыть данные</translation>
+    </message>
+    <message>
+        <source>Hide wallet data in all Dinero windows</source>
+        <translation>Скрыть данные кошелька во всех окнах Dinero</translation>
+    </message>
+    <message>
+        <source>&amp;View</source>
+        <translation>&amp;Вид</translation>
+    </message>
+    <message>
+        <source>My node</source>
+        <translation>Мой узел</translation>
+    </message>
+    <message>
+        <source>Open explorer</source>
+        <translation>Открыть обозреватель</translation>
+    </message>
+    <message>
+        <source>Detach mining</source>
+        <translation>Отделить окно майнинга</translation>
+    </message>
+    <message>
+        <source>Full-screen mining</source>
+        <translation>Майнинг на весь экран</translation>
+    </message>
+    <message>
+        <source>Diagnostics console</source>
+        <translation>Консоль диагностики</translation>
+    </message>
+    <message>
+        <source>Notification history</source>
+        <translation>История уведомлений</translation>
+    </message>
+    <message>
+        <source>Toggle privacy screen</source>
+        <translation>Переключить режим скрытия данных</translation>
+    </message>
+    <message>
+        <source>Payment replaced</source>
+        <translation>Платёж заменён</translation>
+    </message>
+    <message>
+        <source>Payment failed</source>
+        <translation>Ошибка платежа</translation>
+    </message>
+    <message>
+        <source>Payment left the mempool</source>
+        <translation>Платёж покинул мемпул</translation>
+    </message>
+    <message>
+        <source>Payment status changed</source>
+        <translation>Статус платежа изменился</translation>
+    </message>
+    <message>
+        <source>WALLET</source>
+        <translation>КОШЕЛЁК</translation>
+    </message>
+    <message>
+        <source>NETWORK</source>
+        <translation>СЕТЬ</translation>
+    </message>
+    <message>
+        <source>Explorer</source>
+        <translation>Обозреватель</translation>
+    </message>
+    <message>
+        <source>MANAGE</source>
+        <translation>УПРАВЛЕНИЕ</translation>
+    </message>
+    <message>
+        <source>Fewer tools</source>
+        <translation>Меньше инструментов</translation>
+    </message>
+    <message>
+        <source>More tools</source>
+        <translation>Больше инструментов</translation>
+    </message>
+    <message>
+        <source>Collapse</source>
+        <translation>Свернуть</translation>
+    </message>
+    <message>
+        <source>Expand</source>
+        <translation>Развернуть</translation>
+    </message>
+    <message>
+        <source>Notices (%1)</source>
+        <translation>Уведомления (%1)</translation>
+    </message>
+    <message>
+        <source>Recent events on this device</source>
+        <translation>Последние события на этом устройстве</translation>
+    </message>
+    <message>
+        <source>Clear history</source>
+        <translation>Очистить историю</translation>
+    </message>
+    <message>
+        <source>Show data</source>
+        <translation>Показать данные</translation>
+    </message>
+    <message>
+        <source>Privacy screen · Wallet lock unchanged</source>
+        <translation>Данные скрыты · Состояние блокировки кошелька не изменилось</translation>
+    </message>
+    <message>
+        <source>Appearance and navigation</source>
+        <translation>Вид и навигация</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Тема</translation>
+    </message>
+    <message>
+        <source>Graphite and copper</source>
+        <translation>Графит и медь</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Светлая</translation>
+    </message>
+    <message>
+        <source>Follow system</source>
+        <translation>Как в системе</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>Внешний вид</translation>
+    </message>
+    <message>
+        <source>Reduce motion</source>
+        <translation>Уменьшить анимацию</translation>
+    </message>
+    <message>
+        <source>Navigation mode</source>
+        <translation>Режим навигации</translation>
+    </message>
+    <message>
+        <source>Simple</source>
+        <translation>Простой</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Расширенный</translation>
+    </message>
+    <message>
+        <source>Classic tabs</source>
+        <translation>Классические вкладки</translation>
+    </message>
+    <message>
+        <source>Navigation</source>
+        <translation>Навигация</translation>
+    </message>
+    <message>
+        <source>Find a setting or category</source>
+        <translation>Найти настройку или категорию</translation>
+    </message>
+    <message>
+        <source>No matching settings</source>
+        <translation>Настройки не найдены</translation>
+    </message>
+    <message>
+        <source>WALLET TOTAL</source>
+        <translation>ВСЕГО В КОШЕЛЬКЕ</translation>
+    </message>
+    <message>
+        <source>Reported wallet total</source>
+        <translation>Общий баланс по данным кошелька</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Отправить</translation>
+    </message>
+    <message>
+        <source>Receive</source>
+        <translation>Получить</translation>
+    </message>
+    <message>
+        <source>Balance details</source>
+        <translation>Сведения о балансе</translation>
+    </message>
+    <message>
+        <source>Customize</source>
+        <translation>Настроить</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Активность</translation>
+    </message>
+    <message>
+        <source>Recent activity</source>
+        <translation>Последние действия</translation>
+    </message>
+    <message>
+        <source>Network and consensus</source>
+        <translation>Сеть и консенсус</translation>
+    </message>
+    <message>
+        <source>Node and rewards</source>
+        <translation>Узел и награды</translation>
+    </message>
+    <message>
+        <source>Blocks and resources</source>
+        <translation>Блоки и ресурсы</translation>
+    </message>
+    <message>
+        <source>Recent alerts</source>
+        <translation>Последние предупреждения</translation>
+    </message>
+    <message>
+        <source>Show panel</source>
+        <translation>Показать панель</translation>
+    </message>
+    <message>
+        <source>Move to top</source>
+        <translation>В начало</translation>
+    </message>
+    <message>
+        <source>Fit content</source>
+        <translation>По содержимому</translation>
+    </message>
+    <message>
+        <source>Make taller</source>
+        <translation>Увеличить высоту</translation>
+    </message>
+    <message>
+        <source>Review public payment</source>
+        <translation>Проверка публичного платежа</translation>
+    </message>
+    <message>
+        <source>Send %1 DIN</source>
+        <translation>Отправить %1 DIN</translation>
+    </message>
+    <message>
+        <source>From  %1</source>
+        <translation>Из кошелька %1</translation>
+    </message>
+    <message>
+        <source>Recipient address</source>
+        <translation>Адрес получателя</translation>
+    </message>
+    <message>
+        <source>Full recipient address</source>
+        <translation>Полный адрес получателя</translation>
+    </message>
+    <message>
+        <source>The destination and amount are public. Check the full address before sending.</source>
+        <translation>Адрес и сумма будут видны всем. Перед отправкой проверьте адрес целиком.</translation>
+    </message>
+    <message>
+        <source>Send payment</source>
+        <translation>Отправить платёж</translation>
+    </message>
+    <message>
+        <source>Receive address</source>
+        <translation>Адрес для получения</translation>
+    </message>
+    <message>
+        <source>Output details</source>
+        <translation>Сведения о выходе</translation>
+    </message>
+    <message>
+        <source>Transaction receipt</source>
+        <translation>Квитанция транзакции</translation>
+    </message>
+    <message>
+        <source>QR code for the full address below</source>
+        <translation>QR-код полного адреса ниже</translation>
+    </message>
+    <message>
+        <source>QR unavailable. Check the full address below.</source>
+        <translation>QR-код недоступен. Полностью проверьте адрес ниже.</translation>
+    </message>
+    <message>
+        <source>No QR backend in this build. Use the address below.</source>
+        <translation>В этой сборке нет поддержки QR-кодов. Используйте адрес ниже.</translation>
+    </message>
+    <message>
+        <source>Public receive address · Check the network and address before sharing.</source>
+        <translation>Публичный адрес получения · Проверьте сеть и адрес перед передачей.</translation>
+    </message>
+    <message>
+        <source>Copy address</source>
+        <translation>Копировать адрес</translation>
+    </message>
+    <message>
+        <source>Open in Explorer</source>
+        <translation>Открыть в обозревателе</translation>
+    </message>
+    <message>
+        <source>Show QR and address</source>
+        <translation>Показать QR-код и адрес</translation>
+    </message>
+    <message>
+        <source>View details</source>
+        <translation>Подробнее</translation>
+    </message>
+    <message>
+        <source>No selection</source>
+        <translation>Ничего не выбрано</translation>
+    </message>
+    <message>
+        <source>%1 selected · %2 DIN</source>
+        <translation>Выбрано %1 · %2 DIN</translation>
+    </message>
+    <message>
+        <source>Preview consolidation</source>
+        <translation>Просмотр объединения</translation>
+    </message>
+    <message>
+        <source>Daemon selects the inputs. Row selection is for comparison only.</source>
+        <translation>Демон выбирает входы. Выделение строк служит только для сравнения.</translation>
+    </message>
+    <message>
+        <source>Selection totals are for inspection. Consolidation chooses eligible coins automatically and previews its fee.</source>
+        <translation>Сумма выделенного дана для справки. Объединение автоматически выберет подходящие монеты и заранее покажет комиссию.</translation>
+    </message>
+    <message>
+        <source>Find an address or label</source>
+        <translation>Найти адрес или метку</translation>
+    </message>
+    <message>
+        <source>Search loaded activity by transaction ID, address, date or amount</source>
+        <translation>Искать в загруженной истории по ID транзакции, адресу, дате или сумме</translation>
+    </message>
+    <message>
+        <source>Find an output on this page</source>
+        <translation>Найти выход на этой странице</translation>
+    </message>
+    <message>
+        <source>Select a contract to see its current stage.</source>
+        <translation>Выберите контракт, чтобы увидеть текущий этап.</translation>
+    </message>
+    <message>
+        <source>Descriptor saved. Inspect for a confirmed matching output.</source>
+        <translation>Дескриптор сохранён. Проверьте, есть ли подходящий подтверждённый выход.</translation>
+    </message>
+    <message>
+        <source>The output has been spent.</source>
+        <translation>Выход уже потрачен.</translation>
+    </message>
+    <message>
+        <source>Review the spending conditions and any lock period.</source>
+        <translation>Проверьте условия расходования и срок блокировки, если он есть.</translation>
+    </message>
+    <message>
+        <source>Waiting for confirmations.</source>
+        <translation>Ожидание подтверждений.</translation>
+    </message>
+    <message>
+        <source>Spending conditions unverified.</source>
+        <translation>Условия расходования не проверены.</translation>
+    </message>
+    <message>
+        <source>Payment recipient</source>
+        <translation>Получатель платежа</translation>
+    </message>
+    <message>
+        <source>Amount in DIN</source>
+        <translation>Сумма в DIN</translation>
+    </message>
+    <message>
+        <source>Fee priority</source>
+        <translation>Приоритет комиссии</translation>
+    </message>
+    <message>
+        <source>Receive address type</source>
+        <translation>Тип адреса получения</translation>
+    </message>
+    <message>
+        <source>Create invoice</source>
+        <translation>Создать счёт</translation>
+    </message>
+    <message>
+        <source>Private receiving</source>
+        <translation>Приватное получение</translation>
+    </message>
+    <message>
+        <source>Local hashrate, most recent 90 samples</source>
+        <translation>Локальный хешрейт, последние 90 замеров</translation>
+    </message>
+    <message>
+        <source>Updated %1  ·  May include locked funds</source>
+        <translation>Обновлено %1 · Возможны заблокированные средства</translation>
+    </message>
+    <message>
+        <source>Offline · Last checked %1  ·  May include locked funds</source>
+        <translation>Нет связи · Последняя проверка %1 · Возможны заблокированные средства</translation>
+    </message>
+    <message>
+        <source>Latest loaded   ·   %1</source>
+        <translation>Последняя загрузка · %1</translation>
+    </message>
+    <message>
+        <source>Collapse navigation</source>
+        <translation>Свернуть навигацию</translation>
+    </message>
+    <message>
+        <source>Expand navigation</source>
+        <translation>Развернуть навигацию</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+</context>
+<context>
+    <name>MiningCinema</name>
+    <message>
+        <source>Matrix Immersive mining display</source>
+        <translation>Экран майнинга Matrix Immersive</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>ВЫСОТА БЛОКА</translation>
+    </message>
+    <message>
+        <source>SESSION TIME</source>
+        <translation>ВРЕМЯ СЕАНСА</translation>
+    </message>
+    <message>
+        <source>HASHRATE  ·  %1</source>
+        <translation>ХЕШРЕЙТ  ·  %1</translation>
+    </message>
+    <message>
+        <source>HASHRATE</source>
+        <translation>ХЕШРЕЙТ</translation>
+    </message>
+    <message>
+        <source>BLOCK CANDIDATE</source>
+        <translation>БЛОК-КАНДИДАТ</translation>
+    </message>
+    <message>
+        <source>Found at height %1</source>
+        <translation>Найден на высоте %1</translation>
+    </message>
+    <message>
+        <source>Reported by miner</source>
+        <translation>Сообщено майнером</translation>
+    </message>
+    <message>
+        <source>MINER IDLE</source>
+        <translation>МАЙНЕР БЕЗДЕЙСТВУЕТ</translation>
+    </message>
+    <message>
+        <source>STANDBY</source>
+        <translation>ОЖИДАНИЕ</translation>
+    </message>
+    <message>
+        <source>REDUCED MOTION</source>
+        <translation>МЕНЬШЕ АНИМАЦИИ</translation>
+    </message>
+    <message>
+        <source>DIGITAL RAIN</source>
+        <translation>ЦИФРОВОЙ ДОЖДЬ</translation>
+    </message>
+    <message>
+        <source>NONCE  %1     HASH  %2</source>
+        <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+</context>
+<context>
+    <name>OrchardWidget</name>
+    <message>
+        <source>Choose an existing account reported by this wallet. Account numbers need not be consecutive.</source>
+        <translation>Выберите существующий счёт из списка кошелька. Номера счетов могут идти с пропусками.</translation>
+    </message>
+    <message>
+        <source>Shown as Unknown until the node can report it; never assumed to be zero</source>
+        <translation>Пока узел не вернёт данные, показано «Неизвестно». Нулевое значение не предполагается.</translation>
+    </message>
+    <message>
+        <source>What this payment does</source>
+        <translation>Что произойдёт при оплате</translation>
+    </message>
+    <message>
+        <source>Who receives it</source>
+        <translation>Кто получит платёж</translation>
+    </message>
+    <message>
+        <source>Amount in DIN (up to 8 decimals)</source>
+        <translation>Сумма в DIN (до 8 знаков после точки)</translation>
+    </message>
+    <message>
+        <source>Network fee in DIN</source>
+        <translation>Комиссия сети в DIN</translation>
+    </message>
+    <message>
+        <source>Optional private note to the recipient</source>
+        <translation>Необязательное личное сообщение получателю</translation>
+    </message>
+    <message>
+        <source>Only the recipient can read it (up to 512 bytes)</source>
+        <translation>Прочитать может только получатель (до 512 байт)</translation>
+    </message>
+    <message>
+        <source>Public → Orchard   ·   The public funding amount is visible.</source>
+        <translation>Публичный → Orchard   ·   Сумма публичного пополнения видна всем.</translation>
+    </message>
+    <message>
+        <source>Orchard → Public   ·   The destination and amount will be public.</source>
+        <translation>Orchard → Публичный   ·   Адрес и сумма будут публичными.</translation>
+    </message>
+    <message>
+        <source>Orchard → Orchard   ·   Check the private address and note before review.</source>
+        <translation>Orchard → Orchard   ·   Перед просмотром проверьте приватный адрес и сообщение.</translation>
+    </message>
+    <message>
+        <source>Share this address to be paid privately</source>
+        <translation>Передайте этот адрес для приватного получения средств</translation>
+    </message>
+    <message>
+        <source>Complete this node&apos;s saved request using its original recipients and fee. This may submit the payment.</source>
+        <translation>Завершите сохранённый на узле запрос с исходными получателями и комиссией. Это может отправить платёж.</translation>
+    </message>
+    <message>
+        <source>Connection changed — check the original node</source>
+        <translation>Соединение изменилось — проверьте исходный узел</translation>
+    </message>
+    <message>
+        <source>An earlier request may still complete on the previous node.</source>
+        <translation>Предыдущий запрос ещё может завершиться на прежнем узле.</translation>
+    </message>
+    <message>
+        <source>Connection changed — reopen the wallet</source>
+        <translation>Соединение изменилось — заново откройте кошелёк</translation>
+    </message>
+    <message>
+        <source>Loading receipt history…</source>
+        <translation>Загрузка истории квитанций…</translation>
+    </message>
+    <message>
+        <source>Resume saved payment</source>
+        <translation>Продолжить сохранённый платёж</translation>
+    </message>
+    <message>
+        <source>Review payment</source>
+        <translation>Проверить платёж</translation>
+    </message>
+    <message>
+        <source>No payment in progress</source>
+        <translation>Нет текущих платежей</translation>
+    </message>
+    <message>
+        <source>Selected account is missing — reopen the wallet</source>
+        <translation>Выбранного счёта нет — заново откройте кошелёк</translation>
+    </message>
+    <message>
+        <source>No accounts in the authenticated catalog</source>
+        <translation>В проверенном каталоге нет счетов</translation>
+    </message>
+    <message>
+        <source>Select an operation above to see its details.</source>
+        <translation>Выберите операцию выше для просмотра подробностей.</translation>
+    </message>
+    <message>
+        <source>A finished proof is not a payment: it counts only once it is submitted and then confirmed in a block.</source>
+        <translation>Готовое доказательство ещё не означает оплату. Платёж засчитывается после отправки и подтверждения в блоке.</translation>
+    </message>
+    <message>
+        <source>A key that lets someone see every payment of this account. It cannot spend.</source>
+        <translation>Этот ключ позволяет видеть все платежи счёта, но не позволяет тратить средства.</translation>
+    </message>
+    <message>
+        <source>Account %1 — checking saved payments</source>
+        <translation>Счёт %1 — проверка сохранённых платежей</translation>
+    </message>
+    <message>
+        <source>Accounts unknown</source>
+        <translation>Счета неизвестны</translation>
+    </message>
+    <message>
+        <source>Address copied</source>
+        <translation>Адрес скопирован</translation>
+    </message>
+    <message>
+        <source>Amount (DIN):</source>
+        <translation>Сумма (DIN):</translation>
+    </message>
+    <message>
+        <source>Anyone who has this key can see every payment this account has received and made, and every one it receives or makes from now on. It cannot be taken back once shared. The key cannot spend your money. Give it only to someone who should see all of that, such as an accountant.</source>
+        <translation>Этот ключ открывает доступ ко всем входящим и исходящим платежам счёта за всё время, в том числе к будущим. После передачи ключа отозвать доступ нельзя. Потратить ваши средства с его помощью невозможно. Передавайте ключ только тем, кому нужны все эти сведения, например бухгалтеру.</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Блок</translation>
+    </message>
+    <message>
+        <source>Building the private proof can take a while. The payment counts only once it is submitted and confirmed.</source>
+        <translation>Создание приватного доказательства может занять время. Платёж засчитывается только после отправки и подтверждения.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Cancel selected request</source>
+        <translation>Отменить выбранный запрос</translation>
+    </message>
+    <message>
+        <source>Check the payment before anything is sent</source>
+        <translation>Проверьте платёж перед отправкой</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Проверка…</translation>
+    </message>
+    <message>
+        <source>Confirmed receipts, including notes already spent. Change is listed separately from incoming payments.</source>
+        <translation>Подтверждённые поступления, включая уже потраченные ноты. Сдача показана отдельно от входящих платежей.</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>Copy the address to the clipboard</source>
+        <translation>Скопировать адрес в буфер обмена</translation>
+    </message>
+    <message>
+        <source>Copy the viewing key to the clipboard</source>
+        <translation>Скопировать ключ просмотра в буфер обмена</translation>
+    </message>
+    <message>
+        <source>Create a fresh private receiving address</source>
+        <translation>Создать новый адрес для приватного получения</translation>
+    </message>
+    <message>
+        <source>Create the Orchard account in this wallet (account 0). Needs the wallet unlocked.</source>
+        <translation>Создать счёт Orchard в этом кошельке (счёт 0). Кошелёк должен быть разблокирован.</translation>
+    </message>
+    <message>
+        <source>Create the first private receiving account for this wallet.</source>
+        <translation>Создать первый счёт для приватных поступлений в этом кошельке.</translation>
+    </message>
+    <message>
+        <source>Current payment</source>
+        <translation>Текущий платёж</translation>
+    </message>
+    <message>
+        <source>DIN received</source>
+        <translation>Получено DIN</translation>
+    </message>
+    <message>
+        <source>Fee (DIN):</source>
+        <translation>Комиссия (DIN):</translation>
+    </message>
+    <message>
+        <source>Fee:</source>
+        <translation>Комиссия:</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Скрыть</translation>
+    </message>
+    <message>
+        <source>History unknown</source>
+        <translation>История неизвестна</translation>
+    </message>
+    <message>
+        <source>Keep it private</source>
+        <translation>Не показывать</translation>
+    </message>
+    <message>
+        <source>Let someone see this account's payments</source>
+        <translation>Открыть другому человеку просмотр платежей счёта</translation>
+    </message>
+    <message>
+        <source>New Orchard address</source>
+        <translation>Новый адрес Orchard</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Далее</translation>
+    </message>
+    <message>
+        <source>No Orchard operations yet.</source>
+        <translation>Операций Orchard пока нет.</translation>
+    </message>
+    <message>
+        <source>No wallet loaded</source>
+        <translation>Кошелёк не загружен</translation>
+    </message>
+    <message>
+        <source>Note:</source>
+        <translation>Заметка:</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <translation>Операция</translation>
+    </message>
+    <message>
+        <source>Orchard account</source>
+        <translation>Счёт Orchard</translation>
+    </message>
+    <message>
+        <source>Orchard balance</source>
+        <translation>Баланс Orchard</translation>
+    </message>
+    <message>
+        <source>Orchard rules are active.</source>
+        <translation>Правила Orchard действуют.</translation>
+    </message>
+    <message>
+        <source>Orchard — checking activation status with the node…</source>
+        <translation>Orchard — проверка активации на узле…</translation>
+    </message>
+    <message>
+        <source>Payment:</source>
+        <translation>Платёж:</translation>
+    </message>
+    <message>
+        <source>Payments this wallet started. Incoming payments are not listed here.</source>
+        <translation>Платежи, начатые этим кошельком. Входящие платежи здесь не показаны.</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Read the latest authenticated receipt history.</source>
+        <translation>Загрузить последнюю проверенную историю поступлений.</translation>
+    </message>
+    <message>
+        <source>Read the next page from this account revision.</source>
+        <translation>Загрузить следующую страницу этой версии счёта.</translation>
+    </message>
+    <message>
+        <source>Read the previous page from this account revision.</source>
+        <translation>Загрузить предыдущую страницу этой версии счёта.</translation>
+    </message>
+    <message>
+        <source>Ready. Review shows the payment before anything is sent.</source>
+        <translation>Всё готово. Проверьте платёж перед отправкой на экране проверки.</translation>
+    </message>
+    <message>
+        <source>Receive privately</source>
+        <translation>Получить приватно</translation>
+    </message>
+    <message>
+        <source>Received notes</source>
+        <translation>Полученные ноты</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Обновить</translation>
+    </message>
+    <message>
+        <source>Remove the viewing key from the screen</source>
+        <translation>Убрать ключ просмотра с экрана</translation>
+    </message>
+    <message>
+        <source>Resume selected</source>
+        <translation>Возобновить выбранное</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>Проверить</translation>
+    </message>
+    <message>
+        <source>Send %1 DIN privately</source>
+        <translation>Отправить %1 DIN приватно</translation>
+    </message>
+    <message>
+        <source>Send payment</source>
+        <translation>Отправить платёж</translation>
+    </message>
+    <message>
+        <source>Send privately to an Orchard address</source>
+        <translation>Отправить приватно на адрес Orchard</translation>
+    </message>
+    <message>
+        <source>Send the same request again. It can never create a second payment.</source>
+        <translation>Повторно отправить тот же запрос. Второго платежа при этом не будет.</translation>
+    </message>
+    <message>
+        <source>Set up Orchard account</source>
+        <translation>Настроить счёт Orchard</translation>
+    </message>
+    <message>
+        <source>Shield %1 DIN</source>
+        <translation>Экранировать %1 DIN</translation>
+    </message>
+    <message>
+        <source>Shield, send or unshield</source>
+        <translation>Экранирование, отправка или снятие экранирования</translation>
+    </message>
+    <message>
+        <source>Shield: public DIN into Orchard</source>
+        <translation>Экранировать: перевести публичные DIN в Orchard</translation>
+    </message>
+    <message>
+        <source>Show the key</source>
+        <translation>Показать ключ</translation>
+    </message>
+    <message>
+        <source>Show the viewing key of this private account?</source>
+        <translation>Показать ключ просмотра этого приватного счёта?</translation>
+    </message>
+    <message>
+        <source>Show viewing key</source>
+        <translation>Показать ключ просмотра</translation>
+    </message>
+    <message>
+        <source>Show viewing key…</source>
+        <translation>Показать ключ просмотра…</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Состояние</translation>
+    </message>
+    <message>
+        <source>To continue: %1</source>
+        <translation>Чтобы продолжить: %1</translation>
+    </message>
+    <message>
+        <source>To:</source>
+        <translation>Кому:</translation>
+    </message>
+    <message>
+        <source>Transaction</source>
+        <translation>Транзакция</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Тип</translation>
+    </message>
+    <message>
+        <source>Unshield %1 DIN</source>
+        <translation>Снять экранирование с %1 DIN</translation>
+    </message>
+    <message>
+        <source>Unshield: Orchard to a public address</source>
+        <translation>Снять экранирование: из Orchard на публичный адрес</translation>
+    </message>
+    <message>
+        <source>Viewing key copied</source>
+        <translation>Ключ просмотра скопирован</translation>
+    </message>
+    <message>
+        <source>Waiting for verified Orchard history before account setup.</source>
+        <translation>Для настройки счёта нужен проверенный журнал Orchard. Ожидание проверки.</translation>
+    </message>
+    <message>
+        <source>Wallet or account changed; ask for the viewing key again.</source>
+        <translation>Кошелёк или счёт изменился. Запросите ключ просмотра ещё раз.</translation>
+    </message>
+    <message>
+        <source>Wallet selection changed; review the payment again.</source>
+        <translation>Выбран другой кошелёк. Проверьте платёж ещё раз.</translation>
+    </message>
+    <message>
+        <source>Your operations</source>
+        <translation>Ваши операции</translation>
+    </message>
+    <message>
+        <source>check the saved payments before starting another</source>
+        <translation>проверьте сохранённые платежи перед началом нового</translation>
+    </message>
+    <message>
+        <source>discover and select an Orchard account</source>
+        <translation>найдите и выберите счёт Orchard</translation>
+    </message>
+    <message>
+        <source>enter a public address (%1…)</source>
+        <translation>введите публичный адрес (%1…)</translation>
+    </message>
+    <message>
+        <source>enter an Orchard address (%1…)</source>
+        <translation>введите адрес Orchard (%1…)</translation>
+    </message>
+    <message>
+        <source>enter an amount in DIN (up to 8 decimals)</source>
+        <translation>введите сумму в DIN (до 8 знаков после точки)</translation>
+    </message>
+    <message>
+        <source>enter the fee in DIN</source>
+        <translation>введите комиссию в DIN</translation>
+    </message>
+    <message>
+        <source>enter who receives it</source>
+        <translation>укажите получателя</translation>
+    </message>
+    <message>
+        <source>load a wallet</source>
+        <translation>загрузите кошелёк</translation>
+    </message>
+    <message>
+        <source>lower the amount: this account cannot cover it plus the network fee</source>
+        <translation>уменьшите сумму. На счёте не хватает средств на платёж с сетевой комиссией</translation>
+    </message>
+    <message>
+        <source>raise the fee to at least %1 DIN (the network minimum for this payment)</source>
+        <translation>увеличьте комиссию как минимум до %1 DIN (минимум сети для этого платежа)</translation>
+    </message>
+    <message>
+        <source>remove the note (public payments cannot carry one)</source>
+        <translation>удалите заметку (к публичному платежу её прикрепить нельзя)</translation>
+    </message>
+    <message>
+        <source>shorten the note (512 bytes at most)</source>
+        <translation>сократите заметку (не более 512 байт)</translation>
+    </message>
+    <message>
+        <source>unlock the wallet</source>
+        <translation>разблокируйте кошелёк</translation>
+    </message>
+    <message>
+        <source>verify the selected wallet</source>
+        <translation>проверьте выбранный кошелёк</translation>
+    </message>
+    <message>
+        <source>wait for Orchard availability on this node</source>
+        <translation>дождитесь доступности Orchard на этом узле</translation>
+    </message>
+    <message>
+        <source>wait for saved-payment discovery</source>
+        <translation>дождитесь завершения поиска сохранённых платежей</translation>
+    </message>
+    <message>
+        <source>wait for the account state</source>
+        <translation>дождитесь данных о состоянии счёта</translation>
+    </message>
+    <message>
+        <source>wait for the current payment to finish</source>
+        <translation>дождитесь завершения текущего платежа</translation>
+    </message>
+</context>
+<context>
+    <name>SwapWidget</name>
+    <message>
+        <source>Pin rate</source>
+        <translation>Закрепить курс</translation>
+    </message>
+    <message>
+        <source>Compare your entries in this session</source>
+        <translation>Сравнить записи этого сеанса</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Открепить</translation>
+    </message>
+    <message>
+        <source>Compare your entries here. No market feed.</source>
+        <translation>Сравните свои записи. Рыночные котировки не поступают.</translation>
+    </message>
+    <message>
+        <source>Pinned entry  %1</source>
+        <translation>Закреплённая запись %1</translation>
+    </message>
+</context>
+<context>
+    <name>WalletRecovery</name>
+    <message>
+        <source>Enter a wallet name.</source>
+        <translation>Введите имя кошелька.</translation>
+    </message>
+    <message>
+        <source>Wallet name must contain letters, numbers, spaces, &apos;-&apos; or &apos;_&apos;.</source>
+        <translation>В имени кошелька используйте буквы, цифры, пробелы, &apos;-&apos; или &apos;_&apos;.</translation>
+    </message>
+    <message>
+        <source>Wallet name must be 64 characters or fewer.</source>
+        <translation>Имя кошелька не должно превышать 64 символов.</translation>
+    </message>
+    <message>
+        <source>Restore seed phrase into wallet &apos;%1&apos;?
+
+This creates a new named wallet for migration or recovery.
+If you already have this wallet locally, cancel and use Load + Unlock + Rescan instead.
+The seed phrase restores your Taproot and P2MR addresses and their funds. The restore keeps checking P2MR addresses until it finds 20 unused in a row. P2MR keys imported from a separate seed are not in the phrase: restore those from your wallet backup.
+
+Continue with restore?</source>
+        <translation>Восстановить кошелёк «%1» по фразе восстановления?
+
+Для переноса или восстановления будет создан новый именованный кошелёк.
+Если кошелёк уже есть на этом устройстве, отмените действие, загрузите его, разблокируйте и пересканируйте.
+Фраза восстановления возвращает ваши адреса Taproot и P2MR и средства на них. При восстановлении адреса P2MR проверяются до обнаружения 20 неиспользованных адресов подряд. Эта фраза не содержит ключей P2MR, импортированных из другой фразы. Восстановите их из резервной копии кошелька.
+
+Продолжить восстановление?</translation>
+    </message>
+    <message>
+        <source>Wallet &apos;%1&apos; was restored, but its P2MR addresses were not recovered (%2).
+
+Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock it, then click Rescan Wallet.</source>
+        <translation>Кошелёк «%1» восстановлен, но адреса P2MR восстановить не удалось (%2).
+
+Адреса Taproot восстановлены. Для возврата средств P2MR откройте «Кошелёк», разблокируйте его и нажмите «Пересканировать кошелёк».</translation>
+    </message>
+    <message>
+        <source>The wallet is still unlocked. Lock it now in Wallet.</source>
+        <translation>Кошелёк всё ещё разблокирован. Немедленно заблокируйте его в разделе «Кошелёк».</translation>
+    </message>
+    <message>
+        <source>Wallet &apos;%1&apos; was restored, but its chain rescan failed%2, so its balance and history may be incomplete. Open Wallet and click Rescan Wallet.</source>
+        <translation>Кошелёк «%1» восстановлен, но повторное сканирование цепочки не удалось%2. Баланс и история могут быть неполными. Откройте «Кошелёк» и нажмите «Пересканировать кошелёк».</translation>
+    </message>
+    <message>
+        <source>✅ Restore complete: this wallet&apos;s history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>✅ Восстановление завершено. Проверены история кошелька и адреса P2MR до 20 неиспользованных адресов подряд.</translation>
+    </message>
+    <message>
+        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>🔒 Восстановление не завершено. Разблокируйте кошелёк для поиска истории и средств P2MR. До этого баланс может быть неполным.</translation>
+    </message>
+    <message>
+        <source>⏳ Restore in progress: finding this wallet&apos;s history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>⏳ Идёт восстановление истории и средств P2MR. До завершения баланс может быть неполным.</translation>
+    </message>
+    <message>
+        <source>⚠️ The restore stopped before it finished finding this wallet&apos;s funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>⚠️ Восстановление остановилось до завершения поиска средств. При необходимости разблокируйте кошелёк и нажмите «Пересканировать кошелёк».</translation>
+    </message>
+    <message>
+        <source>⚠️ This wallet&apos;s P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>⚠️ У кошелька нет мастер-ключа P2MR. Восстановить эти средства P2MR по фразе невозможно. Используйте резервную копию кошелька.</translation>
+    </message>
+    <message>
+        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>⚠️ Восстановлены не все данные%1. При необходимости разблокируйте кошелёк и нажмите «Пересканировать кошелёк».</translation>
+    </message>
+</context>
+<context>
+    <name>RecoveryWordsPolicy</name>
+    <message>
+        <source>&lt;b&gt;Your recovery words are not confirmed.&lt;/b&gt; Write them on paper, keep them offline, then confirm. Back up imported keys separately.</source>
+        <translation>&lt;b&gt;Слова восстановления не подтверждены.&lt;/b&gt; Запишите их на бумаге, храните без доступа к сети и подтвердите запись. Отдельно сохраните резервную копию импортированных ключей.</translation>
+    </message>
+    <message>
+        <source>Show my recovery words</source>
+        <translation>Показать слова восстановления</translation>
+    </message>
+    <message>
+        <source>I have written down these words and my passphrase</source>
+        <translation>Я записал эти слова и свою кодовую фразу</translation>
+    </message>
+    <message>
+        <source>I have written these words down</source>
+        <translation>Я записал эти слова</translation>
+    </message>
+</context>
+<context>
+    <name>ConnectionManager</name>
+    <message>
+        <source>All queued RPC calls processed</source>
+        <translation>Все вызовы RPC в очереди обработаны</translation>
+    </message>
+    <message>
+        <source>Connecting to daemon...</source>
+        <translation>Подключение к демону…</translation>
+    </message>
+    <message>
+        <source>Disconnected from daemon</source>
+        <translation>Соединение с демоном закрыто</translation>
+    </message>
+    <message>
+        <source>Lost connection to daemon</source>
+        <translation>Связь с демоном потеряна</translation>
+    </message>
+    <message>
+        <source>Lost connection to daemon (cookie missing)</source>
+        <translation>Связь с демоном потеряна (нет файла cookie)</translation>
+    </message>
+    <message>
+        <source>Node is not ready yet; checking again every 30 seconds</source>
+        <translation>Узел ещё не готов. Проверка повторяется каждые 30 секунд.</translation>
+    </message>
+    <message>
+        <source>RPC call '%1' queued (daemon not connected)</source>
+        <translation>Вызов RPC «%1» в очереди (нет связи с демоном)</translation>
+    </message>
+    <message>
+        <source>Reconnecting in %1 s…</source>
+        <translation>Повторное подключение через %1 с…</translation>
+    </message>
+    <message>
+        <source>Waiting for the daemon to finish starting…</source>
+        <translation>Ожидание завершения запуска демона…</translation>
+    </message>
+    <message>
+        <source>✅ Connected to daemon</source>
+        <translation>✅ Есть связь с демоном</translation>
+    </message>
+</context>
+<context>
+    <name>InfoRow</name>
+    <message>
+        <source>Connections</source>
+        <translation>Подключения</translation>
+    </message>
+    <message>
+        <source>Headers</source>
+        <translation>Заголовки</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Высота</translation>
+    </message>
+    <message>
+        <source>Next Reward</source>
+        <translation>Следующая награда</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>Следующий халвинг</translation>
+    </message>
+    <message>
+        <source>Supply</source>
+        <translation>Предложение монет</translation>
+    </message>
+</context>
+<context>
+    <name>WalletSetAside</name>
+    <message>
+        <source>Setting up this wallet removed %1 records that this chain does not contain. They are listed in %2, and a full copy of the wallet from before is kept as %3, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>При настройке этого кошелька удалены записи, которых нет в этой цепочке (количество: %1). Они перечислены в %2, а полная копия кошелька до изменений сохранена как %3; и то, и другое находится в папке кошельков. Ваши ключи не изменились, а баланс теперь соответствует этой цепочке.</translation>
+    </message>
+    <message>
+        <source>Setting up this wallet removed 1 record that this chain does not contain. It is listed in %1, and a full copy of the wallet from before is kept as %2, both in the wallets folder. Your keys are unchanged and your balance now matches this chain.</source>
+        <translation>При настройке этого кошелька удалена 1 запись, которой нет в этой цепочке. Она указана в %1, а полная копия кошелька до изменений сохранена как %2; и то, и другое находится в папке кошельков. Ваши ключи не изменились, а баланс теперь соответствует этой цепочке.</translation>
+    </message>
+    <message>
+        <source>Some of them were payments that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Некоторые из них были платежами, которые так и не подтвердились. Прежде чем снова платить тому же человеку, уточните у него: старый платеж еще может подтвердиться позже.</translation>
+    </message>
+    <message>
+        <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
+        <translation>Это был платеж, который так и не подтвердился. Прежде чем снова платить тому же человеку, уточните у него: старый платеж еще может подтвердиться позже.</translation>
     </message>
 </context>
 </TS>
