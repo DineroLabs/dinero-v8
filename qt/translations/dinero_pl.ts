@@ -10238,11 +10238,11 @@ Nowy węzeł będzie potrzebował czasu na zweryfikowanie historii portfela, zan
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Pliki Twojego portfela nadal znajdują się w:
 %1
 
-Nie usuwaj tego folderu. Jeśli portfel zawiera monety sprzed bieżącej migawki, trzeba sprawdzić jego pełną historię, zanim będzie można zaufać jego saldu. Zachowaj słowa odzyskiwania i poproś pomoc techniczną Dinero o pomoc w odzyskaniu istniejącego portfela. Później możesz ponownie otworzyć aplikację, aby utworzyć osobny nowy portfel.</translation>
+Nie usuwaj tego folderu. Jeśli portfel zawiera monety sprzed bieżącej migawki, trzeba sprawdzić jego pełną historię, zanim będzie można zaufać jego saldu. Zachowaj słowa odzyskiwania. Później możesz ponownie otworzyć aplikację, aby utworzyć osobny nowy portfel.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

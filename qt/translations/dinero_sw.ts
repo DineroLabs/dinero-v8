@@ -5977,11 +5977,11 @@ Nodi mpya itahitaji muda kuhakiki historia ya pochi kabla uweze kuunda pochi.</t
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Faili za pochi yako bado ziko hapa:
 %1
 
-Usifute folda hii. Ikiwa pochi ina sarafu za kabla ya picha ya hali ya sasa, lazima historia yote ihakikiwe kabla ya kuamini salio. Tunza maneno ya urejeshaji na uombe usaidizi wa Dinero kurejesha pochi iliyopo. Unaweza kufungua programu tena baadaye ili kuunda pochi mpya tofauti.</translation>
+Usifute folda hii. Ikiwa pochi ina sarafu za kabla ya picha ya hali ya sasa, lazima historia yote ihakikiwe kabla ya kuamini salio. Tunza maneno yako ya urejeshaji. Unaweza kufungua programu tena baadaye ili kuunda pochi mpya tofauti.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

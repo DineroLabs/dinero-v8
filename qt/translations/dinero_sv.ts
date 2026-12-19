@@ -10238,11 +10238,11 @@ Den nya noden kommer att behöva tid för att verifiera plånbokshistoriken inna
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Dina plånboksfiler finns fortfarande i:
 %1
 
-Ta inte bort den här mappen. Om en plånbok innehåller mynt från tiden före den aktuella ögonblicksbilden måste hela dess historik kontrolleras innan saldot kan anses tillförlitligt. Behåll dina återställningsord och be Dineros support om hjälp med att återställa den befintliga plånboken. Du kan öppna appen igen senare för att skapa en separat ny plånbok.</translation>
+Ta inte bort den här mappen. Om en plånbok innehåller mynt från tiden före den aktuella ögonblicksbilden måste hela dess historik kontrolleras innan saldot kan anses tillförlitligt. Behåll dina återställningsord. Du kan öppna appen igen senare för att skapa en separat ny plånbok.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

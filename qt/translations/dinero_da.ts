@@ -5977,11 +5977,11 @@ Den nye node skal bruge tid til at verificere tegnebogshistorikken, før du kan 
         <source>Your wallet files are still in:
 %1
 
-Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words and ask Dinero support to help recover the existing wallet. You can reopen the app later to create a separate new wallet.</source>
+Do not delete this folder. A wallet with coins from before the current snapshot needs its full history checked before its balance can be trusted. Keep your recovery words. You can reopen the app later to create a separate new wallet.</source>
         <translation>Dine tegnebogsfiler findes stadig i:
 %1
 
-Slet ikke denne mappe. Hvis en tegnebog har mønter fra før det aktuelle øjebliksbillede, skal hele historikken verificeres, før du kan stole på saldoen. Gem dine gendannelsesord, og bed Dinero-support om hjælp til at gendanne den eksisterende tegnebog. Du kan åbne appen igen senere for at oprette en ny, separat tegnebog.</translation>
+Slet ikke denne mappe. Hvis en tegnebog har mønter fra før det aktuelle øjebliksbillede, skal hele historikken verificeres, før du kan stole på saldoen. Gem dine gendannelsesord. Du kan åbne appen igen senere for at oprette en ny, separat tegnebog.</translation>
     </message>
     <message>
         <source>Dinero is already running</source>

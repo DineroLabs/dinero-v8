@@ -194,7 +194,7 @@ int main(int argc, char** argv) {
       "Your wallet files are still in:\n%1\n\n"
       "Do not delete this folder. A wallet with coins from before the current "
       "snapshot needs its full history checked before its balance can be trusted. "
-      "Keep your recovery words and ask Dinero support to help recover the existing wallet. "
+      "Keep your recovery words. "
       "You can reopen the app later to create a separate new wallet.",
   };
   // Exercise shipped QM resources, including contexts used by custom-painted
