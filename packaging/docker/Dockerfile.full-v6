@@ -37,7 +37,7 @@ COPY scripts/ci/check_snapshot_freshness.py /verify/check_snapshot_freshness.py
 WORKDIR /tmp/dl
 RUN set -eux; \
     PRIMARY="https://github.com/DineroLabs/dinero-v8/releases/download/${PRIMARY_SNAPSHOT_RELEASE}"; \
-    BASE="${PRIMARY}"; \
+    BASE="https://github.com/DineroLabs/dinero-v8/releases/download/v${DINERO_VERSION}"; \
     RECOVERY="https://github.com/DineroLabs/dinero-v8/releases/download/${RECOVERY_SNAPSHOT_RELEASE}"; \
     if [ -n "${PRIMARY_SNAPSHOT_PAYLOAD_URL}${PRIMARY_SNAPSHOT_MANIFEST_URL}${PRIMARY_SNAPSHOT_SIGNATURE_URL}" ]; then \
       test -n "${PRIMARY_SNAPSHOT_PAYLOAD_URL}" && test -n "${PRIMARY_SNAPSHOT_MANIFEST_URL}" && test -n "${PRIMARY_SNAPSHOT_SIGNATURE_URL}" || { echo 'all three signed snapshot URLs are required for pre-release bootstrap'; exit 1; }; \
