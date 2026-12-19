@@ -3777,6 +3777,27 @@ TEST(OrchardSnapshotRuntime, ActualServiceBootstrapExportAndRestartBothProfiles)
             EXPECT_EQ(history_target->base,metadata.block_hash);
             EXPECT_EQ(history_target->height,selected.block_height);
             EXPECT_EQ(history_target->hash,selected.block_hash);
+#ifdef DINERO_TEST_ORCHARD_ORIGIN
+            // Imported databases have no undo at the authenticated base.
+            // Exercise the real startup owner again on the cold restart.
+            if (run == 1) {
+                if (metadata.block_height > Params().orchard_activation_height) {
+                    const auto earlier = metadata.block_height - 1;
+                    EXPECT_EQ(service->getOrchardStatePoint(earlier).status(), Status::Internal);
+                    EXPECT_EQ(service->getOrchardRangePage(second_metadata.block_hash,
+                        {earlier, uint256{}, 0}).status(), Status::Internal);
+                }
+                const auto point = service->getOrchardStatePoint(second_metadata.block_height);
+                ASSERT_TRUE(point.ok()) << StatusToString(point.status());
+                EXPECT_EQ(point->block_hash, second_metadata.block_hash);
+                const auto page = service->getOrchardRangePage(second_metadata.block_hash,
+                    {second_metadata.block_height, second_metadata.block_hash, 0});
+                ASSERT_TRUE(page.ok()) << StatusToString(page.status());
+                ASSERT_TRUE(page->end);
+                EXPECT_EQ(page->end->preimage, point->preimage);
+                EXPECT_FALSE(page->transactions.empty());
+            }
+#endif
             if(!stateless) {
                 GetConfig().utreexo_stateless=true;
                 EXPECT_FALSE(service->getUtreexoRpcSnapshot().ok()); // no legacy fallback in Orchard

@@ -7174,6 +7174,43 @@ StatusOr<ChainstateService::BlockHeaderRpcSnapshot> ChainstateService::getBlockH
     return result;
 }
 
+StatusOr<OrchardStatePoint> ChainstateService::getOrchardStatePoint(uint32_t height) const {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    std::lock_guard<AnnotatedRecursiveMutex> activation_guard(activation_mutex_);
+    if (!chain_db_) return Status::Internal;
+    if (height > uint32_t(INT32_MAX)) return Status::NotFound;
+    // Snapshot databases may lack the active-height index below the base.
+    // Give the wallet an availability error before consulting that index.
+    if (orchard_snapshot_startup_ && height >= Params().orchard_activation_height &&
+        height < orchard_snapshot_startup_->state.height) return Status::Internal;
+    const auto hash = chain_db_->getBlockHashByHeight(int(height));
+    if (!hash.ok()) return Status::NotFound;
+    return ReadOrchardStatePointUnderLock(*chain_db_, block_storage_.get(), orchard_light_history_, *hash, height,
+        orchard_snapshot_startup_ ? &orchard_snapshot_startup_->state : nullptr);
+#else
+    (void)height; return Status::Internal;
+#endif
+}
+
+StatusOr<OrchardRangePage> ChainstateService::getOrchardRangePage(const uint256& to_hash,
+        const OrchardRangeCursor& cursor, const OrchardRangeLimits& limits) const {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    std::lock_guard<AnnotatedRecursiveMutex> activation_guard(activation_mutex_);
+    if (!chain_db_) return Status::Internal;
+    if (orchard_snapshot_startup_ && cursor.height >= Params().orchard_activation_height &&
+        cursor.height < orchard_snapshot_startup_->state.height) return Status::Internal;
+    const auto metadata = chain_db_->getHeaderMetadata(to_hash);
+    if (!metadata.ok() || metadata->height < 0) return Status::NotFound;
+    const auto active = chain_db_->getBlockHashByHeight(metadata->height);
+    if (!active.ok() || *active != to_hash) return Status::NotFound;
+    return ReadOrchardRangePageUnderLock(*chain_db_, block_storage_.get(), orchard_light_history_, to_hash,
+        uint32_t(metadata->height), cursor, limits,
+        orchard_snapshot_startup_ ? &orchard_snapshot_startup_->state : nullptr);
+#else
+    (void)to_hash; (void)cursor; (void)limits; return Status::Internal;
+#endif
+}
+
 StatusOr<std::shared_ptr<const RuntimeBlockBody>> ChainstateService::getRuntimeBlockByHash(
         const uint256& hash) const {
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER

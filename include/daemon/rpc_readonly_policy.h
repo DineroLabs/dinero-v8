@@ -37,6 +37,8 @@ inline const std::unordered_set<std::string>& ReadOnlyAllowedMethods() {
         "blockchain.getutreexocachestats", "blockchain.getutreexocommitment", "blockchain.getutreexogossipstats",
         "blockchain.getutreexoroots", "blockchain.getutreexostats", 
          "blockchain.scantxoutset", "blockchain.shielded.outputs",
+        // Light v2: public chain data a phone verifies against headers.
+        "blockchain.orchard.range", "blockchain.orchard.statepoint",
         "blockchain.verifyutxoproofs_batch",
         "compactblocks.stats", "compactblocks.status",
         "contract.list", "contract.status",
