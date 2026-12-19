@@ -12848,7 +12848,8 @@ struct ChainstateService::ParentPreparationScope {
         for(auto* p=current;p;p=p->previous) if(&p->owner==&service) return p;
         return nullptr;
     }
-    explicit ParentPreparationScope(ChainstateService& service,const std::string* submitted=nullptr,bool prepare_catalog=true):owner(service),
+    explicit ParentPreparationScope(ChainstateService& service,const std::string* submitted=nullptr,
+                                    bool prepare_catalog=true,BoundaryWait wait=BoundaryWait::NoWait):owner(service),
         use(std::make_unique<SelectedReadUse>(service.weak_from_this().lock())) {
         if(owner.activation_mutex_.HeldByCurrentThread()) {
             if(const auto* outer=Find(owner)) {
@@ -12858,7 +12859,7 @@ struct ChainstateService::ParentPreparationScope {
             // A scope for another chainstate may hold its selected lock. The
             // real daemon has one chainstate; do not replay inside that scope.
             owned_inverse=owner.PrepareSelectedOrchardInverse();inverse=owned_inverse.get();
-            owned=owner.PrepareSelectedOrchardParent(prepare_catalog); prepared=owned.get();
+            owned=owner.PrepareSelectedOrchardParentImpl(prepare_catalog,wait); prepared=owned.get();
         }
         current=this;
         // Compact extension capture audits its selected parent. Expose only
@@ -21973,16 +21974,27 @@ std::unique_ptr<ChainstateService::BlockIngressUse> ChainstateService::AcquireBl
 }
 
 std::unique_ptr<PreparedOrchardParent> ChainstateService::PrepareSelectedOrchardParent(bool prepare_catalog) {
+    return PrepareSelectedOrchardParentImpl(prepare_catalog,BoundaryWait::NoWait);
+}
+
+std::unique_ptr<PreparedOrchardParent> ChainstateService::PrepareSelectedOrchardParentImpl(
+    bool prepare_catalog, BoundaryWait wait) {
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     // Checking BEFORE any recursive acquisition is necessary: releasing a new
     // guard would not release a lock already held by our caller.
     if (activation_mutex_.HeldByCurrentThread()) return {};
     try {
         auto use=std::make_unique<SelectedReadUse>(weak_from_this().lock());
-        // Do not let timed-out clients start parallel genesis replays. A later
-        // retry can consume the result after the first request completes.
-        std::unique_lock cache_lock(boundary_parent_cache_mutex_, std::try_to_lock);
-        if (!cache_lock.owns_lock()) return {};
+        // Only an outer mining request may wait briefly for the one producer.
+        // No selected-chain or mempool lock is held here. Ingress and wallet
+        // callers still defer immediately. Re-read the selected parent and
+        // check the entire cache identity after acquiring the slot.
+        std::unique_lock cache_lock(boundary_parent_cache_mutex_, std::defer_lock);
+        if (wait == BoundaryWait::Mining) {
+            if (!cache_lock.try_lock_for(std::chrono::seconds(1))) return {};
+        } else if (!cache_lock.try_lock()) {
+            return {};
+        }
         std::shared_ptr<ChainDB> db;
         std::shared_ptr<BlockStorage> blocks;
         OrchardParentReplay::Target target{};
@@ -25953,7 +25965,8 @@ struct ChainstateService::MiningReadGuard final : MiningChainstateReadGuard {
     std::unique_lock<AnnotatedRecursiveMutex> lock;
     const std::thread::id thread=std::this_thread::get_id();
     explicit MiningReadGuard(std::shared_ptr<ChainstateService> service)
-        :owner(std::move(service)),preparation(*owner),nested(owner->activation_mutex_.HeldByCurrentThread()),
+        :owner(std::move(service)),preparation(*owner,nullptr,true,BoundaryWait::Mining),
+          nested(owner->activation_mutex_.HeldByCurrentThread()),
           lock(owner->AcquireBlockIngressActivationLock()) {}
     ~MiningReadGuard() override {if(thread!=std::this_thread::get_id())std::terminate();}
     std::shared_ptr<const OrchardMiningTemplate> BuildOrchardTemplate(

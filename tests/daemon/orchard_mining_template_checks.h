@@ -78,6 +78,46 @@ TEST(OrchardMiningTemplate, CompleteFrameBudgetAndOwnerRefusal) {
     EXPECT_EQ(retry->Transactions().size(), 2u); EXPECT_EQ(retry->Transactions()[1].Serialize(), shield.Serialize());
     EXPECT_EQ(f.ingress->mempool().size(), 1u); f.CheckUnpublished();
 }
+TEST(OrchardMiningTemplate, SharesBusyActivationParentBeforeSelectingTransactions) {
+    OrchardAdmissionFixture f;
+    BlockAssembler assembler(&f.db);
+    WireOrchardAssembler(assembler, f);
+    // Another reader has the sole preparation slot. Mining must not borrow
+    // an unfinished parent or give up on the first contended acquisition.
+    auto held = ShieldedStateStartupTestAccess::LockBoundaryPreparation(*f.service);
+    std::promise<void> started;
+    auto work = std::async(std::launch::async, [&] {
+        started.set_value();
+        return assembler.CreateOrchardBlock(OrchardMiningPayout);
+    });
+    started.get_future().wait();
+    const auto status = work.wait_for(std::chrono::milliseconds(100));
+    held.unlock();
+    EXPECT_EQ(status, std::future_status::timeout);
+    const auto job = work.get();
+    ASSERT_TRUE(job);
+    EXPECT_EQ(job->Header().prev_block_hash, f.blocks.back().header.GetHash());
+    EXPECT_EQ(job->Transactions().size(), 1u);
+    f.CheckUnpublished();
+}
+
+TEST(OrchardMiningTemplate, PersistentContentionDoesNotPublishOrKeepMiningBlocked) {
+    OrchardAdmissionFixture f;
+    BlockAssembler assembler(&f.db);
+    WireOrchardAssembler(assembler, f);
+    auto held = ShieldedStateStartupTestAccess::LockBoundaryPreparation(*f.service);
+    auto work = std::async(std::launch::async, [&] {
+        return assembler.CreateOrchardBlock(OrchardMiningPayout);
+    });
+    const auto status = work.wait_for(std::chrono::seconds(6));
+    held.unlock();
+    EXPECT_EQ(status, std::future_status::ready);
+    EXPECT_THROW((void)work.get(), std::runtime_error);
+    f.CheckUnpublished();
+    EXPECT_TRUE(assembler.CreateOrchardBlock(OrchardMiningPayout));
+    f.CheckUnpublished();
+}
+
 TEST(OrchardMiningTemplate, EmptyFilterIsExplicitlyCommitted) {
     OrchardAdmissionFixture f; BlockAssembler assembler(&f.db); WireOrchardAssembler(assembler, f);
     const auto ordinary = assembler.CreateOrchardBlock(OrchardMiningPayout); ASSERT_TRUE(ordinary);
