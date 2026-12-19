@@ -29107,8 +29107,15 @@ void ChainstateService::BackgroundValidationWorker() {
                 parent.Append(body,height,row.work);history.RecordBody(height,body);
                 progress(height);
             }
-            parent.Finish();history.Finish();
-            OrchardBranchReplay branch(parent,history,{baseline.state.height,baseline.state.block_hash,baseline.base_catalog.work});
+            // There can be minutes of catalog work between the last legacy
+            // block and the first Orchard block. The per-block stop checks do
+            // not run during this interval.
+            parent.Finish();
+            history.Finish(&bg_validation_should_stop_);
+            if(bg_validation_should_stop_.load())throw std::runtime_error("Validation stopped by user");
+            OrchardBranchReplay branch(parent,history,
+                {baseline.state.height,baseline.state.block_hash,baseline.base_catalog.work},
+                {},&bg_validation_should_stop_);
             for(size_t offset=0;offset<suffix.size();++offset) {
                 const auto height=uint32_t(activation+offset);const auto& row=suffix[offset];
                 const auto body = read_body(height, row.hash, [&](bool) {
