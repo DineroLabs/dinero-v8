@@ -996,6 +996,11 @@ public:
         if (!published_tip_valid_) return std::nullopt;
         return published_tip_height_;
     }
+    std::optional<std::string> GetPublishedTipChainwork() const {
+        std::lock_guard<std::mutex> lock(published_tip_mutex_);
+        if (!published_tip_valid_) return std::nullopt;
+        return published_tip_chainwork_;
+    }
     bool GetPublishedActiveHashAtHeight(uint32_t height, uint256& out_hash) const;
 
     std::string getBestBlockHash() const;
@@ -2463,6 +2468,7 @@ private:
     bool     published_tip_valid_ = false;
     uint256  published_tip_hash_;
     uint32_t published_tip_height_ = 0;
+    std::string published_tip_chainwork_;
     // AnnotatedRecursiveMutex, not std::recursive_mutex: the paths that compare
     // and then write block failure flags MUST hold this, and AssertHeld turns
     // that from a comment into an enforced invariant. Satisfies Lockable, so
@@ -2547,7 +2553,7 @@ private:
     bool strict_archival_reads_{false};
 
     // Phase 42: AssumeUTXO state (snapshot-based fast sync)
-    bool assumeutxo_active_ = false;           // True if loaded from snapshot
+    std::atomic<bool> assumeutxo_active_{false};  // True if loaded from snapshot
     uint256 assumeutxo_base_block_;            // Block hash where UTXO set was snapshotted
     uint32_t assumeutxo_base_height_ = 0;      // Height where UTXO set was snapshotted
     // Snapshot base height once history was PROMOTED into ChainDB (or restored

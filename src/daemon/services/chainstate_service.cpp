@@ -9304,10 +9304,12 @@ void ChainstateService::PublishActiveTipLocked(CBlockIndex* tip, TipPublishReaso
             published_tip_valid_ = true;
             published_tip_hash_ = tip->GetBlockHash();
             published_tip_height_ = static_cast<uint32_t>(tip->height);
+            published_tip_chainwork_ = tip->chainwork;
         } else {
             published_tip_valid_ = false;
             published_tip_hash_.SetNull();
             published_tip_height_ = 0;
+            published_tip_chainwork_.clear();
         }
     } catch (...) {
         std::terminate();
@@ -29118,8 +29120,7 @@ void ChainstateService::CheckHangWatchdog() {
         return;
     }
 
-    const CBlockIndex* tip = GetActiveTip();
-    const uint32_t fg_height = tip ? tip->height : 0;
+    const uint32_t fg_height = GetPublishedTipHeight().value_or(0);
     const uint32_t bg_height = progress.current_height;
     const auto now = std::chrono::steady_clock::now();
 
