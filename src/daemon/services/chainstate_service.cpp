@@ -11567,9 +11567,7 @@ void ChainstateService::OnHeaders(const std::string& peer_addr, const P2PMessage
         auto height_result = chain_db_->getBlockHeight(last_hash);
         if (height_result.status() == Status::Ok) {
             uint32_t peer_tip = height_result.value();
-            if (peer_tip > ibd_network_height_) {
-                ibd_network_height_ = peer_tip;
-            }
+            UpdateNetworkHeight(peer_tip);
 
             // Keep P2PManager's live peer snapshot in sync with validated header
             // progress. getpeerinfo RPC and mining readiness both read peer
@@ -31088,7 +31086,8 @@ void ChainstateService::OnBackgroundValidationComplete(bool success, const std::
         }
 
         const uint32_t local_height = getBlockHeight();
-        const bool caught_up_to_network = (ibd_network_height_ == 0 || local_height >= ibd_network_height_);
+        const uint32_t network_height = ibd_network_height_.load(std::memory_order_relaxed);
+        const bool caught_up_to_network = network_height == 0 || local_height >= network_height;
         if (caught_up_to_network) {
             ibd_status_ = IBDStatus::IBDComplete;
             logger_->info("[BackgroundValidation] Snapshot bootstrap fully caught up — marking IBD complete");
@@ -31230,9 +31229,10 @@ bool ChainstateService::IsInIBD() const {
     uint32_t local_height = tip_result.value().height;
 
     // If we have an estimated network height, compare against it
-    if (ibd_network_height_ > 0) {
-        uint32_t blocks_behind = (ibd_network_height_ > local_height) ?
-                                 (ibd_network_height_ - local_height) : 0;
+    const uint32_t network_height = ibd_network_height_.load(std::memory_order_relaxed);
+    if (network_height > 0) {
+        uint32_t blocks_behind = network_height > local_height ?
+                                 network_height - local_height : 0;
         return blocks_behind >= IBD_THRESHOLD_BLOCKS;
     }
 
@@ -31243,9 +31243,9 @@ bool ChainstateService::IsInIBD() const {
 
 ChainstateService::IBDProgress ChainstateService::GetIBDProgress() const {
     IBDProgress progress;
-    progress.status = ibd_status_;
-    progress.snapshot_loaded = assumeutxo_active_;
-    progress.services_ready = services_ready_;
+    progress.status = ibd_status_.load(std::memory_order_relaxed);
+    progress.snapshot_loaded = assumeutxo_active_.load(std::memory_order_relaxed);
+    progress.services_ready = services_ready_.load(std::memory_order_relaxed);
 
     if (!chain_db_) {
         progress.local_height = 0;
@@ -31255,10 +31255,10 @@ ChainstateService::IBDProgress ChainstateService::GetIBDProgress() const {
         return progress;
     }
 
-    // Get local height — prefer active_tip_ (authoritative in AssumeUTXO mode)
-    // since chaindb may lag at genesis when snapshot is loaded.
-    if (active_tip_) {
-        progress.local_height = static_cast<uint32_t>(active_tip_->height);
+    // The published height follows the active tip without racing block connection.
+    // ChainDB can lag at genesis while a snapshot is loaded.
+    if (const auto height = GetPublishedTipHeight()) {
+        progress.local_height = *height;
     } else {
         auto tip_result = chain_db_->getTip();
         progress.local_height = tip_result ? tip_result.value().height : 0;
@@ -31266,7 +31266,8 @@ ChainstateService::IBDProgress ChainstateService::GetIBDProgress() const {
 
     // Get network height estimate. Never report a network height below our
     // authoritative local active tip or callers will see impossible progress.
-    progress.network_height = std::max(ibd_network_height_, progress.local_height);
+    progress.network_height = std::max(
+        ibd_network_height_.load(std::memory_order_relaxed), progress.local_height);
 
     // Calculate progress
     if (progress.network_height > 0 && progress.network_height > progress.local_height) {
@@ -31280,7 +31281,7 @@ ChainstateService::IBDProgress ChainstateService::GetIBDProgress() const {
 
     if (progress.status == IBDStatus::SnapshotBootstrap &&
         progress.local_height >= progress.network_height &&
-        bg_validation_status_ == BackgroundValidationStatus::Completed) {
+        IsBackgroundValidationComplete()) {
         progress.status = IBDStatus::IBDComplete;
     }
 
