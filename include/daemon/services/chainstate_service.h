@@ -674,7 +674,10 @@ public:
 
     // Phase 42: AssumeUTXO State Management
     bool IsAssumeUTXOActive() const { return assumeutxo_active_; }
-    uint256 GetAssumeUTXOBaseBlock() const { return assumeutxo_base_block_; }
+    uint256 GetAssumeUTXOBaseBlock() const {
+        std::lock_guard<std::mutex> lock(assumeutxo_base_block_mutex_);
+        return assumeutxo_base_block_;
+    }
 
     /// Current operator-decision generation (consensus/block_status_generation.h).
     /// Acceptance captures this BEFORE processing and must not preserve or
@@ -2565,8 +2568,9 @@ private:
 
     // Phase 42: AssumeUTXO state (snapshot-based fast sync)
     std::atomic<bool> assumeutxo_active_{false};  // True if loaded from snapshot
+    mutable std::mutex assumeutxo_base_block_mutex_;
     uint256 assumeutxo_base_block_;            // Block hash where UTXO set was snapshotted
-    uint32_t assumeutxo_base_height_ = 0;      // Height where UTXO set was snapshotted
+    std::atomic<uint32_t> assumeutxo_base_height_{0};  // Height where UTXO set was snapshotted
     // Snapshot base height once history was PROMOTED into ChainDB (or restored
     // as fully_validated). NEVER cleared by ClearAssumeUTXOState: the
     // fork-below-base fatal rule (spec: Fatal Mismatch Semantics) is not

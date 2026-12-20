@@ -43,7 +43,7 @@ protected:
 
     std::atomic<bool> active_{false};
     uint256 base_block_;
-    uint32_t base_height_ = 0;
+    std::atomic<uint32_t> base_height_{0};
     std::unique_ptr<UTXOIndex> utxo_index_;
     fs::path temp_dir_;
 };
