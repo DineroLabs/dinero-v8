@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <memory>
@@ -40,7 +41,7 @@ protected:
         return utxo_index_->GetMetadata(key);
     }
 
-    bool active_ = false;
+    std::atomic<bool> active_{false};
     uint256 base_block_;
     uint32_t base_height_ = 0;
     std::unique_ptr<UTXOIndex> utxo_index_;
