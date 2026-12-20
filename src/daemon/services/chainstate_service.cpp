@@ -3288,6 +3288,9 @@ void ChainstateService::PublishDeferredDrainCeiling() {
 
 void ChainstateService::ClearAssumeUTXOState(bool clear_persisted_metadata) {
     {
+        // Activation reads the base block while holding activation_mutex_.
+        // Retire the base under that same lock, in the same order as SetState.
+        std::lock_guard<AnnotatedRecursiveMutex> activation_lock(activation_mutex_);
         std::lock_guard<std::mutex> base_lock(assumeutxo_base_block_mutex_);
         assumeutxo::ClearState(
             {assumeutxo_active_, assumeutxo_base_block_, assumeutxo_base_height_, utxo_index_.get()},
@@ -30998,6 +31001,7 @@ void ChainstateService::OnBackgroundValidationComplete(bool success, const std::
     // but joining threads while holding it is fragile — so the failure branch
     // gathers state and logs under the lock, then acts AFTER releasing it.
     bool enter_fatal = false;
+    bool clear_snapshot_state = false;
     bool activate_stored_post_base_branch = false;
     std::string fatal_error;
     {
@@ -31046,7 +31050,9 @@ void ChainstateService::OnBackgroundValidationComplete(bool success, const std::
         if (chaindb_caught_up && lifecycle_fully_validated) {
             logger_->info("[BackgroundValidation] ChainDB at snapshot height and history "
                           "fully validated — exiting AssumeUTXO mode");
-            ClearAssumeUTXOState(/*clear_persisted_metadata=*/true);
+            // Clear after releasing bg_validation_mutex_: activation can read
+            // background status while holding the selected-chain lock.
+            clear_snapshot_state = true;
             // ActivateBestChain deliberately skipped this canonical post-base
             // branch while the snapshot hold was active.  Import and activate
             // the already stored continuation immediately after releasing the
@@ -31112,6 +31118,9 @@ void ChainstateService::OnBackgroundValidationComplete(bool success, const std::
         fatal_error = error;
     }
     }  // release bg_validation_mutex_ before EnterSafeMode (joins mining threads)
+
+    if (clear_snapshot_state)
+        ClearAssumeUTXOState(/*clear_persisted_metadata=*/true);
 
     if (activate_stored_post_base_branch) {
         // This call still runs on the background-validation worker's stack.
