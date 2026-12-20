@@ -1199,12 +1199,12 @@ void P2PService::StartSchedulerTickLoop() {
                         // #441: copy under the selector's lock.
                         consensus::HeaderIndexEntry best_copy{};
                         const bool have_best = ctx->header_chain->GetBestHeaderCopy(best_copy);
-                        auto* active = ctx->chainstate->GetActiveTip();
-                        if (have_best && active && best_copy.height > active->height) {
+                        const auto active_height = ctx->chainstate->GetPublishedTipHeight();
+                        if (have_best && active_height && best_copy.height > *active_height) {
                             if (logger_interface_) {
                                 logger_interface_->info("[P1] Periodic reorg check: header=" +
                                     std::to_string(best_copy.height) + " > active=" +
-                                    std::to_string(active->height) + " — triggering ActivateBestChain");
+                                    std::to_string(*active_height) + " — triggering ActivateBestChain");
                             }
                             ctx->chainstate->ActivateBestChain();
                         }
@@ -1559,16 +1559,16 @@ void P2PService::MaybeRequestHeadersForPeerTip(const std::string& peer_addr,
     consensus::HeaderIndexEntry best_header_copy{};
     const bool have_best_header =
         ctx->header_chain && ctx->header_chain->GetBestHeaderCopy(best_header_copy);
-    const auto* active_tip = ctx->chainstate->GetActiveTip();
+    const auto active_height = ctx->chainstate->GetPublishedTipHeight();
     const uint32_t best_header_height = have_best_header ? best_header_copy.height : 0;
-    const uint32_t active_height = active_tip ? active_tip->height : chainstate_->getBlockHeight();
-    const uint32_t known_height = std::max(best_header_height, active_height);
+    const uint32_t known_height = std::max(best_header_height,
+        active_height ? *active_height : chainstate_->getBlockHeight());
 
     chainstate_->UpdateNetworkHeight(peer_height);
 
     if (peer_height <= known_height) {
-        if (ctx->block_download && ctx->header_chain && have_best_header && active_tip &&
-            best_header_copy.height > active_tip->height &&
+        if (ctx->block_download && ctx->header_chain && have_best_header && active_height &&
+            best_header_copy.height > *active_height &&
             ctx->block_download->HasSendGetDataCallback()) {
             ctx->block_download->OnHeadersProcessed();
             ctx->block_download->Tick();
@@ -2628,11 +2628,11 @@ bool P2PService::Start() {
                         // #441: copy under the selector's lock.
                         consensus::HeaderIndexEntry best_copy{};
                         const bool have_best = ctx->header_chain->GetBestHeaderCopy(best_copy);
-                        auto* active = ctx->chainstate->GetActiveTip();
-                        if (have_best && active && best_copy.height > active->height) {
+                        const auto active_height = ctx->chainstate->GetPublishedTipHeight();
+                        if (have_best && active_height && best_copy.height > *active_height) {
                             logger_interface_->info("[P2PService] Peer available for persisted header backlog "
                                                    "(header=" + std::to_string(best_copy.height) +
-                                                   ", active=" + std::to_string(active->height) +
+                                                   ", active=" + std::to_string(*active_height) +
                                                    ") — bootstrapping block download");
                             ctx->block_download->OnHeadersProcessed();
                             ctx->block_download->Tick();

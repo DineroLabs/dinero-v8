@@ -889,6 +889,11 @@ void test16_PublishedAncestrySurvivesConcurrentRollback() {
         const auto work = service.GetPublishedTipChainwork();
         if (!work || (*work != "abc" && *work != "def"))
             valid = false;
+        const auto height = service.getBlockHeight();
+        const auto tip_hash = service.getBestBlockHash();
+        if (height > 1 ||
+            (tip_hash != genesis_hash.GetHex() && tip_hash != child_hash.GetHex()))
+            valid = false;
     }
     writer.join();
     if (!valid || service.GetPublishedTipChainwork() != "abc")
