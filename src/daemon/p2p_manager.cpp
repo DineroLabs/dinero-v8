@@ -6794,6 +6794,9 @@ void P2PManager::peer_handler_loop(std::shared_ptr<PeerInfo> peer) {
         // Update last_seen (lock weak_ptr again)
         peer_locked = peer_weak.lock();
         if (peer_locked) {
+            // The keepalive reaper reads last_message_at under peers_mutex_.
+            // Use the same lock for direct-peer receive updates as relay peers.
+            std::lock_guard<std::mutex> lock(peers_mutex_);
             peer_locked->last_message_at = std::chrono::system_clock::now();
             peer_locked->last_seen = std::chrono::system_clock::now();
         }
