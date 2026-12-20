@@ -19,6 +19,7 @@
 #include <sstream>
 #include <iomanip>
 #include <chrono>
+#include <mutex>
 
 using namespace dinero;
 
@@ -29,6 +30,15 @@ extern RpcRegistry g_rpcRegistry;
 // ============================================================================
 
 namespace {
+
+// The RPC server handles requests on multiple threads. These three diagnostic
+// singletons retain mutable state, including vectors of strings in the slow
+// reason analyzer and rate samples in the progress tracker. Keep each request's
+// updates and reads together so concurrent status polls cannot corrupt them.
+std::mutex& GetSyncDiagnosticsMutex() {
+    static std::mutex mutex;
+    return mutex;
+}
 
 /**
  * @brief Get global ReorgDetector instance (singleton)
@@ -196,39 +206,45 @@ din::Json rpc_getsyncstatus(const ::ExecutionContext& ctx, const din::Json& para
         // Get current timestamp
         uint64_t current_time_ms = GetCurrentTimeMs();
 
-        // ====================================================================
-        // Step 2: Update reorg state (Phase W.2.4)
-        // ====================================================================
-        auto& reorg_detector = GetReorgDetector();
-        reorg_detector.UpdateSyncStatus(status);
+        // The reorg detector, ETA tracker and slow reason analyzer retain
+        // mutable state across requests. Read and update them as one unit.
+        {
+            std::lock_guard<std::mutex> diagnostics_lock(GetSyncDiagnosticsMutex());
 
-        // ====================================================================
-        // Step 3: Calculate ETA (Phase W.2.2)
-        // ====================================================================
-        auto& sync_tracker = GetSyncProgressTracker();
-        sync_tracker.Update(status, current_time_ms);
-        status.eta = sync_tracker.CalculateETA(status, current_time_ms);
+            // ====================================================================
+            // Step 2: Update reorg state (Phase W.2.4)
+            // ====================================================================
+            auto& reorg_detector = GetReorgDetector();
+            reorg_detector.UpdateSyncStatus(status);
 
-        // ====================================================================
-        // Step 4: Analyze slow reasons (Phase W.2.5)
-        // ====================================================================
-        const ChainDB* chain_db = nullptr;
-        if (ctx.daemon && ctx.daemon->chainstate) {
-            chain_db = ctx.daemon->chainstate->GetChainDB();
+            // ====================================================================
+            // Step 3: Calculate ETA (Phase W.2.2)
+            // ====================================================================
+            auto& sync_tracker = GetSyncProgressTracker();
+            sync_tracker.Update(status, current_time_ms);
+            status.eta = sync_tracker.CalculateETA(status, current_time_ms);
+
+            // ====================================================================
+            // Step 4: Analyze slow reasons (Phase W.2.5)
+            // ====================================================================
+            const ChainDB* chain_db = nullptr;
+            if (ctx.daemon && ctx.daemon->chainstate) {
+                chain_db = ctx.daemon->chainstate->GetChainDB();
+            }
+
+            auto& slow_analyzer = GetSlowReasonAnalyzer();
+            auto slow_info = slow_analyzer.Analyze(
+                status,
+                chain_db,
+                ctx.mempool_v2,  // Direct access in global ExecutionContext
+                nullptr,  // PeerManager not in ExecutionContext yet
+                &reorg_detector,
+                current_time_ms
+            );
+
+            status.slow_reason_description = slow_info.description;
+            status.slow_reason_suggestion = slow_info.suggestion;
         }
-
-        auto& slow_analyzer = GetSlowReasonAnalyzer();
-        auto slow_info = slow_analyzer.Analyze(
-            status,
-            chain_db,
-            ctx.mempool_v2,  // Direct access in global ExecutionContext
-            nullptr,  // PeerManager not in ExecutionContext yet
-            &reorg_detector,
-            current_time_ms
-        );
-
-        status.slow_reason_description = slow_info.description;
-        status.slow_reason_suggestion = slow_info.suggestion;
 
         // Build JSON response
         din::Json result;
@@ -384,13 +400,18 @@ din::Json rpc_getreorginfo(const ::ExecutionContext& ctx, const din::Json& param
             if (count > 20) count = 20;
         }
 
-        // Get ReorgDetector instance
-        auto& reorg_detector = GetReorgDetector();
+        std::optional<ReorgEvent> current_reorg;
+        std::vector<ReorgEvent> recent;
+        {
+            std::lock_guard<std::mutex> diagnostics_lock(GetSyncDiagnosticsMutex());
+            auto& reorg_detector = GetReorgDetector();
+            current_reorg = reorg_detector.GetCurrentReorg();
+            recent = reorg_detector.GetRecentReorgs(count);
+        }
 
         din::Json result;
 
         // Current reorg (if any)
-        auto current_reorg = reorg_detector.GetCurrentReorg();
         if (current_reorg.has_value() && current_reorg->is_in_progress) {
             din::Json reorg_json;
             reorg_json["in_progress"] = current_reorg->is_in_progress;
@@ -406,7 +427,6 @@ din::Json rpc_getreorginfo(const ::ExecutionContext& ctx, const din::Json& param
         }
 
         // Recent reorgs
-        auto recent = reorg_detector.GetRecentReorgs(count);
         din::Json recent_reorgs(Json::arrayValue);
 
         int max_depth = 0;
@@ -483,23 +503,27 @@ din::Json rpc_getslowreason(const ::ExecutionContext& ctx, const din::Json& para
         // Get current timestamp
         uint64_t current_time_ms = GetCurrentTimeMs();
 
-        // Get analyzers
-        auto& reorg_detector = GetReorgDetector();
-        auto& slow_analyzer = GetSlowReasonAnalyzer();
         const ChainDB* chain_db = nullptr;
         if (ctx.daemon && ctx.daemon->chainstate) {
             chain_db = ctx.daemon->chainstate->GetChainDB();
         }
 
-        // Analyze current state
-        auto primary_reason = slow_analyzer.Analyze(
-            status,
-            chain_db,
-            ctx.mempool_v2,  // Direct access in global ExecutionContext
-            nullptr,  // PeerManager
-            &reorg_detector,
-            current_time_ms
-        );
+        SlowReasonInfo primary_reason;
+        std::vector<SlowReasonInfo> all_reasons_vec;
+        {
+            std::lock_guard<std::mutex> diagnostics_lock(GetSyncDiagnosticsMutex());
+            auto& reorg_detector = GetReorgDetector();
+            auto& slow_analyzer = GetSlowReasonAnalyzer();
+            primary_reason = slow_analyzer.Analyze(
+                status,
+                chain_db,
+                ctx.mempool_v2,  // Direct access in global ExecutionContext
+                nullptr,  // PeerManager
+                &reorg_detector,
+                current_time_ms
+            );
+            all_reasons_vec = slow_analyzer.GetAllReasons();
+        }
 
         din::Json result;
 
@@ -520,7 +544,6 @@ din::Json rpc_getslowreason(const ::ExecutionContext& ctx, const din::Json& para
         result["primary_reason"] = primary;
 
         // All reasons (sorted by impact)
-        auto all_reasons_vec = slow_analyzer.GetAllReasons();
         din::Json all_reasons(Json::arrayValue);
 
         for (const auto& reason : all_reasons_vec) {
