@@ -674,7 +674,10 @@ public:
 
     // Phase 42: AssumeUTXO State Management
     bool IsAssumeUTXOActive() const { return assumeutxo_active_; }
-    uint256 GetAssumeUTXOBaseBlock() const { return assumeutxo_base_block_; }
+    uint256 GetAssumeUTXOBaseBlock() const {
+        std::lock_guard<std::mutex> lock(assumeutxo_base_block_mutex_);
+        return assumeutxo_base_block_;
+    }
 
     /// Current operator-decision generation (consensus/block_status_generation.h).
     /// Acceptance captures this BEFORE processing and must not preserve or
@@ -867,9 +870,10 @@ public:
     }
     // Update estimated network height (called by P2PService on peer connect)
     void UpdateNetworkHeight(uint32_t peer_height) {
-        if (peer_height > ibd_network_height_) {
-            ibd_network_height_ = peer_height;
-        }
+        uint32_t observed = ibd_network_height_.load(std::memory_order_relaxed);
+        while (peer_height > observed &&
+               !ibd_network_height_.compare_exchange_weak(
+                   observed, peer_height, std::memory_order_relaxed)) {}
     }
     // Attempt to bootstrap from snapshot during IBD
     bool TrySnapshotBootstrap(const std::filesystem::path& snapshot_path);
@@ -995,6 +999,16 @@ public:
         std::lock_guard<std::mutex> lock(published_tip_mutex_);
         if (!published_tip_valid_) return std::nullopt;
         return published_tip_height_;
+    }
+    std::optional<uint256> GetPublishedTipHash() const {
+        std::lock_guard<std::mutex> lock(published_tip_mutex_);
+        if (!published_tip_valid_) return std::nullopt;
+        return published_tip_hash_;
+    }
+    std::optional<std::string> GetPublishedTipChainwork() const {
+        std::lock_guard<std::mutex> lock(published_tip_mutex_);
+        if (!published_tip_valid_) return std::nullopt;
+        return published_tip_chainwork_;
     }
     bool GetPublishedActiveHashAtHeight(uint32_t height, uint256& out_hash) const;
 
@@ -2463,6 +2477,7 @@ private:
     bool     published_tip_valid_ = false;
     uint256  published_tip_hash_;
     uint32_t published_tip_height_ = 0;
+    std::string published_tip_chainwork_;
     // AnnotatedRecursiveMutex, not std::recursive_mutex: the paths that compare
     // and then write block failure flags MUST hold this, and AssertHeld turns
     // that from a comment into an enforced invariant. Satisfies Lockable, so
@@ -2547,9 +2562,10 @@ private:
     bool strict_archival_reads_{false};
 
     // Phase 42: AssumeUTXO state (snapshot-based fast sync)
-    bool assumeutxo_active_ = false;           // True if loaded from snapshot
+    std::atomic<bool> assumeutxo_active_{false};  // True if loaded from snapshot
+    mutable std::mutex assumeutxo_base_block_mutex_;
     uint256 assumeutxo_base_block_;            // Block hash where UTXO set was snapshotted
-    uint32_t assumeutxo_base_height_ = 0;      // Height where UTXO set was snapshotted
+    std::atomic<uint32_t> assumeutxo_base_height_{0};  // Height where UTXO set was snapshotted
     // Snapshot base height once history was PROMOTED into ChainDB (or restored
     // as fully_validated). NEVER cleared by ClearAssumeUTXOState: the
     // fork-below-base fatal rule (spec: Fatal Mismatch Semantics) is not
@@ -2644,10 +2660,10 @@ private:
     void EnsureAssumeUtxoLifecycle();
 
     // Phase 45: IBD state (snapshot-accelerated initial block download)
-    IBDStatus ibd_status_ = IBDStatus::NotInIBD;   // Current IBD status
-    uint32_t ibd_network_height_ = 0;               // Estimated network height
+    std::atomic<IBDStatus> ibd_status_{IBDStatus::NotInIBD};  // Current IBD status
+    std::atomic<uint32_t> ibd_network_height_{0};             // Estimated network height
     std::chrono::steady_clock::time_point ibd_last_update_; // Last time we checked IBD status
-    bool services_ready_ = false;                   // True if services can be used
+    std::atomic<bool> services_ready_{false};       // True if services can be used
     // IBD_THRESHOLD_BLOCKS: how many blocks behind the estimated network tip
     // the node must be before IsInIBD() returns true.
     //

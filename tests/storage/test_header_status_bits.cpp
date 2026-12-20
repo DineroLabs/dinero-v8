@@ -859,10 +859,12 @@ void test16_PublishedAncestrySurvivesConcurrentRollback() {
         auto genesis_owned = std::make_unique<CBlockIndex>();
         genesis_owned->hash = genesis_hash;
         genesis_owned->height = 0;
+        genesis_owned->chainwork = "abc";
         genesis = genesis_owned.get();
         auto child_owned = std::make_unique<CBlockIndex>();
         child_owned->hash = child_hash;
         child_owned->height = 1;
+        child_owned->chainwork = "def";
         child_owned->pprev = genesis;
         child = child_owned.get();
         if (!g_block_index.emplace(genesis_hash, std::move(genesis_owned)).second ||
@@ -884,10 +886,19 @@ void test16_PublishedAncestrySurvivesConcurrentRollback() {
             valid = false;
         if (service.GetPublishedActiveHashAtHeight(1, hash) && hash != child_hash)
             valid = false;
+        const auto work = service.GetPublishedTipChainwork();
+        if (!work || (*work != "abc" && *work != "def"))
+            valid = false;
+        const auto height = service.getBlockHeight();
+        const auto tip_hash = service.getBestBlockHash();
+        if (height > 1 ||
+            (tip_hash != genesis_hash.GetHex() && tip_hash != child_hash.GetHex()))
+            valid = false;
     }
     writer.join();
-    if (!valid) fail("published ancestry returned an incoherent rollback hash");
-    pass("published active ancestry remains coherent during concurrent rollback");
+    if (!valid || service.GetPublishedTipChainwork() != "abc")
+        fail("published ancestry or chainwork became incoherent during rollback");
+    pass("published active ancestry and chainwork remain coherent during concurrent rollback");
 }
 
 }  // namespace

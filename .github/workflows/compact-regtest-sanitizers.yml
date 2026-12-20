@@ -60,10 +60,17 @@ jobs:
         with:
           submodules: recursive
       - name: Install security toolchain
-        run: >-
-          sudo apt-get update && sudo apt-get install -y
-          ninja-build clang llvm cmake curl perl pkg-config jq
-          libudev-dev libusb-1.0-0-dev
+        run: |
+          # This job needs Ubuntu packages only. The hosted runner's unrelated
+          # Microsoft APT source can return 403 and stop apt before tests run.
+          ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -f "$ubuntu_sources"
+          sudo apt-get -o Dir::Etc::sourcelist="$ubuntu_sources" \
+            -o Dir::Etc::sourceparts=- update
+          sudo apt-get -o Dir::Etc::sourcelist="$ubuntu_sources" \
+            -o Dir::Etc::sourceparts=- install -y \
+            ninja-build clang llvm cmake curl perl pkg-config jq \
+            libudev-dev libusb-1.0-0-dev
       - name: Verify evidence-gate negative controls
         run: python3 scripts/ci/test_check_compact_sanitizer_evidence.py
       - name: Check serializers before the full build

@@ -760,13 +760,13 @@ din::Json rpc_context_getblockchaininfo(const ExecutionContext& ctx, const din::
 
     // IBD: use ChainstateService::IsInIBD() for actual state
     result["initialblockdownload"] = chainstate->IsInIBD();
-    // Chainwork: prefer active_tip_ (authoritative in AssumeUTXO mode where
+    // Chainwork: prefer the published active tip (authoritative in AssumeUTXO mode where
     // chaindb tip lags at genesis while the UTXO set is at snapshot height).
     {
         std::string work_hex;
-        const dinero::CBlockIndex* tip_idx = chainstate->GetActiveTip();
-        if (tip_idx && !tip_idx->chainwork.empty()) {
-            work_hex = tip_idx->chainwork;
+        const auto published_work = chainstate->GetPublishedTipChainwork();
+        if (published_work && !published_work->empty()) {
+            work_hex = *published_work;
         } else {
             auto tip_result = chain_db->getTip();
             if (tip_result.ok()) {

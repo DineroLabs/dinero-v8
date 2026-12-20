@@ -3254,17 +3254,17 @@ void ChainstateService::SetAssumeUTXOState(const uint256& base_block,
                                            uint32_t base_height,
                                            bool persist_metadata) {
     {
-        // ActivateBestChain reads/writes this flag under activation_mutex_.
-        // Snapshot loading is independently serialized, so take the same lock
-        // here rather than introducing a plain-bool data race with P2P activation.
+        // Selected-chain readers use activation_mutex_; RPC base-hash readers
+        // use the smaller base-block mutex. Publish the fields under both.
         std::lock_guard<AnnotatedRecursiveMutex> activation_lock(activation_mutex_);
+        std::lock_guard<std::mutex> base_lock(assumeutxo_base_block_mutex_);
         assumeutxo_header_import_deferred_logged_ = false;
+        assumeutxo::SetState(
+            {assumeutxo_active_, assumeutxo_base_block_, assumeutxo_base_height_, utxo_index_.get()},
+            base_block, base_height, false);
     }
-    assumeutxo::SetState(
-        {assumeutxo_active_, assumeutxo_base_block_, assumeutxo_base_height_, utxo_index_.get()},
-        base_block,
-        base_height,
-        persist_metadata);
+    if (persist_metadata)
+        assumeutxo::PersistMetadata(utxo_index_.get(), base_block, base_height);
 
     if (persist_metadata) {
         if (logger_) {
@@ -3287,9 +3287,17 @@ void ChainstateService::PublishDeferredDrainCeiling() {
 }
 
 void ChainstateService::ClearAssumeUTXOState(bool clear_persisted_metadata) {
-    assumeutxo::ClearState(
-        {assumeutxo_active_, assumeutxo_base_block_, assumeutxo_base_height_, utxo_index_.get()},
-        clear_persisted_metadata);
+    {
+        // Activation reads the base block while holding activation_mutex_.
+        // Retire the base under that same lock, in the same order as SetState.
+        std::lock_guard<AnnotatedRecursiveMutex> activation_lock(activation_mutex_);
+        std::lock_guard<std::mutex> base_lock(assumeutxo_base_block_mutex_);
+        assumeutxo::ClearState(
+            {assumeutxo_active_, assumeutxo_base_block_, assumeutxo_base_height_, utxo_index_.get()},
+            false);
+    }
+    if (clear_persisted_metadata)
+        assumeutxo::ClearMetadata(utxo_index_.get());
 
     // Snapshot state is gone, so the ceiling must go with it. Without this the
     // scheduler keeps refusing to drain above a base that no longer exists.
@@ -9304,10 +9312,12 @@ void ChainstateService::PublishActiveTipLocked(CBlockIndex* tip, TipPublishReaso
             published_tip_valid_ = true;
             published_tip_hash_ = tip->GetBlockHash();
             published_tip_height_ = static_cast<uint32_t>(tip->height);
+            published_tip_chainwork_ = tip->chainwork;
         } else {
             published_tip_valid_ = false;
             published_tip_hash_.SetNull();
             published_tip_height_ = 0;
+            published_tip_chainwork_.clear();
         }
     } catch (...) {
         std::terminate();
@@ -11572,9 +11582,7 @@ void ChainstateService::OnHeaders(const std::string& peer_addr, const P2PMessage
         auto height_result = chain_db_->getBlockHeight(last_hash);
         if (height_result.status() == Status::Ok) {
             uint32_t peer_tip = height_result.value();
-            if (peer_tip > ibd_network_height_) {
-                ibd_network_height_ = peer_tip;
-            }
+            UpdateNetworkHeight(peer_tip);
 
             // Keep P2PManager's live peer snapshot in sync with validated header
             // progress. getpeerinfo RPC and mining readiness both read peer
@@ -13879,7 +13887,8 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
     // existing fork-below-base fatal guard.
     {
         const uint32_t assumeutxo_floor = std::max(
-            assumeutxo_active_ ? assumeutxo_base_height_ : 0u, promoted_base_height_);
+            assumeutxo_active_ ? assumeutxo_base_height_.load(std::memory_order_relaxed) : 0u,
+            promoted_base_height_);
         if (assumeutxo_floor > 0 && active_tip_ &&
             static_cast<uint32_t>(active_tip_->height) >= assumeutxo_floor &&
             static_cast<uint32_t>(best_candidate->height) < assumeutxo_floor) {
@@ -15518,9 +15527,9 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
 }
 
 uint32_t ChainstateService::getBlockHeight() const {
-    // In AssumeUTXO mode, active_tip_ is the authoritative tip (snapshot base).
-    // ChainDB lags behind (genesis only) until ConnectTip catches up.
-    if (active_tip_) return static_cast<uint32_t>(active_tip_->height);
+    // The published value follows the active tip, including snapshot import.
+    // Reading the bare pointer races with block connection.
+    if (const auto height = GetPublishedTipHeight()) return *height;
 
     if (!chain_db_) return 0;
     auto tip_result = chain_db_->getTip();
@@ -15673,8 +15682,7 @@ std::optional<consensus::UTXOEntry> ChainstateService::ResolvePreBaseCoinForUndo
 }
 
 std::string ChainstateService::getBestBlockHash() const {
-    // In AssumeUTXO mode, active_tip_ is the authoritative tip (snapshot base).
-    if (active_tip_) return active_tip_->hash.GetHex();
+    if (const auto hash = GetPublishedTipHash()) return hash->GetHex();
 
     if (!chain_db_) return std::string(64, '0');
     auto tip_result = chain_db_->getTip();
@@ -16770,7 +16778,7 @@ consensus::SnapshotExportResult ChainstateService::ExportSnapshot(const std::fil
 
 uint32_t ChainstateService::GetSnapshotWalletRecoveryBaseHeight() const {
     const uint32_t lifecycle_base = std::max(
-        assumeutxo_active_ ? assumeutxo_base_height_ : 0u,
+        assumeutxo_active_ ? assumeutxo_base_height_.load(std::memory_order_relaxed) : 0u,
         promoted_base_height_);
     if (lifecycle_base > 0) {
         return lifecycle_base;
@@ -29118,8 +29126,7 @@ void ChainstateService::CheckHangWatchdog() {
         return;
     }
 
-    const CBlockIndex* tip = GetActiveTip();
-    const uint32_t fg_height = tip ? tip->height : 0;
+    const uint32_t fg_height = GetPublishedTipHeight().value_or(0);
     const uint32_t bg_height = progress.current_height;
     const auto now = std::chrono::steady_clock::now();
 
@@ -30994,6 +31001,7 @@ void ChainstateService::OnBackgroundValidationComplete(bool success, const std::
     // but joining threads while holding it is fragile — so the failure branch
     // gathers state and logs under the lock, then acts AFTER releasing it.
     bool enter_fatal = false;
+    bool clear_snapshot_state = false;
     bool activate_stored_post_base_branch = false;
     std::string fatal_error;
     {
@@ -31042,7 +31050,9 @@ void ChainstateService::OnBackgroundValidationComplete(bool success, const std::
         if (chaindb_caught_up && lifecycle_fully_validated) {
             logger_->info("[BackgroundValidation] ChainDB at snapshot height and history "
                           "fully validated — exiting AssumeUTXO mode");
-            ClearAssumeUTXOState(/*clear_persisted_metadata=*/true);
+            // Clear after releasing bg_validation_mutex_: activation can read
+            // background status while holding the selected-chain lock.
+            clear_snapshot_state = true;
             // ActivateBestChain deliberately skipped this canonical post-base
             // branch while the snapshot hold was active.  Import and activate
             // the already stored continuation immediately after releasing the
@@ -31058,7 +31068,8 @@ void ChainstateService::OnBackgroundValidationComplete(bool success, const std::
         }
 
         const uint32_t local_height = getBlockHeight();
-        const bool caught_up_to_network = (ibd_network_height_ == 0 || local_height >= ibd_network_height_);
+        const uint32_t network_height = ibd_network_height_.load(std::memory_order_relaxed);
+        const bool caught_up_to_network = network_height == 0 || local_height >= network_height;
         if (caught_up_to_network) {
             ibd_status_ = IBDStatus::IBDComplete;
             logger_->info("[BackgroundValidation] Snapshot bootstrap fully caught up — marking IBD complete");
@@ -31107,6 +31118,9 @@ void ChainstateService::OnBackgroundValidationComplete(bool success, const std::
         fatal_error = error;
     }
     }  // release bg_validation_mutex_ before EnterSafeMode (joins mining threads)
+
+    if (clear_snapshot_state)
+        ClearAssumeUTXOState(/*clear_persisted_metadata=*/true);
 
     if (activate_stored_post_base_branch) {
         // This call still runs on the background-validation worker's stack.
@@ -31200,9 +31214,10 @@ bool ChainstateService::IsInIBD() const {
     uint32_t local_height = tip_result.value().height;
 
     // If we have an estimated network height, compare against it
-    if (ibd_network_height_ > 0) {
-        uint32_t blocks_behind = (ibd_network_height_ > local_height) ?
-                                 (ibd_network_height_ - local_height) : 0;
+    const uint32_t network_height = ibd_network_height_.load(std::memory_order_relaxed);
+    if (network_height > 0) {
+        uint32_t blocks_behind = network_height > local_height ?
+                                 network_height - local_height : 0;
         return blocks_behind >= IBD_THRESHOLD_BLOCKS;
     }
 
@@ -31213,9 +31228,9 @@ bool ChainstateService::IsInIBD() const {
 
 ChainstateService::IBDProgress ChainstateService::GetIBDProgress() const {
     IBDProgress progress;
-    progress.status = ibd_status_;
-    progress.snapshot_loaded = assumeutxo_active_;
-    progress.services_ready = services_ready_;
+    progress.status = ibd_status_.load(std::memory_order_relaxed);
+    progress.snapshot_loaded = assumeutxo_active_.load(std::memory_order_relaxed);
+    progress.services_ready = services_ready_.load(std::memory_order_relaxed);
 
     if (!chain_db_) {
         progress.local_height = 0;
@@ -31225,10 +31240,10 @@ ChainstateService::IBDProgress ChainstateService::GetIBDProgress() const {
         return progress;
     }
 
-    // Get local height — prefer active_tip_ (authoritative in AssumeUTXO mode)
-    // since chaindb may lag at genesis when snapshot is loaded.
-    if (active_tip_) {
-        progress.local_height = static_cast<uint32_t>(active_tip_->height);
+    // The published height follows the active tip without racing block connection.
+    // ChainDB can lag at genesis while a snapshot is loaded.
+    if (const auto height = GetPublishedTipHeight()) {
+        progress.local_height = *height;
     } else {
         auto tip_result = chain_db_->getTip();
         progress.local_height = tip_result ? tip_result.value().height : 0;
@@ -31236,7 +31251,8 @@ ChainstateService::IBDProgress ChainstateService::GetIBDProgress() const {
 
     // Get network height estimate. Never report a network height below our
     // authoritative local active tip or callers will see impossible progress.
-    progress.network_height = std::max(ibd_network_height_, progress.local_height);
+    progress.network_height = std::max(
+        ibd_network_height_.load(std::memory_order_relaxed), progress.local_height);
 
     // Calculate progress
     if (progress.network_height > 0 && progress.network_height > progress.local_height) {
@@ -31250,7 +31266,7 @@ ChainstateService::IBDProgress ChainstateService::GetIBDProgress() const {
 
     if (progress.status == IBDStatus::SnapshotBootstrap &&
         progress.local_height >= progress.network_height &&
-        bg_validation_status_ == BackgroundValidationStatus::Completed) {
+        IsBackgroundValidationComplete()) {
         progress.status = IBDStatus::IBDComplete;
     }
 
