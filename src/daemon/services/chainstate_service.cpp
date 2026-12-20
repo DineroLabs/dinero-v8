@@ -3260,11 +3260,14 @@ void ChainstateService::SetAssumeUTXOState(const uint256& base_block,
         std::lock_guard<AnnotatedRecursiveMutex> activation_lock(activation_mutex_);
         assumeutxo_header_import_deferred_logged_ = false;
     }
-    assumeutxo::SetState(
-        {assumeutxo_active_, assumeutxo_base_block_, assumeutxo_base_height_, utxo_index_.get()},
-        base_block,
-        base_height,
-        persist_metadata);
+    {
+        std::lock_guard<std::mutex> lock(assumeutxo_base_block_mutex_);
+        assumeutxo::SetState(
+            {assumeutxo_active_, assumeutxo_base_block_, assumeutxo_base_height_, utxo_index_.get()},
+            base_block, base_height, false);
+    }
+    if (persist_metadata)
+        assumeutxo::PersistMetadata(utxo_index_.get(), base_block, base_height);
 
     if (persist_metadata) {
         if (logger_) {
@@ -3287,9 +3290,14 @@ void ChainstateService::PublishDeferredDrainCeiling() {
 }
 
 void ChainstateService::ClearAssumeUTXOState(bool clear_persisted_metadata) {
-    assumeutxo::ClearState(
-        {assumeutxo_active_, assumeutxo_base_block_, assumeutxo_base_height_, utxo_index_.get()},
-        clear_persisted_metadata);
+    {
+        std::lock_guard<std::mutex> lock(assumeutxo_base_block_mutex_);
+        assumeutxo::ClearState(
+            {assumeutxo_active_, assumeutxo_base_block_, assumeutxo_base_height_, utxo_index_.get()},
+            false);
+    }
+    if (clear_persisted_metadata)
+        assumeutxo::ClearMetadata(utxo_index_.get());
 
     // Snapshot state is gone, so the ceiling must go with it. Without this the
     // scheduler keeps refusing to drain above a base that no longer exists.
@@ -13879,7 +13887,8 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
     // existing fork-below-base fatal guard.
     {
         const uint32_t assumeutxo_floor = std::max(
-            assumeutxo_active_ ? assumeutxo_base_height_ : 0u, promoted_base_height_);
+            assumeutxo_active_ ? assumeutxo_base_height_.load(std::memory_order_relaxed) : 0u,
+            promoted_base_height_);
         if (assumeutxo_floor > 0 && active_tip_ &&
             static_cast<uint32_t>(active_tip_->height) >= assumeutxo_floor &&
             static_cast<uint32_t>(best_candidate->height) < assumeutxo_floor) {
@@ -16769,7 +16778,7 @@ consensus::SnapshotExportResult ChainstateService::ExportSnapshot(const std::fil
 
 uint32_t ChainstateService::GetSnapshotWalletRecoveryBaseHeight() const {
     const uint32_t lifecycle_base = std::max(
-        assumeutxo_active_ ? assumeutxo_base_height_ : 0u,
+        assumeutxo_active_ ? assumeutxo_base_height_.load(std::memory_order_relaxed) : 0u,
         promoted_base_height_);
     if (lifecycle_base > 0) {
         return lifecycle_base;
