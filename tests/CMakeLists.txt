@@ -18843,6 +18843,10 @@ if(UNIX AND TARGET dinerod)
     ${CMAKE_SOURCE_DIR}/tests/integration/test_address_history_legacy.py $<TARGET_FILE:dinerod>)
   set_tests_properties(AddressHistoryCoverage PROPERTIES
     TIMEOUT 300 RUN_SERIAL TRUE LABELS "rpc;wallet;regression;mandatory")
+  add_test(NAME WalletSyncRpcConcurrency COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_sync_rpc_concurrency.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(WalletSyncRpcConcurrency PROPERTIES
+    TIMEOUT 180 RUN_SERIAL TRUE LABELS "rpc;wallet;concurrency;regression")
 endif()
 
 if(UNIX AND TARGET dinerod)
