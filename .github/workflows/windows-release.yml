@@ -479,6 +479,8 @@ jobs:
         run: |
           python -B tests/integration/test_cli_windows_gui_cookie.py build-msvc-native/Release/dinero-cli.exe
           if ($LASTEXITCODE -ne 0) { throw 'Windows CLI default GUI-cookie integration failed' }
+          python -B tests/integration/test_wallet_sync_rpc_concurrency.py build-msvc-native/Release/dinerod.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Windows wallet sync RPC concurrency test failed' }
           cmake --build build-msvc-native --config Release --parallel 2 --target test_daemon_output test_i18n test_wallet_layout test_wallet_backup_lock test_header_skip_pointers test_legacy_snapshot_fixture test_assumeutxo_replay test_runtime_replay_spool
           if ($LASTEXITCODE -ne 0) { throw 'Qt, header, or Orchard cache test build failed' }
           $env:QT_QPA_PLATFORM = 'offscreen'
