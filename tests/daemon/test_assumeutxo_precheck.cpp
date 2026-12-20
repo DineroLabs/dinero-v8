@@ -13,6 +13,8 @@
 // restricted to classic deferred mode and to a parent that IS the base.
 #include <gtest/gtest.h>
 
+#include <atomic>
+
 #include "daemon/assumeutxo_precheck.h"
 #include "daemon/services/assumeutxo_state.h"
 
@@ -175,18 +177,18 @@ TEST(DeferredDrainCeiling, AppliesOnlyInClassicDeferredMode) {
 TEST(DeferredDrainCeiling, IsLoweredOnceSnapshotStateIsCleared) {
     using dinero::daemon::ShouldApplyDeferredDrainCeiling;
 
-    bool active = true;
+    std::atomic<bool> active{true};
     dinero::uint256 base_block = BaseBlock();
-    uint32_t base_height = kBaseHeight;
-    ASSERT_TRUE(ShouldApplyDeferredDrainCeiling(active, false))
+    std::atomic<uint32_t> base_height{kBaseHeight};
+    ASSERT_TRUE(ShouldApplyDeferredDrainCeiling(active.load(), false))
         << "precondition: armed while the snapshot is live";
 
     dinero::assumeutxo::ClearState(
         {active, base_block, base_height, /*utxo_index=*/nullptr},
         /*clear_persisted_metadata=*/false);
 
-    EXPECT_FALSE(active) << "ClearState must retire the mode flag";
-    EXPECT_FALSE(ShouldApplyDeferredDrainCeiling(active, false))
+    EXPECT_FALSE(active.load()) << "ClearState must retire the mode flag";
+    EXPECT_FALSE(ShouldApplyDeferredDrainCeiling(active.load(), false))
         << "a ceiling that outlives the snapshot stops every drain above a "
            "base that no longer exists";
 }
