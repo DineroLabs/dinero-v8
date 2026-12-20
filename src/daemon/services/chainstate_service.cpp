@@ -3254,14 +3254,11 @@ void ChainstateService::SetAssumeUTXOState(const uint256& base_block,
                                            uint32_t base_height,
                                            bool persist_metadata) {
     {
-        // ActivateBestChain reads/writes this flag under activation_mutex_.
-        // Snapshot loading is independently serialized, so take the same lock
-        // here rather than introducing a plain-bool data race with P2P activation.
+        // Selected-chain readers use activation_mutex_; RPC base-hash readers
+        // use the smaller base-block mutex. Publish the fields under both.
         std::lock_guard<AnnotatedRecursiveMutex> activation_lock(activation_mutex_);
+        std::lock_guard<std::mutex> base_lock(assumeutxo_base_block_mutex_);
         assumeutxo_header_import_deferred_logged_ = false;
-    }
-    {
-        std::lock_guard<std::mutex> lock(assumeutxo_base_block_mutex_);
         assumeutxo::SetState(
             {assumeutxo_active_, assumeutxo_base_block_, assumeutxo_base_height_, utxo_index_.get()},
             base_block, base_height, false);
@@ -3291,7 +3288,7 @@ void ChainstateService::PublishDeferredDrainCeiling() {
 
 void ChainstateService::ClearAssumeUTXOState(bool clear_persisted_metadata) {
     {
-        std::lock_guard<std::mutex> lock(assumeutxo_base_block_mutex_);
+        std::lock_guard<std::mutex> base_lock(assumeutxo_base_block_mutex_);
         assumeutxo::ClearState(
             {assumeutxo_active_, assumeutxo_base_block_, assumeutxo_base_height_, utxo_index_.get()},
             false);
