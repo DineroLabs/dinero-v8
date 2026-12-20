@@ -15514,9 +15514,9 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
 }
 
 uint32_t ChainstateService::getBlockHeight() const {
-    // In AssumeUTXO mode, active_tip_ is the authoritative tip (snapshot base).
-    // ChainDB lags behind (genesis only) until ConnectTip catches up.
-    if (active_tip_) return static_cast<uint32_t>(active_tip_->height);
+    // The published value follows the active tip, including snapshot import.
+    // Reading the bare pointer races with block connection.
+    if (const auto height = GetPublishedTipHeight()) return *height;
 
     if (!chain_db_) return 0;
     auto tip_result = chain_db_->getTip();
@@ -15669,8 +15669,7 @@ std::optional<consensus::UTXOEntry> ChainstateService::ResolvePreBaseCoinForUndo
 }
 
 std::string ChainstateService::getBestBlockHash() const {
-    // In AssumeUTXO mode, active_tip_ is the authoritative tip (snapshot base).
-    if (active_tip_) return active_tip_->hash.GetHex();
+    if (const auto hash = GetPublishedTipHash()) return hash->GetHex();
 
     if (!chain_db_) return std::string(64, '0');
     auto tip_result = chain_db_->getTip();

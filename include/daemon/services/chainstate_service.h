@@ -998,6 +998,11 @@ public:
         if (!published_tip_valid_) return std::nullopt;
         return published_tip_height_;
     }
+    std::optional<uint256> GetPublishedTipHash() const {
+        std::lock_guard<std::mutex> lock(published_tip_mutex_);
+        if (!published_tip_valid_) return std::nullopt;
+        return published_tip_hash_;
+    }
     std::optional<std::string> GetPublishedTipChainwork() const {
         std::lock_guard<std::mutex> lock(published_tip_mutex_);
         if (!published_tip_valid_) return std::nullopt;
