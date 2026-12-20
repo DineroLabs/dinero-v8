@@ -2,10 +2,10 @@
 
 The root `Dockerfile`, `docker-entrypoint.sh`, and `docker-publish.yml` now
 prepare the next server image. The copies in this directory are review fixtures.
-Before release, check that H203729 has 288 to 1,000 descendants and the
+Before release, check that H204424 has 288 to 1,000 descendants and the
 manifest is at most seven days old. Verify native import and cold restart.
 
-The new image takes the exact H203729 full-v6 payload and original publisher
+The new image takes the exact H204424 full-v6 payload and original publisher
 manifest from the release, plus its detached signature. The fetch
 helper requires and verifies that signature and creates the normalized runtime
 manifest. It independently checks the payload profile, internal checksum,
@@ -28,7 +28,7 @@ remain mandatory. Manual runs with URL overrides cannot publish an image.
 The final release must carry
 the `.dat`, normalized `.dat.manifest.json`, original
 `.dat.publisher.manifest.json`, `.dat.publisher.manifest.sig`, and
-qualification receipt. Its exact H203729 payload SHA-256 and length must come
+qualification receipt. Its exact H204424 payload SHA-256 and length must come
 from a successful native export, import, and restart at the frozen source SHA.
 Pull-request CI checks the source and packaging rules. To qualify the image,
 run the manual dry run with all eleven fallback paths. The daemon must import

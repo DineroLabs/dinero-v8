@@ -1,14 +1,14 @@
 {
   "schema": "dinero.desktop-snapshot-inputs.v1",
-  "purpose": "H203729 full-v6 desktop primary with exact prior lifecycle bases",
+  "purpose": "H204424 full-v6 desktop primary with exact prior lifecycle bases",
   "primary": {
-    "filename": "dinero-assumeutxo-203729-v6-full.dat",
-    "height": 203729,
+    "filename": "dinero-assumeutxo-204424-v6-full.dat",
+    "height": 204424,
     "format_version": 6,
     "snapshot_profile": "full",
-    "block_hash": "00000016752af65a9b9a9274caca91be2154665395620d60d86fb064cf063eec",
-    "bytes": 177806857,
-    "sha256": "5c225990ebb98f8a19813619503908f97bf9715e890263d81a99fddb1c1bfe2d"
+    "block_hash": "000000154e4144ff33b2c4ce0afc3d503c0b1e38445b442deb7223b30a11d31d",
+    "bytes": 178286709,
+    "sha256": "86e44c2fa37a3fc54b301909ec2c2229fae3a780be890b76b4d669ce728e5056"
   },
   "fallbacks": [
     {
