@@ -867,9 +867,10 @@ public:
     }
     // Update estimated network height (called by P2PService on peer connect)
     void UpdateNetworkHeight(uint32_t peer_height) {
-        if (peer_height > ibd_network_height_) {
-            ibd_network_height_ = peer_height;
-        }
+        uint32_t observed = ibd_network_height_.load(std::memory_order_relaxed);
+        while (peer_height > observed &&
+               !ibd_network_height_.compare_exchange_weak(
+                   observed, peer_height, std::memory_order_relaxed)) {}
     }
     // Attempt to bootstrap from snapshot during IBD
     bool TrySnapshotBootstrap(const std::filesystem::path& snapshot_path);
@@ -2655,10 +2656,10 @@ private:
     void EnsureAssumeUtxoLifecycle();
 
     // Phase 45: IBD state (snapshot-accelerated initial block download)
-    IBDStatus ibd_status_ = IBDStatus::NotInIBD;   // Current IBD status
-    uint32_t ibd_network_height_ = 0;               // Estimated network height
+    std::atomic<IBDStatus> ibd_status_{IBDStatus::NotInIBD};  // Current IBD status
+    std::atomic<uint32_t> ibd_network_height_{0};             // Estimated network height
     std::chrono::steady_clock::time_point ibd_last_update_; // Last time we checked IBD status
-    bool services_ready_ = false;                   // True if services can be used
+    std::atomic<bool> services_ready_{false};       // True if services can be used
     // IBD_THRESHOLD_BLOCKS: how many blocks behind the estimated network tip
     // the node must be before IsInIBD() returns true.
     //
