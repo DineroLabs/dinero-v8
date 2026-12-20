@@ -1768,7 +1768,7 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
         std::cout << "Press Ctrl+C to stop\n";
     }
     std::cout << "========================================\n";
-    std::cout << "\n";
+    std::cout << "\n" << std::flush;
 
     // Main event loop - wait for shutdown signal
     while (!g_shutdown_requested) {
