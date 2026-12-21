@@ -24,6 +24,7 @@
 #include "consensus/utreexo_accumulator.h"  // v0.14.0.4: Utreexo enforcement
 #include "consensus/header_convergence.h"  // #439: HeaderConvergence + pure rule
 #include "consensus/activation_retry.h"  // preserve operationally-failed best-chain candidates
+#include "consensus/orchard_snapshot_catalog.h"  // bounded snapshot-import cancellation
 #include "consensus/block_index.h"  // Phase 41: BlockIndex graph for reorg logic
 #include "consensus/utxo_snapshot.h"  // Phase 42: AssumeUTXO snapshot structures
 #include "daemon/services/assumeutxo_lifecycle.h"  // AssumeUTXO fatal state machine
@@ -754,6 +755,9 @@ public:
     void StartBackgroundValidation();
     // Signal only. Stop still joins the worker before releasing chain storage.
     void RequestBackgroundValidationStop();
+    // Signal the one-time snapshot importer to unwind before daemon shutdown
+    // waits for selected-chain ownership. This does not stop a live replay.
+    void RequestSnapshotImportStop() noexcept;
     // Get current validation progress
     BackgroundValidationProgress GetBackgroundValidationProgress() const;
     // Check if background validation is complete and successful
@@ -2630,6 +2634,7 @@ private:
     std::string bg_validation_error_;              // Error message if failed
     std::unique_ptr<std::thread> bg_validation_thread_;  // Background validation worker
     std::atomic<bool> bg_validation_should_stop_{false}; // Signal to stop worker
+    std::atomic<bool> snapshot_import_stop_requested_{false}; // Shutdown-only import cancellation
     mutable std::mutex bg_validation_mutex_;       // Protects background validation state
 
     // #298 wake-on-store: a newly stored backfill body fires the scheduler's
@@ -2743,7 +2748,8 @@ private:
     // Ensure a header-validated branch exists in the BlockIndex graph with
     // correct ancestry and cumulative chainwork before using it as active_tip_.
     class CBlockIndex* EnsureHeaderBranchIndexed(const uint256& tip_hash,
-                                                 bool mark_chain_valid);
+                                                 bool mark_chain_valid,
+                                                 consensus::OrchardSnapshotStop stop = {});
 
     // CSN reorg support: StatelessNode for forest checkpoint restore during reorg
     std::shared_ptr<network::StatelessNode> stateless_node_;

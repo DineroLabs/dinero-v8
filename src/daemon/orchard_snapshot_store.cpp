@@ -66,10 +66,12 @@ OrchardSnapshotCoins ReadCoins(const ChainDB& db) {
         Require(coins.emplace(OutPoint(TxId(id),index),std::move(coin)).second);return true;
     }));return coins;
 }
-std::unique_ptr<ConsensusUTXOSet> FullPublication(const OrchardSnapshotSection& s,const OrchardSnapshotCoins& coins) {
-    VerifyOrchardSnapshotCoins(s,coins);auto live=std::make_unique<ConsensusUTXOSet>();
+std::unique_ptr<ConsensusUTXOSet> FullPublication(const OrchardSnapshotSection& s,const OrchardSnapshotCoins& coins,
+    OrchardSnapshotStop stop = {}) {
+    VerifyOrchardSnapshotCoins(s,coins,stop);stop.Check();auto live=std::make_unique<ConsensusUTXOSet>();
     Require(live->BulkLoad(coins,s.state.height,s.state.block_hash));
-    live->ReplaceForestGuarded(UtreexoForest::deserialize(s.accumulator));return live;
+    stop.Check();
+    live->ReplaceForestGuarded(UtreexoForest::deserialize(s.accumulator));stop.Check();return live;
 }
 // Separate namespace from v6 snapshot-base/floor metadata. The descriptor is
 // only a durable reference to untrusted proof bytes; every use reauthenticates.
@@ -1915,10 +1917,12 @@ void OrchardSnapshotStore::VerifyCatalogTransferProof(const consensus::OrchardSn
 }
 OrchardSnapshotStore::Publication OrchardSnapshotStore::Install(AnnotatedRecursiveMutex& mutex,ChainDB& db,
     const ChainWriteToken& token,BlockStorage& files,const consensus::HeaderChainSelector& headers,
-    const consensus::OrchardSnapshotFile& file) {
+    const consensus::OrchardSnapshotFile& file,consensus::OrchardSnapshotStop stop) {
     using namespace consensus;mutex.AssertHeld("install authenticated Orchard snapshot");
-    const auto& s=file.orchard;const auto context=Authenticate(s,headers,Params().state_commitment_burial_depth);
-    VerifyOrchardSnapshotCoins(s,file.coins);
+    stop.Check();
+    const auto& s=file.orchard;const auto context=Authenticate(s,headers,Params().state_commitment_burial_depth,true,stop);
+    VerifyOrchardSnapshotCoins(s,file.coins,stop);
+    stop.Check();
     Require(file.metadata.version==SNAPSHOT_VERSION_V6&&file.metadata.block_hash==s.state.block_hash&&
         file.metadata.block_height==s.state.height&&file.metadata.utxo_count==file.coins.size());
     Require(db.hasSeparatedShieldedState()&&!storage::ReadOrchardSnapshotBase(db)&&
@@ -1947,21 +1951,21 @@ OrchardSnapshotStore::Publication OrchardSnapshotStore::Install(AnnotatedRecursi
             !coin.is_confidential&&coin.commitment.empty());
     }
     Publication publication;
-    if(s.profile==OrchardSnapshotProfile::Full)publication.full=FullPublication(s,file.coins);
+    if(s.profile==OrchardSnapshotProfile::Full)publication.full=FullPublication(s,file.coins,stop);
     else {
         publication.compact=std::make_unique<OrchardCompactChainstate>();
         publication.compact->selected_=std::make_shared<const OrchardCompactChainstate::Selected>(
             &db,&mutex,s.base_catalog,s.retirement.record);
     }
     crypto::CSHA256 proof_hash;
-    const auto proof_size=StreamOrchardSnapshotSection(s,[&](auto bytes){proof_hash.Write(bytes.data(),bytes.size());});
+    const auto proof_size=StreamOrchardSnapshotSection(s,[&](auto bytes){stop.Check();proof_hash.Write(bytes.data(),bytes.size());});
     uint256 proof_digest;proof_hash.Finalize(proof_digest.data);
     storage::OrchardSnapshotBase base{uint8_t(s.profile),s.state.height,s.state.block_hash,
         proof_digest,storage::OrchardSnapshotRetirementFingerprint(s.retirement.record),proof_size};
     // Bounded immutable preparation. Until the final synced batch selects the
     // base, interrupted chunks/nodes are unreachable and confer no authority.
     rocksdb::WriteBatch pending;size_t count=0;
-    const auto flush=[&]{if(pending.Count()){Need(db.writeBatch(token,std::move(pending),true));pending=rocksdb::WriteBatch();count=0;}};
+    const auto flush=[&]{stop.Check();if(pending.Count()){Need(db.writeBatch(token,std::move(pending),true));pending=rocksdb::WriteBatch();count=0;}};
     const auto best=headers.GetBestHeaderValue();Require(best&&best->height<=uint32_t(INT32_MAX));
     uint256 base_ancestor;uint32_t captured_height=0;
     Require(uint64_t(best->height)>=uint64_t(s.state.height)+Params().state_commitment_burial_depth&&
@@ -1971,6 +1975,7 @@ OrchardSnapshotStore::Publication OrchardSnapshotStore::Install(AnnotatedRecursi
     // queries which could mix branches during concurrent header selection.
     auto ancestor=best->hash;
     for(uint64_t remaining=uint64_t(best->height)+1;remaining;--remaining) {
+        if ((remaining & 255) == 0) stop.Check();
         const auto captured=headers.GetHeaderValue(ancestor);Require(captured&&captured->height==remaining-1);
         const auto& header=*captured;const auto height=header.height;ancestor=header.prev_hash;
         const auto old=db.getHeader(header.hash);
@@ -1986,12 +1991,14 @@ OrchardSnapshotStore::Publication OrchardSnapshotStore::Install(AnnotatedRecursi
         if(++count==1024)flush();
     }
     Require(ancestor.IsNull());
-    flush();
+    flush();stop.Check();
     ForEachOrchardSnapshotNode(s,[&](const auto& id,const auto& bytes){
+        stop.Check();
         Need(db.stageOrchardCatalogNode(token,id,bytes,pending));if(++count==1024)flush();
     });flush();
     std::string proof_chunk;proof_chunk.reserve(storage::OrchardSnapshotProofChunkBytes);uint64_t part=0;
     const auto write_chunk=[&] {
+        stop.Check();
         const auto key=storage::OrchardSnapshotProofKey(base.proof_digest,part++);
         std::string previous;const auto status=db.getRaw(key,previous);
         Require(status==Status::NotFound||(status==Status::Ok&&previous==proof_chunk));
@@ -1999,6 +2006,7 @@ OrchardSnapshotStore::Publication OrchardSnapshotStore::Install(AnnotatedRecursi
         proof_chunk.clear();
     };
     Require(StreamOrchardSnapshotSection(s,[&](std::span<const uint8_t> bytes) {
+        stop.Check();
         while(!bytes.empty()) {
             const auto n=std::min<size_t>(bytes.size(),storage::OrchardSnapshotProofChunkBytes-proof_chunk.size());
             proof_chunk.append(reinterpret_cast<const char*>(bytes.data()),n);bytes=bytes.subspan(n);
@@ -2006,6 +2014,7 @@ OrchardSnapshotStore::Publication OrchardSnapshotStore::Install(AnnotatedRecursi
         }
     })==proof_size);
     if(!proof_chunk.empty())write_chunk();
+    stop.Check();
     const auto body=OrchardBlockCandidate::DecodeExact(s.base_body);
     const auto position=Need(files.writeBlockBytes(s.state.block_hash,std::string(s.base_body.begin(),s.base_body.end())));
     Require(position.offset<=UINT32_MAX);
@@ -2026,6 +2035,7 @@ OrchardSnapshotStore::Publication OrchardSnapshotStore::Install(AnnotatedRecursi
     Need(db.putHeaderMetadata(token,selected.hash,metadata,&batch));
     for(const auto& [point,coin]:old_coins)Need(db.deleteCoin(token,point.txid.AsUint256(),point.vout,&batch));
     for(const auto& [point,coin]:file.coins) {
+        stop.Check();
         Coin value;value.amount=coin.value.GetUna();value.script_pubkey=util::hex(coin.scriptPubKey);
         value.height=int(coin.height);value.coinbase=coin.isCoinbase;
         Need(db.putCoin(token,point.txid.AsUint256(),point.vout,value,&batch));
@@ -2044,7 +2054,8 @@ OrchardSnapshotStore::Publication OrchardSnapshotStore::Install(AnnotatedRecursi
     // Base metadata deliberately lacks CHAIN/SCRIPTS and has no fabricated undo.
     Need(db.setValidatedTip(token,s.state.block_hash,int(s.state.height),&batch));
     // Recheck selected authority immediately before the sole state publication.
-    (void)Authenticate(s,headers,Params().state_commitment_burial_depth);
+    (void)Authenticate(s,headers,Params().state_commitment_burial_depth,true,stop);
+    stop.Check();
     {
         // AddHeader uses a separate mutex from the selected writer. Bind the
         // exact independently validated base AND burial across publication,
