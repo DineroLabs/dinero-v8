@@ -252,21 +252,82 @@ jobs:
               --manifest-url 'https://seed3.dinerolabs.org/v823-candidate/h153051-f7-05105aa3-20d87ae6/manifest.json' \
               --destination packaging/windows/dist
           fi
-          gh release download v8.2.3 --repo DineroLabs/dinero-v8 \
-            --pattern 'dinero-assumeutxo-153578-v6-full.dat*' \
-            --dir packaging/windows/dist --clobber
-          gh release download v8.2.2 --repo DineroLabs/dinero-v8 \
-            --pattern 'dinero-assumeutxo-148375-v5.dat' \
-            --pattern 'dinero-assumeutxo-148375-v5.dat.manifest.json' \
-            --dir packaging/windows/dist --clobber
-          gh release download v8.1.11 --repo DineroLabs/dinero-v8 \
-            --pattern 'dinero-assumeutxo-99677-v4.dat' \
-            --pattern 'dinero-assumeutxo-99677-v4.manifest.json' \
-            --dir packaging/windows/dist --clobber
-          gh release download v8.0.17 --repo DineroLabs/dinero-v8 \
-            --pattern 'utxo-snapshot-65300.dat' \
-            --pattern 'utxo-snapshot-65300.dat.manifest.json' \
-            --dir packaging/windows/dist --clobber
+          # GITHUB_TOKEN intermittently reports older GitHub releases as
+          # missing. These recovery assets are also published with v8.2.9.
+          # Fetch their public HTTPS bytes and verify each one against the
+          # immutable payload identity in this candidate's snapshot catalog.
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import time
+          from urllib.error import HTTPError, URLError
+          from urllib.request import Request, urlopen
+
+          dest = Path('packaging/windows/dist')
+          pins = {p['filename']: p for p in json.loads(
+              Path('packaging/snapshot/desktop-inputs-candidate.json').read_text()
+          )['fallbacks']}
+          assets = {
+              'dinero-assumeutxo-153578-v6-full.dat': [
+                  'dinero-assumeutxo-153578-v6-full.dat.manifest.json',
+                  'dinero-assumeutxo-153578-v6-full.dat.publisher.manifest.json',
+                  'dinero-assumeutxo-153578-v6-full.dat.publisher.manifest.sig'],
+              'dinero-assumeutxo-148375-v5.dat': [
+                  'dinero-assumeutxo-148375-v5.dat.manifest.json'],
+              'dinero-assumeutxo-99677-v4.dat': [
+                  'dinero-assumeutxo-99677-v4.manifest.json'],
+              'utxo-snapshot-65300.dat': [
+                  'utxo-snapshot-65300.dat.manifest.json'],
+          }
+          base = 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.9/'
+          for payload, companions in assets.items():
+              pin = pins[payload]
+              for name in [payload, *companions]:
+                  target = dest / name
+                  temp = dest / (name + '.download')
+                  limit = pin['bytes'] if name == payload else 1024 * 1024
+                  for attempt in range(4):
+                      try:
+                          req = Request(base + name, headers={'User-Agent': 'Dinero-release-qualification'})
+                          with urlopen(req, timeout=60) as response, temp.open('wb') as out:
+                              total = 0
+                              while chunk := response.read(1024 * 1024):
+                                  total += len(chunk)
+                                  if total > limit:
+                                      raise ValueError('recovery asset exceeds pinned limit: ' + name)
+                                  out.write(chunk)
+                          break
+                      except (HTTPError, URLError, TimeoutError):
+                          temp.unlink(missing_ok=True)
+                          if attempt == 3:
+                              raise
+                          time.sleep(2 ** attempt)
+                  os.replace(temp, target)
+              candidate = dest / payload
+              digest = hashlib.sha256()
+              with candidate.open('rb') as stream:
+                  for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                      digest.update(chunk)
+              if candidate.stat().st_size != pin['bytes'] or digest.hexdigest() != pin['sha256']:
+                  raise ValueError('recovery payload differs from candidate pin: ' + payload)
+              manifest = json.loads((dest / companions[0]).read_text())
+              if manifest.get('network') != 'mainnet' or any(
+                  manifest['snapshot'].get(field) != value for field, value in
+                  [('snapshot_file', payload), *[(field, pin[field]) for field in
+                  ('height', 'block_hash', 'bytes', 'sha256')]]
+              ):
+                  raise ValueError('recovery manifest differs from candidate pin: ' + payload)
+              print('Verified pinned recovery asset', payload)
+          PY
+          python packaging/snapshot/check_desktop_primary.py \
+            --recent-fallback \
+            --payload packaging/windows/dist/dinero-assumeutxo-153578-v6-full.dat \
+            --manifest packaging/windows/dist/dinero-assumeutxo-153578-v6-full.dat.manifest.json \
+            --publisher-manifest packaging/windows/dist/dinero-assumeutxo-153578-v6-full.dat.publisher.manifest.json \
+            --publisher-signature packaging/windows/dist/dinero-assumeutxo-153578-v6-full.dat.publisher.manifest.sig \
+            --expected-name dinero-assumeutxo-153578-v6-full.dat
           python packaging/snapshot/check_desktop_primary.py \
             --payload packaging/windows/dist/dinero-assumeutxo-205346-v6-full.dat \
             --manifest packaging/windows/dist/dinero-assumeutxo-205346-v6-full.dat.manifest.json \
