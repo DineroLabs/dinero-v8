@@ -148,16 +148,31 @@ class SnapshotWiring(unittest.TestCase):
                     self.assertIn('--payload-url "$SNAPSHOT_PAYLOAD_URL"', source)
                     self.assertIn('--manifest-url "$SNAPSHOT_MANIFEST_URL"', source)
                     self.assertIn('cp release-inputs/*publisher.* packaging/mac/dist/', source)
+                elif path == 'windows-release.yml':
+                    # Tag and manual builds share the pinned, signed public
+                    # input route; GITHUB_TOKEN cannot reliably list old releases.
+                    candidate_url = (f'https://seed3.dinerolabs.org/v823-candidate/v8210/'
+                                     f'h{self.primary_height}-{self.primary_sha256[:8]}')
+                    self.assertIn(candidate_url + '/snapshot.dat', source)
+                    self.assertIn(candidate_url + '/manifest.json', source)
+                    self.assertIn('check_desktop_primary.py', source)
+                    self.assertIn(self.names[0] + '.publisher.manifest.json', source)
+                    self.assertIn(self.names[0] + '.publisher.manifest.sig', source)
                 else:
-                    self.assertIn('--pattern ' + ("'" if path.startswith('windows') else '') + self.names[0], source)
-                    expected_count = 2 if path == 'desktop-release.yml' else 1
-                    self.assertGreaterEqual(source.count(self.names[0] + '.publisher.manifest.json'), expected_count)
-                    self.assertGreaterEqual(source.count(self.names[0] + '.publisher.manifest.sig'), expected_count)
+                    self.assertIn('--pattern ' + self.names[0], source)
+                    self.assertGreaterEqual(source.count(self.names[0] + '.publisher.manifest.json'), 2)
+                    self.assertGreaterEqual(source.count(self.names[0] + '.publisher.manifest.sig'), 2)
                 self.assertIn(self.names[0] + '.manifest.json', source)
                 for index, height in enumerate((198077, 169068, 167856, 163965, 155650), start=1):
                     self.assertIn(f'--fallback-height {height}', source)
-                    if path != 'macos-desktop-candidate.yml':
+                    if path == 'desktop-release.yml':
                         self.assertIn("--pattern '" + self.names[index] + "*'", source)
+                    if path == 'windows-release.yml':
+                        if height == 155650:
+                            self.assertIn('h155650/snapshot.dat', source)
+                            self.assertIn('h155650/manifest.json', source)
+                        else:
+                            self.assertIn(self.names[index] + '.publisher.manifest.json', source)
                 self.assertIn('--fallback-height 153051', source)
                 self.assertIn('h153051-f7-05105aa3-20d87ae6/', source)
                 if path.startswith('windows'):
@@ -202,7 +217,7 @@ class SnapshotWiring(unittest.TestCase):
             with self.subTest(workflow=workflow.name):
                 self.assertNotRegex(source, r'https://[^\s\'"/]+/snapshot/full-v6/(?:latest/)?(?:snapshot\.dat|manifest\.json)')
 
-    def test_h153051_release_builds_use_same_tag_signed_assets(self):
+    def test_h153051_release_builds_verify_signed_inputs(self):
         base = self.names[7]
         signed_names = (base, base + '.manifest.json',
                         base + '.publisher.manifest.json',
@@ -226,12 +241,14 @@ class SnapshotWiring(unittest.TestCase):
 
         windows = (ROOT / '.github/workflows/windows-release.yml').read_text(encoding='utf-8')
         step = windows.split('- name: Fetch full-v6 primary and exact recovery bases', 1)[1].split('\n      - name:', 1)[0]
-        release, candidate = step.split('          else\n', 1)
-        self.assertIn(candidate_route, candidate)
-        self.assertNotIn(candidate_route, release)
-        self.assertIn('gh release download "$PRIMARY_RELEASE"', release)
-        for name in signed_names:
-            self.assertIn("--pattern '" + name + "'", release)
+        self.assertIn(candidate_route, step)
+        self.assertIn('--fallback-height 153051', step)
+        self.assertIn(candidate_route + 'manifest.json', step)
+        fetcher = (ROOT / 'packaging/snapshot/fetch_desktop_primary.py').read_text(encoding='utf-8')
+        self.assertIn('full_v6_pin(catalog_path, fallback_height)', fetcher)
+        self.assertIn('verify_pinned(staged_payload, staged_manifest, pin, pin["filename"])', fetcher)
+        self.assertIn('verify_publisher(staged_manifest, source_manifest, source_signature,', fetcher)
+        self.assertIn('--recent-fallback', step)
 
     def test_full_v6_fallbacks_precede_older_bases_in_every_runtime(self):
         for path in ('qt/src/main.cpp', 'docker-entrypoint.sh'):
