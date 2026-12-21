@@ -128,9 +128,10 @@ struct OrchardSnapshotStoreTestAccess {
         const uint256& first,const std::function<bool()>& cancelled={}){
         std::lock_guard<AnnotatedRecursiveMutex> lock(mutex);return OrchardSnapshotStore::ReadActivationProof(mutex,db,headers,first,cancelled);}
     static auto Install(AnnotatedRecursiveMutex& mutex,ChainDB& db,const ChainWriteToken& token,BlockStorage& files,
-        const consensus::HeaderChainSelector& headers,const consensus::OrchardSnapshotFile& file) {
+        const consensus::HeaderChainSelector& headers,const consensus::OrchardSnapshotFile& file,
+        consensus::OrchardSnapshotStop stop = {}) {
         std::lock_guard<AnnotatedRecursiveMutex> lock(mutex);
-        return OrchardSnapshotStore::Install(mutex,db,token,files,headers,file);
+        return OrchardSnapshotStore::Install(mutex,db,token,files,headers,file,stop);
     }
     static auto Restore(AnnotatedRecursiveMutex& mutex,const ChainDB& db,const consensus::HeaderChainSelector& headers) {
         std::lock_guard<AnnotatedRecursiveMutex> lock(mutex);return OrchardSnapshotStore::Restore(mutex,db,headers);
@@ -3204,6 +3205,12 @@ TEST(OrchardSnapshotRuntime, RealRegtestActivationFullAndCompactImportReopenAndF
         EXPECT_ANY_THROW(Access::Install(mutex,db,source.f.token,files,headers,decoded));
         EXPECT_EQ(db.getTip().status(),Status::NotFound);EXPECT_EQ(db.getOrchardState().status(),Status::NotFound);
         MutableParams().state_commitment_burial_depth=0;
+        std::atomic<bool> stop_requested{true};
+        EXPECT_THROW(Access::Install(mutex,db,source.f.token,files,headers,decoded,
+            OrchardSnapshotStop(stop_requested)),std::runtime_error);
+        EXPECT_EQ(db.getTip().status(),Status::NotFound);
+        EXPECT_EQ(db.getOrchardState().status(),Status::NotFound);
+        stop_requested.store(false);
         auto installed=Access::Install(mutex,db,source.f.token,files,headers,decoded);
         std::string factory_marker;EXPECT_EQ(db.getRaw(storage::OrchardSnapshotFreshKey,factory_marker),Status::NotFound);
         EXPECT_EQ(bool(installed.full),profile==OrchardSnapshotProfile::Full);

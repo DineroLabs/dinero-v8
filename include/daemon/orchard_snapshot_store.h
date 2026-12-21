@@ -201,7 +201,8 @@ private:
         const consensus::HeaderChainSelector&,uint32_t burial,bool require_best_ancestry=true,
         consensus::OrchardSnapshotStop stop = {});
     static Publication Install(AnnotatedRecursiveMutex&,ChainDB&,const ChainWriteToken&,
-        BlockStorage&,const consensus::HeaderChainSelector&,const consensus::OrchardSnapshotFile&);
+        BlockStorage&,const consensus::HeaderChainSelector&,const consensus::OrchardSnapshotFile&,
+        consensus::OrchardSnapshotStop stop = {});
     static consensus::OrchardSnapshotSection ReadBaseline(const ChainDB&,consensus::OrchardSnapshotStop stop = {});
     static std::unique_ptr<OrchardBranchReplay> ReplayFromBaseline(const ChainDB&,
         const consensus::HeaderChainSelector&,uint32_t,const uint256&,const arith_uint256&);

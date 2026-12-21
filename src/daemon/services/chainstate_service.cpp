@@ -6188,6 +6188,7 @@ void ChainstateService::Stop() {
     // wallet operation from finishing its source capture. Refuse before effects.
     if (activation_mutex_.HeldByCurrentThread())
         throw std::logic_error("Chainstate shutdown requires released selected-chain ownership");
+    RequestSnapshotImportStop();
     {
         std::unique_lock<std::mutex> lock(wallet_index_use_mutex_);
         if (wallet_index_uses_by_thread_.count(std::this_thread::get_id()))
@@ -16280,6 +16281,8 @@ consensus::SnapshotImportResult ChainstateService::LoadOrchardSnapshot(const std
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     bool committed=false;
     try {
+        const consensus::OrchardSnapshotStop stop(snapshot_import_stop_requested_);
+        stop.Check();
         if(GetConfig().utreexo_stateless&&config_&&!config_->CompactSnapshotBootstrapEnabled())
             throw std::runtime_error("Compact v6 snapshot bootstrap disabled by local policy");
         const auto maximum_mb=config_?std::max(0,config_->GetInt("assumeutxo_snapshot_max_mb",64*1024)):64*1024;
@@ -16309,6 +16312,7 @@ consensus::SnapshotImportResult ChainstateService::LoadOrchardSnapshot(const std
                 throw std::runtime_error("v6 base is not sufficiently buried in the selected header chain");
         }
         stream.clear();stream.seekg(0);const auto file=consensus::ReadOrchardSnapshotFile(stream,actual_bytes,profile,datadir_);
+        stop.Check();
         result.bytes_read=file.bytes;result.checksum_valid=true;
         std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
         if(!chain_db_||!chain_db_owner_||chain_db_owner_.get()!=chain_db_||!block_storage_||!header_chain_selector_||
@@ -16329,10 +16333,11 @@ consensus::SnapshotImportResult ChainstateService::LoadOrchardSnapshot(const std
         saved->catalog=file.orchard.base_catalog;saved->profile=consensus::ValidatedOrchardBlock::CaptureProfile();
         // Materialize header-only ancestry without advertising pre-base script
         // validation. No imported flags or caller-built graph can select it.
-        saved->tip=EnsureHeaderBranchIndexed(file.metadata.block_hash,false);
+        saved->tip=EnsureHeaderBranchIndexed(file.metadata.block_hash,false,stop);
         if(!saved->tip)throw std::runtime_error("v6 selected header ancestry unavailable");
         ChainWriteToken token;
-        auto publication=OrchardSnapshotStore::Install(activation_mutex_,*chain_db_,token,*block_storage_,*header_chain_selector_,file);
+        stop.Check();
+        auto publication=OrchardSnapshotStore::Install(activation_mutex_,*chain_db_,token,*block_storage_,*header_chain_selector_,file,stop);
         committed=true;saved->base=*storage::ReadOrchardSnapshotBase(*chain_db_);
         const auto metadata=chain_db_->getHeaderMetadata(saved->base.block);
         if(!metadata.ok())throw std::runtime_error("Committed v6 metadata unavailable");
@@ -18858,7 +18863,9 @@ CBlockIndex* ChainstateService::AddBlockIndex(const BlockHeader& header, uint32_
 }
 
 CBlockIndex* ChainstateService::EnsureHeaderBranchIndexed(const uint256& tip_hash,
-                                                         bool mark_chain_valid) {
+                                                         bool mark_chain_valid,
+                                                         consensus::OrchardSnapshotStop stop) {
+    stop.Check();
     if (!header_chain_selector_ || tip_hash.IsNull()) {
         return nullptr;
     }
@@ -18931,7 +18938,9 @@ CBlockIndex* ChainstateService::EnsureHeaderBranchIndexed(const uint256& tip_has
     size_t marked_valid = 0;
     CBlockIndex* tip_idx = nullptr;
 
+    size_t visited = 0;
     for (const consensus::HeaderIndexEntry& entry : path_to_import) {
+        if ((++visited & 255) == 0) stop.Check();
         CBlockIndex* expected_parent = entry.prev_hash.IsNull()
             ? nullptr
             : FindBlockIndex(entry.prev_hash);
@@ -18995,6 +19004,7 @@ CBlockIndex* ChainstateService::EnsureHeaderBranchIndexed(const uint256& tip_has
         tip_idx = idx;
     }
 
+    stop.Check();
     if (!tip_idx) {
         tip_idx = FindBlockIndex(tip_hash);
     }
@@ -29044,8 +29054,18 @@ void ChainstateService::RequestBackgroundValidationStop() {
     bg_validation_cv_.notify_all();
 }
 
+void ChainstateService::RequestSnapshotImportStop() noexcept {
+    // LoadOrchardSnapshot holds selected ownership while staging up to a full
+    // chain of header rows. Signal it without taking either of its locks.
+    snapshot_import_stop_requested_.store(true, std::memory_order_release);
+}
+
 void ChainstateService::StartBackgroundValidation() {
     std::lock_guard<std::mutex> lock(bg_validation_mutex_);
+
+    // A completed import can race daemon shutdown. Never replace the stop
+    // signal with a new replay worker after shutdown has begun.
+    if (snapshot_import_stop_requested_.load(std::memory_order_acquire)) return;
 
     // ios_utreexo intentionally does not retain genesis-to-base block bodies.
     // Starting the archival replay worker in that profile can only settle in

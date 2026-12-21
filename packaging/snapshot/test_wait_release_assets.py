@@ -74,16 +74,18 @@ class WaitReleaseAssetsTests(unittest.TestCase):
         self.assertGreaterEqual(calls, 1)
         self.assertIn(NAMES[-1], stderr)
 
-    def test_workflow_runs_test_and_waits_only_in_tag_path(self):
+    def test_workflow_runs_test_and_fetches_pinned_primary_directly(self):
         source = WORKFLOW.read_text()
         self.assertIn("python -B packaging/snapshot/test_wait_release_assets.py -v", source)
-        tag_path = source.index('if [ -n "$PRIMARY_RELEASE" ]; then')
-        wait = source.index("python packaging/snapshot/wait_release_assets.py", tag_path)
-        download = source.index('gh release download "$PRIMARY_RELEASE"', tag_path)
-        candidate = source.index("else\n            python packaging/snapshot/fetch_desktop_primary.py", tag_path)
-        self.assertLess(tag_path, wait)
-        self.assertLess(wait, download)
-        self.assertLess(download, candidate)
+        fetch_step = source.index("- name: Fetch full-v6 primary and exact recovery bases")
+        pinned_url = source.index("v8210/h205346-197edb69/snapshot.dat", fetch_step)
+        primary = source.index("python packaging/snapshot/fetch_desktop_primary.py", pinned_url)
+        fallback = source.index("--fallback-height 198077", primary)
+        self.assertLess(fetch_step, pinned_url)
+        self.assertLess(pinned_url, primary)
+        self.assertLess(primary, fallback)
+        self.assertIn('--payload-url "$SNAPSHOT_PAYLOAD_URL"', source[primary:fallback])
+        self.assertNotIn("python packaging/snapshot/wait_release_assets.py", source)
 
 
 if __name__ == "__main__":
