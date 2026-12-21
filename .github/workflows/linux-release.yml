@@ -344,7 +344,17 @@ jobs:
       # tarballs and checksums, but reclaim the first build and unpacked
       # staging trees before dpkg-buildpackage starts its own build.
       - name: Reclaim verified first-build workspace for Debian packaging
-        run: bash scripts/ci/prune_linux_release_build_space.sh "${{ steps.ver.outputs.version }}" "${{ steps.ver.outputs.source_sha }}"
+        run: |
+          bash scripts/ci/prune_linux_release_build_space.sh "${{ steps.ver.outputs.version }}" "${{ steps.ver.outputs.source_sha }}"
+          # The first build must not have changed any pinned Rust source.
+          python3 rust/owned_sources/materialize.py
+          # debhelper scans the source tree before its own CMake configure.
+          # Keep the derived registry absent during that scan, then let CMake
+          # materialize and verify it again from the committed archive.
+          test -d rust/owned_sources/materialized
+          test ! -L rust/owned_sources/materialized
+          rm -rf -- rust/owned_sources/materialized
+          test ! -e rust/owned_sources/materialized
 
       - name: Build and verify packaged-service Debian artifact
         env:
