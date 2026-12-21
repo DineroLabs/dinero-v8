@@ -2395,6 +2395,22 @@ Click the &apos;Import Taproot Key&apos; button after entering a valid descripto
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Проверка истории кошелька…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Открыть старые кошельки после перезапуска</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Открыть новые кошельки после перезапуска</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Перезапустите Dinero для смены кошельков.</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="1947"/>
         <source>Dinero Cryptocurrency Wallet - Real Money For Free People</source>
         <translation>Криптовалютный кошелёк Dinero — настоящие деньги для свободных людей</translation>
@@ -11120,6 +11136,14 @@ Code: %1</source>
     <message>
         <source>Local hashrate, most recent 90 samples</source>
         <translation>Локальный хешрейт, последние 90 замеров</translation>
+    </message>
+    <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Скорость майнинга на этом устройстве за последние 90 секунд. Яркий столбец показывает последнее измерение.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Сейчас %1 · В среднем %2</translation>
     </message>
     <message>
         <source>Updated %1  ·  May include locked funds</source>

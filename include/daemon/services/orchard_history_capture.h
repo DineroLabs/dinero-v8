@@ -5,6 +5,7 @@
 #include "crypto/sha256.h"
 #include "wallet/runtime_replay_disk_membership.h"
 #include <algorithm>
+#include <atomic>
 #include <span>
 #include <thread>
 #include <filesystem>
@@ -82,12 +83,16 @@ public:
         spool_.Insert(HeightKey('t',height),membership);
         batch.Commit();transactions_root_=next_root;transaction_count_=next_count;++recorded_;poisoned_=false;
     }
-    void Finish() {
+    void Finish(const std::atomic<bool>* stop=nullptr) {
         CheckThread();CheckReadable();const bool usable=!finished_;poisoned_=true;
         Require(usable && reverse_remaining_==0 && recorded_==count_ && transactions_root_!=0);
         // Completion must cover the entire reachable transaction inventory,
         // not merely the keys that a later candidate happens to query.
-        transactions_.ForEach(transactions_root_,transaction_count_,[](const auto&){return true;});
+        // A false visitor result throws. An interrupted capture stays poisoned
+        // and can never be offered as completed history.
+        transactions_.ForEach(transactions_root_,transaction_count_,[stop](const auto&) {
+            return !stop || !stop->load(std::memory_order_relaxed);
+        });
         spool_.Freeze();finished_=true;poisoned_=false;
     }
     bool Finished() const {CheckReadable();return finished_;}

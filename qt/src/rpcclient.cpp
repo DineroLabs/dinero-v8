@@ -22,12 +22,12 @@ static QString defaultDatadir() {
 #endif
 }
 
-RpcClient::RpcClient(QObject* parent)
+RpcClient::RpcClient(QObject* parent, const QString& dataDir)
     : QObject(parent)
     , healthCheckTimer_(new QTimer(this))
     , nam_(new QNetworkAccessManager(this)) {
 
-  datadir_ = defaultDatadir();
+  datadir_ = dataDir.isEmpty() ? defaultDatadir() : dataDir;
 
   // Try to auto-discover RPC endpoint from serverinfo.json
   bool discovered = loadServerInfo();
@@ -132,6 +132,8 @@ bool RpcClient::loadServerInfo() {
       QDir::home().filePath(".dinero/serverinfo.json"),
   };
 
+  // A recovered wallet must not inherit the original profile's endpoint.
+  if (QDir(datadir_) != QDir(defaultDatadir())) serverInfoPaths = {serverInfoPaths.first()};
   for (const QString& path : serverInfoPaths) {
       QFile f(path);
       if (f.open(QIODevice::ReadOnly | QIODevice::Text)) {
@@ -192,6 +194,7 @@ bool RpcClient::loadCookie() {
       QDir::home().filePath(".dinero/testnet-cookies/server2.cookie")
   };
   
+  if (QDir(datadir_) != QDir(defaultDatadir())) cookiePaths = {cookiePaths.first()};
   for (const QString& path : cookiePaths) {
       QFile f(path);
       if (f.open(QIODevice::ReadOnly | QIODevice::Text)) {

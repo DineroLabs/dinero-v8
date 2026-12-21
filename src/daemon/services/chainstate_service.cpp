@@ -22,6 +22,7 @@
 #include "wallet/recovery_limits.h"
 #include <sqlite3.h>
 #include "consensus/utreexo_maturity_leaf_activation.h"
+#include "consensus/coinbase_maturity.h"
 #include "consensus/csn_replay_data.h"
 #include "daemon/services/chainstate_service.h"
 #include "daemon/wallet_adoption.h"
@@ -3367,15 +3368,7 @@ bool ChainstateService::ResetAssumeUtxoFatalState(const std::string& confirm_tok
     // recovery flow (reset -> safemode.exit -> load snapshot). Join it first;
     // never under bg_validation_mutex_ (the worker takes that mutex).
     if (bg_validation_thread_ && bg_validation_thread_->joinable()) {
-        // #298: set the stop flag under bg_validation_wait_mutex_ so it cannot
-        // land in the worker's predicate-eval/block window (lost wakeup) — then
-        // notify so the signalable rescan wait returns at once instead of
-        // sleeping the 30s backstop while we join.
-        {
-            std::lock_guard<std::mutex> wlk(bg_validation_wait_mutex_);
-            bg_validation_should_stop_ = true;
-        }
-        bg_validation_cv_.notify_all();
+        RequestBackgroundValidationStop();
         bg_validation_thread_->join();
         // #298: clear the wake callback now that the worker is gone, so a late
         // backfill store cannot invoke the [this] capture after teardown.
@@ -6242,14 +6235,7 @@ void ChainstateService::Stop() {
             // Phase 44: Gracefully shutdown background validation thread
             if (bg_validation_thread_ && bg_validation_thread_->joinable()) {
                 logger_->info("[ChainstateService] Stopping background validation thread...");
-                // #298: set stop under bg_validation_wait_mutex_ then notify so the
-                // worker's signalable rescan wait returns immediately (no lost wakeup,
-                // no 30s shutdown stall).
-                {
-                    std::lock_guard<std::mutex> wlk(bg_validation_wait_mutex_);
-                    bg_validation_should_stop_ = true;
-                }
-                bg_validation_cv_.notify_all();
+                RequestBackgroundValidationStop();
                 bg_validation_thread_->join();
                 // #298: drop the wake callback so a late backfill store cannot fire the
                 // [this] capture after this service is torn down.
@@ -8364,10 +8350,17 @@ SignResult ChainstateService::signAndStageWalletPayment(WalletManager& wallet,
                    !(*page)->after_tip||(*page)->after_tip->first!=active_tip_->hash||
                    (*page)->after_tip->second!=active_tip_->height)
                     throw std::runtime_error("Recovered payment source advanced before signing");
+                // Match mempool admission and the block template. A reward
+                // with 100 confirmations at the tip is spendable in the
+                // next block. Recheck every selected coin under this lock.
+                if(active_tip_->height==UINT32_MAX)
+                    throw std::runtime_error("Recovered payment next height unavailable");
+                const uint32_t spend_height=active_tip_->height+1;
                 for(const auto& selected_coin:input.selected_utxos) {
                     const OutPoint point(TxId(selected_coin.txid),selected_coin.vout);
                     const auto* live=consensus_utxo_set_->GetCoin(point);
-                    if(!live||live->is_confidential||!live->isMature(active_tip_->height)||
+                    if(!live||live->is_confidential||
+                       (live->isCoinbase&&!CoinbaseMaturity::isCoinbaseMature(live->height,spend_height))||
                        live->value.GetUna()!=selected_coin.value.GetUna()||
                        live->scriptPubKey!=selected_coin.spk||
                        live->height!=selected_coin.height||
@@ -12863,7 +12856,8 @@ struct ChainstateService::ParentPreparationScope {
         for(auto* p=current;p;p=p->previous) if(&p->owner==&service) return p;
         return nullptr;
     }
-    explicit ParentPreparationScope(ChainstateService& service,const std::string* submitted=nullptr,bool prepare_catalog=true):owner(service),
+    explicit ParentPreparationScope(ChainstateService& service,const std::string* submitted=nullptr,
+                                    bool prepare_catalog=true,BoundaryWait wait=BoundaryWait::NoWait):owner(service),
         use(std::make_unique<SelectedReadUse>(service.weak_from_this().lock())) {
         if(owner.activation_mutex_.HeldByCurrentThread()) {
             if(const auto* outer=Find(owner)) {
@@ -12873,7 +12867,7 @@ struct ChainstateService::ParentPreparationScope {
             // A scope for another chainstate may hold its selected lock. The
             // real daemon has one chainstate; do not replay inside that scope.
             owned_inverse=owner.PrepareSelectedOrchardInverse();inverse=owned_inverse.get();
-            owned=owner.PrepareSelectedOrchardParent(prepare_catalog); prepared=owned.get();
+            owned=owner.PrepareSelectedOrchardParentImpl(prepare_catalog,wait); prepared=owned.get();
         }
         current=this;
         // Compact extension capture audits its selected parent. Expose only
@@ -21988,16 +21982,27 @@ std::unique_ptr<ChainstateService::BlockIngressUse> ChainstateService::AcquireBl
 }
 
 std::unique_ptr<PreparedOrchardParent> ChainstateService::PrepareSelectedOrchardParent(bool prepare_catalog) {
+    return PrepareSelectedOrchardParentImpl(prepare_catalog,BoundaryWait::NoWait);
+}
+
+std::unique_ptr<PreparedOrchardParent> ChainstateService::PrepareSelectedOrchardParentImpl(
+    bool prepare_catalog, BoundaryWait wait) {
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     // Checking BEFORE any recursive acquisition is necessary: releasing a new
     // guard would not release a lock already held by our caller.
     if (activation_mutex_.HeldByCurrentThread()) return {};
     try {
         auto use=std::make_unique<SelectedReadUse>(weak_from_this().lock());
-        // Do not let timed-out clients start parallel genesis replays. A later
-        // retry can consume the result after the first request completes.
-        std::unique_lock cache_lock(boundary_parent_cache_mutex_, std::try_to_lock);
-        if (!cache_lock.owns_lock()) return {};
+        // Only an outer mining request may wait briefly for the one producer.
+        // No selected-chain or mempool lock is held here. Ingress and wallet
+        // callers still defer immediately. Re-read the selected parent and
+        // check the entire cache identity after acquiring the slot.
+        std::unique_lock cache_lock(boundary_parent_cache_mutex_, std::defer_lock);
+        if (wait == BoundaryWait::Mining) {
+            if (!cache_lock.try_lock_for(std::chrono::seconds(1))) return {};
+        } else if (!cache_lock.try_lock()) {
+            return {};
+        }
         std::shared_ptr<ChainDB> db;
         std::shared_ptr<BlockStorage> blocks;
         OrchardParentReplay::Target target{};
@@ -25968,7 +25973,8 @@ struct ChainstateService::MiningReadGuard final : MiningChainstateReadGuard {
     std::unique_lock<AnnotatedRecursiveMutex> lock;
     const std::thread::id thread=std::this_thread::get_id();
     explicit MiningReadGuard(std::shared_ptr<ChainstateService> service)
-        :owner(std::move(service)),preparation(*owner),nested(owner->activation_mutex_.HeldByCurrentThread()),
+        :owner(std::move(service)),preparation(*owner,nullptr,true,BoundaryWait::Mining),
+          nested(owner->activation_mutex_.HeldByCurrentThread()),
           lock(owner->AcquireBlockIngressActivationLock()) {}
     ~MiningReadGuard() override {if(thread!=std::this_thread::get_id())std::terminate();}
     std::shared_ptr<const OrchardMiningTemplate> BuildOrchardTemplate(
@@ -29028,6 +29034,16 @@ bool ChainstateService::CommitConnectedBlockBookkeeping(CBlockIndex* block_index
 // Phase 44: Background Validation (AssumeUTXO Safety)
 // ═══════════════════════════════════════════════════════════════════════════
 
+void ChainstateService::RequestBackgroundValidationStop() {
+    // Pair the stop with the worker's predicate check to avoid a lost wakeup.
+    // Never acquire activation_mutex_ or join a thread on this path.
+    {
+        std::lock_guard<std::mutex> lock(bg_validation_wait_mutex_);
+        bg_validation_should_stop_.store(true);
+    }
+    bg_validation_cv_.notify_all();
+}
+
 void ChainstateService::StartBackgroundValidation() {
     std::lock_guard<std::mutex> lock(bg_validation_mutex_);
 
@@ -29205,10 +29221,9 @@ void ChainstateService::BackgroundValidationWorker() {
                 if(!db||db.get()!=chain_db_||!headers||compact_startup_)
                     throw std::runtime_error("v6 archival replay owner unavailable");
             }
-            if(bg_validation_should_stop_.load())throw std::runtime_error("Validation stopped by user");
-            const auto baseline=OrchardSnapshotStore::ReadBaseline(*db);
-            if(bg_validation_should_stop_.load())throw std::runtime_error("Validation stopped by user");
-            OrchardSnapshotStore::Authenticate(baseline,*headers,0);
+            const consensus::OrchardSnapshotStop stop(bg_validation_should_stop_);
+            const auto baseline=OrchardSnapshotStore::ReadBaseline(*db,stop);
+            OrchardSnapshotStore::Authenticate(baseline,*headers,0,true,stop);
             if(bg_validation_should_stop_.load())throw std::runtime_error("Validation stopped by user");
             const auto activation=Params().orchard_activation_height;
             const auto parent_height=activation-1;
@@ -29291,8 +29306,15 @@ void ChainstateService::BackgroundValidationWorker() {
                 parent.Append(body,height,row.work);history.RecordBody(height,body);
                 progress(height);
             }
-            parent.Finish();history.Finish();
-            OrchardBranchReplay branch(parent,history,{baseline.state.height,baseline.state.block_hash,baseline.base_catalog.work});
+            // There can be minutes of catalog work between the last legacy
+            // block and the first Orchard block. The per-block stop checks do
+            // not run during this interval.
+            parent.Finish();
+            history.Finish(&bg_validation_should_stop_);
+            if(bg_validation_should_stop_.load())throw std::runtime_error("Validation stopped by user");
+            OrchardBranchReplay branch(parent,history,
+                {baseline.state.height,baseline.state.block_hash,baseline.base_catalog.work},
+                {},&bg_validation_should_stop_);
             for(size_t offset=0;offset<suffix.size();++offset) {
                 const auto height=uint32_t(activation+offset);const auto& row=suffix[offset];
                 const auto body = read_body(height, row.hash, [&](bool) {
@@ -29303,17 +29325,25 @@ void ChainstateService::BackgroundValidationWorker() {
                 branch.Append(body.Orchard(),height,row.work,uint64_t(now));
                 progress(height);
             }
+            // Replay height alone is not completion. All audits below must
+            // finish before the durable marker can be written.
+            stop.Check();
+            logger_->info("[BackgroundValidation] Checking replayed Orchard state and forest");
             branch.Finish();
+            stop.Check();
             if(branch.ProvenState()!=baseline.state||parent.Record()!=baseline.retirement.record||
                 branch.ProvenCommitments()!=consensus::ComputeOrchardSnapshotSets(baseline)||
                 branch.ProvenCatalog().Encode()!=baseline.base_catalog.Encode()||
                 consensus::CanonicalOrchardSnapshotForest(branch.ProvenForest().serialize())!=baseline.accumulator)
                 throw std::runtime_error("v6 independently replayed Orchard/catalog/forest state mismatch");
-            consensus::VerifyOrchardSnapshotCoins(baseline,branch.ProvenUtxos());
+            stop.Check();
+            logger_->info("[BackgroundValidation] Checking replayed coins against the snapshot");
+            consensus::VerifyOrchardSnapshotCoins(baseline,branch.ProvenUtxos(),stop);
             {
+                logger_->info("[BackgroundValidation] Rechecking the snapshot against selected headers");
                 std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
-                OrchardSnapshotStore::Authenticate(baseline,*headers,0);
-                if(bg_validation_should_stop_.load())throw std::runtime_error("Validation stopped by user");
+                OrchardSnapshotStore::Authenticate(baseline,*headers,0,true,stop);
+                stop.Check();
                 // This acknowledges executed history only. The selected
                 // post-base coins, state, tip and reorg floor stay untouched.
                 ChainWriteToken token;rocksdb::WriteBatch batch;

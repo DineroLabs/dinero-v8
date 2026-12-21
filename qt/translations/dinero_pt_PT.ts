@@ -771,6 +771,14 @@
         <translation>Taxa de hash local, últimas 90 amostras</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Velocidade de mineração local nos últimos 90 segundos. A barra mais clara indica a última medição.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Agora %1 · Média %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Atualizado %1 · Pode incluir fundos bloqueados</translation>
     </message>
@@ -832,6 +840,22 @@
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>Checking wallet history…</source>
+        <translation>A verificar o histórico da carteira…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Abrir carteiras anteriores ao reiniciar</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Abrir carteiras mais recentes ao reiniciar</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Reinicie o Dinero para mudar de carteiras.</translation>
+    </message>
     <message>
         <source>Send</source>
         <translation>Enviar</translation>

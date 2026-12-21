@@ -24,6 +24,17 @@ struct OrchardBranchCaptureTestAccess {
         replay.catalog_batches_=0;
         replay.InitializeCatalog([&](const auto& visitor){history.ForEachTransaction(visitor);},chunk);
     }
+    static void StopAfterBatch(OrchardBranchReplay& replay,const OrchardHistoryCapture& history,uint64_t count) {
+        std::atomic<bool> stop{false};
+        replay.catalog_batches_=0;
+        replay.InitializeCatalog([&](const auto& visitor) {
+            history.ForEachTransaction([&](const TxId& id) {
+                const bool ok=visitor(id);
+                if(replay.catalog_batches_==count)stop.store(true);
+                return ok;
+            });
+        },1,&stop);
+    }
     static size_t CatalogBatches(const OrchardBranchReplay& replay) {return replay.catalog_batches_;}
     static const storage::catalog::State& Catalog(const OrchardBranchReplay& replay) {return *replay.catalog_;}
     static storage::catalog::Tree::Read Read(const OrchardBranchReplay& replay) {return replay.CatalogRead();}
@@ -202,6 +213,44 @@ TEST(OrchardHistoryCapture, ChunkedInitialCatalogMatchesPerItemCatalog) {
     for(const auto& [point,coin]:f.replay->ProvenState().ProvenUtxos())
         if(coin.height<expected.leaf_activation)found+=legacy.Find(expected.legacy,c::LegacyKey(c::OutpointBytes(point))).has_value();
     EXPECT_EQ(found,expected.legacy_count);
+}
+TEST(OrchardHistoryCapture, InterruptedHistoryCannotBeUsedAsComplete) {
+    OwnedSelectedParentFixture f;
+    OrchardHistoryCapture capture(f.tip.height,f.tip.hash);
+    CaptureHeaders(capture,f.blocks);
+    for(uint32_t h=0;h<f.blocks.size();++h)capture.RecordBody(h,f.blocks[h]);
+    std::atomic<bool> stop{true};
+    EXPECT_THROW(capture.Finish(&stop),std::runtime_error);
+    stop.store(false);
+    EXPECT_THROW(capture.Finished(),std::runtime_error);
+    EXPECT_THROW(capture.Finish(&stop),std::runtime_error);
+    f.CheckUnpublished();
+}
+TEST(OrchardHistoryCapture, InterruptedCatalogDiscardsPartialWorkAndRebuilds) {
+    struct RestoreParams { ChainParams saved;~RestoreParams(){MutableParams()=saved;} } restore{Params()};
+    MutableParams().orchard_catalog_commitment_activation_height=102;
+    ProofHandoffFixture f;
+    OrchardHistoryCapture capture(f.parent->height,f.parent->hash);
+    CaptureHeaders(capture,f.f.blocks);CaptureBodies(capture,f.f.blocks);
+    const OrchardParentReplay::Target target{103,f.second->Header().GetHash(),*f.f.db.getBlockWork(f.second->Header().GetHash())};
+    using Access=OrchardBranchCaptureTestAccess;
+    std::atomic<bool> stop{true};
+    EXPECT_THROW((OrchardBranchReplay(*f.replay,capture,target,{},&stop)),std::runtime_error);
+    const auto count=capture.TransactionCount();
+    ASSERT_GT(count,1u);
+    ASSERT_FALSE(f.replay->ProvenState().ProvenUtxos().empty());
+    // Interrupt once during transaction indexing and once before the coin pass.
+    for(const auto after:{uint64_t{1},count}) {
+        OrchardBranchReplay replay(*f.replay,capture,target);
+        EXPECT_THROW(Access::StopAfterBatch(replay,capture,after),std::runtime_error);
+        EXPECT_EQ(Access::CatalogBatches(replay),after);
+        EXPECT_FALSE(replay.InitialCatalog());
+    }
+    stop.store(false);
+    OrchardBranchReplay resumed(*f.replay,capture,target,{},&stop);
+    OrchardBranchReplay reference(*f.replay,capture,target);
+    ASSERT_TRUE(resumed.InitialCatalog());
+    EXPECT_EQ(Access::Catalog(resumed).Encode(),Access::Catalog(reference).Encode());
 }
 TEST(OrchardHistoryCapture, LaterBranchAdoptsSharedInitialCatalogWithoutRebuild) {
     struct RestoreParams { ChainParams saved;~RestoreParams(){MutableParams()=saved;} } restore{Params()};

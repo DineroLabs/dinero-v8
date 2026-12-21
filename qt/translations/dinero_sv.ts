@@ -2395,6 +2395,22 @@ Klicka på knappen ”Importera Taproot-nyckel” när du har angett en giltig d
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Kontrollerar plånbokens historik…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Öppna äldre plånböcker efter omstart</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Öppna nyare plånböcker efter omstart</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Starta om Dinero för att byta plånböcker.</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="1947"/>
         <source>Dinero Cryptocurrency Wallet - Real Money For Free People</source>
         <translation>Dinero kryptovalutaplånbok – riktiga pengar för fria människor</translation>
@@ -11120,6 +11136,14 @@ Kod: %1</translation>
     <message>
         <source>Local hashrate, most recent 90 samples</source>
         <translation>Lokal hashhastighet, de senaste 90 mätvärdena</translation>
+    </message>
+    <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Lokal utvinningshastighet under de senaste 90 sekunderna. Den ljusa stapeln visar den senaste mätningen.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Nu %1 · Genomsnitt %2</translation>
     </message>
     <message>
         <source>Updated %1  ·  May include locked funds</source>

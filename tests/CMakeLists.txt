@@ -110,9 +110,28 @@ endif()
 # Exercise the real daemon lifecycle with weak ownership observations, so
 # cycles fail ordinary builds as well as LeakSanitizer. Reuse the daemon's
 # platform sources and link settings; only its process entry point is replaced.
-if(NOT WIN32)
+if(TARGET dinerod)
   get_target_property(_release_sources dinerod SOURCES)
   list(FILTER _release_sources EXCLUDE REGEX "/src/daemon/main\\.cpp$")
+
+  # Separate process with actual services and HTTP RPC; only its regtest
+  # entry point supplies the isolated Orchard schedule and stdin Stop owner.
+  add_executable(test_orchard_wallet_cycle_daemon
+    tests/daemon/orchard_wallet_cycle_daemon.cpp ${_release_sources})
+  foreach(_property INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+    get_target_property(_cycle_property dinerod ${_property})
+    if(_cycle_property)
+      set_property(TARGET test_orchard_wallet_cycle_daemon PROPERTY ${_property} "${_cycle_property}")
+    endif()
+  endforeach()
+  if(WIN32)
+    # Build on demand for local, offline funded upgrades. This executable
+    # carries a test-only activation schedule and must never be packaged.
+    set_target_properties(test_orchard_wallet_cycle_daemon PROPERTIES EXCLUDE_FROM_ALL TRUE)
+  endif()
+endif()
+
+if(NOT WIN32)
   # UBSan vptr checks retain service RTTI/vtables and their daemon-only
   # dependencies even though this fixture never initializes those services.
   # Use the real daemon sources/settings, as the lifecycle test does, instead
@@ -213,17 +232,6 @@ if(NOT WIN32)
   set_tests_properties(OrchardWalletCycleHttpContract PROPERTIES
     LABELS "unit;wallet;rpc;mandatory" TIMEOUT 30)
 
-  # Separate process with actual services and HTTP RPC; only its regtest
-  # entry point supplies the isolated Orchard schedule and stdin Stop owner.
-  add_executable(test_orchard_wallet_cycle_daemon
-    tests/daemon/orchard_wallet_cycle_daemon.cpp ${_release_sources})
-  foreach(_property INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
-    get_target_property(_cycle_property dinerod ${_property})
-    if(_cycle_property)
-      set_property(TARGET test_orchard_wallet_cycle_daemon PROPERTY ${_property} "${_cycle_property}")
-    endif()
-  endforeach()
-
   # Same real service graph under a coupled local release schedule.
   add_executable(test_orchard_coupled_cycle_daemon
     tests/daemon/orchard_wallet_cycle_daemon.cpp ${_release_sources})
@@ -250,15 +258,18 @@ if(NOT WIN32)
     LABELS "integration;e2e-daemon;consensus;mandatory" TIMEOUT 300 RUN_SERIAL TRUE)
 endif()
 
-if(WIN32 AND TARGET dinerod)
-  # Small mainnet fixture for the Windows release lane. The full daemon
-  # lifecycle fixture above is intentionally Unix-only.
+if(TARGET dinerod)
+  # Isolated on-disk history for Windows release and desktop upgrade tests.
+  # No peers or network connection are needed.
   add_executable(test_legacy_snapshot_fixture
     tests/daemon/test_legacy_snapshot_fixture.cpp)
   target_link_libraries(test_legacy_snapshot_fixture PRIVATE
     dinero_core dinero_chainstate dinero_wallet dinero_consensus dinero_crypto
     RocksDB::rocksdb)
   link_zstd_if_needed(test_legacy_snapshot_fixture)
+  if(NOT WIN32)
+    set_target_properties(test_legacy_snapshot_fixture PROPERTIES EXCLUDE_FROM_ALL TRUE)
+  endif()
 endif()
 
 add_executable(test_packed_header_alignment
@@ -10170,7 +10181,8 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/storage/test_header_status_bits.cpp)
   )
   # The daemon fixture exits at startup without the real Orchard backend.
   # Register this integration only in the configuration that can run it.
-  if(DINERO_BUILD_ORCHARD_BACKEND AND TARGET test_orchard_wallet_cycle_daemon)
+  # The Windows fixture is excluded from the default test build.
+  if(NOT WIN32 AND DINERO_BUILD_ORCHARD_BACKEND AND TARGET test_orchard_wallet_cycle_daemon)
     add_test(NAME PrunedFailedChildReconsider COMMAND python3 -B
       ${CMAKE_SOURCE_DIR}/tests/integration/test_pruned_failed_child_reconsider.py
       $<TARGET_FILE:test_orchard_wallet_cycle_daemon>

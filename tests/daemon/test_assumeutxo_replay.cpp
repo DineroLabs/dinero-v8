@@ -230,11 +230,11 @@ struct ShieldedStateStartupTestAccess {
         service.promoted_base_height_ = height;
     }
     static bool HasBoundaryCache(ChainstateService& service) {
-        std::lock_guard<std::mutex> lock(service.boundary_parent_cache_mutex_);
+        std::lock_guard lock(service.boundary_parent_cache_mutex_);
         return bool(service.boundary_parent_cache_);
     }
     static auto LockBoundaryPreparation(ChainstateService& service) {
-        return std::unique_lock<std::mutex>(service.boundary_parent_cache_mutex_);
+        return std::unique_lock(service.boundary_parent_cache_mutex_);
     }
     static const auto* ActivationParentRecord(const auto& plan) {
         return plan->parent?&plan->parent->Record():nullptr;

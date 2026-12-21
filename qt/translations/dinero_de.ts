@@ -2395,6 +2395,22 @@ Klicken Sie nach der Eingabe eines gültigen Descriptors auf „Taproot-Schlüss
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Wallet-Verlauf wird geprüft…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Ältere Wallets nach dem Neustart öffnen</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Neuere Wallets nach dem Neustart öffnen</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Starten Sie Dinero neu, um die Wallets zu wechseln.</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="1947"/>
         <source>Dinero Cryptocurrency Wallet - Real Money For Free People</source>
         <translation>Dinero-Kryptowährungs-Wallet – echtes Geld für freie Menschen</translation>
@@ -11129,6 +11145,14 @@ Code: %1</translation>
     <message>
         <source>Local hashrate, most recent 90 samples</source>
         <translation>Lokale Hashrate, letzte 90 Messwerte</translation>
+    </message>
+    <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Lokale Mining-Geschwindigkeit der letzten 90 Sekunden. Der helle Balken zeigt den letzten Messwert.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Jetzt %1 · Durchschnitt %2</translation>
     </message>
     <message>
         <source>Updated %1  ·  May include locked funds</source>

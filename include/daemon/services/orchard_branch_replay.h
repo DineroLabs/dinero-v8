@@ -88,7 +88,8 @@ public:
     // and the catalog is rebuilt. Adoption writes nothing to the shared base.
     OrchardBranchReplay(const OrchardParentReplay& parent,
         const OrchardHistoryCapture& history,Target target,
-        std::shared_ptr<const OrchardInitialCatalog> initial={})
+        std::shared_ptr<const OrchardInitialCatalog> initial={},
+        const std::atomic<bool>* stop=nullptr)
         : parent_(&parent),target_(target),profile_(consensus::ValidatedOrchardBlock::CaptureProfile()),
           coins_(parent.ProvenState().ProvenUtxos()),forest_(*parent.ProvenState().Forest()),
           history_(&history),height_(parent.ValidatedTarget().height),work_(parent.ValidatedTarget().chainwork) {
@@ -100,7 +101,8 @@ public:
         header_=captured.header;
         captured_headers_=std::make_unique<OrchardReplayHeaderView>(history);
         if(!AdoptInitialCatalog(initial))
-            InitializeCatalog([&](const auto& visitor){history.ForEachTransaction(visitor);});
+            InitializeCatalog([&](const auto& visitor){history.ForEachTransaction(visitor);},
+                              CatalogInitializationChunk,stop);
     }
     // The immutable initial catalog this branch built or adopted, for reuse by
     // later branches from the same parent. Null when the catalog is inactive.
@@ -373,8 +375,16 @@ private:
     // transaction per item; only the commit count changes.
     static constexpr size_t CatalogInitializationChunk=4096;
     template<class Enumerate> void InitializeCatalog(const Enumerate& enumerate,
-        size_t chunk=CatalogInitializationChunk) {
+        size_t chunk=CatalogInitializationChunk,const std::atomic<bool>* stop=nullptr) {
         if(Params().orchard_catalog_commitment_activation_height==UINT32_MAX)return;
+        // Borrow the worker's flag only during construction. Check between
+        // private batches, before opening a transaction or sealing the spool.
+        // Throwing unwinds the constructor and discards the partial catalog.
+        const auto check_stop=[stop] {
+            if(stop && stop->load(std::memory_order_relaxed))
+                throw std::runtime_error("Validation stopped by user");
+        };
+        check_stop();
         namespace c=storage::catalog;
         Require(chunk>0,"Branch replay catalog chunk");initial_catalog_.reset();
         // Disposable, MAC-checked private spool: reuse prepared statements and
@@ -394,6 +404,7 @@ private:
         std::vector<TxId> pending;pending.reserve(std::min(chunk,size_t(65536)));
         const auto flush=[&] {
             if(pending.empty())return;
+            check_stop();
             auto root=s.transactions;auto count=s.transaction_count;
             wallet::detail::RuntimeReplaySpool::Batch batch(*catalog_spool_);++catalog_batches_;
             for(const auto& id:pending) {
@@ -410,6 +421,7 @@ private:
         c::Tree special(c::Kind::NonTransparentCoins,CatalogRead(),CatalogWrite());
         // Coins are in memory: one batch per chunk, in the same iteration order.
         for(auto it=coins_.begin();it!=coins_.end();) {
+            check_stop();
             auto legacy_root=s.legacy,special_root=s.nontransparent;
             auto legacy_count=s.legacy_count,special_count=s.nontransparent_count;
             wallet::detail::RuntimeReplaySpool::Batch batch(*catalog_spool_);++catalog_batches_;
@@ -428,6 +440,7 @@ private:
             s.legacy=legacy_root;s.legacy_count=legacy_count;
             s.nontransparent=special_root;s.nontransparent_count=special_count;
         }
+        check_stop();
         s.Validate();
         // Seal the completed build as the shared immutable base (vector-history
         // builds have no capture owner and are never offered for reuse). This

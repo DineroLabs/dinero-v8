@@ -771,6 +771,14 @@
         <translation>Helyi hashráta, a legutóbbi 90 minta</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>A helyi bányászat sebessége az elmúlt 90 másodpercben. A világos oszlop a legutóbbi mérést mutatja.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Most %1 · Átlag %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Frissítve: %1  ·  Zárolt összegeket is tartalmazhat</translation>
     </message>
@@ -832,6 +840,22 @@
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>Checking wallet history…</source>
+        <translation>Tárcaelőzmények ellenőrzése…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Régebbi tárcák megnyitása újraindítás után</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Újabb tárcák megnyitása újraindítás után</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>A tárcák közötti váltáshoz indítsa újra a Dinero alkalmazást.</translation>
+    </message>
     <message>
         <source>Send</source>
         <translation>Küldés</translation>

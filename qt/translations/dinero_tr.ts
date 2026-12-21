@@ -2395,6 +2395,22 @@ Geçerli bir tanımlayıcı girdikten sonra &apos;Taproot anahtarını içe akta
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Cüzdan geçmişi kontrol ediliyor…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Yeniden başlatınca eski cüzdanları aç</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Yeniden başlatınca yeni cüzdanları aç</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Cüzdanları değiştirmek için Dinero uygulamasını yeniden başlatın.</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="1947"/>
         <source>Dinero Cryptocurrency Wallet - Real Money For Free People</source>
         <translation>Dinero Kripto Para Cüzdanı — Özgür İnsanlar İçin Gerçek Para</translation>
@@ -11120,6 +11136,14 @@ Kod: %1</translation>
     <message>
         <source>Local hashrate, most recent 90 samples</source>
         <translation>Yerel hash hızı, son 90 ölçüm</translation>
+    </message>
+    <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Bu cihazın son 90 saniyedeki madencilik hızı. Parlak çubuk en son ölçümü gösterir.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Şimdi %1 · Ortalama %2</translation>
     </message>
     <message>
         <source>Updated %1  ·  May include locked funds</source>

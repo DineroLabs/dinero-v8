@@ -1876,7 +1876,9 @@ std::unique_ptr<OrchardCompactChainstate> OrchardSnapshotStore::RestoreActivatio
     return owner;
 }
 consensus::OrchardBlockContext OrchardSnapshotStore::Authenticate(const consensus::OrchardSnapshotSection& s,
-    const consensus::HeaderChainSelector& headers,uint32_t burial,bool require_best_ancestry) {
+    const consensus::HeaderChainSelector& headers,uint32_t burial,bool require_best_ancestry,
+    consensus::OrchardSnapshotStop stop) {
+    stop.Check();
     using namespace consensus;
     Require(OrchardCatalogCommitmentActive(Params(),s.state.height)&&
         s.base_catalog.leaf_activation==GetUtreexoMaturityLeafActivationHeight());
@@ -1901,7 +1903,7 @@ consensus::OrchardBlockContext OrchardSnapshotStore::Authenticate(const consensu
     };
     VerifyOrchardSnapshotSection(s,s.profile,*context,parent->header,base.header,parent->chainwork,base.chainwork,
         base.hash,std::max(best->height,base.height),burial,mtp,Params().enforce_witness_commitment&&
-        base.height>=Params().witness_commitment_enforcement_height);
+        base.height>=Params().witness_commitment_enforcement_height,stop);
     return *context;
 }
 void OrchardSnapshotStore::VerifyCatalogTransferProof(const consensus::OrchardSnapshotSection& proof,
@@ -2073,12 +2075,15 @@ std::unique_ptr<OrchardBranchReplay> OrchardSnapshotStore::ReplayFromBaseline(co
     Require(previous.IsNull());
     return std::unique_ptr<OrchardBranchReplay>(new OrchardBranchReplay(baseline,history,{height,hash,work}));
 }
-consensus::OrchardSnapshotSection OrchardSnapshotStore::ReadBaseline(const ChainDB& db) {
+consensus::OrchardSnapshotSection OrchardSnapshotStore::ReadBaseline(const ChainDB& db,
+    consensus::OrchardSnapshotStop stop) {
+    stop.Check();
     const auto base=storage::ReadOrchardSnapshotBase(db);Require(bool(base));
     std::string chunk;size_t position=0;uint64_t loaded=0,part=0;crypto::CSHA256 proof_hash;
     auto s=consensus::ReadOrchardSnapshotSection(base->proof_bytes,[&](std::span<uint8_t> bytes) {
         while(!bytes.empty()) {
             if(position==chunk.size()) {
+                stop.Check();
                 Require(loaded<base->proof_bytes);
                 Need(db.getRaw(storage::OrchardSnapshotProofKey(base->proof_digest,part++),chunk));
                 Require(chunk.size()==std::min<uint64_t>(storage::OrchardSnapshotProofChunkBytes,base->proof_bytes-loaded));
@@ -2088,7 +2093,7 @@ consensus::OrchardSnapshotSection OrchardSnapshotStore::ReadBaseline(const Chain
             std::copy_n(reinterpret_cast<const uint8_t*>(chunk.data()+position),n,bytes.data());
             position+=n;bytes=bytes.subspan(n);
         }
-    },std::filesystem::path(db.db_->GetName()).parent_path());
+    },std::filesystem::path(db.db_->GetName()).parent_path(),stop);
     uint256 digest;proof_hash.Finalize(digest.data);
     Require(loaded==base->proof_bytes&&position==chunk.size()&&digest==base->proof_digest);
     Require(uint8_t(s.profile)==base->profile&&s.state.height==base->height&&s.state.block_hash==base->block&&

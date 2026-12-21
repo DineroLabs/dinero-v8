@@ -96,6 +96,20 @@ int main() {
         bad.replace(bad.find("wallet_count=2"), 14, "left_behind=x\nwallet_count=2");
         Check("a malformed left_behind is refused", !ParseAdoptWalletsStatus(bad));
     }
+    for (const auto* extra : {"result=ready", "wallet_count=2", "target_free_bytes=999999999999"}) {
+        Check("duplicate control fields are refused", !ParseAdoptWalletsStatus(std::string(kReady) + extra));
+    }
+    for (const auto* field : {"target_free_bytes=", "required_free_bytes=", "recovery_target=", "target_has_chain="}) {
+        std::string partial(kReady);
+        const auto at = partial.find(field);
+        partial.erase(at, partial.find('\n', at) + 1 - at);
+        Check("incomplete preflight is refused", !ParseAdoptWalletsStatus(partial));
+    }
+    {
+        std::string duplicate(kReady);
+        duplicate.replace(duplicate.find("wallet=7"), 8, "wallet=1");
+        Check("duplicate wallet IDs refused", !ParseAdoptWalletsStatus(duplicate));
+    }
     Check("missing version line is refused",
           !ParseAdoptWalletsStatus(std::string(kReady).substr(std::string(kReady).find('\n') + 1)));
     {
@@ -182,6 +196,11 @@ int main() {
             "wallet_recovery_target_version=1\nstate=complete\nsource=/data/Old Dinero\n");
         Check("a complete marker is complete", marker.state == RecoveryMarkerState::Complete);
         Check("marker source keeps its spaces", marker.source == "/data/Old Dinero");
+    }
+    for (const auto* extra : {"state=complete", "source=other", "wallet_recovery_target_version=2"}) {
+        Check("ambiguous marker refused",
+              ParseRecoveryMarker(std::string("state=complete\nsource=old\n") + extra).state ==
+                  RecoveryMarkerState::Unfinished);
     }
     Check("an unfinished marker is unfinished",
           ParseRecoveryMarker("state=unfinished\nsource=x\n").state == RecoveryMarkerState::Unfinished);

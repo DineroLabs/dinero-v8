@@ -771,6 +771,14 @@
         <translation>Paikallinen hajautusnopeus, viimeiset 90 näytettä</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Paikallinen louhintanopeus viimeisten 90 sekunnin ajalta. Kirkas pylväs näyttää uusimman mittaustuloksen.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Nyt %1 · Keskiarvo %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Päivitetty %1  ·  Voi sisältää lukittuja varoja</translation>
     </message>
@@ -832,6 +840,22 @@
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>Checking wallet history…</source>
+        <translation>Tarkistetaan lompakon historiaa…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Avaa vanhemmat lompakot käynnistettäessä uudelleen</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Avaa uudemmat lompakot käynnistettäessä uudelleen</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Vaihda lompakot käynnistämällä Dinero uudelleen.</translation>
+    </message>
     <message>
         <source>Send</source>
         <translation>Lähetä</translation>

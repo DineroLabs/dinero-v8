@@ -23,6 +23,7 @@
 #include <QTimer>
 #include <QWheelEvent>
 #include <QFile>
+#include <QFileInfo>
 #include <algorithm>
 #include <memory>
 #include "mainwindow.h"
@@ -30,6 +31,7 @@
 #include "rpcclient.h"
 #include "walletwizard.h"
 #include "walletrecoverypending.h"
+#include "walletstartup.h"
 #include "walletrecoverypolicy.h"
 #if defined(DIN_ENABLE_ORCHARD_UI) && DIN_ENABLE_ORCHARD_UI
 #include "orchardwidget.h"
@@ -52,9 +54,11 @@ class WalletLayoutTest : public QObject {
     static T* named(QWidget& w, const char* name) { return w.findChild<T*>(QString::fromLatin1(name)); }
 
     std::unique_ptr<MainWindow> makeWindow(int width = 1440, int height = 1000) {
-        auto window = std::make_unique<MainWindow>(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        // RpcClient discovers local settings during construction. Give it the
+        // test folder before the first lookup, even on a developer's machine.
+        auto window = std::make_unique<MainWindow>(dinero::qt::DaemonBootstrapOwner::ApplicationMain,
+                                                   nullptr, dir_.path());
         if (auto* rpc = window->findChild<RpcClient*>()) {
-            rpc->setDatadir(dir_.path());
             rpc->setEndpoint(QUrl(QString("http://127.0.0.1:%1/").arg(endpoint_.serverPort())));
         }
         window->resize(width, height);
@@ -420,6 +424,104 @@ private Q_SLOTS:
         QCOMPARE(named<QLabel>(*window, "walletTotalBalance")->text(), QString("Balance unavailable"));
     }
 
+    void recoveringWalletWaitsForVerifiedHistoryAndFreshNamedBalance() {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        QFile marker(root.filePath(dinero::qt::kWalletRecoveryTargetMarker));
+        QVERIFY(marker.open(QIODevice::WriteOnly));
+        marker.write("wallet_recovery_target_version=1\nstate=complete\nsource=/old\n");
+        marker.close();
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain, nullptr, root.path());
+        auto* rpc = window.findChild<RpcClient*>();
+        QVERIFY(rpc);
+        QCOMPARE(rpc->datadir(), root.path());
+        QVERIFY(bindTestWallet(window, "Oscar"));
+        auto* total = named<QLabel>(window, "walletTotalBalance");
+        QVERIFY(total);
+        const auto balance = [](const QString& name, double amount) {
+            return QJsonObject{{"walletname", name}, {"confirmed", amount},
+                               {"unconfirmed", 0.0}, {"immature", 0.0}};
+        };
+        const auto chain = [&](int height, int headers) {
+            Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{
+                {"blocks", height}, {"headers", headers}});
+        };
+        const auto sync = [&](bool ready) {
+            Q_EMIT rpc->rpcResult("recovery.sync", QJsonObject{
+                {"active_height", 100}, {"initialblockdownload", false},
+                {"block_download", QJsonObject{{"is_fully_synchronized", ready}}}});
+        };
+        chain(1, 100);
+        Q_EMIT rpc->rpcResult("wallet.getbalance", balance("Oscar", 0));
+        QCOMPARE(total->text(), QString("Checking wallet history…"));
+        QVERIFY(!window.walletSendReady_ && !window.walletBalanceAccepted_);
+        chain(100, 100);
+        QVERIFY(window.recoveryStatusPending_);
+        sync(false);
+        QVERIFY(!window.recoveryBalancePending_);
+        chain(100, 100);
+        sync(true);
+        QVERIFY(window.recoveryBalancePending_);
+        Q_EMIT rpc->rpcResult("wallet.getbalance", balance("Oscar", 0));
+        Q_EMIT rpc->rpcResult("recovery.balance", balance("Another", 77));
+        QVERIFY(!window.walletBalanceAccepted_);
+        chain(100, 100);
+        sync(true);
+        QJsonObject partial = balance("Oscar", 0);
+        partial.insert("whole_wallet_ready", false);
+        Q_EMIT rpc->rpcResult("recovery.balance", partial);
+        QVERIFY(!window.walletBalanceAccepted_);
+        chain(100, 100);
+        sync(true);
+        auto transparent = balance("Oscar", 42);
+        transparent.insert("wallet_scope", "legacy_transparent_only");
+        transparent.insert("balance_scope", "transparent_current_tip");
+        transparent.insert("whole_wallet_ready", false);
+        transparent.insert("send_ready", true);
+        transparent.insert("send_scope", "transparent_recovered_v3");
+        Q_EMIT rpc->rpcResult("recovery.balance", transparent);
+        QVERIFY(window.walletTransparentV3SendReady_);
+        QVERIFY(window.walletBalanceAccepted_ && window.walletSendReady_);
+        QVERIFY(total->text().contains("42"));
+        QVERIFY(!window.checkingRecoveredHistory_);
+        window.clearWalletScopedUiState();
+        QVERIFY(window.checkingRecoveredHistory_);
+        QVERIFY(!window.walletBalanceAccepted_);
+        QVERIFY(bindTestWallet(window, "Another"));
+        Q_EMIT rpc->rpcResult("wallet.getbalance", balance("Another", 0));
+        QVERIFY(!window.walletBalanceAccepted_);
+        chain(100, 100);
+        sync(true);
+        Q_EMIT rpc->rpcResult("recovery.balance", balance("Another", 0));
+        QVERIFY(window.walletBalanceAccepted_);
+        QVERIFY(total->text().contains("0.00000000"));
+    }
+
+    void twoWalletSetsCanSwitchWithoutReopeningOriginal() {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        const auto older = root.filePath("Dinero-recovered-1");
+        const auto newer = root.filePath("Dinero-current-1");
+        QVERIFY(QDir().mkdir(older) && QDir().mkdir(newer));
+        QFile marker(QDir(older).filePath(dinero::qt::kWalletRecoveryTargetMarker));
+        QVERIFY(marker.open(QIODevice::WriteOnly));
+        marker.write("wallet_recovery_target_version=1\nstate=complete\nsource=/old\n");
+        marker.close();
+        QSettings prefs;
+        prefs.setValue(dinero::qt::kActiveDirAfterLegacySnapshotKey, newer);
+        prefs.setValue(dinero::qt::kRecoveredWalletDirKey, older);
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain, nullptr, newer);
+        auto* button = named<QPushButton>(window, "switchWalletSet");
+        QVERIFY(button);
+        QVERIFY(button->text().contains("older wallets"));
+        button->click();
+        QVERIFY(prefs.value(dinero::qt::kUsePreservedLegacyDirKey).toBool());
+        QCOMPARE(window.findChild<RpcClient*>()->datadir(), newer);
+        prefs.remove(dinero::qt::kUsePreservedLegacyDirKey);
+        prefs.remove(dinero::qt::kActiveDirAfterLegacySnapshotKey);
+        prefs.remove(dinero::qt::kRecoveredWalletDirKey);
+    }
+
     void productionBalanceRpcErrorMarksVerifiedAmountStaleAndDisablesSend() {
         auto window = makeWindow();
         QVERIFY(window);
@@ -637,9 +739,21 @@ private Q_SLOTS:
         writeMarker(oldFolder);
         QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder).value_or(QString()), target);
         QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(settings, oldFolder + "/").value_or(QString()), target);
-        QVERIFY(QFile::link(oldFolder, root.filePath("old-link")));
-        QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(settings, root.filePath("old-link")).value_or(QString()),
+#ifdef Q_OS_WIN
+        // QFile::link creates a shell shortcut on Windows. A folder picker
+        // supplies the destination directory, not the shortcut file itself.
+        const QString shortcut = root.filePath("old-link.lnk");
+        QVERIFY(QFile::link(oldFolder, shortcut));
+        const QString alias = QFileInfo(shortcut).symLinkTarget();
+        QVERIFY(QFileInfo(alias).isDir());
+        QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(
+                     settings, QDir::toNativeSeparators(root.filePath("Dinero/../Dinero"))).value_or(QString()),
                  target);
+#else
+        const QString alias = root.filePath("old-link");
+        QVERIFY(QFile::link(oldFolder, alias));
+#endif
+        QCOMPARE(dinero::qt::ResumableWalletRecoveryTarget(settings, alias).value_or(QString()), target);
 
         // Another old folder never picks it up, and does not forget it.
         const QString otherOld = root.filePath("Other");

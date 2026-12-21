@@ -284,6 +284,45 @@ void SettleCopy(const fs::path& db_path, sqlite3** keep = nullptr) {
     if (keep) { *keep = db.raw; db.raw = nullptr; }
 }
 
+// Completion covers a wallet AND the wallet index in its original folder.
+// Adoption copies only the wallet. Require the normal checked history replay
+// to certify the new index before exposing balances or authorizing spends.
+// Keep the old receipt, delivery identity, account catalog and pending spends.
+// This runs only on the unpublished, checkpointed copy.
+void RequireNewIndexCoverage(sqlite3* db, const std::string& name) {
+    const auto fail = [&] { Refuse("verify_failed", name); };
+    if (sqlite3_db_config(db, SQLITE_DBCONFIG_TRUSTED_SCHEMA, 0, nullptr) != SQLITE_OK) fail();
+    const char* column = nullptr;
+    {
+        Statement fields;
+        if (sqlite3_prepare_v2(db, "PRAGMA main.table_info(wallet_meta)", -1, &fields.raw, nullptr) != SQLITE_OK)
+            fail();
+        int rc;
+        while ((rc = sqlite3_step(fields.raw)) == SQLITE_ROW) {
+            const auto* field = reinterpret_cast<const char*>(sqlite3_column_text(fields.raw, 1));
+            if (!field) fail();
+            for (const auto* marker : {"runtime_native_v3_state_v1", "runtime_legacy_transparent_state_v1"}) {
+                if (sqlite3_stricmp(field, marker) != 0) continue;
+                if (column) fail();
+                column = marker;
+            }
+        }
+        if (rc != SQLITE_DONE) fail();
+    }
+    if (!column) return;
+    // Reject indirect writes. A staged wallet must never run a trigger in
+    // response to this transition.
+    if (sqlite3_set_authorizer(db, [](void*, int op, const char*, const char*, const char*, const char* via) {
+            return !via && (op == SQLITE_UPDATE || op == SQLITE_READ) ? SQLITE_OK : SQLITE_DENY;
+        }, nullptr) != SQLITE_OK) fail();
+    const std::string update = std::string("UPDATE main.wallet_meta SET ") + column +
+        "='pending' WHERE id=1 AND " + column + "='complete' COLLATE BINARY";
+    if (sqlite3_exec(db, update.c_str(), nullptr, nullptr, nullptr) != SQLITE_OK ||
+        sqlite3_changes(db) > 1 || sqlite3_set_authorizer(db, nullptr, nullptr) != SQLITE_OK ||
+        sqlite3_wal_checkpoint_v2(db, "main", SQLITE_CHECKPOINT_TRUNCATE, nullptr, nullptr) != SQLITE_OK)
+        fail();
+}
+
 fs::path WalletFile(const fs::path& datadir, const std::string& name) {
     return datadir / "wallets" / wallet::Utf8Path("wallet_" + name + ".db");
 }
@@ -424,10 +463,24 @@ struct Plan {
     AdoptionReport report;
 };
 
-// Everything that can be decided without writing. `staging` is where a private
-// copy of the registry may be read when the source registry has a write-ahead
-// log; null for a pure inspection, which then reads the registry in place only
-// when it has no sidecars (opening it otherwise could create files beside it).
+// Even read-only SQLite connections can create shared-memory sidecars.
+// Both discovery and adoption examine the same private, settled copy.
+template <class Read>
+auto ReadRegistryCopy(const fs::path& registry, Read read) {
+    const auto scratch = PrivateScratch();
+    struct Cleanup { fs::path dir; ~Cleanup() { std::error_code e; fs::remove_all(dir, e); } } cleanup{scratch};
+    const auto copy = scratch / "wallet_registry.db";
+    try { CopyFamily(registry, copy); }
+    catch (const Refusal& refusal) {
+        if (refusal.reason == "source_linked_path") throw;
+        Refuse("source_registry_unreadable");
+    }
+    Db db;
+    try { SettleCopy(copy, &db.raw); }
+    catch (const Refusal&) { Refuse("source_registry_unreadable"); }
+    return read(db.raw);
+}
+
 void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, uint64_t full_history_bytes) {
     plan.source = fs::absolute(source_in).lexically_normal();
     plan.target = fs::absolute(target_in).lexically_normal();
@@ -461,22 +514,7 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
     if (!Exists(registry)) Refuse("source_registry_missing");
     if (IsLink(registry) || IsLink(plan.source / "wallets")) Refuse("source_linked_path");
 
-    // Read the wallet list from a private copy of the registry, so the source
-    // registry is never opened by SQLite (which may create or change sidecars).
-    const auto scratch = PrivateScratch();
-    struct Cleanup { fs::path dir; ~Cleanup() { std::error_code e; fs::remove_all(dir, e); } } cleanup{scratch};
-    const auto copy = scratch / "wallet_registry.db";
-    try { CopyFamily(registry, copy); }
-    catch (const Refusal& refusal) {
-        if (refusal.reason == "source_linked_path") throw;
-        Refuse("source_registry_unreadable");
-    }
-    {
-        Db db;
-        try { SettleCopy(copy, &db.raw); }
-        catch (const Refusal&) { Refuse("source_registry_unreadable"); }
-        plan.rows = ReadRegistry(db.raw);
-    }
+    plan.rows = ReadRegistryCopy(registry, ReadRegistry);
     if (plan.rows.empty()) Refuse("source_no_wallets");
 
     std::set<fs::path> expected;
@@ -647,6 +685,64 @@ AdoptionReport Fail(Plan* plan, const Refusal& refusal, const fs::path& target) 
 }
 } // namespace
 
+bool HasUnstampedShieldedRows(const fs::path& cache) {
+    // Immutable readers cannot see journaled updates. Leave any such store
+    // to normal startup, which can perform SQLite's own recovery under lock.
+    for (const auto* suffix : {"-wal", "-shm", "-journal"}) {
+        auto companion = cache;
+        companion += suffix;
+        std::error_code error;
+        const auto type = fs::symlink_status(companion, error).type();
+        if (type != fs::file_type::not_found ||
+            (error && error != std::errc::no_such_file_or_directory)) return false;
+    }
+    Db db;
+    if (sqlite3_open_v2(ImmutableUri(cache).c_str(), &db.raw, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nullptr) != SQLITE_OK ||
+        sqlite3_db_readonly(db.raw, "main") != 1 ||
+        sqlite3_db_config(db.raw, SQLITE_DBCONFIG_TRUSTED_SCHEMA, 0, nullptr) != SQLITE_OK)
+        throw std::runtime_error("Cannot inspect shielded history");
+    Statement version;
+    if (sqlite3_prepare_v2(db.raw, "PRAGMA user_version", -1, &version.raw, nullptr) != SQLITE_OK ||
+        sqlite3_step(version.raw) != SQLITE_ROW || sqlite3_column_type(version.raw, 0) != SQLITE_INTEGER)
+        throw std::runtime_error("Cannot read shielded history version");
+    if (sqlite3_column_int64(version.raw, 0) != 0) return false;
+
+    // Only a populated ordinary table qualifies. A failed read, a view or
+    // a future schema must never be treated as evidence of an old store.
+    Statement table;
+    if (sqlite3_prepare_v2(db.raw, "SELECT 1 FROM sqlite_schema WHERE name='nullifiers' "
+            "AND type='table' AND upper(sql) NOT LIKE '%VIRTUAL%'", -1, &table.raw, nullptr) != SQLITE_OK)
+        throw std::runtime_error("Cannot inspect shielded history table");
+    const int kind = sqlite3_step(table.raw);
+    if (kind == SQLITE_DONE) return false;
+    if (kind != SQLITE_ROW) throw std::runtime_error("Cannot determine shielded history schema");
+    Statement rows;
+    if (sqlite3_prepare_v2(db.raw, "SELECT nullifier,block_height FROM main.nullifiers LIMIT 1",
+            -1, &rows.raw, nullptr) != SQLITE_OK)
+        throw std::runtime_error("Cannot read shielded history table");
+    const int result = sqlite3_step(rows.raw);
+    if (result != SQLITE_ROW && result != SQLITE_DONE)
+        throw std::runtime_error("Cannot determine whether shielded history is populated");
+    return result == SQLITE_ROW;
+}
+
+bool WalletRegistryHasRows(const fs::path& registry) {
+    try {
+        return ReadRegistryCopy(registry, [](sqlite3* db) {
+            Statement query;
+            if (sqlite3_prepare_v2(db, "SELECT 1 FROM wallets LIMIT 1", -1, &query.raw, nullptr) != SQLITE_OK)
+                Refuse("source_registry_unknown");
+            const int step = sqlite3_step(query.raw);
+            if (step == SQLITE_ROW) return true;
+            if (step != SQLITE_DONE) Refuse("source_registry_unreadable");
+            // A different schema must never be treated as a known empty wallet set.
+            return !ReadRegistry(db).empty();
+        });
+    } catch (const Refusal&) {
+        throw std::runtime_error("Wallet registry cannot be verified");
+    }
+}
+
 std::string AdoptionPathConflict(const fs::path& source_in, const fs::path& target_in) {
     const auto source = fs::absolute(source_in).lexically_normal();
     const auto target = fs::absolute(target_in).lexically_normal();
@@ -740,6 +836,7 @@ AdoptionReport AdoptWallets(const fs::path& source, const fs::path& target, uint
                 SettleCopy(WalletFile(staging, row.name), &settled.raw);
                 if (copied < plan.report.wallets.size() && WalletFileEncrypted(settled.raw))
                     plan.report.wallets[copied].encrypted = true;
+                RequireNewIndexCoverage(settled.raw, Utf8(WalletFile(staging, row.name).filename()));
             }
             ++copied;
             for (const auto& store : SideStores(staging, row.name))

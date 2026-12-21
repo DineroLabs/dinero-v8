@@ -4,15 +4,17 @@
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
 #include "daemon/services/block_ingress_gate.h"
+#include "consensus/header_consensus.h"
 
 TEST(BlockIngressGate, ConcurrentDuplicateHasSingleOwner)
 {
     dinero::BlockIngressGate gate;
-    const std::vector<uint8_t> payload{0x01, 0x00, 0x02, 0xff};
+    const std::vector<uint8_t> payload(437, 0);
     std::mutex mutex;
     std::condition_variable cv;
     bool owner_entered = false;
@@ -84,6 +86,36 @@ TEST(BlockIngressGate, EmptyMalformedPayloadIsSafelyDeduplicated)
     auto first = gate.try_enter({});
     ASSERT_TRUE(first.has_value());
     EXPECT_FALSE(gate.try_enter({}).has_value());
+}
+
+TEST(BlockIngressGate, UsesTheWholeHeaderAndOnlyTheHeader)
+{
+    dinero::BlockIngressGate gate;
+    constexpr auto header = dinero::consensus::HEADER_SIZE;
+    std::vector<uint8_t> block(header + 1, 0);
+    auto first = gate.try_enter(block);
+    ASSERT_TRUE(first);
+    block[header] = 1;
+    EXPECT_FALSE(gate.try_enter(block));
+    block[header - 1] = 1;
+    EXPECT_TRUE(gate.try_enter(block));
+    EXPECT_EQ(gate.active(), 1u);
+}
+
+TEST(BlockIngressGate, UnwindingReleasesOnlyTheAffectedHeader)
+{
+    dinero::BlockIngressGate gate;
+    std::vector<uint8_t> first(437, 0), second(437, 1);
+    auto held = gate.try_enter(first);
+    ASSERT_TRUE(held);
+    EXPECT_THROW({
+        auto other = gate.try_enter(second);
+        EXPECT_TRUE(other);
+        throw std::runtime_error("callback stopped");
+    }, std::runtime_error);
+    EXPECT_FALSE(gate.try_enter(first));
+    EXPECT_TRUE(gate.try_enter(second));
+    EXPECT_EQ(gate.active(), 1u);
 }
 
 int main(int argc, char** argv)

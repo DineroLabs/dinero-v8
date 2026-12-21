@@ -14,7 +14,7 @@ class QTimer;
 class RpcClient : public QObject {
   Q_OBJECT
 public:
-  explicit RpcClient(QObject* parent = nullptr);
+  explicit RpcClient(QObject* parent = nullptr, const QString& dataDir = {});
 
   // Configuration
   void setEndpoint(const QUrl& url);

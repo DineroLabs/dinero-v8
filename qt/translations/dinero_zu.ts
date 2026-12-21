@@ -771,6 +771,14 @@
         <translation>Izinga le-hash lale divayisi, amasampula akamuva angu-90</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Isivinini sokumba kule divayisi kumasekhondi angu-90 adlule. Ibha ekhanyayo ibonisa isilinganiso sakamuva.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Manje %1 · Isilinganiso %2</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>Ibuyekezwe %1  ·  Ingase ihlanganise imali ekhiyiwe</translation>
     </message>
@@ -832,6 +840,22 @@
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>Checking wallet history…</source>
+        <translation>Kuhlolwa umlando wesikhwama…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Vula izikhwama ezindala ngemva kokuqalisa kabusha</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Vula izikhwama ezintsha ngemva kokuqalisa kabusha</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Qalisa kabusha i-Dinero ukuze ushintshe izikhwama.</translation>
+    </message>
     <message>
         <source>Send</source>
         <translation>Thumela</translation>

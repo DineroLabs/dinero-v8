@@ -752,6 +752,8 @@ public:
 
     // Start background validation of assumed UTXO set
     void StartBackgroundValidation();
+    // Signal only. Stop still joins the worker before releasing chain storage.
+    void RequestBackgroundValidationStop();
     // Get current validation progress
     BackgroundValidationProgress GetBackgroundValidationProgress() const;
     // Check if background validation is complete and successful
@@ -1857,7 +1859,10 @@ private:
     // One completed immutable boundary proof per service/profile/parent. This
     // mutex is acquired only outside the selected-chain lock.
     struct BoundaryParentCache;
-    std::mutex boundary_parent_cache_mutex_;
+    enum class BoundaryWait { NoWait, Mining };
+    std::unique_ptr<PreparedOrchardParent> PrepareSelectedOrchardParentImpl(
+        bool prepare_catalog, BoundaryWait wait);
+    std::timed_mutex boundary_parent_cache_mutex_;
     std::unique_ptr<BoundaryParentCache> boundary_parent_cache_;
     // Completed activation-parent proof material reused by post-activation
     // branch preparations (reorgs). Held only briefly; never across a replay.

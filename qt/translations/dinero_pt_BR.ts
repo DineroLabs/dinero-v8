@@ -2395,6 +2395,22 @@ Clique em «Importar chave Taproot» após inserir um descritor válido.</transl
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Verificando o histórico da carteira…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Abrir carteiras antigas ao reiniciar</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Abrir carteiras mais recentes ao reiniciar</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Reinicie o Dinero para trocar de carteiras.</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="1947"/>
         <source>Dinero Cryptocurrency Wallet - Real Money For Free People</source>
         <translation>Carteira de criptomoeda Dinero - dinheiro de verdade para gente livre</translation>
@@ -11120,6 +11136,14 @@ Código: %1</translation>
     <message>
         <source>Local hashrate, most recent 90 samples</source>
         <translation>Taxa de hash local, últimas 90 amostras</translation>
+    </message>
+    <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Velocidade de mineração local nos últimos 90 segundos. A barra mais clara indica a medição mais recente.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Agora %1 · Média %2</translation>
     </message>
     <message>
         <source>Updated %1  ·  May include locked funds</source>

@@ -181,16 +181,13 @@ int main(int argc, char** argv) {
   i18n::SetLanguageCode(QStringLiteral("en"));
   Check("English needs no translator", !i18n::InstallTranslator(app));
 
-  // The old-snapshot decision appears before the normal app translator is
-  // installed. Every offered language must carry the safety-critical choices,
-  // not just the language originally used to introduce that dialog.
+  // Startup runs before the main translator is installed.
   const char* legacyDialogSources[] = {
-      "Language",
-      "This computer has older Dinero data. A new wallet here might miss coins.",
-      "Start a separate new wallet",
-      "Keep old data for now",
-      "I understand this does not move my existing wallets or coins",
-      "Dinero could not create a separate data folder. The old data is untouched.",
+      "Recover existing wallets",
+      "Copying wallets…",
+      "Choose another folder…",
+      "Dinero could not check the old wallets. Nothing was changed. Keep your recovery words.",
+      "Read recovery guidance",
       "Your wallet files are still in:\n%1\n\n"
       "Do not delete this folder. A wallet with coins from before the current "
       "snapshot needs its full history checked before its balance can be trusted. "

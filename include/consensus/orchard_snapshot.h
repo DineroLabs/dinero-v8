@@ -68,7 +68,7 @@ inline constexpr uint64_t ORCHARD_SNAPSHOT_MAX_NODE_BYTES=82;
 // state is mutated. Logical set digests match ChainDB's ONF1/OAN1 encodings.
 [[nodiscard]] storage::OrchardCommitmentSets ComputeOrchardSnapshotSets(
     const OrchardSnapshotSection&);
-void ValidateOrchardSnapshotSection(const OrchardSnapshotSection&);
+void ValidateOrchardSnapshotSection(const OrchardSnapshotSection&,OrchardSnapshotStop stop = {});
 // Canonical full-forest framing drops uncommitted internal cache cells and
 // deleted leaf hashes. A complete live leaf must be present at every other
 // position. Header/count bounds are screened before invoking forest rebuilds.
@@ -85,7 +85,7 @@ uint64_t OrchardSnapshotSectionEncodedSize(const OrchardSnapshotSection&);
 uint64_t StreamOrchardSnapshotSection(const OrchardSnapshotSection&,const OrchardSnapshotSink&);
 uint256 HashOrchardSnapshotSection(const OrchardSnapshotSection&);
 OrchardSnapshotSection ReadOrchardSnapshotSection(uint64_t bytes,const OrchardSnapshotSource&,
-    const std::filesystem::path& work_directory={});
+    const std::filesystem::path& work_directory={},OrchardSnapshotStop stop = {});
 
 // Caller supplies copies from its validated selected best-work header chain
 // and retains/rechecks that selection through publication. These are chain
@@ -98,7 +98,8 @@ void VerifyOrchardSnapshotSection(const OrchardSnapshotSection&,OrchardSnapshotP
     const OrchardBlockContext&,const BlockHeader& parent,const BlockHeader& base,
     const arith_uint256& parent_work,const arith_uint256& base_work,
     const std::optional<uint256>& selected_ancestor_at_base,uint32_t best_header_height,
-    uint32_t burial_depth,const OrchardBranchMtpLookup&,bool require_witness_commitment);
+    uint32_t burial_depth,const OrchardBranchMtpLookup&,bool require_witness_commitment,
+    OrchardSnapshotStop stop = {});
 
 using OrchardSnapshotCoins=std::unordered_map<OutPoint,UTXOEntry>;
 struct OrchardSnapshotFile {
@@ -117,7 +118,8 @@ OrchardSnapshotFile ReadOrchardSnapshotFile(std::istream&,uint64_t maximum_bytes
 SnapshotMetadata ReadOrchardSnapshotMetadata(std::istream&,uint64_t maximum_bytes);
 void WriteOrchardSnapshotFile(std::ostream&,const SnapshotMetadata&,
     const OrchardSnapshotSection&,const OrchardSnapshotCoins&);
-void VerifyOrchardSnapshotCoins(const OrchardSnapshotSection&,const OrchardSnapshotCoins&);
+void VerifyOrchardSnapshotCoins(const OrchardSnapshotSection&,const OrchardSnapshotCoins&,
+                                OrchardSnapshotStop stop = {});
 // Read-only COMPLETE parent-coin/checkpoint audit against the transfer's
 // authenticated parent catalog. Does not fabricate an Orchard state/event,
 // install storage, or certify execution of the imported prehistory.

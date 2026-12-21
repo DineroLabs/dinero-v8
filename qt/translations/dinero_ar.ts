@@ -771,6 +771,14 @@
         <translation>معدل التجزئة المحلي، آخر 90 عينة</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>سرعة التعدين على هذا الجهاز خلال آخر 90 ثانية. يبيّن العمود الساطع أحدث قراءة.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>الآن ⁨%1⁩ · المتوسط ⁨%2⁩</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>آخر تحديث %1  ·  قد يشمل أموالًا مقفلة</translation>
     </message>
@@ -832,6 +840,22 @@
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>Checking wallet history…</source>
+        <translation>جارٍ التحقق من سجل المحفظة…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>فتح المحافظ الأقدم بعد إعادة التشغيل</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>فتح المحافظ الأحدث بعد إعادة التشغيل</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>أعد تشغيل Dinero للتبديل بين المحافظ.</translation>
+    </message>
     <message>
         <source>Send</source>
         <translation>إرسال</translation>

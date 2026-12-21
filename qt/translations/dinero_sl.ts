@@ -1346,6 +1346,22 @@ Po vnosu veljavnega deskriptorja kliknite »Uvozi ključ Taproot«.</translation
     </context>
     <context>
         <name>MainWindow</name>
+    <message>
+        <source>Checking wallet history…</source>
+        <translation>Preverjanje zgodovine denarnice…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Po ponovnem zagonu odpri starejše denarnice</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Po ponovnem zagonu odpri novejše denarnice</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Za preklop denarnic znova zaženite Dinero.</translation>
+    </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="1947" />
             <source>Dinero Cryptocurrency Wallet - Real Money For Free People</source>
@@ -8827,6 +8843,14 @@ Koda: %1</translation>
             <source>Local hashrate, most recent 90 samples</source>
             <translation>Lokalna hitrost zgoščevanja, zadnjih 90 meritev</translation>
         </message>
+    <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Hitrost rudarjenja v tej napravi v zadnjih 90 sekundah. Svetli stolpec prikazuje zadnjo meritev.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Zdaj %1 · Povprečje %2</translation>
+    </message>
         <message>
             <source>Updated %1  ·  May include locked funds</source>
             <translation>Posodobljeno %1 · Lahko vključuje zaklenjena sredstva</translation>

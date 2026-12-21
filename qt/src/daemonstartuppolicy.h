@@ -54,25 +54,18 @@ constexpr bool ShouldRetryDaemonSpawn(bool recoveryFolder, bool daemonPrintedFat
 }
 
 // The offline daemon status check has already verified that this is an
-// upgradeable full-archive v2 index. The user still chooses whether to run the
-// upgrade in the startup dialog; a development-only environment flag must not
-// hide that choice from installed wallets.
+// upgradeable full-archive v2 index. Core keeps and verifies a rollback
+// backup before replacing the index.
 constexpr bool ShouldOfferWalletIndexV3Upgrade(bool eligibleV2) noexcept {
     return eligibleV2;
 }
 
-// A wallet recovery folder must be a v3 full archive before its copied wallets
-// can replay, and a brand-new node creates a v2 index. There is no data of the
-// user's to protect by asking, and "Not now" would only quit, so the upgrade
-// runs without the dialog; a failed upgrade still stops before the node starts.
-constexpr bool ShouldAskBeforeWalletIndexV3Upgrade(bool recoveryTarget) noexcept {
-    return !recoveryTarget;
+// A normal desktop launch needs no technical choices. An operator who
+// points Qt at an arbitrary existing full node still controls its upgrade.
+constexpr bool ShouldAskBeforeWalletIndexV3Upgrade(bool recoveryTarget, bool explicitDataDir) noexcept {
+    return explicitDataDir && !recoveryTarget;
 }
 
-// The desktop app never opens existing full-archive v2 data without the
-// offline update: Core refuses automatic v2 wallet migration, so a declined
-// update quits before dinerod is spawned instead of starting a node whose
-// wallet balances stay unavailable.
 enum class WalletIndexUpgradeChoice { Update, NotNow };
 constexpr bool ShouldLaunchDaemonAfterWalletIndexChoice(WalletIndexUpgradeChoice choice) noexcept {
     return choice == WalletIndexUpgradeChoice::Update;

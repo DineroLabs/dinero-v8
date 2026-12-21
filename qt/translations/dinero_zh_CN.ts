@@ -2395,6 +2395,22 @@ Click the &apos;Import Taproot Key&apos; button after entering a valid descripto
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>正在检查钱包历史记录…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>重启后打开旧钱包</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>重启后打开较新的钱包</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>请重启 Dinero 以切换钱包。</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="1947"/>
         <source>Dinero Cryptocurrency Wallet - Real Money For Free People</source>
         <translation>Dinero 加密货币钱包 — 属于自由人的真实货币</translation>
@@ -11120,6 +11136,14 @@ Code: %1</source>
     <message>
         <source>Local hashrate, most recent 90 samples</source>
         <translation>本地算力，最近 90 次采样</translation>
+    </message>
+    <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>此设备最近 90 秒的挖矿速度。高亮的柱形表示最新的测量值。</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>当前 %1 · 平均 %2</translation>
     </message>
     <message>
         <source>Updated %1  ·  May include locked funds</source>

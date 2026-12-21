@@ -771,6 +771,14 @@
         <translation>نرخ هش محلی، 90 نمونهٔ اخیر</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>سرعت استخراج این دستگاه در 90 ثانیهٔ گذشته. ستون روشن آخرین اندازه‌گیری را نشان می‌دهد.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>اکنون ⁨%1⁩ · میانگین ⁨%2⁩</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>به‌روزرسانی %1  ·  ممکن است شامل موجودی قفل‌شده باشد</translation>
     </message>
@@ -832,6 +840,22 @@
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>Checking wallet history…</source>
+        <translation>در حال بررسی سابقهٔ کیف پول…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>باز کردن کیف پول‌های قدیمی‌تر پس از راه‌اندازی مجدد</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>باز کردن کیف پول‌های جدیدتر پس از راه‌اندازی مجدد</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>برای تغییر کیف پول‌ها، Dinero را دوباره اجرا کنید.</translation>
+    </message>
     <message>
         <source>Send</source>
         <translation>ارسال</translation>

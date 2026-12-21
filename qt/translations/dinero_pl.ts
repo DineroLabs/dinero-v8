@@ -2395,6 +2395,22 @@ Po wprowadzeniu prawidłowego deskryptora kliknij przycisk „Importuj klucz Tap
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Checking wallet history…</source>
+        <translation>Sprawdzanie historii portfela…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>Otwórz starsze portfele po ponownym uruchomieniu</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>Otwórz nowsze portfele po ponownym uruchomieniu</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>Uruchom ponownie Dinero, aby przełączyć portfele.</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="1947"/>
         <source>Dinero Cryptocurrency Wallet - Real Money For Free People</source>
         <translation>Portfel kryptowalutowy Dinero — prawdziwe pieniądze dla wolnych ludzi</translation>
@@ -11120,6 +11136,14 @@ Kod: %1</translation>
     <message>
         <source>Local hashrate, most recent 90 samples</source>
         <translation>Lokalna moc obliczeniowa, ostatnie 90 próbek</translation>
+    </message>
+    <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>Prędkość wydobycia na tym urządzeniu w ciągu ostatnich 90 sekund. Jasny słupek pokazuje ostatni pomiar.</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>Teraz %1 · Średnia %2</translation>
     </message>
     <message>
         <source>Updated %1  ·  May include locked funds</source>

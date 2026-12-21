@@ -771,6 +771,14 @@
         <translation>مقامی ہیش ریٹ، تازہ ترین 90 نمونے</translation>
     </message>
     <message>
+        <source>Local mining speed over the last 90 seconds. The bright bar is the latest reading.</source>
+        <translation>پچھلے 90 سیکنڈ میں اس آلے پر مائننگ کی رفتار۔ روشن ستون تازہ ترین پیمائش دکھاتا ہے۔</translation>
+    </message>
+    <message>
+        <source>Now %1 · Average %2</source>
+        <translation>ابھی ⁨%1⁩ · اوسط ⁨%2⁩</translation>
+    </message>
+    <message>
         <source>Updated %1  ·  May include locked funds</source>
         <translation>اپ ڈیٹ %1  ·  لاک شدہ رقم شامل ہو سکتی ہے</translation>
     </message>
@@ -832,6 +840,22 @@
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>Checking wallet history…</source>
+        <translation>والیٹ کی تاریخ کی جانچ ہو رہی ہے…</translation>
+    </message>
+    <message>
+        <source>Open older wallets after restart</source>
+        <translation>دوبارہ شروع ہونے پر پرانے والیٹ کھولیں</translation>
+    </message>
+    <message>
+        <source>Open newer wallets after restart</source>
+        <translation>دوبارہ شروع ہونے پر نئے والیٹ کھولیں</translation>
+    </message>
+    <message>
+        <source>Restart Dinero to switch wallets.</source>
+        <translation>والیٹ تبدیل کرنے کے لیے Dinero دوبارہ شروع کریں۔</translation>
+    </message>
     <message>
         <source>Send</source>
         <translation>بھیجیں</translation>

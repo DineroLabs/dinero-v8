@@ -39,7 +39,6 @@
 #include <filesystem>
 #include <stdexcept>
 #include <memory>
-#include <sqlite3.h>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -219,8 +218,8 @@ int RunOfflineWalletIndexV3Upgrade(const dinero::daemon::DatadirGuard& guard,
     }
 }
 
-// A foreground, read-only probe for the desktop's old-snapshot recovery
-// choice. An empty wallet registry alone is insufficient: orphaned wallet or
+// A foreground, read-only probe before automatic desktop recovery.
+// An empty wallet registry alone is insufficient: orphaned wallet or
 // HD-key files still count as wallet material. Unknown state always refuses
 // the clean-start offer. The old datadir is never changed by this command.
 bool HasLegacyWalletMaterial(const std::filesystem::path& datadir) {
@@ -239,7 +238,10 @@ bool HasLegacyWalletMaterial(const std::filesystem::path& datadir) {
     };
     if (has_entries(datadir / "wallets") || has_entries(datadir / "hd_wallet"))
         return true;
-    for (const auto* name : {"wallet.dat", "wallet.db"}) {
+    // Keep the same exclusions as wallet adoption. In particular, an older
+    // wallet.conf may be the only remaining copy of a wallet seed.
+    for (const auto* name : {"wallet.dat", "wallet.db", "wallet.conf", "mediator_key.dat",
+                             "pool/pool_accounting.sqlite"}) {
         std::error_code error;
         const auto status = std::filesystem::symlink_status(datadir / name, error);
         if (error == std::errc::no_such_file_or_directory ||
@@ -247,6 +249,12 @@ bool HasLegacyWalletMaterial(const std::filesystem::path& datadir) {
             continue;
         if (error) throw std::runtime_error("Wallet material file cannot be checked");
         return true;
+    }
+    const auto swaps = datadir / "swaps";
+    if (has_entries(swaps)) {
+        for (const auto& file : std::filesystem::directory_iterator(swaps)) {
+            if (file.path().filename() != "btc_headers.bin") return true;
+        }
     }
     const auto registry = datadir / "wallet_registry.db";
     std::error_code error;
@@ -275,20 +283,7 @@ bool HasLegacyWalletMaterial(const std::filesystem::path& datadir) {
         sidecar += suffix;
         RequireUnlinkedMaintenancePath(sidecar, false, true);
     }
-    sqlite3* raw = nullptr;
-    if (sqlite3_open_v2(registry.string().c_str(), &raw, SQLITE_OPEN_READONLY, nullptr) != SQLITE_OK) {
-        if (raw) sqlite3_close(raw);
-        throw std::runtime_error("Wallet registry cannot be read");
-    }
-    std::unique_ptr<sqlite3, decltype(&sqlite3_close)> db(raw, sqlite3_close);
-    sqlite3_stmt* query = nullptr;
-    if (sqlite3_prepare_v2(db.get(), "SELECT 1 FROM wallets LIMIT 1", -1, &query, nullptr) != SQLITE_OK)
-        throw std::runtime_error("Wallet registry cannot be verified");
-    const int step = sqlite3_step(query);
-    sqlite3_finalize(query);
-    if (step != SQLITE_ROW && step != SQLITE_DONE)
-        throw std::runtime_error("Wallet registry query failed");
-    return step == SQLITE_ROW;
+    return dinero::daemon::WalletRegistryHasRows(registry);
 }
 
 int RunLegacySnapshotStatus(const dinero::daemon::DatadirGuard& guard, int argc, char* argv[]) {
@@ -302,12 +297,21 @@ int RunLegacySnapshotStatus(const dinero::daemon::DatadirGuard& guard, int argc,
             if (arg.starts_with("--datadir=") || arg.starts_with("-datadir=")) continue;
             throw std::runtime_error("Legacy snapshot status refuses unrelated option: " + arg);
         }
+        // A remembered separate profile can be current yet empty. The GUI
+        // needs both facts under the same directory lock before switching.
+        const auto report = [&](const char* kind, bool rebuild_shielded = false) {
+            const bool wallets = HasLegacyWalletMaterial(guard.DataDir());
+            if (wallets && rebuild_shielded) kind = "shielded_history_rebuild";
+            std::cout << "wallet_material=" << (wallets ? "present" : "empty") << '\n'
+                      << "legacy_snapshot_status="
+                      << (kind ? kind : (wallets ? "legacy_wallets" : "legacy_empty")) << '\n';
+            return 0;
+        };
         const auto blockchain = guard.DataDir() / "blockchain";
         const auto index_path = blockchain / "utxo";
         std::error_code error;
         if (!std::filesystem::exists(index_path, error) && !error) {
-            std::cout << "legacy_snapshot_status=missing\n";
-            return 0;
+            return report("missing");
         }
         RequireUnlinkedMaintenancePath(blockchain, true);
         RequireUnlinkedMaintenancePath(index_path, false);
@@ -317,15 +321,16 @@ int RunLegacySnapshotStatus(const dinero::daemon::DatadirGuard& guard, int argc,
             RequireUnlinkedMaintenancePath(sidecar, false, true);
         }
         const auto version = dinero::ReadWalletIndexSchemaVersionReadOnly(index_path);
-        if (!version || *version != 2) {
-            std::cout << "legacy_snapshot_status=current_or_full\n";
-            return 0;
-        }
-        const bool imported = dinero::WalletIndexHasImportedSnapshotMarkerReadOnly(index_path);
-        if (!imported) {
-            std::cout << "legacy_snapshot_status=current_or_full\n";
-            return 0;
-        }
+        const bool imported = version && *version == 2 &&
+            dinero::WalletIndexHasImportedSnapshotMarkerReadOnly(index_path);
+        // Some full-history profiles also cannot open. Check the exact
+        // READY + unstamped/populated combination refused by LoadShieldedState.
+        // The cache alone says nothing about a legacy layout's authority.
+        const auto cache = blockchain / "shielded_nullifiers.db";
+        RequireUnlinkedMaintenancePath(cache, false, true);
+        const bool unstamped = std::filesystem::is_regular_file(cache) &&
+            dinero::daemon::HasUnstampedShieldedRows(cache);
+        if (!imported && !unstamped) return report("current_or_full");
         const auto chain_path = blockchain / "chaindb";
         RequireUnlinkedMaintenancePath(chain_path, true);
         dinero::ChainDB chain;
@@ -335,14 +340,8 @@ int RunLegacySnapshotStatus(const dinero::daemon::DatadirGuard& guard, int argc,
         if (!genesis.ok() ||
             genesis.value() != dinero::uint256::FromHexUnsafe(dinero::Params().genesis_hash))
             throw std::runtime_error("Chain genesis does not match selected network");
-        if (dinero::storage::ReadOrchardSnapshotBase(chain)) {
-            std::cout << "legacy_snapshot_status=current_or_full\n";
-            return 0;
-        }
-        std::cout << "legacy_snapshot_status="
-                  << (HasLegacyWalletMaterial(guard.DataDir()) ? "legacy_wallets" : "legacy_empty")
-                  << '\n';
-        return 0;
+        if (imported && !dinero::storage::ReadOrchardSnapshotBase(chain)) return report(nullptr);
+        return report("current_or_full", unstamped && chain.hasSeparatedShieldedState());
     } catch (const std::exception& error) {
         std::cerr << "Legacy snapshot status refused: " << error.what() << '\n';
         return 1;
