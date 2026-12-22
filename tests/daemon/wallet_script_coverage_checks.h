@@ -224,6 +224,28 @@ TEST(WalletScriptReconciliation, MissingOriginatedHistoryRefusesWithoutChangingE
     EXPECT_NE(f.wallet->RecoverActiveWalletFromCanonicalSource(),Recovery::AppliedPrefix);
     EXPECT_EQ(f.Snapshot(),before);EXPECT_EQ(CoverageIndexSnapshot(f),indexed);
 }
+// A payment this wallet never recorded (a raw transaction, or another device
+// with the same recovery words) must not stop it once its script set changes.
+// The chain proves the spend; only its net amount is recorded.
+TEST(WalletScriptReconciliation, UnrecordedPaymentIsRecordedFromTheChain) {
+    ShieldHistoryFixture f;SignResult payment;
+    {auto use=WalletService::AcquireWalletUse(f.wallet);payment=SignWalletTransaction(use->Wallet(),f.Selected(),f.Input());}
+    ASSERT_TRUE(payment.success)<<payment.error;const auto id=payment.signed_tx.tx.GetTxid().AsUint256().GetHex();
+    ASSERT_TRUE(f.Mine(MempoolTransaction(payment.signed_tx.tx)));
+    (void)f.wallet->get().getNewChangeAddress("","taproot");
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),Recovery::AppliedPrefix);
+    const auto row=f.History(id);
+    EXPECT_DOUBLE_EQ(std::stod(row[1]),-0.00001);EXPECT_EQ(row[2],"send");EXPECT_TRUE(row[3].empty());EXPECT_GT(std::stoull(row[5]),0u);
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);auto index=ChainstateService::AcquireWalletIndexUse(f.f.service);
+        EXPECT_FALSE(RuntimeOrdinaryDelivery::CoverageRequiredForWallet(use->Wallet(),index->Index(),f.Selected().session));
+        const auto spent=index->Index().GetUTXO(TxId(f.funding.txid),f.funding.vout);ASSERT_TRUE(spent);EXPECT_TRUE(spent->spend_height);
+        EXPECT_TRUE(index->Index().GetUTXO(payment.signed_tx.tx.GetTxid(),1));
+    }
+    const auto recorded=f.Snapshot();
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),Recovery::AppliedPrefix);
+    EXPECT_EQ(f.Snapshot(),recorded);
+}
 TEST(WalletScriptReconciliation, CurrentOrchardReservationRequiresProvedSourceCoin) {
     for(bool unknown:{false,true}) {
         SharedPaymentFixture f;f.Create(3);f.Create(17);
