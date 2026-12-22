@@ -2206,7 +2206,10 @@ void RuntimeOrdinaryDelivery::ReconcileCoverage(WalletManager& wallet,UTXOIndex&
         // A disconnected input remains reserved in its authenticated pending
         // owner. Source reconciliation never discards or resubmits its body.
     }
-    const auto plan=CoverageOrdinaryRows(db,wallet.current_wallet_id_,scripts,source);
+    // A spend this wallet did not record (a raw transaction, or another device
+    // with the same recovery words) is proved by the chain. Record its net
+    // amount, as a rescan does; refusing it would stop the wallet for good.
+    const auto plan=CoverageOrdinaryRows(db,wallet.current_wallet_id_,scripts,source,true);
     if(OrdinaryColumns(db)) {
         Statement q(db,"SELECT runtime_ordinary_receipt,runtime_ordinary_invalid FROM wallet_meta WHERE id=1");
         if(sqlite3_step(q.value)!=SQLITE_ROW)Fail("Coverage ordinary metadata missing");
@@ -2224,7 +2227,7 @@ void RuntimeOrdinaryDelivery::ReconcileCoverage(WalletManager& wallet,UTXOIndex&
         OrdinaryGuards(db,true);
     }
     RuntimeIndexDelivery::ReconcileCoverage(index,source,[&] {
-        WriteCoverageOrdinary(db,wallet.current_wallet_id_,scripts,source,plan);
+        WriteCoverageOrdinary(db,wallet.current_wallet_id_,scripts,source,plan,true);
         // The ordinary receipt and the status watermark describe the same
         // committed coverage. Write the watermark first: its guard revokes
         // the old receipt, which is replaced below in this transaction.
