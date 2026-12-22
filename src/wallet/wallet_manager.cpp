@@ -6245,6 +6245,20 @@ void WalletManager::DatabaseLease::AuthenticateP2MRInventory(const RecoverySeed&
         owner_.utxo_index_->MergeRegisteredAddresses(authenticated_pq_scripts);
 }
 
+namespace {
+// Watch path of a tracked covenant: names its stored descriptor, not a key.
+constexpr std::string_view kCovenantWatchPath="m/covenant/1/";
+bool IsTrackedCovenant(sqlite3* db,const std::vector<uint8_t>& script,const std::string& path) {
+    if(!path.starts_with(kCovenantWatchPath))return false;
+    IssuedStatement known(db,"SELECT 1 FROM covenant_descriptors WHERE descriptor_id=? AND script_pubkey=?");
+    known.Text(1,path.substr(kCovenantWatchPath.size()));known.Blob(2,script.data(),int(script.size()));
+    const int rc=sqlite3_step(known.value.get());
+    if(rc==SQLITE_DONE)return false;
+    IssuanceCheck(db,rc,SQLITE_ROW);known.Done();
+    return true;
+}
+} // namespace
+
 void WalletManager::DatabaseLease::ValidateRecoveryInventoryInTransaction(
     const RecoverySeed& pin,
     std::map<std::vector<uint8_t>,std::string>* authenticated_pq_scripts) {
@@ -6360,7 +6374,8 @@ void WalletManager::DatabaseLease::ValidateRecoveryInventoryInTransaction(
         if(pq!=pq_scripts.end()) {
             if(claim!=pq->second||sqlite3_column_int64(q,2)!=0||!matched_pq.insert(script).second)
                 throw std::runtime_error("Recovery PQ recognition binding invalid");
-        } else if(!signing.contains(script)&&(claim.starts_with("m/")||claim.starts_with("tr("))) {
+        } else if(!signing.contains(script)&&(claim.starts_with("m/")||claim.starts_with("tr("))&&
+                  (sqlite3_column_int64(q,2)!=0||!IsTrackedCovenant(db_,script,claim))) {
             throw std::runtime_error("Recovery orphan signing claim");
         }
         // Other explicit watch-only registrations stay recognition metadata.
@@ -12781,7 +12796,7 @@ bool WalletManager::storeCovenantDescriptor(
     }
 
     const std::string watch_path =
-        "m/covenant/1/" + record.descriptor_id;
+        std::string(kCovenantWatchPath) + record.descriptor_id;
     sqlite3_stmt* statement = nullptr;
     bool transaction_open = false;
     try {
