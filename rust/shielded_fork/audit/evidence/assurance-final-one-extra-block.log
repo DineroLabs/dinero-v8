@@ -1,0 +1,2 @@
+PASS direct block rejected, block-coin BindingSignature (8), reserve 50000 before/after and after restart
+PASS balanced control accepted on the same parent, height 120, reserve 31748, miner fee 18252

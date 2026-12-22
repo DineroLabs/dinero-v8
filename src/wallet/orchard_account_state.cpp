@@ -72,11 +72,7 @@ public:
       if (tx.IsOrchard()) {
         for (const auto &in : tx.Orchard().Inputs())
           input(in.txid_wire, in.output_index);
-        const auto &facts = tx.Orchard().UnverifiedFacts();
-        for (uint32_t i = 0; i < facts.action_count; ++i) {
-          Hash nf;
-          std::copy(std::begin(facts.nullifiers[i]),
-                    std::end(facts.nullifiers[i]), nf.begin());
+        for (const auto& nf : tx.Orchard().Nullifiers()) {
           Check(nullifiers_.emplace(nf, Spender{ordinal, id}).second);
         }
       } else if (!tx.Historical().IsCoinbase()) {

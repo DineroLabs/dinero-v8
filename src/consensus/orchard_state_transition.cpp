@@ -1,4 +1,5 @@
 #include "consensus/orchard_state_transition.h"
+#include "consensus/dinero_shielded_profile.h"
 #include <algorithm>
 #include <limits>
 #include <set>
@@ -24,7 +25,7 @@ void CheckAnchor(const VerifiedOrchardAuthorizations& verified, const uint256& e
     const auto& facts = verified.Orchard().Orchard().Facts();
     constexpr uint8_t spends_enabled_flag = 0x01; // Orchard flag-byte bit 0.
     const auto anchor = WireHash(facts.anchor);
-    if ((every_bundle || (facts.flags & spends_enabled_flag)) && anchor != empty_root &&
+    if ((every_bundle || (facts.flags & spends_enabled_flag)) && (verified.Transaction().IsDinero() || anchor != empty_root) &&
         !Lookup(lookups.active_anchor, anchor)) Fail(Error::Anchor);
 }
 } // namespace
@@ -80,6 +81,8 @@ CheckedOrchardTransactions CheckOrchardTransactions(const OrchardTransactionCont
     for (const auto& verified : transactions) {
         const auto& transparent = verified.Transparent();
         const auto& tx = verified.Transaction();
+        if (tx.IsDinero()!=DineroShieldedActive(context.domain.network_code,context.height)) Fail(Error::Inactive);
+        if (tx.IsDineroWithdrawal() && !DineroWithdrawalActive(context.domain.network_code,context.height)) Fail(Error::Inactive);
         if (transparent.CandidateHeight() != context.height ||
             transparent.Snapshot().ViewHeight() != context.height - 1 ||
             transparent.Snapshot().SigningDigest(context.domain) != transparent.OrchardIntent())
@@ -89,15 +92,17 @@ CheckedOrchardTransactions CheckOrchardTransactions(const OrchardTransactionCont
             if (!seen_inputs.emplace(input.txid_wire, input.output_index).second) Fail(Error::DuplicateInput);
         const auto& facts = verified.Orchard().Orchard().Facts();
         if (facts.action_count == 0 || facts.action_count > orchard::kMaxActionsV1 ||
-            facts.action_count > storage::ORCHARD_STORED_BLOCK_NULLIFIER_LIMIT - nullifiers.size())
+            facts.action_count + tx.ExitCount() > storage::ORCHARD_STORED_BLOCK_NULLIFIER_LIMIT - nullifiers.size())
             Fail(Error::ResourceLimit);
         CheckAnchor(verified, empty_root, lookups, every_bundle_anchor);
         std::vector<orchard::Hash> commitments;
-        for (size_t i = 0; i < facts.action_count; ++i) {
-            const auto nf = WireHash(facts.nullifiers[i]);
+        for (const auto& index : tx.Nullifiers()) {
+            const auto nf = WireHash(index);
             if (!seen_nullifiers.insert(nf).second) Fail(Error::DuplicateNullifier);
             if (Lookup(lookups.spent_nullifier, nf)) Fail(Error::SpentNullifier);
             nullifiers.push_back(nf);
+        }
+        for (size_t i = 0; i < facts.action_count; ++i) {
             orchard::Hash cmx;
             std::copy(std::begin(facts.commitments[i]), std::end(facts.commitments[i]), cmx.begin());
             commitments.push_back(cmx);
@@ -108,7 +113,7 @@ CheckedOrchardTransactions CheckOrchardTransactions(const OrchardTransactionCont
         if (flow.fee > orchard::kMaxMoneyUna - fees) Fail(Error::ResourceLimit);
         fees += flow.fee;
         balance = updated.value(); flows.push_back(flow);
-        frontier = std::make_unique<orchard::OrchardFrontier>(frontier->Append(commitments));
+        frontier = std::make_unique<orchard::OrchardFrontier>(tx.IsDinero() ? frontier->AppendNative(commitments,tx.ExitCount()) : frontier->Append(commitments));
     }
     return CheckedOrchardTransactions(parent, balance, frontier->Size(), WireHash(frontier->Root()),
         std::string(frontier->Bytes().begin(), frontier->Bytes().end()),

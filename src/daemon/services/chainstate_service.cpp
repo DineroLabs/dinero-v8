@@ -13233,7 +13233,8 @@ bool ChainstateService::CompleteActivationParentPlanBody(ActivationParentPlan& r
             selected_boundary=!compact_startup_ && consensus_utxo_set_;
         }
         if(selected_boundary) {
-            auto shared=PrepareSelectedOrchardParent();
+            // The activation tick retries, so never hold it behind a producer.
+            auto shared=PrepareSelectedOrchardParentImpl(true,BoundaryWait::NoWait);
             if(!shared || shared->state_->source_!=captured.source_ ||
                 shared->state_->db_!=captured.db_ || shared->state_->blocks_!=captured.blocks_ ||
                 shared->state_->target_.height!=captured.target_.height ||
@@ -21976,7 +21977,7 @@ struct ChainstateService::BlockIngressUse::State {
     std::unique_lock<AnnotatedRecursiveMutex> selected;
     const std::thread::id thread=std::this_thread::get_id();
     explicit State(std::shared_ptr<ChainstateService> owner,const std::string* submitted)
-        :source(std::move(owner)),preparation(*source,submitted),selected(source->AcquireBlockIngressActivationLock()) {}
+        :source(std::move(owner)),preparation(*source,submitted,true,BoundaryWait::Producer),selected(source->AcquireBlockIngressActivationLock()) {}
 };
 ChainstateService::BlockIngressUse::BlockIngressUse(std::shared_ptr<ChainstateService> source,const std::string* submitted)
     :state_(std::make_unique<State>(std::move(source),submitted)) {}
@@ -21992,7 +21993,7 @@ std::unique_ptr<ChainstateService::BlockIngressUse> ChainstateService::AcquireBl
 }
 
 std::unique_ptr<PreparedOrchardParent> ChainstateService::PrepareSelectedOrchardParent(bool prepare_catalog) {
-    return PrepareSelectedOrchardParentImpl(prepare_catalog,BoundaryWait::NoWait);
+    return PrepareSelectedOrchardParentImpl(prepare_catalog,BoundaryWait::Producer);
 }
 
 std::unique_ptr<PreparedOrchardParent> ChainstateService::PrepareSelectedOrchardParentImpl(
@@ -22003,12 +22004,16 @@ std::unique_ptr<PreparedOrchardParent> ChainstateService::PrepareSelectedOrchard
     if (activation_mutex_.HeldByCurrentThread()) return {};
     try {
         auto use=std::make_unique<SelectedReadUse>(weak_from_this().lock());
-        // Only an outer mining request may wait briefly for the one producer.
-        // No selected-chain or mempool lock is held here. Ingress and wallet
-        // callers still defer immediately. Re-read the selected parent and
-        // check the entire cache identity after acquiring the slot.
+        // One caller builds the boundary parent and the rest reuse its checked
+        // cache. No selected-chain lock is held here. Block ingress waits for
+        // the producer: deferring would drop a valid first Orchard block with
+        // no retry. Mining waits briefly. Activation, mempool and wallet
+        // callers defer immediately. Re-read the selected parent and check the
+        // entire cache identity after acquiring the slot.
         std::unique_lock cache_lock(boundary_parent_cache_mutex_, std::defer_lock);
-        if (wait == BoundaryWait::Mining) {
+        if (wait == BoundaryWait::Producer) {
+            cache_lock.lock();
+        } else if (wait == BoundaryWait::Mining) {
             if (!cache_lock.try_lock_for(std::chrono::seconds(1))) return {};
         } else if (!cache_lock.try_lock()) {
             return {};
@@ -24359,8 +24364,8 @@ ChainstateService::CaptureOrchardExtensionUnderLock(const std::string& hex) {
             const auto anchor=raw_hash(facts.anchor);const auto known=lookups.active_anchor(anchor);
             if(!known.ok())return {};
             result->anchors.emplace(anchor,*known);
-            for(uint32_t i=0;i<facts.action_count;++i) {
-                const auto nf=raw_hash(facts.nullifiers[i]);const auto spent=lookups.spent_nullifier(nf);
+            for(const auto& index:tx.Orchard().Nullifiers()) {
+                const auto nf=raw_hash(index);const auto spent=lookups.spent_nullifier(nf);
                 if(!spent.ok())return {};
                 result->nullifiers.emplace(nf,*spent);
             }
@@ -24399,12 +24404,17 @@ ChainstateService::CaptureOrchardExtensionUnderLock(const std::string& hex) {
 bool ChainstateService::CompleteOrchardExtension(PreparedOrchardExtension& captured) {
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     using namespace consensus;
+    const auto refuse=[&](BlockRejectCode code,const char* reason) {
+        captured.failure_code=code;captured.failure_reason=reason;return false;
+    };
     if(activation_mutex_.HeldByCurrentThread() || captured.source!=this ||
         captured.thread!=std::this_thread::get_id() || !captured.body || !captured.catalog ||
         bool(captured.forest)==bool(captured.compact_stump) ||
-        captured.proved_coins || captured.proved_state || captured.bound)return false;
+        captured.proved_coins || captured.proved_state || captured.bound)
+        return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard detached proof owner changed");
     try {
-        if(captured.profile!=ValidatedOrchardBlock::CaptureProfile())return false;
+        if(captured.profile!=ValidatedOrchardBlock::CaptureProfile())
+            return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard verifier profile changed");
         OrchardBranchMtpLookup mtp=[&](uint32_t h)->std::optional<uint64_t> {
             const auto value=captured.times.find(h);
             if(value==captured.times.end() || !value->second)return {};
@@ -24448,12 +24458,49 @@ bool ChainstateService::CompleteOrchardExtension(PreparedOrchardExtension& captu
             }
             CheckOrchardBlockUtreexoProof(*captured.body,coins,captured.parent,*captured.forest);
         }
-        if(captured.profile!=ValidatedOrchardBlock::CaptureProfile())return false;
+        if(captured.profile!=ValidatedOrchardBlock::CaptureProfile())
+            return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard verifier profile changed");
         captured.proved_coins.emplace(std::move(coins));captured.proved_state.emplace(std::move(state));
         // Full state-commitment binding still belongs to the selected recheck.
         // No public fully-validated result is available at this intermediate phase.
         return true;
-    } catch (...) {return false;}
+    } catch(const orchard::BackendError& error) {
+        if(error.Status()==DINERO_ORCHARD_PANIC)
+            return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard verifier runtime fault");
+        return refuse(BlockRejectCode::INVALID_TRANSACTION,"Orchard authorization refused");
+    } catch(const OrchardBlockCoinError& error) {
+        return refuse(error.Code()==OrchardBlockCoinErrorCode::Context
+            ?BlockRejectCode::CONNECT_FAILED:BlockRejectCode::INVALID_TRANSACTION,
+            "Orchard block coin rules refused");
+    } catch(const OrchardResourceError&) {
+        return refuse(BlockRejectCode::INVALID_TRANSACTION,"Orchard block resource limits refused");
+    } catch(const OrchardTransparentError& error) {
+        const bool missing_time=error.Code()==OrchardTransparentErrorCode::MissingMedianTime;
+        return refuse(missing_time?BlockRejectCode::CONNECT_FAILED:BlockRejectCode::INVALID_TRANSACTION,
+            missing_time?"Orchard parent median time unavailable":"Orchard transparent input refused");
+    } catch(const OrchardCandidateCoinError& error) {
+        const bool context=error.Code()==OrchardCandidateCoinErrorCode::Context;
+        return refuse(context?BlockRejectCode::CONNECT_FAILED:BlockRejectCode::INVALID_TRANSACTION,
+            context?"Orchard candidate coin context unavailable":"Orchard candidate coin proof refused");
+    } catch(const OrchardStateError& error) {
+        const bool parent=error.Code()==OrchardStateErrorCode::Context ||
+            error.Code()==OrchardStateErrorCode::ParentState;
+        return refuse(parent?BlockRejectCode::CONNECT_FAILED:BlockRejectCode::INVALID_TRANSACTION,
+            parent?"Orchard selected parent changed":"Orchard state transition refused");
+    } catch(const OrchardStateLookupError& error) {
+        if(logger_)try {logger_->warning(std::string("[OrchardExtension] ")+error.what());}catch(...){}
+        return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard state lookup unavailable");
+    } catch(const OrchardCoinLookupError& error) {
+        if(logger_)try {logger_->warning(std::string("[OrchardExtension] ")+error.what());}catch(...){}
+        return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard coin lookup unavailable");
+    } catch(const std::bad_alloc&) {
+        return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard verifier memory unavailable");
+    } catch(const std::exception& error) {
+        if(logger_)try {logger_->warning(std::string("[OrchardExtension] ")+error.what());}catch(...){}
+        return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard detached verification fault");
+    } catch (...) {
+        return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard detached verification fault");
+    }
 #else
     (void)captured;return false;
 #endif
@@ -24657,8 +24704,8 @@ ChainstateService::CaptureOrchardInverseForIndexUnderLock(
             uint64_t count=refs.ok()?*refs:0;
             if(anchor==result->selected_state.anchor) {if(!count)return {};--count;}
             captured.anchors.emplace(anchor,count!=0);
-            for(uint32_t i=0;i<facts.action_count;++i) {
-                const auto nf=raw_hash(facts.nullifiers[i]);const auto owner=chain_db_->getOrchardNullifierOwner(nf);
+            for(const auto& index:tx.Orchard().Nullifiers()) {
+                const auto nf=raw_hash(index);const auto owner=chain_db_->getOrchardNullifierOwner(nf);
                 if(!owner.ok() && owner.status()!=Status::NotFound)return {};
                 captured.nullifiers.emplace(nf,owner.ok() && *owner!=c.block_hash);
             }
@@ -25791,8 +25838,8 @@ ChainstateService::CaptureOrchardMiningUnderLock(const BlockHeader& header,const
             if(facts.action_count>DINERO_ORCHARD_V1_MAX_ACTIONS)return {};
             const auto anchor=hash(facts.anchor);const auto known=lookups.active_anchor(anchor);if(!known.ok())return {};
             p->anchors.emplace(anchor,*known);
-            for(uint32_t i=0;i<facts.action_count;++i) {
-                const auto nf=hash(facts.nullifiers[i]);const auto spent=lookups.spent_nullifier(nf);if(!spent.ok())return {};
+            for(const auto& index:tx.Orchard().Nullifiers()) {
+                const auto nf=hash(index);const auto spent=lookups.spent_nullifier(nf);if(!spent.ok())return {};
                 p->nullifiers.emplace(nf,*spent);
             }
         } else {

@@ -1863,7 +1863,7 @@ private:
     // One completed immutable boundary proof per service/profile/parent. This
     // mutex is acquired only outside the selected-chain lock.
     struct BoundaryParentCache;
-    enum class BoundaryWait { NoWait, Mining };
+    enum class BoundaryWait { NoWait, Mining, Producer };
     std::unique_ptr<PreparedOrchardParent> PrepareSelectedOrchardParentImpl(
         bool prepare_catalog, BoundaryWait wait);
     std::timed_mutex boundary_parent_cache_mutex_;

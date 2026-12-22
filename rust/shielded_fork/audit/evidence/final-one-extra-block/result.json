@@ -1,0 +1,60 @@
+{
+  "network": "regtest",
+  "pow_profile": "c2000d630971feb3fab1bd549a1768ae0718b794ffd1c43044e9a4141cf5892f",
+  "submission": "submitblock",
+  "parent": {
+    "height": 119,
+    "block": "47319eba90ad768717a3fd119e9817014a269faf486ee8ac09d589ce88c91980",
+    "reserve_una": 50000,
+    "mempool_size": 0
+  },
+  "after_rejection": {
+    "height": 119,
+    "block": "47319eba90ad768717a3fd119e9817014a269faf486ee8ac09d589ce88c91980",
+    "reserve_una": 50000,
+    "mempool_size": 0
+  },
+  "after_restart": {
+    "height": 119,
+    "block": "47319eba90ad768717a3fd119e9817014a269faf486ee8ac09d589ce88c91980",
+    "reserve_una": 50000,
+    "mempool_size": 0
+  },
+  "after_balanced_control": {
+    "height": 120,
+    "block": "335c49ca543839c3f904fdea6ab1eed5f7e3dedc0a6620cfc5021d4284b60635",
+    "reserve_una": 31748,
+    "mempool_size": 0
+  },
+  "negative": {
+    "block": "47d00c9c5fa5000e45de295ae1c31e08ef41cb44c3de2992a684959c070f1ea4",
+    "block_sha256": "3d8b39221faa9ed8dda69b83162d0b6a985c95ae9159eade670841f8d5ebfcbd",
+    "bytes": 18687,
+    "migration_txid": "8541b1e4668eeab06868a42d0d4f411a1ecdb964f00b738e96a05baea1b165b5",
+    "migration_sha256": "2d23f324ad5d253e2a9ee0848cbb5821d7c7a9e018c1b6109de07a7f909f7ce3",
+    "fixture_debit_una": 50000,
+    "fixture_credit_una": 31749,
+    "public_fee_una": 18252,
+    "excess_una": 1,
+    "rpc_error": {
+      "code": -32603,
+      "message": "Orchard authorization refused"
+    },
+    "block_coin_error": "BindingSignature",
+    "block_coin_status": 8
+  },
+  "balanced": {
+    "block": "335c49ca543839c3f904fdea6ab1eed5f7e3dedc0a6620cfc5021d4284b60635",
+    "block_sha256": "059447a0bbc69fa7ce9956f5fb6d17974ac2b2d54128f5b086742b4bc8ddd66c",
+    "bytes": 18687,
+    "migration_txid": "a5581969e1eaec24a45f13a2dcc65ca7b6150026b6af68abc55a91c4cbc6036b",
+    "migration_sha256": "dd4b16558edc5df9a93ba5ec0b71c5a608e97ffb352d71abcb26c07f7e2f5481",
+    "fixture_debit_una": 50000,
+    "fixture_credit_una": 31748,
+    "public_fee_una": 18252,
+    "rebuilt_byte_for_byte": true,
+    "rpc_result": {},
+    "subsidy_una": 10000000000,
+    "coinbase_una": 10000018252
+  }
+}

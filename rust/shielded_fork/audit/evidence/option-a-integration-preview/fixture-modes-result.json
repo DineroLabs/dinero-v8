@@ -1,0 +1,86 @@
+{
+  "source_a": "6310c255cd0a97e955e0de2f1a40cc6f9933becc",
+  "source_b": "522df42242aefd3fc6c22060033a69b8e9615793",
+  "modes": [
+    {
+      "mode": "default",
+      "returncode": 0,
+      "files": 18,
+      "names": [
+        "combined-anchored-shield.bundle",
+        "combined-anchored-shield.digest",
+        "combined-anchored-shield.effect",
+        "combined-shield.bundle",
+        "combined-shield.digest",
+        "combined-shield.effect",
+        "combined-spend.anchor",
+        "combined-spend.bundle",
+        "combined-spend.digest",
+        "combined-spend.effect",
+        "combined-spend.funding-index",
+        "combined-spend.note-nullifier",
+        "mainnet-anchored-shield.bundle",
+        "mainnet-anchored-shield.digest",
+        "mainnet-anchored-shield.effect",
+        "mainnet-spend.bundle",
+        "mainnet-spend.digest",
+        "mainnet-spend.effect"
+      ],
+      "output": "combined-shield: valid 2-action bundle, balance -5000\ncombined-spend: valid 2-action bundle, balance 500\ncombined-anchored-shield: valid 2-action bundle, balance -5000\nmainnet-anchored-shield: valid 2-action bundle, balance -5000\nmainnet-spend: valid 2-action bundle, balance 500"
+    },
+    {
+      "mode": "prefork",
+      "returncode": 0,
+      "files": 12,
+      "names": [
+        "prefork-anchored-shield.bundle",
+        "prefork-anchored-shield.digest",
+        "prefork-anchored-shield.effect",
+        "prefork-shield.bundle",
+        "prefork-shield.digest",
+        "prefork-shield.effect",
+        "prefork-spend.anchor",
+        "prefork-spend.bundle",
+        "prefork-spend.digest",
+        "prefork-spend.effect",
+        "prefork-spend.funding-index",
+        "prefork-spend.note-nullifier"
+      ],
+      "output": "prefork-shield: valid 2-action bundle, balance -5000\nprefork-spend: valid 2-action bundle, balance 500\nprefork-anchored-shield: valid 2-action bundle, balance -5000"
+    },
+    {
+      "mode": "upstream",
+      "returncode": 0,
+      "files": 9,
+      "names": [
+        "combined-shield.bundle",
+        "combined-shield.digest",
+        "combined-shield.effect",
+        "combined-spend.anchor",
+        "combined-spend.bundle",
+        "combined-spend.digest",
+        "combined-spend.effect",
+        "combined-spend.funding-index",
+        "combined-spend.note-nullifier"
+      ],
+      "output": "combined-shield: valid 2-action bundle, balance -5000\ncombined-spend: valid 2-action bundle, balance 500"
+    },
+    {
+      "mode": "vendored",
+      "returncode": 0,
+      "files": 9,
+      "names": [
+        "combined-shield.bundle",
+        "combined-shield.digest",
+        "combined-shield.effect",
+        "combined-spend.anchor",
+        "combined-spend.bundle",
+        "combined-spend.digest",
+        "combined-spend.effect",
+        "combined-spend.funding-index",
+        "combined-spend.note-nullifier"
+      ],
+      "output": "combined-shield: valid 2-action bundle, balance -5000\ncombined-spend: valid 2-action bundle, balance 500"
+    }
+  ]
+}

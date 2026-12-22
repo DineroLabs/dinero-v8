@@ -4,8 +4,8 @@ static_assert(!std::is_default_constructible_v<CheckedOrchardTransactions>);
 static_assert(!std::is_copy_assignable_v<CheckedOrchardTransactions>);
 
 static void MatchesBlockPreparation(const std::string& base) {
-    const OrchardTransactionContext context{20001,H(1),20001,Fixture(base).domain};
-    const std::vector<VerifiedOrchardAuthorizations> shield{Authorized(base,false,20000)};
+    const OrchardTransactionContext context{111,H(1),111,Fixture(base).domain};
+    const std::vector<VerifiedOrchardAuthorizations> shield{AuthorizedPreFork(base,false,110)};
     OrchardStateLookups view{[](const uint256&)->StatusOr<bool>{return false;},
                             [](const uint256&)->StatusOr<bool>{return false;}};
     const auto checked=CheckOrchardTransactions(context,{},shield,view);
@@ -15,11 +15,11 @@ static void MatchesBlockPreparation(const std::string& base) {
     Require(checked.Anchor()==block.Next().anchor && checked.Frontier()==block.Next().frontier);
     Require(checked.Nullifiers()==block.Nullifiers() && checked.Fees()==block.Fees());
     Require(checked.Flows().size()==1 && checked.Flows()[0].fee==666);
-    const std::vector<VerifiedOrchardAuthorizations> spends{Authorized(base,true,20001)};
+    const std::vector<VerifiedOrchardAuthorizations> spends{AuthorizedPreFork(base,true,111)};
     view.active_anchor=[&](const uint256& a)->StatusOr<bool>{return a==checked.Anchor();};
-    const OrchardTransactionContext next{20002,H(2),20001,context.domain};
+    const OrchardTransactionContext next{112,H(2),111,context.domain};
     const auto paid=CheckOrchardTransactions(next,block.Next(),spends,view);
-    const auto paid_block=PrepareOrchardStateTransition({20002,H(3),H(2),20001,context.domain},block.Next(),spends,view);
+    const auto paid_block=PrepareOrchardStateTransition({112,H(3),H(2),111,context.domain},block.Next(),spends,view);
     Require(paid.Parent()==block.Next() && paid.PoolBalance()==4500 && paid.TreeSize()==4);
     Require(paid.Anchor()==paid_block.Next().anchor && paid.Frontier()==paid_block.Next().frontier);
     Require(paid.Nullifiers()==paid_block.Nullifiers() && paid.Fees()==paid_block.Fees());
@@ -33,12 +33,12 @@ static void MatchesBlockPreparation(const std::string& base) {
 }
 
 static void SelectedParentRulesRemainRequired(const std::string& base) {
-    const OrchardTransactionContext context{20001,H(1),20001,Fixture(base).domain};
-    const std::vector<VerifiedOrchardAuthorizations> shield{Authorized(base,false,20000)};
+    const OrchardTransactionContext context{111,H(1),111,Fixture(base).domain};
+    const std::vector<VerifiedOrchardAuthorizations> shield{AuthorizedPreFork(base,false,110)};
     OrchardStateLookups view{[](const uint256&)->StatusOr<bool>{return false;},
                             [](const uint256&)->StatusOr<bool>{return false;}};
-    const auto block=PrepareOrchardStateTransition({20001,H(2),H(1),20001,context.domain},{},shield,view);
-    const OrchardTransactionContext next{20002,H(2),20001,context.domain};
+    const auto block=PrepareOrchardStateTransition({111,H(2),H(1),111,context.domain},{},shield,view);
+    const OrchardTransactionContext next{112,H(2),111,context.domain};
     const auto empty=CheckOrchardTransactions(next,block.Next(),{},view);
     Require(empty.Parent()==block.Next() && empty.Frontier()==block.Next().frontier);
     Require(empty.PoolBalance()==5000 && empty.Nullifiers().empty() && empty.Fees()==0);
@@ -65,16 +65,16 @@ static void SelectedParentRulesRemainRequired(const std::string& base) {
 }
 
 static void ConflictsAndLookupFailures(const std::string& base) {
-    const OrchardTransactionContext context{20001,H(1),20001,Fixture(base).domain};
-    const auto shield=Authorized(base,false,20000);
+    const OrchardTransactionContext context{111,H(1),111,Fixture(base).domain};
+    const auto shield=AuthorizedPreFork(base,false,110);
     const std::vector<VerifiedOrchardAuthorizations> shields{shield}, repeated{shield,shield};
     OrchardStateLookups view{[](const uint256&)->StatusOr<bool>{return false;},
                             [](const uint256&)->StatusOr<bool>{return false;}};
     const auto checked=CheckOrchardTransactions(context,{},shields,view);
     StateReject(StateError::DuplicateTransaction,[&]{(void)CheckOrchardTransactions(context,{},repeated,view);});
-    const auto block=PrepareOrchardStateTransition({20001,H(2),H(1),20001,context.domain},{},shields,view);
-    const OrchardTransactionContext next{20002,H(2),20001,context.domain};
-    const std::vector<VerifiedOrchardAuthorizations> spends{Authorized(base,true,20001)};
+    const auto block=PrepareOrchardStateTransition({111,H(2),H(1),111,context.domain},{},shields,view);
+    const OrchardTransactionContext next{112,H(2),111,context.domain};
+    const std::vector<VerifiedOrchardAuthorizations> spends{AuthorizedPreFork(base,true,111)};
     StateReject(StateError::Anchor,[&]{(void)CheckOrchardTransactions(next,block.Next(),spends,view);});
     view.active_anchor=[](const uint256&)->StatusOr<bool>{return Status::Io;};
     LookupReject(Status::Io,[&]{(void)CheckOrchardTransactions(next,block.Next(),spends,view);});

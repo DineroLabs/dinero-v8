@@ -6562,7 +6562,14 @@ din::Json rpc_context_wallet_signrawtransaction(const ExecutionContext& ctx, con
             for (Json::ArrayIndex i = 0; i < prevtxs.size(); ++i) {
                 const auto& prev = prevtxs[i];
                 std::string outpoint = prev["txid"].asString() + ":" + std::to_string(prev["vout"].asUInt());
-                uint64_t amount = static_cast<uint64_t>(prev["amount"].asDouble() * 1e8);
+                // A witness signs the exact previous value. Preserve zero-value prevouts.
+                uint64_t amount = 0;
+                const auto& value = prev["amount"];
+                if (!value.isNull() && !(value.isNumeric() && value.asDouble() == 0.0)) {
+                    std::string error;
+                    if (!dinero::rpc::ParseDinAmountToUna(value, amount, error))
+                        throw std::invalid_argument("Invalid previous output amount: " + error);
+                }
                 auto script = dinero::TransactionSerializer::FromHex(prev["scriptPubKey"].asString());
                 prevouts[outpoint] = {amount, script};
             }

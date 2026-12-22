@@ -8113,7 +8113,8 @@ function(dinero_attach_orchard_mempool_typed_package_fixture)
     target_link_libraries(test_mempool_typed_package PRIVATE dinero_orchard_mempool_body dinero_orchard_block_reader)
     target_compile_definitions(test_mempool_typed_package PRIVATE
       DINERO_TEST_ORCHARD_BODY=1
-      DINERO_ORCHARD_BODY_FIXTURES="${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures")
+      DINERO_ORCHARD_BODY_FIXTURES="${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures"
+      DINERO_SHIELDED_FORK_FIXTURES="${CMAKE_SOURCE_DIR}/rust/shielded_fork/tests/vectors")
   endif()
 endfunction()
 cmake_language(DEFER CALL dinero_attach_orchard_mempool_typed_package_fixture)

@@ -1,0 +1,7 @@
+   Compiling dinero-orchard-backend v0.1.0 (/Users/haydarevich/src/dinero-option-b/remediation-core/rust/orchard_backend)
+    Finished `release` profile [optimized] target(s) in 2.95s
+     Running `/Users/haydarevich/src/dinero-option-b/build-remediation/rust/orchard_backend/cargo/release/examples/make_combined_fixture /Users/haydarevich/src/dinero-option-b/prefork-reproduction --pre-fork`
+prefork-shield: valid 2-action bundle, balance -5000
+prefork-spend: valid 2-action bundle, balance 500
+prefork-anchored-shield: valid 2-action bundle, balance -5000
+PASS 12 pre-fork fixture files reproduce byte-for-byte

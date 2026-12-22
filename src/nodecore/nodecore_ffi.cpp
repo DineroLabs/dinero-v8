@@ -26,6 +26,7 @@
 #include "consensus/header_chain.h"
 #include "consensus/orchard_profile.h"
 #include "consensus/chainparams.h"
+#include "daemon/regtest_pow_profile.h"
 #include "consensus/header_sync_manager.h"
 #include "wallet/wallet_manager.h"
 #include "wallet/utxo_index.h"
@@ -695,6 +696,22 @@ int32_t nodecore_start(const char* datadir, const char* config_json) {
     const int locked_gate = dinero::nodecore::MaintenanceJournal::StartupGate(s.datadir);
     if (locked_gate != NODECORE_OK) return locked_gate;
 
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    if (network == "regtest") {
+        try {
+            dinero::daemon::CheckRegtestPowDatadir(s.datadir, true);
+            auto& params = dinero::MutableParams();
+            params.sixty_second_activation_height = 1;
+            // SelectParams reuses the regtest object across embedded stops and starts.
+            params.orchard_catalog_commitment_activation_height = UINT32_MAX;
+            dinero::daemon::SelectRegtestPowProfile(s.datadir, params, utreexo_stateless);
+        } catch (const std::exception& error) {
+            fprintf(stderr, "[nodecore_ffi] private regtest profile refused: %s\n", error.what());
+            return NODECORE_ERROR_INIT_FAILED;
+        }
+    }
+#endif
+
     // Build argc/argv for DaemonApp::Init
     std::vector<std::string> args_storage;
     args_storage.push_back("dinerod-ios");
@@ -740,7 +757,15 @@ int32_t nodecore_start(const char* datadir, const char* config_json) {
     // scheduled Orchard profile (mainnet H150000) the daemon refuses to start
     // while they are enabled (daemon_app.cpp), so disable them explicitly.
     args_storage.push_back("--lightning.oracles.enable=0");
-    if (!addnode.empty()) args_storage.push_back("--addnode=" + addnode);
+    std::string peer_argument = "--addnode=";
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    if (network == "regtest" && (utreexo_stateless || addnode.empty())) {
+        args_storage.insert(args_storage.end(), {"--listen=0", "--wallet.socket.enable=0", "--discover=0"});
+        if (addnode.empty()) args_storage.push_back("--p2p.offline=1");
+        peer_argument = "--connect=";
+    }
+#endif
+    if (!addnode.empty()) args_storage.push_back(peer_argument + addnode);
 
     if (network == "regtest") args_storage.push_back("--regtest");
     else if (network == "testnet") args_storage.push_back("--testnet");
