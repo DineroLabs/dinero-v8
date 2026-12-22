@@ -254,7 +254,8 @@ void registerMiningExtrasMethodsVNext() {
         .result("object", "Generated block hashes in blocks, plus a status message")
         .handler([](const ExecutionContext& ctx, const din::Json& params) -> din::Json {
             din::Json result;
-            const auto count = params.isArray() && !params.empty() ? params[0] : din::Json(1);
+            const auto count = params.isArray() && !params.empty() ? params[0] :
+                params.isObject() && params.isMember("nblocks") ? params["nblocks"] : din::Json(1);
             if (!count.isInt() || count.asInt() < 1 || count.asInt() > 1000) {
                 result["error"]["code"] = -32602;
                 result["error"]["message"] = "Expected 1 to 1000 blocks";

@@ -11,7 +11,7 @@ The block hash also depends on the clock and would not prove that.
 import shutil
 import sys
 
-from test_orchard_daemon_wallet_cycle import Node
+from test_orchard_daemon_wallet_cycle import Node, RpcError
 
 
 def main():
@@ -52,6 +52,14 @@ def main():
         assert replacement != target
         assert node.rpc("wallet.unlock", [node.password, 3600])["success"] is True
         before = node.rpc("wallet.getbalance")
+        for invalid in ([0], {"nblocks": -1}):
+            try:
+                refused = node.raw("generate", invalid)
+            except RpcError as exc:
+                assert exc.code == -32602
+            else:
+                assert refused["error"]["code"] == -32602
+            assert node.rpc("getbestblockhash") == replacement
         generated, = node.rpc("generate", [1])["blocks"]
         assert node.rpc("getbestblockhash") == generated
         assert node.rpc("getblockheader", [generated])["previousblockhash"] == replacement
@@ -64,6 +72,11 @@ def main():
 
         node.wait(reward_credited, "generated reward credited to active wallet")
         print("PASS generate mined an Orchard block for the selected wallet", flush=True)
+        first, last = node.rpc("generate", {"nblocks": 2})["blocks"]
+        assert node.rpc("getblockheader", [first])["previousblockhash"] == generated
+        assert node.rpc("getblockheader", [last])["previousblockhash"] == first
+        assert node.rpc("getbestblockhash") == last
+        print("PASS generate respects named counts and refuses invalid counts", flush=True)
         node.stop()
         print("PASS generatetoaddress replaced an invalidated Orchard block after restart", flush=True)
     finally:
