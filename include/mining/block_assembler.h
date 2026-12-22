@@ -5,6 +5,7 @@
 
 #include <vector>
 #include <memory>
+#include <span>
 #include <string>
 #include <cstdint>
 #include <atomic>
@@ -439,8 +440,10 @@ public:
         const std::string& coinbase_address);
     // Borrow the caller's selected owner so typed proof work can actually
     // release it; creating another recursive guard would keep it locked.
+    // coinbase_extra follows the height push in the coinbase script.
     std::shared_ptr<const OrchardMiningTemplate> CreateOrchardBlock(
-        const std::string& coinbase_address, MiningChainstateReadGuard&);
+        const std::string& coinbase_address, MiningChainstateReadGuard&,
+        std::span<const uint8_t> coinbase_extra = {});
 
     // ========================================================================
     // Phase M.0: Merkle tree calculation (public for golden testing)
