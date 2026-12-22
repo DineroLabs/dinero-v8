@@ -132,7 +132,7 @@ else()
     add_custom_command(OUTPUT "${FORK_STAMP}"
       COMMAND "${Python3_EXECUTABLE}" "${FORK_ROOT}/prepare.py" "${DINERO_SHIELDED_SOURCE_ARCHIVE}" --if-current
       COMMAND "${CMAKE_COMMAND}" -E touch "${FORK_STAMP}"
-      DEPENDS "${DINERO_SHIELDED_SOURCE_ARCHIVE}" "${FORK_ROOT}/prepare.py" "${FORK_ROOT}/domains.txt"
+      DEPENDS "${DINERO_SHIELDED_SOURCE_ARCHIVE}" "${FORK_ROOT}/prepare.py" "${FORK_ROOT}/modifications.json" "${FORK_ROOT}/domains.txt"
         "${FORK_ROOT}/window-hints.txt" "${FORK_ROOT}/params/src/main.rs" "${FORK_ROOT}/params/Cargo.toml" "${FORK_ROOT}/params/Cargo.lock"
       VERBATIM)
     file(GLOB FORK_SOURCES CONFIGURE_DEPENDS "${FORK_ROOT}/src/*.rs")
