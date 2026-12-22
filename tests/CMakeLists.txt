@@ -62,6 +62,18 @@ if(TARGET v7_p2mr_inventory_test)
     LABELS "unit;wallet;p2mr;mandatory" TIMEOUT 30)
 endif()
 
+# Daemon for suites about rules that end at Orchard: ordinary blocks past h101,
+# the legacy shielded pool, pre-v6 snapshots and stateless sync. The Option B
+# regtest activates Orchard at h102, so there they run with it kept dormant.
+# Other networks take the daemon unchanged: the switch is regtest-only.
+set(PRE_ORCHARD_DINEROD "$<TARGET_FILE:dinerod>")
+if(UNIX AND DINERO_SHIELDED_SOURCE_ARCHIVE AND TARGET dinerod)
+  set(PRE_ORCHARD_DINEROD "${CMAKE_BINARY_DIR}/dinerod-without-orchard")
+  file(GENERATE OUTPUT "${PRE_ORCHARD_DINEROD}"
+    CONTENT "#!/bin/sh\nfor arg in \"$@\"; do\n  case \"$arg\" in\n    --regtest|-regtest) exec \"$<TARGET_FILE:dinerod>\" --regtest-without-orchard \"$@\";;\n  esac\ndone\nexec \"$<TARGET_FILE:dinerod>\" \"$@\"\n"
+    FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+endif()
+
 add_executable(test_block_announce_policy tests/daemon/test_block_announce_policy.cpp)
 target_include_directories(test_block_announce_policy PRIVATE ${CMAKE_SOURCE_DIR}/include)
 add_test(NAME BlockAnnouncePolicy COMMAND test_block_announce_policy)
@@ -74,7 +86,7 @@ if(UNIX AND TARGET dinerod)
     COMMAND bash ${CMAKE_SOURCE_DIR}/tests/p2p/test_split_branch_announce.sh ${CMAKE_BINARY_DIR})
   set_tests_properties(SplitBranchBlockAnnounce PROPERTIES LABELS "integration;p2p" TIMEOUT 300 RUN_SERIAL TRUE)
   add_test(NAME PhoneBackfillGate
-    COMMAND ${CMAKE_COMMAND} -E env DINEROD=$<TARGET_FILE:dinerod>
+    COMMAND ${CMAKE_COMMAND} -E env DINEROD=${PRE_ORCHARD_DINEROD}
       bash ${CMAKE_SOURCE_DIR}/tests/integration/test_phone_backfill_gate.sh)
   set_tests_properties(PhoneBackfillGate PROPERTIES LABELS "integration;assumeutxo;nodecore" TIMEOUT 300 RUN_SERIAL TRUE)
   add_test(NAME PhoneHeaderStoreBuffer
@@ -1239,9 +1251,22 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/test_ibd_torture.sh)
   set_tests_properties(IBDTorture PROPERTIES
     LABELS "ibd;p2p;utreexo;gate;release"
     # The build-final sweep exposed fallback to ${CMAKE_SOURCE_DIR}/build.
-    ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
+    ENVIRONMENT "DINEROD=${PRE_ORCHARD_DINEROD}"
     TIMEOUT 3600
   )
+
+  # The strict profile switches 4,142 blocks at once, more than the 2,048 an
+  # Orchard reorg may prepare. The release profile stays inside that limit.
+  if(DINERO_SHIELDED_SOURCE_ARCHIVE)
+    add_test(NAME IBDTortureOrchard
+      COMMAND ${CMAKE_SOURCE_DIR}/tests/test_ibd_torture.sh --profile release)
+    set_tests_properties(IBDTortureOrchard PROPERTIES
+      LABELS "ibd;p2p;utreexo;gate;release;orchard"
+      ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
+      TIMEOUT 3600)
+    # Both runs use the same fixed ports.
+    set_tests_properties(IBDTorture IBDTortureOrchard PROPERTIES RESOURCE_LOCK ibd_torture_ports)
+  endif()
 
   add_custom_target(test_ibd_torture
     COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure -R IBDTorture
@@ -8763,13 +8788,13 @@ set_tests_properties(MiningChainGuard PROPERTIES
 
 add_test(NAME MiningRpcResult COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_mining_rpc_result.py)
 set_tests_properties(MiningRpcResult PROPERTIES
-  ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
+  ENVIRONMENT "DINEROD=${PRE_ORCHARD_DINEROD}"
   LABELS "mining;rpc;integration"
   RUN_SERIAL TRUE TIMEOUT 180)
 
 add_test(NAME MiningChainProvider COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_mining_chain_provider.py)
 set_tests_properties(MiningChainProvider PROPERTIES
-  ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
+  ENVIRONMENT "DINEROD=${PRE_ORCHARD_DINEROD}"
   LABELS "mining;rpc;integration"
   RUN_SERIAL TRUE TIMEOUT 180)
 
@@ -12611,7 +12636,7 @@ if (ENABLE_TESTS)
             # Note: WalletPathHygiene and RetiredCoinType1447Hygiene invoke
             # `bash <script>.sh` explicitly, so they run fine on Windows when
             # git-bash is on PATH (the typical dev setup) — keep them enabled.
-            AcceptanceParity IBDTorture ReleaseSuite
+            AcceptanceParity IBDTorture IBDTortureOrchard ReleaseSuite
             CmakeInstallLayout DineroBackup DineroPrepareUpgrade
             HeaderStatusOverwriteAllowlist
         )
@@ -17486,7 +17511,7 @@ set_tests_properties(MetalBuildDefault PROPERTIES LABELS "build;miner;regression
 add_test(NAME MiningTemplateExclusions
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_template_exclusions.py)
 set_tests_properties(MiningTemplateExclusions PROPERTIES
-    ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
+    ENVIRONMENT "DINEROD=${PRE_ORCHARD_DINEROD}"
     LABELS "mining;consensus"
     TIMEOUT 180)
 
@@ -18887,7 +18912,7 @@ if(UNIX AND TARGET dinerod)
   set_tests_properties(WalletFingerprint PROPERTIES
     TIMEOUT 600 RUN_SERIAL TRUE LABELS "rpc;wallet;regression")
   add_test(NAME P2MRRestoreFromPhrase COMMAND python3
-    ${CMAKE_SOURCE_DIR}/tests/integration/test_p2mr_restore_from_phrase.py $<TARGET_FILE:dinerod>)
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_p2mr_restore_from_phrase.py ${PRE_ORCHARD_DINEROD})
   set_tests_properties(P2MRRestoreFromPhrase PROPERTIES
     TIMEOUT 2400 RUN_SERIAL TRUE LABELS "rpc;wallet;pq;regression")
 endif()

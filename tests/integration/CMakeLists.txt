@@ -1,14 +1,3 @@
-# Daemon for suites about rules that end at Orchard: the legacy shielded pool,
-# pre-v6 snapshots and ordinary stateless sync. The Option B regtest activates
-# Orchard at h102, so there they run with it kept dormant.
-set(PRE_ORCHARD_DINEROD "$<TARGET_FILE:dinerod>")
-if(DINERO_SHIELDED_SOURCE_ARCHIVE AND TARGET dinerod)
-    set(PRE_ORCHARD_DINEROD "${CMAKE_CURRENT_BINARY_DIR}/dinerod-without-orchard")
-    file(GENERATE OUTPUT "${PRE_ORCHARD_DINEROD}"
-        CONTENT "#!/bin/sh\nexec \"$<TARGET_FILE:dinerod>\" --regtest-without-orchard \"$@\"\n"
-        FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
-endif()
-
 # Phase E.3: Integration & Testing
 # Wallet Lifecycle + Fee Estimation + Transaction Assembly + Security Regression
 
@@ -1116,7 +1105,7 @@ endif()
 add_test(
     NAME CovenantWalletMultinodeLifecycle
     COMMAND ${CMAKE_COMMAND} -E env
-        "DINEROD=$<TARGET_FILE:dinerod>"
+        "DINEROD=${PRE_ORCHARD_DINEROD}"
         ${CMAKE_CURRENT_SOURCE_DIR}/test_covenant_wallet_multinode_lifecycle.sh
 )
 set_tests_properties(CovenantWalletMultinodeLifecycle PROPERTIES
@@ -2734,14 +2723,39 @@ if(UNIX AND NOT IOS AND NOT DINERO_ENABLE_COMPACT_REGTEST AND TARGET dinerod)
     LABELS "integration;e2e;shielded;consensus;mandatory" TIMEOUT 120 RUN_SERIAL TRUE)
 endif()
 
-# These take the daemon from ENVIRONMENT; see PRE_ORCHARD_DINEROD above.
+# These take the daemon from ENVIRONMENT; see PRE_ORCHARD_DINEROD in
+# tests/CMakeLists.txt.
 if(DINERO_SHIELDED_SOURCE_ARCHIVE AND TARGET dinerod)
     foreach(name IN ITEMS
+        BlockAcceptorFeeLifecycle
+        BridgeCsnHistoricalRangeSoak
+        BridgeCsnHistoricalSpendRelay
         CSNRecoveryShieldedApply
         CSNShieldedReorgInvertibility
         CSNShieldedSpendSync
         CSNSnapshotHistory
         CSNSnapshotProofRestart
+        CheckpointRetentionDaemon
+        CompactBlockRelayE2E
+        CsnBridgeAssistedSpendFlow
+        CsnContaminatedCheckpointRecovery
+        CsnEpochResetCrashAtomicity
+        CsnReplayMetadataLocalUndo
+        CsnReplayMetadataRecovery
+        CsnSpendReorgReconciliation
+        CsnStoredProofRetry
+        CsnSyncLiveSpendTraffic
+        CsnWitnessBodyReplacement
+        D3FullUserTxMissingUndo
+        DeferredBaseChildForgedRoot
+        ForkBlockStatusRestart
+        FullWitnessBodyReplacement
+        HeaderFilterReplayEquivalence
+        PrivateCovenantLifecycle
+        RebuildUndoRange
+        ReindexChainstateUtreexoEquivalence
+        ShieldWalletNotificationGapAutoFee
+        ShieldWalletNotificationGapExplicitFee
         ShieldedAuthRelayLifecycle
         ShieldedDaemonRestartEquivalence
         ShieldedEpochResetBoundary
