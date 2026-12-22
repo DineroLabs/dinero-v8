@@ -61,7 +61,7 @@ struct ContributionStats {
     qint64  blocks_served_24h{0};      // Phase 2b: getnetworkinfo.relay.blocks_served_24h
     qint64  bytes_relayed_24h{0};      // Phase 2b: getnetworkinfo.relay.bytes_relayed_24h
     int     registrants_active{0};     // Phase 2b: getnetworkinfo.relay.registrants_count (was "circuits")
-    int     hints_sent{0};             // RELAY_HINTS we've sent since launch
+    qint64  hints_sent{-1};            // our signed + legacy relay messages since launch
     int     peers_via_gossip{0};       // peers known to us only via gossip (proxy: received_relay)
     qint64  bytes_in_rate{0};          // current 1-sample rate (bytes/sec), for the label
     qint64  bytes_out_rate{0};
@@ -91,7 +91,17 @@ struct PunchStats {
     qint64 attempts{-1}, succeeded{-1}, skipped{-1};
     qint64 timeout{-1}, mismatch{-1}, refused{-1};
     qint64 ipv4Attempts{-1}, ipv4Succeeded{-1}, ipv6Attempts{-1}, ipv6Succeeded{-1};
+    QString lastSkipReason;
     bool valid() const { return succeeded >= 0 && attempts >= succeeded; }
+};
+
+// Missing values belong to older daemons and must remain distinct from zero.
+struct BroadcastStats {
+    qint64 direct{-1}, relay{-1}, signedRelay{-1}, lastSentAt{-1};
+    bool valid() const {
+        return direct >= 0 && relay >= 0 && signedRelay >= 0 && lastSentAt >= 0 &&
+            ((direct || relay || signedRelay) == (lastSentAt > 0));
+    }
 };
 
 // One getnetworkinfo reply, with daemon and local miner overlays.
@@ -120,6 +130,7 @@ struct NodeIdentity {
     std::optional<bool> relay_data_ready;
     int     registered_relays{-1};
     PunchStats punch;
+    BroadcastStats broadcasts;
     bool    relay_fallback_eligible{false};
     bool    is_relay_active{false};
     int     registrants_count{0};

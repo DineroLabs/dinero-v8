@@ -1481,7 +1481,7 @@ private Q_SLOTS:
             QVERIFY(QMetaObject::invokeMethod(poller, "onRpcResponse", Qt::DirectConnection,
                 Q_ARG(QString, method), Q_ARG(QJsonValue, value), Q_ARG(QString, QString())));
         };
-        const auto data = QJsonDocument::fromJson(R"({
+        auto data = QJsonDocument::fromJson(R"({
           "networkactive":true,"version":80211,"subversion":"Dinero 8.2.11",
           "node_id_hex":"fd4fc04df38bacbf72d4ecae451d1589570bcaba",
           "connections":12,"connections_in":4,"connections_out":8,"listen_port":20999,
@@ -1490,9 +1490,11 @@ private Q_SLOTS:
           "self_reachability":[{"transport":"tcp","state":"verified"},{"transport":"quic","state":"verified"}],
           "relay":{"active":false,"registered":[]},"onion_service":{"active":false},
           "nat":{"mapping":"endpoint_independent","servers":2},"port_mapping":{"active":true,"protocol":"UPnP"},
-          "hole_punch":{"attempts":5,"succeeded":3,"skipped":2,"failed":{"timeout":1,"refused":1,"mismatch":0},
+          "hole_punch":{"attempts":5,"succeeded":3,"skipped":1,"last_skip_reason":"endpoint_dependent","failed":{"timeout":1,"refused":0,"mismatch":0},
             "by_family":{"ipv4":{"attempts":3,"succeeded":2},"ipv6":{"attempts":2,"succeeded":1}}}
         })").object();
+        data.insert("broadcasts", QJsonObject{{"direct_messages",24},{"relay_messages",112},
+            {"signed_relay_messages",38},{"last_sent_at",QDateTime::currentSecsSinceEpoch() - 125}});
         feed("getnetworkinfo", data);
         Q_EMIT window->findChild<RpcClient*>()->rpcResult("network.getrelayservice",
             QJsonObject{{"mode","automatic"},{"enabled",true},{"quota_month_bytes",0},{"quota_month_limit",21474836480LL}});
@@ -1510,6 +1512,9 @@ private Q_SLOTS:
         QCOMPARE(tabs->count(), 6);
         QCOMPARE(named<QLabel>(*panel, "nodePeerCount")->text(), QString("12"));
         QCOMPARE(named<QLabel>(*panel, "punchValue")->text(), QString("3 of 5"));
+        QCOMPARE(named<QLabel>(*panel, "lastBroadcast")->text(), QString("Last sent 2 min ago"));
+        QCOMPARE(named<QLabel>(*panel, "signedBroadcasts")->text(), QString("38"));
+        QCOMPARE(named<QLabel>(*panel, "ownRelayHintsSent")->text(), QString("150"));
         QVERIFY(named<QLabel>(*panel, "peerEstimate")->text().contains("Matches"));
         QVERIFY(named<QLabel>(*panel, "quicPath")->text().contains("3 sessions"));
         QCOMPARE(named<QLabel>(*panel, "stunReplies")->text(), QString("2 servers replied"));
@@ -1544,10 +1549,29 @@ private Q_SLOTS:
         panel->resize(520, 620);
         layout();
         if (!folder.isEmpty()) QVERIFY(panel->grab().save(folder + "/My-node-compact.png"));
+        data.insert("connections", 4);
+        data.insert("connections_in", 0);
+        data.insert("connections_out", 4);
+        data.insert("direct_reachable", false);
+        data.insert("direct_inbound_observed", false);
+        data.insert("self_reachability", QJsonArray{});
+        data.insert("listen", true);
+        data.insert("relay", QJsonObject{{"registered",QJsonArray{"relay1","relay2"}}});
+        data.insert("dynamic_p2p", QJsonObject{{"peers",QJsonObject{{"relay_peer_connections",4}}}});
+        data.insert("port_mapping", QJsonObject{{"requested",true},{"active",false}});
+        data.insert("broadcasts", QJsonObject{{"direct_messages",0},{"relay_messages",112},
+            {"signed_relay_messages",38},{"last_sent_at",QDateTime::currentSecsSinceEpoch()-125}});
+        feed("getnetworkinfo", data);
+        layout();
+        QCOMPARE(named<QLabel>(*panel, "relayFallback")->text(), QString("2 registered"));
+        if (!folder.isEmpty()) QVERIFY(panel->grab().save(folder + "/My-node-relayed.png"));
         feed("getnetworkinfo", QJsonObject{{"networkactive",true},{"connections",0}});
         QCOMPARE(named<QLabel>(*panel, "punchCaption")->text(), QString("Not reported"));
         QCOMPARE(named<QLabel>(*panel, "stunReplies")->text(), QString("—"));
         QCOMPARE(named<QLabel>(*panel, "relayData")->text(), QString("—"));
+        QCOMPARE(named<QLabel>(*panel, "lastBroadcast")->text(), QString("Not reported"));
+        QCOMPARE(named<QLabel>(*panel, "directBroadcasts")->text(), QString("—"));
+        QCOMPARE(named<QLabel>(*panel, "ownRelayHintsSent")->text(), QString("—"));
         QCOMPARE(named<QLabel>(*panel, "nodeStatus")->text(), QString("No peers"));
         toggle->click();
         layout();

@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace dinero::qt::dashboard {
 
@@ -260,7 +261,9 @@ void NodePoller::emitContributionAndScore() {
     stats.blocks_served_24h   = pending_blocks_served_24h_;
     stats.bytes_relayed_24h   = pending_bytes_relayed_24h_;
     stats.registrants_active  = pending_registrants_active_;
-    stats.hints_sent          = relay_hints_sent_;
+    const auto& b = pending_identity_.broadcasts;
+    if (b.valid() && b.relay <= std::numeric_limits<qint64>::max() - b.signedRelay)
+        stats.hints_sent = b.relay + b.signedRelay;
     stats.peers_via_gossip    = relay_hints_received_relay_;
     stats.bytes_in_rate    = bytes_in_buffer_.isEmpty()  ? 0 : bytes_in_buffer_.last();
     stats.bytes_out_rate   = bytes_out_buffer_.isEmpty() ? 0 : bytes_out_buffer_.last();
@@ -359,6 +362,10 @@ void NodePoller::onRpcResponse(const QString& method,
             result.toObject().contains("error")) {
             pending_identity_ = {};
             pending_chain_ = {};
+            relay_hints_received_relay_ = 0;
+            pending_registrants_active_ = 0;
+            pending_blocks_served_24h_ = pending_bytes_relayed_24h_ = 0;
+            Q_EMIT contributionStatsUpdated({});
             Q_EMIT chainInfoUpdated(pending_chain_);
             Q_EMIT identityUpdated(pending_identity_);
             Q_EMIT onionServiceUpdated({});
@@ -439,6 +446,7 @@ void NodePoller::parseNetworkInfo(const QJsonValue& result) {
     id.punch.attempts = punch.value("attempts").toInteger(-1);
     id.punch.succeeded = punch.value("succeeded").toInteger(-1);
     id.punch.skipped = punch.value("skipped").toInteger(-1);
+    id.punch.lastSkipReason = punch.value("last_skip_reason").toString();
     id.punch.timeout = failed.value("timeout").toInteger(-1);
     id.punch.mismatch = failed.value("mismatch").toInteger(-1);
     id.punch.refused = failed.value("refused").toInteger(-1);
@@ -446,6 +454,12 @@ void NodePoller::parseNetworkInfo(const QJsonValue& result) {
     id.punch.ipv4Succeeded = v4.value("succeeded").toInteger(-1);
     id.punch.ipv6Attempts = v6.value("attempts").toInteger(-1);
     id.punch.ipv6Succeeded = v6.value("succeeded").toInteger(-1);
+
+    const auto broadcasts = obj.value("broadcasts").toObject();
+    id.broadcasts.direct = broadcasts.value("direct_messages").toInteger(-1);
+    id.broadcasts.relay = broadcasts.value("relay_messages").toInteger(-1);
+    id.broadcasts.signedRelay = broadcasts.value("signed_relay_messages").toInteger(-1);
+    id.broadcasts.lastSentAt = broadcasts.value("last_sent_at").toInteger(-1);
 
     OnionServiceStatus onion_status;
     const auto onion_value = obj.value(QStringLiteral("onion_service"));
@@ -478,7 +492,6 @@ void NodePoller::parseNetworkInfo(const QJsonValue& result) {
     id.grace_count = directory.value("grace_pending").toInt(obj.value("grace_pending").toInt());
     pending_registrants_active_ = id.registrants_count;
     const auto hints = relay.value("hints").toObject();
-    relay_hints_sent_ = hints.value("received_self").toInt();
     relay_hints_received_relay_ = hints.value("received_relay").toInt();
     pending_blocks_served_24h_ = relay.value("blocks_served_24h").toInteger();
     pending_bytes_relayed_24h_ = relay.value("bytes_relayed_24h").toInteger();

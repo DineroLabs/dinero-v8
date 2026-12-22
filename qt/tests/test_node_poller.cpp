@@ -71,16 +71,19 @@ private Q_SLOTS:
     void replaces_optional_connections_and_punch_counters_on_every_sample() {
         TestablePoller p;
         QSignalSpy spy(&p, &NodePoller::identityUpdated);
+        QSignalSpy contribution(&p, &NodePoller::contributionStatsUpdated);
         p.feed("getnetworkinfo", QJsonDocument::fromJson(R"({
           "networkactive":true,"connections":4,"connections_in":1,"connections_out":3,
           "direct_inbound_observed":false,"relay_fallback_eligible":true,
-          "relay":{"registered":["relay1"],"directory":{"entries":7,"grace_pending":2}},
+          "relay":{"registered":["relay1"],"directory":{"entries":7,"grace_pending":2},"hints":{"received_self":92}},
+          "dynamic_p2p":{"peers":{"relay_peer_connections":4}},
+          "broadcasts":{"direct_messages":41,"relay_messages":5,"signed_relay_messages":18,"last_sent_at":1776384000},
           "quic_transport":{"listening":true,"sessions":1,"relay_data_ready":false},
           "nat":{"mapping":"endpoint_dependent","servers":2},
           "port_mapping":{"requested":true,"active":false},
           "self_reachability":[{"transport":"tcp","state":"verified"},{"transport":"tcp","state":"unverified"},
             {"transport":"quic","state":"verifying"}],
-          "hole_punch":{"attempts":6,"succeeded":3,"skipped":2,"failed":{"timeout":1,"refused":1,"mismatch":1},
+          "hole_punch":{"attempts":8,"succeeded":3,"skipped":2,"last_skip_reason":"endpoint_dependent","failed":{"timeout":1,"refused":1,"mismatch":1},
             "by_family":{"ipv4":{"attempts":6,"succeeded":3}}}
         })").object());
         const auto id = spy.last().at(0).value<NodeIdentity>();
@@ -104,9 +107,20 @@ private Q_SLOTS:
         QCOMPARE(id.punch.mismatch, 1);
         QCOMPARE(id.punch.refused, 1);
         QCOMPARE(id.punch.skipped, 2);
+        QCOMPARE(id.punch.lastSkipReason, QString("endpoint_dependent"));
+        QVERIFY(id.broadcasts.valid());
+        QCOMPARE(id.broadcasts.direct, 41);
+        QCOMPARE(id.broadcasts.relay, 5);
+        QCOMPARE(id.broadcasts.signedRelay, 18);
+        QCOMPARE(id.broadcasts.lastSentAt, 1776384000);
+        using dinero::qt::dashboard::ContributionStats;
+        QCOMPARE(contribution.last().at(0).value<ContributionStats>().hints_sent, 23);
         p.feed("getnetworkinfo", QJsonObject{{"networkactive",true},{"relay_fallback_eligible",true}});
         const auto next = spy.last().at(0).value<NodeIdentity>();
         QVERIFY(!next.punch.valid());
+        QVERIFY(next.punch.lastSkipReason.isEmpty());
+        QVERIFY(!next.broadcasts.valid());
+        QCOMPARE(contribution.last().at(0).value<ContributionStats>().hints_sent, -1);
         QCOMPARE(next.quic_sessions, -1);
         QVERIFY(!next.relay_data_ready.has_value());
         QCOMPARE(next.stun_replies, -1);

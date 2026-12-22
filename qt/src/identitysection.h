@@ -53,6 +53,8 @@ private:
     QLabel *status_{nullptr}, *incoming_{nullptr}, *outgoing_{nullptr};
     QLabel *height_{nullptr}, *peerEstimate_{nullptr};
     QLabel *punch_{nullptr}, *punchCaption_{nullptr}, *punchDetails_{nullptr};
+    QLabel *lastBroadcast_{nullptr}, *directBroadcasts_{nullptr};
+    QLabel *relayBroadcasts_{nullptr}, *signedBroadcasts_{nullptr};
     QLabel *tcp_{nullptr}, *quic_{nullptr}, *mapping_{nullptr}, *fallback_{nullptr};
     QLabel *nat_{nullptr}, *tor_{nullptr};
     QLabel *stun_{nullptr}, *relayData_{nullptr};

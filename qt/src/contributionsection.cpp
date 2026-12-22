@@ -85,7 +85,9 @@ ContributionSection::ContributionSection(QWidget* parent)
 
     circuits_value_         = new QLabel(QStringLiteral("0"));
     blocks_served_value_    = new QLabel(QStringLiteral("0"));
-    hints_sent_value_       = new QLabel(QStringLiteral("0"));
+    hints_sent_value_       = new QLabel(QStringLiteral("—"));
+    hints_sent_value_->setObjectName("ownRelayHintsSent");
+    hints_sent_value_->setToolTip(tr("Your node’s signed and unsigned relay announcements since startup."));
     peers_via_gossip_value_ = new QLabel(QStringLiteral("0"));
 
     stat_grid->addWidget(new QLabel(tr("Registrants active:")), 0, 0);
@@ -94,7 +96,7 @@ ContributionSection::ContributionSection(QWidget* parent)
     stat_grid->addWidget(blocks_served_value_,                  0, 3);
     stat_grid->addWidget(new QLabel(tr("Hints sent:")),         1, 0);
     stat_grid->addWidget(hints_sent_value_,                     1, 1);
-    stat_grid->addWidget(new QLabel(tr("Peers via gossip:")),   1, 2);
+    stat_grid->addWidget(new QLabel(tr("Hints from relays")),   1, 2);
     stat_grid->addWidget(peers_via_gossip_value_,               1, 3);
     root->addLayout(stat_grid);
 
@@ -125,7 +127,7 @@ ContributionSection::ContributionSection(QWidget* parent)
 void ContributionSection::setContributionStats(const ContributionStats& stats) {
     circuits_value_->setText(QString::number(stats.registrants_active));
     blocks_served_value_->setText(QString::number(stats.blocks_served_24h));
-    hints_sent_value_->setText(QString::number(stats.hints_sent));
+    hints_sent_value_->setText(stats.hints_sent < 0 ? QStringLiteral("—") : QString::number(stats.hints_sent));
     peers_via_gossip_value_->setText(QString::number(stats.peers_via_gossip));
     in_rate_label_->setText(formatBytesPerSec(stats.bytes_in_rate));
     out_rate_label_->setText(formatBytesPerSec(stats.bytes_out_rate));

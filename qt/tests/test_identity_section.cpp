@@ -5,6 +5,7 @@
 #include "identitysection.h"
 #include "dashboardtypes.h"
 
+#include <QDateTime>
 #include <QLabel>
 #include <QPushButton>
 #include <QLayout>
@@ -83,6 +84,42 @@ private Q_SLOTS:
         QCOMPARE(IdentitySection::miningLine(id), QString("Mining  —"));
         id.mining_reported = true;
         QCOMPARE(IdentitySection::miningLine(id), QString("Mining off"));
+    }
+
+    void reported_broadcasts_are_distinct_from_absent_idle_paused_and_offline() {
+        IdentitySection s;
+        NodeIdentity id;
+        id.subversion = "/dinerod:/";
+        QCOMPARE(IdentitySection::footerLine(id), QString("Dinero Core"));
+        id.subversion = "/dinerod:abc123/";
+        QVERIFY(IdentitySection::footerLine(id).contains("abc123"));
+        auto value = [&](const char* name) { return s.findChild<QLabel*>(name)->text(); };
+        s.onIdentityUpdated(id);
+        QCOMPARE(value("lastBroadcast"), QString("Not reported"));
+        QCOMPARE(value("relayBroadcasts"), QString("—"));
+        id.network_active = true;
+        id.broadcasts = {0, 0, 0, 0};
+        s.onIdentityUpdated(id);
+        QCOMPARE(value("lastBroadcast"), QString("None sent yet"));
+        QCOMPARE(value("directBroadcasts"), QString("0"));
+        id.network_active = false;
+        s.onIdentityUpdated(id);
+        QCOMPARE(value("lastBroadcast"), QString("Network paused"));
+        id.network_active = true;
+        id.broadcasts = {0, 112, 50, QDateTime::currentSecsSinceEpoch() - 125};
+        id.punch.skipped = 1;
+        id.punch.lastSkipReason = "endpoint_dependent";
+        s.onIdentityUpdated(id);
+        QCOMPARE(value("lastBroadcast"), QString("Last sent 2 min ago"));
+        QCOMPARE(value("relayBroadcasts"), QString("112"));
+        QCOMPARE(value("signedBroadcasts"), QString("50"));
+        QVERIFY(value("punchDetails").contains("different ports"));
+        s.onDaemonStateChanged(false);
+        QCOMPARE(value("lastBroadcast"), QString("Offline"));
+        QCOMPARE(value("relayBroadcasts"), QString("—"));
+        QVERIFY(!value("punchDetails").contains("different ports"));
+        s.onDaemonStateChanged(true);
+        QCOMPARE(value("lastBroadcast"), QString("Not reported"));
     }
 
     void daemon_degraded_clears_values_until_network_update() {

@@ -7,6 +7,7 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QDateTime>
 #include <QFrame>
 #include <QGridLayout>
 #include <QLabel>
@@ -28,6 +29,31 @@ QLabel* label(const QString& name, const QString& text = {}) {
     w->setWordWrap(true);
     return w;
 }
+
+// A static radio glyph identifies self-announcements. It is deliberately
+// independent of the node's inbound connectivity indicator.
+class BroadcastGlyph final : public QWidget {
+public:
+    BroadcastGlyph() {
+        setFixedSize(18, 18);
+        setStyleSheet(QStringLiteral("background:transparent; border:none;"));
+    }
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.translate(9, 9);
+        const QColor accent("#ffab55");
+        p.setPen(QPen(accent, 1.5, Qt::SolidLine, Qt::RoundCap));
+        p.setBrush(accent);
+        p.drawEllipse(QPointF(0, 0), 1, 1);
+        p.setBrush(Qt::NoBrush);
+        for (const int radius : {4, 7}) {
+            const QRectF ring(-radius, -radius, 2 * radius, 2 * radius);
+            for (const int angle : {-42, 138}) p.drawArc(ring, angle * 16, 84 * 16);
+        }
+    }
+};
 }
 
 // The arcs encode the live peer split. Never draw a percentage for an
@@ -86,6 +112,9 @@ IdentitySection::IdentitySection(QWidget* parent) : QWidget(parent) {
         QLabel#nodeCaption {color:#aabacb; font-weight:600; font-size:11px; letter-spacing:1px;}
         QLabel#incoming {color:#57d5ba; font-weight:600;}
         QLabel#outgoing {color:#ffab55; font-weight:600;}
+        QLabel#directBroadcasts, QLabel#relayBroadcasts, QLabel#signedBroadcasts {
+            color:#eef2f7; font-weight:600; font-size:17px;}
+        QLabel#lastBroadcast {color:#b1bfcd; font-size:12px;}
         QLabel#nodeFooter, QLabel#punchCaption, QLabel#peerEstimate, QLabel#pathCaption,
         QLabel#punchDetails, QLabel#connectivitySummary {color:#b1bfcd;}
         QLabel#nodeId {font-family:monospace; font-size:12px;}
@@ -146,8 +175,46 @@ IdentitySection::IdentitySection(QWidget* parent) : QWidget(parent) {
     tile(0, tr("Block height"), height_, peerEstimate_);
     punch_ = label("punchValue");
     punchCaption_ = label("punchCaption");
-    punch_->setToolTip(tr("Successful direct connections out of all hole-punch attempts since the node started. Skipped requests are counted separately."));
+    punch_->setToolTip(tr("Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown."));
     tile(1, tr("Hole punching"), punch_, punchCaption_);
+
+    auto* broadcasts = new QFrame;
+    broadcasts->setObjectName("nodeTile");
+    auto* activity = new QGridLayout(broadcasts);
+    activity->setContentsMargins(16, 10, 16, 10);
+    activity->setHorizontalSpacing(12);
+    activity->setVerticalSpacing(5);
+    auto* row = new QHBoxLayout;
+    row->setSpacing(7);
+    row->addWidget(new BroadcastGlyph);
+    row->addWidget(label("nodeCaption", tr("AUTOMATIC BROADCASTS")), 3);
+    lastBroadcast_ = label("lastBroadcast");
+    lastBroadcast_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    row->addWidget(lastBroadcast_, 2);
+    activity->addLayout(row, 0, 0, 1, 3);
+    auto counter = [&](int col, const QString& name, const QString& title, const QString& tip) {
+        auto* cell = new QHBoxLayout;
+        cell->setSpacing(7);
+        auto* value = label(name);
+        value->setWordWrap(false);
+        value->setAccessibleName(title);
+        auto* caption = label("pathCaption", title);
+        value->setToolTip(tip);
+        caption->setToolTip(tip);
+        cell->addWidget(value);
+        cell->addWidget(caption, 1);
+        activity->addLayout(cell, 1, col);
+        activity->setColumnStretch(col, 1);
+        return value;
+    };
+    directBroadcasts_ = counter(0, "directBroadcasts", tr("Direct"),
+        tr("Messages advertising this node’s own addresses to peers."));
+    relayBroadcasts_ = counter(1, "relayBroadcasts", tr("Relay hints"),
+        tr("Messages announcing routes through this node’s registered relays."));
+    signedBroadcasts_ = counter(2, "signedBroadcasts", tr("Signed hints"),
+        tr("Signed announcements of this node’s relay routes. Forwarded hints are excluded."));
+    broadcasts->setToolTip(tr("Outgoing messages per recipient since node startup. Delivery is not confirmed."));
+    metrics->addWidget(broadcasts, 1, 0, 1, 2);
 
     auto* paths = new QFrame;
     paths->setObjectName("nodeTile");
@@ -173,7 +240,7 @@ IdentitySection::IdentitySection(QWidget* parent) : QWidget(parent) {
     relayData_->setToolTip(tr("Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately."));
     stun_ = path(4, 2, tr("STUN"), "stunReplies");
     stun_->setToolTip(tr("Servers that answered the NAT check. Two replies help identify how the router maps connections."));
-    metrics->addWidget(paths, 1, 0, 1, 2);
+    metrics->addWidget(paths, 2, 0, 1, 2);
     root->addLayout(metrics);
 
     // The dashboard hosts this page in its advanced tab stack. Keep the
@@ -282,7 +349,41 @@ void IdentitySection::refreshConnectivityLabels() {
     if (hp.refused >= 0) outcomes << tr("%1 refused").arg(number(hp.refused));
     if (hp.mismatch >= 0) outcomes << tr("%1 mismatched").arg(number(hp.mismatch));
     if (hp.skipped >= 0) outcomes << tr("%1 skipped").arg(number(hp.skipped));
-    punchDetails_->setText(outcomes.isEmpty() ? tr("No breakdown reported") : outcomes.join("   ·   "));
+    QString details = outcomes.isEmpty() ? tr("No breakdown reported") : outcomes.join("   ·   ");
+    if (hp.skipped > 0) {
+        const auto& reason = hp.lastSkipReason;
+        if (reason == "endpoint_dependent")
+            details += tr("\nLast skip — a router assigned different ports for different destinations.");
+        else if (reason == "same_public_ipv4")
+            details += tr("\nLast skip — both nodes shared a public IPv4 address.");
+        else if (reason == "no_common_family")
+            details += tr("\nLast skip — the nodes had no IP version in common.");
+        else if (reason == "missing_candidate")
+            details += tr("\nLast skip — one node had no usable address.");
+    }
+    punchDetails_->setText(details);
+
+    const auto& b = id.broadcasts;
+    const bool known = b.valid();
+    directBroadcasts_->setText(number(known ? b.direct : -1));
+    relayBroadcasts_->setText(number(known ? b.relay : -1));
+    signedBroadcasts_->setText(number(known ? b.signedRelay : -1));
+    QString when;
+    QString timestamp;
+    if (!daemonOnline_) when = tr("Offline");
+    else if (!known) when = tr("Not reported");
+    else if (!b.lastSentAt) when = paused ? tr("Network paused") : tr("None sent yet");
+    else {
+        const auto age = QDateTime::currentSecsSinceEpoch() - b.lastSentAt;
+        const auto sent = QDateTime::fromSecsSinceEpoch(b.lastSentAt);
+        timestamp = QLocale().toString(sent, QLocale::ShortFormat);
+        if (age < 0 || age >= 86400) when = tr("Last sent %1").arg(timestamp);
+        else if (age < 60) when = tr("Sent just now");
+        else if (age < 3600) when = tr("Last sent %1 min ago").arg(number(age / 60));
+        else when = tr("Last sent %1 h ago").arg(number(age / 3600));
+    }
+    lastBroadcast_->setText(when);
+    lastBroadcast_->setToolTip(timestamp);
 
     const auto verified = [](NodeIdentity::Verification state) {
         if (state == NodeIdentity::Verified) return tr("Verified");
@@ -378,7 +479,13 @@ QString IdentitySection::miningLine(const NodeIdentity& id) {
 
 QString IdentitySection::footerLine(const NodeIdentity& id) {
     QStringList fields;
-    if (!id.subversion.isEmpty()) fields << id.subversion;
+    const QString prefix = QStringLiteral("/dinerod:");
+    if (id.subversion.startsWith(prefix) && id.subversion.endsWith('/')) {
+        const auto revision = id.subversion.mid(prefix.size(), id.subversion.size() - prefix.size() - 1);
+        fields << (revision.isEmpty() ? tr("Dinero Core") : tr("Dinero Core  %1").arg(revision));
+    } else if (!id.subversion.isEmpty()) {
+        fields << id.subversion;
+    }
     if (id.uptime.count() > 0) fields << tr("App uptime  %1 h %2 min")
         .arg(id.uptime.count() / 3600).arg(id.uptime.count() / 60 % 60);
     return fields.join("  ·  ");

@@ -149,7 +149,6 @@ private:
     qint64 last_relay_bytes_total_{0};
     bool   have_baseline_{false};
 
-    int    relay_hints_sent_{0};
     int    relay_hints_received_relay_{0};
 
     // Phase 2b — real values from getnetworkinfo.relay, replacing Phase 2a
