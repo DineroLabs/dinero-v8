@@ -81,6 +81,8 @@ void TestV3SetMetadata(sqlite3* db,const char* key,const std::string& value) {
 struct CanonicalRecoveryHistoricalFixture : WalletIndexOwnerFixture {
     std::shared_ptr<WalletService> wallet=std::make_shared<WalletService>();
     CanonicalRecoveryHistoricalFixture() {
+        // Option B configures Orchard on regtest; the base restores the profile.
+        MutableParams().orchard_activation_height=UINT32_MAX;MutableParams().orchard_branch_id=0;
         context.wallet=wallet;
         if(!wallet->Init(context))throw std::runtime_error("actual wallet Init");
         auto use=WalletService::AcquireWalletUse(wallet);auto index=ChainstateService::AcquireWalletIndexUse(source);

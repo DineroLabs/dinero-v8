@@ -696,7 +696,7 @@ int32_t nodecore_start(const char* datadir, const char* config_json) {
     const int locked_gate = dinero::nodecore::MaintenanceJournal::StartupGate(s.datadir);
     if (locked_gate != NODECORE_OK) return locked_gate;
 
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#if defined(DINERO_SHIELDED_REGTEST_FORK) && !defined(DINERO_TEST_SDK_ACTIVATION_SUBJECT)
     if (network == "regtest") {
         try {
             dinero::daemon::CheckRegtestPowDatadir(s.datadir, true);
@@ -758,7 +758,7 @@ int32_t nodecore_start(const char* datadir, const char* config_json) {
     // while they are enabled (daemon_app.cpp), so disable them explicitly.
     args_storage.push_back("--lightning.oracles.enable=0");
     std::string peer_argument = "--addnode=";
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#if defined(DINERO_SHIELDED_REGTEST_FORK) && !defined(DINERO_TEST_SDK_ACTIVATION_SUBJECT)
     if (network == "regtest" && (utreexo_stateless || addnode.empty())) {
         args_storage.insert(args_storage.end(), {"--listen=0", "--wallet.socket.enable=0", "--discover=0"});
         if (addnode.empty()) args_storage.push_back("--p2p.offline=1");

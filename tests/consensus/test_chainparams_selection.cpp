@@ -226,7 +226,11 @@ TEST(ChainParamsSelection, CatalogScheduleFingerprintsAndSnapshotBoundary) {
         EXPECT_EQ(dinero::ConsensusChecksum(profile),mainnet?
             "cfe4657542c39613f70aff6bd3989f7300fee6ec184e5c24e9a980e87373a229":chain==Chain::TESTNET?
             "d999b0b59cc9f9575e85f424e763a15a53e50c8e24b50c5a96268cb11d93cbf8":
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+            "9c50a482707b0d5aa3077b993742d88bcd00fd414783d43ac73a1fd3890b56ac");
+#else
             "521b2ce10c314a26c76d35d9359425e160b95f9e4730ca17e09759ca13309a25");
+#endif
         if(!mainnet)continue;
         auto predecessor=profile;predecessor.orchard_catalog_commitment_activation_height=UINT32_MAX;
         EXPECT_EQ(dinero::ConsensusChecksum(predecessor),

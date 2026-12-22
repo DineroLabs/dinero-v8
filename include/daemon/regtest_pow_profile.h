@@ -18,7 +18,8 @@ inline void CheckRegtestPowDatadir(const std::filesystem::path& path, bool enabl
     }
     if (!enabled) return;
     for (const auto& entry : std::filesystem::directory_iterator(path)) {
-        if (entry.path().filename() != "dinerod.lock" && entry.path().filename() != "dinerod.pid")
+        const auto name = entry.path().filename();
+        if (name != "dinerod.lock" && name != "dinerod.pid" && name != "dinero.conf")
             throw std::runtime_error("PoW profile requires a fresh datadir; no automatic migration");
     }
 }
