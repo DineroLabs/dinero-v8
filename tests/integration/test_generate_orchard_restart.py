@@ -15,6 +15,8 @@ from test_orchard_daemon_wallet_cycle import Node
 
 
 def main():
+    if not __debug__:
+        raise RuntimeError("This regtest requires Python assertions")
     assert len(sys.argv) == 3
     node = Node(sys.argv[1], sys.argv[2])
     print(f"Private isolated evidence: {node.root}", flush=True)
@@ -48,6 +50,20 @@ def main():
         assert header["previousblockhash"] == target_header["previousblockhash"] == parent
         assert header["merkleroot"] != target_header["merkleroot"], "coinbase repeated across restart"
         assert replacement != target
+        assert node.rpc("wallet.unlock", [node.password, 3600])["success"] is True
+        before = node.rpc("wallet.getbalance")
+        generated, = node.rpc("generate", [1])["blocks"]
+        assert node.rpc("getbestblockhash") == generated
+        assert node.rpc("getblockheader", [generated])["previousblockhash"] == replacement
+        # One old reward matures at this height. An equivalent new reward
+        # must be attributed to this wallet, not the walletless fixture.
+        def reward_credited():
+            after = node.rpc("wallet.getbalance")
+            return (after["confirmed"] == before["confirmed"] + 100 and
+                    after["immature"] == before["immature"])
+
+        node.wait(reward_credited, "generated reward credited to active wallet")
+        print("PASS generate mined an Orchard block for the selected wallet", flush=True)
         node.stop()
         print("PASS generatetoaddress replaced an invalidated Orchard block after restart", flush=True)
     finally:
