@@ -1,3 +1,14 @@
+# Daemon for suites about rules that end at Orchard: the legacy shielded pool,
+# pre-v6 snapshots and ordinary stateless sync. The Option B regtest activates
+# Orchard at h102, so there they run with it kept dormant.
+set(PRE_ORCHARD_DINEROD "$<TARGET_FILE:dinerod>")
+if(DINERO_SHIELDED_SOURCE_ARCHIVE AND TARGET dinerod)
+    set(PRE_ORCHARD_DINEROD "${CMAKE_CURRENT_BINARY_DIR}/dinerod-without-orchard")
+    file(GENERATE OUTPUT "${PRE_ORCHARD_DINEROD}"
+        CONTENT "#!/bin/sh\nexec \"$<TARGET_FILE:dinerod>\" --regtest-without-orchard \"$@\"\n"
+        FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+endif()
+
 # Phase E.3: Integration & Testing
 # Wallet Lifecycle + Fee Estimation + Transaction Assembly + Security Regression
 
@@ -670,7 +681,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_replay_e2e.sh)
     add_test(
         NAME AssumeUtxoReplayE2E
         COMMAND ${CMAKE_COMMAND} -E env
-            "DINEROD=$<TARGET_FILE:dinerod>"
+            "DINEROD=${PRE_ORCHARD_DINEROD}"
             bash ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_replay_e2e.sh
     )
     # NOTE: deliberately NOT labeled "integration" — the CI ctest lane runs
@@ -690,7 +701,7 @@ endif()
 add_test(
     NAME AssumeUtxoReplayPortFallback
     COMMAND ${CMAKE_COMMAND} -E env
-        "DINEROD=$<TARGET_FILE:dinerod>"
+        "DINEROD=${PRE_ORCHARD_DINEROD}"
         python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_replay_port_fallback.py
 )
 set_tests_properties(AssumeUtxoReplayPortFallback PROPERTIES
@@ -708,7 +719,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_promotion_race.sh)
     add_test(
         NAME AssumeUtxoPromotionRace
         COMMAND ${CMAKE_COMMAND} -E env
-            "DINEROD=$<TARGET_FILE:dinerod>"
+            "DINEROD=${PRE_ORCHARD_DINEROD}"
             bash ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_promotion_race.sh
     )
     # Deliberately NOT labeled "integration" — the CI ctest lane runs
@@ -730,7 +741,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_forward_connect.sh)
     add_test(
         NAME AssumeUtxoForwardConnect
         COMMAND ${CMAKE_COMMAND} -E env
-            "DINEROD=$<TARGET_FILE:dinerod>"
+            "DINEROD=${PRE_ORCHARD_DINEROD}"
             bash ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_forward_connect.sh
     )
     # NOT labeled "integration" — same CI label-exclude trap as above.
@@ -743,7 +754,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_forward_connect.sh)
     add_test(
         NAME AssumeUtxoCorruptCheckpointRecovery
         COMMAND ${CMAKE_COMMAND} -E env
-            "DINEROD=$<TARGET_FILE:dinerod>"
+            "DINEROD=${PRE_ORCHARD_DINEROD}"
             "MUTATOR=$<TARGET_FILE:utreexo_checkpoint_mutator>"
             "CORRUPTION_RECOVERY_MODE=1"
             "BASE_HEIGHT=120"
@@ -766,7 +777,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_forward_connect.sh)
     add_test(
         NAME AssumeUtxoIncompleteReorgRecovery
         COMMAND ${CMAKE_COMMAND} -E env
-            "DINEROD=$<TARGET_FILE:dinerod>"
+            "DINEROD=${PRE_ORCHARD_DINEROD}"
             "MUTATOR=$<TARGET_FILE:utreexo_checkpoint_mutator>"
             "CORRUPTION_RECOVERY_MODE=1"
             "INCOMPLETE_REORG_MODE=1"
@@ -793,7 +804,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_forward_connect.sh)
     add_test(
         NAME AssumeUtxoPrebaseSpendStatelessUndo
         COMMAND ${CMAKE_COMMAND} -E env
-            "DINEROD=$<TARGET_FILE:dinerod>"
+            "DINEROD=${PRE_ORCHARD_DINEROD}"
             "PREBASE_SPEND_MODE=1"
             "BASE_HEIGHT=120"
             "POST_BASE_K=5"
@@ -817,7 +828,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_forward_connect.sh)
     add_test(
         NAME AssumeUtxoPrebaseMempoolResolution
         COMMAND ${CMAKE_COMMAND} -E env
-            "DINEROD=$<TARGET_FILE:dinerod>"
+            "DINEROD=${PRE_ORCHARD_DINEROD}"
             "PREBASE_MEMPOOL_MODE=1"
             "BASE_HEIGHT=120"
             "SRC_PREBASE_H=3"
@@ -847,7 +858,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_forward_connect.sh)
     add_test(
         NAME AssumeUtxoSnapshotRotationSelfHeal
         COMMAND ${CMAKE_COMMAND} -E env
-            "DINEROD=$<TARGET_FILE:dinerod>"
+            "DINEROD=${PRE_ORCHARD_DINEROD}"
             "SNAPSHOT_ROTATION_SELFHEAL_MODE=1"
             "SELFHEAL_H_GONE=40"
             "SELFHEAL_H_NEW=80"
@@ -871,7 +882,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_late_wallet_import.sh)
     add_test(
         NAME AssumeUtxoLateWalletImport
         COMMAND ${CMAKE_COMMAND} -E env
-            "DINEROD=$<TARGET_FILE:dinerod>"
+            "DINEROD=${PRE_ORCHARD_DINEROD}"
             bash ${CMAKE_CURRENT_SOURCE_DIR}/test_assumeutxo_late_wallet_import.sh
     )
     # The broad CI lane excludes integration tests, so tests.yml invokes this
@@ -2721,4 +2732,44 @@ if(UNIX AND NOT IOS AND NOT DINERO_ENABLE_COMPACT_REGTEST AND TARGET dinerod)
       --ordinary-only)
   set_tests_properties(CompactDefaultActivation PROPERTIES
     LABELS "integration;e2e;shielded;consensus;mandatory" TIMEOUT 120 RUN_SERIAL TRUE)
+endif()
+
+# These take the daemon from ENVIRONMENT; see PRE_ORCHARD_DINEROD above.
+if(DINERO_SHIELDED_SOURCE_ARCHIVE AND TARGET dinerod)
+    foreach(name IN ITEMS
+        CSNRecoveryShieldedApply
+        CSNShieldedReorgInvertibility
+        CSNShieldedSpendSync
+        CSNSnapshotHistory
+        CSNSnapshotProofRestart
+        ShieldedAuthRelayLifecycle
+        ShieldedDaemonRestartEquivalence
+        ShieldedEpochResetBoundary
+        ShieldedEpochResetStateless
+        ShieldedMigrationDaemonMarker
+        ShieldedNullifierCrashBoundary
+        ShieldedOutgoingRecoveryLifecycle
+        ShieldedOutputsRpcFeed
+        ShieldedPromotionBoundary
+        ShieldedReorgDisconnectRestartEquivalence
+        ShieldedReorgSecondRestartInvalidityEquivalence
+        ShieldedRootMultinodeDeepReorg
+        ShieldedRpcShieldEndToEnd
+        ShieldedRpcTransferAddressedDetectEndToEnd
+        ShieldedRpcTransferAddressedEndToEnd
+        ShieldedRpcTransferEndToEnd
+        ShieldedRpcTransferMultiEndToEnd
+        ShieldedRpcUnshieldEndToEnd
+        ShieldedTipPersistRestartEquivalence
+        ShieldedWalletRejectRollback
+        SixtySecondShieldedLifecycle
+        SnapshotBindingMutations
+        SnapshotNullifierRestart
+        StatefulSnapshotRestart)
+        if(TEST ${name})
+            get_test_property(${name} ENVIRONMENT test_env)
+            string(REPLACE "DINEROD=$<TARGET_FILE:dinerod>" "DINEROD=${PRE_ORCHARD_DINEROD}" test_env "${test_env}")
+            set_tests_properties(${name} PROPERTIES ENVIRONMENT "${test_env}")
+        endif()
+    endforeach()
 endif()

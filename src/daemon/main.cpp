@@ -774,6 +774,7 @@ void print_usage(const char* program_name) {
     std::cout << "  --regtest                  Use regression test network\n";
 #ifdef DINERO_SHIELDED_REGTEST_FORK
     std::cout << "  --dinero-light-regtest     Commit the Orchard catalog for private mobile regtest peers\n";
+    std::cout << "  --regtest-without-orchard  Keep Orchard dormant, for legacy shielded pool tests\n";
 #endif
     std::cout << "  --regtest-enforce-pow      Enforce PoW/ASERT in an isolated fresh regtest datadir\n";
     std::cout << "  --testnet           Use test network\n";
@@ -854,6 +855,7 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
     bool use_regtest = false;
     bool regtest_enforce_pow = false;
     bool private_light_regtest = false;
+    bool regtest_without_orchard = false;
     bool explicit_datadir = false;
     bool run_as_daemon = false;
     bool do_reindex = false;
@@ -887,6 +889,12 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
             private_light_regtest = true;
 #else
             std::cerr << "Dinero light regtest profile is not compiled\n"; return 1;
+#endif
+        } else if (arg == "--regtest-without-orchard") {
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+            regtest_without_orchard = true;
+#else
+            std::cerr << "Orchard is already dormant on this build's regtest\n"; return 1;
 #endif
         } else if (arg == "--regtest-enforce-pow") {
             regtest_enforce_pow = true;
@@ -1426,6 +1434,20 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
 
     dinero::SelectParams(chain);
     std::cout << "[Network] Chain parameters initialized: " << dinero::ChainToString(chain) << "\n";
+
+    // REGTEST test-only: this build retires the legacy shielded pool at h102,
+    // two blocks after the first coinbase matures. Suites for that pool need a
+    // chain where it stays open.
+    if (regtest_without_orchard) {
+        if (chain != dinero::Chain::REGTEST || private_light_regtest) {
+            std::cerr << "[FATAL] --regtest-without-orchard is REGTEST-only and excludes --dinero-light-regtest\n";
+            return 1;
+        }
+        auto& mp = dinero::MutableParams();
+        mp.orchard_activation_height = UINT32_MAX;
+        mp.orchard_branch_id = 0;
+        std::cout << "[Network] REGTEST: Orchard kept dormant (test-only)\n";
+    }
 
     // REGTEST test-only override: force the shielded epoch reset + cv-binding
     // activation to a low height so the boundary/reorg regtest can exercise the

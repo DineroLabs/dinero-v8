@@ -5,7 +5,15 @@
 din::Json rpc_context_wallet_recoversnapshot(const ExecutionContext&,const din::Json&);
 namespace dinero {
 namespace {
+// Recovery needs a pre-Orchard source above h105; the Option B regtest
+// activates at h102. A normal build is already dormant.
+struct OrchardDormant {
+    uint32_t height=MutableParams().orchard_activation_height,branch=MutableParams().orchard_branch_id;
+    OrchardDormant(){MutableParams().orchard_activation_height=UINT32_MAX;MutableParams().orchard_branch_id=0;}
+    ~OrchardDormant(){MutableParams().orchard_activation_height=height;MutableParams().orchard_branch_id=branch;}
+};
 struct SnapshotWalletRecoveryFixture:WalletIndexOwnerFixture {
+    OrchardDormant dormant;
     SnapshotWalletSourceFixture base{105};
     std::vector<Block> chain;
     assumeutxo::AssumeUtxoReplayEngine replay;
