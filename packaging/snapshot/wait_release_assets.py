@@ -16,7 +16,7 @@ import time
 
 # Keep the tag-time check independent of the download directory. The catalog
 # parity test covers each full-v6 release group, including recovery snapshots.
-FULL_V6_HEIGHTS = (205346, 198077, 169068, 167856, 163965, 155650, 153578, 153051)
+FULL_V6_HEIGHTS = (206275, 198077, 169068, 167856, 163965, 155650, 153578, 153051)
 
 
 def release_group(height: int) -> tuple[str, ...]:
