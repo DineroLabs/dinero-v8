@@ -14202,13 +14202,16 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
     // boundary commits, subsequent root passes use its selected Orchard state.
     // Compact owners and actual replacements keep independent whole-branch
     // preparation.
+    // Below the boundary's parent, the ordinary blocks up to that parent need no
+    // Orchard preparation at all: connect them first for the same reason.
     if (disconnect_path.empty() && connect_path.size()>1 && active_tip_ &&
         fork_point==active_tip_ && consensus_utxo_set_ && !compact_startup_ &&
-        !GetConfig().utreexo_stateless &&
-        (consensus::OrchardActiveForHeight(Params(),active_tip_->height) ||
-         uint64_t(active_tip_->height)+1==Params().orchard_activation_height)) {
-        connect_path.resize(1);
-        best_candidate=connect_path.front();
+        !GetConfig().utreexo_stateless) {
+        const uint64_t next=uint64_t(active_tip_->height)+1;
+        const uint64_t activation=Params().orchard_activation_height;
+        if (next>=activation) connect_path.resize(1);
+        else if (connect_path.back()->height>=activation) connect_path.resize(activation-next);
+        best_candidate=connect_path.back();
     }
 #endif
 
