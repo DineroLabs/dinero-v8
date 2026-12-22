@@ -129,6 +129,7 @@ TEST_F(OrchardPoolConflicts, AllActionIdentitiesSurviveBodyCopyAndBlockExtractio
     const auto shield=orchard::TransactionEnvelope::Create(0,{},{{1000,{0x51}}},100,load("combined-shield.bundle"));
     EXPECT_EQ(shield.UnverifiedFacts().flags & 1,0); // Disabled spends still have action nullifiers.
 }
+#ifdef DINERO_SHIELDED_REGTEST_FORK
 TEST_F(OrchardPoolConflicts, MigrationBlockEffectsIncludeTheHistoricalExitNullifier) {
     const auto tx=migration();ASSERT_TRUE(tx.IsDinero());
     const auto body=MempoolTransaction::FromOrchard(tx);
@@ -177,6 +178,12 @@ TEST_F(OrchardPoolConflicts, OptionBForkEvictsOldOrchardAndRetainsNativeMigratio
     EXPECT_EQ(pool.onBlockConnected(ConnectedBlockEffects{},120),1U);
     EXPECT_EQ(ids(pool),std::vector<uint256>{native.GetTxid().AsUint256()});
 }
+#else
+TEST_F(OrchardPoolConflicts, NormalBuildRefusesPrivateMigrationEnvelope) {
+    try {(void)migration();FAIL()<<"Option B migration decoded without the fork";}
+    catch(const std::exception& error) {EXPECT_STREQ(error.what(),"invalid draft Orchard transaction envelope");}
+}
+#endif
 TEST_F(OrchardPoolConflicts, ConflictAndDescendantsAbandonThenPublish) {
     const auto body=MempoolTransaction::FromOrchard(envelope());ASSERT_GT(body.OutputCount(),0U);
     const auto child=ordinary({{body.GetTxid(),0}},21),grandchild=ordinary({{child.GetTxid(),0}},22),survivor=ordinary({},23);
