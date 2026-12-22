@@ -1481,10 +1481,12 @@ endif()
 include(cmake/MempoolConsumers.cmake)
 
 
-if(BUILD_TESTING AND DINERO_SHIELDED_SOURCE_ARCHIVE AND TARGET dinerod AND TARGET migrate_shielded_datadir)
-  add_test(NAME DineroPinnedSources COMMAND python3 -B
+if(BUILD_TESTING AND DINERO_SHIELDED_SOURCE_ARCHIVE)
+  add_test(NAME DineroPinnedSources COMMAND "${Python3_EXECUTABLE}" -B
     "${CMAKE_SOURCE_DIR}/rust/shielded_fork/tests/check_record.py")
   set_tests_properties(DineroPinnedSources PROPERTIES TIMEOUT 120 LABELS "orchard")
+endif()
+if(BUILD_TESTING AND DINERO_SHIELDED_SOURCE_ARCHIVE AND TARGET dinerod AND TARGET migrate_shielded_datadir)
   add_executable(dinero_migration_block_fixture EXCLUDE_FROM_ALL
     rust/shielded_fork/audit/migration_block_fixture.cpp)
   target_link_libraries(dinero_migration_block_fixture PRIVATE dinero_orchard_snapshot dinero_orchard_block_context)

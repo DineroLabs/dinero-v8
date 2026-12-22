@@ -46,8 +46,24 @@ if(NOT ORCHARD_RUST_TOOLCHAIN)
 endif()
 include("${CMAKE_CURRENT_SOURCE_DIR}/OrchardRustInputs.cmake")
 set(ORCHARD_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/cargo")
-if(WIN32 AND DINERO_SHIELDED_SOURCE_ARCHIVE)
-  message(FATAL_ERROR "The Option B regtest SDK currently builds on Unix, Apple and Android targets")
+set(ORCHARD_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml")
+set(FORK_CARGO_ENV "")
+if(DINERO_SHIELDED_SOURCE_ARCHIVE)
+  set(FORK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../shielded_fork")
+  set(ORCHARD_MANIFEST "${FORK_ROOT}/Cargo.toml")
+  string(REPLACE "dinero_orchard_backend" "dinero_shielded_fork" ORCHARD_ARCHIVE_NAME "${ORCHARD_ARCHIVE_NAME}")
+  set(FORK_CARGO_ENV "CARGO_HOME=${FORK_ROOT}/build/cargo-home" "CARGO_NET_OFFLINE=true")
+  find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter)
+  set(FORK_PREPARE "${Python3_EXECUTABLE}" "${FORK_ROOT}/prepare.py" "${DINERO_SHIELDED_SOURCE_ARCHIVE}" --if-current)
+  set(FORK_STAMP "${CMAKE_CURRENT_BINARY_DIR}/private-domains.ready")
+  add_custom_command(OUTPUT "${FORK_STAMP}"
+    COMMAND ${FORK_PREPARE}
+    COMMAND "${CMAKE_COMMAND}" -E touch "${FORK_STAMP}"
+    DEPENDS "${DINERO_SHIELDED_SOURCE_ARCHIVE}" "${FORK_ROOT}/prepare.py" "${FORK_ROOT}/modifications.json" "${FORK_ROOT}/domains.txt"
+      "${FORK_ROOT}/window-hints.txt" "${FORK_ROOT}/params/src/main.rs" "${FORK_ROOT}/params/Cargo.toml" "${FORK_ROOT}/params/Cargo.lock"
+    VERBATIM)
+  file(GLOB FORK_SOURCES CONFIGURE_DEPENDS "${FORK_ROOT}/src/*.rs")
+  list(APPEND ORCHARD_RUST_INPUTS "${FORK_STAMP}" "${FORK_ROOT}/Cargo.lock" "${ORCHARD_MANIFEST}" ${FORK_SOURCES})
 endif()
 if(WIN32)
   find_program(ORCHARD_RUSTC rustc HINTS "$ENV{USERPROFILE}/.cargo/bin" REQUIRED)
@@ -60,12 +76,19 @@ if(WIN32)
   set(ORCHARD_CARGO_TEST_TARGET --target "${ORCHARD_RUST_TARGET}")
   set(ORCHARD_ARCHIVE "${ORCHARD_TARGET_DIR}/${ORCHARD_RUST_TARGET}/release/${ORCHARD_ARCHIVE_NAME}")
   set(ORCHARD_NATIVE_LINK_RESPONSE "${CMAKE_CURRENT_BINARY_DIR}/orchard-native-libraries.rsp")
+  if(DINERO_SHIELDED_SOURCE_ARCHIVE)
+    # The library report below compiles the crate while configuring.
+    execute_process(COMMAND ${FORK_PREPARE} RESULT_VARIABLE FORK_PREPARE_RESULT)
+    if(NOT FORK_PREPARE_RESULT EQUAL 0)
+      message(FATAL_ERROR "Option B sources could not be prepared")
+    endif()
+  endif()
   # Visual Studio does not expand an @response file supplied through a target's
   # linker properties. Obtain rustc's checked native-library report while
   # configuring, then give the actual libraries to CMake's link graph.
-  execute_process(COMMAND ${CMAKE_COMMAND}
+  execute_process(COMMAND ${CMAKE_COMMAND} -E env ${FORK_CARGO_ENV} ${CMAKE_COMMAND}
       "-DCARGO=${ORCHARD_CARGO}" "-DRUST_TOOLCHAIN=${ORCHARD_RUST_TOOLCHAIN}"
-      "-DMANIFEST=${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml" "-DTARGET_DIR=${ORCHARD_TARGET_DIR}"
+      "-DMANIFEST=${ORCHARD_MANIFEST}" "-DTARGET_DIR=${ORCHARD_TARGET_DIR}"
       "-DARCHIVE=${ORCHARD_ARCHIVE}" "-DLINK_RESPONSE=${ORCHARD_NATIVE_LINK_RESPONSE}"
       "-DBUILD_CONFIG=Release" -P "${CMAKE_CURRENT_SOURCE_DIR}/BuildMsvcRust.cmake"
     RESULT_VARIABLE ORCHARD_NATIVE_REPORT_RESULT)
@@ -78,9 +101,9 @@ if(WIN32)
     message(FATAL_ERROR "Orchard MSVC native-library report is empty")
   endif()
   add_custom_command(OUTPUT "${ORCHARD_ARCHIVE}" "${ORCHARD_NATIVE_LINK_RESPONSE}"
-    COMMAND ${CMAKE_COMMAND}
+    COMMAND ${CMAKE_COMMAND} -E env ${FORK_CARGO_ENV} ${CMAKE_COMMAND}
       "-DCARGO=${ORCHARD_CARGO}" "-DRUST_TOOLCHAIN=${ORCHARD_RUST_TOOLCHAIN}"
-      "-DMANIFEST=${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml" "-DTARGET_DIR=${ORCHARD_TARGET_DIR}"
+      "-DMANIFEST=${ORCHARD_MANIFEST}" "-DTARGET_DIR=${ORCHARD_TARGET_DIR}"
       "-DARCHIVE=${ORCHARD_ARCHIVE}" "-DLINK_RESPONSE=${ORCHARD_NATIVE_LINK_RESPONSE}"
       "-DBUILD_CONFIG=$<CONFIG>" -P "${CMAKE_CURRENT_SOURCE_DIR}/BuildMsvcRust.cmake"
     DEPENDS ${ORCHARD_RUST_INPUTS} Cargo.toml Cargo.lock rust-toolchain.toml src/lib.rs src/frontier.rs src/wallet.rs
@@ -122,22 +145,8 @@ else()
   else()
     set(ORCHARD_ARCHIVE "${ORCHARD_TARGET_DIR}/release/${ORCHARD_ARCHIVE_NAME}")
   endif()
-  set(ORCHARD_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml")
   if(DINERO_SHIELDED_SOURCE_ARCHIVE)
-    set(FORK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../shielded_fork")
-    set(ORCHARD_MANIFEST "${FORK_ROOT}/Cargo.toml")
-    string(REPLACE "dinero_orchard_backend" "dinero_shielded_fork" ORCHARD_ARCHIVE "${ORCHARD_ARCHIVE}")
-    find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter)
-    set(FORK_STAMP "${CMAKE_CURRENT_BINARY_DIR}/private-domains.ready")
-    add_custom_command(OUTPUT "${FORK_STAMP}"
-      COMMAND "${Python3_EXECUTABLE}" "${FORK_ROOT}/prepare.py" "${DINERO_SHIELDED_SOURCE_ARCHIVE}" --if-current
-      COMMAND "${CMAKE_COMMAND}" -E touch "${FORK_STAMP}"
-      DEPENDS "${DINERO_SHIELDED_SOURCE_ARCHIVE}" "${FORK_ROOT}/prepare.py" "${FORK_ROOT}/modifications.json" "${FORK_ROOT}/domains.txt"
-        "${FORK_ROOT}/window-hints.txt" "${FORK_ROOT}/params/src/main.rs" "${FORK_ROOT}/params/Cargo.toml" "${FORK_ROOT}/params/Cargo.lock"
-      VERBATIM)
-    file(GLOB FORK_SOURCES CONFIGURE_DEPENDS "${FORK_ROOT}/src/*.rs")
-    list(APPEND ORCHARD_RUST_INPUTS "${FORK_STAMP}" "${FORK_ROOT}/Cargo.lock" "${ORCHARD_MANIFEST}" ${FORK_SOURCES})
-    list(APPEND ORCHARD_CARGO_ENV "CARGO_HOME=${FORK_ROOT}/build/cargo-home" "CARGO_NET_OFFLINE=true")
+    list(APPEND ORCHARD_CARGO_ENV ${FORK_CARGO_ENV})
   endif()
 add_custom_command(OUTPUT "${ORCHARD_ARCHIVE}"
   COMMAND ${CMAKE_COMMAND} -E env ${ORCHARD_CARGO_ENV}
