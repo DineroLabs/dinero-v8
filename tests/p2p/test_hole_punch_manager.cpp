@@ -288,6 +288,59 @@ TEST(HolePunchManager, StaleCandidateTimesOutAndBacksOff) {
     EXPECT_EQ(a.mgr->test_punch_stats().offers_sent, 2u) << "no new attempt after the backoff";
 }
 
+TEST(HolePunchManager, BothPeersSkipIncompatibleFamiliesAndRetryTogether) {
+    Node a, b;
+    a.Listen();
+    const auto bp = b.Listen();
+    PunchCandidates v4;
+    v4.v4 = Addr4(bp);
+    b.mgr->test_set_local_punch_candidates(v4);
+    Leg leg(25131, 25132);
+    const auto [ak, bk] = Relay(a, b, leg, 0xAB1);
+    ASSERT_TRUE(TickUntil({&a, &b}, [&] { return a.mgr->punch_stats().skipped == 1; }));
+    a.Advance(11s);
+    b.Advance(11s);
+    TickAll({&a, &b});
+    for (auto* n : {&a, &b}) {
+        const auto stats = n->mgr->punch_stats();
+        EXPECT_EQ(stats.skipped, 1u);
+        EXPECT_EQ(stats.last_skip_reason, "no_common_family");
+        EXPECT_EQ(stats.timeout, 0u);
+        EXPECT_EQ(stats.probes_sent, 0u);
+        EXPECT_EQ(stats.dials, 0u);
+    }
+    EXPECT_TRUE(Proven(*a.mgr, ak));
+    EXPECT_TRUE(Proven(*b.mgr, bk));
+    b.mgr->test_set_local_punch_candidates(Cands(bp));
+    TickAll({&a, &b});
+    EXPECT_EQ(a.mgr->punch_stats().offers_sent, 1u);
+    // Just beyond the original backoff. An acceptor that waited for GO
+    // would still be backing off and would discard this valid second offer.
+    a.Advance(dinero::p2p::kPunchFailureBackoff - 10s);
+    b.Advance(dinero::p2p::kPunchFailureBackoff - 10s);
+    ASSERT_TRUE(TickUntil({&a, &b}, [&] {
+        return a.mgr->punch_stats().succeeded && b.mgr->punch_stats().succeeded;
+    }));
+    EXPECT_TRUE(Proven(*a.mgr, Key6(bp)));
+    EXPECT_EQ(a.mgr->punch_stats().offers_sent, 2u);
+    EXPECT_EQ(b.mgr->punch_stats().answers_sent, 2u);
+}
+
+TEST(HolePunchManager, AcceptorWithNoCandidateAnswersWithoutWaitingForGo) {
+    Node a, b;
+    a.Listen();
+    b.Listen();
+    b.mgr->test_set_local_punch_candidates(PunchCandidates{});
+    Leg leg(25133, 25134);
+    Relay(a, b, leg, 0xAB2);
+    ASSERT_TRUE(TickUntil({&a, &b}, [&] { return a.mgr->punch_stats().skipped == 1; }));
+    EXPECT_EQ(a.mgr->punch_stats().last_skip_reason, "missing_candidate");
+    EXPECT_EQ(b.mgr->punch_stats().last_skip_reason, "missing_candidate");
+    EXPECT_EQ(b.mgr->punch_stats().answers_sent, 1u);
+    EXPECT_EQ(a.mgr->punch_stats().gos_sent, 0u);
+    EXPECT_EQ(b.mgr->punch_stats().probes_sent, 0u);
+}
+
 // Review Focus 4 (and the no-inbound-slot case): B refuses A's Initial.
 TEST(HolePunchManager, AcceptorWithoutInboundSlotFailsCleanly) {
     Node a, b;
