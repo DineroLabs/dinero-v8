@@ -6,6 +6,7 @@
 #include "dashboardtypes.h"
 
 #include <QLabel>
+#include <QPushButton>
 #include <QLayout>
 #include <QWidget>
 #include <QtTest/QtTest>
@@ -20,19 +21,19 @@ private Q_SLOTS:
     void does_not_push_dashboard_controls_below_the_viewport() {
         IdentitySection s;
         QVERIFY(s.layout() != nullptr);
-        // Header, connectivity summary, and the optional identity details.
-        // An expanding spacer here previously consumed the Command-K panel
-        // and hid the Advanced details control below this section.
-        QCOMPARE(s.layout()->count(), 3);
+        s.resize(480, 660);
+        s.show();
+        QCoreApplication::processEvents();
+        QVERIFY(s.layout()->heightForWidth(480) < 510);
+        QCOMPARE(s.layout()->expandingDirections() & Qt::Vertical, Qt::Orientations{});
     }
 
     void technical_identity_details_are_hidden_by_default() {
         IdentitySection s;
-        auto* details = s.findChild<QWidget*>(QStringLiteral("advancedIdentityDetails"));
-        QVERIFY(details != nullptr);
-        QVERIFY(details->isHidden());
-        s.setAdvancedVisible(true);
-        QVERIFY(!details->isHidden());
+        auto* details = s.diagnosticsPage();
+        QVERIFY(details && details->isHidden());
+        auto* copy = details->findChild<QPushButton*>();
+        QVERIFY(copy && !copy->isEnabled());
     }
 
     void formats_node_id_in_4char_groups() {
@@ -64,105 +65,71 @@ private Q_SLOTS:
         auto* summary = s.findChild<QLabel*>(
             QStringLiteral("connectivitySummary"));
         QVERIFY(summary != nullptr);
-        QCOMPARE(summary->text(), QStringLiteral("● Direct active"));
+        QCOMPARE(summary->text(), QStringLiteral("Direct address advertised"));
     }
 
-    void relay_service_off_when_disabled() {
-        IdentitySection s;
+    void registration_does_not_imply_active_circuits() {
         NodeIdentity id;
-        id.is_relay_active = false;
-        s.onIdentityUpdated(id);
-
-        const auto labels = s.findChildren<QLabel*>();
-        bool found = false;
-        for (auto* l : labels) {
-            if (l->text().contains("RELAY SERVICE · OFF")) found = true;
-        }
-        QVERIFY(found);
-    }
-
-    void relay_service_ready_with_zero_active_circuits() {
-        IdentitySection s;
-        NodeIdentity id;
-        s.onIdentityUpdated(id);
-        s.onRelayServiceStatusUpdated(true);
-
-        const auto labels = s.findChildren<QLabel*>();
-        bool found = false;
-        for (auto* l : labels) {
-            if (l->text().contains(
-                    "RELAY SERVICE · READY · 0 active circuits")) {
-                found = true;
-            }
-        }
-        QVERIFY(found);
-    }
-
-    void active_relay_circuits_include_count_and_grace() {
-        IdentitySection s;
-        NodeIdentity id;
-        id.is_relay_active   = true;
+        id.network_reported = true;
+        QCOMPARE(IdentitySection::relayingLine(id), QString("Relay service inactive"));
+        QCOMPARE(IdentitySection::relayingLine(id, true), QString("Relay service enabled"));
+        id.is_relay_active = true;
         id.registrants_count = 2;
-        id.grace_count       = 1;
-        s.onIdentityUpdated(id);
-
-        const auto labels = s.findChildren<QLabel*>();
-        bool found = false;
-        for (auto* l : labels) {
-            if (l->text().contains(
-                    "RELAY SERVICE · ACTIVE · 2 active circuits · 1 in grace"))
-                found = true;
-        }
-        QVERIFY(found);
+        id.grace_count = 1;
+        const auto description = IdentitySection::relayingLine(id);
+        QVERIFY(description.contains("2 registrations"));
+        QVERIFY(description.contains("1 in grace"));
+        QVERIFY(!description.contains("circuits"));
+        QCOMPARE(IdentitySection::miningLine(id), QString("Mining  —"));
+        id.mining_reported = true;
+        QCOMPARE(IdentitySection::miningLine(id), QString("Mining off"));
     }
 
-    void mining_line_off_when_inactive() {
+    void daemon_degraded_clears_values_until_network_update() {
         IdentitySection s;
         NodeIdentity id;
-        id.is_mining = false;
+        id.network_reported = true;
+        id.connections = 6;
+        id.punch.attempts = 6;
+        id.punch.succeeded = 4;
         s.onIdentityUpdated(id);
-
-        const auto labels = s.findChildren<QLabel*>();
-        bool found = false;
-        for (auto* l : labels) {
-            if (l->text().contains("MINING · OFF")) found = true;
-        }
-        QVERIFY(found);
-    }
-
-    void daemon_degraded_marks_unreachable_red() {
-        IdentitySection s;
+        auto value = [&](const char* name) { return s.findChild<QLabel*>(name)->text(); };
+        QCOMPARE(value("punchValue"), QString("4 of 6"));
         s.onDaemonStateChanged(false);
-        const auto labels = s.findChildren<QLabel*>();
-        bool found = false;
-        for (auto* l : labels) {
-            if (l->text().contains("Offline") &&
-                l->styleSheet().contains("color: #c33")) {
-                found = true;
-            }
-        }
-        QVERIFY(found);
+        id.is_mining = true;
+        s.onIdentityUpdated(id);
+        QCOMPARE(value("nodeStatus"), QString("Offline"));
+        QCOMPARE(value("nodePeerCount"), QString("—"));
+        QCOMPARE(value("punchValue"), QString("—"));
+        s.onDaemonStateChanged(true);
+        QCOMPARE(value("nodeStatus"), QString("Checking…"));
+        QCOMPARE(value("nodePeerCount"), QString("—"));
+        id.punch = {};
+        id.punch.attempts = id.punch.succeeded = 0;
+        s.onIdentityUpdated(id);
+        QCOMPARE(value("nodeStatus"), QString("Connected"));
+        QCOMPARE(value("punchValue"), QString("No attempts"));
     }
 
-    void relay_status_is_plain_language_and_reassuring() {
+    void no_unobserved_routes_or_public_endpoint_in_summary() {
+        IdentitySection s;
         NodeIdentity id;
-        id.reachability = NodeIdentity::BEHIND_RELAY;
-        const QString text = IdentitySection::reachabilityLine(id);
-        QVERIFY(text.contains(QStringLiteral("Connected securely through a Dinero relay")));
-        QVERIFY(text.contains(QStringLiteral("recovery is automatic")));
-        QVERIFY(!text.contains(QStringLiteral("BEHIND-RELAY")));
-        QVERIFY(!text.contains(QStringLiteral("NAT'd")));
-    }
-
-    void unified_connectivity_summary_names_available_paths() {
-        NodeIdentity id;
-        id.reachability = NodeIdentity::BEHIND_RELAY;
+        id.network_reported = true;
         id.outbound_connections = 4;
+        id.local_addr = "192.0.2.1";
         id.relay_fallback_eligible = true;
-        const QString text = IdentitySection::connectivitySummaryLine(
-            id, true);
-        QCOMPARE(text, QStringLiteral(
-            "● Direct outbound active · Relay fallback ready · Tor active"));
+        s.onIdentityUpdated(id);
+        auto* relay = s.findChild<QLabel*>("relayFallback");
+        QCOMPARE(relay->text(), QString("Eligible"));
+        const auto text = IdentitySection::connectivitySummaryLine(id, true);
+        QCOMPARE(text, QString("Outbound peers connected  ·  Tor active"));
+        QVERIFY(!text.contains(id.local_addr));
+        id.registered_relays = 2;
+        s.onIdentityUpdated(id);
+        QCOMPARE(relay->text(), QString("2 registered"));
+        QCOMPARE(IdentitySection::reachabilityLine(id), QString("Registered for relay fallback"));
+        id.direct_inbound_observed = true;
+        QCOMPARE(IdentitySection::reachabilityLine(id), QString("Receiving direct connections"));
     }
 };
 

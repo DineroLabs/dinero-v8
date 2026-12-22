@@ -113,7 +113,7 @@ private:
     QVector<HintRow> pending_hints_;
     DynamicP2POverview pending_dynamic_p2p_;
 
-    // Daemon-reachable state machine. degraded == 3 consecutive RPC
+    // Daemon-reachable state machine. degraded == 3 consecutive getnetworkinfo
     // failures.
     int  consecutive_failures_{0};
     bool degraded_{false};

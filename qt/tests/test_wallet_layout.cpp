@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QComboBox>
+#include <QDateTime>
 #include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
@@ -27,6 +28,9 @@
 #include <algorithm>
 #include <memory>
 #include "mainwindow.h"
+#include "mynodedashboard.h"
+#include "nodepoller.h"
+#include <QToolButton>
 #include "connection_manager.h"
 #include "rpcclient.h"
 #include "walletwizard.h"
@@ -228,7 +232,7 @@ private Q_SLOTS:
             if (button->text().contains("Reveal Seed")) QVERIFY(!button->isVisible());
         }
         for (auto* group : page->findChildren<QGroupBox*>()) {
-            if (group->title().contains("Seed & Address")) QVERIFY(!group->isVisible());
+            if (group->objectName() == "walletSeedCompatibility") QVERIFY(!group->isVisible());
         }
         wizard.reject();
         manager.disconnectFromDaemon();
@@ -1388,23 +1392,245 @@ private Q_SLOTS:
         QVERIFY2(backup, "Seed Backup / Mobile Restore must stay one click away");
     }
 
-    void walletButtonsShareOneRowAndSize() {
+    void publicMempoolEffectIsAdvisoryAndWalletScoped() {
         auto window = makeWindow();
         QVERIFY(window);
-        QList<QPushButton*> buttons;
-        for (const char* name : {"walletLoad", "walletRename", "walletLock", "walletEncrypt", "walletRescan", "walletCreate"}) {
-            auto* b = named<QPushButton>(*window, name);
-            QVERIFY2(b, name);
-            if (b->isVisible()) buttons << b;  // Load is hidden in some wallet states
+        auto* rpc = window->findChild<RpcClient*>();
+        auto* pending = named<QLabel>(*window, "lblUnconfirmed");
+        auto* total = named<QLabel>(*window, "walletTotalBalance");
+        QVERIFY(pending && total && rpc);
+        QVERIFY(bindTestWallet(*window, "Sierra"));
+        auto reply = [&](const QString& owner, QJsonValue count, QJsonValue delta) {
+            Q_EMIT rpc->rpcResult("wallet.getbalance", QJsonObject{
+                {"walletname", owner}, {"confirmed", 42}, {"unconfirmed", 1.25}, {"immature", 0},
+                {"pending_public_delta_una", delta}, {"pending_public_count", count}});
+            QCoreApplication::processEvents();
+            QCOMPARE(total->text(), QString("42.00000000 DIN"));
+        };
+        reply("Sierra", 1, 125000000);
+        QCOMPARE(pending->text(), QString("+1.25000000 DIN"));
+        reply("Tango", 1, 100000000);
+        QCOMPARE(pending->text(), QString("+1.25000000 DIN"));
+        reply("Sierra", 1, -125000154);
+        QCOMPARE(pending->text(), QString("-1.25000154 DIN"));
+        reply("Sierra", 2, 0);
+        QCOMPARE(pending->text(), QString("Net zero"));
+        reply("Sierra", 0, 0);
+        QCOMPARE(pending->text(), QString("None"));
+        reply("Sierra", QJsonValue::Null, QJsonValue::Null);
+        QCOMPARE(pending->text(), QString("Not reported"));
+        QCOMPARE(named<QLabel>(*window, "lblImmature")->text(), QString("None"));
+    }
+
+    void nodeAndOverviewUseSeparateReadableIcons() {
+        auto window = makeWindow(1198, 850);
+        QVERIFY(window);
+        auto* node = named<QPushButton>(*window, "desktopNav_node");
+        auto* pool = named<QPushButton>(*window, "desktopNav_Pool");
+        QVERIFY(node && pool && !node->icon().isNull() && !pool->icon().isNull());
+        QVERIFY(node->icon().pixmap(20).toImage() != pool->icon().pixmap(20).toImage());
+        openTab(*window, "Overview");
+        auto* card = named<QGroupBox>(*window, "overviewMempoolCard");
+        auto* icon = named<QLabel>(*window, "overviewMempoolIcon");
+        auto* heading = named<QLabel>(*window, "overviewMempoolHeading");
+        QVERIFY(card && icon && heading);
+        QCoreApplication::processEvents();
+        QVERIFY(icon->isVisible() && heading->isVisible());
+        QVERIFY(icon->width() <= 14);
+        QVERIFY(icon->geometry().right() + 5 < heading->geometry().left());
+        QVERIFY(heading->width() >= heading->sizeHint().width());
+        {
+            auto* rpc = window->findChild<RpcClient*>();
+            const auto now = QDateTime::currentSecsSinceEpoch();
+            Q_EMIT rpc->rpcResult("mempool.getinfo", QJsonObject{
+                {"size",2},{"bytes",420},{"avg_fee_rate",1.0},{"oldest_tx_age_seconds",76}});
+            Q_EMIT rpc->rpcResult("mempool.getrawmempool", QJsonObject{
+                {"2b90d7…f41a",QJsonObject{{"time",now-14},{"size",180},{"fee",0.0000018}}},
+                {"8fe1cc…5ae7",QJsonObject{{"time",now-76},{"size",240},{"fee",0.0000024}}}});
+            QCoreApplication::processEvents();
+            auto* table = named<QTableWidget>(*window, "overviewMempoolTable");
+            QVERIFY(table && table->rowCount() == 2);
+            QVERIFY(table->horizontalHeaderItem(1)->text().contains("DIN"));
+            for (int i = 0; i < table->rowCount(); ++i)
+                QVERIFY(table->columnWidth(1) >= table->fontMetrics().horizontalAdvance(table->item(i,1)->text()) + 8);
+            if (qEnvironmentVariableIsSet("DINERO_QT_PREVIEW_DIR"))
+                QVERIFY(card->grab().save(qEnvironmentVariable("DINERO_QT_PREVIEW_DIR") + "/Mempool.png"));
         }
-        QVERIFY(buttons.size() >= 4);
-        const int y = buttons.first()->mapTo(window.get(), QPoint(0, 0)).y();
-        const int w = buttons.first()->width();
-        for (auto* b : buttons) {
-            QCOMPARE(b->mapTo(window.get(), QPoint(0, 0)).y(), y);
-            QVERIFY2(qAbs(b->width() - w) <= 2,
-                     qPrintable(QString("'%1' is %2 px, others %3 px").arg(b->text()).arg(b->width()).arg(w)));
+        auto font = heading->font();
+        font.setBold(true);
+        heading->setFont(font);
+        window->setLayoutDirection(Qt::RightToLeft);
+        QCoreApplication::processEvents();
+        QVERIFY(heading->geometry().right() + 5 < icon->geometry().left());
+    }
+
+    void myNodeShowsLivePathsAndPreservesControls() {
+        using namespace dinero::qt::dashboard;
+        auto window = makeWindow(1198, 850);
+        QVERIFY(window);
+        auto* button = named<QPushButton>(*window, "desktopNav_node");
+        QVERIFY(button);
+        button->click();
+        QCoreApplication::processEvents();
+        auto* panel = named<MyNodeDashboard>(*window, "desktopNode");
+        QVERIFY(panel && panel->isVisible());
+        auto* poller = panel->findChild<NodePoller*>();
+        QVERIFY(poller && poller->isRunning());
+        poller->stop();
+        auto feed = [&](const QString& method, const QJsonValue& value) {
+            QVERIFY(QMetaObject::invokeMethod(poller, "onRpcResponse", Qt::DirectConnection,
+                Q_ARG(QString, method), Q_ARG(QJsonValue, value), Q_ARG(QString, QString())));
+        };
+        const auto data = QJsonDocument::fromJson(R"({
+          "networkactive":true,"version":80211,"subversion":"Dinero 8.2.11",
+          "node_id_hex":"fd4fc04df38bacbf72d4ecae451d1589570bcaba",
+          "connections":12,"connections_in":4,"connections_out":8,"listen_port":20999,
+          "direct_reachable":true,"direct_inbound_observed":true,
+          "quic_transport":{"listening":true,"sessions":3,"relay_data_ready":true},
+          "self_reachability":[{"transport":"tcp","state":"verified"},{"transport":"quic","state":"verified"}],
+          "relay":{"active":false,"registered":[]},"onion_service":{"active":false},
+          "nat":{"mapping":"endpoint_independent","servers":2},"port_mapping":{"active":true,"protocol":"UPnP"},
+          "hole_punch":{"attempts":5,"succeeded":3,"skipped":2,"failed":{"timeout":1,"refused":1,"mismatch":0},
+            "by_family":{"ipv4":{"attempts":3,"succeeded":2},"ipv6":{"attempts":2,"succeeded":1}}}
+        })").object();
+        feed("getnetworkinfo", data);
+        Q_EMIT window->findChild<RpcClient*>()->rpcResult("network.getrelayservice",
+            QJsonObject{{"mode","automatic"},{"enabled",true},{"quota_month_bytes",0},{"quota_month_limit",21474836480LL}});
+        feed("getblockchaininfo", QJsonObject{{"blocks",207603},{"difficulty",423.95}});
+        feed("getmempoolinfo", QJsonObject{{"size",2},{"bytes",420},{"median_fee_rate",1.0}});
+        feed("mining.status", QJsonObject{{"mining",false}});
+        feed("getpeerinfo", QJsonArray{QJsonObject{{"observed_sync_height",207603}}});
+        feed("dynamic_p2p.observe", QJsonDocument::fromJson(R"({"enabled":true,"mode":"observe",
+            "governor":{"hot_peers":[1,2,3,4,5,6,7,8],"warm_candidates":[1,2,3,4]}})").object());
+        auto* toggle = named<QToolButton>(*panel, "advancedToggle");
+        auto* tabs = named<QTabWidget>(*panel, "nodeDiagnostics");
+        auto* area = named<QScrollArea>(*panel, "nodeScroll");
+        QVERIFY(area && toggle && tabs);
+        toggle->setChecked(true);
+        QCOMPARE(tabs->count(), 6);
+        QCOMPARE(named<QLabel>(*panel, "nodePeerCount")->text(), QString("12"));
+        QCOMPARE(named<QLabel>(*panel, "punchValue")->text(), QString("3 of 5"));
+        QVERIFY(named<QLabel>(*panel, "peerEstimate")->text().contains("Matches"));
+        QVERIFY(named<QLabel>(*panel, "quicPath")->text().contains("3 sessions"));
+        QCOMPARE(named<QLabel>(*panel, "stunReplies")->text(), QString("2 servers replied"));
+        QCOMPARE(named<QLabel>(*panel, "relayData")->text(), QString("Supported"));
+        QVERIFY(named<QLabel>(*panel, "punchDetails")->text().contains("IPv6"));
+        const auto folder = qEnvironmentVariable("DINERO_QT_PREVIEW_DIR");
+        auto layout = [&] {
+            QCoreApplication::processEvents();
+            QCoreApplication::processEvents();
+            QVERIFY2(area->widget()->width() <= area->viewport()->width(),
+                qPrintable(QString("content %1, available %2").arg(area->widget()->width()).arg(area->viewport()->width())));
+            QVERIFY(toggle->mapTo(area->viewport(), QPoint()).y() + toggle->height() <= area->viewport()->height());
+        };
+        layout();
+        if (!folder.isEmpty()) QVERIFY(panel->grab().save(folder + "/My-node.png"));
+        for (int i = 0; i < tabs->count(); ++i) {
+            tabs->setCurrentIndex(i);
+            layout();
+            QVERIFY(tabs->currentWidget()->isVisible());
         }
+        tabs->setCurrentIndex(1);
+        layout();
+        QVERIFY(named<QComboBox>(*panel, "torReachabilityControl")->isVisible());
+        QVERIFY(named<QComboBox>(*panel, "relayServiceControl")->isVisible());
+        if (!folder.isEmpty()) QVERIFY(tabs->grab().save(folder + "/Network.png"));
+        auto* relay = named<QComboBox>(*panel, "relayServiceControl");
+        relay->setCurrentIndex(relay->findData("custom"));
+        layout();
+        QVERIFY(tabs->currentWidget()->height() >= tabs->currentWidget()->minimumSizeHint().height());
+        toggle->click();
+        QVERIFY(!tabs->isVisible());
+        panel->resize(520, 620);
+        layout();
+        if (!folder.isEmpty()) QVERIFY(panel->grab().save(folder + "/My-node-compact.png"));
+        feed("getnetworkinfo", QJsonObject{{"networkactive",true},{"connections",0}});
+        QCOMPARE(named<QLabel>(*panel, "punchCaption")->text(), QString("Not reported"));
+        QCOMPARE(named<QLabel>(*panel, "stunReplies")->text(), QString("—"));
+        QCOMPARE(named<QLabel>(*panel, "relayData")->text(), QString("—"));
+        QCOMPARE(named<QLabel>(*panel, "nodeStatus")->text(), QString("No peers"));
+        toggle->click();
+        layout();
+        panel->close();
+    }
+
+    void walletActionsFitAtEachWidth() {
+        auto window = makeWindow(1198, 850);
+        QVERIFY(window);
+        QVERIFY(bindTestWallet(*window, "Sierra"));
+        auto *rpc = window->findChild<RpcClient*>();
+        Q_EMIT rpc->rpcResult("wallet.listwallets", QJsonArray{
+            QJsonObject{{"name","Sierra"},{"fingerprint","01a488ab"}}, QJsonObject{{"name","Tango"}}});
+        Q_EMIT rpc->rpcResult("wallet.getbalance", QJsonObject{
+            {"walletname","Sierra"}, {"confirmed", 14825.75}, {"unconfirmed", 0.0},
+            {"immature", 2800.0}, {"pq_balance_din", 4200.5}, {"send_ready", false},
+            {"pending_public_delta_una", 125000000}, {"pending_public_count", 1},
+            {"send_unavailable_reason", "Unlock this wallet to send payments."}});
+        auto *setup = named<QGroupBox>(*window, "walletSetup");
+        auto *area = qobject_cast<QScrollArea*>(window->findChild<QTabWidget*>()->currentWidget());
+        QVERIFY(area && setup);
+        auto checkFit = [&] {
+            QCoreApplication::processEvents();
+            QCoreApplication::processEvents();
+            QList<QRect> occupied;
+            for (auto *button : setup->findChildren<QPushButton*>()) {
+                if (!button->isVisible()) continue;
+                const QRect bounds(button->mapTo(setup, QPoint()), button->size());
+                const QString report = QString("%1 needs %2, got %3 in %4x%5 at %6,%7")
+                    .arg(button->text()).arg(button->sizeHint().width()).arg(button->width())
+                    .arg(setup->width()).arg(setup->height()).arg(bounds.x()).arg(bounds.y());
+                QVERIFY2(button->width() >= button->sizeHint().width(), qPrintable(report));
+                QVERIFY2(button->height() >= button->sizeHint().height(), qPrintable(report));
+                QVERIFY2(setup->rect().contains(bounds), qPrintable(report));
+                const int x = button->mapTo(area->viewport(), QPoint()).x();
+                QVERIFY2(x >= 0 && x + button->width() <= area->viewport()->width(), qPrintable(report));
+                for (const auto& other : occupied)
+                    QVERIFY2(!other.intersects(bounds), qPrintable(report));
+                occupied.append(bounds);
+            }
+            QVERIFY(occupied.size() >= 4);
+        };
+        window->cmbWalletSelector_->setCurrentText("Sierra");
+        window->walletUnlocked_ = false;
+        window->updateWalletLockDisplay();
+        window->updateWalletSwitcherState();
+        window->btnEncryptWallet_->hide();
+        QVERIFY(window->btnLoadWallet_->isHidden());
+        QVERIFY(window->btnWalletLock_->isVisible());
+        checkFit();
+        if (qEnvironmentVariableIsSet("DINERO_QT_PREVIEW_DIR")) {
+            const auto folder = qEnvironmentVariable("DINERO_QT_PREVIEW_DIR");
+#if defined(DIN_ENABLE_ORCHARD_UI) && DIN_ENABLE_ORCHARD_UI
+            if (window->findChild<OrchardWidget*>()) {
+                QVERIFY(QMetaObject::invokeMethod(window.get(), "onOrchardBalanceChanged", Qt::DirectConnection,
+                    Q_ARG(bool, true), Q_ARG(quint64, quint64(2500000000)), Q_ARG(bool, true), Q_ARG(quint64, quint64(207603))));
+            }
+#endif
+            checkFit();
+            auto* seed = named<QGroupBox>(*window, "walletSeedCompatibility");
+            QVERIFY(seed);
+            const int bottom = seed->mapTo(window.get(), QPoint(0,seed->height()+6)).y();
+            QVERIFY(window->grab(QRect(0, 0, window->width(), bottom)).save(folder + "/Wallet.png"));
+        }
+        window->walletUnlocked_ = true;
+        window->unlockSecondsRemaining_ = 367;
+        window->updateWalletLockDisplay();
+        window->updateWalletSwitcherState();
+        QVERIFY(window->walletLockState_->text().contains("06:07"));
+        window->btnEncryptWallet_->show();
+        window->btnRescanWallet_->setText("Wallet erneut durchsuchen");
+        for (int width : {1440, 1198, 900, 720, 1024}) {
+            window->resize(width, 850);
+            checkFit();
+        }
+        window->setLayoutDirection(Qt::RightToLeft);
+        window->resize(780, 860);
+        checkFit();
+        window->cmbWalletSelector_->setCurrentText("Tango");
+        window->updateWalletSwitcherState();
+        QVERIFY(window->btnRenameWallet_->isEnabled());
+        QCOMPARE(window->btnLoadWallet_->text(), QStringLiteral("Switch Wallet"));
+        checkFit();
     }
 
     void noEmptyStripsOrStretchedBoxes() {
@@ -1435,7 +1661,7 @@ private Q_SLOTS:
         QVERIFY(rpc);
         QVERIFY(bindTestWallet(*window, "Sierra"));
         window->walletUnlocked_ = true;
-        window->btnWalletLock_->setText("Unlocked | Lock");
+        window->updateWalletLockDisplay();
         window->lblErrorMessage_->setVisible(false);
         Q_EMIT rpc->rpcError("wallet.getinfo", -32603,
             "Wallet is locked: unlock it once so this node can finish setting it up. "
@@ -1443,7 +1669,8 @@ private Q_SLOTS:
         QCoreApplication::processEvents();
         QVERIFY(!window->walletUnlocked_);
         QVERIFY(window->walletRecoveryUnlockNeeded_);
-        QCOMPARE(window->btnWalletLock_->text(), QString("Locked | Unlock"));
+        QCOMPARE(window->btnWalletLock_->text(), QString("Unlock Wallet"));
+        QCOMPARE(window->walletLockState_->text(), QString("Locked"));
         // The user sees the unlock request, not a raw RPC failure.
         QVERIFY(window->lblErrorMessage_->text().contains("Unlock this wallet"));
         QVERIFY(!window->lblErrorMessage_->text().contains("code: -32603"));

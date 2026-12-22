@@ -268,9 +268,7 @@ void NodePoller::emitContributionAndScore() {
     Q_EMIT contributionStatsUpdated(stats);
 
     ScoreInputs in;
-    in.reachable_with_inbound =
-        (pending_identity_.reachability == NodeIdentity::DIRECT)
-        && (pending_peers_.size() > 0);
+    in.reachable_with_inbound = pending_identity_.direct_inbound_observed;
     in.relay_active_with_registrants =
         pending_identity_.is_relay_active
         && (pending_identity_.registrants_count > 0);
@@ -316,7 +314,7 @@ NodePoller::NodePoller(RpcClient* rpc, QObject* parent)
         connect(rpc_, &RpcClient::rpcError,
                 this, [this](const QString& method, int /*code*/,
                              const QString& message) {
-            onRpcResponse(method, QJsonValue{}, message);
+            onRpcResponse(method, QJsonValue{}, message.isEmpty() ? QStringLiteral("RPC error") : message);
         });
     }
 }
@@ -354,14 +352,33 @@ void NodePoller::tick() {
 void NodePoller::onRpcResponse(const QString& method,
                                const QJsonValue& result,
                                const QString& error) {
-    if (!error.isEmpty()) {
-        noteFailure();
+    // Only the network poll drives connectivity. Unrelated wallet and
+    // mining replies must neither revive stale paths nor hide a lost daemon.
+    if (method == "getnetworkinfo") {
+        if (!error.isEmpty() || !result.isObject() || result.toObject().isEmpty() ||
+            result.toObject().contains("error")) {
+            pending_identity_ = {};
+            pending_chain_ = {};
+            Q_EMIT chainInfoUpdated(pending_chain_);
+            Q_EMIT identityUpdated(pending_identity_);
+            Q_EMIT onionServiceUpdated({});
+            noteFailure();
+            return;
+        }
+        noteSuccess();
+        parseNetworkInfo(result);
         return;
     }
-    noteSuccess();
-
-    if      (method == "getnetworkinfo")    parseNetworkInfo(result);
-    else if (method == "getblockchaininfo") parseChainInfo(result);
+    if (!error.isEmpty()) {
+        if (method == "getpeerinfo") parsePeers(QJsonArray{});
+        if (method == "getblockchaininfo") parseChainInfo(QJsonObject{});
+        if (method == "getmempoolinfo") parseMempool(QJsonObject{});
+        if (method == "relay_hints.list") parseHints(QJsonObject{});
+        if (method == "dynamic_p2p.observe") parseDynamicP2POverview(QJsonObject{});
+        if (method == "mining.status") parseMining(QJsonObject{});
+        return;
+    }
+    if (method == "getblockchaininfo") parseChainInfo(result);
     else if (method == "getpeerinfo")       parsePeers(result);
     else if (method == "getmempoolinfo")    parseMempool(result);
     else if (method == "mining.status")     parseMining(result);
@@ -371,15 +388,64 @@ void NodePoller::onRpcResponse(const QString& method,
 
 void NodePoller::parseNetworkInfo(const QJsonValue& result) {
     const auto obj = result.toObject();
-    pending_identity_.subversion = obj.value("subversion").toString();
-    pending_identity_.version    = obj.value("version").toInt();
-    // node_id_hex was added to getnetworkinfo in dinero-v8 PR #140. Empty
-    // string on daemons predating that PR — Identity section renders "—".
-    pending_identity_.node_id_hex = obj.value("node_id_hex").toString();
-    pending_identity_.outbound_connections =
-        obj.value(QStringLiteral("connections_out")).toInt(0);
-    pending_identity_.relay_fallback_eligible =
-        obj.value(QStringLiteral("relay_fallback_eligible")).toBool(false);
+    // Replace the whole network sample so removed optional fields cannot
+    // survive a restart, downgrade or a change in network configuration.
+    NodeIdentity id;
+    id.mining_reported = pending_identity_.mining_reported;
+    id.is_mining = pending_identity_.is_mining;
+    id.mining_destination = pending_identity_.mining_destination;
+    id.shares_per_min = pending_identity_.shares_per_min;
+    id.network_reported = true;
+    id.subversion = obj.value("subversion").toString();
+    id.version = obj.value("version").toInt();
+    id.node_id_hex = obj.value("node_id_hex").toString();
+    const auto flag = [](const QJsonValue& v) -> std::optional<bool> {
+        if (v.isBool()) return v.toBool();
+        return std::nullopt;
+    };
+    id.network_active = flag(obj.value("networkactive"));
+    id.tcp_listening = flag(obj.value("listen"));
+    id.connections = obj.value("connections").toInt(-1);
+    id.inbound_connections = obj.value("connections_in").toInt(-1);
+    id.outbound_connections = obj.value("connections_out").toInt(-1);
+    id.direct_inbound_observed = obj.value("direct_inbound_observed").toBool();
+    id.relay_fallback_eligible = obj.value("relay_fallback_eligible").toBool();
+    const auto transport = obj.value("quic_transport").toObject();
+    id.quic_sessions = transport.value("sessions").toInt(-1);
+    id.quic_listening = flag(transport.value("listening"));
+    id.relay_data_ready = flag(transport.value("relay_data_ready"));
+    for (const auto& value : obj.value("self_reachability").toArray()) {
+        const auto candidate = value.toObject();
+        const auto protocol = candidate.value("transport").toString();
+        const auto state = candidate.value("state").toString();
+        const auto verification = state == "verified" ? NodeIdentity::Verified :
+            state == "verifying" ? NodeIdentity::Verifying :
+            state == "unverified" ? NodeIdentity::Unverified : NodeIdentity::NotReported;
+        if (protocol == "tcp") id.tcp = std::max(id.tcp, verification);
+        if (protocol == "quic") id.quic = std::max(id.quic, verification);
+    }
+    const auto mapping = obj.value("port_mapping").toObject();
+    id.mapping_requested = flag(mapping.value("requested"));
+    id.mapping_active = flag(mapping.value("active"));
+    id.mapping_protocol = mapping.value("protocol").toString();
+    const auto nat = obj.value("nat").toObject();
+    id.nat_mapping = nat.value("mapping").toString();
+    id.stun_replies = nat.value("servers").toInt(-1);
+
+    const auto punch = obj.value("hole_punch").toObject();
+    const auto failed = punch.value("failed").toObject();
+    const auto family = punch.value("by_family").toObject();
+    const auto v4 = family.value("ipv4").toObject(), v6 = family.value("ipv6").toObject();
+    id.punch.attempts = punch.value("attempts").toInteger(-1);
+    id.punch.succeeded = punch.value("succeeded").toInteger(-1);
+    id.punch.skipped = punch.value("skipped").toInteger(-1);
+    id.punch.timeout = failed.value("timeout").toInteger(-1);
+    id.punch.mismatch = failed.value("mismatch").toInteger(-1);
+    id.punch.refused = failed.value("refused").toInteger(-1);
+    id.punch.ipv4Attempts = v4.value("attempts").toInteger(-1);
+    id.punch.ipv4Succeeded = v4.value("succeeded").toInteger(-1);
+    id.punch.ipv6Attempts = v6.value("attempts").toInteger(-1);
+    id.punch.ipv6Succeeded = v6.value("succeeded").toInteger(-1);
 
     OnionServiceStatus onion_status;
     const auto onion_value = obj.value(QStringLiteral("onion_service"));
@@ -398,61 +464,29 @@ void NodePoller::parseNetworkInfo(const QJsonValue& result) {
     }
     Q_EMIT onionServiceUpdated(onion_status);
 
-    // localaddresses is empty for NAT'd home nodes — fall back to listen_port.
-    const auto local_addrs = obj.value("localaddresses").toArray();
-    if (!local_addrs.isEmpty()) {
-        const auto a = local_addrs.first().toObject();
-        pending_identity_.local_addr = a.value("address").toString();
-        pending_identity_.local_port = static_cast<quint16>(
-            a.value("port").toInt());
-    } else if (obj.contains("listen_port")) {
-        pending_identity_.local_addr.clear();
-        pending_identity_.local_port = static_cast<quint16>(
-            obj.value("listen_port").toInt());
-    }
+    const auto addresses = obj.value("localaddresses").toArray();
+    const auto local = addresses.isEmpty() ? QJsonObject{} : addresses.first().toObject();
+    id.local_addr = local.value("address").toString();
+    id.local_port = static_cast<quint16>(obj.value("listen_port").toInt(local.value("port").toInt()));
 
-    // This daemon nests relay state under getnetworkinfo.relay = { active,
-    // local, mode, fallback_eligible }. Bitcoin-Core convention of flat
-    // relay_active doesn't apply.
-    if (obj.contains("relay")) {
-        const auto relay = obj.value("relay").toObject();
-        pending_identity_.is_relay_active = relay.value("active").toBool(false);
-        const auto hints = relay.value("hints").toObject();
-        relay_hints_sent_           = hints.value("received_self").toInt(0);
-        relay_hints_received_relay_ = hints.value("received_relay").toInt(0);
-        // Phase 2b — real 24h counters replace Phase 2a placeholders and
-        // the bytes_relayed linear extrapolation.
-        pending_blocks_served_24h_ =
-            static_cast<qint64>(relay.value("blocks_served_24h").toDouble(0.0));
-        pending_bytes_relayed_24h_ =
-            static_cast<qint64>(relay.value("bytes_relayed_24h").toDouble(0.0));
-    }
-    if (obj.contains("registrants")) {
-        pending_identity_.registrants_count = obj.value("registrants").toInt();
-    }
-    // Phase 2b — reuse the already-parsed registrants_count rather than
-    // adding a duplicate relay.registrants_count parse path: the daemon
-    // emits registrants at the top level, not nested inside relay.
-    pending_registrants_active_ = pending_identity_.registrants_count;
-    if (obj.contains("grace_pending")) {
-        pending_identity_.grace_count = obj.value("grace_pending").toInt();
-    }
+    const auto relay = obj.value("relay").toObject();
+    id.is_relay_active = relay.value("active").toBool();
+    const auto registered = relay.value("registered");
+    if (registered.isArray()) id.registered_relays = registered.toArray().size();
+    const auto directory = relay.value("directory").toObject();
+    id.registrants_count = directory.value("entries").toInt(obj.value("registrants").toInt());
+    id.grace_count = directory.value("grace_pending").toInt(obj.value("grace_pending").toInt());
+    pending_registrants_active_ = id.registrants_count;
+    const auto hints = relay.value("hints").toObject();
+    relay_hints_sent_ = hints.value("received_self").toInt();
+    relay_hints_received_relay_ = hints.value("received_relay").toInt();
+    pending_blocks_served_24h_ = relay.value("blocks_served_24h").toInteger();
+    pending_bytes_relayed_24h_ = relay.value("bytes_relayed_24h").toInteger();
 
-    // Reachability — mirror the daemon's computed verdict (same fields
-    // `node.status` uses) so the dashboard and `dinero-cli node.status` agree,
-    // one source of truth. DIRECT iff the daemon computed direct_reachable.
-    // BEHIND_RELAY uses the daemon's relay_fallback_eligible (network_active &&
-    // listening && !direct) — NOT bare "listen", which would falsely claim
-    // relay reachability for any listening node with no relay path. Falls back
-    // to listen/localrelay on daemons predating relay_fallback_eligible.
-    const bool direct_ok = obj.value("direct_reachable").toBool(false);
-    const bool relay_eligible = obj.value("relay_fallback_eligible").toBool(
-        obj.value("listen").toBool(obj.value("localrelay").toBool(false)));
-    pending_identity_.reachability =
-        direct_ok ? NodeIdentity::DIRECT
-                  : (relay_eligible ? NodeIdentity::BEHIND_RELAY
-                                    : NodeIdentity::UNREACHABLE);
-
+    if (id.network_active == false) id.reachability = NodeIdentity::UNREACHABLE;
+    else if (obj.value("direct_reachable").toBool()) id.reachability = NodeIdentity::DIRECT;
+    else if (id.registered_relays > 0) id.reachability = NodeIdentity::BEHIND_RELAY;
+    pending_identity_ = std::move(id);
     Q_EMIT identityUpdated(pending_identity_);
     emitContributionAndScore();
     emitTopologySnapshot();
@@ -460,17 +494,10 @@ void NodePoller::parseNetworkInfo(const QJsonValue& result) {
 
 void NodePoller::parseChainInfo(const QJsonValue& result) {
     const auto obj = result.toObject();
-    pending_chain_.our_height = static_cast<qint64>(
-        obj.value("blocks").toDouble());
-
-    pending_chain_.difficulty = obj.value("difficulty").toDouble(0.0);
-    if (pending_chain_.net_consensus_height <= 0 && pending_chain_.our_height > 0) {
-        pending_chain_.net_consensus_height = pending_chain_.our_height;
-    }
-    if (pending_chain_.max_peer_height <= 0 && pending_chain_.our_height > 0) {
-        pending_chain_.max_peer_height = pending_chain_.our_height;
-    }
-
+    pending_chain_.height_reported = obj.value("blocks").toInteger(-1) >= 0;
+    pending_chain_.our_height = obj.value("blocks").toInteger();
+    pending_chain_.difficulty = obj.value("difficulty").toDouble();
+    // Local height is not an independent peer estimate.
     Q_EMIT chainInfoUpdated(pending_chain_);
 }
 
@@ -533,9 +560,12 @@ void NodePoller::parsePeers(const QJsonValue& result) {
             if (run > best_count) { best_count = run; best = heights[i]; }
         }
         pending_chain_.net_consensus_height = best;
-        Q_EMIT chainInfoUpdated(pending_chain_);
+    } else {
+        pending_chain_.peer_heights.clear();
+        pending_chain_.max_peer_height = 0;
+        pending_chain_.net_consensus_height = 0;
     }
-
+    Q_EMIT chainInfoUpdated(pending_chain_);
     Q_EMIT peersUpdated(pending_peers_);
     emitTopologySnapshot();
 
@@ -572,10 +602,12 @@ void NodePoller::parsePeers(const QJsonValue& result) {
 
 void NodePoller::parseMempool(const QJsonValue& result) {
     const auto obj = result.toObject();
+    pending_chain_.mempool_reported = obj.value("size").toInt(-1) >= 0 &&
+                                        obj.value("bytes").toInteger(-1) >= 0;
     pending_chain_.mempool_tx_count = obj.value("size").toInt();
     pending_chain_.mempool_bytes    = static_cast<qint64>(
         obj.value("bytes").toDouble());
-    pending_chain_.has_median_fee = obj.contains("median_fee_rate");
+    pending_chain_.has_median_fee = obj.value("median_fee_rate").isDouble();
     pending_chain_.median_fee_una_per_vbyte =
         obj.value("median_fee_rate").toDouble(0.0);
     Q_EMIT chainInfoUpdated(pending_chain_);
@@ -588,15 +620,13 @@ void NodePoller::parseMining(const QJsonValue& result) {
     // mining.status reflects ONLY in-daemon mining — UI-driven Stratum
     // mining won't appear here. That's a Phase 2 follow-up.
     const auto obj = result.toObject();
+    pending_identity_.mining_reported = obj.value("mining").isBool();
     pending_identity_.is_mining = obj.value("mining").toBool(false);
     // hashrate is hashes/second; convert to a "shares_per_min"-like display
     // value by treating it as MH/s. Real shares/min requires Stratum.
     const double hps = obj.value("hashrate").toDouble(0.0);
     pending_identity_.shares_per_min = hps / 1'000'000.0;  // MH/s
-    if (obj.contains("address") && !obj.value("address").isNull()) {
-        pending_identity_.mining_destination =
-            obj.value("address").toString();
-    }
+    pending_identity_.mining_destination = obj.value("address").toString();
     pending_chain_.network_hashrate_hps =
         obj.value("networkhashps").toDouble(0.0);
     Q_EMIT identityUpdated(pending_identity_);

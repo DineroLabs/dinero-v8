@@ -73,7 +73,9 @@ private Q_SLOTS:
         QVERIFY(selector->isEnabled());
         QVERIFY(balance->text().contains("unavailable", Qt::CaseInsensitive));
         QVERIFY(!send->isEnabled());
-        QVERIFY(lock->text().contains("Locked"));
+        QCOMPARE(lock->text(), QStringLiteral("Unlock Wallet"));
+        QCOMPARE(window.findChild<QLabel*>("walletLockState")->text(), QStringLiteral("Locked"));
+        QVERIFY(load->isHidden());
         QVERIFY(error->text().contains("Unlock this wallet to finish recovery"));
         Q_EMIT rpc->rpcError("wallet.getbalance", -32603,
             "Legacy transparent wallet is catching up to the selected chain");

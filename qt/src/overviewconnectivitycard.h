@@ -45,8 +45,7 @@ private:
     QPushButton* copyOnionAddressButton_{nullptr};
     QLabel* relayStatusLabel_{nullptr};
     QString onionAddress_;
-    bool directActive_{false};
-    bool relayFallbackReady_{false};
+    QString directSummary_, relaySummary_;
     bool torActive_{false};
     bool torSupported_{false};
     bool relaySupported_{false};

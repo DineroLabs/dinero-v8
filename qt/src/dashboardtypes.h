@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <optional>
 
 namespace dinero::qt::dashboard {
 
@@ -84,8 +85,16 @@ struct DecentralizationScore {
     } breakdown;
 };
 
-// What we know about THIS node. Populated from getnetworkinfo +
-// getrelayinfo + getmininginfo + getuptime.
+// A missing counter (-1) is different from a daemon reporting zero.
+// A successful punch is historical, not evidence of a current route.
+struct PunchStats {
+    qint64 attempts{-1}, succeeded{-1}, skipped{-1};
+    qint64 timeout{-1}, mismatch{-1}, refused{-1};
+    qint64 ipv4Attempts{-1}, ipv4Succeeded{-1}, ipv6Attempts{-1}, ipv6Succeeded{-1};
+    bool valid() const { return succeeded >= 0 && attempts >= succeeded; }
+};
+
+// One getnetworkinfo reply, with daemon and local miner overlays.
 struct NodeIdentity {
     QString node_id_hex;            // 40 chars (20 bytes hex), lower-case
     QString subversion;             // e.g. "/dinerod:b06ec828/"
@@ -95,11 +104,27 @@ struct NodeIdentity {
     quint16 local_port{0};
     enum Reachability { UNKNOWN, DIRECT, BEHIND_RELAY, UNREACHABLE };
     Reachability reachability{UNKNOWN};
-    int     outbound_connections{0};
+    bool    network_reported{false};
+    std::optional<bool> network_active;
+    int     connections{-1};
+    int     inbound_connections{-1};
+    int     outbound_connections{-1};
+    bool    direct_inbound_observed{false};
+    enum Verification { NotReported, Unverified, Verifying, Verified };
+    Verification tcp{NotReported}, quic{NotReported};
+    int     quic_sessions{-1};
+    std::optional<bool> tcp_listening, quic_listening;
+    std::optional<bool> mapping_requested, mapping_active;
+    QString mapping_protocol, nat_mapping;
+    int     stun_replies{-1};
+    std::optional<bool> relay_data_ready;
+    int     registered_relays{-1};
+    PunchStats punch;
     bool    relay_fallback_eligible{false};
     bool    is_relay_active{false};
     int     registrants_count{0};
     int     grace_count{0};
+    bool    mining_reported{false};
     bool    is_mining{false};
     QString mining_destination;     // e.g. "EpycOne address" or pool URL
     double  shares_per_min{0.0};
@@ -110,11 +135,13 @@ struct NodeIdentity {
 // Populated from getblockchaininfo + getpeerinfo (height distribution)
 // + getmempoolinfo.
 struct ChainInfo {
+    bool    height_reported{false};
     qint64  our_height{0};
     qint64  net_consensus_height{0};   // mode of peers' reported heights
     qint64  max_peer_height{0};
     QVector<qint64> peer_heights;      // raw peer heights for histogram
     double  difficulty{0.0};           // human-readable network difficulty
+    bool    mempool_reported{false};
     int     mempool_tx_count{0};
     qint64  mempool_bytes{0};
     double  median_fee_una_per_vbyte{0.0};
