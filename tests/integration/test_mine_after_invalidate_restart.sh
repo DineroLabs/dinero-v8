@@ -61,7 +61,7 @@ KEEP_ON_FAIL="${KEEP_ON_FAIL:-0}"
 
 # Enough blocks that each subsequent timestamp is forced to prevMTP + 1 and the
 # chain's notion of time overtakes the wall clock.
-SEED_BLOCKS=40
+SEED_BLOCKS="${SEED_BLOCKS:-40}"  # The Orchard run seeds past activation.
 
 info() { printf '[INFO] %s\n' "$*"; }
 pass() { printf '[PASS] %s\n' "$*"; }

@@ -445,6 +445,18 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_mine_after_invalidate_restart.sh)
         TIMEOUT 420
     )
     message(STATUS "  ✓ MineAfterInvalidateRestart registered")
+    if(DINERO_SHIELDED_SOURCE_ARCHIVE)
+        # Same check on the Orchard builder: this regtest activates at h102.
+        add_test(
+            NAME MineAfterInvalidateRestartOrchard
+            COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/test_mine_after_invalidate_restart.sh
+        )
+        set_tests_properties(MineAfterInvalidateRestartOrchard PROPERTIES
+            LABELS "integration;restart;canonicality"
+            ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>;SEED_BLOCKS=110"
+            TIMEOUT 420
+        )
+    endif()
 endif()
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_fork_block_status_restart.sh)
