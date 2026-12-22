@@ -1,6 +1,7 @@
 #include "wallet/orchard_ownership_inventory.h"
 #include "wallet/orchard_account_catalog.h"
 #include "wallet/orchard_account_delivery.h"
+#include "consensus/dinero_shielded_profile.h"
 #include "wallet/authenticated_shield_inputs.h"
 #include <ctime>
 #include "wallet/orchard_proof_jobs.h"
@@ -45,6 +46,15 @@ void CheckShieldSourcePosition(const RuntimeAccountReplay& view){
 }
 void CheckRequest(bool value, OrchardRequestError::Code code) {
     if(!value) throw OrchardRequestError(code);
+}
+// A new old-format request would reserve funds for a transaction that no block
+// can contain once the Dinero pool is active. Retries and cancellations of
+// earlier requests do not come through here.
+void CheckOldFormatOpen([[maybe_unused]] const RuntimeAccountReplay& view) {
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    if(consensus::DineroShieldedActive(view.Profile().domain.network_code,view.Point(view.Head()).checkpoint.height+1))
+        throw std::runtime_error("Old-format shielded requests are closed: the Dinero shielded pool is active");
+#endif
 }
 void Exec(sqlite3* db,const char* sql) { Check(sqlite3_exec(db,sql,nullptr,nullptr,nullptr)==SQLITE_OK); }
 struct Transaction {
@@ -2442,6 +2452,7 @@ std::unique_ptr<OrchardCatalogRecoveryPlan> OrchardAccountDelivery::PrepareShiel
     // Exact retries precede availability and reconciliation. They do not issue
     // change, generate a plan, inspect an executor or release reservations.
     if(retry||existing_only)return prepared;
+    CheckOldFormatOpen(view);
     CheckRequest(found->state.revision==expected,OrchardRequestError::Code::StaleAccountRevision);
     CheckShieldSourcePosition(view);
     for(size_t i=0;i<data.before.accounts.size();++i){
@@ -2661,6 +2672,7 @@ OrchardAccountDelivery::SpendResult OrchardAccountDelivery::ReserveSpendWithRest
             transaction.Commit();return result;
         }
     }
+    CheckOldFormatOpen(view);
     CheckRequest(requested->state.revision==expected,OrchardRequestError::Code::StaleAccountRevision);
     const auto head=view.Head();Check(head.sequence&&!head.digest.IsNull());
     for(size_t i=0;i<data.before.accounts.size();++i){
