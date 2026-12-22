@@ -636,19 +636,25 @@ public:
 
     // Phase 43: Safe Mode Management (Deep Reorg Protection)
     // Safe mode prevents mining during dangerous chain conditions
-    bool IsInSafeMode() const { return safe_mode_active_; }
+    bool IsInSafeMode() const { return safe_mode_active_ || deep_reorg_pause_; }
     std::string GetSafeModeReason() const { return safe_mode_reason_; }
 
     /// Read-only observability: reorganisations recorded this process lifetime.
     /// Exposed over RPC as reorg.status. Never consulted by consensus logic.
     const ReorgLog& GetReorgLog() const { return reorg_log_; }
     void EnterSafeMode(const std::string& reason);
+    // Pauses mining and payments like any safe mode, but reports the network,
+    // not a fault in this node's state: the node must still finish the switch
+    // and keep following the chain.
+    void EnterDeepReorgSafeMode(const std::string& reason);
     void RequestChainstateRecovery(const std::string& reason,
                                    const std::string& source_tag = "[external]");
     void ExitSafeMode();
 
     // Phase 43: Reorg depth threshold for safe mode
     static constexpr int DEEP_REORG_THRESHOLD = 100; // Blocks
+    // Tests may lower it; 0 means "use the default".
+    static inline std::atomic<int> test_deep_reorg_threshold{0};
 
     // Crash Safety: Incomplete reorg detection
     // Returns true if an incomplete reorg was detected on startup
@@ -2513,7 +2519,9 @@ private:
     bool snapshot_bootstrap_requires_burial_=false;
 
     // Phase 43: Safe mode state (deep reorg protection)
-    bool safe_mode_active_ = false;
+    void AnnounceSafeMode(const std::string& reason);
+    bool safe_mode_active_ = false;   // a fault: also stops chain transitions
+    bool deep_reorg_pause_ = false;   // a deep reorg: pauses mining and payments
 
     // Phase 3b step 3 part 2: journal-row startup verification runs
     // once per process at first canonical activation. Subsequent
