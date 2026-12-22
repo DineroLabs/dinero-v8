@@ -1105,7 +1105,7 @@ endif()
 add_test(
     NAME CovenantWalletMultinodeLifecycle
     COMMAND ${CMAKE_COMMAND} -E env
-        "DINEROD=${PRE_ORCHARD_DINEROD}"
+        "DINEROD=$<TARGET_FILE:dinerod>"
         ${CMAKE_CURRENT_SOURCE_DIR}/test_covenant_wallet_multinode_lifecycle.sh
 )
 set_tests_properties(CovenantWalletMultinodeLifecycle PROPERTIES
@@ -1118,7 +1118,7 @@ message(STATUS "  ✓ CovenantWalletMultinodeLifecycle registered unconditionall
 add_test(
     NAME ContextualLocksLifecycle
     COMMAND ${CMAKE_COMMAND} -E env
-        "DINEROD=$<TARGET_FILE:dinerod>"
+        "DINEROD=${PRE_ORCHARD_DINEROD}" # ends with a regtest reindex
         ${CMAKE_CURRENT_SOURCE_DIR}/test_contextual_locks_lifecycle.sh
 )
 set_tests_properties(ContextualLocksLifecycle PROPERTIES
@@ -1202,7 +1202,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_restart_churn_boringness.sh)
     add_test(
         NAME RestartChurnBoringnessGate
         COMMAND ${CMAKE_COMMAND} -E env
-            "DINEROD=$<TARGET_FILE:dinerod>"
+            "DINEROD=${PRE_ORCHARD_DINEROD}"
             PROFILE=gate
             ${CMAKE_CURRENT_SOURCE_DIR}/test_restart_churn_boringness.sh
     )
@@ -2736,10 +2736,14 @@ if(DINERO_SHIELDED_SOURCE_ARCHIVE AND TARGET dinerod)
         CSNSnapshotHistory
         CSNSnapshotProofRestart
         CheckpointRetentionDaemon
+        ColdStartConsensus
         CompactBlockRelayE2E
         CsnBridgeAssistedSpendFlow
         CsnContaminatedCheckpointRecovery
+        CsnCpfpDisconnect
         CsnEpochResetCrashAtomicity
+        CsnMarkerlessSidecarRestart
+        CsnMarkerlessSidecarSameProcess
         CsnReplayMetadataLocalUndo
         CsnReplayMetadataRecovery
         CsnSpendReorgReconciliation
@@ -2751,9 +2755,11 @@ if(DINERO_SHIELDED_SOURCE_ARCHIVE AND TARGET dinerod)
         ForkBlockStatusRestart
         FullWitnessBodyReplacement
         HeaderFilterReplayEquivalence
+        MiningPolicyE2E
         PrivateCovenantLifecycle
         RebuildUndoRange
         ReindexChainstateUtreexoEquivalence
+        ReindexPromotionRestartEquivalence
         ShieldWalletNotificationGapAutoFee
         ShieldWalletNotificationGapExplicitFee
         ShieldedAuthRelayLifecycle

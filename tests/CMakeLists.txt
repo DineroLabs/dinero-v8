@@ -10689,6 +10689,14 @@ if(TARGET nodecore_ffi)
       NODECORE_SCENARIO=snapshot
       NODECORE_EVIDENCE_DIR=${CMAKE_BINARY_DIR}/Testing/nodecore-runtime
       python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_runtime.py)
+  if(DINERO_SHIELDED_SOURCE_ARCHIVE)
+    # In Option B builds the SDK runs regtest only as a private chain in its own
+    # new folder, with full proof of work and snapshot export off. These three
+    # need an ordinary regtest: its easy blocks, a folder made elsewhere, or a
+    # snapshot.
+    set_tests_properties(LegacyRelayWalletReadiness NodeCoreSdkPendingReopen
+      NodeCoreSnapshotConsumers PROPERTIES DISABLED TRUE)
+  endif()
   add_test(NAME NodeCoreDatadirLock
     COMMAND ${CMAKE_COMMAND} -E env
       NODECORE_DRIVER=$<TARGET_FILE:nodecore_runtime_driver>
