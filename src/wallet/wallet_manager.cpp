@@ -3650,6 +3650,16 @@ bool WalletManager::isAddressMine(const std::string& addr) const {
     return false;
 }
 
+std::set<std::string> WalletManager::DatabaseLease::PublicScriptHexes() const {
+    // Same two sources as isScriptMine, with checked reads. A failed read
+    // must not be presented as an empty wallet.
+    PoolStatement rows(db_, "SELECT lower(script_pubkey) FROM addresses WHERE length(script_pubkey)>0 "
+                            "UNION ALL SELECT lower(hex(script_pubkey)) FROM watch_scripts WHERE length(script_pubkey)>0");
+    std::set<std::string> scripts;
+    while (rows.Row()) scripts.emplace(rows.ColumnText(0));
+    return scripts;
+}
+
 bool WalletManager::isScriptMine(const std::string& script_pubkey) const {
     if (current_wallet_id_ == -1 || !db_) {
         return false;

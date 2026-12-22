@@ -457,6 +457,8 @@ public:
         DatabaseLease& operator=(const DatabaseLease&) = delete;
         [[nodiscard]] sqlite3* Database() const noexcept { return db_; }
         [[nodiscard]] const std::string& WalletName() const noexcept { return name_; }
+        // Owned copy for matching pending public inputs and outputs off-lock.
+        [[nodiscard]] std::set<std::string> PublicScriptHexes() const;
         // Process-local identity only, never a durable delivery checkpoint.
         [[nodiscard]] uint64_t Session() const noexcept { return session_; }
         // Process-wide count of shield history rows checked by
