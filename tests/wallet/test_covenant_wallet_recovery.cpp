@@ -1,3 +1,4 @@
+#include "util/hex.h"
 #include "wallet/covenant_profile.h"
 #include "wallet/wallet_manager.h"
 
@@ -6,6 +7,7 @@
 
 #include <chrono>
 #include <filesystem>
+#include <stdexcept>
 #include <string>
 
 namespace {
@@ -323,6 +325,102 @@ TEST_F(
             sqlite3_column_text(statement, 0))),
         "existing-watch-path");
     sqlite3_finalize(statement);
+}
+
+// The recovery inventory runs before every delivered block once Orchard is
+// active. A tracked covenant is watch-only: it must not be mistaken for a
+// signing path without an owner, which would stop the wallet for good.
+TEST_F(
+    CovenantWalletRecoveryTest,
+    TrackedCovenantIsWatchOnlyInRecoveryInventory) {
+    const CTVPlan ctv = BuildCTVPlan(
+        {0xfffffffeU},
+        0,
+        {Output{AmountUna::Una(50'000), {0x51}}});
+    const CCVPlan ccv = BuildCCVPlan(7, {0xaa, 0xbb});
+
+    WalletManager wallet(root_);
+    wallet.createFromGeneratedBip39(
+        "inventory",
+        WalletManager::GenerateBip39Identity(12, "bip39"),
+        "bip39");
+    wallet.open("inventory");
+    const auto exec = [&](const std::string& sql) {
+        char* message = nullptr;
+        const int rc = sqlite3_exec(
+            wallet.getCurrentDatabase(), sql.c_str(), nullptr, nullptr,
+            &message);
+        const std::string text = message ? message : "";
+        sqlite3_free(message);
+        if (rc != SQLITE_OK) throw std::runtime_error(sql + ": " + text);
+    };
+    // Empty when the inventory is accepted, otherwise the refusal.
+    const auto inventory = [&]() -> std::string {
+        auto lease = wallet.AcquireDatabaseLease();
+        const auto seed = lease->CopyRecoverySeed(lease->Session());
+        try {
+            lease->AuthenticateP2MRInventory(*seed);
+        } catch (const std::exception& error) {
+            return error.what();
+        }
+        return {};
+    };
+
+    ASSERT_EQ(inventory(), "");
+    ASSERT_TRUE(wallet.storeCovenantDescriptor(Record(ctv, "ctv")));
+    ASSERT_TRUE(wallet.storeCovenantDescriptor(Record(ccv, "ccv")));
+    EXPECT_EQ(inventory(), "");
+
+    // Recognition gives no signing key: of a covenant coin and an ordinary
+    // coin, only the ordinary one is offered as the input of a shield payment.
+    ASSERT_FALSE(wallet.getNewAddress().empty());
+    const std::string coin_columns =
+        "INSERT INTO utxos"
+        "(wallet_id,txid,vout,amount,script_pubkey,address,height) ";
+    exec(coin_columns + "VALUES(1,'" + std::string(64, 'c') +
+         "',0,900000000,'" + util::hex(ctv.taproot.scriptPubKey) +
+         "','',1)");
+    exec(coin_columns + "SELECT 1,'" + std::string(64, 'd') +
+         "',0,100000000,script_pubkey,address,1 FROM addresses LIMIT 1");
+    {
+        auto lease = wallet.AcquireDatabaseLease();
+        const auto seed = lease->CopyRecoverySeed(lease->Session());
+        exec("BEGIN");
+        const auto coins = lease->ReadShieldCandidatesInTransaction(*seed);
+        exec("ROLLBACK");
+        ASSERT_EQ(coins.size(), 1U);
+        EXPECT_EQ(coins.front().txid, std::string(64, 'd'));
+    }
+
+    // Only the exact stored descriptor explains the path. Anything else is
+    // still a signing path without an owner.
+    const std::string script =
+        "X'" + util::hex(ctv.taproot.scriptPubKey) + "'";
+    const std::string where = " WHERE script_pubkey=" + script;
+    const std::string repath = "UPDATE watch_scripts SET path='";
+    for (const std::string& change : {
+             repath + "m/covenant/1/" + ccv.descriptorId + "'" + where,
+             repath + "m/covenant/2/" + ctv.descriptorId + "'" + where,
+             repath + "m/covenant/1/" + ctv.descriptorId + "/0'" + where,
+             repath + "m/covenant/1/'" + where,
+             "UPDATE watch_scripts SET is_change=1" + where,
+             "DELETE FROM covenant_descriptors" + where,
+             "UPDATE covenant_descriptors SET script_pubkey=X'5120" +
+                 std::string(64, 'd') + "'" + where}) {
+        SCOPED_TRACE(change);
+        exec("CREATE TEMP TABLE saved_watch AS SELECT * FROM watch_scripts;"
+             "CREATE TEMP TABLE saved_covenants AS "
+             "SELECT * FROM covenant_descriptors");
+        exec(change);
+        ASSERT_EQ(sqlite3_changes(wallet.getCurrentDatabase()), 1);
+        EXPECT_EQ(inventory(), "Recovery orphan signing claim");
+        exec("DELETE FROM watch_scripts;"
+             "INSERT INTO watch_scripts SELECT * FROM saved_watch;"
+             "DELETE FROM covenant_descriptors;"
+             "INSERT INTO covenant_descriptors SELECT * FROM saved_covenants;"
+             "DROP TABLE saved_watch;DROP TABLE saved_covenants");
+        ASSERT_EQ(inventory(), "");
+    }
 }
 
 } // namespace
