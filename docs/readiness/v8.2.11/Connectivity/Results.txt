@@ -1,0 +1,29 @@
+Dinero v8.2.11 local connectivity checks
+dcd78b8c01e3b99f2734f3c4e1eca138543ea9ab
+
+Scenario             Result   PASS lines
+DEFAULT              PASS     37
+DIRECT_QUIC          PASS     3
+DIALBACK             PASS     8
+COMMUNITY_RELAY      PASS     8
+TWO_RELAYS           PASS     9
+RELAY_COUNTS         PASS     2
+PUNCH_V4             PASS     10
+PUNCH_V6             PASS     8
+PUNCH_DUAL           PASS     10
+PUNCH_SYMMETRIC      PASS     12
+PUNCH_V4_LOSS        PASS     10
+PUNCH_V6_LOSS        PASS     8
+SHAPED_RELAY         PASS     37
+
+Comparison     Capable peers   Registered routes   Reported by node.status
+v8.2.10                    4                   2                         4
+v8.2.11 local              4                   2                         2
+
+Regtest announcement counters at capture
+{"direct_messages": 0, "last_sent_at": 1797977804, "relay_messages": 3, "signed_relay_messages": 3}
+Replay PASS peers=4 2 registered direct=0 relay=3 signed=3 traffic=6
+
+Core   100% tests passed, 0 tests failed out of 9
+Qt 6.9.1   100% tests passed, 0 tests failed out of 16
+Qt 6.5.3   100% tests passed, 0 tests failed out of 7

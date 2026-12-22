@@ -1,0 +1,90 @@
+{
+  "candidate_commit": "dcd78b8c01e3b99f2734f3c4e1eca138543ea9ab",
+  "linux_dinerod_sha256": "4e214cea55722dfd2de9ae3f59221b48716a093d6cc64b902d40a45083a1669e",
+  "cases": {
+    "relay-sj": {
+      "result": "pass",
+      "checks": 7,
+      "new_blocks_synchronized_between_endpoints": 13
+    },
+    "relay-na": {
+      "result": "pass",
+      "checks": 7,
+      "new_blocks_synchronized_between_endpoints": 13
+    },
+    "relay-eu1-ipv4": {
+      "result": "pass",
+      "checks": 10,
+      "new_blocks_synchronized_between_endpoints": 17
+    },
+    "home-nat-complete": {
+      "result": "pass",
+      "checks": 7,
+      "new_blocks_synchronized_between_endpoints": 13,
+      "mac": {
+        "broadcasts": {
+          "direct_messages": 0,
+          "last_sent_at": 1797982517,
+          "relay_messages": 2,
+          "signed_relay_messages": 4
+        },
+        "registered_after_relays_stopped": 0,
+        "family": "ipv4"
+      },
+      "dinero-eu1": {
+        "broadcasts": {
+          "direct_messages": 0,
+          "last_sent_at": 1797982517,
+          "relay_messages": 1,
+          "signed_relay_messages": 6
+        },
+        "registered_after_relays_stopped": 0,
+        "family": "ipv4"
+      }
+    },
+    "relay-only-udp-blocked": {
+      "result": "pass",
+      "checks": 6,
+      "new_blocks_synchronized_between_endpoints": 13
+    }
+  },
+  "production": {
+    "dinero-sj": {
+      "same_process_and_start_time": true,
+      "active": true,
+      "test_listeners_removed": true,
+      "test_firewall_rules_removed": true
+    },
+    "dinero-na": {
+      "same_process_and_start_time": true,
+      "active": true,
+      "test_listeners_removed": true,
+      "test_firewall_rules_removed": true
+    },
+    "dinero-eu1": {
+      "same_process_and_start_time": true,
+      "active": true,
+      "test_listeners_removed": true,
+      "test_firewall_rules_removed": true
+    }
+  },
+  "receipts": {
+    "dinero-sj": {
+      "stored_signed_home_hints": 20,
+      "fallback_compact_blocks_received_from_relayed_peer": 3
+    },
+    "dinero-na": {
+      "stored_signed_home_hints": 14,
+      "fallback_compact_blocks_received_from_relayed_peer": 0
+    },
+    "dinero-eu1": {
+      "stored_signed_home_hints": 8,
+      "fallback_compact_blocks_received_from_relayed_peer": 5
+    }
+  },
+  "harness_corrections": [
+    "First SJ transfer finished before the logger failed on the object returned by generatetoaddress. Both tips and the receiving peer were verified, then reverse transfer passed.",
+    "Initial home run stopped on an incorrect minimum count for legacy relay-hint messages. A message can contain multiple routes. A fresh home scenario passed with the documented message semantics."
+  ],
+  "new_blocks_synchronized_between_endpoints": 69
+}
