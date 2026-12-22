@@ -200,6 +200,61 @@ TEST(OrchardTypedFork, HeavierRetainedBranchUsesActualUndoAndCanonicalReconnecti
     const auto retry=f.Submit(second->WireBytes());EXPECT_TRUE(retry.connected);EXPECT_EQ(observer->event_count,before+3);
     EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
 }
+// A deep reorg raises safe mode to pause mining. That alarm must not stop the
+// switch that raised it, nor the blocks after it; a real fault still must.
+TEST(OrchardTypedFork, DeepReorgAlarmPausesMiningButKeepsFollowingTheChain) {
+    CanonicalPoolFixture f;auto observer=std::make_shared<TypedForkNotices>();
+    f.f.service->setRuntimeBlockNotifications(observer);
+    {
+        auto selected=f.f.service->AcquireBlockIngressActivationLock();
+        std::lock_guard<std::recursive_mutex> graph(g_block_index_mutex);
+        for(uint32_t height=0;height<f.f.blocks.size();++height) {
+            const auto& body=f.f.blocks[height];const auto hash=body.GetHash();
+            auto* index=dinero::FindBlockIndex(hash);ASSERT_NE(index,nullptr);
+            const auto position=f.files->writeBlock(hash,body);ASSERT_TRUE(position.ok());
+            CBlockIndex recorded=*index;recorded.file_number=position->file_number;
+            recorded.data_pos=position->offset;recorded.data_size=position->size;
+            rocksdb::WriteBatch batch;
+            ASSERT_EQ(f.f.db.updateBlockIndex(f.f.token,&recorded,&batch),Status::Ok);
+            ASSERT_EQ(f.f.db.writeBatch(f.f.token,std::move(batch),true),Status::Ok);
+            index->file_number=recorded.file_number;index->data_pos=recorded.data_pos;
+            index->data_size=recorded.data_size;
+        }
+    }
+    const auto first=f.Build();ASSERT_TRUE(first);ASSERT_TRUE(f.Submit(first->WireBytes()).connected);
+    auto* a102=f.f.service->GetActiveTip();ASSERT_EQ(a102->height,102u);
+    BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+    const auto second=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(second);
+    ASSERT_TRUE(f.Submit(second->WireBytes()).connected);auto* a103=f.f.service->GetActiveTip();
+    ASSERT_EQ(a103->height,103u);
+    std::string error;ASSERT_TRUE(f.f.service->InvalidateBlock(a102->hash,error))<<error;
+    ASSERT_TRUE(f.Submit(ForkSibling(*first).second).connected);auto* b102=f.f.service->GetActiveTip();
+    ASSERT_NE(b102,a102);ASSERT_EQ(b102->height,102u);
+    ASSERT_TRUE(f.f.service->ReconsiderBlock(a102->hash,error))<<error;
+    ASSERT_TRUE(f.Submit(second->WireBytes()).retained());
+    ASSERT_EQ(f.f.service->GetActiveTip(),b102);ASSERT_FALSE(f.f.service->IsInSafeMode());
+
+    struct Threshold {
+        Threshold() {ChainstateService::test_deep_reorg_threshold=1;}
+        ~Threshold() {ChainstateService::test_deep_reorg_threshold=0;}
+    } threshold;
+    f.f.service->PumpReplayMetadataRecovery();
+    EXPECT_TRUE(f.f.service->IsInSafeMode());
+    EXPECT_NE(f.f.service->GetSafeModeReason().find("Deep reorg"),std::string::npos);
+    ASSERT_EQ(f.f.service->GetActiveTip(),a103);
+    const auto third=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(third);
+    ASSERT_TRUE(f.Submit(third->WireBytes()).connected);
+    auto* a104=f.f.service->GetActiveTip();ASSERT_EQ(a104->height,104u);
+    EXPECT_TRUE(f.f.service->IsInSafeMode());
+
+    // A fault found while the alarm is up takes over and does stop the chain.
+    f.f.service->EnterSafeMode("fixture fault");
+    EXPECT_EQ(f.f.service->GetSafeModeReason(),"fixture fault");
+    (void)f.f.service->InvalidateBlock(a104->hash,error);
+    EXPECT_EQ(f.f.service->GetActiveTip(),a104);
+    f.f.service->ExitSafeMode();
+    EXPECT_FALSE(f.f.service->IsInSafeMode());EXPECT_TRUE(f.f.service->GetSafeModeReason().empty());
+}
 TEST(OrchardTypedFork, InvalidatedParentRefusesUnseenChildBeforeStorage) {
     CanonicalPoolFixture f;auto observer=std::make_shared<TypedForkNotices>();
     f.f.service->setRuntimeBlockNotifications(observer);
