@@ -7840,6 +7840,13 @@ bool DaemonApp::Start() {
     if (pool_manager_runtime_)
         pool_manager_runtime_->CaptureMaintenanceWakeHandle().RequestReplay();
     std::cout << "[DaemonApp] Runtime recovery workers woken after core startup and mempool recovery" << std::endl;
+    // The set-up pass on a brand-new folder ends as soon as its genesis records
+    // are written. Opening RPC here let a client get an answer, or create a
+    // wallet, and then lose the node until the real pass is up.
+    if (fresh_store_bootstrap_only_) {
+        std::cout << "[DaemonApp] Fresh-store set-up pass: external listeners stay closed" << std::endl;
+        return true;
+    }
     std::cout << "[DaemonApp] Startup recovery complete; starting external listeners..." << std::endl;
 
     if (ctx_.rpc) {
