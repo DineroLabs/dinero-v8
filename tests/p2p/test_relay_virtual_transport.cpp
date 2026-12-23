@@ -1381,6 +1381,7 @@ TEST(P2PListenPolicy, ListenOffCannotRegisterAsRelayTarget) {
     w.manager->test_signed_relay_hints_tick();
     EXPECT_EQ(w.Next("9.9.20.2:20999", "relayhn2"), nullptr)
         << "outbound-only node advertised an inbound relay route";
+    EXPECT_EQ(w.manager->broadcast_stats().last_sent_at, 0);
 
     RelayWorld connect_only;
     connect_only.manager->set_connect_only_targets(true, {{"92.118.190.62", 20999}});
@@ -2042,6 +2043,8 @@ TEST(SignedHints, ForgedHintIsNotStoredOrForwarded) {
     ASSERT_TRUE(h.has_value());
     EXPECT_EQ(h->hop, 1);
     EXPECT_EQ(sender.ReceiveMessage(), nullptr) << "never sent back to the sender";
+    EXPECT_EQ(m.broadcast_stats().signed_relay_messages, 0u);
+    EXPECT_EQ(m.broadcast_stats().last_sent_at, 0);
 }
 
 TEST(SignedHints, ForwardingIsBoundedInACycle) {
@@ -2363,6 +2366,7 @@ TEST(RelayRegistration, ConfirmedRelayGetsSignedHintImmediately) {
     w.manager->test_set_peer_services("9.9.20.2:20999", dinero::ServiceFlags::NODE_DIALBACK);
     w.manager->test_maybe_auto_register_with_relays();
     ASSERT_NE(w.Next("8.8.10.1:20999", "relayreg"), nullptr);
+    EXPECT_EQ(w.manager->broadcast_stats().last_sent_at, 0);
     w.Ack("8.8.10.1:20999");
     auto hint = w.Next("9.9.20.2:20999", "relayhn2");
     ASSERT_NE(hint, nullptr) << "no signed hint right after the relay confirmed us";
@@ -2371,6 +2375,20 @@ TEST(RelayRegistration, ConfirmedRelayGetsSignedHintImmediately) {
     ASSERT_TRUE(h.has_value());
     EXPECT_EQ(h->relay_addr, (std::vector<uint8_t>{8, 8, 10, 1}));
     EXPECT_EQ(h->relay_port, 20999);
+    auto stats = w.manager->broadcast_stats();
+    EXPECT_EQ(stats.direct_messages, 0u);
+    EXPECT_EQ(stats.relay_messages, 0u);
+    EXPECT_EQ(stats.signed_relay_messages, 2u);  // one per recipient
+    EXPECT_EQ(stats.last_sent_at, now);
+    w.Ack("8.8.10.1:20999");  // refresh, no new announcement
+    EXPECT_EQ(w.manager->broadcast_stats().signed_relay_messages, 2u);
+    constexpr auto v2 = dinero::ServiceFlags::NODE_DINERO_V2;
+    w.manager->test_set_peer_services("9.9.20.2:20999", v2);
+    auto* peer = w.manager->get_peer_info("9.9.20.2:20999");
+    ASSERT_NE(peer, nullptr);
+    w.manager->SendRelayHintsIfApplicable(peer, v2);
+    EXPECT_EQ(w.manager->broadcast_stats().relay_messages, 1u);
+    EXPECT_EQ(w.manager->broadcast_stats().signed_relay_messages, 2u);
 }
 
 // Review I2: a relay that stops serving (syncing, over quota, role off)

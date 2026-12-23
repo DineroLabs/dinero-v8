@@ -1840,7 +1840,9 @@ void P2PManager::handle_relay_register_ok(const std::string& peer_address,
         fields.relay_port = relay_port;
         fields.expiry = UnixSeconds(clock_->SystemNow()) + kSignedHintLifetimeSeconds;
         const auto payload = dinero::p2p::SignHint(*node_identity_, fields);
-        if (!payload.empty()) SendSignedRelayHint(payload, {});
+        if (!payload.empty()) {
+            RecordBroadcast(&BroadcastStats::signed_relay_messages, SendSignedRelayHint(payload, {}));
+        }
     }
     std::cout << "[P2P] relay-register: confirmed by " << key << std::endl;
 }
@@ -2604,8 +2606,22 @@ void P2PManager::handle_relay_hint_v2(const std::string& peer_address,
     }
 }
 
-void P2PManager::SendSignedRelayHint(const std::vector<uint8_t>& payload,
-                                     const std::string& except_peer) {
+P2PManager::BroadcastStats P2PManager::broadcast_stats() const {
+    std::lock_guard<std::mutex> lock(broadcast_mutex_);
+    return broadcasts_;
+}
+
+void P2PManager::RecordBroadcast(uint64_t BroadcastStats::*field, size_t messages) {
+    if (!messages) return;
+    const auto now = clock_ ? clock_->SystemNow() : std::chrono::system_clock::now();
+    const auto sent = std::chrono::duration_cast<std::chrono::seconds>(now.time_since_epoch()).count();
+    std::lock_guard<std::mutex> lock(broadcast_mutex_);
+    broadcasts_.*field += messages;
+    broadcasts_.last_sent_at = std::max<int64_t>(broadcasts_.last_sent_at, sent);
+}
+
+size_t P2PManager::SendSignedRelayHint(const std::vector<uint8_t>& payload,
+                                      const std::string& except_peer) {
     P2PMessage msg;
     msg.command = "relayhn2";
     msg.payload = payload;
@@ -2619,7 +2635,11 @@ void P2PManager::SendSignedRelayHint(const std::vector<uint8_t>& payload,
             recipients.push_back(peer);
         }
     }
-    for (const auto& peer : recipients) send_peer_message(peer.get(), msg);
+    size_t sent = 0;
+    for (const auto& peer : recipients) {
+        if (send_peer_message(peer.get(), msg)) ++sent;
+    }
+    return sent;
 }
 
 void P2PManager::SignedRelayHintsTick(bool force) {
@@ -2668,7 +2688,10 @@ void P2PManager::SignedRelayHintsTick(bool force) {
         std::cout << "[P2P] relayhn2: advertising " << ours.size() << " own and "
                   << registrants.size() << " registrant signed hint(s)" << std::endl;
     }
-    for (const auto& p : ours) SendSignedRelayHint(p, {});
+    for (const auto& p : ours) {
+        RecordBroadcast(&BroadcastStats::signed_relay_messages, SendSignedRelayHint(p, {}));
+    }
+    // Forwarded signatures describe other nodes, never our own reachability.
     for (const auto& p : registrants) SendSignedRelayHint(p, {});
 }
 
@@ -3152,6 +3175,7 @@ void P2PManager::SendRelayHintsIfApplicable(PeerInfo* peer, uint64_t our_service
         std::cout << "[P2P] relay-hints: send failed to " << peer->to_string() << std::endl;
         return;
     }
+    RecordBroadcast(&BroadcastStats::relay_messages);
     std::cout << "[P2P] relay-hints: sent " << hints.size() << " hint(s) to "
               << peer->to_string() << std::endl;
 }
@@ -5742,7 +5766,7 @@ bool P2PManager::send_addr_list_to_peer(
     PeerInfo* peer,
     const std::vector<std::pair<std::string, uint16_t>>& addresses) {
     if (addresses.empty()) {
-        return true;
+        return false;  // no message queued
     }
 
     // NAT traversal: peers that speak NODE_DINERO_V2 understand BIP155
@@ -5789,7 +5813,7 @@ bool P2PManager::send_addr_list_to_peer(
             entries.push_back(std::move(e));
         }
         if (entries.empty()) {
-            return true;  // nothing addrv2-encodable in the list
+            return false;  // nothing addrv2-encodable in the list
         }
         auto addr_msg = P2PMessage::create_addrv2(entries);
         return send_peer_message(peer, addr_msg);
@@ -7229,6 +7253,7 @@ bool P2PManager::perform_handshake(PeerInfo* peer) {
     // handshake so servers and other peers can add it to addrman and relay it.
     const auto local_addresses = get_local_advertised_addresses();
     if (!local_addresses.empty() && send_addr_list_to_peer(peer, local_addresses)) {
+        RecordBroadcast(&BroadcastStats::direct_messages);
         std::cout << "[P2P] Advertised " << local_addresses.size()
                   << " reachable address(es) to " << peer->to_string() << std::endl;
     }
@@ -8630,6 +8655,18 @@ std::vector<dinero::network::UdpAddr> UsablePunchTargets(const dinero::p2p::Punc
 
 bool HasPunchCandidates(const dinero::p2p::PunchCandidates& c) { return !c.v6.empty() || c.v4; }
 
+// Only called after target selection returned no usable pair.
+const char* PunchSkipReason(const dinero::p2p::PunchCandidates& local,
+                            const dinero::p2p::PunchCandidates& remote) {
+    if (!HasPunchCandidates(local) || !HasPunchCandidates(remote)) return "missing_candidate";
+    if (!local.v4 || !remote.v4) return "no_common_family";
+    if (!local.v4->port || !remote.v4->port) return "missing_candidate";
+    using dinero::p2p::NatMappingType;
+    if (local.v4_mapping == NatMappingType::EndpointDependent ||
+        remote.v4_mapping == NatMappingType::EndpointDependent) return "endpoint_dependent";
+    return "same_public_ipv4";
+}
+
 // IPv6 unless IPv4 or IPv4-mapped (::ffff:a.b.c.d).
 bool PunchAddrIsV6(const dinero::network::UdpAddr& a) {
     if (a.family != dinero::network::UdpAddr::Family::V6) return false;
@@ -8968,8 +9005,9 @@ void P2PManager::handle_punch_offer(const std::string& peer_address, const P2PMe
     dinero::p2p::PunchCandidates local;
     if (why.empty()) {
         local = LocalPunchCandidates();
-        if (!HasPunchCandidates(local)) why = "no local candidates";
+        if (!HasPunchCandidates(local) && !accepts_inbound_quic()) why = "no local candidates";
     }
+    std::string skip_reason;
     {
         std::lock_guard<std::mutex> lock(punch_mutex_);
         ++punch_stats_.received;
@@ -8988,9 +9026,19 @@ void P2PManager::handle_punch_offer(const std::string& peer_address, const P2PMe
             a.offer_sent_at = now;
             a.deadline = now + dinero::p2p::kPunchAttemptTimeout;  // for a punchgo that never comes
             a.targets = UsablePunchTargets(local, parsed->second);
-            CountPunchFamilies(punch_stats_, a.targets);
-            punch_attempts_[from.id] = std::move(a);
-            punch_scheduler_->Started(from.id);
+            if (a.targets.empty()) {
+                // Still answer so the initiator can finish too. There can
+                // be no GO for this pair. Waiting would occupy a slot and
+                // start our retry backoff later than the initiator's.
+                skip_reason = PunchSkipReason(local, parsed->second);
+                ++punch_stats_.skipped;
+                punch_stats_.last_skip_reason = skip_reason;
+                punch_scheduler_->Failed(from.id);
+            } else {
+                CountPunchFamilies(punch_stats_, a.targets);
+                punch_attempts_[from.id] = std::move(a);
+                punch_scheduler_->Started(from.id);
+            }
             ++punch_stats_.attempts;
             ++punch_stats_.answers_sent;
         }
@@ -9000,6 +9048,10 @@ void P2PManager::handle_punch_offer(const std::string& peer_address, const P2PMe
         return;
     }
     std::cout << "[P2P] punch: answering punchoff from " << peer_address << std::endl;
+    if (!skip_reason.empty()) {
+        std::cout << "[P2P] punch: no usable address pair with " << peer_address
+                  << "; skipping (" << skip_reason << ")" << std::endl;
+    }
     send_to_peer(peer_address, P2PMessage::create_punch_answer(parsed->first, local));
 }
 
@@ -9017,7 +9069,7 @@ void P2PManager::handle_punch_answer(const std::string& peer_address, const P2PM
     }
     const auto parsed = dinero::p2p::ParsePunchCandidates(message.payload);
     std::string why;
-    bool skipped = false;
+    std::string skip_reason;
     uint64_t nonce = 0;
     {
         std::lock_guard<std::mutex> lock(punch_mutex_);
@@ -9041,7 +9093,8 @@ void P2PManager::handle_punch_answer(const std::string& peer_address, const P2PM
             if (a.targets.empty()) {
                 // Nothing to try (symmetric NAT on IPv4, no IPv6): back off as
                 // after a failure, or every tick would offer again.
-                skipped = true;
+                skip_reason = PunchSkipReason(a.local, parsed->second);
+                punch_stats_.last_skip_reason = skip_reason;
                 ++punch_stats_.skipped;
                 punch_scheduler_->Failed(from.id);
                 punch_attempts_.erase(it);
@@ -9062,9 +9115,9 @@ void P2PManager::handle_punch_answer(const std::string& peer_address, const P2PM
         std::cout << "[P2P] punch: ignoring punchans from " << peer_address << ": " << why << std::endl;
         return;
     }
-    if (skipped) {
+    if (!skip_reason.empty()) {
         std::cout << "[P2P] punch: no usable address pair with " << peer_address
-                  << "; skipping" << std::endl;
+                  << "; skipping (" << skip_reason << ")" << std::endl;
         return;
     }
     send_to_peer(peer_address, P2PMessage::create_punch_go(nonce));
@@ -9168,7 +9221,9 @@ void P2PManager::notify_reachability_if_changed() {
             if (peer && peer->is_connected && !peer->via_relay) peers.push_back(peer);
         }
     }
-    for (const auto& peer : peers) send_addr_list_to_peer(peer.get(), local);
+    for (const auto& peer : peers) {
+        if (send_addr_list_to_peer(peer.get(), local)) RecordBroadcast(&BroadcastStats::direct_messages);
+    }
 }
 
 bool P2PManager::gossipable_locked(const std::string& address, uint16_t port) const {

@@ -4282,6 +4282,70 @@ Anna kohdeosoite:</translation>
         <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
         <translation>Lompakon ”%1” sormenjälki perustuu palautussanoihin ja mahdolliseen lisäsalalauseeseen. Se on sama kaikilla laitteilla lompakon nimestä riippumatta.</translation>
     </message>
+    <message>
+        <source>Unlock Wallet</source>
+        <translation>Avaa lompakon lukitus</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>Maksu (DIN)</translation>
+    </message>
+    <message>
+        <source>Single wallet mode: use one default wallet. Restore is emergency-only.</source>
+        <translation>Yhden lompakon tila: käytä yhtä oletuslompakkoa. Palautus on vain hätätilanteita varten.</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>Luo lompakko / hätäpalautus</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>Luo/palauta lompakko</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>Odottava julkisen saldon muutos</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>Vahvistusta odottavien julkisten maksujen nettomuutos, mukaan lukien kulut ja vaihtoraha. Yksityiset muistiinpanot ja louhintapalkkiot eivät sisälly.</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>Kypsyvät palkkiot</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>Jokainen louhintapalkkio on käytettävissä 100 vahvistuksen jälkeen.</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Ei ilmoitettu</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Ei mitään</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>Netto nolla</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>Lukitus avattu</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>Lukitse lompakko</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>Päivitä lompakko</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6356,6 +6420,42 @@ Koodi: %1</translation>
         <source>Applying safe automatic limits…</source>
         <translation>Otetaan käyttöön turvalliset automaattiset rajat…</translation>
     </message>
+    <message>
+        <source>Peer networking paused</source>
+        <translation>Vertaisverkko keskeytetty</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>Suorat saapuvat yhteydet käytössä</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Suora osoite ilmoitettu</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>Suora saapuva yhteys vahvistamatta</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>Varayhteys välityksen kautta rekisteröity</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>Varayhteys välityksen kautta mahdollinen</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>Välityksen varayhteys tuntematon</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>Tarkistetaan suoraa pääsyä</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>Tarkistetaan välityksen varayhteyttä</translation>
+    </message>
 </context>
 <context>
     <name>VaultPanel</name>
@@ -7669,6 +7769,78 @@ Taproot-osoitteesi on palautettu. Palauta P2MR-varat avaamalla Lompakko, avaamal
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>Tämä vanhempi taustaprosessi ei tue Torin ohjausta käytön aikana. Tavallinen P2P jatkuu normaalisti.</translation>
     </message>
+    <message>
+        <source>Chain and network settings</source>
+        <translation>Ketjun ja verkon asetukset</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>Vaikeus</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>Mediaanimaksutaso</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>Odotetaan välitysasetuksia…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>Otetaan välitysasetuksia käyttöön…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>Paikallinen korkeus  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>Vertaisten arvio  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>%L1 tx  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Odotetaan vertaisten korkeuksia</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>Odotetaan paikallista korkeutta</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● 1 lohko vertaisten arviota jäljessä</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● %L1 lohkoa vertaisten arviota jäljessä</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● 1 lohko vertaisten arviota edellä</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● %L1 lohkoa vertaisten arviota edellä</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>Tämä solmu ei tue välitysasetuksia.</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>Välitysasetuksia ei otettu käyttöön. Tarkista solmun käyttöoikeudet ja yritä uudelleen.</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>Välityspalvelu käytössä.</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::IdentitySection</name>
@@ -7732,6 +7904,438 @@ Taproot-osoitteesi on palautettu. Palauta P2MR-varat avaamalla Lompakko, avaamal
         <source>Direct connection unavailable</source>
         <translation>Suora yhteys ei ole saatavilla</translation>
     </message>
+    <message>
+        <source>My node</source>
+        <translation>Oma solmu</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>Lohkokorkeus</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>Onnistuneet suorat yhteydet kaikista vaihdoista käynnistyksen jälkeen, myös ohitetuista. Erittely on lisätiedoissa.</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>NAT-lävistys</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>AUTOMAATTISET ILMOITUKSET</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>Suorat</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>Viestit, jotka ilmoittavat tämän solmun omat osoitteet vertaisille.</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>Välityksen reittivihjeet</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>Viestit, jotka ilmoittavat reitit tämän solmun rekisteröityjen välityspalvelimien kautta.</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>Allekirjoitetut vihjeet</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>Tämän solmun välitysreittien allekirjoitetut ilmoitukset. Edelleenlähetetyt vihjeet eivät sisälly.</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>Lähtevät viestit vastaanottajaa kohti solmun käynnistymisestä lähtien. Toimitusta ei ole vahvistettu.</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>VERKKOREITIT</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>Porttikartoitus</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>Välityksen varayhteys</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>Tor-palvelu</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>Välitystiedot</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>Tukeeko tämä versio salattua välitysliikennettä mainnet-verkossa. Rekisteröinti näytetään erikseen.</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>NAT-tarkistukseen vastanneet palvelimet. Kaksi vastausta auttaa tunnistamaan, miten reititin kartoittaa yhteydet.</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>SOLMUN TUNNISTE</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>Kopioi tunniste</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>Kopioi solmun koko tunniste</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>NAT-LÄVISTYS</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>PAIKALLISET PALVELUT</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>Odotetaan solmua</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Odotetaan vertaisten korkeuksia</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>Vastaa vertaisten arviota</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>%1 vertaisten arviota jäljessä</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>%1 vertaisten arviota edellä</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Ei yhteyttä</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>Verkko keskeytetty</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Yhdistetty</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>Ei vertaisia</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Tarkistetaan…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>Dinero-palvelu ei vastaa.</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  %1 saapuvaa</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  %1 lähtevää</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>Ei yrityksiä</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Ei ilmoitettu</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>Solmun käynnistymisestä</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>Onnistuneet solmun käynnistymisestä</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>%1 aikakatkaisua</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>%1 hylätty</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>%1 ei täsmännyt</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>%1 ohitettu</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>Erittelyä ei ilmoitettu</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+Viimeksi ohitettu — reititin määritti eri portit eri kohteille.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+Viimeksi ohitettu — molemmat solmut jakoivat julkisen IPv4-osoitteen.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+Viimeksi ohitettu — solmuilla ei ollut yhteistä IP-versiota.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+Viimeksi ohitettu — toisella solmulla ei ollut käyttökelpoista osoitetta.</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>Mitään ei ole vielä lähetetty</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>Viimeksi lähetetty %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>Lähetetty juuri</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>Viimeksi lähetetty %1 min sitten</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>Viimeksi lähetetty %1 t sitten</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>Vahvistettu</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>Tarkistetaan</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Vahvistamatta</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>Kuuntelee</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>Ei kuuntele</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · 1 istunto</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · %1 istuntoa</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Aktiivinen</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>Pyydetty</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Pois</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>Kohteesta riippumaton</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>Kohteesta riippuva</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Tuntematon</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>%1 rekisteröity</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>Mahdollinen</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>Ei rekisteröity</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Tuettu</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Ei tuettu</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>1 palvelin vastasi</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>Ei vastauksia</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>%1 palvelinta vastasi</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>Solmun tunnistetta ei ilmoitettu</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>Vertaisverkko on poistettu käytöstä.</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>Vastaanottaa suoria yhteyksiä</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>Suora tavoitettavuus vahvistettu</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Suora osoite ilmoitettu</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>Rekisteröity välityksen varayhteyttä varten</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>Lähtevät vertaiset yhdistetty</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>Odotetaan suoraa yhteyttä</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>Tarkistetaan verkkoreittejä…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>Portti %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>Välityspalvelu aktiivinen  ·  %1 rekisteröintiä  ·  %2 lisäajalla</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>Välityspalvelu käytössä</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>Välityspalvelu ei ole aktiivinen</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>Välityspalvelu  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>Louhinta pois</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>Louhinta  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>Louhinta  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>Sovelluksen käyttöaika  %1 t %2 min</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>Dynaaminen P2P  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>Dynaaminen P2P  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>Dynaaminen P2P  ·  %1  ·  %2 aktiivista, %3 valmiina, %4 alennettavaa</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::ContributionSection</name>
@@ -7774,6 +8378,14 @@ Taproot-osoitteesi on palautettu. Palauta P2MR-varat avaamalla Lompakko, avaamal
     <message>
         <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
         <translation>Valinnainen osallistumismittari, ei turvallisuusluokitus. NAT:n takana olevat solmut pysyvät turvallisina.</translation>
+    </message>
+    <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>Solmun allekirjoitetut ja allekirjoittamattomat välitysilmoitukset käynnistyksen jälkeen.</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>Välityspalvelimien reittivihjeet</translation>
     </message>
 </context>
 <context>
@@ -7875,6 +8487,30 @@ Taproot-osoitteesi on palautettu. Palauta P2MR-varat avaamalla Lompakko, avaamal
     <message>
         <source>Hide advanced details</source>
         <translation>Piilota lisätiedot</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>Solmu</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Verkko</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>Vertaiset</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>Liikenne</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>Löytäminen</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>Topologia</translation>
     </message>
 </context>
 <context>
@@ -8018,6 +8654,13 @@ Taproot-osoitteesi on palautettu. Palauta P2MR-varat avaamalla Lompakko, avaamal
     <message>
         <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Se oli maksu, joka ei koskaan vahvistunut. Ennen kuin maksat samalle henkilölle uudelleen, tarkista asia häneltä: vanha maksu voi vielä vahvistua myöhemmin.</translation>
+    </message>
+</context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>VERTAISET</translation>
     </message>
 </context>
 </TS>

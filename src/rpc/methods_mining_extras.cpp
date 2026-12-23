@@ -15,6 +15,7 @@
 #include "consensus/utreexo_accumulator.h"  // For UtreexoForest
 #include "consensus/utreexo_maturity_leaf_activation.h"
 #include "consensus/chainparams.h"
+#include "consensus/orchard_profile.h"
 #include "consensus/pow.hpp"
 #include "mining/selected_header_work.h"
 #include "consensus/merkle_root.h"  // For ComputeMerkleRoot (Phase 11a.2)
@@ -29,8 +30,10 @@
 #include "daemon/services/mempool_service.h"  // For mempool transaction selection
 #include "storage/archival_block_reader.h"
 #include "crypto/sha256.h"
-#include "mining/mining_script_override.h"  // Global mining override
 #include "mining/block_assembler.h"
+#include "mining/miner.h"  // DineroPoW::BitsToTargetHex
+#include "mining/orchard_mining_template.h"
+#include "rpc/orchard_job_retry.h"
 #include "mining/address_validator.h"  // Taproot-only mining policy (Phase 26.4)
 #include "script/ctcommit.h"  // CT script builder
 #include "util/hex.h"  // For HexToBytes
@@ -183,18 +186,164 @@ void MaybeAddFilterCommitment(
                           std::to_string(filter.element_count) + " scripts)");
 }
 
+constexpr const char* kExtranonceUnavailable =
+    "Cannot mine: CSPRNG unavailable for the coinbase "
+    "extranonce session id. Mining is refused because a "
+    "non-random extranonce can reproduce a previously "
+    "invalidated block, which carries BLOCK_FAILED_VALID "
+    "and can never activate.";
+
+// Issue #458 — coinbase extranonce, so two templates built on the
+// same parent can never be byte-identical.
+//
+// The nonce search starts at 0 every time, and the timestamp does
+// NOT reliably differ between attempts:
+//
+//     block_time = max(prevMTP + 1, wall clock)
+//
+// Once the chain's median time past has run ahead of wall clock —
+// the normal state in regtest after mining a burst — this collapses
+// to the constant prevMTP + 1. It is then completely independent of
+// wall clock, so waiting does not change it and neither does a
+// restart of any duration.
+//
+// Without an extranonce the same parent therefore reproduces the
+// identical header and identical block hash, which made a
+// rolled-back chain impossible to extend:
+//
+//   mine 16 -> invalidateblock(hash@12) -> height 11
+//   generatetoaddress(9) -> re-mines the SAME hash as the block
+//   just invalidated, which carries BLOCK_FAILED_VALID, so
+//   BlockAcceptor skips AddCandidate ("has persistent
+//   BLOCK_FAILED_VALID flag") and it can never activate.
+//
+// The invalidation guard is correct and is deliberately untouched;
+// the defect was that the miner produced a duplicate rather than a
+// new block.
+//
+// A process-lifetime counter alone is NOT sufficient: it resets to
+// zero on restart, and because block_time can be frozen at
+// prevMTP + 1, a restarted node mining from the same parent would
+// rebuild the invalidated block exactly. The extranonce therefore
+// combines a 128-bit per-process random session id with a 64-bit
+// counter: the session id makes templates distinct ACROSS restarts
+// with computationally negligible collision probability, the
+// counter makes them distinct WITHIN a process.
+//
+// Coinbase scriptSig must be 2..100 bytes (tx_validation.cpp:346).
+// This adds 25 on top of ~6-9, leaving ample headroom. The BIP34
+// height push stays first; trailing bytes are free-form.
+bool AppendCoinbaseExtranonce(std::vector<uint8_t>& scriptSig) {
+    // Drawn once per process from the CSPRNG. Not key material —
+    // its only job is to differ across restarts.
+    //
+    // FAIL CLOSED if the CSPRNG is unavailable. There is no safe
+    // fallback: a time/pid/address mix is NOT guaranteed unique
+    // across a restart (pid reuse, similar address-space layout and
+    // an identical frozen timestamp can reproduce it), and silently
+    // mining a duplicate of an invalidated block is worse than not
+    // mining at all. Mining availability is not worth knowingly
+    // risking a block that can never activate.
+    struct ExtranonceSession {
+        std::array<uint8_t, 16> id{};
+        bool ok = false;
+    };
+    static const ExtranonceSession session = [] {
+        ExtranonceSession s;
+        s.ok = (RAND_bytes(s.id.data(),
+                           static_cast<int>(s.id.size())) == 1);
+        if (!s.ok) {
+            dinero::g_logger.error(
+                "[generatetoaddress] RAND_bytes failed for the "
+                "coinbase extranonce session id; refusing to mine "
+                "rather than risk reproducing an invalidated block");
+        }
+        return s;
+    }();
+
+    if (!session.ok) return false;
+
+    static std::atomic<uint64_t> g_coinbase_extranonce{0};
+    const uint64_t counter =
+        g_coinbase_extranonce.fetch_add(1, std::memory_order_relaxed);
+
+    scriptSig.push_back(24);  // push 24 bytes: 16 session + 8 counter
+    scriptSig.insert(scriptSig.end(), session.id.begin(),
+                     session.id.end());
+    for (int i = 0; i < 8; ++i) {
+        scriptSig.push_back(
+            static_cast<uint8_t>((counter >> (i * 8)) & 0xff));
+    }
+    return true;
+}
+
+struct SolvedBlock {
+    std::string hex;
+    uint256 parent;
+};
+
+// The builder in generatetoaddress makes historical blocks only. An Orchard
+// block also carries the coin proof and commitments of its selected parent,
+// which only the typed template owner can produce.
+SolvedBlock SolveOrchardBlock(dinero::ChainDB* chain_db, const std::string& address) {
+    auto* daemon = DaemonContext::instance();
+    const auto chainstate = std::dynamic_pointer_cast<dinero::ChainstateService>(
+        daemon ? daemon->chainstate : nullptr);
+    const auto mempool = daemon ? daemon->mempool : nullptr;
+    if (!chain_db || !chainstate || !mempool)
+        throw std::runtime_error("Orchard mining services unavailable");
+    std::vector<uint8_t> extranonce;
+    if (!AppendCoinbaseExtranonce(extranonce)) throw std::runtime_error(kExtranonceUnavailable);
+
+    std::shared_ptr<const dinero::OrchardMiningTemplate> job;
+    {
+        // Released before submission: ingress prepares its own selected owner.
+        auto chain_guard = dinero::ChainstateService::AcquireMiningReadGuard(chainstate);
+        if (!chain_guard) throw std::runtime_error("Selected mining owner unavailable");
+        auto pool_use = dinero::MempoolService::AcquirePoolUse(mempool);
+        if (!pool_use) throw std::runtime_error("Mempool unavailable for mining");
+        dinero::BlockAssembler assembler(chain_db);
+        assembler.SetHeaderChainSelector(daemon->header_chain);
+        assembler.setMempool(&pool_use->Pool());
+        const auto tip = chain_db->getTip();
+        if (!tip.ok()) throw std::runtime_error("Selected mining parent unavailable");
+        job = BuildOrchardJobOnceMoreIfTipMoved(
+            [&] { return assembler.CreateOrchardBlock(address, *chain_guard, extranonce); },
+            [&]() -> std::optional<uint256> {
+                const auto now = chain_db->getTip();
+                if (!now.ok()) return std::nullopt;
+                return now->hash;
+            },
+            tip->hash);
+    }
+    if (!job) throw std::runtime_error("Orchard mining template unavailable");
+
+    auto header = job->Header();
+    const auto target = uint256::FromHexUnsafe(dinero::DineroPoW::BitsToTargetHex(header.difficulty));
+    header.nonce = 0;
+    while (target < header.GetHash()) {
+        if (header.nonce == UINT32_MAX) throw std::runtime_error("Failed to mine block");
+        ++header.nonce;
+    }
+    auto bytes = job->WireBytes();
+    const auto prefix = header.SerializeForHash();
+    if (bytes.size() < prefix.size()) throw std::runtime_error("Orchard mining frame unavailable");
+    std::copy(prefix.begin(), prefix.end(), bytes.begin());
+    return {util::hex(bytes), header.prev_block_hash};
+}
+
 }  // namespace
 
 // This file contains the two largest and most complex mining-related RPC methods:
-// 1. generatetoaddress (~310 lines) - Mines blocks to address (regtest only)
+// 1. generatetoaddress (~310 lines) - Mines blocks to address
 // 2. getblocktemplate (~220 lines) - Provides block template for external miners
 
 // ═══════════════════════════════════════════════════════════
-// generatetoaddress - Mine blocks to specified address (regtest only)
+// generatetoaddress - Mine blocks to specified address
 // ═══════════════════════════════════════════════════════════
 // ✅ AUTHORITATIVE RPC PATH (VNext)
 // This is the ACTIVE implementation registered via registerMiningExtrasMethodsVNext()
-// Uses REAL PoW with trivial regtest difficulty (Model B - Bitcoin Core compatible)
+// Uses the selected network's proof-of-work difficulty.
 //
 // Legacy daemon handlers in MiningExtrasHandlers.cpp are DEPRECATED and guarded.
 // ═══════════════════════════════════════════════════════════
@@ -248,37 +397,96 @@ din::Json handle_generatetoaddress(
             return result;
         }
 
-        // Determine address type based on HRP and witness version
-        dinero::MiningAddressType addrType = dinero::MiningAddressType::TAPROOT;
-
-        // ✅ OPTION C: Set global mining override (for BlockAssembler or any block builder)
-        dinero::g_mining_override_active = true;
-        dinero::g_mining_override_witver = decode_result.witness_version;
-        dinero::g_mining_override_witprog = decode_result.witness_program;
-        dinero::g_mining_override_type = addrType;
-
-        g_logger.info("[RPC OVERRIDE] Applied global mining script override: type=" +
-                      std::to_string(static_cast<int>(addrType)) + " ver=" +
-                      std::to_string(dinero::g_mining_override_witver) + " len=" +
-                      std::to_string(dinero::g_mining_override_witprog.size()) + " bytes");
-
-        // MiningManager v2 integration point:
-        // witness override state is applied globally until this path is migrated.
-        // Old Mining class was removed in Phase C.
-        // auto* ctx = DaemonContext::instance();
-        // if (ctx && ctx->mining) {
-        //     // MiningManager v2 API needed here
-        // }
-
+        // Both builders consume the caller's address directly. Keep each
+        // request local even when two miners ask for different destinations.
         din::Json block_hashes = din::arr();
 
         // Mine each block
         int stale_tip_retries = 0;  // #589: bounded retry when a reorg moves the tip mid-mine
+        enum class Submission { Accepted, TipMoved, Refused };
+        const auto submit = [&](const std::string& blockHex, const uint256& parent, int index) {
+            // #589: verify the block still extends the current tip — in BOTH build
+            // configs. A concurrent reorg (e.g. invalidateblock) can legitimately
+            // move the tip between template construction and submission; that is
+            // a RETRY, not a crash. The old #ifndef NDEBUG assert aborted the
+            // whole daemon in Debug and no-oped in release (proceeding with a
+            // stale-parent block) — the load-bearing-assert class fixed in #576.
+            // Re-run this iteration against the fresh tip, bounded so a
+            // thrashing tip cannot loop forever.
+            {
+                const std::string current_tip = dinero::storage::GetBestBlockHash(chain_db);
+                const std::string block_parent = parent.GetHex();
+                if (block_parent != current_tip) {
+                    dinero::g_logger.warning(
+                        "[generatetoaddress] tip moved during mining (block parent " +
+                        block_parent.substr(0, 16) + "... vs current tip " +
+                        current_tip.substr(0, 16) + "...) — retrying block " +
+                        std::to_string(index + 1) + "/" + std::to_string(nblocks) +
+                        " against the fresh tip (#589)");
+                    if (++stale_tip_retries > 32) {
+                        // Owner-required observability: the bounded give-up must be
+                        // loud and searchable in logs, not just in the RPC reply.
+                        dinero::g_logger.error(
+                            "[generatetoaddress] RETRY-BUDGET-EXHAUSTED (#589): chain tip "
+                            "kept moving across 32 consecutive rebuilds — giving up with an "
+                            "RPC error (reorg storm, or a genuine tip-thrash bug)");
+                        result["error"]["code"] = -32000;
+                        result["error"]["message"] =
+                            "generatetoaddress: chain tip kept moving (reorg storm); retry later";
+                        return Submission::Refused;
+                    }
+                    return Submission::TipMoved;
+                }
+                stale_tip_retries = 0;
+            }
+
+            dinero::BlockAcceptResult accept_result;
+            try {
+                accept_result = dinero::BlockAcceptor::AcceptBlockFromRPC(blockHex, "generatetoaddress");
+            } catch (const std::exception& e) {
+                result["error"]["code"] = -32000;
+                result["error"]["message"] = "Block rejected: Exception: " + std::string(e.what());
+                dinero::g_logger.error("[generatetoaddress] AcceptBlockFromRPC exception: " + std::string(e.what()));
+                return Submission::Refused;
+            }
+
+            if (accept_result.rejected()) {
+                result["error"]["code"] = -32000;
+                result["error"]["message"] = "Block rejected: " + accept_result.reason;
+                return Submission::Refused;
+            }
+
+            // Treat non-activation as an RPC failure so tests and callers do not
+            // assume consensus state advanced when ConnectTip failed.
+            std::string mined_hash = accept_result.block_hash.GetHex();
+            if (!WaitForActiveTip(chain_db, mined_hash)) {
+                std::string active_tip = dinero::storage::GetBestBlockHash(chain_db);
+                result["error"]["code"] = -32000;
+                result["error"]["message"] =
+                    "Block not activated: mined=" + mined_hash + " active_tip=" + active_tip;
+                return Submission::Refused;
+            }
+
+            // ✅ CRITICAL FIX: Notify wallet manager about new block
+            // Note: WalletNotifier integration is handled by WalletWorker via queue
+            // The wallet automatically picks up blocks via the onBlockConnected event
+
+            block_hashes.append(accept_result.block_hash.GetHex());
+            return Submission::Accepted;
+        };
+
         for (int i = 0; i < nblocks; i++) {
             // ✅ CRITICAL: Fetch fresh tip on EVERY iteration
             // Each block must build on the new tip created by the previous block
             uint32_t current_height = dinero::storage::GetChainHeight(chain_db);
             uint32_t height = current_height + 1;
+            if (dinero::consensus::OrchardActiveForHeight(dinero::Params(), height)) {
+                const auto solved = SolveOrchardBlock(chain_db, address);
+                const auto submitted = submit(solved.hex, solved.parent, i);
+                if (submitted == Submission::Refused) return result;
+                if (submitted == Submission::TipMoved) --i;
+                continue;
+            }
             std::string prevHash = dinero::storage::GetBestBlockHash(chain_db);
 
             // For height 1, use genesis hash; only genesis (height 0) has 64 zeros
@@ -390,96 +598,10 @@ din::Json handle_generatetoaddress(
             scriptSig.push_back('I');
             scriptSig.push_back('N');
 
-            // Issue #458 — coinbase extranonce, so two templates built on the
-            // same parent can never be byte-identical.
-            //
-            // The nonce search starts at 0 every time, and the timestamp does
-            // NOT reliably differ between attempts:
-            //
-            //     block_time = max(prevMTP + 1, wall clock)
-            //
-            // Once the chain's median time past has run ahead of wall clock —
-            // the normal state in regtest after mining a burst — this collapses
-            // to the constant prevMTP + 1. It is then completely independent of
-            // wall clock, so waiting does not change it and neither does a
-            // restart of any duration.
-            //
-            // Without an extranonce the same parent therefore reproduces the
-            // identical header and identical block hash, which made a
-            // rolled-back chain impossible to extend:
-            //
-            //   mine 16 -> invalidateblock(hash@12) -> height 11
-            //   generatetoaddress(9) -> re-mines the SAME hash as the block
-            //   just invalidated, which carries BLOCK_FAILED_VALID, so
-            //   BlockAcceptor skips AddCandidate ("has persistent
-            //   BLOCK_FAILED_VALID flag") and it can never activate.
-            //
-            // The invalidation guard is correct and is deliberately untouched;
-            // the defect was that the miner produced a duplicate rather than a
-            // new block.
-            //
-            // A process-lifetime counter alone is NOT sufficient: it resets to
-            // zero on restart, and because block_time can be frozen at
-            // prevMTP + 1, a restarted node mining from the same parent would
-            // rebuild the invalidated block exactly. The extranonce therefore
-            // combines a 128-bit per-process random session id with a 64-bit
-            // counter: the session id makes templates distinct ACROSS restarts
-            // with computationally negligible collision probability, the
-            // counter makes them distinct WITHIN a process.
-            //
-            // Coinbase scriptSig must be 2..100 bytes (tx_validation.cpp:346).
-            // This adds 25 on top of ~6-9, leaving ample headroom. The BIP34
-            // height push stays first; trailing bytes are free-form.
-            {
-                // Drawn once per process from the CSPRNG. Not key material —
-                // its only job is to differ across restarts.
-                //
-                // FAIL CLOSED if the CSPRNG is unavailable. There is no safe
-                // fallback: a time/pid/address mix is NOT guaranteed unique
-                // across a restart (pid reuse, similar address-space layout and
-                // an identical frozen timestamp can reproduce it), and silently
-                // mining a duplicate of an invalidated block is worse than not
-                // mining at all. Mining availability is not worth knowingly
-                // risking a block that can never activate.
-                struct ExtranonceSession {
-                    std::array<uint8_t, 16> id{};
-                    bool ok = false;
-                };
-                static const ExtranonceSession session = [] {
-                    ExtranonceSession s;
-                    s.ok = (RAND_bytes(s.id.data(),
-                                       static_cast<int>(s.id.size())) == 1);
-                    if (!s.ok) {
-                        dinero::g_logger.error(
-                            "[generatetoaddress] RAND_bytes failed for the "
-                            "coinbase extranonce session id; refusing to mine "
-                            "rather than risk reproducing an invalidated block");
-                    }
-                    return s;
-                }();
-
-                if (!session.ok) {
-                    result["error"]["code"] = -32603;
-                    result["error"]["message"] =
-                        "Cannot mine: CSPRNG unavailable for the coinbase "
-                        "extranonce session id. Mining is refused because a "
-                        "non-random extranonce can reproduce a previously "
-                        "invalidated block, which carries BLOCK_FAILED_VALID "
-                        "and can never activate.";
-                    return result;
-                }
-
-                static std::atomic<uint64_t> g_coinbase_extranonce{0};
-                const uint64_t counter =
-                    g_coinbase_extranonce.fetch_add(1, std::memory_order_relaxed);
-
-                scriptSig.push_back(24);  // push 24 bytes: 16 session + 8 counter
-                scriptSig.insert(scriptSig.end(), session.id.begin(),
-                                 session.id.end());
-                for (int i = 0; i < 8; ++i) {
-                    scriptSig.push_back(
-                        static_cast<uint8_t>((counter >> (i * 8)) & 0xff));
-                }
+            if (!AppendCoinbaseExtranonce(scriptSig)) {
+                result["error"]["code"] = -32603;
+                result["error"]["message"] = kExtranonceUnavailable;
+                return result;
             }
 
             input.scriptSig = scriptSig;
@@ -1096,74 +1218,12 @@ din::Json handle_generatetoaddress(
                 throw std::runtime_error("Block serialize failed for height " + std::to_string(height) + ": " + std::string(e.what()));
             }
 
-            // #589: verify the block still extends the current tip — in BOTH build
-            // configs. A concurrent reorg (e.g. invalidateblock) can legitimately
-            // move the tip between template construction and submission; that is
-            // a RETRY, not a crash. The old #ifndef NDEBUG assert aborted the
-            // whole daemon in Debug and no-oped in release (proceeding with a
-            // stale-parent block) — the load-bearing-assert class fixed in #576.
-            // Re-run this iteration against the fresh tip, bounded so a
-            // thrashing tip cannot loop forever.
-            {
-                const std::string current_tip = dinero::storage::GetBestBlockHash(chain_db);
-                const std::string block_parent = block.header.prev_block_hash.GetHex();
-                if (block_parent != current_tip) {
-                    dinero::g_logger.warning(
-                        "[generatetoaddress] tip moved during mining (block parent " +
-                        block_parent.substr(0, 16) + "... vs current tip " +
-                        current_tip.substr(0, 16) + "...) — retrying block " +
-                        std::to_string(i + 1) + "/" + std::to_string(nblocks) +
-                        " against the fresh tip (#589)");
-                    if (++stale_tip_retries > 32) {
-                        // Owner-required observability: the bounded give-up must be
-                        // loud and searchable in logs, not just in the RPC reply.
-                        dinero::g_logger.error(
-                            "[generatetoaddress] RETRY-BUDGET-EXHAUSTED (#589): chain tip "
-                            "kept moving across 32 consecutive rebuilds — giving up with an "
-                            "RPC error (reorg storm, or a genuine tip-thrash bug)");
-                        result["error"]["code"] = -32000;
-                        result["error"]["message"] =
-                            "generatetoaddress: chain tip kept moving (reorg storm); retry later";
-                        return result;
-                    }
-                    --i;
-                    continue;
-                }
-                stale_tip_retries = 0;
+            const auto submitted = submit(blockHex, block.header.prev_block_hash, i);
+            if (submitted == Submission::Refused) return result;
+            if (submitted == Submission::TipMoved) {
+                --i;
+                continue;
             }
-
-            dinero::BlockAcceptResult accept_result;
-            try {
-                accept_result = dinero::BlockAcceptor::AcceptBlockFromRPC(blockHex, "generatetoaddress");
-            } catch (const std::exception& e) {
-                result["error"]["code"] = -32000;
-                result["error"]["message"] = "Block rejected: Exception: " + std::string(e.what());
-                dinero::g_logger.error("[generatetoaddress] AcceptBlockFromRPC exception: " + std::string(e.what()));
-                return result;
-            }
-
-            if (accept_result.rejected()) {
-                result["error"]["code"] = -32000;
-                result["error"]["message"] = "Block rejected: " + accept_result.reason;
-                return result;
-            }
-
-            // Treat non-activation as an RPC failure so tests and callers do not
-            // assume consensus state advanced when ConnectTip failed.
-            std::string mined_hash = accept_result.block_hash.GetHex();
-            if (!WaitForActiveTip(chain_db, mined_hash)) {
-                std::string active_tip = dinero::storage::GetBestBlockHash(chain_db);
-                result["error"]["code"] = -32000;
-                result["error"]["message"] =
-                    "Block not activated: mined=" + mined_hash + " active_tip=" + active_tip;
-                return result;
-            }
-
-            // ✅ CRITICAL FIX: Notify wallet manager about new block
-            // Note: WalletNotifier integration is handled by WalletWorker via queue
-            // The wallet automatically picks up blocks via the onBlockConnected event
-
-            block_hashes.append(accept_result.block_hash.GetHex());
 
             // ✅ Next iteration will fetch fresh tip from DB (no manual tracking needed)
         }
@@ -1379,11 +1439,11 @@ void registerMiningExtrasMethods(
 
     // generatetoaddress
     meta.name = "generatetoaddress";
-    meta.description = "Mine blocks to specified address (regtest only)";
+    meta.description = "Mine blocks to a Taproot address using the current network difficulty";
     meta.params.push_back({"nblocks", "int", "Number of blocks to mine (1-1000)", false});
     meta.params.push_back({"address", "string", "Bech32 address for coinbase rewards", false});
-    meta.result.type = "array";
-    meta.result.desc = "Array of block hashes generated";
+    meta.result.type = "object";
+    meta.result.desc = "Generated block hashes in blocks, plus a status message";
     g_rpcRegistry.registerHandler("mining.generatetoaddress",
         [mining_state, chain_db, config](const ExecutionContext& ctx, const din::Json& params) -> din::Json {
             return handle_generatetoaddress(mining_state, chain_db, config, params);

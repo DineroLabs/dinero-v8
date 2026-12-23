@@ -4282,6 +4282,70 @@ Enter destination address:</source>
         <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
         <translation>اثر انگشت کیف پول «%1» از کلمات بازیابی و در صورت وجود، عبارت عبور اضافی به دست می‌آید. این اثر انگشت صرف‌نظر از نام کیف پول در همهٔ دستگاه‌ها یکسان است.</translation>
     </message>
+    <message>
+        <source>Unlock Wallet</source>
+        <translation>باز کردن قفل کیف پول</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>کارمزد (DIN)</translation>
+    </message>
+    <message>
+        <source>Single wallet mode: use one default wallet. Restore is emergency-only.</source>
+        <translation>حالت تک‌کیف‌پولی: از یک کیف پول پیش‌فرض استفاده کنید. بازیابی فقط برای موارد اضطراری است.</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>ساخت کیف پول / بازیابی اضطراری</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>ساخت/بازیابی کیف پول</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>تغییر در انتظار موجودی عمومی</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>تغییر خالص پرداخت‌های عمومی در انتظار تأیید، شامل کارمزد و باقی‌مانده. یادداشت‌های خصوصی و پاداش‌های استخراج را شامل نمی‌شود.</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>پاداش‌های در حال بلوغ</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>هر پاداش استخراج پس از 100 تأیید قابل استفاده می‌شود.</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>گزارش نشده</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>هیچ‌کدام</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>تغییر خالص صفر</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>قفل باز است</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>قفل کردن کیف پول</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>تازه‌سازی کیف پول</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6356,6 +6420,42 @@ Code: %1</source>
         <source>Applying safe automatic limits…</source>
         <translation>در حال اعمال محدودیت‌های خودکار ایمن…</translation>
     </message>
+    <message>
+        <source>Peer networking paused</source>
+        <translation>شبکه همتاها متوقف شده</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>اتصال‌های ورودی مستقیم فعال هستند</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>نشانی مستقیم اعلام شده</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>اتصال ورودی مستقیم تأیید نشده</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>مسیر جایگزین رله ثبت شده</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>مسیر جایگزین رله قابل استفاده است</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>وضعیت مسیر جایگزین رله نامشخص است</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>در حال بررسی دسترسی مستقیم</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>در حال بررسی مسیر جایگزین رله</translation>
+    </message>
 </context>
 <context>
     <name>VaultPanel</name>
@@ -7669,6 +7769,78 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>این نسخهٔ سرویس پس‌زمینه قدیمی است و از کنترل Tor هنگام اجرا پشتیبانی نمی‌کند. ارتباط عادی P2P مانند قبل ادامه دارد.</translation>
     </message>
+    <message>
+        <source>Chain and network settings</source>
+        <translation>تنظیمات زنجیره و شبکه</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>سختی</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>میانه نرخ کارمزد</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>در انتظار تنظیمات رله…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>در حال اعمال تنظیمات رله…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>ارتفاع محلی  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>برآورد همتاها  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>%L1 تراکنش  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>در انتظار ارتفاع همتاها</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>در انتظار ارتفاع محلی</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● 1 بلوک عقب‌تر از برآورد همتاها</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● %L1 بلوک عقب‌تر از برآورد همتاها</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● 1 بلوک جلوتر از برآورد همتاها</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● %L1 بلوک جلوتر از برآورد همتاها</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>این گره از تنظیمات رله پشتیبانی نمی‌کند.</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>تنظیمات رله اعمال نشد. مجوزهای گره را بررسی کرده و دوباره تلاش کنید.</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>سرویس رله فعال شده.</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::IdentitySection</name>
@@ -7732,6 +7904,438 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
         <source>Direct connection unavailable</source>
         <translation>اتصال مستقیم در دسترس نیست</translation>
     </message>
+    <message>
+        <source>My node</source>
+        <translation>گره من</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>ارتفاع بلوک</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>اتصال‌های مستقیم موفق از همه تبادل‌ها از زمان راه‌اندازی، شامل موارد نادیده‌گرفته‌شده. تفکیک را در جزئیات پیشرفته ببینید.</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>سوراخ‌کاری NAT</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>اعلان‌های خودکار</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>مستقیم</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>پیام‌هایی که نشانی‌های خود این گره را به همتاها اعلام می‌کنند.</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>اطلاعات مسیر رله</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>پیام‌هایی که مسیرها را از طریق رله‌های ثبت‌شده این گره اعلام می‌کنند.</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>اطلاعات امضاشده</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>اعلان‌های امضاشده مسیرهای رله این گره. اطلاعات بازفرستاده‌شده را شامل نمی‌شود.</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>پیام‌های خروجی به‌ازای هر گیرنده از زمان راه‌اندازی گره. دریافت تأیید نشده است.</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>مسیرهای شبکه</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>نگاشت درگاه</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>مسیر جایگزین رله</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>سرویس Tor</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>داده‌های رله</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>آیا این نسخه از ترافیک رله رمزگذاری‌شده در شبکه اصلی پشتیبانی می‌کند. ثبت‌نام جداگانه نشان داده می‌شود.</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>سرورهایی که به بررسی NAT پاسخ دادند. دو پاسخ به شناسایی نحوه نگاشت اتصال‌ها توسط مسیریاب کمک می‌کند.</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>شناسه گره</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>کپی شناسه</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>کپی شناسه کامل گره</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>سوراخ‌کاری NAT</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>سرویس‌های محلی</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>در انتظار گره</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>در انتظار ارتفاع همتاها</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>با برآورد همتاها برابر است</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>%1 عقب‌تر از برآورد همتاها</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>%1 جلوتر از برآورد همتاها</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>آفلاین</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>شبکه متوقف شده</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>متصل</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>همتایی وجود ندارد</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>در حال بررسی…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>سرویس Dinero پاسخ نمی‌دهد.</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  %1 ورودی</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  %1 خروجی</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>بدون تلاش</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 از %2</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>گزارش نشده</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>از زمان راه‌اندازی گره</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>موفق از زمان راه‌اندازی گره</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>%1 پایان مهلت</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>%1 ردشده</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>%1 نامنطبق</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>%1 نادیده‌گرفته‌شده</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>تفکیک گزارش نشده</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+آخرین مورد نادیده‌گرفته‌شده — مسیریاب درگاه‌های متفاوتی برای مقصدهای مختلف اختصاص داد.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+آخرین مورد نادیده‌گرفته‌شده — دو گره نشانی IPv4 عمومی مشترک داشتند.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+آخرین مورد نادیده‌گرفته‌شده — گره‌ها نسخه IP مشترکی نداشتند.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+آخرین مورد نادیده‌گرفته‌شده — یک گره نشانی قابل استفاده نداشت.</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>هنوز چیزی ارسال نشده</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>آخرین ارسال %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>همین حالا ارسال شد</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>آخرین ارسال %1 دقیقه پیش</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>آخرین ارسال %1 ساعت پیش</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>تأییدشده</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>در حال بررسی</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>تأییدنشده</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>در حال گوش‌دادن</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>در حال گوش‌دادن نیست</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · 1 نشست</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · %1 نشست</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>فعال</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>درخواست‌شده</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>خاموش</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>مستقل از مقصد</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>وابسته به مقصد</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>نامشخص</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>%1 ثبت‌شده</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>واجد شرایط</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>ثبت نشده</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>پشتیبانی می‌شود</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>پشتیبانی نمی‌شود</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>1 سرور پاسخ داد</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>بدون پاسخ</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>%1 سرور پاسخ دادند</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>شناسه گره گزارش نشده</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>شبکه همتاها غیرفعال است.</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>دریافت اتصال‌های مستقیم</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>دسترسی مستقیم تأیید شده</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>نشانی مستقیم اعلام شده</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>برای مسیر جایگزین رله ثبت شده</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>همتاهای خروجی متصل هستند</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>در انتظار اتصال مستقیم</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>در حال بررسی مسیرهای شبکه…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>درگاه %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>سرویس رله فعال  ·  %1 ثبت‌نام  ·  %2 در مهلت ارفاق</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>سرویس رله فعال شده</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>سرویس رله غیرفعال</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>سرویس رله  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>استخراج خاموش</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>استخراج  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>استخراج  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>زمان کار برنامه  %1 ساعت %2 دقیقه</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>P2P پویا  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>P2P پویا  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>P2P پویا  ·  %1  ·  %2 فعال، %3 آماده، %4 برای تنزل</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::ContributionSection</name>
@@ -7774,6 +8378,14 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
         <translation>شاخص اختیاری مشارکت است و امنیت را رتبه‌بندی نمی‌کند. گره‌های پشت NAT همچنان امن‌اند.</translation>
+    </message>
+    <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>اعلان‌های رله امضاشده و بدون امضای گره شما از زمان راه‌اندازی.</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>اطلاعات از رله‌ها</translation>
     </message>
 </context>
 <context>
@@ -7875,6 +8487,30 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>Hide advanced details</source>
         <translation>پنهان کردن جزئیات پیشرفته</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>گره</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>شبکه</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>همتاها</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>ترافیک</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>کشف</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>توپولوژی</translation>
     </message>
 </context>
 <context>
@@ -8018,6 +8654,13 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>این رکورد پرداختی بود که هرگز تأیید نشد. پیش از پرداخت دوباره به همان شخص، با او بررسی کنید: یک پرداخت قدیمی هنوز ممکن است بعداً تأیید شود.</translation>
+    </message>
+</context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>همتاها</translation>
     </message>
 </context>
 </TS>

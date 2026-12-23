@@ -5701,7 +5701,67 @@ Vnesite ciljni naslov:</translation>
             <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
             <translation>Prstni odtis denarnice »%1« izhaja iz besed za obnovitev in morebitnega dodatnega gesla. Na vseh napravah je enak ne glede na ime denarnice.</translation>
         </message>
-    </context>
+        <message>
+        <source>Unlock Wallet</source>
+        <translation>Odkleni denarnico</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>Provizija (DIN)</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>Ustvari denarnico / obnovitev v sili</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>Ustvari/obnovi denarnico</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>Čakajoča sprememba javnega stanja</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>Neto sprememba javnih plačil, ki čakajo na potrditev, vključno s provizijami in vračilom. Ne vključuje zasebnih zapisov in rudarskih nagrad.</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>Nagrade v zorenju</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>Vsaka rudarska nagrada je na voljo po 100 potrditvah.</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Ni sporočeno</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Brez</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>Neto nič</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>Odklenjeno</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>Zakleni denarnico</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>Osveži denarnico</translation>
+    </message>
+</context>
 
 
     <context>
@@ -7292,7 +7352,43 @@ Najprej naložite denarnico ali prekličite nastavitev in jo znova odprite, ko b
             <source>Applying safe automatic limits…</source>
             <translation>Nastavljanje varnih samodejnih mej …</translation>
         </message>
-    </context>
+        <message>
+        <source>Peer networking paused</source>
+        <translation>Omrežje vrstnikov je začasno ustavljeno</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>Neposredne dohodne povezave so dejavne</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Neposredni naslov je objavljen</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>Neposredna dohodna povezava ni potrjena</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>Rezervna posredniška povezava je registrirana</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>Rezervna posredniška povezava je mogoča</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>Stanje rezervne posredniške povezave ni znano</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>Preverjanje neposrednega dostopa</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>Preverjanje rezervne posredniške povezave</translation>
+    </message>
+</context>
     <context>
         <name>dinero::qt::dashboard::ContributionSection</name>
         <message>
@@ -7348,7 +7444,15 @@ Najprej naložite denarnico ali prekličite nastavitev in jo znova odprite, ko b
             <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
             <translation>Neobvezen pokazatelj prispevka, ne varnostna ocena. Vozlišča za NAT ostajajo varna.</translation>
         </message>
-    </context>
+        <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>Podpisane in nepodpisane posredniške objave vašega vozlišča od zagona.</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>Podatki posrednikov</translation>
+    </message>
+</context>
     <context>
         <name>dinero::qt::dashboard::DashboardActionController</name>
         <message>
@@ -7660,7 +7764,439 @@ To je eden od nastavljenih začetnih vrstnikov. Blokirajte ga samo pri odpravlja
             <source>Tor active</source>
             <translation>Tor je aktiven</translation>
         </message>
-    </context>
+        <message>
+        <source>My node</source>
+        <translation>Moje vozlišče</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>Višina bloka</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>Uspešne neposredne povezave glede na vse izmenjave od zagona, vključno s preskočenimi. Razčlenitev je v naprednih podrobnostih.</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>Prebijanje NAT-a</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>SAMODEJNE OBJAVE</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>Neposredne</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>Sporočila, ki vrstnikom objavljajo lastne naslove tega vozlišča.</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>Posredniški napotki</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>Sporočila, ki objavljajo poti prek registriranih posrednikov tega vozlišča.</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>Podpisani napotki</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>Podpisane objave posredniških poti tega vozlišča. Posredovani napotki niso vključeni.</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>Odhodna sporočila na prejemnika od zagona vozlišča. Dostava ni potrjena.</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>OMREŽNE POTI</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>Preslikava vrat</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>Rezervna posredniška povezava</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>Storitev Tor</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>Posredovani podatki</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>Ali ta različica podpira šifrirani posredniški promet v glavnem omrežju. Registracija je prikazana ločeno.</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>Strežniki, ki so odgovorili na preverjanje NAT-a. Dva odgovora pomagata ugotoviti, kako usmerjevalnik preslika povezave.</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>ID VOZLIŠČA</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>Kopiraj ID</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>Kopiraj celoten ID vozlišča</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>PREBIJANJE NAT-a</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>LOKALNE STORITVE</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>Čakanje na vozlišče</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Čakanje na višine vrstnikov</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>Se ujema z oceno vrstnikov</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>%1 za oceno vrstnikov</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>%1 pred oceno vrstnikov</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Brez povezave</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>Omrežje je začasno ustavljeno</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Povezano</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>Ni vrstnikov</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Preverjanje…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>Storitev Dinero se ne odziva.</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  %1 dohodnih</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  %1 odhodnih</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>Brez poskusov</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 od %2</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Ni sporočeno</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>Od zagona vozlišča</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>Uspešno od zagona vozlišča</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>%1 prekoračitev časa</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>%1 zavrnjenih</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>%1 neujemanj</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>%1 preskočenih</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>Razčlenitev ni sporočena</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+Zadnja preskočena izmenjava — usmerjevalnik je različnim ciljem dodelil različna vrata.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+Zadnja preskočena izmenjava — obe vozlišči sta uporabljali isti javni naslov IPv4.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+Zadnja preskočena izmenjava — vozlišči nista imeli skupne različice IP-ja.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+Zadnja preskočena izmenjava — eno vozlišče ni imelo uporabnega naslova.</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>Še nič poslano</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>Nazadnje poslano %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>Pravkar poslano</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>Nazadnje poslano pred %1 min</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>Nazadnje poslano pred %1 h</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>Preverjeno</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>Preverjanje</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Nepreverjeno</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>Posluša</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>Ne posluša</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · 1 seja</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · %1 sej</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Aktivno</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>Zahtevano</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Izklopljeno</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>Neodvisno od cilja</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>Odvisno od cilja</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Neznano</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>%1 registriranih</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>Primerno</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>Ni registrirano</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Podprto</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Ni podprto</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>Odgovoril je 1 strežnik</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>Brez odgovorov</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>Odgovorilo je %1 strežnikov</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>ID vozlišča ni sporočen</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>Omrežje vrstnikov je onemogočeno.</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>Prejema neposredne povezave</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>Neposredna dosegljivost je preverjena</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Neposredni naslov je objavljen</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>Registrirano za rezervno posredniško povezavo</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>Odhodni vrstniki so povezani</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>Čakanje na neposredno povezavo</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>Preverjanje omrežnih poti…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>Vrata %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>Posredniška storitev je dejavna  ·  %1 registracij  ·  %2 v prehodnem obdobju</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>Posredniška storitev je omogočena</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>Posredniška storitev ni dejavna</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>Posredniška storitev  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>Rudarjenje izključeno</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>Rudarjenje  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>Rudarjenje  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>Čas delovanja aplikacije  %1 h %2 min</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>Dinamični P2P  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>Dinamični P2P  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>Dinamični P2P  ·  %1  ·  %2 dejavnih, %3 pripravljenih, %4 za znižanje</translation>
+    </message>
+</context>
     <context>
         <name>dinero::qt::dashboard::MyNodeDashboard</name>
         <message>
@@ -7681,7 +8217,31 @@ To je eden od nastavljenih začetnih vrstnikov. Blokirajte ga samo pri odpravlja
             <source>Hide advanced details</source>
             <translation>Skrij napredne podrobnosti</translation>
         </message>
-    </context>
+        <message>
+        <source>Node</source>
+        <translation>Vozlišče</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Omrežje</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>Vrstniki</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>Promet</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>Odkrivanje</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>Topologija</translation>
+    </message>
+</context>
     <context>
         <name>dinero::qt::dashboard::NetworkSection</name>
         <message>
@@ -7862,7 +8422,79 @@ To je eden od nastavljenih začetnih vrstnikov. Blokirajte ga samo pri odpravlja
             <source>This month: %1 GB of %2 GB relayed.</source>
             <translation>Ta mesec posredovano %1 GB od %2 GB.</translation>
         </message>
-    </context>
+        <message>
+        <source>Chain and network settings</source>
+        <translation>Nastavitve verige in omrežja</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>Težavnost</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>Mediana stopnje provizije</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>Čakanje na nastavitve posredovanja…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>Uveljavljanje nastavitev posredovanja…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>Lokalna višina  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>Ocena vrstnikov  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>%L1 trans.  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Čakanje na višine vrstnikov</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>Čakanje na lokalno višino</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● 1 blok za oceno vrstnikov</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● %L1 blokov za oceno vrstnikov</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● 1 blok pred oceno vrstnikov</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● %L1 blokov pred oceno vrstnikov</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>To vozlišče ne podpira nastavitev posredovanja.</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>Nastavitve posredovanja niso bile uveljavljene. Preverite dovoljenja vozlišča in poskusite znova.</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>Posredniška storitev je omogočena.</translation>
+    </message>
+</context>
     <context>
         <name>dinero::qt::dashboard::PeersSection</name>
         <message>
@@ -9608,4 +10240,11 @@ Naslovi Taproot so obnovljeni. Za sredstva P2MR odprite Denarnica, jo odklenite 
             <translation>Ta zapis je bil plačilo, ki ni bilo nikoli potrjeno. Preden isti osebi znova plačate, to preverite pri njej: staro plačilo se lahko pozneje še potrdi.</translation>
         </message>
     </context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>VRSTNIKI</translation>
+    </message>
+</context>
 </TS>

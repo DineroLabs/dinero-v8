@@ -4282,6 +4282,70 @@ Masukkan alamat tujuan:</translation>
         <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
         <translation>Sidik jari dompet “%1” berasal dari kata pemulihan dan frasa sandi tambahan jika ada. Nilainya sama di setiap perangkat, apa pun nama dompetnya.</translation>
     </message>
+    <message>
+        <source>Unlock Wallet</source>
+        <translation>Buka kunci dompet</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>Biaya (DIN)</translation>
+    </message>
+    <message>
+        <source>Single wallet mode: use one default wallet. Restore is emergency-only.</source>
+        <translation>Mode satu dompet: gunakan satu dompet bawaan. Pemulihan hanya untuk keadaan darurat.</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>Buat dompet / pemulihan darurat</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>Buat/pulihkan dompet</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>Perubahan saldo publik tertunda</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>Perubahan bersih dari pembayaran publik yang menunggu konfirmasi, termasuk biaya dan kembalian. Tidak mencakup catatan privat dan imbalan penambangan.</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>Imbalan yang menunggu matang</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>Setiap imbalan penambangan tersedia setelah 100 konfirmasi.</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Tidak dilaporkan</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Tidak ada</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>Neto nol</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>Tidak terkunci</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>Kunci dompet</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>Segarkan dompet</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6356,6 +6420,42 @@ Kode: %1</translation>
         <source>Applying safe automatic limits…</source>
         <translation>Menerapkan batas otomatis yang aman…</translation>
     </message>
+    <message>
+        <source>Peer networking paused</source>
+        <translation>Jaringan rekan dijeda</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>Koneksi masuk langsung aktif</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Alamat langsung diumumkan</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>Koneksi masuk langsung belum dikonfirmasi</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>Cadangan relai terdaftar</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>Memenuhi syarat untuk cadangan relai</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>Cadangan relai tidak diketahui</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>Memeriksa akses langsung</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>Memeriksa cadangan relai</translation>
+    </message>
 </context>
 <context>
     <name>VaultPanel</name>
@@ -7669,6 +7769,78 @@ Alamat Taproot Anda dipulihkan. Untuk memulihkan dana P2MR, buka Dompet, buka ku
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>Daemon lama ini tidak mendukung kontrol Tor saat berjalan. P2P biasa tetap berjalan normal.</translation>
     </message>
+    <message>
+        <source>Chain and network settings</source>
+        <translation>Pengaturan rantai dan jaringan</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>Kesulitan</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>Median tarif biaya</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>Menunggu pengaturan relai…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>Menerapkan pengaturan relai…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>Tinggi lokal  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>Perkiraan rekan  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>%L1 tx  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Menunggu tinggi rekan</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>Menunggu tinggi lokal</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● 1 blok di belakang perkiraan rekan</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● %L1 blok di belakang perkiraan rekan</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● 1 blok di depan perkiraan rekan</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● %L1 blok di depan perkiraan rekan</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>Node ini tidak mendukung pengaturan relai.</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>Pengaturan relai tidak diterapkan. Periksa izin node dan coba lagi.</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>Layanan relai diaktifkan.</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::IdentitySection</name>
@@ -7732,6 +7904,438 @@ Alamat Taproot Anda dipulihkan. Untuk memulihkan dana P2MR, buka Dompet, buka ku
         <source>Direct connection unavailable</source>
         <translation>Koneksi langsung tidak tersedia</translation>
     </message>
+    <message>
+        <source>My node</source>
+        <translation>Node saya</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>Tinggi blok</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>Koneksi langsung yang berhasil dari semua pertukaran sejak dimulai, termasuk yang dilewati. Lihat perinciannya di Detail lanjutan.</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>Pelubangan NAT</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>PENGUMUMAN OTOMATIS</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>Langsung</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>Pesan yang mengumumkan alamat milik node ini kepada rekan.</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>Petunjuk relai</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>Pesan yang mengumumkan rute melalui relai terdaftar node ini.</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>Petunjuk bertanda tangan</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>Pengumuman bertanda tangan tentang rute relai node ini. Tidak mencakup petunjuk yang diteruskan.</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>Pesan keluar per penerima sejak node dimulai. Pengiriman belum dikonfirmasi.</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>JALUR JARINGAN</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>Pemetaan port</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>Cadangan relai</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>Layanan Tor</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>Data relai</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>Apakah versi ini mendukung lalu lintas relai terenkripsi di mainnet. Pendaftaran ditampilkan terpisah.</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>Server yang menjawab pemeriksaan NAT. Dua jawaban membantu mengenali cara router memetakan koneksi.</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>ID NODE</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>Salin ID</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>Salin ID node lengkap</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>PELUBANGAN NAT</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>LAYANAN LOKAL</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>Menunggu node</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Menunggu tinggi rekan</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>Sesuai perkiraan rekan</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>%1 di belakang perkiraan rekan</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>%1 di depan perkiraan rekan</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Luring</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>Jaringan dijeda</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Terhubung</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>Tidak ada peer</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Memeriksa…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>Layanan Dinero tidak merespons.</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  %1 masuk</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  %1 keluar</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>Belum ada percobaan</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 dari %2</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Tidak dilaporkan</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>Sejak node dimulai</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>Berhasil sejak node dimulai</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>%1 kehabisan waktu</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>%1 ditolak</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>%1 tidak cocok</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>%1 dilewati</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>Perincian tidak dilaporkan</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+Terakhir dilewati — router menetapkan port berbeda untuk tujuan berbeda.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+Terakhir dilewati — kedua node berbagi alamat IPv4 publik.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+Terakhir dilewati — node tidak memiliki versi IP yang sama.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+Terakhir dilewati — satu node tidak memiliki alamat yang dapat digunakan.</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>Belum ada yang dikirim</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>Terakhir dikirim %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>Baru saja dikirim</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>Terakhir dikirim %1 mnt lalu</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>Terakhir dikirim %1 jam lalu</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>Terverifikasi</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>Memeriksa</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Belum diverifikasi</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>Mendengarkan</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>Tidak mendengarkan</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · 1 sesi</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · %1 sesi</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Aktif</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>Diminta</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Nonaktif</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>Tidak bergantung pada tujuan</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>Bergantung pada tujuan</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Tidak diketahui</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>%1 terdaftar</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>Memenuhi syarat</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>Tidak terdaftar</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Didukung</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Tidak didukung</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>1 server menjawab</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>Tidak ada jawaban</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>%1 server menjawab</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>ID node tidak dilaporkan</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>Jaringan rekan dinonaktifkan.</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>Menerima koneksi langsung</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>Keterjangkauan langsung terverifikasi</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Alamat langsung diumumkan</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>Terdaftar untuk cadangan relai</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>Rekan keluar terhubung</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>Menunggu koneksi langsung</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>Memeriksa jalur jaringan…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>Port %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>Layanan relai aktif  ·  %1 pendaftaran  ·  %2 dalam masa tenggang</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>Layanan relai diaktifkan</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>Layanan relai tidak aktif</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>Layanan relai  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>Penambangan nonaktif</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>Penambangan  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>Penambangan  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>Waktu aktif aplikasi  %1 jam %2 mnt</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>P2P dinamis  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>P2P dinamis  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>P2P dinamis  ·  %1  ·  %2 aktif, %3 siaga, %4 akan diturunkan</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::ContributionSection</name>
@@ -7774,6 +8378,14 @@ Alamat Taproot Anda dipulihkan. Untuk memulihkan dana P2MR, buka Dompet, buka ku
     <message>
         <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
         <translation>Indikator kontribusi opsional, bukan peringkat keamanan. Node di balik NAT tetap aman.</translation>
+    </message>
+    <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>Pengumuman relai bertanda tangan dan tanpa tanda tangan dari node Anda sejak dimulai.</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>Petunjuk dari relai</translation>
     </message>
 </context>
 <context>
@@ -7875,6 +8487,30 @@ Alamat Taproot Anda dipulihkan. Untuk memulihkan dana P2MR, buka Dompet, buka ku
     <message>
         <source>Hide advanced details</source>
         <translation>Sembunyikan rincian lanjutan</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>Node</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Jaringan</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>Rekan</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>Lalu lintas</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>Penemuan</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>Topologi</translation>
     </message>
 </context>
 <context>
@@ -8018,6 +8654,13 @@ Alamat Taproot Anda dipulihkan. Untuk memulihkan dana P2MR, buka Dompet, buka ku
     <message>
         <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Catatan tersebut adalah pembayaran yang tidak pernah terkonfirmasi. Sebelum membayar orang yang sama lagi, tanyakan kepada mereka terlebih dahulu: pembayaran lama masih dapat terkonfirmasi nanti.</translation>
+    </message>
+</context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>REKAN</translation>
     </message>
 </context>
 </TS>

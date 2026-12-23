@@ -14,6 +14,7 @@ class QProgressBar;
 class QCheckBox;
 class QComboBox;
 class QSpinBox;
+class QPushButton;
 
 namespace dinero::qt::dashboard {
 
@@ -29,9 +30,11 @@ public Q_SLOTS:
     void setTorStatus(TorState state, const QString& onionAddress = {});
     void setOnionServiceStatus(const OnionServiceStatus& status);
     void setTorActionError(bool unsupported);
-    void setRelayServiceStatus(const QJsonObject& status);
+    void setRelayServiceStatus(const QJsonObject& status, bool applied = false);
+    void setRelayActionError(bool unsupported);
 
 Q_SIGNALS:
+    void layoutChanged();
     void torModeRequested(const QString& mode);
     void relayServiceRequested(const QJsonObject& request);
 
@@ -53,6 +56,8 @@ private:
     QWidget*      relayCustom_{nullptr};
     QVector<QSpinBox*> relayLimits_;
     QLabel*       relayStatusLabel_{nullptr};
+    QPushButton*  applyRelay_{nullptr};
+    bool relayEdited_{false}, relayPending_{false};
 };
 
 }  // namespace dinero::qt::dashboard
