@@ -200,6 +200,40 @@ TEST(OrchardTypedFork, HeavierRetainedBranchUsesActualUndoAndCanonicalReconnecti
     const auto retry=f.Submit(second->WireBytes());EXPECT_TRUE(retry.connected);EXPECT_EQ(observer->event_count,before+3);
     EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
 }
+// The alarm goes off while the chain lock is held. The miner may be waiting for
+// that lock, so an alarm that waits for the miner would hang the node for good.
+TEST(OrchardTypedFork, DeepReorgAlarmDoesNotWaitForTheMiner) {
+    CanonicalPoolFixture f;const auto service=f.f.service;
+    std::atomic<bool> miner_waits{false};std::atomic<unsigned> attempts{0};
+    f.context.block_assembler=std::make_unique<BlockAssembler>(&f.f.db);
+    f.context.block_assembler->SetChainstateReadGuardFactory([&]()->std::unique_ptr<BlockAssembler::ChainstateReadGuard> {
+        ++attempts;miner_waits=true;
+        const auto chain=service->AcquireBlockIngressActivationLock();
+        return {};  // no work: this test is about the wait, not the block
+    });
+    // The alarm finds the miner through the running node's context.
+    ASSERT_EQ(DaemonContext::instance(),&f.context);
+    f.context.mining=std::make_shared<MiningService>();ASSERT_TRUE(f.context.mining->Init(f.context));
+    auto& miner=f.context.mining->getMiningManager();
+    std::future<void> alarm;bool returned=false;
+    {
+        const auto chain=service->AcquireBlockIngressActivationLock();
+        ASSERT_TRUE(miner.startMining(1));
+        for(int i=0;i<1000 && !miner_waits;++i)std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        EXPECT_TRUE(miner_waits);
+        alarm=std::async(std::launch::async,[&]{service->EnterDeepReorgSafeMode("fixture deep reorg");});
+        returned=alarm.wait_for(std::chrono::seconds(10))==std::future_status::ready;
+    }   // releasing the lock lets a waiting alarm finish, so a failure cannot hang
+    alarm.get();
+    EXPECT_TRUE(returned)<<"the alarm waited for a miner that waits for the chain lock";
+    EXPECT_TRUE(service->IsInSafeMode());
+    // The miner then stops asking for work by itself.
+    std::this_thread::sleep_for(std::chrono::seconds(2));const unsigned settled=attempts;
+    std::this_thread::sleep_for(std::chrono::seconds(2));EXPECT_EQ(attempts,settled);
+    miner.stopMining();service->ExitSafeMode();
+    f.context.mining.reset();MiningSafetyGates::SetContext(nullptr);
+}
+
 // A deep reorg raises safe mode to pause mining. That alarm must not stop the
 // switch that raised it, nor the blocks after it; a real fault still must.
 TEST(OrchardTypedFork, DeepReorgAlarmPausesMiningButKeepsFollowingTheChain) {
@@ -242,7 +276,11 @@ TEST(OrchardTypedFork, DeepReorgAlarmPausesMiningButKeepsFollowingTheChain) {
     EXPECT_TRUE(f.f.service->IsInSafeMode());
     EXPECT_NE(f.f.service->GetSafeModeReason().find("Deep reorg"),std::string::npos);
     ASSERT_EQ(f.f.service->GetActiveTip(),a103);
+    // No new work while the alarm is up; a block from elsewhere still connects.
+    EXPECT_THROW(assembler.CreateOrchardBlock(OrchardMiningPayout),std::runtime_error);
+    f.f.service->ExitSafeMode();
     const auto third=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(third);
+    f.f.service->EnterDeepReorgSafeMode("fixture deep reorg");
     ASSERT_TRUE(f.Submit(third->WireBytes()).connected);
     auto* a104=f.f.service->GetActiveTip();ASSERT_EQ(a104->height,104u);
     EXPECT_TRUE(f.f.service->IsInSafeMode());

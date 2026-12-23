@@ -103,6 +103,8 @@ din::Json rpc_context_wallet_decoderawtransaction(const ExecutionContext&, const
 #include "daemon/services/mempool_service.h"
 #include "daemon/services/config_service.h"
 #include "mining/block_assembler.h"
+#include "daemon/mining_safety_gates.h"
+#include "daemon/services/mining_service.h"
 #include "daemon/daemon_context.h"
 #include "common/ilogger.h"
 #include "storage/chain_db.h"

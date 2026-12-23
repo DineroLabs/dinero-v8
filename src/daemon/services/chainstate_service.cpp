@@ -15725,16 +15725,9 @@ void ChainstateService::AnnounceSafeMode(const std::string& reason) {
         logger_->warning("⚠️  Chain state is unstable - waiting for network consensus");
     }
 
-    // Notify mining service to pause
-    auto* daemon_ctx = DaemonContext::instance();
-    if (daemon_ctx && daemon_ctx->mining) {
-        auto mining = std::dynamic_pointer_cast<MiningService>(daemon_ctx->mining);
-        if (mining) {
-            if (logger_) logger_->info("[SafeMode] Notifying mining service to pause");
-            mining->stopMining();
-            if (logger_) logger_->info("[SafeMode] Mining stopped");
-        }
-    }
+    // The miner pauses itself: its job thread checks safe mode twice a second.
+    // Do not stop it here. Stopping joins its threads, and one of them may be
+    // waiting for the chain lock that our caller holds.
 }
 
 void ChainstateService::RequestChainstateRecovery(const std::string& reason,
@@ -24817,7 +24810,7 @@ std::unique_ptr<wallet::OrchardPreparedSpend> ChainstateService::reserveRuntimeW
     std::lock_guard<std::mutex> snapshot_owner(snapshot_load_mutex_);
     auto lock=AcquireBlockIngressActivationLock();
     auto selected=CaptureSelectedOrchardPoolContextUnderLock();
-    if(!selected)throw std::runtime_error("Shield selected source unavailable");
+    if(!selected||IsInSafeMode())throw std::runtime_error("Shield selected source unavailable");
     if(!CheckRuntimeAccountReplayCurrentUnderLock(replay,*selected))
         throw std::runtime_error("Shield selected replay head changed");
     if(selected->context.domain.network_code!=profile.domain.network_code||
@@ -25008,7 +25001,7 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
         // NO input authority; only the exact committed retry may return below.
         auto selected=compact_startup_?CaptureSelectedOrchardPoolContextUnderLock(std::span<const MempoolProofView>{}):
             CaptureSelectedOrchardPoolContextUnderLock();
-        if(!selected||!CheckRuntimeAccountReplayCurrentUnderLock(replay,*selected))
+        if(!selected||IsInSafeMode()||!CheckRuntimeAccountReplayCurrentUnderLock(replay,*selected))
             throw std::runtime_error("Shield selected replay head changed");
     if(selected->context.domain.network_code!=profile.domain.network_code||
        selected->context.domain.genesis_wire!=profile.domain.genesis_wire||
@@ -25216,7 +25209,7 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
     auto lock=AcquireBlockIngressActivationLock();
     auto selected=compact_startup_?CaptureSelectedOrchardPoolContextUnderLock(std::span<const MempoolProofView>{}):
         CaptureSelectedOrchardPoolContextUnderLock();
-    if(!selected)throw std::runtime_error("Shield selected source unavailable");
+    if(!selected||IsInSafeMode())throw std::runtime_error("Shield selected source unavailable");
     if(!CheckRuntimeAccountReplayCurrentUnderLock(replay,*selected))
         throw std::runtime_error("Shield selected replay head changed");
     if(selected->context.domain.network_code!=profile.domain.network_code||
@@ -25406,7 +25399,7 @@ std::vector<uint8_t> ChainstateService::finalizeRuntimeWalletShield(
         compact_input_proof=entry->cached_utxotx_payload;
         return captured; // Owned exact proved coins; no borrowed pool pointer.
     }();
-    if(!selected||!CheckRuntimeAccountReplayCurrentUnderLock(replay,*selected)||
+    if(!selected||IsInSafeMode()||!CheckRuntimeAccountReplayCurrentUnderLock(replay,*selected)||
        selected->context.activation_height!=profile.activation||selected->context.domain.network_code!=profile.domain.network_code||
        selected->context.domain.genesis_wire!=profile.domain.genesis_wire||selected->context.domain.branch_id!=profile.domain.branch_id)
         throw std::runtime_error("Shield finalization source changed");
@@ -25496,7 +25489,7 @@ ChainstateService::AuthorizeOrchardWalletTransaction(const orchard::TransactionE
     // output absences. Empty input proof DATA grants NO arbitrary coin view.
     auto selected=compact_startup_?CaptureSelectedOrchardPoolContextUnderLock(
         std::span<const MempoolProofView>(&private_body,1)):CaptureSelectedOrchardPoolContextUnderLock();
-    if(!selected || !envelope.Inputs().empty() ||
+    if(!selected || IsInSafeMode() || !envelope.Inputs().empty() ||
        selected->context.activation_height!=activation ||
        selected->context.domain.network_code!=domain.network_code ||
        selected->context.domain.genesis_wire!=domain.genesis_wire ||
@@ -25747,7 +25740,7 @@ ChainstateService::CaptureOrchardMiningUnderLock(const BlockHeader& header,const
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     using namespace consensus;
     auto selected=CaptureSelectedOrchardPoolContextUnderLock();
-    if(!selected || height!=selected->context.height || header.prev_block_hash!=selected->context.parent_hash ||
+    if(!selected || IsInSafeMode() || height!=selected->context.height || header.prev_block_hash!=selected->context.parent_hash ||
         !coinbase.IsCoinbase() || !chain_db_owner_ || chain_db_owner_.get()!=chain_db_)return {};
     auto p=std::make_shared<PreparedOrchardMining>(
         std::make_unique<SelectedReadUse>(weak_from_this().lock()),chain_db_owner_,block_storage_,this);
@@ -31058,10 +31051,9 @@ bool ChainstateService::VerifyUTXOSetMatch() {
 }
 
 void ChainstateService::OnBackgroundValidationComplete(bool success, const std::string& error) {
-    // Deadlock guard: EnterSafeMode() -> MiningService::stopMining() joins
-    // mining threads. Nothing mining-side takes bg_validation_mutex_ today,
-    // but joining threads while holding it is fragile — so the failure branch
-    // gathers state and logs under the lock, then acts AFTER releasing it.
+    // Entering safe mode while holding bg_validation_mutex_ is fragile, so the
+    // failure branch gathers state and logs under the lock, then acts AFTER
+    // releasing it.
     bool enter_fatal = false;
     bool clear_snapshot_state = false;
     bool activate_stored_post_base_branch = false;
