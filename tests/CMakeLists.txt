@@ -10190,13 +10190,6 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/storage/test_header_status_bits.cpp)
     set_tests_properties(PrunedFailedChildReconsider PROPERTIES
       LABELS "integration;header;invalidity;restart;regression"
       TIMEOUT 240 RUN_SERIAL TRUE)
-    add_test(NAME GenerateOrchardRestart COMMAND python3 -B
-      ${CMAKE_SOURCE_DIR}/tests/integration/test_generate_orchard_restart.py
-      $<TARGET_FILE:test_orchard_wallet_cycle_daemon>
-      $<TARGET_FILE:migrate_shielded_datadir>)
-    set_tests_properties(GenerateOrchardRestart PROPERTIES
-      LABELS "integration;mining;orchard;restart;regression"
-      TIMEOUT 240 RUN_SERIAL TRUE)
   endif()
   message(STATUS "✅ Header status-bits regression guard enabled")
 endif()
@@ -18825,6 +18818,13 @@ if(UNIX AND DINERO_BUILD_ORCHARD_BACKEND AND TARGET test_orchard_wallet_cycle_da
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/integration/test_phone_csn_coinbase_reconnect.py
       $<TARGET_FILE:test_orchard_wallet_cycle_daemon> $<TARGET_FILE:migrate_shielded_datadir>)
   set_tests_properties(PhoneCsnCoinbaseReconnect PROPERTIES LABELS "integration;csn;utreexo;reorg;restart" TIMEOUT 300 RUN_SERIAL TRUE)
+endif()
+
+if(UNIX AND DINERO_BUILD_ORCHARD_BACKEND AND TARGET test_orchard_wallet_cycle_daemon AND TARGET migrate_shielded_datadir)
+  add_test(NAME GenerateOrchardRestart
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/integration/test_generate_orchard_restart.py
+      $<TARGET_FILE:test_orchard_wallet_cycle_daemon> $<TARGET_FILE:migrate_shielded_datadir>)
+  set_tests_properties(GenerateOrchardRestart PROPERTIES LABELS "integration;mining;orchard;restart;regression" TIMEOUT 240 RUN_SERIAL TRUE)
 endif()
 
 if(UNIX AND DINERO_BUILD_ORCHARD_BACKEND AND TARGET test_orchard_wallet_cycle_daemon AND TARGET migrate_shielded_datadir)
