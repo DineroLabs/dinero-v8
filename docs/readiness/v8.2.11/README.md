@@ -1,6 +1,6 @@
 # v8.2.11 mining, wallet and connectivity verification
 
-The candidate contains the original nine implementation commits on top of the v8.2.10 main branch, followed by translation coverage fixes. These cover Orchard-format mining RPCs, active-wallet rewards, named requests and input validation, the pending public-balance display, wallet button layout, My node, node and mempool icons, hole punching, confirmed relay counts and automatic broadcast counters.
+The candidate contains the original nine implementation commits on top of the v8.2.10 main branch, followed by translation coverage and STUN discovery retry fixes. These cover Orchard-format mining RPCs, active-wallet rewards, named requests and input validation, the pending public-balance display, wallet button layout, My node, node and mempool icons, hole punching, confirmed relay counts and automatic broadcast counters.
 
 | Commits | Work |
 | --- | --- |
@@ -30,3 +30,5 @@ Source, regression tests, all ten rendered previews and the verification reports
 The first GitHub Qt run passed nine page checks and failed translation coverage. The follow-up adds 4,098 missing catalog entries across all 26 supported languages, preserving existing translations where the source text already existed in another context. The compiled Qt 6.5.3 catalogs passed QtI18nChain, QtSeedPhraseNeverTranslated and QtUniversalTermsUntranslated locally. No test was removed or relaxed.
 
 The complete ten-test Qt page suite also passed on Qt 6.9.1 after the catalog update. [Localization test output](Localization-results.txt) records both local runs.
+
+The first required QUIC run exposed incomplete NAT classification under packet loss. STUN sent each request only once. One endpoint received only one of two servers' responses, and the next discovery round was scheduled 30 minutes later. The follow-up retransmits unanswered requests within the existing deadline. [STUN discovery checks](Connectivity/Stun-discovery.md) record the failure, negative controls and local checks.
