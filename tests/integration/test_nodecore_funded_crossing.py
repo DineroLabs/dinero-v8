@@ -222,6 +222,17 @@ def rpc(method,params):
     value=call('rpc',method=method,params=params)
     assert not isinstance(value,dict) or 'error' not in value,(method,value,root)
     return value
+def recover_restored_account0(binding):
+    # wallet.restore starts this recovery in the background too. A request that
+    # overlaps it is refused; nothing else may be refused, and not for long.
+    deadline=time.monotonic()+30
+    while True:
+        value=call('rpc',method='wallet.orchard.recoveraccount0',params=binding)
+        if value.get('error_code')!='account0_recovery_unavailable':
+            assert 'error' not in value,(value,root)
+            if value.get('complete'):return value
+        assert time.monotonic()<deadline,('restored account0 did not recover',value,root)
+        time.sleep(.25)
 def native_call(op,**args):
     with native_lock:
         native.stdin.write(json.dumps(dict(op=op,**args))+'\n');native.stdin.flush();return response(native_read,native,op)
@@ -1070,9 +1081,7 @@ try:
         sys.exit(0)
     assert rpc('wallet.restore',dict(name='late-funded-owner',mnemonic='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about',rescan=False))['success'] is True
     later=bound('late-funded-owner')
-    for _ in range(8):
-        recovered=rpc('wallet.orchard.recoveraccount0',later)
-        if recovered.get('complete'):break
+    recovered=recover_restored_account0(later)
     assert recovered.get('complete') and recovered['generated'] is False,recovered
     balance=rpc('wallet.orchard.getbalance',dict(later,account=0));notes=rpc('wallet.orchard.listreceived',dict(later,account=0))
     assert balance['confirmed_una']==520000 and notes['total_count']==2,(balance,notes)
@@ -1083,9 +1092,7 @@ try:
         # recovery. The native producer never knows either wallet's spend plan.
         assert rpc('wallet.restore',dict(name='private-recipient',mnemonic='legal winner thank year wave sausage worth useful legal winner thank yellow',rescan=False))['success'] is True
         recipient_binding=bound('private-recipient')
-        for _ in range(8):
-            recipient_recovery=rpc('wallet.orchard.recoveraccount0',recipient_binding)
-            if recipient_recovery.get('complete'):break
+        recipient_recovery=recover_restored_account0(recipient_binding)
         assert recipient_recovery.get('complete') and recipient_recovery['generated'] is False,recipient_recovery
         receiver=rpc('wallet.orchard.getnewaddress',dict(recipient_binding,account=0))['address']
         # Spend the earlier funds from the later post-activation account0
