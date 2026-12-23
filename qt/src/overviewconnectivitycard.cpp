@@ -9,6 +9,7 @@
 #include <QClipboard>
 #include <QHBoxLayout>
 #include <QJsonValue>
+#include <QJsonArray>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
@@ -115,8 +116,15 @@ OverviewConnectivityCard::OverviewConnectivityCard(QWidget* parent)
 }
 
 void OverviewConnectivityCard::setNetworkInfo(const QJsonObject& info) {
-    directActive_ = info.value(QStringLiteral("direct_reachable")).toBool(false);
-    relayFallbackReady_ = info.value(QStringLiteral("relay_fallback_eligible")).toBool(false);
+    const bool paused = info.value("networkactive").isBool() && !info.value("networkactive").toBool();
+    directSummary_ = paused ? tr("Peer networking paused") :
+        info.value("direct_inbound_observed").toBool() ? tr("Direct inbound active") :
+        info.value("direct_reachable").toBool() ? tr("Direct address advertised") :
+        tr("Direct inbound unconfirmed");
+    const auto registered = info.value("relay").toObject().value("registered");
+    relaySummary_ = !registered.toArray().isEmpty() ? tr("Relay fallback registered") :
+        info.value("relay_fallback_eligible").toBool() ? tr("Relay fallback eligible") :
+        registered.isArray() ? tr("Relay fallback idle") : tr("Relay fallback unknown");
 
     const auto onionValue = info.value(QStringLiteral("onion_service"));
     if (onionValue.isObject()) {
@@ -218,8 +226,8 @@ void OverviewConnectivityCard::setRelayActionError(bool unsupported) {
 }
 
 void OverviewConnectivityCard::updateSummary() {
-    const QString direct = pathState(directActive_, tr("Direct active"), tr("Direct inbound unavailable"));
-    const QString relay = pathState(relayFallbackReady_, tr("Relay fallback ready"), tr("Relay fallback idle"));
+    const auto direct = directSummary_.isEmpty() ? tr("Checking direct access") : directSummary_;
+    const auto relay = relaySummary_.isEmpty() ? tr("Checking relay fallback") : relaySummary_;
     const QString tor = pathState(torActive_, tr("Tor active"), tr("Tor inactive"));
     summaryLabel_->setText(QStringLiteral("%1 · %2 · %3").arg(direct, relay, tor));
 }

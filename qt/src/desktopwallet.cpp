@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The Dinero Developers
 // Distributed under the MIT software license, see the accompanying file COPYING.
 #include "desktopshell.h"
+#include "wraprow.h"
 #include "desktopstyle.h"
 #include "mainwindow.h"
 #include "QrUtil.h"
@@ -368,14 +369,13 @@ void DesktopShell::buildWallet(){
     // amount from total, locked, hidden, or pending amounts.
     auto* wallet=page("Wallet");
     if(auto* layout=qobject_cast<QVBoxLayout*>(wallet->layout())){
-        auto* actions=new QHBoxLayout;
+        auto* actions=new WrapRow;
         for(const auto& key:{"Send","Receive","Transactions","Shielded","UTXOs"}){
             if(!indexes.contains(key))continue;
             auto* open=button(titles.value(indexes.value(key)),QString("desktopWallet")+key,[this,key]{navigate(key);});
             open->setIcon(pages->tabIcon(indexes.value(key)));
             actions->addWidget(open);
         }
-        actions->addStretch();
         layout->insertLayout(1,actions);
     }
 }

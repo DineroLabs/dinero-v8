@@ -1,0 +1,39 @@
+Qt 6.5.3 compiled-catalog checks
+Test project $QA/qt65
+    Start 2: QtI18nChain
+1/3 Test #2: QtI18nChain ......................   Passed    0.21 sec
+    Start 4: QtSeedPhraseNeverTranslated
+2/3 Test #4: QtSeedPhraseNeverTranslated ......   Passed    0.08 sec
+    Start 5: QtUniversalTermsUntranslated
+3/3 Test #5: QtUniversalTermsUntranslated .....   Passed    0.44 sec
+
+100% tests passed, 0 tests failed out of 3
+
+Total Test time (real) =   0.73 sec
+
+Qt 6.9.1 full page and language checks
+Test project $QA/qt
+      Start  2: QtI18nChain
+ 1/10 Test  #2: QtI18nChain ......................   Passed    0.22 sec
+      Start  3: QtRecoveryFolderPath
+ 2/10 Test  #3: QtRecoveryFolderPath .............   Passed    0.20 sec
+      Start  4: QtSeedPhraseNeverTranslated
+ 3/10 Test  #4: QtSeedPhraseNeverTranslated ......   Passed    0.08 sec
+      Start  5: QtUniversalTermsUntranslated
+ 4/10 Test  #5: QtUniversalTermsUntranslated .....   Passed    0.44 sec
+      Start  6: WalletNavigation
+ 5/10 Test  #6: WalletNavigation .................   Passed    5.02 sec
+      Start 11: WalletLayout
+ 6/10 Test #11: WalletLayout .....................   Passed   42.43 sec
+      Start 18: PortMapPolicy
+ 7/10 Test #18: PortMapPolicy ....................   Passed    0.02 sec
+      Start 22: OrchardTab
+ 8/10 Test #22: OrchardTab .......................   Passed    6.18 sec
+      Start 32: WalletNameUtils
+ 9/10 Test #32: WalletNameUtils ..................   Passed    0.01 sec
+      Start 33: WalletScopedState
+10/10 Test #33: WalletScopedState ................   Passed    0.03 sec
+
+100% tests passed, 0 tests failed out of 10
+
+Total Test time (real) =  54.64 sec
