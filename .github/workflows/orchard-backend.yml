@@ -334,8 +334,8 @@ jobs:
           PYINPUT
       - name: Exercise phone migration, rollback cleanup, CSN reconnect, pruned header reconsider and Orchard generate
         run: |
-          cmake --build build-orchard-root --target test_orchard_wallet_cycle_daemon migrate_shielded_datadir --parallel 2
-          for t in PhoneStorageRollbackLifecycle PhoneRollbackWarning PhoneCsnCoinbaseReconnect PrunedFailedChildReconsider GenerateOrchardRestart FreshFolderRpcStaysUp; do
+          cmake --build build-orchard-root --target test_orchard_wallet_cycle_daemon migrate_shielded_datadir test_daemon_service_release --parallel 2
+          for t in PhoneStorageRollbackLifecycle PhoneRollbackWarning PhoneCsnCoinbaseReconnect PrunedFailedChildReconsider GenerateOrchardRestart WalletPendingPublic WalletSecondOnV2Index FreshFolderRpcStaysUp; do
             ctest --test-dir build-orchard-root --verbose --no-tests=error -R "^${t}$" --output-log "orchard-${t}-execution.log"
           done
       - name: Require and execute Orchard release profile and peer capabilities
@@ -2061,7 +2061,7 @@ jobs:
           python3 - <<'PYTEST'
           from pathlib import Path
           log=Path('wallet-canonical-recovery-execution.log').read_text()
-          for case in ['MissingOwnersAndConfiguredUnavailableSourceDefer', 'UnsetProfileAndBorrowedLeasePreserveHistoricalWallet', 'LegacyTransparentWalletEarnsActualCoinbaseWithoutCatalog', 'V3IndexWritesOnlySelectedWalletAndPreservesForeignSameOutpoint', 'WalletSwitchNeverClaimsAnotherWalletIndexReceipt', 'EmptyPreactivationHistoryRecoversTwoRealCoinbasesAndRestart', 'EncryptedLegacyTransparentWalletWaitsForActualUnlock', 'EncryptedUnlockReportsSourceGapWithoutPublishingBalance', 'CompletedTransparentWalletRefusesStaleSelectedTipBalances', 'MissingHistoricalBodyNeverEnrollsLegacyMigration', 'EarnedPrefixAndEncryptedUnlockRestoreActualNote', 'ActualStartupResumesLaggingStoresWithoutHeightReset', 'MissingBaselineNeverEnrollsOrUsesLegacySnapshotPath', 'RequiredWriteFailureRetainsPrefixForRetry', 'F9AbsentFullArchiveV2LegacyWalletRefusesAutomaticMigration', 'F9PendingFullArchiveV2LegacyWalletStaysPendingWithoutCapture', 'F9CatalogWalletOnFullArchiveV2IsNotUpgradeRequired']:
+          for case in ['MissingOwnersAndConfiguredUnavailableSourceDefer', 'UnsetProfileAndBorrowedLeasePreserveHistoricalWallet', 'LegacyTransparentWalletEarnsActualCoinbaseWithoutCatalog', 'V3IndexWritesOnlySelectedWalletAndPreservesForeignSameOutpoint', 'WalletSwitchNeverClaimsAnotherWalletIndexReceipt', 'EmptyPreactivationHistoryRecoversTwoRealCoinbasesAndRestart', 'EncryptedLegacyTransparentWalletWaitsForActualUnlock', 'EncryptedUnlockReportsSourceGapWithoutPublishingBalance', 'CompletedTransparentWalletRefusesStaleSelectedTipBalances', 'MissingHistoricalBodyNeverEnrollsLegacyMigration', 'EarnedPrefixAndEncryptedUnlockRestoreActualNote', 'ActualStartupResumesLaggingStoresWithoutHeightReset', 'MissingBaselineNeverEnrollsOrUsesLegacySnapshotPath', 'RequiredWriteFailureRetainsPrefixForRetry', 'F9AbsentFullArchiveV2LegacyWalletRefusesAutomaticMigration', 'F9PendingFullArchiveV2LegacyWalletStaysPendingWithoutCapture', 'F9CatalogWalletOnFullArchiveV2IsNotUpgradeRequired', 'F9SecondCatalogWalletOnFullArchiveV2ReportsUpgradeRequired']:
               assert log.count('[       OK ] WalletCanonicalRecovery.'+case+' (')==1
           assert '100% tests passed, 0 tests failed out of 1' in log
           PYTEST

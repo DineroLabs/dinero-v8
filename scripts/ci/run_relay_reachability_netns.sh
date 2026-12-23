@@ -10,7 +10,7 @@ fi
 binary="$(realpath "$1")"
 evidence="$(realpath -m "$2")"
 [[ -x "$binary" ]] || { echo 'dinerod is not executable' >&2; exit 2; }
-for tool in ip iptables ip6tables curl jq timeout tc tcpdump python3; do command -v "$tool" >/dev/null; done
+for tool in ip iptables ip6tables ping curl jq timeout tc tcpdump python3; do command -v "$tool" >/dev/null; done
 mkdir -p "$evidence"
 git -c "safe.directory=$root" -C "$root" rev-parse HEAD > "$evidence/source-sha.txt"
 failures=0
@@ -44,11 +44,13 @@ run_case DIRECT_QUIC DIRECT_QUIC=1
 run_case DIALBACK DIALBACK=1
 run_case COMMUNITY_RELAY COMMUNITY_RELAY=1
 run_case TWO_RELAYS TWO_RELAYS=1
+run_case RELAY_COUNTS RELAY_COUNTS=1
 run_case PUNCH_V4 PUNCH_V4=1
 run_case PUNCH_V6 PUNCH_V6=1
+run_case PUNCH_DUAL PUNCH_DUAL=1
 run_case PUNCH_SYMMETRIC PUNCH_SYMMETRIC=1
 run_case PUNCH_V4_LOSS PUNCH_V4=1 DINERO_NETNS_NETEM_LOSS=5%
 run_case PUNCH_V6_LOSS PUNCH_V6=1 DINERO_NETNS_NETEM_LOSS=5%
 run_case SHAPED_RELAY DINERO_NETNS_NETEM_DELAY=25ms DINERO_NETNS_NETEM_JITTER=5ms DINERO_NETNS_NETEM_LOSS=1% DINERO_NETNS_NETEM_RATE=2mbit
 printf 'Executed %s scenarios; failures=%s; skips are failures\n' "$index" "$failures" | tee -a "$evidence/summary.txt"
-[[ "$index" == 11 && "$failures" == 0 ]]
+[[ "$index" == 13 && "$failures" == 0 ]]

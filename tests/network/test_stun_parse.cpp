@@ -70,13 +70,23 @@ std::vector<uint8_t> Response(const uint8_t* txn, const UdpAddr& mapped) {
 // Captures what a StunClient sends instead of putting it on a socket.
 struct FakeWire {
     std::mutex mu;
+    std::condition_variable cv;
     std::vector<std::pair<UdpAddr, std::vector<uint8_t>>> sent;
     StunClient::SendFn Fn() {
         return [this](const UdpAddr& dst, const uint8_t* d, size_t n) {
             std::lock_guard<std::mutex> l(mu);
             sent.emplace_back(dst, std::vector<uint8_t>(d, d + n));
+            cv.notify_all();
             return true;
         };
+    }
+    auto Snapshot() {
+        std::lock_guard<std::mutex> l(mu);
+        return sent;
+    }
+    bool WaitForSends(size_t count, std::chrono::milliseconds timeout) {
+        std::unique_lock<std::mutex> l(mu);
+        return cv.wait_for(l, timeout, [&] { return sent.size() >= count; });
     }
 };
 
@@ -137,13 +147,14 @@ TEST(StunDemux, UnknownTxnIgnored) {
     client.SetServers({{"192.0.2.10", 3478}});
     Waiter w;
     ASSERT_TRUE(client.Discover(std::chrono::seconds(2), w.Fn()));
-    ASSERT_EQ(wire.sent.size(), 1u);
+    const auto sent = wire.Snapshot();
+    ASSERT_GE(sent.size(), 1u);
 
     uint8_t other_txn[12];
-    std::memcpy(other_txn, wire.sent[0].second.data() + 8, 12);
+    std::memcpy(other_txn, sent[0].second.data() + 8, 12);
     other_txn[0] ^= 0xFF;
     auto spoofed = Response(other_txn, V4(6, 6, 6, 6, 666));
-    client.HandleDatagram(wire.sent[0].first, spoofed.data(), spoofed.size());
+    client.HandleDatagram(sent[0].first, spoofed.data(), spoofed.size());
 
     ASSERT_TRUE(w.Wait(std::chrono::seconds(4)));
     EXPECT_TRUE(w.result->public_addr.empty()) << w.result->public_addr.to_string();
@@ -156,9 +167,10 @@ TEST(StunDemux, EveryServerResponseKept) {
     client.SetServers({{"192.0.2.10", 3478}, {"198.51.100.20", 3478}, {"203.0.113.30", 19302}});
     Waiter w;
     ASSERT_TRUE(client.Discover(std::chrono::seconds(5), w.Fn()));
-    ASSERT_EQ(wire.sent.size(), 3u);
+    const auto sent = wire.Snapshot();
+    ASSERT_GE(sent.size(), 3u);
     const UdpAddr mapped = V4(162, 200, 227, 214, 45123);
-    for (const auto& [dst, req] : wire.sent) {
+    for (const auto& [dst, req] : sent) {
         auto resp = Response(req.data() + 8, mapped);
         client.HandleDatagram(dst, resp.data(), resp.size());
     }
@@ -167,9 +179,102 @@ TEST(StunDemux, EveryServerResponseKept) {
     EXPECT_EQ(w.result->public_addr.to_string(), "162.200.227.214:45123");
     ASSERT_EQ(w.result->responses.size(), 3u);
     for (size_t i = 0; i < 3; ++i) {
-        EXPECT_EQ(w.result->responses[i].first.to_string(), wire.sent[i].first.to_string());
+        EXPECT_EQ(w.result->responses[i].first.to_string(), sent[i].first.to_string());
         EXPECT_EQ(w.result->responses[i].second.to_string(), "162.200.227.214:45123");
     }
+}
+
+TEST(StunDemux, RetriesDroppedRequestWithTheSameTransaction) {
+    FakeWire wire;
+    Waiter w;
+    StunClient client(wire.Fn());
+    client.SetServers({{"192.0.2.10", 3478}});
+    ASSERT_TRUE(client.Discover(std::chrono::seconds(3), w.Fn()));
+    // Lose the first datagram. A retry must happen inside this round,
+    // rather than leaving discovery incomplete until the next 30-min round.
+    ASSERT_TRUE(wire.WaitForSends(2, std::chrono::seconds(2)));
+    const auto sent = wire.Snapshot();
+    ASSERT_GE(sent.size(), 2u);
+    EXPECT_EQ(sent[0].first.to_string(), sent[1].first.to_string());
+    EXPECT_EQ(sent[0].second, sent[1].second);
+    const auto reply = Response(sent[1].second.data() + 8, V4(44, 55, 66, 77, 20999));
+    client.HandleDatagram(sent[1].first, reply.data(), reply.size());
+    client.HandleDatagram(sent[1].first, reply.data(), reply.size());
+    ASSERT_TRUE(w.Wait(std::chrono::seconds(1)));
+    EXPECT_EQ(w.result->responses.size(), 1u);
+    EXPECT_TRUE(w.result->error_message.empty());
+    EXPECT_FALSE(client.busy());
+}
+
+TEST(StunDemux, RetriesOnlyUnansweredServersAndKeepsBothObservations) {
+    FakeWire wire;
+    Waiter w;
+    StunClient* receiver = nullptr;
+    const auto send = wire.Fn();
+    StunClient client([&](const UdpAddr& dst, const uint8_t* data, size_t len) {
+        send(dst, data, len);
+        if (dst.to_string() == "192.0.2.10:3478") {
+            const auto reply = Response(data + 8, V4(44, 55, 66, 77, 20999));
+            receiver->HandleDatagram(dst, reply.data(), reply.size());
+        }
+        return true;
+    });
+    receiver = &client;
+    client.SetServers({{"192.0.2.10", 3478}, {"198.51.100.20", 3478}});
+    ASSERT_TRUE(client.Discover(std::chrono::seconds(3), w.Fn()));
+    const auto first = wire.Snapshot();
+    ASSERT_GE(first.size(), 2u);
+    ASSERT_TRUE(wire.WaitForSends(3, std::chrono::seconds(2)));
+    const auto sent = wire.Snapshot();
+    ASSERT_GE(sent.size(), 3u);
+    for (size_t i = 2; i < sent.size(); ++i) {
+        EXPECT_EQ(sent[i].first.to_string(), first[1].first.to_string());
+        EXPECT_EQ(sent[i].second, first[1].second);
+    }
+    const auto reply = Response(first[1].second.data() + 8, V4(44, 55, 66, 77, 20999));
+    client.HandleDatagram(first[1].first, reply.data(), reply.size());
+    ASSERT_TRUE(w.Wait(std::chrono::seconds(1)));
+    ASSERT_EQ(w.result->responses.size(), 2u);
+    EXPECT_EQ(w.result->responses[0].first.to_string(), first[0].first.to_string());
+    EXPECT_EQ(w.result->responses[1].first.to_string(), first[1].first.to_string());
+}
+
+TEST(StunDemux, PartialAnswersStillCompleteAtTheOriginalDeadline) {
+    FakeWire wire;
+    Waiter w;
+    StunClient client(wire.Fn());
+    client.SetServers({{"192.0.2.10", 3478}, {"198.51.100.20", 3478}});
+    ASSERT_TRUE(client.Discover(std::chrono::seconds(2), w.Fn()));
+    const auto first = wire.Snapshot();
+    ASSERT_EQ(first.size(), 2u);
+    const auto reply = Response(first[0].second.data() + 8, V4(44, 55, 66, 77, 20999));
+    client.HandleDatagram(first[0].first, reply.data(), reply.size());
+    ASSERT_TRUE(w.Wait(std::chrono::seconds(3)));
+    EXPECT_EQ(w.result->responses.size(), 1u);
+    EXPECT_FALSE(client.busy());
+    const auto count = wire.Snapshot().size();
+    EXPECT_GT(count, 2u);
+    EXPECT_LE(count, 5u) << "retransmission must use a bounded backoff";
+    std::this_thread::sleep_for(std::chrono::milliseconds(600));
+    EXPECT_EQ(wire.Snapshot().size(), count) << "retry after the deadline";
+}
+
+TEST(StunDemux, NewRoundDoesNotWaitOutThePreviousRoundsDeadline) {
+    FakeWire wire;
+    Waiter first;
+    Waiter second;
+    StunClient client(wire.Fn());
+    client.SetServers({{"192.0.2.10", 3478}});
+    ASSERT_TRUE(client.Discover(std::chrono::seconds(8), first.Fn()));
+    const auto request = wire.Snapshot().front();
+    const auto reply = Response(request.second.data() + 8, V4(44, 55, 66, 77, 20999));
+    client.HandleDatagram(request.first, reply.data(), reply.size());
+    ASSERT_TRUE(first.Wait(std::chrono::seconds(1)));
+    const auto begin = std::chrono::steady_clock::now();
+    ASSERT_TRUE(client.Discover(std::chrono::seconds(1), second.Fn()));
+    EXPECT_LT(std::chrono::steady_clock::now() - begin, std::chrono::seconds(1));
+    ASSERT_TRUE(second.Wait(std::chrono::seconds(2)));
+    EXPECT_TRUE(second.result->responses.empty());
 }
 
 TEST(StunDemux, DestroyedMidRoundNeverCallsBack) {

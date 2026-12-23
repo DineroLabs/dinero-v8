@@ -1,6 +1,7 @@
 #include "daemon/services/runtime_replay_retry.h"
 #include "rpc/wallet_request_dispatch.h"
 #include "daemon/mempool_wallet_view.h"
+#include "pending_public.h"
 #include "storage/chain_db_wallet_view.h"
 /**
  * Wallet RPC Methods - Context-Aware (Week 2 Migration)
@@ -1161,6 +1162,44 @@ bool RefuseIfLegacyTransparentAddressMutation(
     }
 }
 
+// Advisory only. Never add this to stored unconfirmed rows, totals, coin
+// selection or send readiness. A missing or incomplete capture stays null.
+static void AddPendingPublicEffect(const ExecutionContext& ctx,
+                                   const std::shared_ptr<dinero::WalletService>& service,
+                                   const std::string& name, uint64_t session, din::Json& result) {
+    if (!ctx.daemon->mempool) return;
+    try {
+        // Chain/mempool guards and wallet database leases must not overlap.
+        const auto pending = [&] {
+            auto use = dinero::MempoolService::AcquirePoolUse(ctx.daemon->mempool);
+            return use->Pool().CaptureEntriesWithInputCoins();
+        }();
+        const auto scripts = [&] {
+            auto use = dinero::WalletService::AcquireWalletUse(service);
+            auto lease = use->Wallet().AcquireDatabaseLease();
+            if (lease->Session() != session || lease->WalletName() != name)
+                throw LegacyBalanceNotCurrent();
+            return pending.empty() ? std::set<std::string>{} : lease->PublicScriptHexes();
+        }();
+        int64_t net = 0;
+        uint64_t count = 0;
+        for (const auto& entry : pending) {
+            const auto effect = din::pendingEffectWhere(entry, [&](const auto& script) {
+                return scripts.count(util::hex(script)) != 0;
+            });
+            if (effect.input || effect.output) ++count;
+            const auto magnitude = effect.net < 0 ? uint64_t{0} - uint64_t(effect.net) : uint64_t(effect.net);
+            din::addPendingAmount(net, magnitude, effect.net < 0);
+        }
+        result["pending_public_delta_una"] = Json::Int64(net);
+        result["pending_public_count"] = Json::UInt64(count);
+    } catch (const LegacyBalanceNotCurrent&) {
+        throw;
+    } catch (const std::exception&) {
+        // The confirmed balance remains useful even if an input is unavailable.
+    }
+}
+
 din::Json rpc_context_wallet_getbalance(const ExecutionContext& ctx, const din::Json& params) {
     din::Json result;
 
@@ -1181,6 +1220,12 @@ din::Json rpc_context_wallet_getbalance(const ExecutionContext& ctx, const din::
     }
     try {
         result["walletname"] = wallet_service->getCurrentWalletName();
+        const bool include_pending = params.isObject() && params["include_pending_public"].isBool() &&
+                                     params["include_pending_public"].asBool();
+        if (include_pending) {
+            result["pending_public_delta_una"] = din::Json();
+            result["pending_public_count"] = din::Json();
+        }
         if (const auto refusal = ImportedRuntimeBalanceRefusal(ctx)) {
             auto unavailable = *refusal;
             unavailable["walletname"] = result["walletname"];
@@ -1231,6 +1276,7 @@ din::Json rpc_context_wallet_getbalance(const ExecutionContext& ctx, const din::
             }
         }
 
+        const auto pending_session = include_pending ? mgr.AcquireDatabaseLease()->Session() : 0;
         const auto summary = ReadCurrentWalletBalanceSummary(ctx, wallet_service);
         const auto& balance = summary.balance;
         const bool transparent_only = ReadLegacyTransparentScope(wallet_service, summary.wallet_name) ==
@@ -1350,9 +1396,18 @@ din::Json rpc_context_wallet_getbalance(const ExecutionContext& ctx, const din::
         }
         }
 
+        if (include_pending) {
+            AddPendingPublicEffect(ctx, wallet_service, summary.wallet_name, pending_session, result);
+            if (mgr.AcquireDatabaseLease()->Session() != pending_session)
+                throw LegacyBalanceNotCurrent();
+        }
         if (RefuseAfterLegacyTransparentRead(ctx, wallet_service, result)) return result;
         result["rpc_schema"] = "din.wallet.v1";
     } catch (const LegacyBalanceNotCurrent& e) {
+        // A late owner change must discard every already-populated amount.
+        const auto owner = result["walletname"];
+        result = din::Json();
+        result["walletname"] = owner;
         MarkLegacyBalanceNotCurrent(result, e);
     } catch (const std::exception& e) {
         result["error"] = std::string("Balance query error: ") + e.what();

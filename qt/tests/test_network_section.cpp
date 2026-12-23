@@ -5,6 +5,9 @@
 #include "networksection.h"
 #include <QComboBox>
 #include <QLabel>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QSpinBox>
 #include <QtTest/QtTest>
 
 using dinero::qt::dashboard::NetworkSection;
@@ -18,14 +21,32 @@ private Q_SLOTS:
     }
     void tip_delta_behind() {
         QCOMPARE(NetworkSection::tipDeltaAnnotation(27400, 27402),
-                 QString("● 2 block(s) behind the peer estimate"));
+                 QString("● 2 blocks behind the peer estimate"));
     }
     void tip_delta_ahead() {
         QCOMPARE(NetworkSection::tipDeltaAnnotation(27403, 27402),
-                 QString("● 1 block(s) ahead of the peer estimate; peers may still be catching up"));
+                 QString("● 1 block ahead of the peer estimate"));
     }
     void tip_delta_zero_when_both_zero() {
         QCOMPARE(NetworkSection::tipDeltaAnnotation(0, 0), QString("—"));
+    }
+    void genesis_and_empty_pool_are_distinct_from_missing_data() {
+        NetworkSection s;
+        auto* pool = s.findChild<QLabel*>("nodeMempool");
+        auto* height = s.findChild<QProgressBar*>("nodeLocalHeight");
+        QVERIFY(pool && height);
+        QVERIFY(height->isHidden());
+        QCOMPARE(pool->text(), QString("—"));
+        dinero::qt::dashboard::ChainInfo info;
+        info.height_reported = info.mempool_reported = true;
+        s.onChainInfoUpdated(info);
+        QVERIFY(!height->isHidden());
+        QCOMPARE(height->value(), 0);
+        QVERIFY(height->text().contains("Local height"));
+        QVERIFY(pool->text().startsWith("0 tx"));
+        s.onChainInfoUpdated({});
+        QVERIFY(height->isHidden());
+        QCOMPARE(pool->text(), QString("—"));
     }
     void tor_state_mapping_is_honest_and_hides_untrusted_details() {
         QVERIFY(NetworkSection::torStatusText(NetworkSection::TorState::Off)
@@ -81,6 +102,37 @@ private Q_SLOTS:
         QVERIFY(!control->isEnabled());
         QVERIFY(NetworkSection::torStatusText(NetworkSection::TorState::Unsupported)
                     .contains(QStringLiteral("older")));
+    }
+
+    void relay_edits_survive_polls_and_require_a_confirmed_reply() {
+        NetworkSection s;
+        auto* control = s.findChild<QComboBox*>("relayServiceControl");
+        auto* apply = s.findChild<QPushButton*>("applyNodeRelay");
+        QVERIFY(apply && control && !apply->isEnabled());
+        const QJsonObject status{{"mode","automatic"},{"enabled",true},
+            {"limits", QJsonObject{{"max_circuits", 7},{"bandwidth_bytes_per_second", 327680}}}};
+        s.setRelayServiceStatus(status);
+        QVERIFY(apply->isEnabled());
+        control->setCurrentIndex(control->findData("custom"));
+        auto limits = s.findChildren<QSpinBox*>();
+        QCOMPARE(limits.size(),5);
+        QCOMPARE(limits[0]->value(),7);
+        QCOMPARE(limits[1]->value(),320);
+        limits[0]->setValue(9);
+        s.setRelayServiceStatus(status);
+        QCOMPARE(control->currentData().toString(),QString("custom"));
+        QSignalSpy updates(&s, &NetworkSection::relayServiceRequested);
+        apply->click();
+        QCOMPARE(updates.count(), 1);
+        QCOMPARE(updates.first().first().toJsonObject().value("limits").toObject().value("max_circuits").toInt(),9);
+        s.setRelayServiceStatus(status);
+        QVERIFY(!apply->isEnabled());
+        s.setRelayActionError(false);
+        QVERIFY(apply->isEnabled());
+        QCOMPARE(limits[0]->value(),9);
+        apply->click();
+        s.setRelayServiceStatus(status,true);
+        QCOMPARE(control->currentData().toString(),QString("automatic"));
     }
 
     void relay_service_controls_are_dinero_only_and_bounded() {

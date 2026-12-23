@@ -958,7 +958,7 @@ jobs:
             libcurl4-openssl-dev \
             libudev-dev \
             libusb-1.0-0-dev \
-            iproute2 iptables curl jq tcpdump
+            iproute2 iptables iputils-ping curl jq tcpdump
 
       - name: Prove reconnect fence preserves established TCP teardown
         run: |

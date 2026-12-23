@@ -1,3 +1,4 @@
+#include "wraprow.h"
 #include "walletnameutils.h"
 #include "recoverywordspolicy.h"
 #include "privatecovenantwidget.h"
@@ -2509,7 +2510,6 @@ void MainWindow::setupUI() {
 
   btnLoadWallet_ = new QPushButton(tr("Load Wallet"));
   btnLoadWallet_->setStyleSheet(chromeButtonStyle());
-  btnLoadWallet_->setFixedWidth(128);
   btnLoadWallet_->setToolTip(tr("Load selected wallet"));
   btnLoadWallet_->setEnabled(false);
   btnLoadWallet_->setVisible(!singleWalletMode_);
@@ -2531,18 +2531,14 @@ void MainWindow::setupUI() {
     updateWalletSwitcherState();
   });
 
-  // Single toggle button for wallet lock/unlock (status shown in button text)
-  btnWalletLock_ = new QPushButton(tr("Locked | Unlock"));
+  // Keep the status and countdown separate from the action label.
+  btnWalletLock_ = new QPushButton(tr("Unlock Wallet"));
   btnWalletLock_->setStyleSheet(chromeButtonStyle());
-  btnWalletLock_->setMinimumWidth(0);
-  btnWalletLock_->setMaximumWidth(205);
-  btnWalletLock_->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
   btnWalletLock_->setToolTip(tr("Unlock wallet to enable Taproot signing and transactions"));
   connect(btnWalletLock_, &QPushButton::clicked, this, &MainWindow::onWalletLockToggle);
 
   btnEncryptWallet_ = new QPushButton(tr("Encrypt Wallet"));
   btnEncryptWallet_->setStyleSheet(chromeButtonStyle());
-  btnEncryptWallet_->setFixedWidth(122);
   connect(btnEncryptWallet_, &QPushButton::clicked, this, [this]() { onEncryptWallet(); });
 
   // Phase 5: Advisory banner queue (popup-based)
@@ -2946,11 +2942,28 @@ void MainWindow::setupUI() {
     // Live mempool summary. The transaction rows make short-lived pending
     // activity observable instead of reducing it to a periodically sampled
     // counter that can remain visually indistinguishable from "unavailable".
-    auto *mempoolBox = walletLegendGroup(
-      "Mempool", drawNavigationGlyph(NavigationGlyph::Mempool, QColor("#bec8d0")));
+    auto *mempoolBox = new QGroupBox;
+    mempoolBox->setAccessibleName(tr("Mempool"));
     mempoolBox->setObjectName("overviewMempoolCard");
     auto *mempoolLayout = new QVBoxLayout(mempoolBox);
     mempoolLayout->setSpacing(6);
+    // Independent layout cells keep the icon out of the first letter at
+    // every font scale and in right-to-left layouts.
+    auto *heading = new QHBoxLayout;
+    heading->setSpacing(6);
+    auto *icon = new QLabel;
+    icon->setObjectName("overviewMempoolIcon");
+    icon->setFixedSize(14, 14);
+    icon->setScaledContents(true);
+    icon->setPixmap(drawNavigationGlyph(NavigationGlyph::Mempool, QColor("#bec8d0")));
+    icon->setStyleSheet("background:transparent;");
+    auto *title = new QLabel(tr("Mempool").toUpper());
+    title->setObjectName("overviewMempoolHeading");
+    title->setStyleSheet("background:transparent;font-size:11px;font-weight:600;letter-spacing:1px;");
+    heading->addWidget(icon);
+    heading->addWidget(title);
+    heading->addStretch();
+    mempoolLayout->addLayout(heading);
     mempoolBox->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     mempoolBox->setMinimumHeight(210);
     mempoolBox->setMaximumHeight(235);
@@ -2991,12 +3004,13 @@ void MainWindow::setupUI() {
     mempoolLayout->addLayout(mempoolTiles);
     tblMempoolOverview_ = new QTableWidget(0, 4);
     tblMempoolOverview_->setObjectName("overviewMempoolTable");
-    tblMempoolOverview_->setHorizontalHeaderLabels({tr("Transaction"), tr("Fee"), tr("Size"), tr("Age")});
+    tblMempoolOverview_->setHorizontalHeaderLabels({tr("Transaction"), tr("Fee (DIN)"), tr("Size"), tr("Age")});
     tblMempoolOverview_->horizontalHeader()->setStretchLastSection(false);
     tblMempoolOverview_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     // Fixed, readable widths for the short columns (sized-to-contents made them
     // as narrow as their header words when the pool was empty).
-    for (const auto& [column, width] : {std::pair{1, 96}, std::pair{2, 72}, std::pair{3, 72}}) {
+    const int feeWidth = qMax(96, tblMempoolOverview_->fontMetrics().horizontalAdvance("0.00000000") + 14);
+    for (const auto& [column, width] : {std::pair{1, feeWidth}, std::pair{2, 72}, std::pair{3, 72}}) {
       tblMempoolOverview_->horizontalHeader()->setSectionResizeMode(column, QHeaderView::Fixed);
       tblMempoolOverview_->horizontalHeader()->resizeSection(column, width);
     }
@@ -3205,52 +3219,55 @@ void MainWindow::setupUI() {
       "HD Wallet", drawNavigationGlyph(NavigationGlyph::Wallet, QColor("#bec8d0")));
     auto *walletSetupLayout = new QVBoxLayout(walletSetupGroup);
     walletSetupLayout->setSpacing(8);
-    auto *walletIntroLayout = new QHBoxLayout;
-    walletIntroLayout->setContentsMargins(0, 0, 0, 0);
-    walletIntroLayout->setSpacing(8);
-    auto *lblWalletInfo = new QLabel(
-      singleWalletMode_
-        ? "Single wallet mode: use one default wallet. Restore is emergency-only."
-        : "Create a secure BIP-39 HD wallet with Taproot and quantum-safe address support");
-    lblWalletInfo->setWordWrap(true);
+    walletSetupGroup->setObjectName("walletSetup");
+    walletSetupGroup->setStyleSheet("QGroupBox#walletSetup QLabel { background: transparent; }");
+    if (singleWalletMode_) {
+      auto *intro = new QLabel(tr("Single wallet mode: use one default wallet. Restore is emergency-only."));
+      intro->setWordWrap(true);
+      walletSetupLayout->addWidget(intro);
+    }
     auto *btnCreateWallet = new QPushButton(singleWalletMode_
-      ? "🆕 Create Wallet / Emergency Restore"
-      : "🆕 Create/Restore Wallet");
+      ? tr("Create Wallet / Emergency Restore") : tr("Create/Restore Wallet"));
     btnCreateWallet->setStyleSheet(chromeButtonStyle());
     connect(btnCreateWallet, &QPushButton::clicked, this, &MainWindow::onCreateWallet);
-    btnRescanWallet_ = new QPushButton(tr("🔄 Rescan Wallet"));
+    btnRescanWallet_ = new QPushButton(tr("Rescan Wallet"));
     btnRescanWallet_->setStyleSheet(chromeButtonStyle());
     btnRescanWallet_->setToolTip(tr("If balance/history looks wrong, rescan blockchain for this wallet."));
     connect(btnRescanWallet_, &QPushButton::clicked, this, &MainWindow::onRescanWallet);
-    walletIntroLayout->addWidget(lblWalletInfo, 1);
-    walletSetupLayout->addLayout(walletIntroLayout);
 
-    // Wallet picker on the left, then every wallet action as one row of
-    // same-size buttons.
-    auto *walletControlLayout = new QHBoxLayout;
-    walletControlLayout->setContentsMargins(0, 0, 0, 0);
-    walletControlLayout->setSpacing(8);
-    auto *lblWalletSelector = new QLabel(tr("Wallet:"));
-    lblWalletSelector->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
-    lblWalletSelector->setStyleSheet("QLabel { background: transparent; }");
-    lblWalletSelector->setVisible(!singleWalletMode_);
-    walletControlLayout->addWidget(lblWalletSelector);
+    auto *identityRow = new WrapRow;
+    auto *picker = new QWidget;
+    picker->setObjectName("walletPicker");
+    picker->setStyleSheet("QWidget#walletPicker {background: transparent;}");
+    auto *pickerRow = new QHBoxLayout(picker);
+    pickerRow->setContentsMargins(0, 0, 0, 0);
+    auto *selectorLabel = new QLabel(tr("Wallet:"));
+    selectorLabel->setBuddy(cmbWalletSelector_);
     cmbWalletSelector_->setMinimumWidth(200);
-    walletControlLayout->addWidget(cmbWalletSelector_, 1);
-    walletControlLayout->addWidget(lblWalletFingerprint_);
+    pickerRow->addWidget(selectorLabel);
+    pickerRow->addWidget(cmbWalletSelector_);
+    picker->setVisible(!singleWalletMode_);
+    identityRow->addWidget(picker);
+    identityRow->addWidget(lblWalletFingerprint_);
+    walletLockState_ = new QLabel;
+    walletLockState_->setObjectName("walletLockState");
+    walletLockState_->setTextFormat(Qt::PlainText);
+    identityRow->addWidget(walletLockState_);
+    walletSetupLayout->addLayout(identityRow);
+
     btnWalletLock_->setObjectName("walletLock");
     btnLoadWallet_->setObjectName("walletLoad");
     btnRenameWallet_->setObjectName("walletRename");
     btnEncryptWallet_->setObjectName("walletEncrypt");
     btnRescanWallet_->setObjectName("walletRescan");
     btnCreateWallet->setObjectName("walletCreate");
-    for (QPushButton* action : {btnLoadWallet_, btnRenameWallet_, btnWalletLock_, btnEncryptWallet_, btnRescanWallet_, btnCreateWallet}) {
-      action->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-      action->setMinimumWidth(0);
-      action->setMaximumWidth(QWIDGETSIZE_MAX);
-      walletControlLayout->addWidget(action, 1);
+    auto *actions = new WrapRow;
+    for (auto *action : {btnLoadWallet_, btnWalletLock_, btnEncryptWallet_, btnRenameWallet_, btnRescanWallet_, btnCreateWallet}) {
+      action->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+      actions->addWidget(action);
     }
-    walletSetupLayout->addLayout(walletControlLayout);
+    walletSetupLayout->addLayout(actions);
+    updateWalletLockDisplay();
 
     // Both sets can contain real funds. Keep the active one open. The
     // original pre-upgrade files are never a destination for this switch.
@@ -3338,9 +3355,11 @@ void MainWindow::setupUI() {
     layout->addWidget(walletSetupGroup);
     
     // Cross-Platform Compatibility Banner
-    auto *compatGroup = new QGroupBox(tr("📱 Seed & Address Compatibility"));
+    auto *compatGroup = new QGroupBox(tr("📱 Seed & Address Compatibility").replace("&", "&&"));
+    compatGroup->setObjectName("walletSeedCompatibility");
     auto *compatLayout = new QVBoxLayout(compatGroup);
-    compatGroup->setStyleSheet("QGroupBox { background: #20252c; border: 1px solid #343b45; border-radius: 10px; }");
+    compatGroup->setStyleSheet("QGroupBox { background: #20252c; border: 1px solid #343b45; border-radius: 10px; }"
+                               "QLabel { background: transparent; }");
     
     auto *compatSummaryRow = new QHBoxLayout;
     auto *lblCompatSummary = new QLabel(tr(
@@ -3380,11 +3399,12 @@ void MainWindow::setupUI() {
     connect(btnExportSeed, &QPushButton::clicked, this, &MainWindow::onExportSeed);
     compatLayout->addWidget(btnExportSeed);
     
-    layout->addWidget(compatGroup);
     
     // Enhanced Balance Display
     auto *balanceGroup = walletLegendGroup(
       "Balance", QPixmap(":/wallet-icons/dinero.png"));
+    balanceGroup->setObjectName("walletBalanceGroup");
+    balanceGroup->setStyleSheet("QGroupBox#walletBalanceGroup QLabel { background: transparent; }");
     auto *balanceLayout = new QVBoxLayout(balanceGroup);
 
     // Main balance includes public funds and shielded funds, including covenant-locked notes.
@@ -3413,13 +3433,15 @@ void MainWindow::setupUI() {
     // private on the right, amounts right-aligned. Taproot and P2MR are both
     // public transparent outputs; shielded notes are the private bucket.
     auto *breakdownWidget = new QWidget;
-    auto *breakdownRow = new QHBoxLayout(breakdownWidget);
+    auto *breakdownRow = new WrapRow(true);
+    breakdownWidget->setLayout(breakdownRow);
+    breakdownWidget->setStyleSheet("background: transparent;");
     breakdownRow->setContentsMargins(8, 4, 8, 0);
     breakdownRow->setSpacing(24);
     auto makeColumn = [](const char* objectName, const QString& title) {
       auto *column = new QWidget;
       column->setObjectName(objectName);
-      column->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+      column->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
       auto *grid = new QGridLayout(column);
       grid->setContentsMargins(0, 0, 0, 0);
       grid->setVerticalSpacing(4);
@@ -3480,26 +3502,35 @@ void MainWindow::setupUI() {
     lblShieldedBalance_->setVisible(false);
     privateGrid->setRowStretch(3, 1);
 
-    breakdownRow->addWidget(publicColumn, 3);
-    breakdownRow->addWidget(privateColumn, 2);
+    breakdownRow->addWidget(publicColumn);
+    breakdownRow->addWidget(privateColumn);
 
-    // Unconfirmed and maturing coins are neither public-spendable nor shielded.
+    // These are observations, never part of the amount used by Send/Max.
     auto *notYetSpendable = new QWidget;
     notYetSpendable->setObjectName("walletNotYetSpendable");
-    auto *pendingRow = new QHBoxLayout(notYetSpendable);
-    pendingRow->setContentsMargins(8, 6, 8, 0);
-    pendingRow->setSpacing(8);
-    auto *lblNotYet = new QLabel(tr("Not yet spendable:"));
-    lblNotYet->setStyleSheet("QLabel { font-weight: 600; color: #d6dde6; }");
-    pendingRow->addWidget(lblNotYet);
-    pendingRow->addWidget(new QLabel(tr("Pending")));
-    auto *lblUnconfirmed = amountLabel("lblUnconfirmed", "Incoming payments waiting for confirmation");
-    pendingRow->addWidget(lblUnconfirmed);
-    pendingRow->addSpacing(16);
-    pendingRow->addWidget(new QLabel(tr("Mining (maturing)")));
-    auto *lblImmature = amountLabel("lblImmature", "Recently mined coins (available after 100 confirmations)");
-    pendingRow->addWidget(lblImmature);
-    pendingRow->addStretch();
+    notYetSpendable->setStyleSheet(
+        "QWidget#walletNotYetSpendable {background:transparent; border-top:1px solid #39414b;}"
+        "QWidget#publicPending, QWidget#miningPending {background:transparent;}");
+    auto *pendingRow = new WrapRow(true);
+    notYetSpendable->setLayout(pendingRow);
+    pendingRow->setContentsMargins(8, 9, 8, 2);
+    pendingRow->setSpacing(24);
+    auto addWaiting = [&](const char* id, const QString& title, const char* amount, const QString& tip) {
+      auto *cell = new QWidget;
+      cell->setObjectName(id);
+      auto *row = new QHBoxLayout(cell);
+      row->setContentsMargins(0, 0, 0, 0);
+      auto *caption = new QLabel(title);
+      caption->setToolTip(tip);
+      caption->setStyleSheet("color:#aeb9c6;");
+      row->addWidget(caption);
+      row->addWidget(amountLabel(amount, tip), 1);
+      pendingRow->addWidget(cell);
+    };
+    addWaiting("publicPending", tr("Pending public balance change"), "lblUnconfirmed",
+               tr("Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards."));
+    addWaiting("miningPending", tr("Maturing rewards"), "lblImmature",
+               tr("Each mining reward becomes available after 100 confirmations."));
     balanceLayout->addWidget(breakdownWidget);
     balanceLayout->addWidget(notYetSpendable);
 
@@ -3547,11 +3578,12 @@ void MainWindow::setupUI() {
     balanceLayout->addWidget(lblAssets);
 
     layout->addWidget(balanceGroup);
+    layout->addWidget(compatGroup);
     
     auto *addressGroup = new QGroupBox(tr("Receive Address"));
     auto *addressLayout = new QVBoxLayout(addressGroup);
 
-    auto *addressModeRow = new QHBoxLayout;
+    auto *addressModeRow = new WrapRow;
     addressModeRow->setContentsMargins(0, 0, 0, 0);
     addressModeRow->setSpacing(8);
     addressModeRow->addWidget(new QLabel(tr("Mode:")));
@@ -3576,7 +3608,6 @@ void MainWindow::setupUI() {
         "padding: 3px 8px; background: #171c23; border: 1px solid #303743; "
         "border-radius: 5px; }");
     addressModeRow->addWidget(lblReceivePathHint_);
-    addressModeRow->addStretch();
     addressLayout->addLayout(addressModeRow);
     
     edtAddress_ = new QLineEdit;
@@ -3584,7 +3615,7 @@ void MainWindow::setupUI() {
     edtAddress_->setPlaceholderText(tr("din1..."));
     edtAddress_->setReadOnly(true);
     
-    auto *btnRow = new QHBoxLayout;
+    auto *btnRow = new WrapRow(true);
     btnNewAddress_ = new QPushButton(tr("Generate Public Address"));
     btnValidate_ = new QPushButton(tr("Validate"));
     btnCopy_ = new QPushButton(tr("Copy"));
@@ -7076,17 +7107,12 @@ void MainWindow::updateWalletBalanceDisplay() {
 
   auto lblUnconfirmed = findChild<QLabel*>("lblUnconfirmed");
   if (lblUnconfirmed) {
-    if (cachedPendingBalance_ == 0.0) {
-      lblUnconfirmed->setText(tr("0.00000000 DIN"));
-    } else {
-      const QString prefix = cachedPendingBalance_ > 0 ? "+" : "";
-      lblUnconfirmed->setText(prefix + din(cachedPendingBalance_));
-    }
+    lblUnconfirmed->setText(pendingPublicText_.isEmpty() ? tr("Not reported") : pendingPublicText_);
   }
 
   auto lblImmature = findChild<QLabel*>("lblImmature");
   if (lblImmature) {
-    lblImmature->setText(din(cachedMiningBalance_));
+    lblImmature->setText(cachedMiningBalance_ == 0 ? tr("None") : din(cachedMiningBalance_));
   }
 
   if (barPqRatio_) {
@@ -7238,7 +7264,7 @@ void MainWindow::refreshConfidentialWalletState() {
     cachedTransparentBalance_ = 0.0;
     cachedP2mrBalance_ = 0.0;
     cachedShieldedBalance_ = 0.0;
-    cachedPendingBalance_ = 0.0;
+    pendingPublicText_.clear();
     cachedMiningBalance_ = 0.0;
     updateWalletBalanceDisplay();
     return;
@@ -7444,7 +7470,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         !status.value("initialblockdownload").toBool(true) &&
         download.value("is_fully_synchronized").toBool(false)) {
       recoveryBalancePending_ = true;
-      rpc_->callAs("wallet.getbalance", {}, "recovery.balance");
+      rpc_->callNamedAs("wallet.getbalance", {{"include_pending_public", true}}, "recovery.balance");
     }
     return;
   }
@@ -7829,7 +7855,25 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
       double immature = obj["immature"].toDouble();
       cachedBalance_ = confirmed;  // Cache confirmed-only for AI status strip
       cachedTransparentBalance_ = confirmed;
-      cachedPendingBalance_ = unconfirmed;
+      // This node's pending transactions can include both wallet inputs and
+      // change. Never add the signed effect to an overlapping stored balance.
+      pendingPublicText_.clear();
+      const auto count = obj.value("pending_public_count").toInteger(-1);
+      const auto delta = obj.value("pending_public_delta_una").toInteger(INT64_MIN);
+      if (count == 0 && delta == 0) {
+        pendingPublicText_ = tr("None");
+      } else if (count > 0 && delta != INT64_MIN) {
+        const auto magnitude = qAbs(delta);
+        pendingPublicText_ = delta == 0 ? tr("Net zero") :
+            QStringLiteral("%1%2.%3 DIN").arg(delta > 0 ? "+" : "-")
+                .arg(QLocale(QLocale::English).toString(magnitude / 100000000))
+                .arg(magnitude % 100000000, 8, 10, QChar('0'));
+      } else if (!obj.contains("pending_public_delta_una") &&
+                 !obj.contains("pending_public_count") && unconfirmed != 0) {
+        // Older daemons report stored pending outputs only.
+        pendingPublicText_ = (unconfirmed > 0 ? QStringLiteral("+") : QString()) +
+            QLocale(QLocale::English).toString(unconfirmed, 'f', 8) + " DIN";
+      }
       cachedMiningBalance_ = immature;
       cachedP2mrBalance_ = obj.contains("pq_balance_din")
           ? obj["pq_balance_din"].toDouble()
@@ -8748,7 +8792,8 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         const double fee = entry.details.value("fee").toDouble();
         QString compact = QString::number(fee, 'f', 8);
         while (compact.contains('.') && (compact.endsWith('0') || compact.endsWith('.'))) compact.chop(1);
-        auto* feeItem = new QTableWidgetItem(compact + " DIN");
+        auto* feeItem = new QTableWidgetItem(compact);
+        feeItem->setTextAlignment(Qt::AlignCenter);
         feeItem->setToolTip(QString::number(fee, 'f', 8) + " DIN");
         tblMempoolOverview_->setItem(row, 1, feeItem);
       }
@@ -9863,7 +9908,7 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
       // "Unlocked" state from an earlier wallet or session (#939).
       walletUnlocked_ = false;
       walletRecoveryUnlockNeeded_ = true;
-      if (btnWalletLock_) btnWalletLock_->setText(tr("Locked | Unlock"));
+      if (btnWalletLock_) updateWalletLockDisplay();
       if (lblConnectionStatus_) {
         lblConnectionStatus_->setText(tr("Unlock wallet to finish setup"));
         lblConnectionStatus_->setStyleSheet(headerPillStyle());
@@ -16056,8 +16101,7 @@ void MainWindow::onUnlockWallet() {
             walletUnlocked_ = true;
             unlockSecondsRemaining_ = 0;
             unlockCountdownTimer_->stop();
-            btnWalletLock_->setText(tr("Unlocked | Lock"));
-            btnWalletLock_->setStyleSheet(chromeButtonStyle());
+            updateWalletLockDisplay();
             btnWalletLock_->setToolTip(tr("Wallet is not encrypted. Encrypt wallet for stronger security."));
             updateWalletUIState();
             QMessageBox::information(this, tr("Wallet Unencrypted"),
@@ -16069,8 +16113,7 @@ void MainWindow::onUnlockWallet() {
 
             // Reset to locked state UI
             walletUnlocked_ = false;
-            btnWalletLock_->setText(tr("Locked | Unlock"));
-            btnWalletLock_->setStyleSheet(chromeButtonStyle());
+            updateWalletLockDisplay();
           }
 
         } else {
@@ -16086,13 +16129,7 @@ void MainWindow::onUnlockWallet() {
           unlockSecondsRemaining_ = kWalletUnlockTimeoutSeconds;
           unlockCountdownTimer_->start(1000);  // Tick every second
 
-          // Update button to show unlocked state with countdown
-          int mins = unlockSecondsRemaining_ / 60;
-          int secs = unlockSecondsRemaining_ % 60;
-          btnWalletLock_->setText(QString("Unlocked (%1:%2) | Lock")
-            .arg(mins, 2, 10, QChar('0'))
-            .arg(secs, 2, 10, QChar('0')));
-          btnWalletLock_->setStyleSheet(chromeButtonStyle());
+          updateWalletLockDisplay();
           btnWalletLock_->setToolTip(tr("Wallet unlocked. Click to lock and secure private keys."));
 
           // Update all wallet-dependent UI
@@ -16121,8 +16158,7 @@ void MainWindow::onUnlockWallet() {
           walletUnlocked_ = true;
           unlockSecondsRemaining_ = 0;
           unlockCountdownTimer_->stop();
-          btnWalletLock_->setText(tr("Unlocked | Lock"));
-          btnWalletLock_->setStyleSheet(chromeButtonStyle());
+          updateWalletLockDisplay();
           btnWalletLock_->setToolTip(tr("Wallet is not encrypted. Encrypt wallet for stronger security."));
           QMessageBox::information(this, tr("Wallet Unencrypted"),
             tr("ℹ️ Wallet is not encrypted.\n\n"
@@ -16133,8 +16169,7 @@ void MainWindow::onUnlockWallet() {
 
           // Reset to locked state UI
           walletUnlocked_ = false;
-          btnWalletLock_->setText(tr("Locked | Unlock"));
-          btnWalletLock_->setStyleSheet(chromeButtonStyle());
+          updateWalletLockDisplay();
           btnWalletLock_->setToolTip(tr("Wallet locked. Click to unlock for Taproot signing."));
         }
 
@@ -16164,8 +16199,7 @@ void MainWindow::onLockWallet() {
   walletUnlocked_ = false;
 
   // Update button to show locked state
-  btnWalletLock_->setText(tr("Locked | Unlock"));
-  btnWalletLock_->setStyleSheet(chromeButtonStyle());
+  updateWalletLockDisplay();
   btnWalletLock_->setToolTip(tr("Wallet locked. Click to unlock for Taproot signing."));
 
   // Update all wallet-dependent UI
@@ -16188,18 +16222,8 @@ void MainWindow::onUnlockCountdownTick() {
 
   unlockSecondsRemaining_--;
 
-  // Update button with remaining time
-  int mins = unlockSecondsRemaining_ / 60;
-  int secs = unlockSecondsRemaining_ % 60;
-
   if (unlockSecondsRemaining_ > 0) {
-    // Color changes as time runs out
-    const QString style = chromeButtonStyle();
-
-    btnWalletLock_->setText(QString("Unlocked (%1:%2) | Lock")
-      .arg(mins, 2, 10, QChar('0'))
-      .arg(secs, 2, 10, QChar('0')));
-    btnWalletLock_->setStyleSheet(style);
+    updateWalletLockDisplay();
   } else {
     // Timer expired - defer auto-lock out of the timer callback to avoid Qt reentrancy crash
     unlockCountdownTimer_->stop();
@@ -16297,12 +16321,37 @@ void MainWindow::updateWalletFingerprintLabel() {
   }
 }
 
+void MainWindow::updateWalletLockDisplay() {
+  if (!walletLockState_) return;
+  const bool active = !currentWalletName_.isEmpty() && !walletSwitchInFlight_;
+  const bool selected = active && (singleWalletMode_ || !cmbWalletSelector_ ||
+      cmbWalletSelector_->currentText().trimmed() == currentWalletName_);
+  walletLockState_->setVisible(selected);
+  btnWalletLock_->setVisible(selected);
+  QString state = walletUnlocked_ ? tr("Unlocked") : tr("Locked");
+  if (walletUnlocked_ && unlockSecondsRemaining_ > 0) {
+    state += QStringLiteral("  %1:%2")
+        .arg(unlockSecondsRemaining_ / 60, 2, 10, QChar('0'))
+        .arg(unlockSecondsRemaining_ % 60, 2, 10, QChar('0'));
+  }
+  walletLockState_->setText(state);
+  if (walletLockState_->property("unlocked").isNull() ||
+      walletLockState_->property("unlocked").toBool() != walletUnlocked_) {
+    walletLockState_->setProperty("unlocked", walletUnlocked_);
+    walletLockState_->setStyleSheet(walletUnlocked_
+      ? "QLabel {color:#80d9b2; background:#193b32; padding:3px 9px; border-radius:6px; font-weight:600;}"
+      : "QLabel {color:#f6ba7c; background:#3d3026; padding:3px 9px; border-radius:6px; font-weight:600;}");
+  }
+  btnWalletLock_->setText(walletUnlocked_ ? tr("Lock Wallet") : tr("Unlock Wallet"));
+}
+
 void MainWindow::updateWalletSwitcherState() {
   updateWalletFingerprintLabel();
   if (!cmbWalletSelector_ || !btnLoadWallet_) {
     return;
   }
 
+  updateWalletLockDisplay();
   if (singleWalletMode_) {
     cmbWalletSelector_->setVisible(false);
     btnLoadWallet_->setVisible(false);
@@ -16320,6 +16369,11 @@ void MainWindow::updateWalletSwitcherState() {
                     : tr("Open another wallet to rename '%1'").arg(selected));
   }
 
+  // The lock action already unlocks the active wallet. A second Unlock
+  // button here used to remain clickable even during a rescan.
+  const bool selectedActive = !currentWalletName_.isEmpty() &&
+      cmbWalletSelector_->currentText().trimmed() == currentWalletName_;
+  btnLoadWallet_->setVisible(walletSwitchInFlight_ || !selectedActive || walletUnlocked_);
   if (walletSwitchInFlight_) {
     cmbWalletSelector_->setEnabled(false);
     btnLoadWallet_->setEnabled(false);
@@ -16345,7 +16399,7 @@ void MainWindow::updateWalletSwitcherState() {
     // Re-opening the active wallet makes the daemon close it and open a new,
     // LOCKED session, discarding the user's unlock (and restarting any v3
     // enrollment that waits for it). Offer unlock/refresh instead.
-    btnLoadWallet_->setText(walletUnlocked_ ? "Refresh Wallet" : "Unlock Wallet");
+    btnLoadWallet_->setText(walletUnlocked_ ? tr("Refresh Wallet") : tr("Unlock Wallet"));
     btnLoadWallet_->setToolTip(walletUnlocked_
       ? QString("Refresh wallet '%1'").arg(selectedWallet)
       : QString("Unlock wallet '%1'").arg(selectedWallet));
@@ -16464,7 +16518,7 @@ void MainWindow::clearWalletScopedUiState() {
   cachedShieldedBalance_ = 0.0;
   cachedOrchard_.reset();  // the previous wallet's Orchard money is never shown for this one
   historyCount_ = 200;
-  cachedPendingBalance_ = 0.0;
+  pendingPublicText_.clear();
   cachedMiningBalance_ = 0.0;
   if (edtAddress_) {
     edtAddress_->clear();
@@ -16607,8 +16661,7 @@ void MainWindow::finishConfirmedWalletSwitchWithoutBalance(const QString& reason
   activeReservationId_.clear();
   cachedPrimaryAddress_.clear();
   btnWalletLock_->setEnabled(true);
-  btnWalletLock_->setText(unlocked ? "Unlocked | Lock" : "Locked | Unlock");
-  btnWalletLock_->setStyleSheet(chromeButtonStyle());
+  updateWalletLockDisplay();
 
   clearWalletScopedUiState();
   bindWalletScopedState(walletName);
@@ -16726,12 +16779,10 @@ void MainWindow::checkRescanStatus() {
 
         // Sync lock button with daemon-reported state for the newly active wallet.
         if (walletUnlocked_) {
-          btnWalletLock_->setText(tr("Unlocked | Lock"));
-          btnWalletLock_->setStyleSheet(chromeButtonStyle());
+          updateWalletLockDisplay();
           btnWalletLock_->setToolTip(tr("Wallet unlocked. Click to lock and secure private keys."));
         } else {
-          btnWalletLock_->setText(tr("Locked | Unlock"));
-          btnWalletLock_->setStyleSheet(chromeButtonStyle());
+          updateWalletLockDisplay();
           btnWalletLock_->setToolTip(tr("Wallet locked. Click to unlock for Taproot signing."));
         }
 
@@ -16766,12 +16817,10 @@ void MainWindow::checkRescanStatus() {
         walletUnlocked_ = unlocked;
         btnWalletLock_->setEnabled(true);  // ensure button isn't stuck in disabled "Unlocking..." state
         if (walletUnlocked_) {
-          btnWalletLock_->setText(tr("Unlocked | Lock"));
-          btnWalletLock_->setStyleSheet(chromeButtonStyle());
+          updateWalletLockDisplay();
           btnWalletLock_->setToolTip(tr("Wallet unlocked. Click to lock and secure private keys."));
         } else {
-          btnWalletLock_->setText(tr("Locked | Unlock"));
-          btnWalletLock_->setStyleSheet(chromeButtonStyle());
+          updateWalletLockDisplay();
           btnWalletLock_->setToolTip(tr("Wallet locked. Click to unlock for Taproot signing."));
         }
       }
@@ -17063,8 +17112,7 @@ void MainWindow::onEncryptWallet() {
       walletUnlocked_ = false;
 
       // Update button to show locked state
-      btnWalletLock_->setText(tr("Encrypted | Unlock"));
-      btnWalletLock_->setStyleSheet(chromeButtonStyle());
+      updateWalletLockDisplay();
       btnWalletLock_->setToolTip(tr("Wallet encrypted and locked. Click to unlock for Taproot signing."));
 
       QMessageBox::information(this, tr("Success"),

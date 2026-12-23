@@ -9,6 +9,7 @@
 #include <QFormLayout>
 #include <QJsonArray>
 #include <QLabel>
+#include <QLocale>
 #include <QMessageBox>
 #include <QProgressBar>
 #include <QPushButton>
@@ -25,27 +26,28 @@ NetworkSection::NetworkSection(QWidget* parent) : QWidget(parent) {
     root->setContentsMargins(12, 12, 12, 12);
     root->setSpacing(8);
 
-    auto* header = new QLabel(tr("Network diagnostics (your node's view)"), this);
+    auto* header = new QLabel(tr("Chain and network settings"), this);
     header->setStyleSheet("font-weight: bold; font-size: 14px;");
     root->addWidget(header);
 
     youBar_ = new QProgressBar(this);
-    youBar_->setFormat("you  %v");
+    youBar_->setObjectName("nodeLocalHeight");
     youBar_->setTextVisible(true);
     youBar_->setStyleSheet(
         "QProgressBar { min-height: 12px; border: 1px solid #2f3a4d; border-radius: 3px; text-align: center; }"
-        "QProgressBar::chunk { background-color: #4f9cff; }");
+        "QProgressBar::chunk { background-color: #325e60; }");
     root->addWidget(youBar_);
 
     netBar_ = new QProgressBar(this);
-    netBar_->setFormat("peer estimate  %v");
+    netBar_->setObjectName("nodePeerHeight");
     netBar_->setTextVisible(true);
     netBar_->setStyleSheet(
         "QProgressBar { min-height: 12px; border: 1px solid #2f3a4d; border-radius: 3px; text-align: center; }"
-        "QProgressBar::chunk { background-color: #4f9cff; }");
+        "QProgressBar::chunk { background-color: #325e60; }");
     root->addWidget(netBar_);
 
     deltaLabel_ = new QLabel(this);
+    deltaLabel_->setWordWrap(true);
     deltaLabel_->setStyleSheet("font-weight: bold;");
     root->addWidget(deltaLabel_);
 
@@ -53,12 +55,15 @@ NetworkSection::NetworkSection(QWidget* parent) : QWidget(parent) {
     difficultyLabel_ = new QLabel(this);
     mempoolLabel_    = new QLabel(this);
     medianFeeLabel_  = new QLabel(this);
-    grid->addWidget(new QLabel("difficulty", this), 0, 0);
+    mempoolLabel_->setObjectName("nodeMempool");
+    grid->addWidget(new QLabel(tr("Difficulty"), this), 0, 0);
     grid->addWidget(difficultyLabel_,               0, 1);
-    grid->addWidget(new QLabel("mempool",    this), 1, 0);
+    grid->addWidget(new QLabel(tr("Mempool"), this), 1, 0);
     grid->addWidget(mempoolLabel_,                  1, 1);
-    grid->addWidget(new QLabel("median fee", this), 2, 0);
+    grid->addWidget(new QLabel(tr("Median fee rate"), this), 2, 0);
     grid->addWidget(medianFeeLabel_,                2, 1);
+    for (int i = 0; i < grid->rowCount(); ++i)
+        grid->setRowMinimumHeight(i, fontMetrics().height());
     root->addLayout(grid);
 
     root->addWidget(new QLabel(tr("Tor connectivity (Admin only)"), this));
@@ -93,7 +98,9 @@ NetworkSection::NetworkSection(QWidget* parent) : QWidget(parent) {
     torStatusLabel_->setWordWrap(true);
     root->addWidget(torStatusLabel_);
 
-    root->addWidget(new QLabel(tr("Help other home nodes connect (relay, up to 20 GB a month)"), this));
+    auto* relayHeader = new QLabel(tr("Help other home nodes connect (relay, up to 20 GB a month)"), this);
+    relayHeader->setWordWrap(true);
+    root->addWidget(relayHeader);
     relayControl_ = new QComboBox(this);
     relayControl_->setObjectName(QStringLiteral("relayServiceControl"));
     relayControl_->addItem(tr("Off"), QStringLiteral("off"));
@@ -117,21 +124,37 @@ NetworkSection::NetworkSection(QWidget* parent) : QWidget(parent) {
     }
     relayCustom_->setVisible(false);
     root->addWidget(relayCustom_);
-    auto* applyRelay = new QPushButton(tr("Apply relay service"), this);
-    root->addWidget(applyRelay);
-    relayStatusLabel_ = new QLabel(tr("Relay service status unavailable."), this);
+    applyRelay_ = new QPushButton(tr("Apply relay service"), this);
+    applyRelay_->setObjectName("applyNodeRelay");
+    applyRelay_->setEnabled(false);
+    relayControl_->setEnabled(false);
+    root->addWidget(applyRelay_);
+    relayStatusLabel_ = new QLabel(tr("Waiting for relay settings…"), this);
+    relayStatusLabel_->setObjectName("nodeRelayStatus");
     relayStatusLabel_->setWordWrap(true);
     root->addWidget(relayStatusLabel_);
     connect(relayControl_, &QComboBox::currentIndexChanged, this, [this](int) {
+        relayEdited_ = true;
         relayCustom_->setVisible(relayControl_->currentData().toString() == QStringLiteral("custom"));
+        Q_EMIT layoutChanged();
     });
-    connect(applyRelay, &QPushButton::clicked, this, [this] {
+    for (auto* spin : relayLimits_)
+        connect(spin, &QSpinBox::valueChanged, this, [this] { relayEdited_ = true; });
+    connect(applyRelay_, &QPushButton::clicked, this, [this] {
+        relayPending_ = true;
+        applyRelay_->setEnabled(false);
+        relayControl_->setEnabled(false);
+        relayCustom_->setEnabled(false);
+        relayStatusLabel_->setText(tr("Applying relay settings…"));
         QJsonObject limits{{"max_circuits", relayLimits_[0]->value()},
             {"bandwidth_bytes_per_second", relayLimits_[1]->value() * 1024},
             {"max_circuits_per_peer", relayLimits_[2]->value()},
             {"circuit_lifetime_seconds", relayLimits_[3]->value()},
             {"requests_per_peer_per_minute", relayLimits_[4]->value()}};
-        Q_EMIT relayServiceRequested(QJsonObject{{"mode", relayControl_->currentData().toString()}, {"limits", limits}});
+        const auto mode = relayControl_->currentData().toString();
+        QJsonObject request{{"mode", mode}};
+        if (mode == "custom") request["limits"] = limits;
+        Q_EMIT relayServiceRequested(request);
     });
     root->addStretch(1);
 
@@ -140,25 +163,29 @@ NetworkSection::NetworkSection(QWidget* parent) : QWidget(parent) {
 }
 
 void NetworkSection::onChainInfoUpdated(const ChainInfo& info) {
-    const qint64 maxH = std::max(info.our_height, info.max_peer_height);
-    if (maxH > 0) {
+    const qint64 maxH = std::max({qint64(1), info.our_height, info.max_peer_height, info.net_consensus_height});
+    youBar_->setVisible(info.height_reported);
+    netBar_->setVisible(info.net_consensus_height > 0);
+    if (info.height_reported) {
         youBar_->setRange(0, static_cast<int>(maxH));
         youBar_->setValue(static_cast<int>(info.our_height));
-        youBar_->setFormat(QStringLiteral("you  %1").arg(info.our_height));
+        youBar_->setFormat(tr("Local height  %L1").arg(info.our_height));
+    }
+    if (info.net_consensus_height > 0) {
         netBar_->setRange(0, static_cast<int>(maxH));
         netBar_->setValue(static_cast<int>(info.net_consensus_height));
-        netBar_->setFormat(tr("peer estimate  %1").arg(info.net_consensus_height));
+        netBar_->setFormat(tr("Peer estimate  %L1").arg(info.net_consensus_height));
     }
 
     deltaLabel_->setText(
-        tipDeltaAnnotation(info.our_height, info.net_consensus_height));
+        tipDeltaAnnotation(info.height_reported ? info.our_height : -1, info.net_consensus_height));
 
     difficultyLabel_->setText(info.difficulty > 0.0
         ? QString::number(info.difficulty, 'f', 2)
         : QStringLiteral("—"));
-    mempoolLabel_->setText(QString("%1 tx / %2 KB")
-        .arg(info.mempool_tx_count)
-        .arg(info.mempool_bytes / 1024));
+    mempoolLabel_->setText(info.mempool_reported ?
+        tr("%L1 tx  ·  %2").arg(info.mempool_tx_count)
+            .arg(QLocale().formattedDataSize(info.mempool_bytes, 1)) : QStringLiteral("—"));
     medianFeeLabel_->setText(info.has_median_fee
         ? QStringLiteral("%1 una/vB").arg(info.median_fee_una_per_vbyte, 0, 'f', 2)
         : QStringLiteral("—"));
@@ -166,11 +193,14 @@ void NetworkSection::onChainInfoUpdated(const ChainInfo& info) {
 
 QString NetworkSection::tipDeltaAnnotation(qint64 our, qint64 net) {
     if (net <= 0 && our <= 0) return "—";
+    if (net <= 0) return tr("Waiting for peer heights");
+    if (our < 0) return tr("Waiting for local height");
     const qint64 delta = net - our;
     if (delta == 0) return tr("● In sync with the peer estimate");
-    if (delta > 0)  return tr("● %1 block(s) behind the peer estimate").arg(delta);
-    return tr("● %1 block(s) ahead of the peer estimate; peers may still be catching up")
-        .arg(-delta);
+    if (delta > 0) return delta == 1 ? tr("● 1 block behind the peer estimate") :
+        tr("● %L1 blocks behind the peer estimate").arg(delta);
+    return delta == -1 ? tr("● 1 block ahead of the peer estimate") :
+        tr("● %L1 blocks ahead of the peer estimate").arg(-delta);
 }
 
 void NetworkSection::setTorStatus(TorState state, const QString& onionAddress) {
@@ -183,10 +213,10 @@ void NetworkSection::setOnionServiceStatus(const OnionServiceStatus& status) {
     if (!status.available) {
         torControl_->setEnabled(false);
         setTorStatus(TorState::Unsupported);
-    } else if (!status.requested) {
-        setTorStatus(TorState::Off);
     } else if (status.active) {
         setTorStatus(TorState::Active, status.address);
+    } else if (!status.requested) {
+        setTorStatus(TorState::Off);
     } else {
         setTorStatus(TorState::Error);
         // Keep daemon-provided error details out of this surface: Tor control
@@ -194,6 +224,7 @@ void NetworkSection::setOnionServiceStatus(const OnionServiceStatus& status) {
         torStatusLabel_->setToolTip(tr("Check the local daemon log for details."));
     }
     if (status.available) {
+        if (status.active || !status.requested) torStatusLabel_->setToolTip({});
         const QSignalBlocker blocker(torControl_);
         const QString mode = status.requested && status.mode == QStringLiteral("off")
             ? QStringLiteral("automatic") : status.mode;
@@ -203,14 +234,51 @@ void NetworkSection::setOnionServiceStatus(const OnionServiceStatus& status) {
     }
 }
 
-void NetworkSection::setRelayServiceStatus(const QJsonObject& status) {
-    const QString mode = status.value(QStringLiteral("mode")).toString(QStringLiteral("automatic"));
-    const QSignalBlocker blocker(relayControl_);
+void NetworkSection::setRelayActionError(bool unsupported) {
+    const bool retry = relayPending_ && !unsupported;
+    relayPending_ = false;
+    applyRelay_->setEnabled(retry);
+    relayControl_->setEnabled(retry);
+    relayCustom_->setEnabled(retry);
+    relayStatusLabel_->setText(unsupported ? tr("This node does not support relay settings.") :
+        retry ? tr("Relay settings were not applied. Check node permissions and try again.") :
+                tr("Waiting for relay settings…"));
+    Q_EMIT layoutChanged();
+}
+
+void NetworkSection::setRelayServiceStatus(const QJsonObject& status, bool applied) {
+    if (!applied && relayPending_) return;
+    const auto mode = status.value("mode").toString();
     const int index = relayControl_->findData(mode);
-    relayControl_->setCurrentIndex(index >= 0 ? index : 1);
-    relayCustom_->setVisible(mode == QStringLiteral("custom"));
+    if (index < 0 || !status.value("enabled").isBool()) {
+        setRelayActionError(false);
+        return;
+    }
+    if (applied) {
+        relayPending_ = false;
+        relayEdited_ = false;
+    }
+    applyRelay_->setEnabled(true);
+    relayControl_->setEnabled(true);
+    relayCustom_->setEnabled(true);
+    // The Overview shares this RPC client and polls in the background.
+    // Refresh status without discarding unapplied operator edits.
+    if (!relayEdited_) {
+        const QSignalBlocker blocker(relayControl_);
+        relayControl_->setCurrentIndex(index);
+        relayCustom_->setVisible(mode == "custom");
+        const auto limits = status.value("limits").toObject();
+        const QStringList keys{"max_circuits", "bandwidth_bytes_per_second", "max_circuits_per_peer",
+                               "circuit_lifetime_seconds", "requests_per_peer_per_minute"};
+        for (int i = 0; i < relayLimits_.size(); ++i) {
+            const auto value = limits.value(keys.at(i)).toInt(-1);
+            if (value < 0) continue;
+            const QSignalBlocker spin(relayLimits_[i]);
+            relayLimits_[i]->setValue(i == 1 ? value / 1024 : value);
+        }
+    }
     QString text = status.value(QStringLiteral("enabled")).toBool()
-        ? tr("Dinero relay service is active within the configured limits.")
+        ? tr("Relay service enabled.")
         : tr("Dinero relay service is not accepting new circuits.");
     const QString paused = status.value(QStringLiteral("paused_reason")).toString();
     if (paused == QStringLiteral("syncing")) {
@@ -225,6 +293,7 @@ void NetworkSection::setRelayServiceStatus(const QJsonObject& status) {
             .arg(status.value(QStringLiteral("quota_month_limit")).toDouble() / gb, 0, 'f', 0);
     }
     relayStatusLabel_->setText(text);
+    Q_EMIT layoutChanged();
 }
 
 void NetworkSection::setTorActionError(bool unsupported) {

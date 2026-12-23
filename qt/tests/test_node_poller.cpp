@@ -68,6 +68,79 @@ private Q_SLOTS:
         QVERIFY(id.relay_fallback_eligible);
     }
 
+    void replaces_optional_connections_and_punch_counters_on_every_sample() {
+        TestablePoller p;
+        QSignalSpy spy(&p, &NodePoller::identityUpdated);
+        QSignalSpy contribution(&p, &NodePoller::contributionStatsUpdated);
+        p.feed("getnetworkinfo", QJsonDocument::fromJson(R"({
+          "networkactive":true,"connections":4,"connections_in":1,"connections_out":3,
+          "direct_inbound_observed":false,"relay_fallback_eligible":true,
+          "relay":{"registered":["relay1"],"directory":{"entries":7,"grace_pending":2},"hints":{"received_self":92}},
+          "dynamic_p2p":{"peers":{"relay_peer_connections":4}},
+          "broadcasts":{"direct_messages":41,"relay_messages":5,"signed_relay_messages":18,"last_sent_at":1776384000},
+          "quic_transport":{"listening":true,"sessions":1,"relay_data_ready":false},
+          "nat":{"mapping":"endpoint_dependent","servers":2},
+          "port_mapping":{"requested":true,"active":false},
+          "self_reachability":[{"transport":"tcp","state":"verified"},{"transport":"tcp","state":"unverified"},
+            {"transport":"quic","state":"verifying"}],
+          "hole_punch":{"attempts":8,"succeeded":3,"skipped":2,"last_skip_reason":"endpoint_dependent","failed":{"timeout":1,"refused":1,"mismatch":1},
+            "by_family":{"ipv4":{"attempts":6,"succeeded":3}}}
+        })").object());
+        const auto id = spy.last().at(0).value<NodeIdentity>();
+        QCOMPARE(id.connections, 4);
+        QCOMPARE(id.inbound_connections, 1);
+        QVERIFY(!id.direct_inbound_observed);
+        QCOMPARE(id.registered_relays, 1);
+        QCOMPARE(id.registrants_count, 7);
+        QCOMPARE(id.grace_count, 2);
+        QCOMPARE(id.tcp, NodeIdentity::Verified);
+        QCOMPARE(id.quic, NodeIdentity::Verifying);
+        QCOMPARE(id.quic_sessions, 1);
+        QVERIFY(id.relay_data_ready == false);
+        QCOMPARE(id.stun_replies, 2);
+        QVERIFY(id.mapping_requested == true && id.mapping_active == false);
+        QCOMPARE(id.nat_mapping, QString("endpoint_dependent"));
+        QVERIFY(id.punch.valid());
+        QCOMPARE(id.punch.ipv4Succeeded, 3);
+        QCOMPARE(id.punch.ipv6Succeeded, -1);
+        QCOMPARE(id.punch.timeout, 1);
+        QCOMPARE(id.punch.mismatch, 1);
+        QCOMPARE(id.punch.refused, 1);
+        QCOMPARE(id.punch.skipped, 2);
+        QCOMPARE(id.punch.lastSkipReason, QString("endpoint_dependent"));
+        QVERIFY(id.broadcasts.valid());
+        QCOMPARE(id.broadcasts.direct, 41);
+        QCOMPARE(id.broadcasts.relay, 5);
+        QCOMPARE(id.broadcasts.signedRelay, 18);
+        QCOMPARE(id.broadcasts.lastSentAt, 1776384000);
+        using dinero::qt::dashboard::ContributionStats;
+        QCOMPARE(contribution.last().at(0).value<ContributionStats>().hints_sent, 23);
+        p.feed("getnetworkinfo", QJsonObject{{"networkactive",true},{"relay_fallback_eligible",true}});
+        const auto next = spy.last().at(0).value<NodeIdentity>();
+        QVERIFY(!next.punch.valid());
+        QVERIFY(next.punch.lastSkipReason.isEmpty());
+        QVERIFY(!next.broadcasts.valid());
+        QCOMPARE(contribution.last().at(0).value<ContributionStats>().hints_sent, -1);
+        QCOMPARE(next.quic_sessions, -1);
+        QVERIFY(!next.relay_data_ready.has_value());
+        QCOMPARE(next.stun_replies, -1);
+        QCOMPARE(next.registered_relays, -1);
+        QCOMPARE(next.tcp, NodeIdentity::NotReported);
+        QCOMPARE(next.reachability, NodeIdentity::UNKNOWN);
+        QCOMPARE(next.grace_count, 0);
+    }
+
+    void our_height_is_not_a_peer_estimate() {
+        TestablePoller p;
+        QSignalSpy spy(&p, &NodePoller::chainInfoUpdated);
+        p.feed("getblockchaininfo", QJsonObject{{"blocks",100}});
+        QCOMPARE(spy.last().at(0).value<ChainInfo>().net_consensus_height, 0);
+        p.feed("getpeerinfo", QJsonArray{QJsonObject{{"observed_sync_height",101}}});
+        QCOMPARE(spy.last().at(0).value<ChainInfo>().net_consensus_height, 101);
+        p.feed("getpeerinfo", QJsonArray{});
+        QCOMPARE(spy.last().at(0).value<ChainInfo>().net_consensus_height, 0);
+    }
+
     void parses_onion_service_without_exposing_authentication() {
         TestablePoller p;
         QSignalSpy spy(&p, &NodePoller::onionServiceUpdated);
@@ -149,12 +222,19 @@ private Q_SLOTS:
         };
 
         fail();
+        p.feed("mining.status", QJsonObject{{"mining",true}});
         QCOMPARE(spy.count(), 0);
         fail();
+        p.feed("wallet.getbalance", QJsonObject{{"confirmed",1}});
         QCOMPARE(spy.count(), 0);
         fail();
         QCOMPARE(spy.count(), 1);
         QCOMPARE(spy.last().at(0).toBool(), false);
+        p.feed("getmempoolinfo", QJsonObject{{"size",3}});
+        QCOMPARE(spy.count(), 1);
+        p.feed("getnetworkinfo", QJsonObject{{"connections",3}});
+        QCOMPARE(spy.count(), 2);
+        QCOMPARE(spy.last().at(0).toBool(), true);
     }
 };
 

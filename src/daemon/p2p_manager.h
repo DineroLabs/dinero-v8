@@ -613,6 +613,15 @@ public:
     // IPv6 interface addresses on the QUIC port, plus the first routable STUN
     // reflexive IPv4. Empty when the QUIC endpoint is not listening.
     dinero::p2p::PunchCandidates LocalPunchCandidates() const;
+    // Our own announcements accepted by the send path since startup. These
+    // are per-peer messages, not endpoint counts or delivery receipts.
+    struct BroadcastStats {
+        uint64_t direct_messages{0};
+        uint64_t relay_messages{0};
+        uint64_t signed_relay_messages{0};
+        int64_t last_sent_at{0};
+    };
+    BroadcastStats broadcast_stats() const;
     // Relay-coordinated hole punching: what the punch exchange has done so far.
     struct PunchStats {
         uint64_t attempts{0};          // Started, either role
@@ -628,6 +637,7 @@ public:
         uint64_t refused{0};           // a punched session's dineroid was refused
                                        // (missing, not session-bound, or invalid)
         uint64_t skipped{0};           // no usable target pair
+        std::string last_skip_reason;  // category only, never an address
         uint64_t ignored{0};           // punch messages dropped (unsolicited, refused, stale)
         uint64_t received{0};          // punch messages received, any outcome
         // attempts: attempts with a target of that family; succeeded: by
@@ -1327,6 +1337,10 @@ private:
         std::chrono::steady_clock::time_point next_probe_at{};
     };
     std::mutex punch_tick_mutex_;
+    mutable std::mutex broadcast_mutex_;
+    BroadcastStats broadcasts_;
+    void RecordBroadcast(uint64_t BroadcastStats::*field, size_t messages = 1);
+
     mutable std::mutex punch_mutex_;
     std::condition_variable punch_cv_;
     bool punch_wake_{false};  // guarded by punch_mutex_
@@ -1666,7 +1680,7 @@ private:
         hint_ingest_windows_;
     void drop_relay_hints_via(const std::array<uint8_t, 20>& target, const std::string& relay_address);
     void SignedRelayHintsTick(bool force);
-    void SendSignedRelayHint(const std::vector<uint8_t>& payload, const std::string& except_peer);
+    size_t SendSignedRelayHint(const std::vector<uint8_t>& payload, const std::string& except_peer);
 
 public:
     // ── Relay health scoring (auto-registration SET) ────────────────────

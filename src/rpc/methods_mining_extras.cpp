@@ -30,7 +30,6 @@
 #include "daemon/services/mempool_service.h"  // For mempool transaction selection
 #include "storage/archival_block_reader.h"
 #include "crypto/sha256.h"
-#include "mining/mining_script_override.h"  // Global mining override
 #include "mining/block_assembler.h"
 #include "mining/miner.h"  // DineroPoW::BitsToTargetHex
 #include "mining/orchard_mining_template.h"
@@ -336,15 +335,15 @@ SolvedBlock SolveOrchardBlock(dinero::ChainDB* chain_db, const std::string& addr
 }  // namespace
 
 // This file contains the two largest and most complex mining-related RPC methods:
-// 1. generatetoaddress (~310 lines) - Mines blocks to address (regtest only)
+// 1. generatetoaddress (~310 lines) - Mines blocks to address
 // 2. getblocktemplate (~220 lines) - Provides block template for external miners
 
 // ═══════════════════════════════════════════════════════════
-// generatetoaddress - Mine blocks to specified address (regtest only)
+// generatetoaddress - Mine blocks to specified address
 // ═══════════════════════════════════════════════════════════
 // ✅ AUTHORITATIVE RPC PATH (VNext)
 // This is the ACTIVE implementation registered via registerMiningExtrasMethodsVNext()
-// Uses REAL PoW with trivial regtest difficulty (Model B - Bitcoin Core compatible)
+// Uses the selected network's proof-of-work difficulty.
 //
 // Legacy daemon handlers in MiningExtrasHandlers.cpp are DEPRECATED and guarded.
 // ═══════════════════════════════════════════════════════════
@@ -398,28 +397,8 @@ din::Json handle_generatetoaddress(
             return result;
         }
 
-        // Determine address type based on HRP and witness version
-        dinero::MiningAddressType addrType = dinero::MiningAddressType::TAPROOT;
-
-        // ✅ OPTION C: Set global mining override (for BlockAssembler or any block builder)
-        dinero::g_mining_override_active = true;
-        dinero::g_mining_override_witver = decode_result.witness_version;
-        dinero::g_mining_override_witprog = decode_result.witness_program;
-        dinero::g_mining_override_type = addrType;
-
-        g_logger.info("[RPC OVERRIDE] Applied global mining script override: type=" +
-                      std::to_string(static_cast<int>(addrType)) + " ver=" +
-                      std::to_string(dinero::g_mining_override_witver) + " len=" +
-                      std::to_string(dinero::g_mining_override_witprog.size()) + " bytes");
-
-        // MiningManager v2 integration point:
-        // witness override state is applied globally until this path is migrated.
-        // Old Mining class was removed in Phase C.
-        // auto* ctx = DaemonContext::instance();
-        // if (ctx && ctx->mining) {
-        //     // MiningManager v2 API needed here
-        // }
-
+        // Both builders consume the caller's address directly. Keep each
+        // request local even when two miners ask for different destinations.
         din::Json block_hashes = din::arr();
 
         // Mine each block
@@ -1460,11 +1439,11 @@ void registerMiningExtrasMethods(
 
     // generatetoaddress
     meta.name = "generatetoaddress";
-    meta.description = "Mine blocks to specified address (regtest only)";
+    meta.description = "Mine blocks to a Taproot address using the current network difficulty";
     meta.params.push_back({"nblocks", "int", "Number of blocks to mine (1-1000)", false});
     meta.params.push_back({"address", "string", "Bech32 address for coinbase rewards", false});
-    meta.result.type = "array";
-    meta.result.desc = "Array of block hashes generated";
+    meta.result.type = "object";
+    meta.result.desc = "Generated block hashes in blocks, plus a status message";
     g_rpcRegistry.registerHandler("mining.generatetoaddress",
         [mining_state, chain_db, config](const ExecutionContext& ctx, const din::Json& params) -> din::Json {
             return handle_generatetoaddress(mining_state, chain_db, config, params);
