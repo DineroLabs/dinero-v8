@@ -335,7 +335,7 @@ jobs:
       - name: Exercise phone migration, rollback cleanup, CSN reconnect, pruned header reconsider and Orchard generate
         run: |
           cmake --build build-orchard-root --target test_orchard_wallet_cycle_daemon migrate_shielded_datadir test_daemon_service_release --parallel 2
-          for t in PhoneStorageRollbackLifecycle PhoneRollbackWarning PhoneCsnCoinbaseReconnect PrunedFailedChildReconsider GenerateOrchardRestart WalletPendingPublic WalletSecondOnV2Index; do
+          for t in PhoneStorageRollbackLifecycle PhoneRollbackWarning PhoneCsnCoinbaseReconnect PrunedFailedChildReconsider GenerateOrchardRestart WalletPendingPublic WalletSecondOnV2Index FreshFolderRpcStaysUp; do
             ctest --test-dir build-orchard-root --verbose --no-tests=error -R "^${t}$" --output-log "orchard-${t}-execution.log"
           done
       - name: Require and execute Orchard release profile and peer capabilities
