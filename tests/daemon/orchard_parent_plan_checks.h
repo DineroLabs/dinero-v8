@@ -117,6 +117,62 @@ TEST(OrchardParentPlan, FirstBoundaryBacklogConnectsExactActivationBeforeSuccess
     EXPECT_EQ(f.f.service->GetActiveTip(),successor);
     EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
 }
+TEST(OrchardParentPlan, BacklogFromBelowTheBoundaryParentConnectsOrdinaryBlocksFirst) {
+    CanonicalPoolFixture f(true);
+    auto notices=std::make_shared<ForwardBacklogNotices>();
+    f.f.service->setRuntimeBlockNotifications(notices);
+    const auto connect=[&](const OrchardMiningTemplate& body) {
+        auto header=body.Header();arith_uint256 compact;compact.SetCompact(header.difficulty);
+        const auto target=uint256::FromHexUnsafe(compact.GetHex());
+        for(header.nonce=0;header.nonce<100000 && target<header.GetHash();++header.nonce){}
+        OrchardAdmissionFixture::Require(!(target<header.GetHash()));
+        auto wire=body.WireBytes();const auto prefix=header.SerializeForHash();
+        std::copy(prefix.begin(),prefix.end(),wire.begin());
+        OrchardAdmissionFixture::Require(f.Submit(wire).connected);
+        return f.f.service->GetActiveTip();
+    };
+    // Durable bodies and undo, recorded by real execution, for the ordinary
+    // blocks this test rolls back.
+    for(uint32_t h=99;h<=101;++h) {
+        const auto& block=f.f.blocks.at(h);const auto hash=block.GetHash();
+        auto* index=dinero::FindBlockIndex(hash);ASSERT_NE(index,nullptr);
+        const auto body=f.files->writeBlock(hash,block);ASSERT_TRUE(body.ok());
+        const auto& undo=f.f.historical_undo.at(h-1);
+        const auto inverse=f.files->writeUndo(hash,undo.Serialize());ASSERT_TRUE(inverse.ok());
+        index->file_number=body->file_number;index->data_pos=body->offset;index->data_size=body->size;
+        index->undo_file=inverse->file_number;index->undo_pos=uint32_t(inverse->offset);index->undo_size=inverse->size;
+        index->status|=BLOCK_HAVE_DATA|BLOCK_HAVE_UNDO;
+        ASSERT_EQ(f.f.db.putUndo(f.f.token,hash,undo),Status::Ok);
+        rocksdb::WriteBatch delta;delta.Put(MakeUtreexoDeltaUndoKey(hash),f.f.historical_delta.at(h-1));
+        ASSERT_EQ(f.f.db.writeBatch(f.f.token,std::move(delta),true),Status::Ok);
+        ASSERT_EQ(f.f.db.updateBlockIndex(f.f.token,index),Status::Ok);
+    }
+    const auto first=f.Build();ASSERT_TRUE(first);
+    auto* activation=connect(*first);ASSERT_EQ(activation->height,102u);
+    BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+    const auto second=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(second);
+    auto* successor=connect(*second);ASSERT_EQ(successor->height,103u);
+    // Return to an ordinary tip several blocks below the boundary's parent,
+    // with every later body retained: a sync that restarted before activation.
+    auto* parent=f.parent;ASSERT_EQ(parent->height,101u);
+    auto* removed=parent->pprev->pprev;ASSERT_EQ(removed->height,99u);
+    std::string error;
+    ASSERT_TRUE(f.f.service->InvalidateBlock(activation->hash,error))<<error;
+    ShieldedStateStartupTestAccess::InstallHistoricalMiningValidator(*f.f.service);
+    ASSERT_TRUE(f.f.service->InvalidateBlock(removed->hash,error))<<error;
+    ASSERT_EQ(f.f.service->GetActiveTip(),removed->pprev);
+    // The last body cannot be read yet, so no proof of the whole branch exists.
+    // That must not hold back the ordinary blocks before the boundary.
+    const auto saved=f.f.db.getHeaderMetadata(successor->hash);ASSERT_TRUE(saved.ok());
+    auto unavailable=*saved;unavailable.file_number=999999;
+    ASSERT_EQ(f.f.db.putHeaderMetadata(f.f.token,successor->hash,unavailable),Status::Ok);
+    successor->file_number=unavailable.file_number;
+    ASSERT_TRUE(f.f.service->ReconsiderBlock(removed->hash,error))<<error;
+    // Crossing from this parent is covered by FirstBoundaryBacklog above.
+    EXPECT_EQ(f.f.service->GetActiveTip(),parent);
+    for(const auto* n:{removed,parent,activation,successor})
+        EXPECT_EQ(n->status&(BLOCK_FAILED_VALID|BLOCK_FAILED_CHILD),0u);
+}
 TEST(OrchardParentPlan, ArrivingSuccessorDoesNotMoveCapturedBoundaryPlan) {
     CanonicalPoolFixture f(true);
     auto notices=std::make_shared<ForwardBacklogNotices>();
