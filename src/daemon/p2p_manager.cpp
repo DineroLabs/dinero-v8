@@ -7223,7 +7223,14 @@ bool P2PManager::perform_handshake(PeerInfo* peer) {
         return false;
     }
 
-    peer->is_connected = true;
+    {
+        // set_network_active(false) closes only peers already marked connected.
+        // Mark this one under the same lock, so a handshake that ends around
+        // the switch is either closed by it or refused here.
+        std::lock_guard<std::mutex> lock(peers_mutex_);
+        if (!network_active_.load(std::memory_order_acquire)) return false;
+        peer->is_connected = true;
+    }
     std::cout << "Handshake completed with " << peer->to_string()
               << " (our_height=" << our_height << ", peer_height=" << peer->best_height << ")" << std::endl;
 
