@@ -28,7 +28,7 @@ The pending figure is the net change from public scripts in this node’s mempoo
 
 ## Open checks before release
 
-- An older v2 index in a separate storage-migration fixture showed the correct pending payment and confirmed address amount, while the receiving wallet reported zero after confirmation. The v3 full-archive test and both ordinary fresh-profile tests passed. The v2 migration case remains open. No historical wallet rows were reassigned.
+- An older v2 index in a separate storage-migration fixture showed the correct pending payment and confirmed address amount, while the receiving wallet reported zero after confirmation. The v3 full-archive test and both ordinary fresh-profile tests passed. This was later traced to the v2 index serving one wallet per data folder. It was closed by a refusal that names the offline index update, described in the [verification index](README.md). No historical wallet rows were reassigned.
 - The connected preview and nonzero hole-punch counters used controlled replies. No real Internet traversal, relay traffic, peer administration or live Tor change was exercised. Tests covered display, edit preservation, response handling and control wiring.
 - Both Qt builds ran on Apple Silicon. Native Intel Ventura, Windows and Linux packaging and release signing remain untested for this branch. No mainnet mining or GitHub Actions ran.
 

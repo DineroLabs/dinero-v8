@@ -70,3 +70,26 @@ address confirmed 125000000
 mined {'walletname': 'Receiver', 'confirmed': 1.25, 'pending_public_delta_una': 0, 'pending_public_count': 0, 'immature': 0.0}
 reopened {'walletname': 'Receiver', 'confirmed': 1.25, 'pending_public_delta_una': 0, 'pending_public_count': 0, 'immature': 0.0}
 PASS bundled wallet pending, confirmation and restart
+
+second-wallet-v2
+without the receipt-owner rule
+[  FAILED  ] WalletCanonicalRecovery.F9SecondCatalogWalletOnFullArchiveV2ReportsUpgradeRequired
+WalletSecondOnV2Index: AssertionError, the second wallet was answered without an update instruction
+with the rule
+ 1/12 Test #301: WalletPendingCanonicalBaseline ...   Passed    1.35 sec
+ 2/12 Test #322: WalletBalanceCapture .............   Passed    4.21 sec
+ 3/12 Test #350: WalletCanonicalRecovery ..........   Passed   71.89 sec
+ 4/12 Test #409: OrchardMiningRpc .................   Passed   28.52 sec
+ 5/12 Test #477: MempoolAddressCapture ............   Passed    3.59 sec
+ 6/12 Test #704: MempoolAddressQueries ............   Passed    0.01 sec
+ 7/12 Test #810: WalletReservationBalance .........   Passed   12.94 sec
+ 8/12 Test #831: WalletPendingBaseline ............   Passed    4.73 sec
+ 9/12 Test #832: WalletPendingPayment .............   Passed    4.92 sec
+10/12 Test #889: WalletPendingPublic ..............   Passed   26.91 sec
+11/12 Test #890: WalletSecondOnV2Index ............   Passed   26.72 sec
+12/12 Test #891: GenerateOrchardRestart ...........   Passed   27.24 sec
+100% tests passed, 0 tests failed out of 12
+[       OK ] WalletCanonicalRecovery.F9SecondCatalogWalletOnFullArchiveV2ReportsUpgradeRequired
+PASS second wallet on the v2 index is refused with the update instruction
+PASS the wallet that owns the v2 receipt is still served
+PASS after the offline update the second wallet shows its confirmed 1.25 DIN

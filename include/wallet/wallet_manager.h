@@ -551,8 +551,9 @@ public:
         // Financial reads/sends refuse pending migration, and refuse the
         // brief complete-before-height-publication window.
         void RequireLegacyTransparentFinancialReady() const;
-        // Non-mutating: this wallet is a never-enrolled (absent) or pending
-        // legacy transparent wallet on a full-archive v2 source.
+        // Non-mutating: on a full-archive v2 source, this wallet is a
+        // never-enrolled (absent) or pending legacy transparent wallet, or
+        // another wallet owns the folder's single index delivery receipt.
         [[nodiscard]] bool LegacyV3UpgradeRequired() const;
         // An identity alone never makes this transparent-only wallet an
         // Orchard account or a source of Orchard binding authority.
