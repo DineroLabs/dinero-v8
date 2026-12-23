@@ -12,6 +12,7 @@
  */
 
 #include "din_json.h"
+#include "pending_public.h"
 #include "rpc/rpc_registry.h"
 #include "daemon/daemon_context.h"
 #include "daemon/services/chainstate_service.h"
@@ -242,38 +243,9 @@ static std::vector<dinero::Mempool::EntryWithInputCoins> capturePending(
     return use->Pool().CaptureEntriesWithInputCoins();
 }
 
-static void addPendingAmount(int64_t& total, uint64_t amount, bool subtract) {
-    if (amount > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
-        throw std::runtime_error("Pending address amount out of range");
-    const auto value = static_cast<int64_t>(amount);
-    if ((!subtract && total > std::numeric_limits<int64_t>::max() - value) ||
-        (subtract && total < std::numeric_limits<int64_t>::min() + value))
-        throw std::runtime_error("Pending address total out of range");
-    total += subtract ? -value : value;
-}
-
-struct PendingAddressEffect {
-    int64_t net = 0;
-    bool input = false;
-    bool output = false;
-};
 static PendingAddressEffect pendingEffect(
     const dinero::Mempool::EntryWithInputCoins& captured, const std::string& script) {
-    PendingAddressEffect effect;
-    const auto& body = captured.entry.tx;
-    if (captured.input_coins.size() != body.Inputs().size())
-        throw std::runtime_error("Pending address input inventory mismatch");
-    const auto apply = [&](const dinero::consensus::UTXOEntry& coin, bool input) {
-        if (bytesToHex(coin.scriptPubKey) != script) return;
-        if (coin.is_confidential)
-            throw std::runtime_error("Pending confidential address amount unavailable");
-        addPendingAmount(effect.net, coin.value.GetUna(), input);
-        if (input) effect.input = true; else effect.output = true;
-    };
-    for (size_t i = 0; i < body.OutputCount(); ++i)
-        apply(body.OutputCoin(i, captured.entry.height), false);
-    for (const auto& coin : captured.input_coins) apply(coin, true);
-    return effect;
+    return pendingEffectWhere(captured, [&](const auto& bytes) { return bytesToHex(bytes) == script; });
 }
 static void addPendingDelta(int64_t& total, int64_t delta) {
     // absUna handles INT64_MIN without signed negation overflow.

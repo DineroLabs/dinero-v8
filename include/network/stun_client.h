@@ -73,7 +73,8 @@ public:
     // Launch a discovery round. Sends a BINDING REQUEST to each
     // configured STUN server; callback fires once, when every server has
     // answered or `timeout` passes, with all answers received (error set
-    // only if there were none).
+    // only if there were none). Unanswered requests are retransmitted
+    // with exponential backoff starting at 500 ms, within that deadline.
     //
     // Subsequent calls before completion are rejected (returns false).
     bool Discover(std::chrono::seconds timeout, ResultCallback cb);
@@ -136,6 +137,7 @@ private:
     // Owned, joined by the destructor: a round can outlive its caller's
     // interest (shutdown mid-round), and the watcher must never outlive us.
     std::thread watcher_;
+    std::atomic<bool> cancel_watcher_{false};
     std::atomic<bool> stopping_{false};
     std::chrono::steady_clock::time_point deadline_;
 };

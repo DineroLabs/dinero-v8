@@ -7,7 +7,7 @@
 
 #include "rpc/rpc_method_builder.h"
 #include "rpc/methods_mining_extras.h"
-#include "rpc/legacy_transparent_freshness.h"
+#include "rpc/rpc_registry.h"
 #include "common/logger.h"
 #include "daemon/daemon_context.h"
 #include "daemon/services/chainstate_service.h"
@@ -237,10 +237,10 @@ void registerMiningExtrasMethodsVNext() {
     // ═══════════════════════════════════════════════════════════════
 
     RPC_METHOD("mining.generatetoaddress", "mining")
-        .description("Mine blocks immediately to a specified address (regtest only)")
+        .description("Mine blocks to a Taproot address using the current network difficulty")
         .param("nblocks", "number", "Number of blocks to mine", true)
         .param("address", "string", "Address to receive block rewards", true)
-        .result("array", "Array of generated block hashes")
+        .result("object", "Generated block hashes in blocks, plus a status message")
         .handler(generatetoaddress_impl)
         .mode(RegisterMode::Overwrite)  // Replace legacy handler from methods_mining_context.cpp
         .examples({
@@ -248,44 +248,45 @@ void registerMiningExtrasMethodsVNext() {
             "generatetoaddress 1 \"din1q...\""
         });
 
-    // Phase W.1.1: Add deterministic "generate" RPC (Bitcoin Core compatible)
-    // Automatically uses wallet address if available, otherwise fallback
     RPC_METHOD("generate", "mining")
-        .description("Mine blocks immediately (regtest only, wallet address auto-selected)")
+        .description("Mine blocks to a new Taproot address from the active wallet")
         .param("nblocks", "number", "Number of blocks to mine", true)
-        .result("array", "Array of generated block hashes")
+        .result("object", "Generated block hashes in blocks, plus a status message")
         .handler([](const ExecutionContext& ctx, const din::Json& params) -> din::Json {
-            // Get wallet address or use fallback
             din::Json result;
-            std::string address = "";
-
-            // Try to get address from wallet
-            if (ctx.daemon && ctx.daemon->wallet) {
-                auto wallet_svc = std::dynamic_pointer_cast<dinero::WalletService>(ctx.daemon->wallet);
-                if (wallet_svc && wallet_svc->hasActiveWallet() &&
-                    RefuseIfLegacyTransparentAddressMutation(ctx, wallet_svc, result)) return result;
-                try {
-                    if (wallet_svc) {
-                        auto& mgr = wallet_svc->get();
-                        address = mgr.getNewAddress("mining", "taproot");
-                    }
-                } catch (...) {
-                    // Wallet not available - use fallback
-                }
+            const auto count = params.isArray() && !params.empty() ? params[0] :
+                params.isObject() && params.isMember("nblocks") ? params["nblocks"] : din::Json(1);
+            if (!count.isInt() || count.asInt() < 1 || count.asInt() > 1000) {
+                result["error"]["code"] = -32602;
+                result["error"]["message"] = "Expected 1 to 1000 blocks";
+                return result;
             }
-
-            // Fallback to default address
-            if (address.empty()) {
+            const auto wallet = ctx.daemon
+                ? std::dynamic_pointer_cast<dinero::WalletService>(ctx.daemon->wallet) : nullptr;
+            std::string address;
+            if (wallet && wallet->hasActiveWallet()) {
+                // Use the same ownership checks and v3 receive pool as the wallet UI.
+                // A refused address must never redirect the reward elsewhere.
+                auto* issue = ::g_rpcRegistry.lookup("wallet.getnewaddress");
+                if (issue) {
+                    din::Json request = din::arr();
+                    request.append("taproot");
+                    request.append("mining");
+                    const auto reply = (*issue)(ctx, request);
+                    if (reply.isMember("error")) return reply;
+                    if (reply["address"].isString()) address = reply["address"].asString();
+                }
+            } else if (dinero::Params().name == "regtest" && ctx.walletName.empty()) {
+                // Historical walletless regtest fixtures use this dummy destination.
                 address = "din1pegrzhlug8ak32yd89fu2p8e6zl9kwd8ee6z5874xdalrsr2c6xmss6h8k0";
             }
-
-            // Build params for generatetoaddress
-            din::Json delegateParams = din::arr();
-            if (params.isArray() && params.size() > 0) {
-                delegateParams.append(params[0]);  // nblocks
-            } else {
-                delegateParams.append(1);  // default 1 block
+            if (address.empty()) {
+                result["error"]["code"] = -18;
+                result["error"]["message"] = "Open a wallet or use generatetoaddress with a Taproot address";
+                return result;
             }
+            din::Json delegateParams = din::arr();
+            delegateParams.append(count);
             delegateParams.append(address);
 
             // Delegate to generatetoaddress

@@ -6907,6 +6907,66 @@ Enter destination address:</source>
         <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
         <translation>钱包“%1”的指纹由恢复助记词和附加密码短语（如有）生成。无论钱包名称如何，指纹在所有设备上都相同。</translation>
     </message>
+    <message>
+        <source>Unlock Wallet</source>
+        <translation>解锁钱包</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>手续费（DIN）</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>创建钱包 / 紧急恢复</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>创建/恢复钱包</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>待确认的公开余额变动</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>等待确认的公开支付净变动，包括手续费和找零。不包括私密票据和挖矿奖励。</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>等待成熟的奖励</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>每笔挖矿奖励在获得 100 次确认后可用。</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>未报告</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>无</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>净变动为零</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>已解锁</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>锁定钱包</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>刷新钱包</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -9586,6 +9646,42 @@ Are you absolutely sure?</source>
         <source>Applying safe automatic limits…</source>
         <translation>正在应用安全的自动限额…</translation>
     </message>
+    <message>
+        <source>Peer networking paused</source>
+        <translation>节点网络已暂停</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>直接入站连接已启用</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>已公布直接连接地址</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>直接入站连接尚未确认</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>已注册中继备用连接</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>可使用中继备用连接</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>中继备用连接状态未知</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>正在检查直接访问</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>正在检查中继备用连接</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::ContributionSection</name>
@@ -9641,6 +9737,14 @@ Are you absolutely sure?</source>
         <location filename="../src/contributionsection.cpp" line="117"/>
         <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
         <translation>这是可选的贡献指标，并非安全评级。位于 NAT 之后的节点同样安全。</translation>
+    </message>
+    <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>节点启动以来发送的已签名和未签名中继公告。</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>来自中继的路由提示</translation>
     </message>
 </context>
 <context>
@@ -9954,6 +10058,438 @@ This is one of your configured bootstrap peers. Ban only if you are debugging.</
         <source>Tor active</source>
         <translation>Tor 已启用</translation>
     </message>
+    <message>
+        <source>My node</source>
+        <translation>我的节点</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>区块高度</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>启动以来所有交换中成功建立的直接连接数，包括跳过的交换。分类信息见高级详情。</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>NAT 打洞</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>自动广播</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>直接地址</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>向其他节点公布本节点自身地址的消息。</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>中继路由提示</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>公布通过本节点已注册中继的路由的消息。</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>已签名的路由提示</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>本节点中继路由的签名公告。不包括转发的提示。</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>节点启动以来按接收方计数的出站消息。尚未确认送达。</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>网络路径</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>端口映射</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>中继备用连接</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>Tor 服务</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>中继数据</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>此版本是否支持主网上的加密中继流量。注册状态单独显示。</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>响应 NAT 检查的服务器。两份响应有助于确定路由器如何映射连接。</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>节点 ID</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>复制 ID</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>复制完整节点 ID</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>NAT 打洞</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>本地服务</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>正在等待节点</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>正在等待其他节点的高度</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>与其他节点的估计值一致</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>落后于其他节点的估计值 %1</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>领先于其他节点的估计值 %1</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>离线</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>网络已暂停</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>已连接</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>没有对等节点</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>正在检查…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>Dinero 服务未响应。</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  %1 个入站连接</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  %1 个出站连接</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>尚未尝试</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>未报告</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>自节点启动以来</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>节点启动以来的成功次数</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>%1 次超时</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>%1 次被拒绝</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>%1 次不匹配</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>%1 次跳过</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>未报告分类信息</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+最近跳过的原因 — 路由器为不同目标分配了不同的端口。</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+最近跳过的原因 — 两个节点共享同一个公网 IPv4 地址。</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+最近跳过的原因 — 两个节点没有共同支持的 IP 版本。</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+最近跳过的原因 — 一个节点没有可用的地址。</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>尚未发送</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>上次发送 %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>刚刚发送</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>上次发送于 %1 分钟前</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>上次发送于 %1 小时前</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>已验证</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>正在检查</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>未验证</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>正在监听</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>未监听</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · 1 个会话</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · %1 个会话</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>有效</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>已请求</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>与目标无关</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>取决于目标</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>未知</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>已注册 %1 个</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>符合条件</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>未注册</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>支持</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>不支持</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>1 个服务器已响应</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>无响应</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>%1 个服务器已响应</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>未报告节点 ID</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>节点网络已禁用。</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>正在接收直接连接</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>已验证可直接访问</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>已公布直接连接地址</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>已注册中继备用连接</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>出站节点已连接</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>正在等待直接连接</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>正在检查网络路径…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>端口 %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>中继服务运行中  ·  %1 个注册  ·  %2 个处于宽限期</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>中继服务已启用</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>中继服务未运行</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>中继服务  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>挖矿已关闭</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>挖矿  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>挖矿  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>应用运行时间  %1 小时 %2 分钟</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>动态 P2P  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>动态 P2P  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>动态 P2P  ·  %1  ·  %2 个活跃，%3 个就绪，%4 个待降级</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::MyNodeDashboard</name>
@@ -9974,6 +10510,30 @@ This is one of your configured bootstrap peers. Ban only if you are debugging.</
         <location filename="../src/mynodedashboard.cpp" line="87"/>
         <source>Hide advanced details</source>
         <translation>隐藏高级详情</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>节点</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>网络</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>对等节点</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>流量</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>发现</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>拓扑</translation>
     </message>
 </context>
 <context>
@@ -10155,6 +10715,78 @@ This is one of your configured bootstrap peers. Ban only if you are debugging.</
     <message>
         <source>This month: %1 GB of %2 GB relayed.</source>
         <translation>本月已中继 %1 GB，共 %2 GB。</translation>
+    </message>
+    <message>
+        <source>Chain and network settings</source>
+        <translation>区块链和网络设置</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>难度</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>手续费率中位数</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>正在等待中继设置…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>正在应用中继设置…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>本地高度  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>其他节点的估计值  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>%L1 笔交易  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>正在等待其他节点的高度</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>正在等待本地高度</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● 落后于其他节点的估计值 1 个区块</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● 落后于其他节点的估计值 %L1 个区块</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● 领先于其他节点的估计值 1 个区块</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● 领先于其他节点的估计值 %L1 个区块</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>此节点不支持中继设置。</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>未能应用中继设置。请检查节点权限并重试。</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>中继服务已启用。</translation>
     </message>
 </context>
 <context>
@@ -11900,6 +12532,13 @@ Taproot 地址已恢复。如需恢复 P2MR 资金，请打开“钱包”，解
     <message>
         <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>该记录是一笔从未确认的付款。再次向同一人付款之前，请先与对方核实：旧付款之后仍可能被确认。</translation>
+    </message>
+</context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>其他节点</translation>
     </message>
 </context>
 </TS>

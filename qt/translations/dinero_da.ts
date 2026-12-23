@@ -4282,6 +4282,70 @@ Indtast destinationsadresse:</translation>
         <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
         <translation>Fingeraftrykket for »%1« dannes ud fra gendannelsesordene og en eventuel ekstra adgangssætning. Det er ens på alle enheder uanset tegnebogens navn.</translation>
     </message>
+    <message>
+        <source>Unlock Wallet</source>
+        <translation>Lås tegnebog op</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>Gebyr (DIN)</translation>
+    </message>
+    <message>
+        <source>Single wallet mode: use one default wallet. Restore is emergency-only.</source>
+        <translation>Tilstand med én tegnebog: brug én standardtegnebog. Gendannelse er kun til nødsituationer.</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>Opret tegnebog / nødgendannelse</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>Opret/gendan tegnebog</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>Afventende ændring af offentlig saldo</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>Nettoændring fra offentlige betalinger, der afventer bekræftelse, inklusive gebyrer og byttepenge. Private noter og miningbelønninger er ikke medregnet.</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>Belønninger under modning</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>Hver miningbelønning bliver tilgængelig efter 100 bekræftelser.</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Ikke rapporteret</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Ingen</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>Netto nul</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>Låst op</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>Lås tegnebog</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>Opdater tegnebog</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6356,6 +6420,42 @@ Kode: %1</translation>
         <source>Applying safe automatic limits…</source>
         <translation>Anvender sikre automatiske grænser…</translation>
     </message>
+    <message>
+        <source>Peer networking paused</source>
+        <translation>Peer-netværk sat på pause</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>Direkte indgående forbindelser aktive</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Direkte adresse annonceret</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>Direkte indgående forbindelse ubekræftet</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>Reservevej via relæ registreret</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>Reservevej via relæ mulig</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>Reservevej via relæ ukendt</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>Kontrollerer direkte adgang</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>Kontrollerer reservevej via relæ</translation>
+    </message>
 </context>
 <context>
     <name>VaultPanel</name>
@@ -7669,6 +7769,78 @@ Dine Taproot-adresser er gendannet. For at gendanne P2MR-midler skal du åbne Te
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>Denne ældre baggrundsproces understøtter ikke styring af Tor under drift. Almindelig P2P fortsætter normalt.</translation>
     </message>
+    <message>
+        <source>Chain and network settings</source>
+        <translation>Indstillinger for kæde og netværk</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>Sværhedsgrad</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>Mediangebyrsats</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>Venter på relæindstillinger…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>Anvender relæindstillinger…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>Lokal højde  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>Peers' skøn  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>%L1 tx  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Venter på peers' højder</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>Venter på lokal højde</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● 1 blok efter peers' skøn</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● %L1 blokke efter peers' skøn</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● 1 blok foran peers' skøn</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● %L1 blokke foran peers' skøn</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>Denne node understøtter ikke relæindstillinger.</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>Relæindstillingerne blev ikke anvendt. Kontrollér nodens tilladelser, og prøv igen.</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>Relætjeneste aktiveret.</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::IdentitySection</name>
@@ -7732,6 +7904,438 @@ Dine Taproot-adresser er gendannet. For at gendanne P2MR-midler skal du åbne Te
         <source>Direct connection unavailable</source>
         <translation>Direkte forbindelse ikke tilgængelig</translation>
     </message>
+    <message>
+        <source>My node</source>
+        <translation>Min node</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>Blokhøjde</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>Vellykkede direkte forbindelser ud af alle udvekslinger siden opstart, inklusive oversprungne udvekslinger. Se fordelingen i Avancerede detaljer.</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>NAT-hulning</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>AUTOMATISKE UDSENDELSER</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>Direkte</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>Beskeder, der annoncerer denne nodes egne adresser til peers.</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>Relæoplysninger</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>Beskeder, der annoncerer ruter gennem denne nodes registrerede relæer.</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>Signerede oplysninger</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>Signerede annoncer for denne nodes relæruter. Videresendte oplysninger er ikke medregnet.</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>Udgående beskeder pr. modtager siden nodens opstart. Leveringen er ikke bekræftet.</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>NETVÆRKSSTIER</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>Porttilknytning</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>Reservevej via relæ</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>Tor-tjeneste</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>Relædata</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>Om denne version understøtter krypteret relætrafik på mainnet. Registrering vises separat.</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>Servere, der besvarede NAT-kontrollen. To svar hjælper med at identificere, hvordan routeren tilknytter forbindelser.</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>NODE-ID</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>Kopiér ID</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>Kopiér hele node-ID'et</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>NAT-HULNING</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>LOKALE TJENESTER</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>Venter på noden</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Venter på peers' højder</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>Matcher peers' skøn</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>%1 efter peers' skøn</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>%1 foran peers' skøn</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Offline</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>Netværk sat på pause</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Forbundet</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>Ingen peers</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Tjekker…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>Dinero-tjenesten svarer ikke.</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  %1 indgående</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  %1 udgående</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>Ingen forsøg</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 af %2</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Ikke rapporteret</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>Siden nodens opstart</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>Vellykkede siden nodens opstart</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>%1 fik timeout</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>%1 afvist</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>%1 stemte ikke overens</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>%1 sprunget over</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>Ingen fordeling rapporteret</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+Senest sprunget over — en router tildelte forskellige porte til forskellige destinationer.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+Senest sprunget over — begge noder delte en offentlig IPv4-adresse.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+Senest sprunget over — noderne havde ingen fælles IP-version.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+Senest sprunget over — en node havde ingen brugbar adresse.</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>Intet sendt endnu</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>Senest sendt %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>Sendt lige nu</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>Senest sendt for %1 min siden</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>Senest sendt for %1 t siden</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>Verificeret</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>Kontrollerer</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Ikke verificeret</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>Lytter</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>Lytter ikke</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · 1 session</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · %1 sessioner</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Aktiv</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>Anmodet</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Fra</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>Destinationsuafhængig</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>Destinationsafhængig</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Ukendt</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>%1 registreret</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>Egnet</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>Ikke registreret</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Understøttet</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Ikke understøttet</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>1 server svarede</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>Ingen svar</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>%1 servere svarede</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>Node-ID ikke rapporteret</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>Peer-netværk er deaktiveret.</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>Modtager direkte forbindelser</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>Direkte tilgængelighed verificeret</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Direkte adresse annonceret</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>Registreret til reservevej via relæ</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>Udgående peers tilsluttet</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>Venter på en direkte forbindelse</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>Kontrollerer netværksstier…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>Port %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>Relætjeneste aktiv  ·  %1 registreringer  ·  %2 i henstandsperiode</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>Relætjeneste aktiveret</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>Relætjeneste inaktiv</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>Relætjeneste  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>Mining slået fra</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>Mining  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>Mining  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>Appens oppetid  %1 t %2 min</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>Dynamisk P2P  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>Dynamisk P2P  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>Dynamisk P2P  ·  %1  ·  %2 aktive, %3 klar, %4 til nedgradering</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::ContributionSection</name>
@@ -7774,6 +8378,14 @@ Dine Taproot-adresser er gendannet. For at gendanne P2MR-midler skal du åbne Te
     <message>
         <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
         <translation>Valgfri indikator for bidrag, ikke en sikkerhedsvurdering. Noder bag NAT er stadig sikre.</translation>
+    </message>
+    <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>Din nodes signerede og usignerede relæannoncer siden opstart.</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>Oplysninger fra relæer</translation>
     </message>
 </context>
 <context>
@@ -7875,6 +8487,30 @@ Dine Taproot-adresser er gendannet. For at gendanne P2MR-midler skal du åbne Te
     <message>
         <source>Hide advanced details</source>
         <translation>Skjul avancerede oplysninger</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>Node</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Netværk</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>Peers</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>Trafik</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>Opdagelse</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>Topologi</translation>
     </message>
 </context>
 <context>
@@ -8018,6 +8654,13 @@ Dine Taproot-adresser er gendannet. For at gendanne P2MR-midler skal du åbne Te
     <message>
         <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Det var en betaling, der aldrig blev bekræftet. Før du betaler den samme person igen, så tjek med vedkommende: en gammel betaling kan stadig blive bekræftet senere.</translation>
+    </message>
+</context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>PEERS</translation>
     </message>
 </context>
 </TS>

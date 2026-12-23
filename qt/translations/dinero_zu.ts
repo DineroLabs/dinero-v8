@@ -4282,6 +4282,70 @@ Faka ikheli lalapho iya khona:</translation>
         <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
         <translation>Isihlonzi sesikhwama esithi “%1” sakhiwa ngamagama okubuyisela isikhwama nebinzana eliyimfihlo elengeziwe uma likhona. Siyafana kuwo wonke amadivayisi kungakhathaliseki igama lesikhwama.</translation>
     </message>
+    <message>
+        <source>Unlock Wallet</source>
+        <translation>Vula ukukhiya kwesikhwama</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>Imali yesevisi (DIN)</translation>
+    </message>
+    <message>
+        <source>Single wallet mode: use one default wallet. Restore is emergency-only.</source>
+        <translation>Imodi yesikhwama esisodwa: sebenzisa isikhwama esisodwa esizenzakalelayo. Ukubuyisela kungokwezimo eziphuthumayo kuphela.</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>Dala isikhwama / buyisela esimweni esiphuthumayo</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>Dala/buyisela isikhwama</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>Ushintsho lwebhalansi yomphakathi olulindile</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>Ushintsho oluphelele lwezinkokhelo zomphakathi ezilinde ukuqinisekiswa, kuhlanganise nezimali zesevisi noshintshi. Alufaki amanothi ayimfihlo nemiklomelo yokumba.</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>Imiklomelo esavuthwa</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>Umklomelo ngamunye wokumba uyatholakala ngemva kokuqinisekiswa okungu-100.</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Akubikiwe</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Akukho</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>Ushintsho oluphelele luyiqanda</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>Akukhiyiwe</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>Khiya isikhwama</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>Vuselela isikhwama</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6356,6 +6420,42 @@ Ikhodi: %1</translation>
         <source>Applying safe automatic limits…</source>
         <translation>Kusetshenziswa imikhawulo ephephile ezenzakalelayo…</translation>
     </message>
+    <message>
+        <source>Peer networking paused</source>
+        <translation>Inethiwekhi yozakwethu imisiwe</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>Ukuxhumeka okuqondile okungenayo kuyasebenza</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Ikheli eliqondile limenyezelwe</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>Ukuxhumeka okuqondile okungenayo akuqinisekisiwe</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>Indlela yokudlulisa eyisipele ibhalisiwe</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>Indlela yokudlulisa eyisipele ingasetshenziswa</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>Isimo sendlela yokudlulisa eyisipele asaziwa</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>Kuhlolwa ukufinyelela okuqondile</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>Kuhlolwa indlela yokudlulisa eyisipele</translation>
+    </message>
 </context>
 <context>
     <name>VaultPanel</name>
@@ -7669,6 +7769,78 @@ Amakheli akho e-Taproot abuyiselwe. Ukuze ubuyise imali ye-P2MR, vula ikhasi les
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>Le daemon indala futhi ayisekeli ukulawula i-Tor bukhoma. I-P2P evamile iyaqhubeka njengokujwayelekile.</translation>
     </message>
+    <message>
+        <source>Chain and network settings</source>
+        <translation>Izilungiselelo zochungechunge nenethiwekhi</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>Ubunzima</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>Izinga lemali yesevisi eliphakathi</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>Kulindwe izilungiselelo zokudlulisa…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>Kusetshenziswa izilungiselelo zokudlulisa…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>Ukuphakama kwendawo  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>Isilinganiso sozakwethu  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>Imisebenzi engu-%L1  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Kulindwe ukuphakama kozakwethu</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>Kulindwe ukuphakama kwendawo</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● Ibhulokhi elingu-1 ngemuva kwesilinganiso sozakwethu</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● Amabhulokhi angu-%L1 ngemuva kwesilinganiso sozakwethu</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● Ibhulokhi elingu-1 ngaphambi kwesilinganiso sozakwethu</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● Amabhulokhi angu-%L1 ngaphambi kwesilinganiso sozakwethu</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>Le nodi ayisekeli izilungiselelo zokudlulisa.</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>Izilungiselelo zokudlulisa azisetshenziswanga. Hlola izimvume zenodi bese uzama futhi.</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>Isevisi yokudlulisa ivuliwe.</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::IdentitySection</name>
@@ -7732,6 +7904,438 @@ Amakheli akho e-Taproot abuyiselwe. Ukuze ubuyise imali ye-P2MR, vula ikhasi les
         <source>Direct connection unavailable</source>
         <translation>Uxhumano oluqondile alutholakali</translation>
     </message>
+    <message>
+        <source>My node</source>
+        <translation>I-node yami</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>Ukuphakama kwebhulokhi</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>Ukuxhumeka okuqondile okuphumelele kuzo zonke izingxoxo kusukela kuqalile, kuhlanganise nezeqiwe. Bona ukuhlukaniswa emininingwaneni ethuthukile.</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>Ukubhoboza i-NAT</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>IZIMEMEZELO EZIZENZAKALELAYO</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>Okuqondile</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>Imiyalezo ememezela amakheli ale nodi uqobo kozakwethu.</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>Imikhondo yokudlulisa</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>Imiyalezo ememezela imizila esebenzisa abadlulisi ababhalisiwe bale nodi.</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>Imikhondo esayiniwe</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>Izimemezelo ezisayiniwe zemizila yokudlulisa yale nodi. Imikhondo edluliselwe phambili ayifakiwe.</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>Imiyalezo ephumayo ngomamukeli ngamunye kusukela inodi iqalile. Ukulethwa akuqinisekisiwe.</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>IMIZILA YENETHIWEKHI</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>Ukumatanisa izimbobo</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>Indlela yokudlulisa eyisipele</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>Isevisi ye-Tor</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>Idatha yokudlulisa</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>Ukuthi lolu hlobo lusekela yini ithrafikhi yokudlulisa ebethelwe ku-mainnet. Ukubhaliswa kuboniswa ngokwehlukana.</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>Amaseva aphendule ukuhlolwa kwe-NAT. Izimpendulo ezimbili zisiza ukuthola ukuthi irutha imatanisa kanjani ukuxhumeka.</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>I-ID YENODI</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>Kopisha i-ID</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>Kopisha i-ID yenodi ephelele</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>UKUBHOBHOZA I-NAT</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>AMASEVISI ENDAWO</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>Kulindwe inodi</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Kulindwe ukuphakama kozakwethu</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>Kufana nesilinganiso sozakwethu</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>%1 ngemuva kwesilinganiso sozakwethu</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>%1 ngaphambi kwesilinganiso sozakwethu</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Akuxhunyiwe</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>Inethiwekhi imisiwe</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Ixhunyiwe</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>Awekho amanye ama-node</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Kuyahlolwa…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>Isevisi ye-Dinero ayiphenduli.</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  %1 okungenayo</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  %1 okuphumayo</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>Ayikho imizamo</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 kokungu-%2</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Akubikiwe</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>Kusukela inodi iqalile</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>Okuphumelele kusukela inodi iqalile</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>%1 kuphelelwe isikhathi</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>%1 kwenqatshiwe</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>%1 akufani</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>%1 kweqiwe</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>Ukuhlukaniswa akubikiwe</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+Okokugcina okweqiwe — irutha yabele izimbobo ezihlukene ezindaweni ezihlukene.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+Okokugcina okweqiwe — womabili amanodi abelana ngekheli lomphakathi le-IPv4.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+Okokugcina okweqiwe — amanodi ayengenalo uhlobo lwe-IP olufanayo.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+Okokugcina okweqiwe — inodi eyodwa yayingenalo ikheli elisebenzisekayo.</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>Akukho okuthunyelwe okwamanje</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>Kugcine ukuthunyelwa %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>Kuthunyelwe manje</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>Kugcine ukuthunyelwa emizuzwini engu-%1 edlule</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>Kugcine ukuthunyelwa emahoreni angu-%1 edlule</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>Kuqinisekisiwe</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>Kuyahlolwa</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Akuqinisekisiwe</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>Kulalelwe</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>Akulalelwe</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · iseshini engu-1</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · amaseshini angu-%1</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Kuyasebenza</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>Kuceliwe</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Kuvaliwe</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>Akuncikile endaweni okuya kuyo</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>Kuncike endaweni okuya kuyo</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Akwaziwa</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>%1 kubhalisiwe</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>Kuyafaneleka</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>Akubhalisiwe</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Kuyasekelwa</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Akusekelwa</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>Iseva engu-1 iphendulile</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>Azikho izimpendulo</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>Amaseva angu-%1 aphendulile</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>I-ID yenodi ayibikiwe</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>Inethiwekhi yozakwethu ivaliwe.</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>Kwamukelwa ukuxhumeka okuqondile</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>Ukufinyeleleka okuqondile kuqinisekisiwe</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Ikheli eliqondile limenyezelwe</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>Kubhaliselwe indlela yokudlulisa eyisipele</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>Ozakwethu abaphumayo baxhunyiwe</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>Kulindwe ukuxhumeka okuqondile</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>Kuhlolwa imizila yenethiwekhi…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>Imbobo %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>Isevisi yokudlulisa iyasebenza  ·  ukubhaliswa okungu-%1  ·  %2 esikhathini somusa</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>Isevisi yokudlulisa ivuliwe</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>Isevisi yokudlulisa ayisebenzi</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>Isevisi yokudlulisa  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>Ukumba kuvaliwe</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>Ukumba  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>Ukumba  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>Isikhathi sohlelo lokusebenza  amahora angu-%1 imizuzu engu-%2</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>I-P2P eguqukayo  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>I-P2P eguqukayo  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>I-P2P eguqukayo  ·  %1  ·  %2 kuyasebenza, %3 sekulungile, %4 kuzokwehliswa</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::ContributionSection</name>
@@ -7774,6 +8378,14 @@ Amakheli akho e-Taproot abuyiselwe. Ukuze ubuyise imali ye-P2MR, vula ikhasi les
     <message>
         <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
         <translation>Inkomba yomnikelo oyikhethayo, hhayi isilinganiso sokuphepha. Ama-node angemuva kwe-NAT asavikelekile.</translation>
+    </message>
+    <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>Izimemezelo zokudlulisa zenodi yakho ezisayiniwe nezingasayiniwe kusukela iqalile.</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>Imikhondo evela kubadlulisi</translation>
     </message>
 </context>
 <context>
@@ -7875,6 +8487,30 @@ Amakheli akho e-Taproot abuyiselwe. Ukuze ubuyise imali ye-P2MR, vula ikhasi les
     <message>
         <source>Hide advanced details</source>
         <translation>Fihla imininingwane ethuthukile</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>Inodi</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Inethiwekhi</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>Ozakwethu</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>Ithrafikhi</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>Ukutholwa</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>Ukuma kwenethiwekhi</translation>
     </message>
 </context>
 <context>
@@ -8018,6 +8654,13 @@ Amakheli akho e-Taproot abuyiselwe. Ukuze ubuyise imali ye-P2MR, vula ikhasi les
     <message>
         <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Leli rekhodi kwakuyinkokhelo engakaze iqinisekiswe. Ngaphambi kokukhokhela umuntu ofanayo futhi, xhumana naye uqinisekise: inkokhelo endala isengaqinisekiswa kamuva.</translation>
+    </message>
+</context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>OZAKWETHU</translation>
     </message>
 </context>
 </TS>

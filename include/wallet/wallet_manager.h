@@ -457,6 +457,8 @@ public:
         DatabaseLease& operator=(const DatabaseLease&) = delete;
         [[nodiscard]] sqlite3* Database() const noexcept { return db_; }
         [[nodiscard]] const std::string& WalletName() const noexcept { return name_; }
+        // Owned copy for matching pending public inputs and outputs off-lock.
+        [[nodiscard]] std::set<std::string> PublicScriptHexes() const;
         // Process-local identity only, never a durable delivery checkpoint.
         [[nodiscard]] uint64_t Session() const noexcept { return session_; }
         // Process-wide count of shield history rows checked by
@@ -549,8 +551,9 @@ public:
         // Financial reads/sends refuse pending migration, and refuse the
         // brief complete-before-height-publication window.
         void RequireLegacyTransparentFinancialReady() const;
-        // Non-mutating: this wallet is a never-enrolled (absent) or pending
-        // legacy transparent wallet on a full-archive v2 source.
+        // Non-mutating: on a full-archive v2 source, this wallet is a
+        // never-enrolled (absent) or pending legacy transparent wallet, or
+        // another wallet owns the folder's single index delivery receipt.
         [[nodiscard]] bool LegacyV3UpgradeRequired() const;
         // An identity alone never makes this transparent-only wallet an
         // Orchard account or a source of Orchard binding authority.

@@ -4282,6 +4282,70 @@ Enter destination address:</source>
         <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
         <translation>“%1” ওয়ালেটের ফিঙ্গারপ্রিন্ট পুনরুদ্ধারের শব্দ ও অতিরিক্ত পাসফ্রেজ (যদি থাকে) থেকে তৈরি হয়। ওয়ালেটের নাম যা-ই হোক, এটি সব ডিভাইসে একই থাকে।</translation>
     </message>
+    <message>
+        <source>Unlock Wallet</source>
+        <translation>ওয়ালেটের তালা খুলুন</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>ফি (DIN)</translation>
+    </message>
+    <message>
+        <source>Single wallet mode: use one default wallet. Restore is emergency-only.</source>
+        <translation>একটি ওয়ালেটের মোড: একটি ডিফল্ট ওয়ালেট ব্যবহার করুন। পুনরুদ্ধার শুধু জরুরি অবস্থার জন্য।</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>ওয়ালেট তৈরি / জরুরি পুনরুদ্ধার</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>ওয়ালেট তৈরি/পুনরুদ্ধার</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>অপেক্ষমাণ পাবলিক ব্যালেন্স পরিবর্তন</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>নিশ্চিতকরণের অপেক্ষায় থাকা পাবলিক পেমেন্টের নিট পরিবর্তন, ফি ও ফেরত অর্থসহ। ব্যক্তিগত নোট ও মাইনিং পুরস্কার অন্তর্ভুক্ত নয়।</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>পরিপক্ব হওয়ার অপেক্ষায় থাকা পুরস্কার</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>প্রতিটি মাইনিং পুরস্কার 100টি নিশ্চিতকরণের পরে ব্যবহারযোগ্য হয়।</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>জানানো হয়নি</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>কোনোটিই নয়</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>নিট পরিবর্তন শূন্য</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>তালা খোলা</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>ওয়ালেট লক করুন</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>ওয়ালেট রিফ্রেশ করুন</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6356,6 +6420,42 @@ Code: %1</source>
         <source>Applying safe automatic limits…</source>
         <translation>নিরাপদ স্বয়ংক্রিয় সীমা প্রয়োগ হচ্ছে…</translation>
     </message>
+    <message>
+        <source>Peer networking paused</source>
+        <translation>পিয়ার নেটওয়ার্ক স্থগিত</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>সরাসরি আগত সংযোগ সক্রিয়</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>সরাসরি ঠিকানা ঘোষণা করা হয়েছে</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>সরাসরি আগত সংযোগ নিশ্চিত নয়</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>বিকল্প রিলে পথ নিবন্ধিত</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>বিকল্প রিলে পথ ব্যবহারযোগ্য</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>বিকল্প রিলে পথের অবস্থা অজানা</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>সরাসরি প্রবেশাধিকার পরীক্ষা করা হচ্ছে</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>বিকল্প রিলে পথ পরীক্ষা করা হচ্ছে</translation>
+    </message>
 </context>
 <context>
     <name>VaultPanel</name>
@@ -7669,6 +7769,78 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>এই ডেমন পুরোনো এবং চলাকালে Tor নিয়ন্ত্রণ সমর্থন করে না। সাধারণ P2P স্বাভাবিকভাবে চলছে।</translation>
     </message>
+    <message>
+        <source>Chain and network settings</source>
+        <translation>চেইন ও নেটওয়ার্কের সেটিংস</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>কঠিনতা</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>ফি হারের মধ্যক</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>রিলে সেটিংসের জন্য অপেক্ষা করা হচ্ছে…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>রিলে সেটিংস প্রয়োগ করা হচ্ছে…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>স্থানীয় উচ্চতা  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>পিয়ারদের অনুমান  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>%L1টি লেনদেন  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>পিয়ারদের উচ্চতার জন্য অপেক্ষা করা হচ্ছে</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>স্থানীয় উচ্চতার জন্য অপেক্ষা করা হচ্ছে</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● পিয়ারদের অনুমানের চেয়ে 1টি ব্লক পিছিয়ে</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● পিয়ারদের অনুমানের চেয়ে %L1টি ব্লক পিছিয়ে</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● পিয়ারদের অনুমানের চেয়ে 1টি ব্লক এগিয়ে</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● পিয়ারদের অনুমানের চেয়ে %L1টি ব্লক এগিয়ে</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>এই নোড রিলে সেটিংস সমর্থন করে না।</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>রিলে সেটিংস প্রয়োগ করা যায়নি। নোডের অনুমতিগুলো পরীক্ষা করে আবার চেষ্টা করুন।</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>রিলে পরিষেবা চালু করা হয়েছে।</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::IdentitySection</name>
@@ -7732,6 +7904,438 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
         <source>Direct connection unavailable</source>
         <translation>সরাসরি সংযোগ উপলব্ধ নয়</translation>
     </message>
+    <message>
+        <source>My node</source>
+        <translation>আমার নোড</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>ব্লকের উচ্চতা</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>চালু হওয়ার পর থেকে বাদ দেওয়া বিনিময়সহ সব বিনিময়ের মধ্যে সফল সরাসরি সংযোগ। বিভাজন উন্নত বিবরণে দেখুন।</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>NAT হোল পাঞ্চিং</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>স্বয়ংক্রিয় ঘোষণা</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>সরাসরি</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>এই নোডের নিজস্ব ঠিকানা পিয়ারদের কাছে ঘোষণা করে এমন বার্তা।</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>রিলে পথের তথ্য</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>এই নোডের নিবন্ধিত রিলের মাধ্যমে পথ ঘোষণা করে এমন বার্তা।</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>স্বাক্ষরিত তথ্য</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>এই নোডের রিলে পথের স্বাক্ষরিত ঘোষণা। অন্যের পাঠানো তথ্য ফরওয়ার্ড করা হলে তা অন্তর্ভুক্ত নয়।</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>নোড চালু হওয়ার পর থেকে প্রতি প্রাপকের জন্য বহির্গামী বার্তা। পৌঁছানো নিশ্চিত করা হয়নি।</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>নেটওয়ার্কের পথ</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>পোর্ট ম্যাপিং</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>বিকল্প রিলে পথ</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>Tor পরিষেবা</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>রিলে ডেটা</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>এই সংস্করণ mainnet-এ এনক্রিপ্ট করা রিলে ট্রাফিক সমর্থন করে কি না। নিবন্ধন আলাদাভাবে দেখানো হয়।</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>NAT পরীক্ষায় সাড়া দেওয়া সার্ভার। দুটি উত্তর রাউটার কীভাবে সংযোগ ম্যাপ করে তা জানতে সাহায্য করে।</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>নোডের আইডি</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>আইডি কপি করুন</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>নোডের সম্পূর্ণ আইডি কপি করুন</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>NAT হোল পাঞ্চিং</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>স্থানীয় পরিষেবা</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>নোডের জন্য অপেক্ষা করা হচ্ছে</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>পিয়ারদের উচ্চতার জন্য অপেক্ষা করা হচ্ছে</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>পিয়ারদের অনুমানের সঙ্গে মিলছে</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>পিয়ারদের অনুমানের চেয়ে %1 পিছিয়ে</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>পিয়ারদের অনুমানের চেয়ে %1 এগিয়ে</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>অফলাইন</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>নেটওয়ার্ক স্থগিত</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>সংযুক্ত</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>পিয়ার নেই</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>যাচাই হচ্ছে…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>Dinero পরিষেবা সাড়া দিচ্ছে না।</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  %1টি আগত</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  %1টি বহির্গামী</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>কোনো চেষ্টা হয়নি</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%2টির মধ্যে %1টি</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>জানানো হয়নি</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>নোড চালু হওয়ার পর থেকে</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>নোড চালু হওয়ার পর থেকে সফল</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>%1টির সময়সীমা শেষ</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>%1টি প্রত্যাখ্যাত</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>%1টি মেলেনি</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>%1টি বাদ দেওয়া হয়েছে</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>বিভাজন জানানো হয়নি</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+সর্বশেষ বাদ দেওয়ার কারণ — রাউটার ভিন্ন গন্তব্যের জন্য ভিন্ন পোর্ট দিয়েছে।</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+সর্বশেষ বাদ দেওয়ার কারণ — উভয় নোড একই পাবলিক IPv4 ঠিকানা ব্যবহার করছিল।</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+সর্বশেষ বাদ দেওয়ার কারণ — নোডগুলোর কোনো অভিন্ন IP সংস্করণ ছিল না।</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+সর্বশেষ বাদ দেওয়ার কারণ — একটি নোডের কোনো ব্যবহারযোগ্য ঠিকানা ছিল না।</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>এখনও কিছু পাঠানো হয়নি</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>সর্বশেষ পাঠানো হয়েছে %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>এইমাত্র পাঠানো হয়েছে</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>সর্বশেষ পাঠানো হয়েছে %1 মিনিট আগে</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>সর্বশেষ পাঠানো হয়েছে %1 ঘণ্টা আগে</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>যাচাইকৃত</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>পরীক্ষা করা হচ্ছে</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>যাচাই করা হয়নি</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>শুনছে</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>শুনছে না</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · 1টি সেশন</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · %1টি সেশন</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>সক্রিয়</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>অনুরোধ করা হয়েছে</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>বন্ধ</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>গন্তব্যনিরপেক্ষ</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>গন্তব্যনির্ভর</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>অজানা</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>%1টি নিবন্ধিত</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>উপযুক্ত</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>নিবন্ধিত নয়</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>সমর্থিত</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>সমর্থিত নয়</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>1টি সার্ভার সাড়া দিয়েছে</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>কোনো উত্তর নেই</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>%1টি সার্ভার সাড়া দিয়েছে</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>নোডের আইডি জানানো হয়নি</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>পিয়ার নেটওয়ার্ক নিষ্ক্রিয়।</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>সরাসরি সংযোগ গ্রহণ করা হচ্ছে</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>সরাসরি পৌঁছানো যায় বলে যাচাই করা হয়েছে</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>সরাসরি ঠিকানা ঘোষণা করা হয়েছে</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>বিকল্প রিলে পথের জন্য নিবন্ধিত</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>বহির্গামী পিয়ার সংযুক্ত</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>সরাসরি সংযোগের জন্য অপেক্ষা করা হচ্ছে</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>নেটওয়ার্কের পথ পরীক্ষা করা হচ্ছে…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>পোর্ট %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>রিলে পরিষেবা সক্রিয়  ·  %1টি নিবন্ধন  ·  %2টি অপেক্ষার সময়সীমায়</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>রিলে পরিষেবা চালু করা হয়েছে</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>রিলে পরিষেবা নিষ্ক্রিয়</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>রিলে পরিষেবা  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>মাইনিং বন্ধ</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>মাইনিং  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>মাইনিং  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>অ্যাপ চালু থাকার সময়  %1 ঘণ্টা %2 মিনিট</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>ডায়নামিক P2P  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>ডায়নামিক P2P  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>ডায়নামিক P2P  ·  %1  ·  %2টি সক্রিয়, %3টি প্রস্তুত, %4টির স্তর কমানো হবে</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::ContributionSection</name>
@@ -7774,6 +8378,14 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
         <translation>ঐচ্ছিক অবদান সূচক, নিরাপত্তার মান নয়। NAT-এর পেছনের নোডও সুরক্ষিত থাকে।</translation>
+    </message>
+    <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>নোড চালু হওয়ার পর থেকে আপনার নোডের স্বাক্ষরিত ও স্বাক্ষরহীন রিলে ঘোষণা।</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>রিলে থেকে পাওয়া তথ্য</translation>
     </message>
 </context>
 <context>
@@ -7875,6 +8487,30 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>Hide advanced details</source>
         <translation>উন্নত বিবরণ লুকান</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>নোড</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>নেটওয়ার্ক</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>পিয়ার</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>ট্রাফিক</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>আবিষ্কার</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>টপোলজি</translation>
     </message>
 </context>
 <context>
@@ -8018,6 +8654,13 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>এটি ছিল এমন একটি পেমেন্ট যা কখনও নিশ্চিত হয়নি। একই ব্যক্তিকে আবার পেমেন্ট করার আগে তাঁর সঙ্গে যাচাই করে নিন: একটি পুরোনো পেমেন্ট পরেও নিশ্চিত হতে পারে।</translation>
+    </message>
+</context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>পিয়ার</translation>
     </message>
 </context>
 </TS>

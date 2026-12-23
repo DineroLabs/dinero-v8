@@ -493,7 +493,7 @@ void RpcClient::getEconomics() { call("economics.getinfo"); }
 void RpcClient::getSupply() { call("economics.getsupply"); }
 void RpcClient::getNewAddress() { call("wallet.getnewaddress"); }
 void RpcClient::validateAddress(const QString& a) { call("wallet.validateaddress", QJsonArray{a}); }
-void RpcClient::getBalance() { call("wallet.getbalance"); }
+void RpcClient::getBalance() { callNamed("wallet.getbalance", QJsonObject{{"include_pending_public", true}}); }
 void RpcClient::listAddresses() { call("wallet.listaddresses"); }
 void RpcClient::getBlockCount() { call("blockchain.getblockcount"); }
 void RpcClient::getBestBlockHash() { call("blockchain.getbestblockhash"); }
@@ -556,7 +556,7 @@ void RpcClient::sendToAddressNamed(const QString& address, double amount, double
 }
 
 void RpcClient::getTotalBalance() {
-  call("wallet.getbalance");
+  callNamed("wallet.getbalance", QJsonObject{{"include_pending_public", true}});
 }
 
 void RpcClient::estimateSmartFee(int confTarget, const QString& mode) {

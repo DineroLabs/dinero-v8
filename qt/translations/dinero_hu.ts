@@ -4282,6 +4282,70 @@ Add meg a célcímet:</translation>
         <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
         <translation>A(z) „%1” tárca ujjlenyomata a helyreállító szavakból és az esetleges kiegészítő jelmondatból származik. A tárca nevétől függetlenül minden eszközön ugyanaz.</translation>
     </message>
+    <message>
+        <source>Unlock Wallet</source>
+        <translation>Tárca feloldása</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>Díj (DIN)</translation>
+    </message>
+    <message>
+        <source>Single wallet mode: use one default wallet. Restore is emergency-only.</source>
+        <translation>Egytárcás mód: használjon egy alapértelmezett tárcát. A visszaállítás kizárólag vészhelyzetre szolgál.</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>Tárca létrehozása / vészhelyzeti visszaállítás</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>Tárca létrehozása/visszaállítása</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>Függő nyilvános egyenlegváltozás</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>A megerősítésre váró nyilvános fizetések nettó változása a díjakkal és a visszajáróval együtt. Nem tartalmazza a privát feljegyzéseket és a bányászati jutalmakat.</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>Érő jutalmak</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>Minden bányászati jutalom 100 megerősítés után válik elérhetővé.</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Nincs jelentve</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Nincs</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>Nettó nulla</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>Feloldva</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>Tárca zárolása</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>Tárca frissítése</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6356,6 +6420,42 @@ Kód: %1</translation>
         <source>Applying safe automatic limits…</source>
         <translation>Biztonságos automatikus korlátok alkalmazása…</translation>
     </message>
+    <message>
+        <source>Peer networking paused</source>
+        <translation>A partnerhálózat szünetel</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>Közvetlen bejövő kapcsolatok aktívak</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Közvetlen cím meghirdetve</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>Közvetlen bejövő kapcsolat nincs megerősítve</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>Tartalék közvetítőkapcsolat regisztrálva</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>Tartalék közvetítőkapcsolat használható</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>Tartalék közvetítőkapcsolat állapota ismeretlen</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>Közvetlen elérés ellenőrzése</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>Tartalék közvetítőkapcsolat ellenőrzése</translation>
+    </message>
 </context>
 <context>
     <name>VaultPanel</name>
@@ -7669,6 +7769,78 @@ A Taproot-címeid visszaálltak. A P2MR-összegek helyreállításához nyisd me
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>Ez a régebbi háttérfolyamat nem támogatja a Tor futás közbeni vezérlését. A normál P2P zavartalanul működik.</translation>
     </message>
+    <message>
+        <source>Chain and network settings</source>
+        <translation>Lánc- és hálózati beállítások</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>Nehézség</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>Medián díjszint</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>Várakozás a közvetítőbeállításokra…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>Közvetítőbeállítások alkalmazása…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>Helyi magasság  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>Partnerek becslése  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>%L1 tx  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Várakozás a partnerek magasságára</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>Várakozás a helyi magasságra</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● 1 blokkal a partnerek becslése mögött</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● %L1 blokkal a partnerek becslése mögött</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● 1 blokkal a partnerek becslése előtt</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● %L1 blokkal a partnerek becslése előtt</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>Ez a csomópont nem támogatja a közvetítőbeállításokat.</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>A közvetítőbeállítások nem lettek alkalmazva. Ellenőrizze a csomópont jogosultságait, majd próbálja újra.</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>Közvetítőszolgáltatás engedélyezve.</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::IdentitySection</name>
@@ -7732,6 +7904,438 @@ A Taproot-címeid visszaálltak. A P2MR-összegek helyreállításához nyisd me
         <source>Direct connection unavailable</source>
         <translation>Közvetlen kapcsolat nem érhető el</translation>
     </message>
+    <message>
+        <source>My node</source>
+        <translation>Saját csomópont</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>Blokkmagasság</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>A sikeres közvetlen kapcsolatok száma az indulás óta történt összes egyeztetésből, a kihagyottakkal együtt. A bontást a speciális részletek mutatják.</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>NAT-átjárás</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>AUTOMATIKUS HIRDETÉSEK</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>Közvetlen</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>A csomópont saját címeit a partnereknek meghirdető üzenetek.</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>Közvetítői útvonaljelzések</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>A csomópont regisztrált közvetítőin átvezető útvonalakat meghirdető üzenetek.</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>Aláírt jelzések</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>A csomópont közvetítői útvonalainak aláírt hirdetései. A továbbított jelzéseket nem tartalmazza.</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>Kimenő üzenetek címzettenként a csomópont indulása óta. A kézbesítés nincs megerősítve.</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>HÁLÓZATI ÚTVONALAK</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>Portleképezés</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>Tartalék közvetítőkapcsolat</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>Tor-szolgáltatás</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>Közvetített adatok</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>Támogatja-e ez a verzió a titkosított közvetítőforgalmat a főhálózaton. A regisztráció külön jelenik meg.</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>A NAT-ellenőrzésre válaszoló kiszolgálók. Két válasz segít megállapítani, hogyan képezi le az útválasztó a kapcsolatokat.</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>CSOMÓPONT-AZONOSÍTÓ</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>Azonosító másolása</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>A teljes csomópont-azonosító másolása</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>NAT-ÁTJÁRÁS</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>HELYI SZOLGÁLTATÁSOK</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>Várakozás a csomópontra</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Várakozás a partnerek magasságára</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>Megegyezik a partnerek becslésével</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>%1 lemaradás a partnerek becsléséhez képest</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>%1 előny a partnerek becsléséhez képest</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Kapcsolat nélkül</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>A hálózat szünetel</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Csatlakoztatva</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>Nincsenek társak</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Ellenőrzés…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>A Dinero szolgáltatás nem válaszol.</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  %1 bejövő</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  %1 kimenő</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>Nincs próbálkozás</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Nincs jelentve</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>A csomópont indulása óta</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>Sikeres a csomópont indulása óta</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>%1 időtúllépés</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>%1 elutasítva</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>%1 eltérés</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>%1 kihagyva</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>Nincs részletezés</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+Legutóbbi kihagyás — az útválasztó eltérő portokat rendelt a különböző célokhoz.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+Legutóbbi kihagyás — a két csomópont ugyanazt a nyilvános IPv4-címet használta.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+Legutóbbi kihagyás — a csomópontoknak nem volt közös IP-verziójuk.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+Legutóbbi kihagyás — az egyik csomópontnak nem volt használható címe.</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>Még nincs elküldött üzenet</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>Utolsó küldés %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>Éppen elküldve</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>Utolsó küldés %1 perce</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>Utolsó küldés %1 órája</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>Ellenőrzött</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>Ellenőrzés</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Nem ellenőrzött</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>Figyel</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>Nem figyel</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · 1 munkamenet</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · %1 munkamenet</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Aktív</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>Kérve</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Ki</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>Céltól független</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>Céltól függő</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Ismeretlen</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>%1 regisztrálva</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>Alkalmas</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>Nincs regisztrálva</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Támogatott</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Nem támogatott</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>1 kiszolgáló válaszolt</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>Nincs válasz</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>%1 kiszolgáló válaszolt</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>A csomópont-azonosító nincs jelentve</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>A partnerhálózat le van tiltva.</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>Közvetlen kapcsolatok fogadása</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>Közvetlen elérhetőség ellenőrizve</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Közvetlen cím meghirdetve</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>Tartalék közvetítőkapcsolatra regisztrálva</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>Kimenő partnerek csatlakoztatva</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>Várakozás közvetlen kapcsolatra</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>Hálózati útvonalak ellenőrzése…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>Port %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>Közvetítőszolgáltatás aktív  ·  %1 regisztráció  ·  %2 türelmi időn belül</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>Közvetítőszolgáltatás engedélyezve</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>Közvetítőszolgáltatás inaktív</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>Közvetítőszolgáltatás  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>Bányászat kikapcsolva</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>Bányászat  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>Bányászat  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>Alkalmazás üzemideje  %1 óra %2 perc</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>Dinamikus P2P  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>Dinamikus P2P  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>Dinamikus P2P  ·  %1  ·  %2 aktív, %3 készenléti, %4 visszaminősítendő</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::ContributionSection</name>
@@ -7774,6 +8378,14 @@ A Taproot-címeid visszaálltak. A P2MR-összegek helyreállításához nyisd me
     <message>
         <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
         <translation>A hozzájárulás választható mutatója, nem biztonsági értékelés. A NAT mögötti csomópontok is biztonságosak maradnak.</translation>
+    </message>
+    <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>A csomópont aláírt és aláíratlan közvetítőhirdetései az indulás óta.</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>Közvetítőktől kapott útvonaljelzések</translation>
     </message>
 </context>
 <context>
@@ -7875,6 +8487,30 @@ A Taproot-címeid visszaálltak. A P2MR-összegek helyreállításához nyisd me
     <message>
         <source>Hide advanced details</source>
         <translation>Speciális részletek elrejtése</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>Csomópont</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Hálózat</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>Partnerek</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>Forgalom</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>Felderítés</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>Topológia</translation>
     </message>
 </context>
 <context>
@@ -8018,6 +8654,13 @@ A Taproot-címeid visszaálltak. A P2MR-összegek helyreállításához nyisd me
     <message>
         <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Ez egy olyan fizetés volt, amely soha nem lett megerősítve. Mielőtt újra fizetnél ugyanannak a személynek, egyeztess vele: egy régi fizetés később még megerősítést kaphat.</translation>
+    </message>
+</context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>PARTNEREK</translation>
     </message>
 </context>
 </TS>

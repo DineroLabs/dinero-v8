@@ -98,12 +98,19 @@ TEST(HolePunch, NoLocalV6SkipsRemoteV6) {
     EXPECT_TRUE(Same(t[0], *remote.v4));
 }
 
-TEST(HolePunch, TargetsCappedAtThree) {
+TEST(HolePunch, ThreeTargetBudgetKeepsOneUsableIpv4Fallback) {
     std::vector<UdpAddr> v6;
     for (uint8_t i = 1; i <= 5; ++i) v6.push_back(V6(i, 9001));
     const auto local = Cand({V6(9, 9000)}, V4(1, 1, 1, 1, 9000), NatMappingType::EndpointIndependent);
-    const auto remote = Cand(v6, V4(2, 2, 2, 2, 9001), NatMappingType::EndpointIndependent);
-    const auto t = ChoosePunchTargets(local, remote);
+    auto remote = Cand(v6, V4(2, 2, 2, 2, 9001), NatMappingType::EndpointIndependent);
+    auto t = ChoosePunchTargets(local, remote);
+    ASSERT_EQ(t.size(), 3u);
+    EXPECT_TRUE(Same(t[0], v6[0]));
+    EXPECT_TRUE(Same(t[1], v6[1]));
+    EXPECT_TRUE(Same(t[2], *remote.v4));
+
+    remote.v4_mapping = NatMappingType::EndpointDependent;
+    t = ChoosePunchTargets(local, remote);
     ASSERT_EQ(t.size(), 3u);
     for (size_t i = 0; i < 3; ++i) EXPECT_TRUE(Same(t[i], v6[i]));
 }
