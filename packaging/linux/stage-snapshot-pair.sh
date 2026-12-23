@@ -3,7 +3,7 @@
 #
 # Usage: stage-snapshot-pair.sh DESTINATION_DIRECTORY
 # Set DINERO_SKIP_SNAPSHOTS=1 only for an explicitly snapshot-free developer
-# package. Official desktop packages must carry all eleven data/manifest pairs.
+# package. Official desktop packages must carry all twelve data/manifest pairs.
 
 set -euo pipefail
 
@@ -16,7 +16,8 @@ if [[ "${DINERO_SKIP_SNAPSHOTS:-0}" == "1" ]]; then
     exit 0
 fi
 
-PRIMARY_NAME="dinero-assumeutxo-206275-v6-full.dat"
+PRIMARY_NAME="dinero-assumeutxo-209630-v6-full.dat"
+V8210_NAME="dinero-assumeutxo-206275-v6-full.dat"
 V829_NAME="dinero-assumeutxo-198077-v6-full.dat"
 V828_NAME="dinero-assumeutxo-169068-v6-full.dat"
 PREVIOUS_RELEASE_NAME="dinero-assumeutxo-167856-v6-full.dat"
@@ -29,6 +30,8 @@ LEGACY_FALLBACK_NAME="dinero-assumeutxo-99677-v4.dat"
 OLDEST_FALLBACK_NAME="utxo-snapshot-65300.dat"
 PRIMARY_DATA="${DINERO_SNAPSHOT_DAT:-${PROJECT_ROOT}/packaging/linux/snapshot/${PRIMARY_NAME}}"
 PRIMARY_MANIFEST="${DINERO_SNAPSHOT_MANIFEST:-${PRIMARY_DATA}.manifest.json}"
+V8210_DATA="$(dirname "$PRIMARY_DATA")/$V8210_NAME"
+V8210_MANIFEST="${V8210_DATA}.manifest.json"
 V829_DATA="$(dirname "$PRIMARY_DATA")/$V829_NAME"
 V829_MANIFEST="${V829_DATA}.manifest.json"
 V828_DATA="$(dirname "$PRIMARY_DATA")/$V828_NAME"
@@ -101,6 +104,12 @@ python3 "$PROJECT_ROOT/packaging/snapshot/check_desktop_primary.py" \
     --publisher-signature "${PRIMARY_DATA}.publisher.manifest.sig"
 verify_and_stage "$PRIMARY_DATA" "$PRIMARY_MANIFEST" "$PRIMARY_NAME"
 python3 "$PROJECT_ROOT/packaging/snapshot/check_desktop_primary.py" \
+    --recent-fallback --payload "$V8210_DATA" \
+    --manifest "$V8210_MANIFEST" --expected-name "$V8210_NAME" \
+    --publisher-manifest "${V8210_DATA}.publisher.manifest.json" \
+    --publisher-signature "${V8210_DATA}.publisher.manifest.sig"
+verify_and_stage "$V8210_DATA" "$V8210_MANIFEST" "$V8210_NAME"
+python3 "$PROJECT_ROOT/packaging/snapshot/check_desktop_primary.py" \
     --recent-fallback --payload "$V829_DATA" \
     --manifest "$V829_MANIFEST" --expected-name "$V829_NAME" \
     --publisher-manifest "${V829_DATA}.publisher.manifest.json" \
@@ -148,6 +157,7 @@ verify_and_stage "$OLDEST_FALLBACK_DATA" "$OLDEST_FALLBACK_MANIFEST" "$OLDEST_FA
 
 for name in \
     "$PRIMARY_NAME" "$PRIMARY_NAME.manifest.json" \
+    "$V8210_NAME" "$V8210_NAME.manifest.json" \
     "$V829_NAME" "$V829_NAME.manifest.json" \
     "$V828_NAME" "$V828_NAME.manifest.json" \
     "$PREVIOUS_RELEASE_NAME" "$PREVIOUS_RELEASE_NAME.manifest.json" \
@@ -160,4 +170,4 @@ for name in \
     "$OLDEST_FALLBACK_NAME" "$OLDEST_FALLBACK_NAME.manifest.json"; do
     [[ -f "$DEST_DIR/$name" ]] || { echo "ERROR: staged snapshot artifact missing: $name" >&2; exit 1; }
 done
-echo "Staged verified full-v6 AssumeUTXO primary and ten lifecycle fallbacks in $DEST_DIR"
+echo "Staged verified full-v6 AssumeUTXO primary and eleven lifecycle fallbacks in $DEST_DIR"

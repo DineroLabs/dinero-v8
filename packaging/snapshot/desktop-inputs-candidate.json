@@ -1,16 +1,25 @@
 {
   "schema": "dinero.desktop-snapshot-inputs.v1",
-  "purpose": "H206275 full-v6 desktop primary with exact prior lifecycle bases",
+  "purpose": "H209630 full-v6 desktop primary with exact prior lifecycle bases",
   "primary": {
-    "filename": "dinero-assumeutxo-206275-v6-full.dat",
-    "height": 206275,
+    "filename": "dinero-assumeutxo-209630-v6-full.dat",
+    "height": 209630,
     "format_version": 6,
     "snapshot_profile": "full",
-    "block_hash": "000000185a081c60bf8a3f5bc42aa3b599d915c55eda73723487ce70722bca60",
-    "bytes": 179565538,
-    "sha256": "59ed2a74d7ad07d734bd4d2b5040570f9b82bf31d4c474887c67a7348d39d7ae"
+    "block_hash": "0000001226952ed8a558c1e69735d9420310244e966fa89dda0f01b614e4d3bf",
+    "bytes": 181883715,
+    "sha256": "43827491b8f586c5efcd409ee142205f139fc93b4aedaea4a1bc6a90bd68c301"
   },
   "fallbacks": [
+    {
+      "filename": "dinero-assumeutxo-206275-v6-full.dat",
+      "height": 206275,
+      "format_version": 6,
+      "snapshot_profile": "full",
+      "block_hash": "000000185a081c60bf8a3f5bc42aa3b599d915c55eda73723487ce70722bca60",
+      "bytes": 179565538,
+      "sha256": "59ed2a74d7ad07d734bd4d2b5040570f9b82bf31d4c474887c67a7348d39d7ae"
+    },
     {
       "filename": "dinero-assumeutxo-198077-v6-full.dat",
       "height": 198077,
