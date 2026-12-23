@@ -152,7 +152,9 @@ void OrchardWidget::setupUi() {
     balance_->setObjectName("orchardBalance");
     balance_->setToolTip(tr("Shown as Unknown until the node can report it; never assumed to be zero"));
     balanceLayout->addWidget(balance_);
-    migrate_=ChromeButton(tr("Review private migration"),tr("Move existing Orchard notes to this wallet’s Dinero shielded account."),
+    // Shown only on regtest while its Dinero pool is active, so these texts stay
+    // English. Translate them before the pool is scheduled anywhere else.
+    migrate_=ChromeButton(QStringLiteral("Review private migration"),QStringLiteral("Move existing Orchard notes to this wallet’s Dinero shielded account."),
                           "orchardPrivateMigration",balanceCard);
     balanceLayout->addWidget(migrate_);
     dineroAddress_ = Plain(QString(), balanceCard);
@@ -170,12 +172,12 @@ void OrchardWidget::setupUi() {
     withdrawalLayout->setContentsMargins(0, 0, 0, 0);
     withdrawalAddress_ = new QLineEdit(withdrawalForm_);
     withdrawalAddress_->setObjectName("dineroWithdrawalAddress");
-    withdrawalAddress_->setPlaceholderText(tr("Transparent DIN address"));
+    withdrawalAddress_->setPlaceholderText(QStringLiteral("Transparent DIN address"));
     withdrawalAddress_->setMaxLength(90);
     withdrawalAmount_ = new QLineEdit(withdrawalForm_);
     withdrawalAmount_->setObjectName("dineroWithdrawalAmount");
-    withdrawalAmount_->setPlaceholderText(tr("Withdrawal amount in DIN"));
-    withdraw_ = ChromeButton(tr("Review transparent withdrawal"), tr("Spend from this Dinero shielded account."),
+    withdrawalAmount_->setPlaceholderText(QStringLiteral("Withdrawal amount in DIN"));
+    withdraw_ = ChromeButton(QStringLiteral("Review transparent withdrawal"), QStringLiteral("Spend from this Dinero shielded account."),
                              "dineroWithdrawal", withdrawalForm_);
     withdrawalLayout->addWidget(withdrawalAddress_);
     withdrawalLayout->addWidget(withdrawalAmount_);
@@ -1059,27 +1061,27 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
         if (shortName == "withdraw") {
             const auto txid = object.value("txid").toString();
             if (!OC::ValidBinding(txid) || !(object.value("admitted").toBool() || object.value("confirmed").toBool())) {
-                showStatus(tr("Withdrawal submission could not be verified."), true); return;
+                showStatus(QStringLiteral("Withdrawal submission could not be verified."), true); return;
             }
             withdrawalAmount_->clear();
-            showStatus(tr("Withdrawal submitted. Transaction %1").arg(txid), false);
+            showStatus(QStringLiteral("Withdrawal submitted. Transaction %1").arg(txid), false);
             refreshBalance();
             return;
         }
         const auto quote = object.value("quote").toString();
         if (!object.value("active").toBool() || quote.isEmpty()) {
-            showStatus(tr("No withdrawal quote is available for this amount and fee."), true); return;
+            showStatus(QStringLiteral("No withdrawal quote is available for this amount and fee."), true); return;
         }
         const auto address = object.value("receiver").toString();
         const auto amount = OC::ReadUna(object.value("amount_una")), fee = OC::ReadUna(object.value("fee_una")),
                    change = OC::ReadUna(object.value("change_una"));
         if (!amount || !fee || !change || !OC::ValidBinding(quote) || address != withdrawalAddress_->text().trimmed() ||
-            amount != OF::ParseDin(withdrawalAmount_->text())) { showStatus(tr("Withdrawal details changed. Review again."), true); return; }
+            amount != OF::ParseDin(withdrawalAmount_->text())) { showStatus(QStringLiteral("Withdrawal details changed. Review again."), true); return; }
         const auto generation = generation_;
         const auto account = account_;
         const auto binding = walletBinding_;
-        QMessageBox review(QMessageBox::Question, tr("Confirm transparent withdrawal"),
-            tr("The public transaction pays %1 DIN to %2. The public fee is %3 DIN. %4 DIN returns as shielded change to account %5.")
+        QMessageBox review(QMessageBox::Question, QStringLiteral("Confirm transparent withdrawal"),
+            QStringLiteral("The public transaction pays %1 DIN to %2. The public fee is %3 DIN. %4 DIN returns as shielded change to account %5.")
                 .arg(OF::FormatDin(*amount), address, OF::FormatDin(*fee), OF::FormatDin(*change)).arg(account),
             QMessageBox::Yes | QMessageBox::Cancel, this);
         review.setTextFormat(Qt::PlainText);
@@ -1101,22 +1103,22 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
         if(shortName=="migrate"){
             const auto txid=object.value("txid").toString();
             if(!OC::ValidBinding(txid) || !(object.value("admitted").toBool() || object.value("confirmed").toBool())){
-                showStatus(tr("Migration submission could not be verified."),true);return;
+                showStatus(QStringLiteral("Migration submission could not be verified."),true);return;
             }
-            showStatus(tr("Private migration submitted. Transaction %1").arg(txid),false);refreshBalance();return;
+            showStatus(QStringLiteral("Private migration submitted. Transaction %1").arg(txid),false);refreshBalance();return;
         }
         const auto native=OC::ReadUna(object.value("dinero_balance_una"));
-        if(!native || !object.value("active").toBool()){showStatus(tr("Migration is unavailable at this height."),true);return;}
+        if(!native || !object.value("active").toBool()){showStatus(QStringLiteral("Migration is unavailable at this height."),true);return;}
         const auto address = object.value("address").toString();
         if(address.startsWith("rdinsh1") && address.size()<=90)
-            dineroAddress_->setText(tr("Dinero shielded balance %1 DIN\nReceive address %2").arg(OF::FormatDin(*native), address));
+            dineroAddress_->setText(QStringLiteral("Dinero shielded balance %1 DIN\nReceive address %2").arg(OF::FormatDin(*native), address));
         const auto quote=object.value("quote").toString();
-        if(quote.isEmpty()){showStatus(tr("Dinero shielded balance %1 DIN. No eligible Orchard notes.").arg(OF::FormatDin(*native)),false);return;}
+        if(quote.isEmpty()){showStatus(QStringLiteral("Dinero shielded balance %1 DIN. No eligible Orchard notes.").arg(OF::FormatDin(*native)),false);return;}
         const auto fee=OC::ReadUna(object.value("fee_una")),amount=OC::ReadUna(object.value("receiving_una"));
-        if(!fee || !amount || !OC::ValidBinding(quote)){showStatus(tr("Invalid migration offer."),true);return;}
+        if(!fee || !amount || !OC::ValidBinding(quote)){showStatus(QStringLiteral("Invalid migration offer."),true);return;}
         const auto generation=generation_;const auto account=account_;const auto binding=walletBinding_;
-        const auto reviewed=QMessageBox::question(this,tr("Private Orchard migration"),
-            tr("Receive %1 DIN in your Dinero shielded account %2. The public network fee is %3 DIN.")
+        const auto reviewed=QMessageBox::question(this,QStringLiteral("Private Orchard migration"),
+            QStringLiteral("Receive %1 DIN in your Dinero shielded account %2. The public network fee is %3 DIN.")
                 .arg(OF::FormatDin(*amount)).arg(account).arg(OF::FormatDin(*fee)),
             QMessageBox::Yes|QMessageBox::Cancel,QMessageBox::Cancel);
         if(reviewed==QMessageBox::Yes && generation==generation_ && account==account_ && binding==walletBinding_ && unlocked_){
