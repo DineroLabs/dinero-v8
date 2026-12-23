@@ -81,10 +81,18 @@ rpc_call() {
     local cookie
     cookie="$(tr -d '\n' < "${cookie_path}")"
     [[ -n "${cookie}" ]] || return 1
-    curl -s --user "${cookie}" \
-        -H 'Content-Type: application/json' \
-        -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"${method}\",\"params\":${params_json}}" \
-        "http://127.0.0.1:${CURRENT_RPC_PORT}/"
+    # The daemon refuses more than 50 requests a second before it reads them, and
+    # this test asks for every block. Only that refusal is asked again.
+    local reply
+    for _ in $(seq 1 50); do
+        reply="$(curl -s --user "${cookie}" \
+            -H 'Content-Type: application/json' \
+            -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"${method}\",\"params\":${params_json}}" \
+            "http://127.0.0.1:${CURRENT_RPC_PORT}/")" || return
+        [[ "${reply}" == *"Rate limit exceeded. Try again shortly."* ]] || break
+        sleep 0.1
+    done
+    printf '%s\n' "${reply}"
 }
 
 rpc_has_error() {
