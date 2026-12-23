@@ -4,7 +4,9 @@
 #include "consensus/block_index.h"
 #include "consensus/shielded/resource_limits.h"
 #include "daemon/mempool.h"
-#include "orchard_transaction.h"
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+#include "orchard_transaction.h"  // absent in builds without the Orchard backend
+#endif
 #include "daemon/relay_transaction_reader.h"
 #include "dinero/compat/int128.hpp"
 #include "primitives/block.h"  // Block type for onBlockConnected/onBlockDisconnected
@@ -3239,8 +3241,10 @@ size_t Mempool::applyBlockConnectedLocked(const ConnectedBlockEffects& effects, 
     std::vector<uint256> conflict_queue;
     std::vector<uint256> to_remove;
     const bool legacy_retired = consensus::OrchardActiveForHeight(Params(), height);
+#ifdef DINERO_SHIELDED_REGTEST_FORK
     const bool orchard_v2_retired = Params().name=="regtest" &&
         consensus::DineroShieldedActive(2,height);
+#endif
     to_remove.reserve(m_transactions.size());
     for (const auto& [txid, entry] : m_transactions) {
         if (confirmed_txids.count(txid)) {
@@ -3251,11 +3255,12 @@ size_t Mempool::applyBlockConnectedLocked(const ConnectedBlockEffects& effects, 
         // be mined. Remove them and their descendants with block conflicts;
         // template exclusion alone leaves an unmineable private transaction
         // reserving the mempool until its ordinary expiry.
-        bool conflict = entry.tx.HasBody() &&
-            ((legacy_retired && !entry.tx.IsOrchard() &&
-              UsesShieldedValueSemantics(entry.tx.Historical())) ||
-             (orchard_v2_retired && entry.tx.IsOrchard() &&
-              !entry.tx.Orchard().IsDinero()));
+        bool conflict = legacy_retired && entry.tx.HasBody() && !entry.tx.IsOrchard() &&
+            UsesShieldedValueSemantics(entry.tx.Historical());
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+        conflict = conflict || (orchard_v2_retired && entry.tx.HasBody() &&
+            entry.tx.IsOrchard() && !entry.tx.Orchard().IsDinero());
+#endif
         for (const auto& spent : entry.tx.Inputs()) {
             if (block_spends.count(spent)) { conflict = true; break; }
         }

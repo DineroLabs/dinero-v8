@@ -2,7 +2,8 @@
 namespace dinero::wallet::detail { class RuntimeReplayAuthorizationRetention; }
 
 #include "orchard_backend_ffi.h"
-#include "dinero_shielded_v2.h"
+// By path: builds without the backend also read this header, with no fork include directory.
+#include "../../shielded_fork/include/dinero_shielded_v2.h"
 #include <array>
 #include <cstdint>
 #include <memory>
