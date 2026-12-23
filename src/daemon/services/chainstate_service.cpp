@@ -3495,7 +3495,7 @@ bool ChainstateService::RecoveredV3TransparentSendSourceReady() {
         if(!index.IsFullArchiveV3MetadataOnly())return false;
         std::lock_guard<std::mutex> snapshot_load(snapshot_load_mutex_);
         std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
-        if(safe_mode_active_||!chain_db_||!active_tip_||!consensus_utxo_set_||
+        if(IsInSafeMode()||!chain_db_||!active_tip_||!consensus_utxo_set_||
            assumeutxo_active_||compact_startup_||orchard_snapshot_startup_||
            GetConfig().utreexo_stateless||GetSnapshotWalletRecoveryBaseHeight()!=0||
            index.GetMetadata("wallet_snapshot_recovery_base_height")||
@@ -8277,7 +8277,7 @@ SignResult ChainstateService::signAndStageWalletPayment(WalletManager& wallet,
             // same order; the short wallet lease above has already ended.
             std::lock_guard<std::mutex> snapshot_load(snapshot_load_mutex_);
             std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
-            if(safe_mode_active_||!chain_db_||!active_tip_||!consensus::OrchardProfileConfigurationValid(Params()))
+            if(IsInSafeMode()||!chain_db_||!active_tip_||!consensus::OrchardProfileConfigurationValid(Params()))
                 throw std::runtime_error("Payment selected source unavailable");
             const auto tip=chain_db_->getTip();
             if(!tip.ok()||tip->height<0)
@@ -8441,7 +8441,7 @@ SignResult ChainstateService::signAndStageRuntimeWalletPayment(WalletManager& wa
         const auto checkpoint=view.Point(head).checkpoint;
         auto prepared=wallet::OrchardAccountDelivery::PrepareOrdinaryPaymentForReplay(wallet,identity,view);
         std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
-        if(safe_mode_active_)throw std::runtime_error("Wallet payment unavailable in safe mode");
+        if(IsInSafeMode())throw std::runtime_error("Wallet payment unavailable in safe mode");
         const auto page=getRuntimeDeliveryPage(head,1);
         if(!page.ok()||(*page)->head!=head||(*page)->next!=head||!(*page)->events.empty()||
            !(*page)->after_tip||(*page)->after_tip->first!=checkpoint.block_hash||
@@ -15051,10 +15051,11 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
     // Phase 43: Deep Reorg Detection and Safe Mode
     // If reorg depth exceeds threshold, enter safe mode to protect miners
     int reorg_depth = disconnect_path.size();
-    if (reorg_depth >= DEEP_REORG_THRESHOLD) {
+    const int test_threshold = test_deep_reorg_threshold.load(std::memory_order_relaxed);
+    if (reorg_depth >= (test_threshold > 0 ? test_threshold : DEEP_REORG_THRESHOLD)) {
         std::string reason = "Deep reorg detected: " + std::to_string(reorg_depth) +
                            " blocks (threshold: " + std::to_string(DEEP_REORG_THRESHOLD) + ")";
-        EnterSafeMode(reason);
+        EnterDeepReorgSafeMode(reason);
 
         if (logger_) {
             logger_->error("⚠️  CRITICAL: Deep reorg of " + std::to_string(reorg_depth) + " blocks!");
@@ -15708,6 +15709,16 @@ void ChainstateService::EnterSafeMode(const std::string& reason) {
     }
 
     safe_mode_active_ = true;
+    AnnounceSafeMode(reason);
+}
+
+void ChainstateService::EnterDeepReorgSafeMode(const std::string& reason) {
+    if (IsInSafeMode()) return;
+    deep_reorg_pause_ = true;
+    AnnounceSafeMode(reason);
+}
+
+void ChainstateService::AnnounceSafeMode(const std::string& reason) {
     safe_mode_reason_ = reason;
     safe_mode_entered_time_ = std::chrono::steady_clock::now();
 
@@ -15717,16 +15728,9 @@ void ChainstateService::EnterSafeMode(const std::string& reason) {
         logger_->warning("⚠️  Chain state is unstable - waiting for network consensus");
     }
 
-    // Notify mining service to pause
-    auto* daemon_ctx = DaemonContext::instance();
-    if (daemon_ctx && daemon_ctx->mining) {
-        auto mining = std::dynamic_pointer_cast<MiningService>(daemon_ctx->mining);
-        if (mining) {
-            if (logger_) logger_->info("[SafeMode] Notifying mining service to pause");
-            mining->stopMining();
-            if (logger_) logger_->info("[SafeMode] Mining stopped");
-        }
-    }
+    // The miner pauses itself: its job thread checks safe mode twice a second.
+    // Do not stop it here. Stopping joins its threads, and one of them may be
+    // waiting for the chain lock that our caller holds.
 }
 
 void ChainstateService::RequestChainstateRecovery(const std::string& reason,
@@ -15763,7 +15767,7 @@ void ChainstateService::ScheduleChainstateRecovery(const std::string& reason,
 }
 
 void ChainstateService::ExitSafeMode() {
-    if (!safe_mode_active_) {
+    if (!IsInSafeMode()) {
         return; // Not in safe mode
     }
 
@@ -15774,6 +15778,7 @@ void ChainstateService::ExitSafeMode() {
     logger_->info("✅ Mining can resume - chain has stabilized");
 
     safe_mode_active_ = false;
+    deep_reorg_pause_ = false;
     safe_mode_reason_.clear();
 
     // Notify mining service that it can resume
@@ -16241,7 +16246,7 @@ consensus::SnapshotExportResult ChainstateService::ExportOrchardSnapshot(const s
         const auto tip=chain_db_->getTip();
         if(!tip.ok()||tip->height<0||!consensus::OrchardCatalogCommitmentActive(Params(),uint32_t(tip->height)))
             throw std::runtime_error("Orchard v6 export requires an active DNORST02 base");
-        if(!chain_db_||!active_tip_||!header_chain_selector_||safe_mode_active_)
+        if(!chain_db_||!active_tip_||!header_chain_selector_||IsInSafeMode())
             throw std::runtime_error("Orchard v6 export requires a selected authenticated chainstate");
         const bool compact=bool(compact_startup_)||compact_export;
         if(compact&&config_&&!config_->CompactSnapshotBootstrapEnabled())
@@ -16319,7 +16324,7 @@ consensus::SnapshotImportResult ChainstateService::LoadOrchardSnapshot(const std
         result.bytes_read=file.bytes;result.checksum_valid=true;
         std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
         if(!chain_db_||!chain_db_owner_||chain_db_owner_.get()!=chain_db_||!block_storage_||!header_chain_selector_||
-            safe_mode_active_||compact_startup_||orchard_snapshot_startup_||
+            IsInSafeMode()||compact_startup_||orchard_snapshot_startup_||
             (active_tip_&&active_tip_->height>0))throw std::runtime_error("v6 import requires a fresh selected chainstate");
         if(profile==consensus::OrchardSnapshotProfile::Compact&&
             (consensus_utxo_set_||block_validator_||!orchard_compact_bootstrap_pending_.load()))
@@ -24808,7 +24813,7 @@ std::unique_ptr<wallet::OrchardPreparedSpend> ChainstateService::reserveRuntimeW
     std::lock_guard<std::mutex> snapshot_owner(snapshot_load_mutex_);
     auto lock=AcquireBlockIngressActivationLock();
     auto selected=CaptureSelectedOrchardPoolContextUnderLock();
-    if(!selected)throw std::runtime_error("Shield selected source unavailable");
+    if(!selected||IsInSafeMode())throw std::runtime_error("Shield selected source unavailable");
     if(!CheckRuntimeAccountReplayCurrentUnderLock(replay,*selected))
         throw std::runtime_error("Shield selected replay head changed");
     if(selected->context.domain.network_code!=profile.domain.network_code||
@@ -24956,7 +24961,7 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
             const auto current=[&]{
                 activation_mutex_.AssertHeld("commit imported shield inputs");
                 if(!snapshot_owner.owns_lock()||snapshot_owner.mutex()!=&snapshot_load_mutex_||!source.lifecycle||
-                    snapshot_import_publishing_||safe_mode_active_||!assumeutxo_active_||compact_startup_||
+                    snapshot_import_publishing_||IsInSafeMode()||!assumeutxo_active_||compact_startup_||
                     !active_tip_||active_tip_->hash!=point.block_hash||active_tip_->height!=point.height||
                     wallet.getUTXOIndex()!=index||utxo_index_.get()!=index||index->ReadAssumedStartupMetadata()!=source.metadata||
                     !consensus_utxo_set_||consensus_utxo_set_->GetBestBlock()!=point.block_hash||consensus_utxo_set_->GetHeight()!=point.height||
@@ -24999,7 +25004,7 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
         // NO input authority; only the exact committed retry may return below.
         auto selected=compact_startup_?CaptureSelectedOrchardPoolContextUnderLock(std::span<const MempoolProofView>{}):
             CaptureSelectedOrchardPoolContextUnderLock();
-        if(!selected||!CheckRuntimeAccountReplayCurrentUnderLock(replay,*selected))
+        if(!selected||IsInSafeMode()||!CheckRuntimeAccountReplayCurrentUnderLock(replay,*selected))
             throw std::runtime_error("Shield selected replay head changed");
     if(selected->context.domain.network_code!=profile.domain.network_code||
        selected->context.domain.genesis_wire!=profile.domain.genesis_wire||
@@ -25100,7 +25105,7 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
             if(total<required)throw std::runtime_error("Insufficient authenticated current compact funds");
             const auto current=[&]{
                 activation_mutex_.AssertHeld("commit current compact shield inputs");
-                if(!snapshot_owner.owns_lock()||snapshot_owner.mutex()!=&snapshot_load_mutex_||snapshot_import_publishing_||safe_mode_active_||
+                if(!snapshot_owner.owns_lock()||snapshot_owner.mutex()!=&snapshot_load_mutex_||snapshot_import_publishing_||IsInSafeMode()||
                    !compact_startup_||!compact_startup_->owner||consensus_utxo_set_||
                    !CheckRuntimeAccountReplayCurrentUnderLock(replay,*selected)||DaemonContext::instance()!=context||
                    context->chainstate.get()!=this||context->p2p!=p2p)
@@ -25207,7 +25212,7 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
     auto lock=AcquireBlockIngressActivationLock();
     auto selected=compact_startup_?CaptureSelectedOrchardPoolContextUnderLock(std::span<const MempoolProofView>{}):
         CaptureSelectedOrchardPoolContextUnderLock();
-    if(!selected)throw std::runtime_error("Shield selected source unavailable");
+    if(!selected||IsInSafeMode())throw std::runtime_error("Shield selected source unavailable");
     if(!CheckRuntimeAccountReplayCurrentUnderLock(replay,*selected))
         throw std::runtime_error("Shield selected replay head changed");
     if(selected->context.domain.network_code!=profile.domain.network_code||
@@ -25397,7 +25402,7 @@ std::vector<uint8_t> ChainstateService::finalizeRuntimeWalletShield(
         compact_input_proof=entry->cached_utxotx_payload;
         return captured; // Owned exact proved coins; no borrowed pool pointer.
     }();
-    if(!selected||!CheckRuntimeAccountReplayCurrentUnderLock(replay,*selected)||
+    if(!selected||IsInSafeMode()||!CheckRuntimeAccountReplayCurrentUnderLock(replay,*selected)||
        selected->context.activation_height!=profile.activation||selected->context.domain.network_code!=profile.domain.network_code||
        selected->context.domain.genesis_wire!=profile.domain.genesis_wire||selected->context.domain.branch_id!=profile.domain.branch_id)
         throw std::runtime_error("Shield finalization source changed");
@@ -25424,7 +25429,7 @@ std::vector<uint8_t> ChainstateService::finalizeRuntimeWalletShield(
     const std::function<void()> current_source=selected->compact_coins?std::function<void()>([&]{
         activation_mutex_.AssertHeld("compact shield Ready commit");
         if(!snapshot_owner.owns_lock()||snapshot_owner.mutex()!=&snapshot_load_mutex_||snapshot_import_publishing_||
-           safe_mode_active_||!compact_startup_||consensus_utxo_set_||
+           IsInSafeMode()||!compact_startup_||consensus_utxo_set_||
            !CheckRuntimeAccountReplayCurrentUnderLock(replay,*selected))
             throw std::runtime_error("Compact signing source changed before Ready commit");
         if(compact_origin&&(!compact_origin->lifecycle||!compact_index||utxo_index_.get()!=compact_index||
@@ -25446,7 +25451,7 @@ std::vector<uint8_t> ChainstateService::finalizeRuntimeWalletShield(
         if(!snapshot_owner.owns_lock()||!activation_mutex_.HeldByCurrentThread()||!source.lifecycle||
             !index||wallet.getUTXOIndex()!=index||index->ReadAssumedStartupMetadata()!=source.metadata||
             !active_tip_||active_tip_->hash!=source.next.parent_hash||active_tip_->height+1!=source.next.height||
-            snapshot_import_publishing_||safe_mode_active_||!assumeutxo_active_||compact_startup_||!consensus_utxo_set_)
+            snapshot_import_publishing_||IsInSafeMode()||!assumeutxo_active_||compact_startup_||!consensus_utxo_set_)
             throw std::runtime_error("Imported signing source changed before Ready commit");
         const auto tip=chain_db_->getTip(),validated=chain_db_->getValidatedTip();const auto frozen=chain_db_->getPreBaseCoinSetBase();
         const auto guard=consensus_utxo_set_->LockForestShared();
@@ -25487,7 +25492,7 @@ ChainstateService::AuthorizeOrchardWalletTransaction(const orchard::TransactionE
     // output absences. Empty input proof DATA grants NO arbitrary coin view.
     auto selected=compact_startup_?CaptureSelectedOrchardPoolContextUnderLock(
         std::span<const MempoolProofView>(&private_body,1)):CaptureSelectedOrchardPoolContextUnderLock();
-    if(!selected || !envelope.Inputs().empty() ||
+    if(!selected || IsInSafeMode() || !envelope.Inputs().empty() ||
        selected->context.activation_height!=activation ||
        selected->context.domain.network_code!=domain.network_code ||
        selected->context.domain.genesis_wire!=domain.genesis_wire ||
@@ -25738,7 +25743,7 @@ ChainstateService::CaptureOrchardMiningUnderLock(const BlockHeader& header,const
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     using namespace consensus;
     auto selected=CaptureSelectedOrchardPoolContextUnderLock();
-    if(!selected || height!=selected->context.height || header.prev_block_hash!=selected->context.parent_hash ||
+    if(!selected || IsInSafeMode() || height!=selected->context.height || header.prev_block_hash!=selected->context.parent_hash ||
         !coinbase.IsCoinbase() || !chain_db_owner_ || chain_db_owner_.get()!=chain_db_)return {};
     auto p=std::make_shared<PreparedOrchardMining>(
         std::make_unique<SelectedReadUse>(weak_from_this().lock()),chain_db_owner_,block_storage_,this);
@@ -31049,10 +31054,9 @@ bool ChainstateService::VerifyUTXOSetMatch() {
 }
 
 void ChainstateService::OnBackgroundValidationComplete(bool success, const std::string& error) {
-    // Deadlock guard: EnterSafeMode() -> MiningService::stopMining() joins
-    // mining threads. Nothing mining-side takes bg_validation_mutex_ today,
-    // but joining threads while holding it is fragile — so the failure branch
-    // gathers state and logs under the lock, then acts AFTER releasing it.
+    // Entering safe mode while holding bg_validation_mutex_ is fragile, so the
+    // failure branch gathers state and logs under the lock, then acts AFTER
+    // releasing it.
     bool enter_fatal = false;
     bool clear_snapshot_state = false;
     bool activate_stored_post_base_branch = false;

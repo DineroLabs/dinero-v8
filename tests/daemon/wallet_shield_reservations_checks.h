@@ -496,5 +496,43 @@ TEST(WalletShieldReservations, ReadyAndSelectedArchiveRetainCompleteShieldDetail
     const auto reopened=f.Stored(f.Payments());ASSERT_TRUE(reopened&&reopened->durable);EXPECT_TRUE(reopened->archived);
     EXPECT_EQ(reopened->durable->transaction,body);EXPECT_EQ(f.Snapshot(),before);
 }
+// A payment checks safe mode once, then waits for the chain. A deep reorg can
+// raise its alarm in between, so every later step has to refuse as well.
+TEST(OrchardTypedFork, DeepReorgAlarmRefusesPaymentsAlreadyInProgress){
+    ShieldReservationFixture f;auto& service=*f.f.service;
+    auto owner=WalletService::AcquireWalletUse(f.wallet);auto& jobs=owner->OrchardProofs();
+    const auto refused=[](auto step,const char* reason){
+        try{(void)step();ADD_FAILURE()<<"a payment step went ahead: "<<reason;}
+        catch(const std::runtime_error& error){EXPECT_STREQ(error.what(),reason);}
+    };
+    const auto before=f.Snapshot();const auto revision=f.Account(3).revision;const auto inputs=f.Inputs();
+    service.EnterDeepReorgSafeMode("fixture deep reorg");
+    refused([&]{return f.ReserveSelected(revision,inputs);},"Shield selected source unavailable");
+    refused([&]{return f.QueueSelected(jobs,revision,inputs);},"Shield selected source unavailable");
+    refused([&]{
+        const auto payments=f.Payments();auto use=WalletService::AcquireWalletUse(f.wallet);
+        auto source=ChainstateService::AcquireWalletIndexUse(f.f.service);
+        return service.queueRuntimeWalletShieldPayment(use->Wallet(),f.Selected().session,3,revision,
+            orchard::Hash{81},payments,10000,jobs);
+    },"Shield selected replay head changed");
+    EXPECT_EQ(f.Snapshot(),before);EXPECT_FALSE(jobs.Query(orchard::Hash{81}));
+
+    service.ExitSafeMode();
+    const auto queued=f.QueueSelected(jobs,revision,inputs);ASSERT_TRUE(queued);
+    ASSERT_EQ(ServiceProofTerminal(jobs,orchard::Hash{81}),wallet::OrchardProofJobs::State::Succeeded);
+    const auto reserved=f.Snapshot();service.EnterDeepReorgSafeMode("fixture deep reorg");
+    refused([&]{return f.Finish(jobs);},"Shield finalization source changed");
+    EXPECT_EQ(f.Snapshot(),reserved);
+    service.ExitSafeMode();EXPECT_FALSE(f.Finish(jobs).empty());
+}
+TEST(OrchardTypedFork, DeepReorgAlarmRefusesSpendAlreadyInProgress){
+    OrchardFinishRpcFixture f;ASSERT_FALSE(f.CallSpend(f.RequestJson()).isMember("error"));f.CompleteProof();
+    auto use=WalletService::AcquireWalletUse(f.wallet);auto captured=f.Read(use->OrchardProofs());ASSERT_TRUE(captured.proof);
+    const auto envelope=orchard::TransactionEnvelope::Create(0,{}, {},100000,captured.proof->Bytes());
+    f.f.service->EnterDeepReorgSafeMode("fixture deep reorg");
+    EXPECT_THROW(f.f.service->AuthorizeOrchardWalletTransaction(envelope,f.Domain(),102),std::runtime_error);
+    f.f.service->ExitSafeMode();
+    EXPECT_TRUE(f.f.service->AuthorizeOrchardWalletTransaction(envelope,f.Domain(),102));
+}
 } // namespace dinero
 #endif
