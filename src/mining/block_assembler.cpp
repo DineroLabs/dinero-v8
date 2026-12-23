@@ -1352,7 +1352,8 @@ std::shared_ptr<const OrchardMiningTemplate> BlockAssembler::CreateOrchardBlock(
 }
 
 std::shared_ptr<const OrchardMiningTemplate> BlockAssembler::CreateOrchardBlock(
-    const std::string& coinbase_address, MiningChainstateReadGuard& chain_guard) {
+    const std::string& coinbase_address, MiningChainstateReadGuard& chain_guard,
+    std::span<const uint8_t> coinbase_extra) {
     auto pool_use = AcquireMempoolAccess();
     if (!chain_db_ || !pool_use.pool)
         throw std::runtime_error("Typed mining chain or pool unavailable");
@@ -1392,6 +1393,8 @@ std::shared_ptr<const OrchardMiningTemplate> BlockAssembler::CreateOrchardBlock(
         consensus::Script height_script;
         height_script.pushInt64(height);
         coinbase.vin.front().scriptSig = height_script.data();
+        coinbase.vin.front().scriptSig.insert(coinbase.vin.front().scriptSig.end(),
+            coinbase_extra.begin(), coinbase_extra.end());
         if (coinbase.vin.front().scriptSig.size() < 2) coinbase.vin.front().scriptSig.push_back(0);
         try {
             result = chain_guard.BuildOrchardTemplate(header, coinbase, bodies, height);

@@ -58,6 +58,77 @@ TEST(OrchardMiningRpc, AKeptBlockIsAnsweredAsRetainedNotRejected) {
     EXPECT_EQ(answer({BlockRejectCode::OK,"ok",hash,105,true,false},true)["code"].asString(),"block-rejected");
     EXPECT_TRUE(answer({BlockRejectCode::OK,"ok",other,105,false,false},false).isNull());
 }
+namespace {
+// Accepts any height and a rewind, as the daemon's own owner does.
+struct GeneratedBlockNotices final:RuntimeBlockNotifications {
+    unsigned published=0;
+    struct Block final:PreparedRuntimeBlockNotifications {
+        GeneratedBlockNotices& owner;explicit Block(GeneratedBlockNotices& value):owner(value){}
+        void PublishAfterCommit()noexcept override{++owner.published;}
+    };
+    struct Reorg final:PreparedRuntimeReorgNotifications {void Finish(RuntimeReorgProgress)noexcept override{}};
+    std::unique_ptr<PreparedRuntimeBlockNotifications> Prepare(
+        const RuntimeBlockBody&,uint32_t,RuntimeBlockDirection)override {return std::make_unique<Block>(*this);}
+    std::unique_ptr<PreparedRuntimeReorgNotifications> PrepareReorg(
+        std::shared_ptr<const RuntimeReorgPlan>)override {return std::make_unique<Reorg>();}
+};
+}
+TEST(OrchardMiningRpc, GenerateToAddressMinesAcrossOrchardActivation) {
+    OrchardRpcMiningFixture f;
+    const auto notices=std::make_shared<GeneratedBlockNotices>();
+    f.raw.f.service->setRuntimeBlockNotifications(notices);
+    din::Json params=din::arr();params.append(2);params.append(OrchardMiningPayout);
+    const auto result=::dinero::rpc::handle_generatetoaddress(nullptr,&f.raw.f.db,
+        ::dinero::rpc::MiningExtrasConfig{true,false,"",0},params);
+    ASSERT_FALSE(result.isMember("error"))<<result.toStyledString();
+    ASSERT_EQ(result["blocks"].size(),2u);EXPECT_EQ(notices->published,2u);
+    EXPECT_EQ(f.raw.f.service->GetActiveTip()->height,103u);
+    std::vector<std::vector<uint8_t>> scripts;
+    for(Json::ArrayIndex i=0;i<2;++i) {
+        const auto stored=ReadRuntimeBlockUnderLock(f.raw.f.db,f.raw.files.get(),
+            uint256::FromHexUnsafe(result["blocks"][i].asString()),102+i);
+        ASSERT_TRUE(stored.ok());ASSERT_TRUE(stored->IsOrchardProfile());
+        // The pending shield is mined in the first block, not left behind.
+        EXPECT_EQ(stored->Orchard().Transactions().size(),i==0?2u:1u);
+        scripts.push_back(stored->Orchard().Transactions().front().Historical().vin.front().scriptSig);
+        // Height push, then the 24-byte session and counter push (#458).
+        ASSERT_EQ(scripts.back().size(),27u);EXPECT_EQ(scripts.back()[2],24u);
+    }
+    EXPECT_TRUE(std::equal(scripts[0].begin()+3,scripts[0].begin()+19,scripts[1].begin()+3));
+    EXPECT_FALSE(std::equal(scripts[0].begin()+19,scripts[0].end(),scripts[1].begin()+19));
+}
+TEST(OrchardMiningRpc, GenerateToAddressReplacesAnInvalidatedOrchardBlock) {
+    OrchardRpcMiningFixture f;
+    f.raw.f.service->setRuntimeBlockNotifications(std::make_shared<GeneratedBlockNotices>());
+    din::Json params=din::arr();params.append(1);params.append(OrchardMiningPayout);
+    const auto mine=[&] {
+        const auto result=::dinero::rpc::handle_generatetoaddress(nullptr,&f.raw.f.db,
+            ::dinero::rpc::MiningExtrasConfig{true,false,"",0},params);
+        OrchardAdmissionFixture::Require(!result.isMember("error") && result["blocks"].size()==1);
+        return uint256::FromHexUnsafe(result["blocks"][0].asString());
+    };
+    const auto script=[&](const uint256& hash) {
+        const auto stored=ReadRuntimeBlockUnderLock(f.raw.f.db,f.raw.files.get(),hash,102);
+        OrchardAdmissionFixture::Require(stored.ok() && stored->IsOrchardProfile());
+        return stored->Orchard().Transactions().front().Historical().vin.front().scriptSig;
+    };
+    const auto first=mine();std::string error;
+    ASSERT_TRUE(f.raw.f.service->InvalidateBlock(first,error))<<error;
+    ASSERT_EQ(f.raw.f.service->GetActiveTip()->hash,f.raw.parent->hash);
+    // An identical block would still carry the invalid mark and never connect.
+    const auto second=mine();
+    EXPECT_NE(first,second);EXPECT_NE(script(first),script(second));
+    EXPECT_EQ(f.raw.f.service->GetActiveTip()->hash,second);
+}
+TEST(OrchardMiningRpc, OrdinaryJobCoinbaseCarriesOnlyTheHeight) {
+    OrchardRpcMiningFixture f;const auto job=f.Job();ASSERT_FALSE(job.isMember("error"));
+    auto header=f.Header(job);header.nonce=f.Nonce(job);
+    ASSERT_TRUE(f.Submit(job,header.nonce).isNull());
+    const auto stored=ReadRuntimeBlockUnderLock(f.raw.f.db,f.raw.files.get(),header.GetHash(),102);
+    ASSERT_TRUE(stored.ok());
+    EXPECT_EQ(stored->Orchard().Transactions().front().Historical().vin.front().scriptSig,
+        (std::vector<uint8_t>{1,102}));
+}
 TEST(OrchardMiningRpc, LegacyGbtRefusesAtBoundaryAndCapablePoolGetsTypedContract) {
     OrchardRpcMiningFixture f;din::Json p;p["address"]=OrchardMiningPayout;
     const auto legacy=::rpc_getblocktemplate_v14(f.execution,p);

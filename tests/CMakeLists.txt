@@ -18821,6 +18821,13 @@ if(UNIX AND DINERO_BUILD_ORCHARD_BACKEND AND TARGET test_orchard_wallet_cycle_da
 endif()
 
 if(UNIX AND DINERO_BUILD_ORCHARD_BACKEND AND TARGET test_orchard_wallet_cycle_daemon AND TARGET migrate_shielded_datadir)
+  add_test(NAME GenerateOrchardRestart
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/integration/test_generate_orchard_restart.py
+      $<TARGET_FILE:test_orchard_wallet_cycle_daemon> $<TARGET_FILE:migrate_shielded_datadir>)
+  set_tests_properties(GenerateOrchardRestart PROPERTIES LABELS "integration;mining;orchard;restart;regression" TIMEOUT 240 RUN_SERIAL TRUE)
+endif()
+
+if(UNIX AND DINERO_BUILD_ORCHARD_BACKEND AND TARGET test_orchard_wallet_cycle_daemon AND TARGET migrate_shielded_datadir)
   add_test(NAME PhoneRollbackWarning
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/integration/test_phone_rollback_warning.py
       $<TARGET_FILE:test_orchard_wallet_cycle_daemon> $<TARGET_FILE:migrate_shielded_datadir>)

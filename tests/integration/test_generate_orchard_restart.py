@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""generatetoaddress across Orchard activation, invalidation and restart.
+
+Runs the real daemon and HTTP RPC on the fixture's regtest schedule, where
+Orchard activates at height 102. The merkle root is the #458 gate: the target
+and its replacement are each the first block a fresh process mines on the same
+parent, so only the random per-process extranonce session can separate them.
+The block hash also depends on the clock and would not prove that.
+"""
+
+import shutil
+import sys
+
+from test_orchard_daemon_wallet_cycle import Node
+
+
+def main():
+    assert len(sys.argv) == 3
+    node = Node(sys.argv[1], sys.argv[2])
+    print(f"Private isolated evidence: {node.root}", flush=True)
+    try:
+        node.start()
+        created = node.rpc("wallet.createhd", [node.wallet, 12, "", node.password])
+        assert created["success"] is True
+        created.clear()  # Never archive mnemonic material.
+        assert node.rpc("wallet.unlock", [node.password, 3600])["success"] is True
+        address = node.rpc("wallet.getnewaddress", ["taproot", "orchard generate"])["address"]
+        node.generate(101, address)
+        node.migrate_storage()  # Orchard blocks need the separated layout.
+        node.generate(2, address)
+        print("PASS generatetoaddress mined across Orchard activation", flush=True)
+        parent = node.mine(address)
+        assert node.rpc("getblockcount") == 104
+        print("PASS mining.getjob extended the generated chain", flush=True)
+
+        node.stop()
+        node.start()
+        target, = node.generate(1, address)
+        target_header = node.rpc("getblockheader", [target])
+        node.rpc("blockchain.invalidateblock", [target])
+        assert node.rpc("getbestblockhash") == parent
+
+        node.stop()
+        node.start()
+        assert node.rpc("getbestblockhash") == parent
+        replacement, = node.generate(1, address)
+        header = node.rpc("getblockheader", [replacement])
+        assert header["previousblockhash"] == target_header["previousblockhash"] == parent
+        assert header["merkleroot"] != target_header["merkleroot"], "coinbase repeated across restart"
+        assert replacement != target
+        node.stop()
+        print("PASS generatetoaddress replaced an invalidated Orchard block after restart", flush=True)
+    finally:
+        if node.process is not None and node.process.poll() is None:
+            node.stop()
+    shutil.rmtree(node.root)
+
+
+if __name__ == "__main__":
+    main()
