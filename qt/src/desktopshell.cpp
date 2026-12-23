@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The Dinero Developers
 // Distributed under the MIT software license, see the accompanying file COPYING.
 #include "desktopshell.h"
+#include "nodeicon.h"
 #include "desktopstyle.h"
 #include "mainwindow.h"
 #include "cmdkpanel.h"
@@ -198,7 +199,8 @@ void DesktopShell::buildRail(QHBoxLayout* content) {
             buttons.insert(i,b);
             b->setCheckable(true);
             b->setIcon(pages->tabIcon(i));
-        }else b->setIcon(pages->tabIcon(indexes.value(key=="node"?"Pool":"UTXOs",-1)));
+        }else if(key=="node")b->setIcon(nodeIcon());
+        else b->setIcon(pages->tabIcon(indexes.value("UTXOs",-1)));
         b->setToolTip(name);
         stack->addWidget(b);
         picker->addItem(b->icon(),name,key);

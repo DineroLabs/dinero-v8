@@ -249,6 +249,7 @@ private:
   void updateSv2Display(const QString& event, const QJsonObject& data);
   void updateMiningOutputCinematicFrame();
   void updateWalletSwitcherState();
+  void updateWalletLockDisplay();
   bool shouldIgnoreWalletScopedResult(const QString& method) const;
   class PrivateCovenantWidget* privateCovenantWidget_ = nullptr;
   void bindWalletScopedState(const QString& walletName);
@@ -769,7 +770,8 @@ private:
   QPushButton* btnBrowseDaemon_;    // Browse for dinerod binary
 
   // Wallet lock/unlock (single toggle button with status in text)
-  QPushButton* btnWalletLock_;      // Shows status + toggles Lock/Unlock
+  QPushButton* btnWalletLock_;
+  QLabel* walletLockState_ = nullptr;
   QFrame* recoveryReminder_ = nullptr;  // "your recovery words are not confirmed" (recoverywordspolicy.h)
   QFrame* setAsideNotice_ = nullptr;  // records removed when a recovered wallet was set up (walletsetaside.h)
   QLabel* lblSetAsideNotice_ = nullptr;
@@ -957,7 +959,7 @@ private:
   double cachedP2mrBalance_ = 0.0;
   double cachedShieldedBalance_ = 0.0;
   bool cachedShieldedRetired_ = false;
-  double cachedPendingBalance_ = 0.0;
+  QString pendingPublicText_; // Advisory, never included in the spendable balance.
   double cachedMiningBalance_ = 0.0;
   bool cachedMiningActive_ = false;
   QString lastMiningReadinessFingerprint_;

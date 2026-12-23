@@ -6907,6 +6907,66 @@ Hedef adresi girin:</translation>
         <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
         <translation>“%1” cüzdanının parmak izi, kurtarma sözcüklerinden ve varsa ek parola ifadesinden oluşturulur. Cüzdan adı ne olursa olsun her cihazda aynıdır.</translation>
     </message>
+    <message>
+        <source>Unlock Wallet</source>
+        <translation>Cüzdan kilidini aç</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>Ücret (DIN)</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>Cüzdan oluştur / acil kurtarma</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>Cüzdan oluştur/geri yükle</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>Bekleyen herkese açık bakiye değişimi</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>Ücretler ve para üstü dahil, onay bekleyen herkese açık ödemelerin net değişimi. Özel notları ve madencilik ödüllerini içermez.</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>Olgunlaşan ödüller</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>Her madencilik ödülü 100 onaydan sonra kullanılabilir.</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Bildirilmedi</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Yok</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>Net sıfır</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>Kilidi açık</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>Cüzdanı kilitle</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>Cüzdanı yenile</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -9586,6 +9646,42 @@ Kesinlikle emin misiniz?</translation>
         <source>Applying safe automatic limits…</source>
         <translation>Güvenli otomatik sınırlar uygulanıyor…</translation>
     </message>
+    <message>
+        <source>Peer networking paused</source>
+        <translation>Eş ağı duraklatıldı</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>Doğrudan gelen bağlantılar etkin</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Doğrudan adres duyuruldu</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>Doğrudan gelen bağlantı onaylanmadı</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>Yedek aktarıcı bağlantısı kayıtlı</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>Yedek aktarıcı bağlantısı kullanılabilir</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>Yedek aktarıcı bağlantısının durumu bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>Doğrudan erişim denetleniyor</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>Yedek aktarıcı bağlantısı denetleniyor</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::ContributionSection</name>
@@ -9641,6 +9737,14 @@ Kesinlikle emin misiniz?</translation>
         <location filename="../src/contributionsection.cpp" line="117"/>
         <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
         <translation>İsteğe bağlı bir katkı göstergesidir — güvenlik derecelendirmesi değildir. NAT arkasındaki düğümler güvenli kalır.</translation>
+    </message>
+    <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>Düğümünüzün başlatılmasından bu yana imzalı ve imzasız aktarıcı duyuruları.</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>Aktarıcılardan gelen ipuçları</translation>
     </message>
 </context>
 <context>
@@ -9954,6 +10058,438 @@ Bu, yapılandırdığınız önyükleme eşlerinden biridir. Yalnızca hata ayı
         <source>Tor active</source>
         <translation>Tor etkin</translation>
     </message>
+    <message>
+        <source>My node</source>
+        <translation>Düğümüm</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>Blok yüksekliği</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>Başlatmadan bu yana atlananlar dahil tüm alışverişler içindeki başarılı doğrudan bağlantılar. Döküm için Gelişmiş ayrıntılara bakın.</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>NAT delme</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>OTOMATİK DUYURULAR</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>Doğrudan</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>Bu düğümün kendi adreslerini eşlere duyuran mesajlar.</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>Aktarıcı ipuçları</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>Bu düğümün kayıtlı aktarıcıları üzerinden giden yolları duyuran mesajlar.</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>İmzalı ipuçları</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>Bu düğümün aktarıcı yollarına ilişkin imzalı duyurular. İletilen ipuçları dahil değildir.</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>Düğümün başlatılmasından bu yana alıcı başına giden mesajlar. Teslimat onaylanmamıştır.</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>AĞ YOLLARI</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>Port eşleme</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>Yedek aktarıcı bağlantısı</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>Tor hizmeti</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>Aktarıcı verileri</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>Bu derlemenin ana ağda şifreli aktarıcı trafiğini destekleyip desteklemediği. Kayıt ayrı gösterilir.</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>NAT denetimine yanıt veren sunucular. İki yanıt, yönlendiricinin bağlantıları nasıl eşlediğini belirlemeye yardımcı olur.</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>DÜĞÜM KİMLİĞİ</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>Kimliği kopyala</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>Düğüm kimliğinin tamamını kopyala</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>NAT DELME</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>YEREL HİZMETLER</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>Düğüm bekleniyor</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Eş yükseklikleri bekleniyor</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>Eş tahminiyle eşleşiyor</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>Eş tahmininden %1 geride</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>Eş tahmininden %1 ileride</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Çevrimdışı</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>Ağ duraklatıldı</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Bağlandı</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>Eş yok</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Kontrol ediliyor…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>Dinero hizmeti yanıt vermiyor.</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  %1 gelen</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  %1 giden</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>Deneme yok</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%2 içinde %1</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Bildirilmedi</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>Düğümün başlatılmasından bu yana</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>Düğümün başlatılmasından bu yana başarılı</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>%1 zaman aşımı</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>%1 reddedildi</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>%1 eşleşmedi</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>%1 atlandı</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>Döküm bildirilmedi</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+Son atlama — yönlendirici farklı hedefler için farklı portlar atadı.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+Son atlama — iki düğüm aynı herkese açık IPv4 adresini paylaşıyordu.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+Son atlama — düğümlerin ortak bir IP sürümü yoktu.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+Son atlama — bir düğümün kullanılabilir adresi yoktu.</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>Henüz gönderilmedi</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>Son gönderim %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>Az önce gönderildi</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>Son gönderim %1 dk önce</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>Son gönderim %1 sa önce</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>Doğrulandı</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>Denetleniyor</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Doğrulanmadı</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>Dinliyor</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>Dinlemiyor</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · 1 oturum</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · %1 oturum</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Etkin</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>İstendi</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Kapalı</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>Hedeften bağımsız</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>Hedefe bağımlı</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Bilinmiyor</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>%1 kayıtlı</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>Uygun</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>Kayıtlı değil</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Destekleniyor</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Desteklenmiyor</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>1 sunucu yanıt verdi</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>Yanıt yok</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>%1 sunucu yanıt verdi</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>Düğüm kimliği bildirilmedi</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>Eş ağı devre dışı.</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>Doğrudan bağlantı alınıyor</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>Doğrudan erişilebilirlik doğrulandı</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Doğrudan adres duyuruldu</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>Yedek aktarıcı bağlantısına kayıtlı</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>Giden eşler bağlı</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>Doğrudan bağlantı bekleniyor</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>Ağ yolları denetleniyor…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>Port %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>Aktarıcı hizmeti etkin  ·  %1 kayıt  ·  %2 bekleme süresinde</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>Aktarıcı hizmeti açık</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>Aktarıcı hizmeti etkin değil</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>Aktarıcı hizmeti  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>Madencilik kapalı</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>Madencilik  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>Madencilik  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>Uygulama çalışma süresi  %1 sa %2 dk</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>Dinamik P2P  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>Dinamik P2P  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>Dinamik P2P  ·  %1  ·  %2 etkin, %3 hazır, %4 düşürülecek</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::MyNodeDashboard</name>
@@ -9974,6 +10510,30 @@ Bu, yapılandırdığınız önyükleme eşlerinden biridir. Yalnızca hata ayı
         <location filename="../src/mynodedashboard.cpp" line="87"/>
         <source>Hide advanced details</source>
         <translation>Gelişmiş ayrıntıları gizle</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>Düğüm</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Ağ</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>Eşler</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>Trafik</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>Keşif</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>Topoloji</translation>
     </message>
 </context>
 <context>
@@ -10155,6 +10715,78 @@ Bu, yapılandırdığınız önyükleme eşlerinden biridir. Yalnızca hata ayı
     <message>
         <source>This month: %1 GB of %2 GB relayed.</source>
         <translation>Bu ay %2 GB kotanın %1 GB kadarı aktarıldı.</translation>
+    </message>
+    <message>
+        <source>Chain and network settings</source>
+        <translation>Zincir ve ağ ayarları</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>Zorluk</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>Medyan ücret oranı</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>Aktarıcı ayarları bekleniyor…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>Aktarıcı ayarları uygulanıyor…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>Yerel yükseklik  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>Eş tahmini  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>%L1 işlem  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Eş yükseklikleri bekleniyor</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>Yerel yükseklik bekleniyor</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● Eş tahmininden 1 blok geride</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● Eş tahmininden %L1 blok geride</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● Eş tahmininden 1 blok ileride</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● Eş tahmininden %L1 blok ileride</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>Bu düğüm aktarıcı ayarlarını desteklemiyor.</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>Aktarıcı ayarları uygulanmadı. Düğüm izinlerini denetleyip yeniden deneyin.</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>Aktarıcı hizmeti açık.</translation>
     </message>
 </context>
 <context>
@@ -11900,6 +12532,13 @@ Taproot adresleri geri yüklendi. P2MR fonları için Cüzdan bölümünü açı
     <message>
         <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Bu kayıt hiç onaylanmamış bir ödemeydi. Aynı kişiye yeniden ödeme yapmadan önce kendisiyle teyit edin: eski bir ödeme daha sonra yine de onaylanabilir.</translation>
+    </message>
+</context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>EŞLER</translation>
     </message>
 </context>
 </TS>

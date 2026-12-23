@@ -4282,6 +4282,70 @@ Voer het bestemmingsadres in:</translation>
         <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
         <translation>De vingerafdruk van ‘%1’ wordt afgeleid van de herstelwoorden en de eventuele extra wachtwoordzin. De vingerafdruk is op elk apparaat dezelfde, ongeacht de naam van de wallet.</translation>
     </message>
+    <message>
+        <source>Unlock Wallet</source>
+        <translation>Wallet ontgrendelen</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>Kosten (DIN)</translation>
+    </message>
+    <message>
+        <source>Single wallet mode: use one default wallet. Restore is emergency-only.</source>
+        <translation>Enkele-walletmodus: gebruik één standaardwallet. Herstel is alleen voor noodgevallen.</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>Wallet maken / noodherstel</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>Wallet maken/herstellen</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>Wachtende openbare saldoverandering</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>Nettowijziging door openbare betalingen die op bevestiging wachten, inclusief kosten en wisselgeld. Privénotities en miningbeloningen zijn uitgesloten.</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>Rijpende beloningen</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>Elke miningbeloning komt na 100 bevestigingen beschikbaar.</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Niet gemeld</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Geen</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>Netto nul</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>Ontgrendeld</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>Wallet vergrendelen</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>Wallet vernieuwen</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6356,6 +6420,42 @@ Code: %1</translation>
         <source>Applying safe automatic limits…</source>
         <translation>Veilige automatische limieten toepassen…</translation>
     </message>
+    <message>
+        <source>Peer networking paused</source>
+        <translation>Peernetwerk gepauzeerd</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>Directe inkomende verbindingen actief</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Direct adres aangekondigd</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>Directe inkomende verbinding onbevestigd</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>Relayterugval geregistreerd</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>Relayterugval mogelijk</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>Relayterugval onbekend</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>Directe toegang controleren</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>Relayterugval controleren</translation>
+    </message>
 </context>
 <context>
     <name>VaultPanel</name>
@@ -7669,6 +7769,78 @@ Je Taproot-adressen zijn hersteld. Om P2MR-tegoeden te herstellen, open je Walle
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>Deze oudere daemon ondersteunt geen Tor-bediening tijdens gebruik. Gewoon P2P blijft normaal werken.</translation>
     </message>
+    <message>
+        <source>Chain and network settings</source>
+        <translation>Blockchain- en netwerkinstellingen</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>Moeilijkheid</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>Mediaan kostentarief</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>Wachten op relayinstellingen…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>Relayinstellingen toepassen…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>Lokale hoogte  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>Peerschatting  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>%L1 tx  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Wachten op peerhoogtes</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>Wachten op lokale hoogte</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● 1 blok achter de peerschatting</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● %L1 blokken achter de peerschatting</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● 1 blok voor de peerschatting</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● %L1 blokken voor de peerschatting</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>Deze node ondersteunt geen relayinstellingen.</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>De relayinstellingen zijn niet toegepast. Controleer de noderechten en probeer opnieuw.</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>Relaydienst ingeschakeld.</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::IdentitySection</name>
@@ -7732,6 +7904,438 @@ Je Taproot-adressen zijn hersteld. Om P2MR-tegoeden te herstellen, open je Walle
         <source>Direct connection unavailable</source>
         <translation>Directe verbinding niet beschikbaar</translation>
     </message>
+    <message>
+        <source>My node</source>
+        <translation>Mijn node</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>Blokhoogte</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>Geslaagde directe verbindingen uit alle uitwisselingen sinds het starten, inclusief overgeslagen uitwisselingen. Zie Geavanceerde details voor de uitsplitsing.</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>NAT-holepunching</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>AUTOMATISCHE AANKONDIGINGEN</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>Direct</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>Berichten die de eigen adressen van deze node aan peers bekendmaken.</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>Relayaanwijzingen</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>Berichten die routes via de geregistreerde relays van deze node aankondigen.</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>Ondertekende aanwijzingen</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>Ondertekende aankondigingen van de relayroutes van deze node. Doorgestuurde aanwijzingen zijn uitgesloten.</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>Uitgaande berichten per ontvanger sinds het starten van de node. Bezorging is niet bevestigd.</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>NETWERKPADEN</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>Poorttoewijzing</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>Relayterugval</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>Tor-dienst</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>Relaygegevens</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>Of deze versie versleuteld relayverkeer op mainnet ondersteunt. Registratie wordt afzonderlijk getoond.</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>Servers die de NAT-controle beantwoordden. Twee antwoorden helpen vaststellen hoe de router verbindingen toewijst.</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>NODE-ID</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>ID kopiëren</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>Volledige node-ID kopiëren</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>NAT-HOLEPUNCHING</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>LOKALE DIENSTEN</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>Wachten op de node</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Wachten op peerhoogtes</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>Komt overeen met de peerschatting</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>%1 achter de peerschatting</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>%1 voor de peerschatting</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Offline</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>Netwerk gepauzeerd</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Verbonden</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>Geen peers</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Controleren…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>De Dinero-dienst reageert niet.</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  %1 inkomend</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  %1 uitgaand</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>Geen pogingen</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 van %2</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Niet gemeld</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>Sinds het starten van de node</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>Geslaagd sinds het starten van de node</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>%1 verlopen</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>%1 geweigerd</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>%1 komen niet overeen</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>%1 overgeslagen</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>Geen uitsplitsing gemeld</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+Laatst overgeslagen — een router wees verschillende poorten toe aan verschillende bestemmingen.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+Laatst overgeslagen — beide nodes deelden een openbaar IPv4-adres.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+Laatst overgeslagen — de nodes hadden geen gemeenschappelijke IP-versie.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+Laatst overgeslagen — één node had geen bruikbaar adres.</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>Nog niets verzonden</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>Laatst verzonden %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>Zojuist verzonden</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>Laatst verzonden %1 min geleden</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>Laatst verzonden %1 u geleden</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>Geverifieerd</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>Controleren</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Niet geverifieerd</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>Luistert</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>Luistert niet</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · 1 sessie</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · %1 sessies</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Actief</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>Aangevraagd</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Uit</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>Bestemmingsonafhankelijk</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>Bestemmingsafhankelijk</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Onbekend</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>%1 geregistreerd</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>Geschikt</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>Niet geregistreerd</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Ondersteund</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Niet ondersteund</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>1 server antwoordde</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>Geen antwoorden</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>%1 servers antwoordden</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>Node-ID niet gemeld</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>Het peernetwerk is uitgeschakeld.</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>Ontvangt directe verbindingen</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>Directe bereikbaarheid geverifieerd</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Direct adres aangekondigd</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>Geregistreerd voor relayterugval</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>Uitgaande peers verbonden</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>Wachten op een directe verbinding</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>Netwerkpaden controleren…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>Poort %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>Relaydienst actief  ·  %1 registraties  ·  %2 in respijtperiode</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>Relaydienst ingeschakeld</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>Relaydienst inactief</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>Relaydienst  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>Mining uit</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>Mining  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>Mining  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>App actief sinds  %1 u %2 min</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>Dynamische P2P  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>Dynamische P2P  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>Dynamische P2P  ·  %1  ·  %2 actief, %3 gereed, %4 af te schalen</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::ContributionSection</name>
@@ -7774,6 +8378,14 @@ Je Taproot-adressen zijn hersteld. Om P2MR-tegoeden te herstellen, open je Walle
     <message>
         <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
         <translation>Optionele bijdrage-indicator, geen beveiligingsbeoordeling. Nodes achter NAT blijven veilig.</translation>
+    </message>
+    <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>Ondertekende en niet-ondertekende relayaankondigingen van uw node sinds het starten.</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>Aanwijzingen van relays</translation>
     </message>
 </context>
 <context>
@@ -7875,6 +8487,30 @@ Je Taproot-adressen zijn hersteld. Om P2MR-tegoeden te herstellen, open je Walle
     <message>
         <source>Hide advanced details</source>
         <translation>Geavanceerde details verbergen</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>Node</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Netwerk</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>Peers</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>Verkeer</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>Ontdekking</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>Topologie</translation>
     </message>
 </context>
 <context>
@@ -8018,6 +8654,13 @@ Je Taproot-adressen zijn hersteld. Om P2MR-tegoeden te herstellen, open je Walle
     <message>
         <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Het was een betaling die nooit is bevestigd. Overleg eerst met de ontvanger voordat je dezelfde persoon opnieuw betaalt: een oude betaling kan later alsnog worden bevestigd.</translation>
+    </message>
+</context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>PEERS</translation>
     </message>
 </context>
 </TS>

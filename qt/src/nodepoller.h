@@ -113,7 +113,7 @@ private:
     QVector<HintRow> pending_hints_;
     DynamicP2POverview pending_dynamic_p2p_;
 
-    // Daemon-reachable state machine. degraded == 3 consecutive RPC
+    // Daemon-reachable state machine. degraded == 3 consecutive getnetworkinfo
     // failures.
     int  consecutive_failures_{0};
     bool degraded_{false};
@@ -149,7 +149,6 @@ private:
     qint64 last_relay_bytes_total_{0};
     bool   have_baseline_{false};
 
-    int    relay_hints_sent_{0};
     int    relay_hints_received_relay_{0};
 
     // Phase 2b — real values from getnetworkinfo.relay, replacing Phase 2a

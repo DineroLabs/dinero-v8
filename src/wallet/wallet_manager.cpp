@@ -3650,6 +3650,16 @@ bool WalletManager::isAddressMine(const std::string& addr) const {
     return false;
 }
 
+std::set<std::string> WalletManager::DatabaseLease::PublicScriptHexes() const {
+    // Same two sources as isScriptMine, with checked reads. A failed read
+    // must not be presented as an empty wallet.
+    PoolStatement rows(db_, "SELECT lower(script_pubkey) FROM addresses WHERE length(script_pubkey)>0 "
+                            "UNION ALL SELECT lower(hex(script_pubkey)) FROM watch_scripts WHERE length(script_pubkey)>0");
+    std::set<std::string> scripts;
+    while (rows.Row()) scripts.emplace(rows.ColumnText(0));
+    return scripts;
+}
+
 bool WalletManager::isScriptMine(const std::string& script_pubkey) const {
     if (current_wallet_id_ == -1 || !db_) {
         return false;
@@ -5095,15 +5105,68 @@ WalletManager::DatabaseLease::UnenrolledLegacyTransparentScanHeight() const {
         "SELECT last_scanned_height FROM sync_meta WHERE id=1");
 }
 
+namespace {
+// The v2 full-node index keeps ONE delivery receipt for the whole data folder
+// (runtime_index_delivery.cpp, "DNUI01"): a 6-byte magic, a 2-byte
+// little-endian identity length, the owning wallet's identity, its progress,
+// then SHA-256 of everything before it. Returns the owner an intact receipt
+// names. A missing, damaged or differently framed receipt names nobody.
+std::optional<std::string> V2IndexReceiptOwner(const dinero::UTXOIndex& index) {
+    if (index.IsFullArchiveV3MetadataOnly()) return std::nullopt;
+    static constexpr std::string_view magic = "DNUI01";
+    const auto receipt = index.GetMetadata("runtime_delivery:v1:receipt");
+    if (!receipt || receipt->size() < magic.size() + 2 + SHA256_DIGEST_LENGTH) return std::nullopt;
+    const std::string_view payload(receipt->data(), receipt->size() - SHA256_DIGEST_LENGTH);
+    std::array<uint8_t, SHA256_DIGEST_LENGTH> digest{};
+    if (!::SHA256(reinterpret_cast<const uint8_t*>(payload.data()), payload.size(), digest.data()) ||
+        std::memcmp(digest.data(), receipt->data() + payload.size(), digest.size()) != 0 ||
+        payload.substr(0, magic.size()) != magic)
+        return std::nullopt;
+    const size_t length = size_t(uint8_t(payload[magic.size()])) |
+                          size_t(uint8_t(payload[magic.size() + 1])) << 8;
+    if (!length || length > payload.size() - magic.size() - 2) return std::nullopt;
+    return std::string(payload.substr(magic.size() + 2, length));
+}
+
+// This wallet's identity as delivery receipts record it, or nothing when the
+// wallet has none. Read-only: an identity is never created here.
+std::optional<std::string> ExistingDeliveryIdentityText(sqlite3* db) {
+    if (!LegacyMigrationColumn(db, "runtime_delivery_id")) return std::nullopt;
+    LegacyMigrationStatement identity(db, "SELECT runtime_delivery_id FROM wallet_meta WHERE id=1");
+    if (sqlite3_step(identity.stmt) != SQLITE_ROW)
+        throw std::runtime_error("Wallet identity metadata unavailable");
+    const int type = sqlite3_column_type(identity.stmt, 0);
+    if (type == SQLITE_NULL) return std::nullopt;
+    const auto* bytes = static_cast<const uint8_t*>(sqlite3_column_blob(identity.stmt, 0));
+    if (type != SQLITE_BLOB || sqlite3_column_bytes(identity.stmt, 0) != 32 || !bytes ||
+        std::all_of(bytes, bytes + 32, [](uint8_t byte) { return byte == 0; }))
+        throw std::runtime_error("Wallet identity malformed");
+    static constexpr char hex[] = "0123456789abcdef";
+    std::string text = "DNWI01:";
+    for (size_t i = 0; i < 32; ++i) { text += hex[bytes[i] >> 4]; text += hex[bytes[i] & 15]; }
+    return text;
+}
+} // namespace
+
 bool WalletManager::DatabaseLease::LegacyV3UpgradeRequired() const {
+    const dinero::UTXOIndex* index = nullptr;
     {
         std::lock_guard<std::recursive_mutex> lock(owner_.database_lifecycle_mutex_);
         if (!owner_.full_archive_v2_legacy_source_) return false;
+        index = owner_.utxo_index_;
     }
     const auto state = LegacyTransparentState();
     if (state == WalletManager::LegacyTransparentState::Pending) return true;
-    return state == WalletManager::LegacyTransparentState::Absent &&
-           UnenrolledLegacyTransparentScanHeight().has_value();
+    if (state == WalletManager::LegacyTransparentState::Absent &&
+        UnenrolledLegacyTransparentScanHeight().has_value()) return true;
+    // Once another wallet owns the folder's single v2 receipt, delivery
+    // refuses this wallet at every block and its rows stop where it was last
+    // served. Only the v3 index gives each wallet a receipt of its own.
+    if (!index) return false;
+    const auto owner = V2IndexReceiptOwner(*index);
+    if (!owner) return false;
+    const auto identity = ExistingDeliveryIdentityText(db_);
+    return identity && *identity != *owner;
 }
 
 void WalletManager::DatabaseLease::RequireLegacyTransparentFinancialReady() const {

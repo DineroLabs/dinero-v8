@@ -39,8 +39,8 @@ private Q_SLOTS:
 
         QVERIFY(toggle->isEnabled());
         QVERIFY(toggle->isChecked());
-        QVERIFY(summary->text().contains(QStringLiteral("Direct active")));
-        QVERIFY(summary->text().contains(QStringLiteral("Relay fallback ready")));
+        QVERIFY(summary->text().contains(QStringLiteral("Direct address advertised")));
+        QVERIFY(summary->text().contains(QStringLiteral("Relay fallback eligible")));
         QVERIFY(summary->text().contains(QStringLiteral("Tor active")));
     }
 

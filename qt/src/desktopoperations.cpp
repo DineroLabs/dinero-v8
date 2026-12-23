@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The Dinero Developers
 // Distributed under the MIT software license, see the accompanying file COPYING.
 #include "desktopshell.h"
+#include "nodeicon.h"
 #include "desktopstyle.h"
 #include "mainwindow.h"
 #include "miningcinema.h"
@@ -357,6 +358,7 @@ void DesktopShell::openNode(){
     panel->setWindowFlag(Qt::Window);
     panel->setAttribute(Qt::WA_DeleteOnClose);
     panel->setWindowTitle(tr("Dinero · My node"));
+    panel->setWindowIcon(nodeIcon(QColor("#ffab52")));
     panel->setObjectName("desktopNode");
     panel->setLocalMiningProvider([owner=win]{
         LocalMiningState s;
