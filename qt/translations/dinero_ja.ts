@@ -4282,6 +4282,70 @@ Enter destination address:</source>
         <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
         <translation>「%1」のフィンガープリントは復元用の単語と、設定されている場合は追加のパスフレーズから生成されます。ウォレットの名前にかかわらず、すべての端末で同じです。</translation>
     </message>
+    <message>
+        <source>Unlock Wallet</source>
+        <translation>ウォレットのロック解除</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>手数料（DIN）</translation>
+    </message>
+    <message>
+        <source>Single wallet mode: use one default wallet. Restore is emergency-only.</source>
+        <translation>単一ウォレットモードでは、既定のウォレットを1つ使用します。復元は緊急時のみ行ってください。</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>ウォレット作成 / 緊急復元</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>ウォレットの作成/復元</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>未承認の公開残高の変動</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>承認待ちの公開支払いによる純変動です。手数料とお釣りを含みます。プライベートノートとマイニング報酬は含みません。</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>成熟待ちの報酬</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>各マイニング報酬は100承認後に利用可能になります。</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>報告なし</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>なし</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>純変動ゼロ</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>ロック解除済み</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>ウォレットをロック</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>ウォレットを更新</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6356,6 +6420,42 @@ Code: %1</source>
         <source>Applying safe automatic limits…</source>
         <translation>安全な自動制限を適用中…</translation>
     </message>
+    <message>
+        <source>Peer networking paused</source>
+        <translation>ピアネットワークは一時停止中</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>直接の受信接続が有効</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>直接接続用アドレスを通知済み</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>直接の受信接続は未確認</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>リレーフォールバック登録済み</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>リレーフォールバックを利用可能</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>リレーフォールバックの状態は不明</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>直接アクセスを確認中</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>リレーフォールバックを確認中</translation>
+    </message>
 </context>
 <context>
     <name>VaultPanel</name>
@@ -7669,6 +7769,78 @@ Taproot アドレスは復元済みです。P2MR 資金を復元するには「�
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>このデーモンは古く、稼働中の Tor 操作に対応していません。通常の P2P は正常に継続しています。</translation>
     </message>
+    <message>
+        <source>Chain and network settings</source>
+        <translation>チェーンとネットワークの設定</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>難易度</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>手数料率の中央値</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>リレー設定を待機中…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>リレー設定を適用中…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>ローカルの高さ  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>ピアの推定値  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>%L1件の取引  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>ピアの高さを待機中</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>ローカルの高さを待機中</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● ピアの推定値より1ブロック遅れ</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● ピアの推定値より%L1ブロック遅れ</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● ピアの推定値より1ブロック先行</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● ピアの推定値より%L1ブロック先行</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>このノードはリレー設定をサポートしていません。</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>リレー設定が適用されませんでした。ノードの権限を確認して再試行してください。</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>リレーサービスは有効です。</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::IdentitySection</name>
@@ -7732,6 +7904,438 @@ Taproot アドレスは復元済みです。P2MR 資金を復元するには「�
         <source>Direct connection unavailable</source>
         <translation>直接接続は利用できません</translation>
     </message>
+    <message>
+        <source>My node</source>
+        <translation>マイノード</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>ブロック高</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>起動以降の全交換に対する直接接続の成功数です。スキップした交換も含みます。内訳は詳細情報をご覧ください。</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>NATホールパンチング</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>自動ブロードキャスト</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>直接</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>このノード自身のアドレスをピアに通知するメッセージです。</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>リレー経路情報</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>このノードに登録されたリレーを経由する経路を通知するメッセージです。</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>署名付き経路情報</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>このノードのリレー経路の署名付き通知です。転送した情報は含みません。</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>ノード起動以降の送信先ごとの送信メッセージ数です。配信は確認されていません。</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>ネットワーク経路</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>ポートマッピング</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>リレーフォールバック</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>Torサービス</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>リレーデータ</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>このビルドがmainnetで暗号化されたリレー通信をサポートするかを示します。登録状況は別に表示します。</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>NAT確認に応答したサーバーです。2件の応答から、ルーターによる接続のマッピングを判別できます。</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>ノードID</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>IDをコピー</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>ノードID全体をコピー</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>NATホールパンチング</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>ローカルサービス</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>ノードを待機中</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>ピアの高さを待機中</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>ピアの推定値と一致</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>ピアの推定値より%1遅れ</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>ピアの推定値より%1先行</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>オフライン</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>ネットワークは一時停止中</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>接続済み</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>ピアなし</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>確認中…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>Dineroサービスが応答していません。</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  受信 %1</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  送信 %1</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>試行なし</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%2中%1</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>報告なし</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>ノード起動以降</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>ノード起動以降の成功数</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>タイムアウト %1</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>拒否 %1</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>不一致 %1</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>スキップ %1</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>内訳の報告なし</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+直近のスキップ — ルーターが宛先ごとに異なるポートを割り当てました。</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+直近のスキップ — 両ノードが同じ公開IPv4アドレスを共有していました。</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+直近のスキップ — ノード間で共通のIPバージョンがありませんでした。</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+直近のスキップ — 一方のノードに利用可能なアドレスがありませんでした。</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>まだ送信されていません</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>最終送信 %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>たった今送信</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>最終送信は%1分前</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>最終送信は%1時間前</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>検証済み</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>確認中</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>未検証</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>待ち受け中</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>待ち受けなし</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · 1セッション</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · %1セッション</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>有効</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>要求済み</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>オフ</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>宛先非依存</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>宛先依存</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>不明</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>登録済み %1</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>利用可能</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>未登録</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>サポートあり</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>サポートなし</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>1台のサーバーが応答</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>応答なし</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>%1台のサーバーが応答</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>ノードIDの報告なし</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>ピアネットワークは無効です。</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>直接接続を受信中</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>直接到達性を検証済み</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>直接接続用アドレスを通知済み</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>リレーフォールバック登録済み</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>送信ピアに接続済み</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>直接接続を待機中</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>ネットワーク経路を確認中…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>ポート %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>リレーサービス稼働中  ·  登録 %1  ·  猶予期間中 %2</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>リレーサービスは有効です</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>リレーサービスは非稼働です</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>リレーサービス  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>マイニング停止中</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>マイニング  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>マイニング  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>アプリの稼働時間  %1時間%2分</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>動的P2P  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>動的P2P  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>動的P2P  ·  %1  ·  アクティブ %2、準備済み %3、降格待ち %4</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::ContributionSection</name>
@@ -7774,6 +8378,14 @@ Taproot アドレスは復元済みです。P2MR 資金を復元するには「�
     <message>
         <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
         <translation>任意の貢献度指標で、セキュリティ評価ではありません。NAT 配下のノードも安全です。</translation>
+    </message>
+    <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>ノード起動以降の、署名付きおよび署名なしのリレー通知です。</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>リレーからの経路情報</translation>
     </message>
 </context>
 <context>
@@ -7875,6 +8487,30 @@ Taproot アドレスは復元済みです。P2MR 資金を復元するには「�
     <message>
         <source>Hide advanced details</source>
         <translation>高度な詳細情報を隠す</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>ノード</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>ネットワーク</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>ピア</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>通信量</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>検出</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>トポロジー</translation>
     </message>
 </context>
 <context>
@@ -8018,6 +8654,13 @@ Taproot アドレスは復元済みです。P2MR 資金を復元するには「�
     <message>
         <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>この記録は、一度も承認されなかった支払いでした。同じ相手に再度支払う前に、相手に確認してください。古い支払いが後から承認される可能性があります。</translation>
+    </message>
+</context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>ピア</translation>
     </message>
 </context>
 </TS>

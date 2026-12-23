@@ -6907,6 +6907,66 @@ Zieladresse eingeben:</translation>
         <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
         <translation>Der Fingerabdruck von „%1“ ergibt sich aus den Wiederherstellungswörtern und der optionalen zusätzlichen Passphrase. Er ist auf allen Geräten gleich, unabhängig vom Namen der Wallet.</translation>
     </message>
+    <message>
+        <source>Unlock Wallet</source>
+        <translation>Wallet entsperren</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>Gebühr (DIN)</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>Wallet erstellen / Notfallwiederherstellung</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>Wallet erstellen/wiederherstellen</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>Ausstehende öffentliche Saldoänderung</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>Nettoänderung öffentlicher Zahlungen, die auf Bestätigung warten, einschließlich Gebühren und Wechselgeld. Private Notizen und Mining-Erträge sind ausgeschlossen.</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>Reifende Erträge</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>Jeder Mining-Ertrag wird nach 100 Bestätigungen verfügbar.</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Nicht gemeldet</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Keine</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>Netto null</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>Entsperrt</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>Wallet sperren</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>Wallet aktualisieren</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -9595,6 +9655,42 @@ Sind Sie ganz sicher?</translation>
         <source>Applying safe automatic limits…</source>
         <translation>Sichere automatische Grenzen werden angewendet …</translation>
     </message>
+    <message>
+        <source>Peer networking paused</source>
+        <translation>Peer-Netzwerk pausiert</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>Direkte eingehende Verbindungen aktiv</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Direkte Adresse angekündigt</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>Direkte eingehende Verbindung unbestätigt</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>Relay-Ausweichroute registriert</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>Relay-Ausweichroute möglich</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>Relay-Ausweichroute unbekannt</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>Direkten Zugriff prüfen</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>Relay-Ausweichroute prüfen</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::ContributionSection</name>
@@ -9650,6 +9746,14 @@ Sind Sie ganz sicher?</translation>
         <location filename="../src/contributionsection.cpp" line="117"/>
         <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
         <translation>Optionaler Beitragsindikator, keine Sicherheitsbewertung. Nodes hinter NAT bleiben sicher.</translation>
+    </message>
+    <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>Signierte und unsignierte Relay-Ankündigungen Ihres Knotens seit dem Start.</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>Hinweise von Relays</translation>
     </message>
 </context>
 <context>
@@ -9963,6 +10067,438 @@ Dies ist einer Ihrer konfigurierten Bootstrap-Peers. Sperren Sie ihn nur, wenn S
         <source>Tor active</source>
         <translation>Tor aktiv</translation>
     </message>
+    <message>
+        <source>My node</source>
+        <translation>Mein Knoten</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>Blockhöhe</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>Erfolgreiche direkte Verbindungen aus allen Austauschen seit dem Start, einschließlich übersprungener Austausche. Die Aufschlüsselung steht unter Erweiterte Details.</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>NAT-Hole-Punching</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>AUTOMATISCHE ANKÜNDIGUNGEN</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>Direkt</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>Nachrichten, die Peers die eigenen Adressen dieses Knotens bekannt geben.</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>Relay-Hinweise</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>Nachrichten, die Routen über die registrierten Relays dieses Knotens ankündigen.</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>Signierte Hinweise</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>Signierte Ankündigungen der Relay-Routen dieses Knotens. Weitergeleitete Hinweise sind ausgeschlossen.</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>Ausgehende Nachrichten pro Empfänger seit dem Knotenstart. Der Empfang ist nicht bestätigt.</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>NETZWERKPFADE</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>Portzuordnung</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>Relay-Ausweichroute</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>Tor-Dienst</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>Relay-Daten</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>Ob diese Version verschlüsselten Relay-Verkehr im Mainnet unterstützt. Die Registrierung wird getrennt angezeigt.</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>Server, die die NAT-Prüfung beantwortet haben. Zwei Antworten helfen festzustellen, wie der Router Verbindungen zuordnet.</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>KNOTEN-ID</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>ID kopieren</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>Vollständige Knoten-ID kopieren</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>NAT-HOLE-PUNCHING</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>LOKALE DIENSTE</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>Warten auf den Knoten</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Warten auf Peer-Höhen</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>Entspricht der Peer-Schätzung</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>%1 hinter der Peer-Schätzung</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>%1 vor der Peer-Schätzung</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Offline</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>Netzwerk pausiert</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Verbunden</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>Keine Peers</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Wird geprüft…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>Der Dinero-Dienst antwortet nicht.</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  %1 eingehend</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  %1 ausgehend</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>Keine Versuche</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 von %2</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Nicht gemeldet</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>Seit dem Knotenstart</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>Erfolgreich seit dem Knotenstart</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>%1 Zeitüberschreitungen</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>%1 abgelehnt</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>%1 nicht übereinstimmend</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>%1 übersprungen</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>Keine Aufschlüsselung gemeldet</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+Zuletzt übersprungen — ein Router wies verschiedenen Zielen unterschiedliche Ports zu.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+Zuletzt übersprungen — beide Knoten teilten dieselbe öffentliche IPv4-Adresse.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+Zuletzt übersprungen — die Knoten hatten keine gemeinsame IP-Version.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+Zuletzt übersprungen — ein Knoten hatte keine nutzbare Adresse.</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>Noch nichts gesendet</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>Zuletzt gesendet %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>Gerade gesendet</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>Zuletzt vor %1 Min. gesendet</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>Zuletzt vor %1 Std. gesendet</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>Verifiziert</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>Wird geprüft</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Nicht verifiziert</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>Lauscht</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>Lauscht nicht</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · 1 Sitzung</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · %1 Sitzungen</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Aktiv</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>Angefordert</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Aus</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>Zielunabhängig</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>Zielabhängig</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Unbekannt</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>%1 registriert</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>Geeignet</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>Nicht registriert</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Unterstützt</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Nicht unterstützt</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>1 Server hat geantwortet</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>Keine Antworten</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>%1 Server haben geantwortet</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>Knoten-ID nicht gemeldet</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>Das Peer-Netzwerk ist deaktiviert.</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>Direkte Verbindungen werden empfangen</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>Direkte Erreichbarkeit verifiziert</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Direkte Adresse angekündigt</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>Für Relay-Ausweichroute registriert</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>Ausgehende Peers verbunden</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>Warten auf eine direkte Verbindung</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>Netzwerkpfade werden geprüft…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>Port %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>Relay-Dienst aktiv  ·  %1 Registrierungen  ·  %2 in Karenzzeit</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>Relay-Dienst aktiviert</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>Relay-Dienst inaktiv</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>Relay-Dienst  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>Mining aus</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>Mining  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>Mining  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>App-Laufzeit  %1 Std. %2 Min.</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>Dynamisches P2P  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>Dynamisches P2P  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>Dynamisches P2P  ·  %1  ·  %2 aktiv, %3 bereit, %4 herabzustufen</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::MyNodeDashboard</name>
@@ -9983,6 +10519,30 @@ Dies ist einer Ihrer konfigurierten Bootstrap-Peers. Sperren Sie ihn nur, wenn S
         <location filename="../src/mynodedashboard.cpp" line="87"/>
         <source>Hide advanced details</source>
         <translation>Erweiterte Details ausblenden</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>Knoten</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Netzwerk</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>Peers</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>Datenverkehr</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>Erkennung</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>Topologie</translation>
     </message>
 </context>
 <context>
@@ -10164,6 +10724,78 @@ Dies ist einer Ihrer konfigurierten Bootstrap-Peers. Sperren Sie ihn nur, wenn S
     <message>
         <source>This month: %1 GB of %2 GB relayed.</source>
         <translation>Diesen Monat %1 GB von %2 GB weitergeleitet.</translation>
+    </message>
+    <message>
+        <source>Chain and network settings</source>
+        <translation>Blockchain- und Netzwerkeinstellungen</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>Schwierigkeit</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>Median der Gebührensätze</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>Warten auf Relay-Einstellungen…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>Relay-Einstellungen werden angewendet…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>Lokale Höhe  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>Peer-Schätzung  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>%L1 Tx  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Warten auf Peer-Höhen</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>Warten auf lokale Höhe</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● 1 Block hinter der Peer-Schätzung</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● %L1 Blöcke hinter der Peer-Schätzung</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● 1 Block vor der Peer-Schätzung</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● %L1 Blöcke vor der Peer-Schätzung</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>Dieser Knoten unterstützt keine Relay-Einstellungen.</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>Die Relay-Einstellungen wurden nicht angewendet. Prüfen Sie die Knotenberechtigungen und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>Relay-Dienst aktiviert.</translation>
     </message>
 </context>
 <context>
@@ -11909,6 +12541,13 @@ Die Taproot-Adressen sind wiederhergestellt. Öffnen Sie für P2MR-Guthaben „W
     <message>
         <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Es war eine Zahlung, die nie bestätigt wurde. Bevor Sie dieselbe Person erneut bezahlen, klären Sie das mit ihr ab: Eine alte Zahlung kann später noch bestätigt werden.</translation>
+    </message>
+</context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>PEERS</translation>
     </message>
 </context>
 </TS>

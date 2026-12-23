@@ -4,6 +4,7 @@
 
 #include "mynodedashboard.h"
 
+#include "chromestyle.h"
 #include "contributionsection.h"
 #include "dashboardactioncontroller.h"
 #include "discoverysection.h"
@@ -17,6 +18,8 @@
 #include <QScrollArea>
 #include <QJsonObject>
 #include <QSettings>
+#include <QTabBar>
+#include <QTabWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -26,17 +29,28 @@ namespace dinero::qt::dashboard {
 
 MyNodeDashboard::MyNodeDashboard(RpcClient* rpc, QWidget* parent)
     : QWidget(parent) {
+    setStyleSheet(appPageStyle() + QStringLiteral(R"(
+        QToolButton#advancedToggle {color:#e6ebf1; background:#262d36; border:1px solid #39434e;
+            border-radius:7px; padding:7px 10px; font-weight:600;}
+        QToolButton#advancedToggle:hover {background:#353f4a;}
+        QTabWidget#nodeDiagnostics::pane {border:none;}
+        QTabWidget#nodeDiagnostics QTabBar::tab {padding:5px 10px; background:#20262e; color:#bdc7d3;}
+        QTabWidget#nodeDiagnostics QTabBar::tab:selected {color:#ffbb76; border-bottom:2px solid #ffab55;}
+    )"));
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
 
     auto* scroll = new QScrollArea(this);
+    scroll->setObjectName("nodeScroll");
+    scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidgetResizable(true);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
     auto* content = new QWidget(scroll);
     auto* layout  = new QVBoxLayout(content);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
+    layout->setContentsMargins(14, 14, 14, 14);
+    layout->setSpacing(10);
+    layout->setAlignment(Qt::AlignTop);
 
     identitySection_     = new IdentitySection(content);
     networkSection_      = new NetworkSection(content);
@@ -64,20 +78,35 @@ MyNodeDashboard::MyNodeDashboard(RpcClient* rpc, QWidget* parent)
     advancedToggle_->setChecked(advanced_visible);
     advancedToggle_->setArrowType(Qt::RightArrow);
     advancedToggle_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    layout->addWidget(advancedToggle_);
+    layout->addWidget(advancedToggle_, 0, Qt::AlignLeading);
 
     advancedContainer_ = new QWidget(content);
     advancedContainer_->setObjectName(QStringLiteral("advancedContainer"));
     auto* advancedLayout = new QVBoxLayout(advancedContainer_);
     advancedLayout->setContentsMargins(0, 0, 0, 0);
     advancedLayout->setSpacing(0);
-    advancedLayout->addWidget(networkSection_);
-    advancedLayout->addWidget(peersSection_, 1);
-    advancedLayout->addWidget(contributionSection_);
-    advancedLayout->addWidget(discoverySection_);
-    advancedLayout->addWidget(topologySection_);
+    auto* diagnostics = new QTabWidget;
+    diagnostics->setObjectName("nodeDiagnostics");
+    diagnostics->setUsesScrollButtons(true);
+    diagnostics->setElideMode(Qt::ElideNone);
+    diagnostics->addTab(identitySection_->diagnosticsPage(), tr("Node"));
+    diagnostics->addTab(networkSection_, tr("Network"));
+    diagnostics->addTab(peersSection_, tr("Peers"));
+    diagnostics->addTab(contributionSection_, tr("Traffic"));
+    diagnostics->addTab(discoverySection_, tr("Discovery"));
+    diagnostics->addTab(topologySection_, tr("Topology"));
+    // The panel scrolls as a whole. Reserve the current page's natural
+    // height, including the custom relay editor when it is expanded.
+    const auto fitPage = [diagnostics] {
+        auto* page = diagnostics->currentWidget();
+        if (page) diagnostics->setMinimumHeight(page->sizeHint().height() +
+            diagnostics->tabBar()->sizeHint().height() + 12);
+    };
+    connect(diagnostics, &QTabWidget::currentChanged, this, fitPage);
+    connect(networkSection_, &NetworkSection::layoutChanged, diagnostics, fitPage, Qt::QueuedConnection);
+    fitPage();
+    advancedLayout->addWidget(diagnostics);
     advancedContainer_->setVisible(advanced_visible);
-    identitySection_->setAdvancedVisible(advanced_visible);
     advancedToggle_->setArrowType(advanced_visible ? Qt::DownArrow : Qt::RightArrow);
     advancedToggle_->setText(advanced_visible ? tr("Hide advanced details")
                                                : tr("Advanced details"));
@@ -87,7 +116,6 @@ MyNodeDashboard::MyNodeDashboard(RpcClient* rpc, QWidget* parent)
         advancedToggle_->setText(expanded ? tr("Hide advanced details")
                                           : tr("Advanced details"));
         advancedContainer_->setVisible(expanded);
-        identitySection_->setAdvancedVisible(expanded);
         QSettings().setValue(QStringLiteral("dashboard/advanced_visible"), expanded);
     });
 
@@ -104,6 +132,7 @@ MyNodeDashboard::MyNodeDashboard(RpcClient* rpc, QWidget* parent)
                 if (local_mining_provider_) {
                     const auto lm = local_mining_provider_();
                     if (lm.active) {
+                        merged.mining_reported = true;
                         merged.is_mining = true;
                         if (!lm.miner_type.isEmpty() && lm.miner_type != "none") {
                             merged.mining_destination = lm.miner_type;
@@ -120,6 +149,7 @@ MyNodeDashboard::MyNodeDashboard(RpcClient* rpc, QWidget* parent)
             });
     connect(poller_, &NodePoller::chainInfoUpdated, this,
             [this](const ChainInfo& info) {
+        identitySection_->onChainInfoUpdated(info);
         networkSection_->onChainInfoUpdated(info);
         peersSection_->setReferenceHeight(
             std::max(info.our_height, info.net_consensus_height));
@@ -128,6 +158,10 @@ MyNodeDashboard::MyNodeDashboard(RpcClient* rpc, QWidget* parent)
             peersSection_, &PeersSection::onPeersUpdated);
     connect(poller_, &NodePoller::daemonStateChanged,
             identitySection_, &IdentitySection::onDaemonStateChanged);
+    connect(poller_, &NodePoller::daemonStateChanged, this, [this, rpc](bool online) {
+        advancedContainer_->setEnabled(online);
+        if (online && rpc) rpc->callNamed("network.getrelayservice", {});
+    });
     connect(poller_, &NodePoller::dynamicP2POverviewUpdated,
             identitySection_, &IdentitySection::onDynamicP2POverviewUpdated);
     connect(poller_, &NodePoller::onionServiceUpdated,
@@ -150,7 +184,7 @@ MyNodeDashboard::MyNodeDashboard(RpcClient* rpc, QWidget* parent)
             if (method == QStringLiteral("network.getrelayservice") ||
                 method == QStringLiteral("network.setrelayservice")) {
                 const auto status = result.toObject();
-                networkSection_->setRelayServiceStatus(status);
+                networkSection_->setRelayServiceStatus(status, method == "network.setrelayservice");
                 identitySection_->onRelayServiceStatusUpdated(
                     status.value(QStringLiteral("enabled")).toBool());
                 return;
@@ -164,11 +198,14 @@ MyNodeDashboard::MyNodeDashboard(RpcClient* rpc, QWidget* parent)
             status.address = obj.value(QStringLiteral("address")).toString();
             status.mode = obj.value(QStringLiteral("mode")).toString();
             networkSection_->setOnionServiceStatus(status);
+            identitySection_->onOnionServiceUpdated(status);
         });
         connect(rpc, &RpcClient::rpcError, this,
                 [this](const QString& method, int code, const QString&) {
             if (method == QStringLiteral("network.setonionservice")) {
                 networkSection_->setTorActionError(code == -32601);
+            } else if (method == "network.setrelayservice" || method == "network.getrelayservice") {
+                networkSection_->setRelayActionError(code == -32601);
             }
         });
     }

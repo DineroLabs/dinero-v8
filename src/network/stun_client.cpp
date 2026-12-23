@@ -55,6 +55,16 @@ void WriteBE32(std::vector<uint8_t>* out, uint32_t v) {
     out->push_back(static_cast<uint8_t>(v & 0xFF));
 }
 
+std::vector<uint8_t> BindingRequest(const std::array<uint8_t, 12>& txn_id) {
+    std::vector<uint8_t> msg;
+    msg.reserve(20);
+    WriteBE16(&msg, kStunBindingRequest);
+    WriteBE16(&msg, 0);  // no attributes
+    WriteBE32(&msg, kStunMagicCookie);
+    msg.insert(msg.end(), txn_id.begin(), txn_id.end());
+    return msg;
+}
+
 uint16_t ReadBE16(const uint8_t* p) {
     return (static_cast<uint16_t>(p[0]) << 8) | static_cast<uint16_t>(p[1]);
 }
@@ -134,6 +144,12 @@ bool StunClient::Discover(std::chrono::seconds timeout, ResultCallback cb) {
     if (busy_.exchange(true, std::memory_order_acq_rel)) {
         return false;
     }
+    // A completed round's watcher may still be asleep. Stop and join it
+    // before installing the next round's callback or setting its deadline.
+    // Otherwise busy_ becoming true again could keep the old watcher alive.
+    cancel_watcher_.store(true, std::memory_order_release);
+    if (watcher_.joinable()) watcher_.join();
+    cancel_watcher_.store(false, std::memory_order_release);
     if (servers_.empty()) {
         StunResult r;
         r.error_message = "STUN: no servers configured";
@@ -179,13 +195,7 @@ bool StunClient::Discover(std::chrono::seconds timeout, ResultCallback cb) {
         o.server_endpoint = host + ":" + std::to_string(port);
         o.server_addr = dest;
 
-        // Build STUN BINDING REQUEST (20 bytes, no attributes).
-        std::vector<uint8_t> msg;
-        msg.reserve(20);
-        WriteBE16(&msg, kStunBindingRequest);
-        WriteBE16(&msg, 0);  // length
-        WriteBE32(&msg, kStunMagicCookie);
-        msg.insert(msg.end(), o.txn_id.begin(), o.txn_id.end());
+        const auto msg = BindingRequest(o.txn_id);
 
         // Registered before sending: through an external socket the answer
         // can arrive on another thread before SendTo returns.
@@ -225,11 +235,8 @@ bool StunClient::Discover(std::chrono::seconds timeout, ResultCallback cb) {
         return true;
     }
 
-    // Watcher thread that fires the result with a timeout error if no
-    // response is received within `timeout`. The result callback is fired at
-    // most once — DispatchResult guards on that. The previous round's watcher
-    // has already seen busy_ drop (or will within 100 ms).
-    if (watcher_.joinable()) watcher_.join();
+    // Retransmit unanswered requests until the original discovery deadline.
+    // DispatchResult still publishes at most one result for the round.
     watcher_ = std::thread([this, timeout]() { TimeoutWatcher(timeout); });
     return true;
 }
@@ -311,11 +318,37 @@ void StunClient::HandleDatagram(const UdpAddr& /*src*/, const uint8_t* data, siz
 }
 
 void StunClient::TimeoutWatcher(std::chrono::seconds timeout) {
-    auto end = std::chrono::steady_clock::now() + timeout;
+    const auto end = deadline_;
+    auto backoff = std::chrono::milliseconds(500);
+    auto next_send = std::chrono::steady_clock::now() + backoff;
     while (std::chrono::steady_clock::now() < end) {
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
         if (!busy_.load(std::memory_order_acquire)) return;  // already dispatched
         if (stopping_.load(std::memory_order_acquire)) return;  // being destroyed
+        if (cancel_watcher_.load(std::memory_order_acquire)) return;
+        const auto now = std::chrono::steady_clock::now();
+        if (now >= end) break;
+        if (now < next_send) continue;
+
+        std::vector<Outstanding> retry;
+        {
+            std::lock_guard<std::mutex> lock(state_mutex_);
+            for (const auto& o : outstanding_) {
+                if (!o.fulfilled) retry.push_back(o);
+            }
+        }
+        // Never hold state_mutex_ while calling SendFn: a synchronous test
+        // reply or a fast socket response can complete the transaction here.
+        for (const auto& o : retry) {
+            if (!busy_.load(std::memory_order_acquire) ||
+                stopping_.load(std::memory_order_acquire) ||
+                cancel_watcher_.load(std::memory_order_acquire)) return;
+            const auto msg = BindingRequest(o.txn_id);
+            if (send_) send_(o.server_addr, msg.data(), msg.size());
+            else socket_.SendTo(o.server_addr, msg.data(), msg.size());
+        }
+        backoff *= 2;
+        next_send = now + backoff;
     }
     StunResult r;
     r.error_message = "STUN: all servers timed out after " +

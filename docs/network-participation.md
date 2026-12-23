@@ -49,6 +49,43 @@ and shutdown removes the mapping cleanly. Official desktop builds must include
 both mapping backends where supported and the encrypted QUIC relay transport,
 so a compile-time omission cannot silently remove both inbound paths.
 
+### Reading My node in v8.2.11
+
+**Relay fallback** counts the live registrations in
+`getnetworkinfo.relay.registered`. The same count appears in
+`node.status.reachability.registered_relays`. A peer can offer relay service
+without carrying this node. For example, four relay-capable peers can yield
+two confirmed registrations. `reachable_via_relay` requires networking to be
+active, at least one confirmed registration and relay transport support.
+Only an actual connection demonstrates that a remote peer used that route.
+
+**Automatic broadcasts** shows outgoing messages since this daemon started.
+Each successful handoff to a peer counts once, even when a message lists
+several endpoints. A failed send or forwarding someone else's announcement
+does not count. The values are available under `broadcasts` in both
+`getnetworkinfo` and `node.status`.
+
+| My node | RPC field | Meaning |
+| --- | --- | --- |
+| Direct | `direct_messages` | Messages advertising this node's own addresses |
+| Relay hints | `relay_messages` | Messages listing routes through registered relays |
+| Signed hints | `signed_relay_messages` | Signed announcements of those routes |
+| Last sent | `last_sent_at` | Unix seconds of the latest send, or zero before the first send |
+
+A home node can have zero direct announcements and still advertise its
+relay routes. These counters cannot confirm delivery. Older daemons that
+omit the counters show “Not reported”.
+
+**Hole punching** shows successful direct upgrades out of all exchanges
+since startup, including skips. Advanced details shows the most recent
+skip reason from `getnetworkinfo.hole_punch.last_skip_reason`. A missing
+address, different IP families, a shared public IPv4 address or an
+endpoint-dependent mapping can leave no usable pair. Both nodes then
+keep the relay and back off without waiting for a timeout. When both
+families are usable, at most two of the three targets are IPv6 so IPv4
+remains available if IPv6 fails. The relay remains in use until a direct
+connection has proved the expected peer identity.
+
 ## Tier 3 — Public relay operator (opt-in)
 
 A subset of nodes *are* the relay — they accept dial-through

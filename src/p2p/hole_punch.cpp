@@ -81,17 +81,21 @@ std::optional<std::pair<uint64_t, PunchCandidates>> ParsePunchCandidates(
 std::vector<network::UdpAddr> ChoosePunchTargets(const PunchCandidates& local,
                                                  const PunchCandidates& remote) {
     std::vector<network::UdpAddr> out;
+    // A host may advertise several IPv6 privacy addresses on a single link.
+    // Keep IPv6 first, but do not let a broken IPv6 uplink consume every
+    // bounded dial/probe slot when both peers also have a usable IPv4 pair.
+    const bool try_v4 = local.v4 && remote.v4 &&
+        local.v4_mapping != NatMappingType::EndpointDependent &&
+        remote.v4_mapping != NatMappingType::EndpointDependent &&
+        IpKey(*local.v4) != IpKey(*remote.v4);
+    const size_t v6_limit = kPunchMaxTargets - (try_v4 ? 1 : 0);
     if (!local.v6.empty()) {
         for (const auto& a : remote.v6) {
-            if (out.size() >= kPunchMaxTargets) return out;
+            if (out.size() >= v6_limit) break;
             out.push_back(a);
         }
     }
-    if (local.v4 && remote.v4 && local.v4_mapping != NatMappingType::EndpointDependent &&
-        remote.v4_mapping != NatMappingType::EndpointDependent &&
-        IpKey(*local.v4) != IpKey(*remote.v4) && out.size() < kPunchMaxTargets) {
-        out.push_back(*remote.v4);
-    }
+    if (try_v4) out.push_back(*remote.v4);
     return out;
 }
 

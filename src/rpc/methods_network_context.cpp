@@ -467,6 +467,16 @@ din::Json rpc_context_getnetworkinfo(const ExecutionContext& ctx, const din::Jso
     nat["measured_at"] = static_cast<Json::Int64>(status.nat_measured_at);
     result["nat"] = nat;
 
+    // Outgoing self-announcements, per recipient since process start.
+    // Forwarded gossip and failed writes are excluded. No remote ACK is implied.
+    const auto& b = status.broadcasts;
+    din::Json broadcasts;
+    broadcasts["direct_messages"] = static_cast<Json::UInt64>(b.direct_messages);
+    broadcasts["relay_messages"] = static_cast<Json::UInt64>(b.relay_messages);
+    broadcasts["signed_relay_messages"] = static_cast<Json::UInt64>(b.signed_relay_messages);
+    broadcasts["last_sent_at"] = static_cast<Json::Int64>(b.last_sent_at);
+    result["broadcasts"] = broadcasts;
+
     // Relay-coordinated hole punching. failed.mismatch: the punched session
     // proved another node id; failed.refused: its dineroid was refused.
     {
@@ -480,6 +490,7 @@ din::Json rpc_context_getnetworkinfo(const ExecutionContext& ctx, const din::Jso
         failed["refused"] = static_cast<Json::UInt64>(hp.refused);
         punch["failed"] = failed;
         punch["skipped"] = static_cast<Json::UInt64>(hp.skipped);
+        punch["last_skip_reason"] = hp.last_skip_reason;
         din::Json by_family;
         for (const auto& [name, f] : {std::pair{"ipv4", hp.ipv4}, std::pair{"ipv6", hp.ipv6}}) {
             din::Json fam;
@@ -929,20 +940,18 @@ din::Json rpc_context_nodestatus(const ExecutionContext& ctx, const din::Json& p
     const bool eligible =
         net.isMember("relay_fallback_eligible") &&
         net["relay_fallback_eligible"].asBool();
-    uint64_t registered_relays = 0;
-    if (net.isMember("dynamic_p2p") &&
-        net["dynamic_p2p"].isMember("peers") &&
-        net["dynamic_p2p"]["peers"].isMember("relay_peer_connections")) {
-        registered_relays =
-            net["dynamic_p2p"]["peers"]["relay_peer_connections"].asUInt64();
-    }
+    // NODE_RELAY is a capability. Only a registration ACK confirms that a
+    // particular relay is carrying us. Match getnetworkinfo and My node.
+    const auto& registered = net["relay"]["registered"];
+    const auto registered_relays = registered.isArray() ? registered.size() : 0u;
     bool relay_data_ready = false;
     if (net.isMember("quic_transport") &&
         net["quic_transport"].isMember("relay_data_ready")) {
         relay_data_ready = net["quic_transport"]["relay_data_ready"].asBool();
     }
     const bool behind_nat = !direct && eligible;
-    const bool reachable_via_relay = relay_data_ready && registered_relays > 0;
+    const bool reachable_via_relay = net.get("networkactive", false).asBool() &&
+        relay_data_ready && registered_relays > 0;
     din::Json reach;
     reach["direct_reachable"] = direct;
     reach["behind_nat"] = behind_nat;
@@ -951,6 +960,7 @@ din::Json rpc_context_nodestatus(const ExecutionContext& ctx, const din::Json& p
     reach["relay_data_ready"] = relay_data_ready;
     reach["reachable_via_relay"] = reachable_via_relay;
     result["reachability"] = reach;
+    if (net.isMember("broadcasts")) result["broadcasts"] = net["broadcasts"];
 
     // ── overall verdict + one-line operator summary ──
     const bool reachable_somehow = direct || reachable_via_relay;
@@ -964,8 +974,8 @@ din::Json rpc_context_nodestatus(const ExecutionContext& ctx, const din::Json& p
     if (direct) {
         summary += "; directly reachable";
     } else if (reachable_via_relay) {
-        summary += "; behind NAT, reachable via relay (" +
-                   std::to_string(registered_relays) + " relays)";
+        summary += "; reachable via relay (" +
+                   std::to_string(registered_relays) + (registered_relays == 1 ? " relay)" : " relays)");
     } else if (eligible) {
         summary += "; behind NAT, relay-eligible but NOT yet relay-reachable (" +
                    std::to_string(registered_relays) + " relays, data_ready=" +

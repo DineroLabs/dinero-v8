@@ -1315,5 +1315,90 @@ TEST(WalletCanonicalRecovery, F9CatalogWalletOnFullArchiveV2IsNotUpgradeRequired
     const auto balance=rpc_context_wallet_getbalance(request,din::obj());
     EXPECT_NE(balance["error_code"].asString(),"wallet_index_upgrade_required") << balance.toStyledString();
 }
+// The v2 index has one receipt for the whole data folder. A second wallet
+// with its own identity is refused by delivery at every block, so its reads
+// must name the offline update instead of the amount it last had.
+TEST(WalletCanonicalRecovery, F9SecondCatalogWalletOnFullArchiveV2ReportsUpgradeRequired) {
+    CanonicalRecoveryFixture f;f.MineAndAdopt();f.MineEmpty();
+    ASSERT_TRUE(f.wallet->Start());
+    std::string error;
+    const auto upgrade_required=[&] {
+        return f.wallet->get().AcquireDatabaseLease()->LegacyV3UpgradeRequired();
+    };
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);auto index=ChainstateService::AcquireWalletIndexUse(f.f.service);
+        const auto session=use->Wallet().AcquireDatabaseLease()->Session();
+        // The first wallet owns the folder's receipt and is served.
+        ASSERT_TRUE(RuntimeIndexDelivery::ReadForWallet(use->Wallet(),index->Index(),session));
+    }
+    EXPECT_FALSE(upgrade_required());
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        use->Wallet().create("second-catalog-wallet");
+        (void)use->Wallet().getNewAddress();
+        auto lease=use->Wallet().AcquireDatabaseLease();
+        // Not the legacy class: this wallet has its own delivery identity.
+        EXPECT_EQ(lease->LegacyTransparentState(),WalletManager::LegacyTransparentState::Absent);
+        EXPECT_FALSE(lease->UnenrolledLegacyTransparentScanHeight().has_value());
+    }
+    EXPECT_TRUE(upgrade_required());
+    EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),Recovery::Deferred);
+    EXPECT_EQ(error,WalletManager::kLegacyWalletV3UpgradeRequired);
+    ExecutionContext second;second.daemon=&f.context;second.walletName="second-catalog-wallet";
+    for(const auto& refused:{rpc_context_wallet_getbalance(second,din::obj()),
+                             rpc_context_wallet_getwalletinfo(second,din::obj())}) {
+        EXPECT_EQ(refused["error_code"].asString(),"wallet_index_upgrade_required") << refused.toStyledString();
+        EXPECT_FALSE(refused["retryable"].asBool());
+        EXPECT_FALSE(refused.isMember("total"));EXPECT_FALSE(refused.isMember("balance"));
+    }
+    din::Json history=din::obj();history["count"]=10;
+    const auto listed=rpc_context_wallet_listtransactions(second,history);
+    ASSERT_TRUE(listed.isObject()) << listed.toStyledString();
+    EXPECT_EQ(listed["error_code"].asString(),"wallet_index_upgrade_required") << listed.toStyledString();
+    // Sends use the same wallet-layer gate as the signer.
+    try { f.wallet->get().AcquireDatabaseLease()->RequireLegacyTransparentFinancialReady(); ADD_FAILURE() << "send gate admitted"; }
+    catch(const std::runtime_error& e) { EXPECT_STREQ(e.what(),WalletManager::kLegacyWalletV3UpgradeRequired); }
+    // A damaged receipt names nobody: this rule adds no refusal of its own.
+    {
+        const auto index_path=f.f.path/"wallet-runtime"/"blockchain"/"utxo";
+        ASSERT_TRUE(std::filesystem::exists(index_path));
+        sqlite3* raw=nullptr;
+        ASSERT_EQ(sqlite3_open_v2(index_path.string().c_str(),&raw,SQLITE_OPEN_READWRITE,nullptr),SQLITE_OK);
+        const std::unique_ptr<sqlite3,decltype(&sqlite3_close)> db(raw,sqlite3_close);
+        sqlite3_busy_timeout(raw,10000);
+        const auto flip_last_byte=[&] {
+            return sqlite3_exec(raw,
+                "UPDATE utxo_metadata SET value=CAST(substr(value,1,length(value)-1) AS BLOB)||"
+                "CASE WHEN substr(value,-1)=X'00' THEN X'01' ELSE X'00' END "
+                "WHERE key='runtime_delivery:v1:receipt' AND typeof(value)='blob'",nullptr,nullptr,nullptr)==SQLITE_OK &&
+                sqlite3_changes(raw)==1;
+        };
+        std::string original;
+        {
+            sqlite3_stmt* q=nullptr;
+            ASSERT_EQ(sqlite3_prepare_v2(raw,"SELECT value FROM utxo_metadata WHERE key='runtime_delivery:v1:receipt'",-1,&q,nullptr),SQLITE_OK);
+            ASSERT_EQ(sqlite3_step(q),SQLITE_ROW);
+            original.assign(static_cast<const char*>(sqlite3_column_blob(q,0)),size_t(sqlite3_column_bytes(q,0)));
+            sqlite3_finalize(q);
+        }
+        ASSERT_TRUE(flip_last_byte());
+        EXPECT_FALSE(upgrade_required());
+        sqlite3_stmt* restore=nullptr;
+        ASSERT_EQ(sqlite3_prepare_v2(raw,"UPDATE utxo_metadata SET value=? WHERE key='runtime_delivery:v1:receipt'",-1,&restore,nullptr),SQLITE_OK);
+        ASSERT_EQ(sqlite3_bind_blob(restore,1,original.data(),int(original.size()),SQLITE_TRANSIENT),SQLITE_OK);
+        ASSERT_EQ(sqlite3_step(restore),SQLITE_DONE);
+        sqlite3_finalize(restore);
+        EXPECT_TRUE(upgrade_required());
+    }
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        use->Wallet().open("canonical-recovery");
+        use->Wallet().LoadAddressesIntoUTXOIndex();
+    }
+    EXPECT_FALSE(upgrade_required());
+    ExecutionContext first;first.daemon=&f.context;first.walletName="canonical-recovery";
+    const auto balance=rpc_context_wallet_getbalance(first,din::obj());
+    EXPECT_NE(balance["error_code"].asString(),"wallet_index_upgrade_required") << balance.toStyledString();
+}
 #endif
 } // namespace dinero

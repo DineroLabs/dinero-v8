@@ -657,7 +657,9 @@ fi
 # directly; D must find E through a signed hint and reach it via a relay.
 # TWO_RELAYS=1 then kills one of E's relays: E must re-register and D must
 # still reach E within 90 s.
-if [[ "${COMMUNITY_RELAY:-0}" == "1" || "${TWO_RELAYS:-0}" == "1" ]]; then
+# RELAY_COUNTS=1 pins the roles instead, so E connects to four relay-capable
+# peers at handshake but only asks two of them to carry it.
+if [[ "${COMMUNITY_RELAY:-0}" == "1" || "${TWO_RELAYS:-0}" == "1" || "${RELAY_COUNTS:-0}" == "1" ]]; then
     P1_IP="11.11.0.10"; P4_IP="11.11.0.20"; P2_IP="22.22.0.10"; P3_IP="33.33.0.10"
     EIM_WAN="55.44.0.2"; RND_WAN="55.55.0.2"
     P2P_PORT=$((BASE_PORT + 111))
@@ -692,7 +694,14 @@ if [[ "${COMMUNITY_RELAY:-0}" == "1" || "${TWO_RELAYS:-0}" == "1" ]]; then
     declare -A IP_OF=([p1]="${P1_IP}" [p2]="${P2_IP}" [p3]="${P3_IP}" [p4]="${P4_IP}")
     declare -A PID_OF=()
     for n in p1 p2 p3 p4 e d; do
-        pid="$(start_node "${NS_OF[$n]}" "${RUN_DIR}/${n}" "${RPC_OF[$n]}" "${P2P_PORT}" "${RUN_DIR}/${n}.log" --quic=1)"
+        role_args=()
+        if [[ "${RELAY_COUNTS:-0}" == "1" ]]; then
+            case "$n" in
+                p*) role_args=(--p2p.relay=1 "--externalip=${IP_OF[$n]}:${P2P_PORT}") ;;
+                e) role_args=("--relayregister=${P1_IP}:${P2P_PORT},${P2_IP}:${P2P_PORT}") ;;
+            esac
+        fi
+        pid="$(start_node "${NS_OF[$n]}" "${RUN_DIR}/${n}" "${RPC_OF[$n]}" "${P2P_PORT}" "${RUN_DIR}/${n}.log" --quic=1 "${role_args[@]}")"
         PIDS+=("${pid}"); PID_OF[$n]="${pid}"
     done
     for n in p1 p2 p3 p4 e d; do
@@ -705,10 +714,12 @@ if [[ "${COMMUNITY_RELAY:-0}" == "1" || "${TWO_RELAYS:-0}" == "1" ]]; then
     for n in e d; do
         for p in p1 p2 p3 p4; do addnode "${n}" "${IP_OF[$p]}"; done
     done
-    for p in p1 p2 p3 p4; do
-        nrpc "${p}" getnetworkinfo '[]' | jq -e '.result.relay.local == false' >/dev/null ||
-            fail "${p} relays before anyone verified it (scenario would prove nothing)"
-    done
+    if [[ "${RELAY_COUNTS:-0}" != "1" ]]; then
+        for p in p1 p2 p3 p4; do
+            nrpc "${p}" getnetworkinfo '[]' | jq -e '.result.relay.local == false' >/dev/null ||
+                fail "${p} relays before anyone verified it (scenario would prove nothing)"
+        done
+    fi
     # A node at genesis is in initial block download, and a syncing relay
     # refuses new circuits: give everyone a recent tip first.
     p1_miner="$(nrpc p1 wallet.createhd '["miner"]' | jq -r '.result.first_address')"
@@ -721,6 +732,24 @@ if [[ "${COMMUNITY_RELAY:-0}" == "1" || "${TWO_RELAYS:-0}" == "1" ]]; then
         done
         [[ "${ok}" == 1 ]] || fail "${n} did not sync P1's first blocks"
     done
+
+    if [[ "${RELAY_COUNTS:-0}" == "1" ]]; then
+        wait_networkinfo_jq "${NS_EIM}" "${RPC_OF[e]}" "${RUN_DIR}/e" \
+            '.result | .dynamic_p2p.peers.relay_peer_connections == 4 and
+             (.relay.registered | length) == 2 and .broadcasts.signed_relay_messages >= 2' \
+            "E has four relay-capable peers, two confirmed routes and signed announcements"
+        nrpc e node.status '[]' | jq -e '.result.reachability |
+            .registered_relays == 2 and .reachable_via_relay' >/dev/null ||
+            fail "E: node.status confused capability with registration"
+        nrpc p1 getnetworkinfo '[]' | jq -e '.result |
+            .dynamic_p2p.peers.relay_peer_connections > 0 and (.relay.registered | length) == 0' >/dev/null ||
+            fail "P1: expected relay-capable peers but no registration"
+        nrpc p1 node.status '[]' | jq -e '.result.reachability |
+            .registered_relays == 0 and .reachable_via_relay == false' >/dev/null ||
+            fail "P1: node.status incorrectly claimed a relay route"
+        pass "node.status reports two confirmed relays for E and zero for P1"
+        exit 0
+    fi
 
     # 1. Dial-back verification alone turns the relay role on.
     for p in p1 p2 p3 p4; do
@@ -749,6 +778,11 @@ if [[ "${COMMUNITY_RELAY:-0}" == "1" || "${TWO_RELAYS:-0}" == "1" ]]; then
     done
     [[ "${ok}" == 1 ]] || fail "E is not registered with 2 relays in distinct /16s: $(e_relays | tr '\n' ' ')"
     pass "E registered with community relays $(e_relays | tr '\n' ' ')(distinct /16s, all confirmed)"
+    # Roles can change after handshake. Trust the registered list.
+    nrpc e node.status '[]' | jq -e '.result.reachability |
+        .registered_relays == 2 and .reachable_via_relay' >/dev/null ||
+        fail "E: node.status must report two confirmed registrations"
+    pass "E: node.status and getnetworkinfo agree on two confirmed relays"
 
     # 3. D reaches E through a relay: a relayed, identity-proven peer that is E.
     e_id="$(nrpc e getnetworkinfo '[]' | jq -r '.result.node_id_hex')"
@@ -802,7 +836,32 @@ if [[ "${COMMUNITY_RELAY:-0}" == "1" || "${TWO_RELAYS:-0}" == "1" ]]; then
     exit 0
 fi
 
-# ── PUNCH_V4=1 / PUNCH_SYMMETRIC=1 / PUNCH_V6=1: relay-coordinated punch ──
+# All shaped topologies must install their requested impairment before the
+# first peer connection. A clean link must never count as a loss test.
+apply_netem() {
+    local ns="$1" dev="$2"
+    local spec=""
+    if [[ -n "${DINERO_NETNS_NETEM_DELAY:-}" ]]; then
+        spec="delay ${DINERO_NETNS_NETEM_DELAY} ${DINERO_NETNS_NETEM_JITTER:-}"
+    fi
+    if [[ -n "${DINERO_NETNS_NETEM_LOSS:-}" ]]; then
+        spec="${spec} loss ${DINERO_NETNS_NETEM_LOSS}"
+    fi
+    if [[ -n "${DINERO_NETNS_NETEM_RATE:-}" ]]; then
+        spec="${spec} rate ${DINERO_NETNS_NETEM_RATE}"
+    fi
+    if [[ -z "${spec// /}" ]]; then
+        return 0
+    fi
+    if ip netns exec "${ns}" tc qdisc add dev "${dev}" root netem ${spec} &&
+        ip netns exec "${ns}" tc qdisc show dev "${dev}" | grep -q "qdisc netem"; then
+        info "netem on ${ns}/${dev}: ${spec}"
+    else
+        fail "Requested netem was not applied on ${ns}/${dev}"
+    fi
+}
+
+# ── PUNCH_V4=1 / PUNCH_DUAL=1 / PUNCH_SYMMETRIC=1 / PUNCH_V6=1 ──
 # R is a public, operator-pinned relay. E2 registers with R and E1 and E2
 # reach each other through it; nothing test-only drives the punch, so the
 # keepalive tick and the punch thread must start it on their own.
@@ -816,7 +875,9 @@ fi
 # PUNCH_V6: E1 and E2 are directly on the WAN with routable IPv6 addresses
 #   and a stateful firewall only (NEW inbound dropped, v4 and v6). No STUN,
 #   so the only candidates are IPv6 and the punch must succeed over IPv6.
-if [[ "${PUNCH_V4:-0}" == "1" || "${PUNCH_SYMMETRIC:-0}" == "1" || "${PUNCH_V6:-0}" == "1" ]]; then
+# PUNCH_DUAL: both IPv4 LANs have three global IPv6 addresses but no
+# working IPv6 uplink. They must still be able to upgrade over IPv4.
+if [[ "${PUNCH_V4:-0}" == "1" || "${PUNCH_DUAL:-0}" == "1" || "${PUNCH_SYMMETRIC:-0}" == "1" || "${PUNCH_V6:-0}" == "1" ]]; then
     R_IP="11.11.0.10"; S_IP="22.22.0.10"
     E1_WAN="55.44.0.2"; E2_WAN="55.55.0.2"
     # Global unicast outside 2001:db8::/32 (which the node treats as
@@ -833,6 +894,7 @@ if [[ "${PUNCH_V4:-0}" == "1" || "${PUNCH_SYMMETRIC:-0}" == "1" || "${PUNCH_V6:-
     NODE_ARGS=()
     if [[ "${PUNCH_V6:-0}" == "1" ]]; then
         require_cmd ip6tables
+        require_cmd ping
         FAMILY="ipv6"
         for ns in "${NS_P1}" "${NS_EIM}" "${NS_RND}"; do create_ns "${ns}"; done
         wan_16 "${NS_P1}" "r${TAG}" "${R_IP}"
@@ -866,6 +928,17 @@ if [[ "${PUNCH_V4:-0}" == "1" || "${PUNCH_SYMMETRIC:-0}" == "1" || "${PUNCH_V6:-
             "10.144.1.2/24" "10.144.1.1/24" "10.144.1.1"
         setup_lan_pair "${NS_RND}" "${NS_NAT_RND}" "d${TAG}" "nrl${TAG}" \
             "10.155.1.2/24" "10.155.1.1/24" "10.155.1.1"
+        if [[ "${PUNCH_DUAL:-0}" == "1" ]]; then
+            for pair in "${NS_EIM}=${E1_IP6}" "${NS_RND}=${E2_IP6}"; do
+                ns="${pair%%=*}"
+                prefix="${pair#*=}"
+                for suffix in 2 3 4; do
+                    ip -n "${ns}" -6 addr add "${prefix%2}${suffix}/64" dev eth0 nodad
+                done
+                ip -n "${ns}" -6 route add default dev eth0
+            done
+            info "PUNCH_DUAL: each LAN has three IPv6 addresses and only IPv4 transit"
+        fi
         configure_nat "${NS_NAT_EIM}"
         if [[ "${PUNCH_SYMMETRIC:-0}" == "1" ]]; then
             configure_nat "${NS_NAT_RND}" --random
@@ -884,6 +957,14 @@ if [[ "${PUNCH_V4:-0}" == "1" || "${PUNCH_SYMMETRIC:-0}" == "1" || "${PUNCH_V6:-
         export STUN_ENABLED=1
         NODE_ARGS=(--p2p.stun.servers="${R_IP}:3478,${S_IP}:3478")
         info "PUNCH topology: R ${R_IP}, STUN on R and ${S_IP}; E1 behind EIM NAT ${E1_WAN}, E2 behind $([[ "${PUNCH_SYMMETRIC:-0}" == "1" ]] && echo "--random" || echo EIM) NAT ${E2_WAN}"
+    fi
+    apply_netem "${NS_P1}" wan0
+    if [[ "${FAMILY}" == "ipv6" ]]; then
+        apply_netem "${NS_EIM}" wan0
+        apply_netem "${NS_RND}" wan0
+    else
+        apply_netem "${NS_NAT_EIM}" wan0
+        apply_netem "${NS_NAT_RND}" wan0
     fi
 
     LOG_ORIGIN="${RUN_DIR}/e1.log"; LOG_RELAY="${RUN_DIR}/r.log"; LOG_TARGET="${RUN_DIR}/e2.log"
@@ -985,12 +1066,26 @@ if [[ "${PUNCH_V4:-0}" == "1" || "${PUNCH_SYMMETRIC:-0}" == "1" || "${PUNCH_V6:-
         ini="e2"
     fi
     pass "E1 and E2 reached each other through R (${ini} dialed): relayed peers $(peers_of e1 "${e2_id}") / $(peers_of e2 "${e1_id}")"
+    # Check the live send paths, including that the relay's forwarding E2's
+    # signed route does not increase R's own signed-route counter.
+    nrpc r getnetworkinfo '[]' | jq -e '.result.broadcasts |
+        .direct_messages >= 2 and .signed_relay_messages == 0 and .last_sent_at > 0' >/dev/null ||
+        fail "R: incorrect self-announcement counts"
+    nrpc e2 getnetworkinfo '[]' | jq -e '.result |
+        (.relay.registered | length) == 1 and .broadcasts.signed_relay_messages >= 1 and
+        .broadcasts.last_sent_at > 0' >/dev/null || fail "E2: no signed route after registration"
+    nrpc e2 node.status '[]' | jq -e '.result.reachability |
+        .registered_relays == 1 and .reachable_via_relay' >/dev/null ||
+        fail "E2: node.status did not confirm one usable relay"
+    pass "R announced direct addresses, E2 announced its confirmed relay route"
 
     if [[ "${PUNCH_SYMMETRIC:-0}" == "1" ]]; then
-        # 1. The initiator gets the other's answer, finds no address pair to
-        #    try (E2's mapping is endpoint-dependent) and skips; nobody dials.
-        wait_networkinfo_jq "${NS_OF[$ini]}" "${RPC_OF[$ini]}" "${RUN_DIR}/${ini}" '.result.hole_punch.skipped >= 1' \
-            "${ini} skipped the punch (E2's mapping is endpoint-dependent)"
+        # Both sides skip immediately. No one should wait for a GO.
+        for n in e1 e2; do
+            wait_networkinfo_jq "${NS_OF[$n]}" "${RPC_OF[$n]}" "${RUN_DIR}/${n}" \
+                '.result.hole_punch | .skipped >= 1 and .last_skip_reason == "endpoint_dependent" and .failed.timeout == 0' \
+                "${n} skipped an endpoint-dependent mapping without a timeout"
+        done
         wait_log "${RUN_DIR}/${ini}.log" "[P2P] punch: no usable address pair with" "${ini} logged the skip"
         info "${ini} hole_punch: $(nrpc "${ini}" getnetworkinfo '[]' | jq -c '.result.hole_punch')"
         one_addr e1 "${e2_id}" relayed
@@ -1010,6 +1105,10 @@ if [[ "${PUNCH_V4:-0}" == "1" || "${PUNCH_SYMMETRIC:-0}" == "1" || "${PUNCH_V6:-
             fail "E1's relayed peer to E2 was replaced (was ${relayed_addr}): $(peers_of e1 "${e2_id}")"
         assert_log_absent "${LOG_ORIGIN}" "[P2P] punch: dialing" "E1 never dialed a punch target"
         assert_log_absent "${LOG_TARGET}" "[P2P] punch: dialing" "E2 never dialed a punch target"
+        for n in e1 e2; do
+            nrpc "${n}" getnetworkinfo '[]' | jq -e '.result.hole_punch.failed.timeout == 0' >/dev/null ||
+                fail "${n}: a skipped punch was later treated as a timeout"
+        done
         pass "after 2 min the same relayed peer (${relayed_addr}) is up and no peer is punched"
         PEER_PATH="relayed"
     else
@@ -1028,6 +1127,11 @@ if [[ "${PUNCH_V4:-0}" == "1" || "${PUNCH_SYMMETRIC:-0}" == "1" || "${PUNCH_V6:-
                 ".result.hole_punch.succeeded >= 1 and .result.hole_punch.by_family.${FAMILY}.succeeded >= 1" \
                 "${n}: hole_punch.by_family.${FAMILY}.succeeded >= 1"
             info "${n} hole_punch: $(nrpc "${n}" getnetworkinfo '[]' | jq -c '.result.hole_punch')"
+            if [[ "${PUNCH_DUAL:-0}" == "1" ]]; then
+                nrpc "${n}" getnetworkinfo '[]' | jq -e \
+                    '.result.hole_punch.by_family.ipv6 | .attempts >= 1 and .succeeded == 0' >/dev/null ||
+                    fail "${n}: expected failed IPv6 and successful IPv4 in the same exchange"
+            fi
         done
         PEER_PATH="punched"
     fi
@@ -1099,34 +1203,6 @@ fi
 
 setup_topology
 
-# ── optional WAN impairment (tc netem) to reproduce real-internet conditions ──
-# Clean netns is sub-millisecond + lossless, so the relay-tunneled QUIC
-# handshake always completes there. Real fleet links have latency/jitter/loss.
-# Gated by DINERO_NETNS_NETEM_DELAY / _JITTER / _LOSS / _RATE — applied to the
-# relay's WAN egress and both NATs' WAN egress, so the relay tunnel sees the
-# impairment in BOTH directions. Use this to probe whether the live
-# ERR_IDLE_CLOSE data-plane failure is latency/loss-triggered.
-apply_netem() {
-    local ns="$1" dev="$2"
-    local spec=""
-    if [[ -n "${DINERO_NETNS_NETEM_DELAY:-}" ]]; then
-        spec="delay ${DINERO_NETNS_NETEM_DELAY} ${DINERO_NETNS_NETEM_JITTER:-}"
-    fi
-    if [[ -n "${DINERO_NETNS_NETEM_LOSS:-}" ]]; then
-        spec="${spec} loss ${DINERO_NETNS_NETEM_LOSS}"
-    fi
-    if [[ -n "${DINERO_NETNS_NETEM_RATE:-}" ]]; then
-        spec="${spec} rate ${DINERO_NETNS_NETEM_RATE}"
-    fi
-    if [[ -z "${spec// /}" ]]; then
-        return 0
-    fi
-    if ip netns exec "${ns}" tc qdisc add dev "${dev}" root netem ${spec} 2>/dev/null; then
-        info "netem on ${ns}/${dev}: ${spec}"
-    else
-        info "netem on ${ns}/${dev} FAILED to apply (continuing without it)"
-    fi
-}
 if [[ -n "${DINERO_NETNS_NETEM_DELAY:-}${DINERO_NETNS_NETEM_LOSS:-}${DINERO_NETNS_NETEM_RATE:-}" ]]; then
     info "Applying WAN impairment via tc netem (delay='${DINERO_NETNS_NETEM_DELAY:-}' jitter='${DINERO_NETNS_NETEM_JITTER:-}' loss='${DINERO_NETNS_NETEM_LOSS:-}' rate='${DINERO_NETNS_NETEM_RATE:-}')"
     # setup_wan_peer renames each node's WAN veth to "wan0" inside its netns.

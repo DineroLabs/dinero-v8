@@ -4282,6 +4282,70 @@ Enter destination address:</source>
         <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
         <translation>تُشتق بصمة المحفظة «%1» من كلمات الاسترداد وعبارة المرور الإضافية إن وُجدت. تبقى البصمة نفسها على كل الأجهزة مهما اختلف اسم المحفظة.</translation>
     </message>
+    <message>
+        <source>Unlock Wallet</source>
+        <translation>إلغاء قفل المحفظة</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>الرسوم (DIN)</translation>
+    </message>
+    <message>
+        <source>Single wallet mode: use one default wallet. Restore is emergency-only.</source>
+        <translation>وضع المحفظة الواحدة: استخدم محفظة افتراضية واحدة. الاستعادة للحالات الطارئة فقط.</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>إنشاء محفظة / استعادة طارئة</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>إنشاء/استعادة محفظة</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>تغيّر الرصيد العام المعلّق</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>صافي التغيّر من المدفوعات العامة التي تنتظر التأكيد، بما يشمل الرسوم والباقي. لا يشمل السجلات الخاصة ومكافآت التعدين.</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>مكافآت قيد النضج</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>تصبح كل مكافأة تعدين متاحة بعد 100 تأكيد.</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>لم يُبلّغ عنه</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>لا يوجد</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>الصافي صفر</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>غير مقفلة</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>قفل المحفظة</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>تحديث المحفظة</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6356,6 +6420,42 @@ Code: %1</source>
         <source>Applying safe automatic limits…</source>
         <translation>جارٍ تطبيق الحدود التلقائية الآمنة…</translation>
     </message>
+    <message>
+        <source>Peer networking paused</source>
+        <translation>شبكة النظراء متوقفة مؤقتًا</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>الاتصالات المباشرة الواردة نشطة</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>تم الإعلان عن عنوان مباشر</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>الاتصال المباشر الوارد غير مؤكد</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>تم تسجيل المسار الاحتياطي عبر المُرحّل</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>المسار الاحتياطي عبر المُرحّل متاح</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>حالة المسار الاحتياطي عبر المُرحّل غير معروفة</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>جارٍ التحقق من الوصول المباشر</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>جارٍ التحقق من المسار الاحتياطي عبر المُرحّل</translation>
+    </message>
 </context>
 <context>
     <name>VaultPanel</name>
@@ -7669,6 +7769,78 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>إصدار خدمة الخلفية هذا قديم ولا يدعم التحكم في Tor أثناء التشغيل. تستمر اتصالات P2P العادية كالمعتاد.</translation>
     </message>
+    <message>
+        <source>Chain and network settings</source>
+        <translation>إعدادات السلسلة والشبكة</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>الصعوبة</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>وسيط معدل الرسوم</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>بانتظار إعدادات الترحيل…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>جارٍ تطبيق إعدادات الترحيل…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>الارتفاع المحلي  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>تقدير النظراء  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>%L1 معاملات  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>بانتظار ارتفاعات النظراء</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>بانتظار الارتفاع المحلي</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● كتلة واحدة خلف تقدير النظراء</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● %L1 كتل خلف تقدير النظراء</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● كتلة واحدة أمام تقدير النظراء</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● %L1 كتل أمام تقدير النظراء</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>هذه العقدة لا تدعم إعدادات الترحيل.</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>لم تُطبّق إعدادات الترحيل. تحقق من أذونات العقدة وحاول مجددًا.</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>خدمة الترحيل مفعّلة.</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::IdentitySection</name>
@@ -7732,6 +7904,438 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
         <source>Direct connection unavailable</source>
         <translation>الاتصال المباشر غير متاح</translation>
     </message>
+    <message>
+        <source>My node</source>
+        <translation>عقدتي</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>ارتفاع الكتلة</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>الاتصالات المباشرة الناجحة من جميع التبادلات منذ بدء التشغيل، بما فيها المتخطاة. راجع التفاصيل المتقدمة للاطلاع على التفصيل.</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>فتح مسار عبر NAT</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>الإعلانات التلقائية</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>مباشرة</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>رسائل تعلن عناوين هذه العقدة نفسها للنظراء.</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>معلومات مسارات الترحيل</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>رسائل تعلن المسارات عبر المُرحّلات المسجلة لهذه العقدة.</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>معلومات موقعة</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>إعلانات موقعة عن مسارات الترحيل لهذه العقدة. لا تشمل المعلومات المعاد توجيهها.</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>الرسائل الصادرة لكل مستلم منذ بدء تشغيل العقدة. لم يتم تأكيد التسليم.</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>مسارات الشبكة</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>تعيين المنافذ</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>المسار الاحتياطي عبر المُرحّل</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>خدمة Tor</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>بيانات الترحيل</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>ما إذا كان هذا الإصدار يدعم حركة الترحيل المشفرة على الشبكة الرئيسية. يُعرض التسجيل بشكل منفصل.</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>الخوادم التي أجابت عن فحص NAT. تساعد إجابتان على تحديد كيفية تعيين الموجّه للاتصالات.</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>معرّف العقدة</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>نسخ المعرّف</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>نسخ معرّف العقدة كاملًا</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>فتح مسار عبر NAT</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>الخدمات المحلية</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>بانتظار العقدة</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>بانتظار ارتفاعات النظراء</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>يطابق تقدير النظراء</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>متأخر بمقدار %1 عن تقدير النظراء</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>متقدم بمقدار %1 على تقدير النظراء</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>غير متصل</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>الشبكة متوقفة مؤقتًا</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>متصل</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>لا يوجد نظراء</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>جارٍ التحقق…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>خدمة Dinero لا تستجيب.</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  %1 واردة</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  %1 صادرة</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>لا توجد محاولات</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 من %2</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>لم يُبلّغ عنه</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>منذ بدء تشغيل العقدة</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>الناجحة منذ بدء تشغيل العقدة</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>%1 انتهت مهلتها</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>%1 مرفوضة</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>%1 غير متطابقة</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>%1 متخطاة</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>لم يُبلّغ عن التفصيل</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+آخر تخطٍ — خصص موجّه منافذ مختلفة لوجهات مختلفة.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+آخر تخطٍ — اشتركت العقدتان في عنوان IPv4 عام.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+آخر تخطٍ — لم يكن لدى العقدتين إصدار IP مشترك.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+آخر تخطٍ — لم يكن لدى إحدى العقدتين عنوان صالح للاستخدام.</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>لم يُرسل شيء بعد</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>آخر إرسال %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>أُرسل الآن</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>آخر إرسال قبل %1 دقيقة</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>آخر إرسال قبل %1 ساعة</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>تم التحقق</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>جارٍ التحقق</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>لم يتم التحقق</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>قيد الاستماع</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>ليس قيد الاستماع</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · جلسة واحدة</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · %1 جلسات</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>نشط</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>تم الطلب</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>متوقف</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>مستقل عن الوجهة</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>يعتمد على الوجهة</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>غير معروف</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>%1 مسجلة</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>مؤهل</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>غير مسجل</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>مدعوم</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>غير مدعوم</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>أجاب خادم واحد</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>لا توجد إجابات</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>أجاب %1 خوادم</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>لم يُبلّغ عن معرّف العقدة</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>شبكة النظراء معطلة.</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>استقبال اتصالات مباشرة</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>تم التحقق من قابلية الوصول المباشر</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>تم الإعلان عن عنوان مباشر</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>مسجل للمسار الاحتياطي عبر المُرحّل</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>النظراء الصادرون متصلون</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>بانتظار اتصال مباشر</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>جارٍ التحقق من مسارات الشبكة…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>المنفذ %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>خدمة الترحيل نشطة  ·  %1 تسجيلات  ·  %2 في فترة السماح</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>خدمة الترحيل مفعّلة</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>خدمة الترحيل غير نشطة</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>خدمة الترحيل  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>التعدين متوقف</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>التعدين  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>التعدين  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>مدة تشغيل التطبيق  %1 ساعة %2 دقيقة</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>P2P ديناميكي  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>P2P ديناميكي  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>P2P ديناميكي  ·  %1  ·  %2 نشطة، %3 جاهزة، %4 لخفض المستوى</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::ContributionSection</name>
@@ -7774,6 +8378,14 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
         <translation>مؤشر اختياري للمساهمة وليس تقييمًا أمنيًا. تظل العقد خلف NAT آمنة.</translation>
+    </message>
+    <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>إعلانات الترحيل الموقعة وغير الموقعة من عقدتك منذ بدء التشغيل.</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>معلومات من المُرحّلات</translation>
     </message>
 </context>
 <context>
@@ -7875,6 +8487,30 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>Hide advanced details</source>
         <translation>إخفاء التفاصيل المتقدمة</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>العقدة</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>الشبكة</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>النظراء</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>حركة البيانات</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>الاكتشاف</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>الطوبولوجيا</translation>
     </message>
 </context>
 <context>
@@ -8018,6 +8654,13 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>كان هذا السجل دفعةً لم يتم تأكيدها قط. قبل الدفع للشخص نفسه مرة أخرى، تحقّق معه: فقد يتم تأكيد دفعة قديمة لاحقًا.</translation>
+    </message>
+</context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>النظراء</translation>
     </message>
 </context>
 </TS>

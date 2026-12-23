@@ -4282,6 +4282,70 @@ Weka anwani lengwa:</translation>
         <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
         <translation>Alama ya pochi “%1” hutokana na maneno ya kurejesha pochi na kaulisiri ya ziada ikiwa ipo. Alama ni sawa kwenye kila kifaa hata ukibadili jina la pochi.</translation>
     </message>
+    <message>
+        <source>Unlock Wallet</source>
+        <translation>Fungua kufuli la pochi</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>Ada (DIN)</translation>
+    </message>
+    <message>
+        <source>Single wallet mode: use one default wallet. Restore is emergency-only.</source>
+        <translation>Hali ya pochi moja: tumia pochi moja chaguomsingi. Urejeshaji ni kwa dharura tu.</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>Unda pochi / urejeshaji wa dharura</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>Unda/rejesha pochi</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>Mabadiliko yanayosubiri ya salio la umma</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>Mabadiliko halisi ya malipo ya umma yanayosubiri uthibitisho, yakijumuisha ada na chenji. Hayajumuishi noti binafsi na tuzo za uchimbaji.</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>Tuzo zinazosubiri kukomaa</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>Kila tuzo ya uchimbaji inapatikana baada ya uthibitisho 100.</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Haijaripotiwa</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Hakuna</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>Mabadiliko halisi sifuri</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>Haijafungwa</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>Funga pochi</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>Onyesha pochi upya</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6356,6 +6420,42 @@ Msimbo: %1</translation>
         <source>Applying safe automatic limits…</source>
         <translation>Inatumia mipaka salama ya kiotomatiki…</translation>
     </message>
+    <message>
+        <source>Peer networking paused</source>
+        <translation>Mtandao wa rika umesitishwa</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>Miunganisho ya moja kwa moja inayoingia inafanya kazi</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Anwani ya moja kwa moja imetangazwa</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>Muunganisho wa moja kwa moja unaoingia haujathibitishwa</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>Njia mbadala ya upeanaji imesajiliwa</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>Njia mbadala ya upeanaji inaweza kutumika</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>Hali ya njia mbadala ya upeanaji haijulikani</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>Inakagua ufikiaji wa moja kwa moja</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>Inakagua njia mbadala ya upeanaji</translation>
+    </message>
 </context>
 <context>
     <name>VaultPanel</name>
@@ -7669,6 +7769,78 @@ Anwani zako za Taproot zimerejeshwa. Ili kurejesha fedha za P2MR, nenda kwenye P
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>Huduma hii ya usuli ni ya zamani na hairuhusu udhibiti wa Tor wakati wa uendeshaji. P2P ya kawaida inaendelea kama kawaida.</translation>
     </message>
+    <message>
+        <source>Chain and network settings</source>
+        <translation>Mipangilio ya mnyororo na mtandao</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>Ugumu</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>Kiwango cha kati cha ada</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>Inasubiri mipangilio ya upeanaji…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>Inatumia mipangilio ya upeanaji…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>Urefu wa ndani  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>Makadirio ya rika  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>Miamala %L1  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Inasubiri urefu wa rika</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>Inasubiri urefu wa ndani</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● Kizuizi 1 nyuma ya makadirio ya rika</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● Vizuizi %L1 nyuma ya makadirio ya rika</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● Kizuizi 1 mbele ya makadirio ya rika</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● Vizuizi %L1 mbele ya makadirio ya rika</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>Nodi hii haiungi mkono mipangilio ya upeanaji.</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>Mipangilio ya upeanaji haijatumika. Kagua ruhusa za nodi na ujaribu tena.</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>Huduma ya upeanaji imewashwa.</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::IdentitySection</name>
@@ -7732,6 +7904,438 @@ Anwani zako za Taproot zimerejeshwa. Ili kurejesha fedha za P2MR, nenda kwenye P
         <source>Direct connection unavailable</source>
         <translation>Muunganisho wa moja kwa moja haupatikani</translation>
     </message>
+    <message>
+        <source>My node</source>
+        <translation>Nodi yangu</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>Urefu wa kizuizi</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>Miunganisho ya moja kwa moja iliyofaulu kati ya mabadilishano yote tangu kuanza, ikijumuisha yaliyorukwa. Angalia mgawanyo katika Maelezo ya kina.</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>Utoboaji wa NAT</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>MATANGAZO YA KIOTOMATIKI</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>Ya moja kwa moja</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>Ujumbe unaotangaza anwani za nodi hii yenyewe kwa rika.</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>Vidokezo vya upeanaji</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>Ujumbe unaotangaza njia kupitia vipeanaji vilivyosajiliwa vya nodi hii.</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>Vidokezo vyenye saini</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>Matangazo yaliyosainiwa ya njia za upeanaji za nodi hii. Vidokezo vilivyopitishwa havijajumuishwa.</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>Ujumbe unaotoka kwa kila mpokeaji tangu nodi kuanza. Uwasilishaji haujathibitishwa.</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>NJIA ZA MTANDAO</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>Ulinganishaji wa milango</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>Njia mbadala ya upeanaji</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>Huduma ya Tor</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>Data ya upeanaji</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>Ikiwa toleo hili linaunga mkono trafiki ya upeanaji iliyosimbwa kwenye mainnet. Usajili unaonyeshwa kando.</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>Seva zilizojibu ukaguzi wa NAT. Majibu mawili husaidia kutambua jinsi ruta inavyolinganishia miunganisho.</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>KITAMBULISHO CHA NODI</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>Nakili kitambulisho</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>Nakili kitambulisho kamili cha nodi</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>UTOBOAJI WA NAT</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>HUDUMA ZA NDANI</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>Inasubiri nodi</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Inasubiri urefu wa rika</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>Inalingana na makadirio ya rika</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>%1 nyuma ya makadirio ya rika</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>%1 mbele ya makadirio ya rika</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Nje ya mtandao</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>Mtandao umesitishwa</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Imeunganishwa</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>Hakuna nodi rika</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Inakagua…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>Huduma ya Dinero haijibu.</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  %1 zinazoingia</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  %1 zinazotoka</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>Hakuna majaribio</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 kati ya %2</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Haijaripotiwa</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>Tangu nodi kuanza</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>Zilizofaulu tangu nodi kuanza</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>%1 zimepitwa na muda</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>%1 zimekataliwa</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>%1 hazilingani</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>%1 zimerukwa</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>Mgawanyo haujaripotiwa</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+Iliyorukwa mwisho — ruta ilitoa milango tofauti kwa maeneo tofauti.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+Iliyorukwa mwisho — nodi zote mbili zilishiriki anwani ya umma ya IPv4.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+Iliyorukwa mwisho — nodi hazikuwa na toleo la IP linalofanana.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+Iliyorukwa mwisho — nodi moja haikuwa na anwani inayotumika.</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>Hakuna kilichotumwa bado</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>Ilitumwa mwisho %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>Imetumwa sasa hivi</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>Ilitumwa mwisho dakika %1 zilizopita</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>Ilitumwa mwisho saa %1 zilizopita</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>Imethibitishwa</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>Inakagua</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Haijathibitishwa</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>Inasikiliza</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>Haisikilizi</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · kikao 1</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · vikao %1</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Amilifu</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>Imeombwa</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Imezimwa</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>Haitegemei unakoenda</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>Inategemea unakoenda</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Haijulikani</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>%1 zimesajiliwa</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>Inastahiki</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>Haijasajiliwa</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Inaungwa mkono</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Haiungwi mkono</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>Seva 1 imejibu</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>Hakuna majibu</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>Seva %1 zimejibu</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>Kitambulisho cha nodi hakijaripotiwa</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>Mtandao wa rika umezimwa.</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>Inapokea miunganisho ya moja kwa moja</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>Ufikiaji wa moja kwa moja umethibitishwa</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Anwani ya moja kwa moja imetangazwa</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>Imesajiliwa kwa njia mbadala ya upeanaji</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>Rika za kutoka zimeunganishwa</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>Inasubiri muunganisho wa moja kwa moja</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>Inakagua njia za mtandao…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>Mlango %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>Huduma ya upeanaji inafanya kazi  ·  usajili %1  ·  %2 katika kipindi cha neema</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>Huduma ya upeanaji imewashwa</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>Huduma ya upeanaji haifanyi kazi</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>Huduma ya upeanaji  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>Uchimbaji umezimwa</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>Uchimbaji  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>Uchimbaji  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>Muda wa programu kufanya kazi  saa %1 dakika %2</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>P2P inayobadilika  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>P2P inayobadilika  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>P2P inayobadilika  ·  %1  ·  %2 zinafanya kazi, %3 ziko tayari, %4 za kushushwa</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::ContributionSection</name>
@@ -7774,6 +8378,14 @@ Anwani zako za Taproot zimerejeshwa. Ili kurejesha fedha za P2MR, nenda kwenye P
     <message>
         <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
         <translation>Kiashirio cha hiari cha mchango, si kipimo cha usalama. Nodi zilizo nyuma ya NAT hubaki salama.</translation>
+    </message>
+    <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>Matangazo ya upeanaji ya nodi yako yenye saini na yasiyo na saini tangu kuanza.</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>Vidokezo kutoka kwa vipeanaji</translation>
     </message>
 </context>
 <context>
@@ -7875,6 +8487,30 @@ Anwani zako za Taproot zimerejeshwa. Ili kurejesha fedha za P2MR, nenda kwenye P
     <message>
         <source>Hide advanced details</source>
         <translation>Ficha maelezo ya kina</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>Nodi</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Mtandao</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>Rika</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>Trafiki</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>Ugunduzi</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>Topolojia</translation>
     </message>
 </context>
 <context>
@@ -8018,6 +8654,13 @@ Anwani zako za Taproot zimerejeshwa. Ili kurejesha fedha za P2MR, nenda kwenye P
     <message>
         <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Rekodi hiyo ilikuwa malipo ambayo hayakuthibitishwa kamwe. Kabla ya kumlipa mtu huyo huyo tena, wasiliana naye kwanza: malipo ya zamani bado yanaweza kuthibitishwa baadaye.</translation>
+    </message>
+</context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>RIKA</translation>
     </message>
 </context>
 </TS>
