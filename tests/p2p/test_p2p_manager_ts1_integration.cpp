@@ -19,6 +19,7 @@
 // ✅ All lifecycle states transition correctly
 
 #include "p2p_manager.h"
+#include "network/types.h"
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <cstdint>
@@ -824,6 +825,73 @@ TEST(P2PManager_TS1_Integration, NetworkDisableCancelsActiveAndQueuedDials) {
     EXPECT_LT(disable_ms.count(), 600);
     EXPECT_EQ(first_result.load(), -1);
     EXPECT_EQ(attempts_while_disabled, 1);
+}
+
+// A peer is listed when its handshake starts and counts as connected when it
+// ends. Turning the network off between the two must not leave it connected.
+TEST(P2PManager_TS1_Integration, NetworkDisableRefusesPeerThatIsStillHandshaking) {
+    constexpr uint16_t kListenPort = 30110;
+    P2PManager manager(kListenPort);
+    ASSERT_TRUE(manager.start());
+
+    const auto readable = [](int fd, int seconds) {
+        fd_set set;
+        FD_ZERO(&set);
+        FD_SET(fd, &set);
+        timeval wait{seconds, 0};
+        return select(fd + 1, &set, nullptr, nullptr, &wait) == 1;
+    };
+    const auto send_all = [](int fd, const P2PMessage& message) {
+        const auto wire = message.serialize();
+        return send(fd, wire.data(), wire.size(), 0) == static_cast<ssize_t>(wire.size());
+    };
+    // Connects and stops after the manager's version: it now waits for verack.
+    const auto open_half_handshake = [&](uint64_t nonce) {
+        const int fd = socket(AF_INET, SOCK_STREAM, 0);
+        sockaddr_in server{};
+        server.sin_family = AF_INET;
+        server.sin_port = htons(kListenPort);
+        server.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        char wire[4096];
+        if (fd < 0 || connect(fd, reinterpret_cast<sockaddr*>(&server), sizeof(server)) != 0 ||
+            !send_all(fd, P2PMessage::create_version(
+                70016, 1, dinero::ServiceFlags::NODE_NETWORK, "/test/", nonce)) ||
+            !readable(fd, 5) || recv(fd, wire, sizeof(wire), 0) <= 0) {
+            if (fd >= 0) close(fd);
+            return -1;
+        }
+        return fd;
+    };
+    const auto closed_by_manager = [&](int fd) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        char wire[4096];
+        while (std::chrono::steady_clock::now() < deadline) {
+            if (readable(fd, 1) && recv(fd, wire, sizeof(wire), 0) <= 0) return true;
+        }
+        return false;
+    };
+
+    // Control: the same exchange with the network on does connect.
+    const int control = open_half_handshake(111);
+    ASSERT_GE(control, 0);
+    EXPECT_EQ(manager.get_peer_count(), 0u);
+    ASSERT_TRUE(send_all(control, P2PMessage::create_verack()));
+    for (int i = 0; i < 100 && manager.get_peer_count() == 0; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    EXPECT_EQ(manager.get_peer_count(), 1u);
+
+    const int pending = open_half_handshake(222);
+    ASSERT_GE(pending, 0);
+    manager.set_network_active(false);
+    EXPECT_EQ(manager.get_peer_count(), 0u);
+    ASSERT_TRUE(send_all(pending, P2PMessage::create_verack()));
+    EXPECT_TRUE(closed_by_manager(pending))
+        << "a handshake that ended after the network was turned off stayed connected";
+    EXPECT_EQ(manager.get_peer_count(), 0u);
+
+    close(control);
+    close(pending);
+    manager.stop();
 }
 
 TEST(P2PManager_TS1_Integration, OutboundDialPassRunsNormallyWithoutStop) {
