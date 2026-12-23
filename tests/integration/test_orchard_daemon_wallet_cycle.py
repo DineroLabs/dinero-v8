@@ -360,10 +360,13 @@ class Node:
                 view = self.rpc("wallet.orchard.listoperations", {"account": account})
             except RpcError as error:
                 # Provider delivery may change the two authenticated catalog
-                # snapshots through all four RPC-side attempts. Only that
-                # exact read race belongs in this bounded catch-up wait.
+                # snapshots through all four RPC-side attempts. While delivery
+                # still holds the replay for longer than a read waits, the node
+                # refuses the read, to be asked again. Only these two exact read
+                # races belong in this bounded catch-up wait.
                 if (error.method == "wallet.orchard.listoperations" and error.code == -32603 and
-                        error.rpc_message == "Authenticated Orchard catalog changed during read"):
+                        error.rpc_message in ("Authenticated Orchard catalog changed during read",
+                                              "Authenticated Orchard replay source unavailable")):
                     return False
                 raise
             if (view["account_sequence"] == view["captured_source_sequence"] and

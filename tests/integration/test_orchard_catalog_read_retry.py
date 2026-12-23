@@ -7,6 +7,7 @@ from test_orchard_daemon_wallet_cycle import Node, RpcError
 
 
 CATALOG_CHANGED = "Authenticated Orchard catalog changed during read"
+REPLAY_HELD = "Authenticated Orchard replay source unavailable"
 
 
 class ReadSequence:
@@ -37,19 +38,23 @@ def rpc_error(message, *, code=-32603, method="wallet.orchard.listoperations"):
 
 
 class CatalogReadRetryTest(unittest.TestCase):
-    def test_retry_only_transient_catalog_change_then_return_settled_view(self):
+    def test_retry_only_transient_read_refusals_then_return_settled_view(self):
         stale = {"account_sequence": 1, "captured_source_sequence": 2,
                  "account_digest": "a", "captured_source_digest": "b"}
         settled = {"account_sequence": 2, "captured_source_sequence": 2,
                    "account_digest": "b", "captured_source_digest": "b"}
-        node = ReadSequence([rpc_error(CATALOG_CHANGED), stale, settled])
-        self.assertIs(Node.synced(node, 3), settled)
-        self.assertEqual(node.calls, 3)  # No second, racy read after the wait.
+        for refusal in (CATALOG_CHANGED, REPLAY_HELD):
+            with self.subTest(message=refusal):
+                node = ReadSequence([rpc_error(refusal), stale, settled])
+                self.assertIs(Node.synced(node, 3), settled)
+                self.assertEqual(node.calls, 3)  # No second, racy read after the wait.
 
     def test_unrelated_rpc_error_is_not_hidden(self):
         for error in (rpc_error("Wallet catalog corrupt"),
                       rpc_error(CATALOG_CHANGED, code=-32602),
-                      rpc_error(CATALOG_CHANGED, method="wallet.orchard.getbalance")):
+                      rpc_error(CATALOG_CHANGED, method="wallet.orchard.getbalance"),
+                      rpc_error(REPLAY_HELD, code=-32602),
+                      rpc_error(REPLAY_HELD, method="wallet.orchard.getbalance")):
             with self.subTest(message=error.rpc_message, code=error.code, method=error.method):
                 node = ReadSequence([error])
                 with self.assertRaises(RpcError) as raised:
