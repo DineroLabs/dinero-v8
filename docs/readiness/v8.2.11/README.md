@@ -1,6 +1,6 @@
 # v8.2.11 mining, wallet and connectivity verification
 
-The candidate contains nine implementation commits on top of the v8.2.10 main branch. These cover Orchard-format mining RPCs, active-wallet rewards, named requests and input validation, the pending public-balance display, wallet button layout, My node, node and mempool icons, hole punching, confirmed relay counts and automatic broadcast counters.
+The candidate contains the original nine implementation commits on top of the v8.2.10 main branch, followed by translation coverage fixes. These cover Orchard-format mining RPCs, active-wallet rewards, named requests and input validation, the pending public-balance display, wallet button layout, My node, node and mempool icons, hole punching, confirmed relay counts and automatic broadcast counters.
 
 | Commits | Work |
 | --- | --- |
@@ -26,3 +26,7 @@ A separate fixture with an older v2 wallet index reported the correct pending pa
 The local tests used Apple Silicon for both Mac Qt versions. Native Intel hardware, Windows and Linux desktop packaging, release signatures, prolonged WAN stability and physical symmetric or carrier-grade NAT hardware were outside these local runs. GitHub checks qualify the PR head separately. The earlier reports describe their own test dates and limitations, and later connectivity reports supersede the initial preview's lack of Internet testing.
 
 Source, regression tests, all ten rendered previews and the verification reports are versioned here. Generated build products, disposable wallets, credentials, VM dumps and private raw QA data stay in the local archive.
+
+The first GitHub Qt run passed nine page checks and failed translation coverage. The follow-up adds 4,098 missing catalog entries across all 26 supported languages, preserving existing translations where the source text already existed in another context. The compiled Qt 6.5.3 catalogs passed QtI18nChain, QtSeedPhraseNeverTranslated and QtUniversalTermsUntranslated locally. No test was removed or relaxed.
+
+The complete ten-test Qt page suite also passed on Qt 6.9.1 after the catalog update. [Localization test output](Localization-results.txt) records both local runs.

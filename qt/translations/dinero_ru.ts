@@ -6907,6 +6907,66 @@ Enter destination address:</source>
         <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
         <translation>Отпечаток кошелька «%1» определяется словами восстановления и дополнительной парольной фразой, если она задана. Он одинаков на всех устройствах независимо от имени кошелька.</translation>
     </message>
+    <message>
+        <source>Unlock Wallet</source>
+        <translation>Разблокировать кошелёк</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>Комиссия (DIN)</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>Создать кошелёк / аварийное восстановление</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>Создать/восстановить кошелёк</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>Ожидающее изменение публичного баланса</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>Чистое изменение от публичных платежей, ожидающих подтверждения, включая комиссии и сдачу. Не включает приватные записи и награды за майнинг.</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>Созревающие награды</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>Каждая награда за майнинг становится доступна после 100 подтверждений.</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Нет данных</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>Нулевое чистое изменение</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>Разблокирован</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>Заблокировать кошелёк</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>Обновить кошелёк</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -9586,6 +9646,42 @@ Are you absolutely sure?</source>
         <source>Applying safe automatic limits…</source>
         <translation>Применение безопасных автоматических лимитов…</translation>
     </message>
+    <message>
+        <source>Peer networking paused</source>
+        <translation>Сеть узлов приостановлена</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>Прямые входящие соединения активны</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Прямой адрес объявлен</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>Прямое входящее соединение не подтверждено</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>Резервный маршрут через ретранслятор зарегистрирован</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>Резервный маршрут через ретранслятор доступен</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>Состояние резервного маршрута неизвестно</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>Проверка прямого доступа</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>Проверка резервного маршрута</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::ContributionSection</name>
@@ -9641,6 +9737,14 @@ Are you absolutely sure?</source>
         <location filename="../src/contributionsection.cpp" line="117"/>
         <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
         <translation>Необязательный показатель вклада — это не оценка безопасности. Узлы за NAT остаются защищёнными.</translation>
+    </message>
+    <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>Подписанные и неподписанные объявления ретрансляции вашего узла с момента запуска.</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>Сведения от ретрансляторов</translation>
     </message>
 </context>
 <context>
@@ -9954,6 +10058,438 @@ This is one of your configured bootstrap peers. Ban only if you are debugging.</
         <source>Tor active</source>
         <translation>Tor активен</translation>
     </message>
+    <message>
+        <source>My node</source>
+        <translation>Мой узел</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>Высота блока</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>Успешные прямые соединения из всех обменов с момента запуска, включая пропущенные. Разбивка приведена в дополнительных сведениях.</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>Проброс через NAT</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>АВТОМАТИЧЕСКИЕ ОБЪЯВЛЕНИЯ</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>Прямые</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>Сообщения, объявляющие другим узлам собственные адреса этого узла.</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>Сведения о ретрансляции</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>Сообщения, объявляющие маршруты через зарегистрированные ретрансляторы этого узла.</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>Подписанные сведения</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>Подписанные объявления маршрутов ретрансляции этого узла. Пересланные сведения не включаются.</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>Исходящие сообщения на получателя с момента запуска узла. Доставка не подтверждена.</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>СЕТЕВЫЕ МАРШРУТЫ</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>Сопоставление портов</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>Резервная ретрансляция</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>Служба Tor</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>Данные ретрансляции</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>Поддерживает ли эта сборка зашифрованную ретрансляцию в основной сети. Регистрация показана отдельно.</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>Серверы, ответившие на проверку NAT. Два ответа помогают определить, как маршрутизатор сопоставляет соединения.</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>ИДЕНТИФИКАТОР УЗЛА</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>Копировать ID</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>Копировать полный идентификатор узла</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>ПРОБРОС ЧЕРЕЗ NAT</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>ЛОКАЛЬНЫЕ СЛУЖБЫ</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>Ожидание узла</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Ожидание высоты других узлов</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>Совпадает с оценкой других узлов</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>На %1 позади оценки других узлов</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>На %1 впереди оценки других узлов</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Не в сети</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>Сеть приостановлена</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Подключено</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>Нет пиров</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Проверка…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>Служба Dinero не отвечает.</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  Входящих %1</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  Исходящих %1</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>Попыток нет</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 из %2</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>Нет данных</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>С момента запуска узла</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>Успешных с момента запуска узла</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>Тайм-аутов %1</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>Отказов %1</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>Несовпадений %1</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>Пропущено %1</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>Разбивка не предоставлена</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+Последний пропуск — маршрутизатор назначил разные порты для разных адресатов.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+Последний пропуск — оба узла использовали общий публичный адрес IPv4.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+Последний пропуск — у узлов не было общей версии IP.</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+Последний пропуск — у одного узла не было пригодного адреса.</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>Пока ничего не отправлено</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>Последняя отправка %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>Только что отправлено</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>Последняя отправка %1 мин назад</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>Последняя отправка %1 ч назад</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>Проверено</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>Проверка</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Не проверено</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>Прослушивание</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>Прослушивание отключено</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · 1 сеанс</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · Сеансов %1</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Активен</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>Запрошено</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Выключено</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>Не зависит от адресата</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>Зависит от адресата</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Неизвестно</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>Зарегистрировано %1</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>Доступно</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>Не зарегистрировано</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Поддерживается</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Не поддерживается</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>Ответил 1 сервер</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>Ответов нет</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>Ответило серверов %1</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>Идентификатор узла не предоставлен</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>Сеть узлов отключена.</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>Приём прямых соединений</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>Прямая доступность проверена</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>Прямой адрес объявлен</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>Зарегистрирован для резервной ретрансляции</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>Исходящие узлы подключены</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>Ожидание прямого соединения</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>Проверка сетевых маршрутов…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>Порт %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>Служба ретрансляции активна  ·  Регистраций %1  ·  В льготном периоде %2</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>Служба ретрансляции включена</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>Служба ретрансляции неактивна</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>Служба ретрансляции  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>Майнинг выключен</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>Майнинг  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>Майнинг  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>Время работы приложения  %1 ч %2 мин</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>Динамический P2P  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>Динамический P2P  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>Динамический P2P  ·  %1  ·  Активных %2, готовых %3, к понижению %4</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::MyNodeDashboard</name>
@@ -9974,6 +10510,30 @@ This is one of your configured bootstrap peers. Ban only if you are debugging.</
         <location filename="../src/mynodedashboard.cpp" line="87"/>
         <source>Hide advanced details</source>
         <translation>Скрыть расширенные сведения</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>Узел</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Сеть</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>Пиры</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>Трафик</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>Обнаружение</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>Топология</translation>
     </message>
 </context>
 <context>
@@ -10155,6 +10715,78 @@ This is one of your configured bootstrap peers. Ban only if you are debugging.</
     <message>
         <source>This month: %1 GB of %2 GB relayed.</source>
         <translation>За месяц передано %1 GB из %2 GB.</translation>
+    </message>
+    <message>
+        <source>Chain and network settings</source>
+        <translation>Настройки цепочки и сети</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>Сложность</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>Медианная ставка комиссии</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>Ожидание настроек ретрансляции…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>Применение настроек ретрансляции…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>Локальная высота  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>Оценка других узлов  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>%L1 тр.  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>Ожидание высоты других узлов</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>Ожидание локальной высоты</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● На 1 блок позади оценки других узлов</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● На %L1 блоков позади оценки других узлов</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● На 1 блок впереди оценки других узлов</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● На %L1 блоков впереди оценки других узлов</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>Этот узел не поддерживает настройки ретрансляции.</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>Настройки ретрансляции не применены. Проверьте разрешения узла и повторите попытку.</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>Служба ретрансляции включена.</translation>
     </message>
 </context>
 <context>
@@ -11900,6 +12532,13 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>Это был платеж, который так и не подтвердился. Прежде чем снова платить тому же человеку, уточните у него: старый платеж еще может подтвердиться позже.</translation>
+    </message>
+</context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>УЗЛЫ</translation>
     </message>
 </context>
 </TS>

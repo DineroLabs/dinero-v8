@@ -4282,6 +4282,70 @@ Enter destination address:</source>
         <source>Fingerprint of wallet '%1'. It comes from the wallet's recovery words (and its extra passphrase, if it has one), so this wallet shows the same fingerprint on every device, whatever its name there.</source>
         <translation>የ«%1» ቦርሳ የጣት አሻራ ከመልሶ ማግኛ ቃላትና ካለም ከተጨማሪ የይለፍ ሐረግ ይገኛል። የቦርሳው ስም ቢለያይም አሻራው በሁሉም መሣሪያዎች ላይ አንድ ነው።</translation>
     </message>
+    <message>
+        <source>Unlock Wallet</source>
+        <translation>የኪስ ቦርሳውን ቁልፍ ክፈት</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Fee (DIN)</source>
+        <translation>ክፍያ (DIN)</translation>
+    </message>
+    <message>
+        <source>Single wallet mode: use one default wallet. Restore is emergency-only.</source>
+        <translation>የአንድ ኪስ ቦርሳ ሁኔታ፦ አንድ ነባሪ የኪስ ቦርሳ ይጠቀሙ። መመለስ ለአደጋ ጊዜ ብቻ ነው።</translation>
+    </message>
+    <message>
+        <source>Create Wallet / Emergency Restore</source>
+        <translation>የኪስ ቦርሳ ፍጠር / የአደጋ ጊዜ መመለስ</translation>
+    </message>
+    <message>
+        <source>Create/Restore Wallet</source>
+        <translation>የኪስ ቦርሳ ፍጠር/መልስ</translation>
+    </message>
+    <message>
+        <source>Pending public balance change</source>
+        <translation>ማረጋገጫ የሚጠብቅ የይፋ ቀሪ ሂሳብ ለውጥ</translation>
+    </message>
+    <message>
+        <source>Net change from public payments waiting for confirmation, including fees and change. Excludes private notes and mining rewards.</source>
+        <translation>ማረጋገጫ ከሚጠብቁ ይፋዊ ክፍያዎች የተገኘ የተጣራ ለውጥ፣ ክፍያና መልስ ገንዘብን ጨምሮ። የግል ማስታወሻዎችንና የማዕድን ቁፋሮ ሽልማቶችን አያካትትም።</translation>
+    </message>
+    <message>
+        <source>Maturing rewards</source>
+        <translation>ብስለትን የሚጠብቁ ሽልማቶች</translation>
+    </message>
+    <message>
+        <source>Each mining reward becomes available after 100 confirmations.</source>
+        <translation>እያንዳንዱ የማዕድን ቁፋሮ ሽልማት ከ100 ማረጋገጫዎች በኋላ ለመጠቀም ዝግጁ ይሆናል።</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>አልተዘገበም</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>የለም</translation>
+    </message>
+    <message>
+        <source>Net zero</source>
+        <translation>የተጣራ ለውጥ ዜሮ</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>ቁልፉ ተከፍቷል</translation>
+    </message>
+    <message>
+        <source>Lock Wallet</source>
+        <translation>የኪስ ቦርሳውን ቆልፍ</translation>
+    </message>
+    <message>
+        <source>Refresh Wallet</source>
+        <translation>የኪስ ቦርሳውን አድስ</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -6356,6 +6420,42 @@ Code: %1</source>
         <source>Applying safe automatic limits…</source>
         <translation>አስተማማኝ ራስሰር ገደቦችን በመተግበር ላይ…</translation>
     </message>
+    <message>
+        <source>Peer networking paused</source>
+        <translation>የአቻ አውታረ መረብ ለጊዜው ቆሟል</translation>
+    </message>
+    <message>
+        <source>Direct inbound active</source>
+        <translation>ቀጥታ ገቢ ግንኙነቶች ንቁ ናቸው</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>ቀጥታ አድራሻ ታውጇል</translation>
+    </message>
+    <message>
+        <source>Direct inbound unconfirmed</source>
+        <translation>ቀጥታ ገቢ ግንኙነት አልተረጋገጠም</translation>
+    </message>
+    <message>
+        <source>Relay fallback registered</source>
+        <translation>የቅብብሎሽ መጠባበቂያ መንገድ ተመዝግቧል</translation>
+    </message>
+    <message>
+        <source>Relay fallback eligible</source>
+        <translation>የቅብብሎሽ መጠባበቂያ መንገድ ሊጠቀም ይችላል</translation>
+    </message>
+    <message>
+        <source>Relay fallback unknown</source>
+        <translation>የቅብብሎሽ መጠባበቂያ ሁኔታ አይታወቅም</translation>
+    </message>
+    <message>
+        <source>Checking direct access</source>
+        <translation>ቀጥታ መዳረሻን በመፈተሽ ላይ</translation>
+    </message>
+    <message>
+        <source>Checking relay fallback</source>
+        <translation>የቅብብሎሽ መጠባበቂያን በመፈተሽ ላይ</translation>
+    </message>
 </context>
 <context>
     <name>VaultPanel</name>
@@ -7669,6 +7769,78 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
         <source>This daemon is older and does not support live Tor controls. Ordinary P2P continues normally.</source>
         <translation>ይህ ዴመን የቆየ ስለሆነ ቀጥታ የTor መቆጣጠሪያዎችን አይደግፍም። መደበኛ P2P እንደተለመደው ይቀጥላል።</translation>
     </message>
+    <message>
+        <source>Chain and network settings</source>
+        <translation>የሰንሰለትና የአውታረ መረብ ቅንብሮች</translation>
+    </message>
+    <message>
+        <source>Difficulty</source>
+        <translation>አስቸጋሪነት</translation>
+    </message>
+    <message>
+        <source>Mempool</source>
+        <translation>Mempool</translation>
+    </message>
+    <message>
+        <source>Median fee rate</source>
+        <translation>መካከለኛ የክፍያ መጠን</translation>
+    </message>
+    <message>
+        <source>Waiting for relay settings…</source>
+        <translation>የቅብብሎሽ ቅንብሮችን በመጠበቅ ላይ…</translation>
+    </message>
+    <message>
+        <source>Applying relay settings…</source>
+        <translation>የቅብብሎሽ ቅንብሮችን በመተግበር ላይ…</translation>
+    </message>
+    <message>
+        <source>Local height  %L1</source>
+        <translation>የአካባቢ ቁመት  %L1</translation>
+    </message>
+    <message>
+        <source>Peer estimate  %L1</source>
+        <translation>የአቻዎች ግምት  %L1</translation>
+    </message>
+    <message>
+        <source>%L1 tx  ·  %2</source>
+        <translation>%L1 ግብይቶች  ·  %2</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>የአቻዎችን ቁመት በመጠበቅ ላይ</translation>
+    </message>
+    <message>
+        <source>Waiting for local height</source>
+        <translation>የአካባቢ ቁመትን በመጠበቅ ላይ</translation>
+    </message>
+    <message>
+        <source>● 1 block behind the peer estimate</source>
+        <translation>● ከአቻዎች ግምት በ1 ብሎክ ወደ ኋላ</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks behind the peer estimate</source>
+        <translation>● ከአቻዎች ግምት በ%L1 ብሎኮች ወደ ኋላ</translation>
+    </message>
+    <message>
+        <source>● 1 block ahead of the peer estimate</source>
+        <translation>● ከአቻዎች ግምት በ1 ብሎክ ወደ ፊት</translation>
+    </message>
+    <message>
+        <source>● %L1 blocks ahead of the peer estimate</source>
+        <translation>● ከአቻዎች ግምት በ%L1 ብሎኮች ወደ ፊት</translation>
+    </message>
+    <message>
+        <source>This node does not support relay settings.</source>
+        <translation>ይህ ኖድ የቅብብሎሽ ቅንብሮችን አይደግፍም።</translation>
+    </message>
+    <message>
+        <source>Relay settings were not applied. Check node permissions and try again.</source>
+        <translation>የቅብብሎሽ ቅንብሮች አልተተገበሩም። የኖዱን ፈቃዶች ይፈትሹና እንደገና ይሞክሩ።</translation>
+    </message>
+    <message>
+        <source>Relay service enabled.</source>
+        <translation>የቅብብሎሽ አገልግሎት ነቅቷል።</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::IdentitySection</name>
@@ -7732,6 +7904,438 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
         <source>Direct connection unavailable</source>
         <translation>ቀጥታ ግንኙነት አይገኝም</translation>
     </message>
+    <message>
+        <source>My node</source>
+        <translation>የእኔ ኖድ</translation>
+    </message>
+    <message>
+        <source>Block height</source>
+        <translation>የብሎክ ቁመት</translation>
+    </message>
+    <message>
+        <source>Successful direct connections out of all exchanges since startup, including skipped exchanges. See Advanced details for the breakdown.</source>
+        <translation>ከጀመረ ወዲህ ከተደረጉ ሁሉም ልውውጦች፣ የተዘለሉትንም ጨምሮ፣ የተሳኩ ቀጥታ ግንኙነቶች። ዝርዝሩን በላቀ ዝርዝር ይመልከቱ።</translation>
+    </message>
+    <message>
+        <source>Hole punching</source>
+        <translation>NAT ቀዳዳ መክፈት</translation>
+    </message>
+    <message>
+        <source>AUTOMATIC BROADCASTS</source>
+        <translation>ራስ-ሰር ማስታወቂያዎች</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>ቀጥታ</translation>
+    </message>
+    <message>
+        <source>Messages advertising this node’s own addresses to peers.</source>
+        <translation>የዚህን ኖድ የራሱን አድራሻዎች ለአቻዎች የሚያሳውቁ መልዕክቶች።</translation>
+    </message>
+    <message>
+        <source>Relay hints</source>
+        <translation>የቅብብሎሽ መንገድ መረጃ</translation>
+    </message>
+    <message>
+        <source>Messages announcing routes through this node’s registered relays.</source>
+        <translation>በዚህ ኖድ የተመዘገቡ ቅብብሎሽ አገልጋዮች በኩል ያሉ መንገዶችን የሚያሳውቁ መልዕክቶች።</translation>
+    </message>
+    <message>
+        <source>Signed hints</source>
+        <translation>ፊርማ ያላቸው መረጃዎች</translation>
+    </message>
+    <message>
+        <source>Signed announcements of this node’s relay routes. Forwarded hints are excluded.</source>
+        <translation>የዚህ ኖድ የቅብብሎሽ መንገዶች ፊርማ ያላቸው ማስታወቂያዎች። ወደ ፊት የተላለፉ መረጃዎች አይካተቱም።</translation>
+    </message>
+    <message>
+        <source>Outgoing messages per recipient since node startup. Delivery is not confirmed.</source>
+        <translation>ኖዱ ከጀመረ ወዲህ ለእያንዳንዱ ተቀባይ የተላኩ ወጪ መልዕክቶች። መድረሳቸው አልተረጋገጠም።</translation>
+    </message>
+    <message>
+        <source>NETWORK PATHS</source>
+        <translation>የአውታረ መረብ መንገዶች</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>QUIC</source>
+        <translation>QUIC</translation>
+    </message>
+    <message>
+        <source>Port mapping</source>
+        <translation>የወደብ ማዛመድ</translation>
+    </message>
+    <message>
+        <source>NAT</source>
+        <translation>NAT</translation>
+    </message>
+    <message>
+        <source>Relay fallback</source>
+        <translation>የቅብብሎሽ መጠባበቂያ</translation>
+    </message>
+    <message>
+        <source>Tor service</source>
+        <translation>የTor አገልግሎት</translation>
+    </message>
+    <message>
+        <source>Relay data</source>
+        <translation>የቅብብሎሽ ውሂብ</translation>
+    </message>
+    <message>
+        <source>Whether this build supports encrypted relay traffic on mainnet. Registration is shown separately.</source>
+        <translation>ይህ ስሪት በዋናው አውታረ መረብ ላይ የተመሰጠረ የቅብብሎሽ ትራፊክ ይደግፋል ወይስ አይደግፍም። ምዝገባ በተለየ ይታያል።</translation>
+    </message>
+    <message>
+        <source>STUN</source>
+        <translation>STUN</translation>
+    </message>
+    <message>
+        <source>Servers that answered the NAT check. Two replies help identify how the router maps connections.</source>
+        <translation>ለNAT ፍተሻ ምላሽ የሰጡ አገልጋዮች። ሁለት ምላሾች ራውተሩ ግንኙነቶችን እንዴት እንደሚያዛምድ ለማወቅ ያግዛሉ።</translation>
+    </message>
+    <message>
+        <source>NODE ID</source>
+        <translation>የኖድ መለያ</translation>
+    </message>
+    <message>
+        <source>Copy ID</source>
+        <translation>መለያውን ቅዳ</translation>
+    </message>
+    <message>
+        <source>Copy the full node ID</source>
+        <translation>ሙሉ የኖድ መለያውን ቅዳ</translation>
+    </message>
+    <message>
+        <source>HOLE PUNCHING</source>
+        <translation>NAT ቀዳዳ መክፈት</translation>
+    </message>
+    <message>
+        <source>LOCAL SERVICES</source>
+        <translation>የአካባቢ አገልግሎቶች</translation>
+    </message>
+    <message>
+        <source>Waiting for the node</source>
+        <translation>ኖዱን በመጠበቅ ላይ</translation>
+    </message>
+    <message>
+        <source>Waiting for peer heights</source>
+        <translation>የአቻዎችን ቁመት በመጠበቅ ላይ</translation>
+    </message>
+    <message>
+        <source>Matches peer estimate</source>
+        <translation>ከአቻዎች ግምት ጋር ይዛመዳል</translation>
+    </message>
+    <message>
+        <source>%1 behind peer estimate</source>
+        <translation>ከአቻዎች ግምት %1 ወደ ኋላ</translation>
+    </message>
+    <message>
+        <source>%1 ahead of peer estimate</source>
+        <translation>ከአቻዎች ግምት %1 ወደ ፊት</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>ከመስመር ውጭ</translation>
+    </message>
+    <message>
+        <source>Network paused</source>
+        <translation>አውታረ መረቡ ለጊዜው ቆሟል</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>ተገናኝቷል</translation>
+    </message>
+    <message>
+        <source>No peers</source>
+        <translation>አቻዎች የሉም</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>በመፈተሽ ላይ…</translation>
+    </message>
+    <message>
+        <source>The Dinero service is not responding.</source>
+        <translation>የDinero አገልግሎት ምላሽ አይሰጥም።</translation>
+    </message>
+    <message>
+        <source>●  %1 inbound</source>
+        <translation>●  %1 ገቢ</translation>
+    </message>
+    <message>
+        <source>●  %1 outbound</source>
+        <translation>●  %1 ወጪ</translation>
+    </message>
+    <message>
+        <source>No attempts</source>
+        <translation>ሙከራ የለም</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 ከ%2</translation>
+    </message>
+    <message>
+        <source>Not reported</source>
+        <translation>አልተዘገበም</translation>
+    </message>
+    <message>
+        <source>Since node startup</source>
+        <translation>ኖዱ ከጀመረ ወዲህ</translation>
+    </message>
+    <message>
+        <source>Succeeded since node startup</source>
+        <translation>ኖዱ ከጀመረ ወዲህ የተሳኩ</translation>
+    </message>
+    <message>
+        <source>IPv4  %1/%2</source>
+        <translation>IPv4  %1/%2</translation>
+    </message>
+    <message>
+        <source>IPv6  %1/%2</source>
+        <translation>IPv6  %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 timed out</source>
+        <translation>%1 ጊዜያቸው አልፏል</translation>
+    </message>
+    <message>
+        <source>%1 refused</source>
+        <translation>%1 ተከልክለዋል</translation>
+    </message>
+    <message>
+        <source>%1 mismatched</source>
+        <translation>%1 አልተዛመዱም</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>%1 ተዘለዋል</translation>
+    </message>
+    <message>
+        <source>No breakdown reported</source>
+        <translation>ዝርዝር አልተዘገበም</translation>
+    </message>
+    <message>
+        <source>
+Last skip — a router assigned different ports for different destinations.</source>
+        <translation>
+የመጨረሻው መዝለል — ራውተሩ ለተለያዩ መዳረሻዎች የተለያዩ ወደቦችን ሰጥቷል።</translation>
+    </message>
+    <message>
+        <source>
+Last skip — both nodes shared a public IPv4 address.</source>
+        <translation>
+የመጨረሻው መዝለል — ሁለቱ ኖዶች አንድ ይፋዊ የIPv4 አድራሻ ይጋሩ ነበር።</translation>
+    </message>
+    <message>
+        <source>
+Last skip — the nodes had no IP version in common.</source>
+        <translation>
+የመጨረሻው መዝለል — ኖዶቹ የጋራ የIP ስሪት አልነበራቸውም።</translation>
+    </message>
+    <message>
+        <source>
+Last skip — one node had no usable address.</source>
+        <translation>
+የመጨረሻው መዝለል — አንድ ኖድ ሊጠቀምበት የሚችል አድራሻ አልነበረውም።</translation>
+    </message>
+    <message>
+        <source>None sent yet</source>
+        <translation>እስካሁን ምንም አልተላከም</translation>
+    </message>
+    <message>
+        <source>Last sent %1</source>
+        <translation>መጨረሻ የተላከው %1</translation>
+    </message>
+    <message>
+        <source>Sent just now</source>
+        <translation>አሁን ተልኳል</translation>
+    </message>
+    <message>
+        <source>Last sent %1 min ago</source>
+        <translation>ከ%1 ደቂቃ በፊት ተልኳል</translation>
+    </message>
+    <message>
+        <source>Last sent %1 h ago</source>
+        <translation>ከ%1 ሰዓት በፊት ተልኳል</translation>
+    </message>
+    <message>
+        <source>Verified</source>
+        <translation>ተረጋግጧል</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>በመፈተሽ ላይ</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>አልተረጋገጠም</translation>
+    </message>
+    <message>
+        <source>Listening</source>
+        <translation>በማዳመጥ ላይ</translation>
+    </message>
+    <message>
+        <source>Not listening</source>
+        <translation>እያዳመጠ አይደለም</translation>
+    </message>
+    <message>
+        <source> · 1 session</source>
+        <translation> · 1 ክፍለ ጊዜ</translation>
+    </message>
+    <message>
+        <source> · %1 sessions</source>
+        <translation> · %1 ክፍለ ጊዜዎች</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>ንቁ</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>ተጠይቋል</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>ጠፍቷል</translation>
+    </message>
+    <message>
+        <source>Endpoint independent</source>
+        <translation>ከመዳረሻ ነፃ</translation>
+    </message>
+    <message>
+        <source>Endpoint dependent</source>
+        <translation>በመዳረሻ የሚወሰን</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>ያልታወቀ</translation>
+    </message>
+    <message>
+        <source>%1 registered</source>
+        <translation>%1 ተመዝግበዋል</translation>
+    </message>
+    <message>
+        <source>Eligible</source>
+        <translation>ብቁ</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>አልተመዘገበም</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>የሚደገፍ</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>የማይደገፍ</translation>
+    </message>
+    <message>
+        <source>1 server replied</source>
+        <translation>1 አገልጋይ መልሷል</translation>
+    </message>
+    <message>
+        <source>No replies</source>
+        <translation>ምላሽ የለም</translation>
+    </message>
+    <message>
+        <source>%1 servers replied</source>
+        <translation>%1 አገልጋዮች መልሰዋል</translation>
+    </message>
+    <message>
+        <source>Node ID not reported</source>
+        <translation>የኖድ መለያ አልተዘገበም</translation>
+    </message>
+    <message>
+        <source>Peer networking is disabled.</source>
+        <translation>የአቻ አውታረ መረብ ተሰናክሏል።</translation>
+    </message>
+    <message>
+        <source>Receiving direct connections</source>
+        <translation>ቀጥታ ግንኙነቶችን በመቀበል ላይ</translation>
+    </message>
+    <message>
+        <source>Direct reachability verified</source>
+        <translation>ቀጥታ ተደራሽነት ተረጋግጧል</translation>
+    </message>
+    <message>
+        <source>Direct address advertised</source>
+        <translation>ቀጥታ አድራሻ ታውጇል</translation>
+    </message>
+    <message>
+        <source>Registered for relay fallback</source>
+        <translation>ለቅብብሎሽ መጠባበቂያ ተመዝግቧል</translation>
+    </message>
+    <message>
+        <source>Outbound peers connected</source>
+        <translation>ወጪ አቻዎች ተገናኝተዋል</translation>
+    </message>
+    <message>
+        <source>Waiting for a direct connection</source>
+        <translation>ቀጥታ ግንኙነትን በመጠበቅ ላይ</translation>
+    </message>
+    <message>
+        <source>Checking network paths…</source>
+        <translation>የአውታረ መረብ መንገዶችን በመፈተሽ ላይ…</translation>
+    </message>
+    <message>
+        <source>Port %1</source>
+        <translation>ወደብ %1</translation>
+    </message>
+    <message>
+        <source>Relay service active  ·  %1 registrations  ·  %2 in grace</source>
+        <translation>የቅብብሎሽ አገልግሎት ንቁ ነው  ·  %1 ምዝገባዎች  ·  %2 በእፎይታ ጊዜ</translation>
+    </message>
+    <message>
+        <source>Relay service enabled</source>
+        <translation>የቅብብሎሽ አገልግሎት ነቅቷል</translation>
+    </message>
+    <message>
+        <source>Relay service inactive</source>
+        <translation>የቅብብሎሽ አገልግሎት ንቁ አይደለም</translation>
+    </message>
+    <message>
+        <source>Relay service  —</source>
+        <translation>የቅብብሎሽ አገልግሎት  —</translation>
+    </message>
+    <message>
+        <source>Mining off</source>
+        <translation>የማዕድን ቁፋሮ ጠፍቷል</translation>
+    </message>
+    <message>
+        <source>Mining  —</source>
+        <translation>የማዕድን ቁፋሮ  —</translation>
+    </message>
+    <message>
+        <source>Mining  ·  %1 MH/s</source>
+        <translation>የማዕድን ቁፋሮ  ·  %1 MH/s</translation>
+    </message>
+    <message>
+        <source>Dinero Core</source>
+        <translation>Dinero Core</translation>
+    </message>
+    <message>
+        <source>Dinero Core  %1</source>
+        <translation>Dinero Core  %1</translation>
+    </message>
+    <message>
+        <source>App uptime  %1 h %2 min</source>
+        <translation>የመተግበሪያው የሥራ ጊዜ  %1 ሰዓት %2 ደቂቃ</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  —</source>
+        <translation>ተለዋዋጭ P2P  —</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1</source>
+        <translation>ተለዋዋጭ P2P  ·  %1</translation>
+    </message>
+    <message>
+        <source>Dynamic P2P  ·  %1  ·  %2 hot, %3 warm, %4 to demote</source>
+        <translation>ተለዋዋጭ P2P  ·  %1  ·  %2 ንቁ፣ %3 ዝግጁ፣ %4 ለደረጃ ቅነሳ</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::ContributionSection</name>
@@ -7774,6 +8378,14 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>Optional contribution indicator—not a security rating. Nodes behind NAT remain secure.</source>
         <translation>አማራጭ የአስተዋጽኦ አመልካች ነው፣ የደህንነት ደረጃ አይደለም። ከNAT ጀርባ ያሉ ኖዶችም ደህንነታቸው የተጠበቀ ነው።</translation>
+    </message>
+    <message>
+        <source>Your node’s signed and unsigned relay announcements since startup.</source>
+        <translation>ኖድዎ ከጀመረ ወዲህ ያወጣቸው ፊርማ ያላቸውና የሌላቸው የቅብብሎሽ ማስታወቂያዎች።</translation>
+    </message>
+    <message>
+        <source>Hints from relays</source>
+        <translation>ከቅብብሎሽ አገልጋዮች የተገኘ መረጃ</translation>
     </message>
 </context>
 <context>
@@ -7875,6 +8487,30 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>Hide advanced details</source>
         <translation>የላቀ ዝርዝር ደብቅ</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>ኖድ</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>አውታረ መረብ</translation>
+    </message>
+    <message>
+        <source>Peers</source>
+        <translation>አቻዎች</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>ትራፊክ</translation>
+    </message>
+    <message>
+        <source>Discovery</source>
+        <translation>ግኝት</translation>
+    </message>
+    <message>
+        <source>Topology</source>
+        <translation>የአውታረ መረብ መዋቅር</translation>
     </message>
 </context>
 <context>
@@ -8018,6 +8654,13 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>It was a payment that never confirmed. Before paying the same person again, check with them: an old payment can still confirm later.</source>
         <translation>ይህ መዝገብ ፈጽሞ ያልተረጋገጠ ክፍያ ነበር። ለዚያው ሰው እንደገና ከመክፈልዎ በፊት ከግለሰቡ ጋር ያረጋግጡ፦ የቆየ ክፍያ በኋላም ሊረጋገጥ ይችላል።</translation>
+    </message>
+</context>
+<context>
+    <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>አቻዎች</translation>
     </message>
 </context>
 </TS>
