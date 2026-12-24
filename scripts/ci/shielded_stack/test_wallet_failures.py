@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock, call
+from unittest.mock import Mock, call, patch
 
 import mobile_wallet
 import wallet_cycle
@@ -42,6 +42,62 @@ class WalletFailures(unittest.TestCase):
         wallet.rpc.side_effect = [info, RuntimeError("history unavailable")]
         with self.assertRaisesRegex(RuntimeError, "history unavailable"):
             wallet_cycle.restored_at_tip(wallet, tip)
+
+    def test_core_upgrades_the_wallet_index_offline_and_reopens_the_same_wallet(self):
+        tip = "a" * 64
+        command = ["/bins/fixture", "--fixture-upgrade-wallet-index-v3", "--datadir=/folder"]
+
+        def stopped_node():
+            wallet = Mock(wallet="restored", password="secret", binary="/bins/fixture", datadir=Path("/folder"))
+            steps = Mock()
+            wallet.stop, wallet.start = steps.stop, steps.start
+
+            def wait(ready, label, seconds):
+                while not ready():
+                    pass
+            wallet.wait.side_effect = wait
+            return wallet, steps
+
+        def refusal(message):
+            return wallet_cycle.RpcError("wallet.getwalletinfo", method="wallet.getwalletinfo",
+                                         error={"code": -32603, "message": message})
+
+        wallet, steps = stopped_node()
+        reopened = [tip, {"success": True}, {"success": True, "recovery_mode": "owner_scoped_async"}, tip]
+        wallet.rpc.side_effect = [*reopened, refusal(wallet_cycle.CATCHING_UP), {"walletname": "restored"}]
+        with patch.object(wallet_cycle.subprocess, "run", steps.upgrade):
+            wallet_cycle.upgrade_wallet_index(wallet)
+        self.assertEqual(steps.mock_calls, [call.stop(), call.upgrade(command, check=True, timeout=120), call.start()])
+        self.assertEqual(wallet.rpc.call_args_list, [
+            call("getbestblockhash"), call("wallet.open", ["restored"]),
+            call("wallet.unlock", ["secret", 3600]), call("getbestblockhash"),
+            call("wallet.getwalletinfo", []), call("wallet.getwalletinfo", [])])
+        wallet.refresh_wallet_binding.assert_called_once_with()
+
+        # Only the node's own catch-up answer is waited out.
+        wallet, steps = stopped_node()
+        wallet.rpc.side_effect = [*reopened, refusal("Wallet index upgrade required")]
+        with patch.object(wallet_cycle.subprocess, "run", steps.upgrade):
+            with self.assertRaisesRegex(wallet_cycle.RpcError, "wallet.getwalletinfo"):
+                wallet_cycle.upgrade_wallet_index(wallet)
+
+        # A failed upgrade is the failure: the node is not started on that folder.
+        wallet, steps = stopped_node()
+        wallet.rpc.side_effect = [tip]
+        steps.upgrade.side_effect = subprocess.CalledProcessError(1, command)
+        with patch.object(wallet_cycle.subprocess, "run", steps.upgrade):
+            with self.assertRaises(subprocess.CalledProcessError):
+                wallet_cycle.upgrade_wallet_index(wallet)
+        steps.start.assert_not_called()
+
+        for unlocked, after in (({"success": True, "recovery_mode": "upgrade_required"}, tip),
+                                ({"success": False}, tip),
+                                ({"success": True}, "b" * 64)):
+            wallet, steps = stopped_node()
+            wallet.rpc.side_effect = [tip, {"success": True}, unlocked, after]
+            with patch.object(wallet_cycle.subprocess, "run", steps.upgrade):
+                with self.assertRaisesRegex(ValueError, "wallet index upgrade"):
+                    wallet_cycle.upgrade_wallet_index(wallet)
 
     def test_seed_recovery_requires_the_restored_wallet_and_authenticated_tip(self):
         device = Mock()
