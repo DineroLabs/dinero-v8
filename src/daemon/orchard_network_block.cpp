@@ -10,6 +10,7 @@
 #include "consensus/orchard_profile.h"
 #include "p2p/block_download_scheduler.h"
 #include "consensus/limits.h"
+#include "crypto/sha256.h"
 #include "util/hex.h"
 #include <optional>
 
@@ -115,6 +116,11 @@ OrchardNetworkDisposition ReceiveOrchardNetworkBlock(
         if (!source || !relay || !source->MatchesOrchardNetworkStorageMode(stateless))
             return OrchardNetworkDisposition::Refused;
         const auto hash=block.header.GetHash();
+        uint256 copy;
+        crypto::CSHA256().Write(bytes.data(),bytes.size()).Finalize(copy.data);
+        auto& refusals=source->OrchardRefusals();
+        if (refusals.IgnoresDelivery(peer,hash,copy,OrchardRefusedBlocks::Clock::now()))
+            return OrchardNetworkDisposition::Refused;
         const bool known=downloads && downloads->IsBlockKnown(hash);
         const bool requested=relay->IsBlockDownloadInFlight(hash);
         bool backlog=false;
@@ -131,6 +137,11 @@ OrchardNetworkDisposition ReceiveOrchardNetworkBlock(
         if (DaemonContext::instance()!=context || context->chainstate!=source ||
             context->header_chain!=headers || context->block_download!=downloads ||
             context->block_relay!=relay) return OrchardNetworkDisposition::Refused;
+        // This copy is taken. Remember who sent these exact bytes: should the
+        // proof in them turn out to be damaged, that peer is not listened to
+        // again for this block for a while, or it could keep replacing good
+        // copies with bad ones.
+        refusals.RecordSender(peer,copy);
         if (known) {
             if (!downloads->OnOrchardBlockReceived(bytes)) return OrchardNetworkDisposition::Refused;
             // Storage is an honest partial result even if a later drain fails.
@@ -159,6 +170,10 @@ OrchardNetworkDisposition SubmitDownloadedOrchardBlock(
         if (result.block_hash!=hash || result.height!=height) return OrchardNetworkDisposition::Refused;
         if (result.retained() && !result.connected && !result.relayed)
             return OrchardNetworkDisposition::Stored;
+        if (result.code==BlockRejectCode::DAMAGED_PROOF_COPY) return OrchardNetworkDisposition::Damaged;
+        // Asked for by name, not read off the reject code: the same codes also
+        // answer a copy whose framing is wrong, which is no verdict.
+        if (!result.accepted() && source->IsOnRefusedOrchardBranch(hash)) return OrchardNetworkDisposition::Invalid;
         if (!result.accepted() || !result.connected) return OrchardNetworkDisposition::Refused;
         disposition=OrchardNetworkDisposition::Connected;
         if (parallel) parallel->notifyBlockReceived(hash);
@@ -180,6 +195,9 @@ consensus::ConnectBlockResult DrainResultForOrchardDisposition(OrchardNetworkDis
     switch (disposition) {
         case OrchardNetworkDisposition::Connected: return consensus::ConnectBlockResult::CONNECTED;
         case OrchardNetworkDisposition::Stored: return consensus::ConnectBlockResult::ACCEPTED_NOT_ACTIVE;
+        case OrchardNetworkDisposition::Invalid: return consensus::ConnectBlockResult::INVALID;
+        // Forgets the copy and requests the block again.
+        case OrchardNetworkDisposition::Damaged: return consensus::ConnectBlockResult::UNREADABLE_BODY;
         case OrchardNetworkDisposition::Refused: break;
     }
     return consensus::ConnectBlockResult::TEMPORARY_FAIL;
