@@ -31,7 +31,10 @@ struct NetworkBlockClassification {
 // Routing classification only, never a validity or canonicality certificate.
 // Unknown parent, inconsistent owners/profile or a failed read refuses.
 NetworkBlockClassification ClassifyNetworkBlock(std::span<const uint8_t> bytes);
-enum class OrchardNetworkDisposition { Refused, Stored, Connected };
+// Invalid: the block or its branch was found invalid, fetching it again is
+// useless. Damaged: this copy is unusable, another copy may be good. Both are
+// answers to the ordered download only; a delivery reports them as Refused.
+enum class OrchardNetworkDisposition { Refused, Stored, Connected, Invalid, Damaged };
 // Called only for the typed family. Stored does not acknowledge acceptance.
 OrchardNetworkDisposition ReceiveOrchardNetworkBlock(
     const std::string& peer, const std::vector<uint8_t>& bytes, bool stateless);

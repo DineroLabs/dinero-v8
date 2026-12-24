@@ -3,6 +3,7 @@
 #include "daemon/services/orchard_history_capture.h"
 #include "daemon/services/orchard_fork_baseline.h"
 #include "daemon/services/orchard_replay_header_view.h"
+#include "daemon/services/orchard_refusal.h"
 #include "consensus/orchard_block_coins.h"
 #include "consensus/orchard_candidate_coin_view.h"
 #include "consensus/orchard_validated_block.h"
@@ -177,8 +178,11 @@ public:
         };
         const bool witness=Params().enforce_witness_commitment &&
             height>=Params().witness_commitment_enforcement_height;
-        auto coins=consensus::PrepareOrchardBlockCoinsUnderChainstateLock(block,*context,view,mtp,witness);
-        (void)consensus::CheckOrchardBlockFilter(block,coins);
+        auto coins=OrchardContentStage([&] {
+            auto prepared=consensus::PrepareOrchardBlockCoinsUnderChainstateLock(block,*context,view,RequireMedianTime(mtp),witness);
+            (void)consensus::CheckOrchardBlockFilter(block,prepared);
+            return prepared;
+        });
         consensus::OrchardStateLookups lookups{
             [&](const uint256& a)->StatusOr<bool>{return anchors_.count(a)!=0;},
             [&](const uint256& n)->StatusOr<bool>{return nullifiers_.count(n)!=0;}};
@@ -189,8 +193,10 @@ public:
             std::copy(commitment.begin(),commitment.end(),parent_forest_root.begin());
         }
         auto state=consensus::PrepareOrchardStateTransition(*context,state_,coins.Authorizations(),lookups);
-        Require(state.Next().pool_balance<=orchard::kMaxMoneyUna-Retirement().retired_value,
-            "Branch replay combined pool overflow");
+        // The three rules below judge the block, not this node: they throw a
+        // typed error so that the caller can tell the two apart.
+        if(state.Next().pool_balance>orchard::kMaxMoneyUna-Retirement().retired_value)
+            throw consensus::OrchardStateError(consensus::OrchardStateErrorCode::PoolBalance);
         for(const auto& nf:state.Nullifiers())
             Require(nullifiers_.insert(nf).second,"Branch replay duplicate nullifier");
         auto& references=anchors_[state.Next().anchor];
@@ -205,14 +211,15 @@ public:
             catalog_?&*catalog_:nullptr);
         const auto commitment=consensus::FindStateCommitment(block.Transactions().at(0).Historical(),
             consensus::StateCommitmentEncoding::Orchard);
-        Require(commitment.status==consensus::StateCommitmentStatus::Ok && commitment.root==root,
-            "Branch replay state commitment mismatch");
+        if(commitment.status!=consensus::StateCommitmentStatus::Ok || commitment.root!=root)
+            throw consensus::OrchardStateError(consensus::OrchardStateErrorCode::StateCommitment);
         std::optional<consensus::PreparedOrchardForest> forest;
         auto stump=compact_stump_;
         if(compact_replay_)stump=consensus::DeriveOrchardCompactBlockStump(block,coins,header_,compact_stump_);
         else {
             forest.emplace(consensus::PrepareOrchardForestTransition(coins,header_,forest_));
-            Require(forest->MatchesHeader(block.Header()),"Branch replay forest commitment mismatch");
+            if(!forest->MatchesHeader(block.Header()))
+                throw consensus::OrchardStateError(consensus::OrchardStateErrorCode::BlockBody);
             consensus::CheckOrchardBlockUtreexoProof(block,coins,header_,forest_);
             stump=consensus::UtreexoStump::fromForest(forest->After());
         }

@@ -2011,6 +2011,9 @@ bool BlockDownloadScheduler::ReRequestBlock(const uint256& block_hash) {
         if (fetch_state.block_hash == block_hash) {
             fetch_state.status = FetchStatus::MISSING;
             fetch_state.stateless_proof_staged = false;
+            // The chainstate no longer has the body it accepted for a side
+            // branch, so the next one has to be offered to it again.
+            fetch_state.side_accepted = false;
             // The caller no longer has a usable body/proof receipt. Retaining
             // the old receipt would let the stale-request sweep cancel this
             // explicit retry as "already present" without delivering a reply.

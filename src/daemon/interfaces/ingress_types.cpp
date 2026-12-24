@@ -48,6 +48,7 @@ const char* BlockRejectCodeToString(BlockRejectCode code) {
         case BlockRejectCode::STALE_REORG: return "stale-reorg";
         case BlockRejectCode::STALE_TIMESTAMP: return "stale-time";
         case BlockRejectCode::STORED_NOT_VALIDATED: return "stored-not-validated";
+        case BlockRejectCode::DAMAGED_PROOF_COPY: return "damaged-proof-copy";
         default: return "unknown-reject-reason";
     }
 }
