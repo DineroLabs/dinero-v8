@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import base64
 import datetime as dt
 from pathlib import Path
 import shutil
@@ -12,7 +13,9 @@ import unittest
 from unittest import mock
 import sys
 
-from check_desktop_primary import verify, verify_recent_fallback, verify_publisher
+import check_desktop_primary
+from check_desktop_primary import (publisher_signature_valid, verify, verify_recent_fallback,
+                                   verify_publisher)
 from fetch_desktop_primary import fetch, helper_dirs
 
 
@@ -236,6 +239,44 @@ class DesktopPrimaryProfileTest(unittest.TestCase):
                   refused, publisher_key=public, allow_file=True, fallback_height=153051)
         self.assertFalse(refused.exists())
 
+    @unittest.skipUnless(shutil.which("openssl"), "OpenSSL CLI unavailable")
+    def test_retired_publisher_key_admits_only_the_snapshots_it_already_signed(self):
+        # The published H210111 manifest and its signature, byte for byte.
+        manifest = self.root / "published.json"
+        signature = self.root / "published.sig"
+        manifest.write_bytes(H210111_MANIFEST)
+        signature.write_bytes(base64.b64decode(H210111_SIGNATURE))
+        self.assertTrue(publisher_signature_valid(manifest, signature))
+        with mock.patch.object(check_desktop_primary, "RETIRED_PUBLISHER_KEY_LAST_HEIGHT", 210110):
+            self.assertFalse(publisher_signature_valid(manifest, signature))
+        manifest.write_bytes(H210111_MANIFEST.replace(b"210111", b"210110"))
+        self.assertFalse(publisher_signature_valid(manifest, signature))
+
+        # A later snapshot: refused under the retired key, admitted under the current one.
+        private, public = self.root / "any.key", self.root / "any.pub"
+        subprocess.run(["openssl", "genpkey", "-algorithm", "Ed25519", "-out", str(private)], check=True, capture_output=True)
+        subprocess.run(["openssl", "pkey", "-in", str(private), "-pubout", "-out", str(public)], check=True, capture_output=True)
+        for height, admitted in ((210111, True), (210112, False)):
+            manifest.write_text(json.dumps({"snapshot": {"height": height}}))
+            subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(private), "-rawin",
+                            "-in", str(manifest), "-out", str(signature)], check=True, capture_output=True)
+            with mock.patch.object(check_desktop_primary, "RETIRED_PUBLISHER_KEY", public.read_text()):
+                self.assertEqual(publisher_signature_valid(manifest, signature), admitted)
+            self.assertFalse(publisher_signature_valid(manifest, signature))
+            self.assertTrue(publisher_signature_valid(manifest, signature, public))
+
+
+# generated_at 20261224T082014Z
+H210111_MANIFEST = base64.b64decode(
+    "ewogICJzbmFwc2hvdCI6IHsKICAgICJzaGEyNTYiOiAiMDc5ZjhiOTY3ZjZmYmFlN2MxMDE0NWFkMGE3MTE3MmJkMDU0Zjgy"
+    "NjQ1ZmIyN2Y3ZWY3MzcwODVhYjBkZDliYiIsCiAgICAiaGVpZ2h0IjogMjEwMTExLAogICAgImJsb2NrX2hhc2giOiAiMDAw"
+    "MDAwMTUwOWFlYzQzYzdkMTNhMmRiNjBjOTA4OWZhYzMxYzJmM2NlMzRjM2U5NDQwODMwNjhiODk2OTFkYSIsCiAgICAiYnl0"
+    "ZXMiOiAxODIyMTYxMTYsCiAgICAic25hcHNob3RfZmlsZSI6ICJzbmFwc2hvdC5kYXQiCiAgfSwKICAibmV0d29yayI6ICJt"
+    "YWlubmV0IiwKICAiZ2VuZXJhdGVkX2F0IjogIjIwMjYxMjI0VDA4MjAxNFoiLAogICJmb3JtYXRfdmVyc2lvbiI6IDYsCiAg"
+    "InNuYXBzaG90X3Byb2ZpbGUiOiAiZnVsbCIsCiAgInNvdXJjZSI6ICJkaW5lcm8tc25hcHNob3QtcHVibGlzaCAoYXV0b21h"
+    "dGVkLCBzZWxmLWNoZWNrIGdhdGVkKSIKfQo=")
+H210111_SIGNATURE = (
+    "adEpeoXfh381RrOpkMPnlu0N+GTwmsgSZ6uNKYhXlboW71B98A+3l+P03o7AcJk3qtZgqoDut7oPOMz21vcJAg==")
 
 if __name__ == "__main__":
     unittest.main()

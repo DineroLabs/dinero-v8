@@ -30,6 +30,20 @@ existing lifecycles. The freshness limit applies only to the fresh-install
 primary, not those recovery fallbacks. The permanent H149999 v5 capture and
 the distinct Orchard full/compact publication profiles remain separate gates.
 
+A primary above block 210,111 needs a publisher signature made with the release
+key whose public half is `packaging/snapshot/fleet-publisher-ed25519.pub.pem`.
+Its private half is kept off all servers. Copy the staged `manifest.json` to
+the signing computer, compare its height, block hash and payload SHA-256 with an
+independent node and with your own download, then sign those exact bytes:
+
+```sh
+openssl pkeyutl -sign -inkey PRIVATE_KEY -rawin -in manifest.json -out manifest.sig
+```
+
+The signature a server makes while publishing serves existing phone apps and is
+not accepted for a new release primary. The packaging checks accept the earlier
+key only for release snapshots up to block 210,111, whose bytes are pinned.
+
 Ship changed primary snapshot inputs in a new qualified release. Do not
 silently replace existing signed v8.2.1 installers or their checksums.
 

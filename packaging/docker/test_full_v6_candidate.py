@@ -40,7 +40,7 @@ class FullV6DockerCandidateTest(unittest.TestCase):
         key = ROOT / relative
         self.assertTrue(key.is_file(), "clean release checkout lacks the publisher key")
         self.assertEqual(hashlib.sha256(key.read_bytes()).hexdigest(),
-                         "993b978c9be80a67ab4bc47be47ce6c4e21f9ce635757ddff8b6eed3fb4ec385")
+                         "bb6ae8f93c2ee1b30f78bc9a8eb569c31964eea6c0148288f38af806cf1b9852")
         tracked = subprocess.run(["git", "ls-files", "--error-unmatch", "--", str(relative)],
                                  cwd=ROOT, text=True, capture_output=True)
         self.assertEqual(tracked.returncode, 0,

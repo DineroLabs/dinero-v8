@@ -14,7 +14,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 from urllib.error import HTTPError, URLError
@@ -33,7 +32,8 @@ sys.path.insert(0, str(script_dir))
 if source_helpers.is_dir():
     sys.path.insert(0, str(source_helpers))
 from check_snapshot_freshness import validate as check_freshness
-from check_desktop_primary import full_v6_pin, verify_pinned, verify_publisher
+from check_desktop_primary import (full_v6_pin, publisher_signature_valid, verify_pinned,
+                                   verify_publisher)
 
 
 def _download(url: str, destination: Path, limit: int) -> None:
@@ -88,12 +88,7 @@ def fetch(payload_url: str, manifest_url: str, catalog_path: Path, destination: 
             if not (allow_unsigned_fixture and isinstance(exc.reason, FileNotFoundError)):
                 raise ValueError("publisher manifest signature is required and must be available") from exc
         else:
-            key = publisher_key or Path(__file__).with_name("fleet-publisher-ed25519.pub.pem")
-            result = subprocess.run(
-                ["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", str(key),
-                 "-rawin", "-in", str(source_manifest), "-sigfile", str(source_signature)],
-                capture_output=True, check=False)
-            if result.returncode != 0:
+            if not publisher_signature_valid(source_manifest, source_signature, publisher_key):
                 raise ValueError("publisher manifest signature verification failed")
             signature_verified = True
         if not signature_verified and not allow_unsigned_fixture:

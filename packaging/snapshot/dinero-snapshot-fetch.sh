@@ -34,11 +34,12 @@ DEST="."
 CONF=""
 REQUIRE_SIGNATURE=0
 
-# Dedicated fleet snapshot-signing key (ed25519; generated on the fleet
-# 2026-07-16, private key never leaves it). Matches the key embedded in the
-# iOS app's SnapshotDownloadService.
+# Snapshot release key (ed25519, 2026-12-24). Its private half is kept off the
+# mirrors; a mirror carries the signature as manifest.release.sig. The older
+# manifest.sig next to it is made with an earlier key for existing apps and is
+# not accepted here.
 PUBKEY_PEM="-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAlFOdW71hOC7Q5Y0bYRLDvyFtv8ddU9Tf4a8dbr1Y4Yw=
+MCowBQYDK2VwAyEA0ZRmmAt3QfvwlH2GKrLnpV3T37SPI21NXPskxX/R9qI=
 -----END PUBLIC KEY-----"
 
 while [ $# -gt 0 ]; do
@@ -81,7 +82,7 @@ for MIRROR in "${MIRRORS[@]}"; do
         continue
     fi
     SIGNATURE_OK=0
-    if curl -fsS -m 15 -o "$WORK/manifest.sig" "$MIRROR/manifest.sig" \
+    if curl -fsS -m 15 -o "$WORK/manifest.sig" "$MIRROR/manifest.release.sig" \
        && openssl pkeyutl -verify -pubin -inkey "$WORK/pub.pem" -rawin \
             -in "$WORK/manifest.json" -sigfile "$WORK/manifest.sig" >/dev/null 2>&1; then
         SIGNATURE_OK=1
