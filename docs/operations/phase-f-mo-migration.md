@@ -26,7 +26,7 @@ depends on:
 - Daemon: `/root/Dinero-Coin/build/dinerod`, run as `root`
 - Datadir: `/root/.dinero/`
 - Service unit: `/etc/systemd/system/dinerod.service`
-- RPC: `127.0.0.1:20998`, basic auth `rpcuser=dinero rpcpassword=dinerodpi2026`
+- RPC: `127.0.0.1:20998`, basic auth `rpcuser=dinero rpcpassword=<RPC_PASSWORD>`
 - DineroDPI iOS hits this RPC; switching auth schemes breaks the app
 
 The packaged service has different defaults:
@@ -64,10 +64,10 @@ cd /root/mo-migration-snapshot-*
 #    OLD daemon owns; this matters once /var/lib/dinero/ exists too.
 systemctl is-active dinerod > unit-active.before.txt
 /root/Dinero-Coin/build/dinero-cli -datadir=/root/.dinero \
-    -rpcuser=dinero -rpcpassword=dinerodpi2026 -rpcport=20998 \
+    -rpcuser=dinero -rpcpassword=<RPC_PASSWORD> -rpcport=20998 \
     getblockcount > tip-height.before.txt
 /root/Dinero-Coin/build/dinero-cli -datadir=/root/.dinero \
-    -rpcuser=dinero -rpcpassword=dinerodpi2026 -rpcport=20998 \
+    -rpcuser=dinero -rpcpassword=<RPC_PASSWORD> -rpcport=20998 \
     getbestblockhash > tip-hash.before.txt
 cd /root/Dinero-Coin && git rev-parse HEAD > /root/mo-migration-snapshot-*/build-commit.txt
 cd -
@@ -271,7 +271,7 @@ sudo tee /etc/dinero/dinero.conf > /dev/null <<'EOF'
 
 # RPC: same credentials + port DineroDPI has been using
 rpcuser=dinero
-rpcpassword=dinerodpi2026
+rpcpassword=<RPC_PASSWORD>
 rpcport=20998
 rpcbind=127.0.0.1               # localhost only — see decision matrix above
 # rpcallowip=...                # uncomment + restrict only if off-host access required
@@ -289,7 +289,7 @@ ls -la /etc/dinero/dinero.conf  # MUST be 0640 root:dinero
 - `rpcbind` is `127.0.0.1` UNLESS off-host access was deliberately
   decided (decision matrix row 3)
 - `rpcallowip` is absent OR a specific IP, never `0.0.0.0/0`
-- contents include `rpcuser=dinero` and `rpcpassword=dinerodpi2026`
+- contents include `rpcuser=dinero` and `rpcpassword=<RPC_PASSWORD>`
 
 **Skipping this section is the safest pass criterion:** if cookie
 auth covers DineroDPI's actual need, `/etc/dinero/dinero.conf` can
@@ -377,7 +377,7 @@ sudo journalctl -u dinero -f --since "1 minute ago"
 - No `[FATAL]` or `[ERROR]` in journal
 - `dinero-cli health` returns `OK` or `DEGRADED <reason>` — `FAILING` is a hard fail
   ```bash
-  sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=dinerodpi2026 -rpcport=20998 health
+  sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=<RPC_PASSWORD> -rpcport=20998 health
   ```
 - **Explicit before/after cutover comparison.** This is the proof
   that the new daemon adopted the existing chain state — not that
@@ -388,9 +388,9 @@ sudo journalctl -u dinero -f --since "1 minute ago"
 
   # Capture the same three values the preflight captured
   systemctl is-active dinero > unit-active.after.txt
-  sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=dinerodpi2026 -rpcport=20998 \
+  sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=<RPC_PASSWORD> -rpcport=20998 \
       getblockcount > tip-height.after.txt
-  sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=dinerodpi2026 -rpcport=20998 \
+  sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=<RPC_PASSWORD> -rpcport=20998 \
       getbestblockhash > tip-hash.after.txt
 
   # Compare. tip-height MUST be ≥ before (chain may have advanced
@@ -413,7 +413,7 @@ sudo journalctl -u dinero -f --since "1 minute ago"
       forward extension by walking back from the new tip:
       ```bash
       H_BEFORE=$(cat tip-height.before.txt)
-      sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=dinerodpi2026 -rpcport=20998 \
+      sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=<RPC_PASSWORD> -rpcport=20998 \
           getblockhash $H_BEFORE
       ```
       That hash MUST match `tip-hash.before.txt`. If it doesn't,
@@ -433,7 +433,7 @@ sudo systemctl start dinerod
 
 # 3. Confirm we're back
 sudo systemctl is-active dinerod
-/root/Dinero-Coin/build/dinero-cli -rpcuser=dinero -rpcpassword=dinerodpi2026 -rpcport=20998 getblockcount
+/root/Dinero-Coin/build/dinero-cli -rpcuser=dinero -rpcpassword=<RPC_PASSWORD> -rpcport=20998 getblockcount
 
 # 4. Check DineroDPI iOS still works (it's hitting 127.0.0.1:20998
 #    either way, so the rollback is transparent to the app)
@@ -455,10 +455,10 @@ Watch for the next hour:
 sudo journalctl -u dinero -f
 
 # In another terminal, every 5 min:
-sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=dinerodpi2026 -rpcport=20998 getblockcount
-sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=dinerodpi2026 -rpcport=20998 getpeerinfo | jq 'length'
-sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=dinerodpi2026 -rpcport=20998 health
-sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=dinerodpi2026 -rpcport=20998 safemode.status 2>/dev/null
+sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=<RPC_PASSWORD> -rpcport=20998 getblockcount
+sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=<RPC_PASSWORD> -rpcport=20998 getpeerinfo | jq 'length'
+sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=<RPC_PASSWORD> -rpcport=20998 health
+sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=<RPC_PASSWORD> -rpcport=20998 safemode.status 2>/dev/null
 ```
 
 **Pass criteria over the soak:**
@@ -485,7 +485,7 @@ unchanged:
 
 ```bash
 # 1. Verify health one more time
-sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=dinerodpi2026 -rpcport=20998 health
+sudo -u dinero dinero-cli -rpcuser=dinero -rpcpassword=<RPC_PASSWORD> -rpcport=20998 health
 
 # 2. Move the rollback datadir aside (don't delete yet — keep for 7 days)
 sudo mv /root/.dinero /root/.dinero.pre-phase-f-$(date -u +%Y%m%d)
