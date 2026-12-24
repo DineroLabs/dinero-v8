@@ -368,5 +368,53 @@ TEST(OrchardRefusal, OnlyRulesOfTheBlockBlameTheBlock) {
     try {OrchardContentStage([]()->int{throw std::invalid_argument("malformed");});ADD_FAILURE();}
     catch(...) {EXPECT_EQ(ClassifyOrchardRefusal(std::current_exception(),block),OrchardRefusal::Invalid);}
 }
+// The pool can only pay out what its recorded balance allows, so that record has
+// to be right. Make it one unit too small, in the state and in the undo record
+// alike: the node must notice before it judges a payout, and stop.
+TEST(OrchardRefusal, WrongPoolBalanceStopsTheNode) {
+    using Rows=ChainDBTransactionReadTestPeer;
+    OrchardCycleFixture f;const auto owner=orchard::WalletKeys::FromSeed(std::array<uint8_t,64>{57},0);
+    const auto [shield,shield_bundle]=f.Shield(owner);(void)f.Mine(shield);
+    BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+    const auto quiet=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(quiet);
+    ASSERT_EQ(quiet->Transactions().size(),1u);ASSERT_TRUE(f.Submit(quiet->WireBytes()).connected);
+    const auto parent=f.f.service->GetActiveTip()->hash;
+    const auto empty=orchard::OrchardFrontier::Empty();const auto leaves=CycleCommitments(shield_bundle.Authorization());
+    auto [note,index]=CycleReceive(owner,shield_bundle.Authorization());ASSERT_EQ(note.Facts().amount,500000u);
+    const auto witness=orchard::WalletWitness::ForAppendedLeaf(empty,leaves,index);
+    const std::vector<orchard::WalletSpendInput> spend{{note,witness}};
+    const std::vector<orchard::TransparentOutput> cash{{400000,f.f.script}};
+    const auto bundle=orchard::WalletBundlePlan::PrepareSpend(owner,spend,empty.Append(leaves).Root(),{})
+        .Prove(orchard::SigningContext::Create(f.Domain(),0,{},cash,100000));
+    const auto payout=MempoolTransaction::FromOrchard(orchard::TransactionEnvelope::Create(0,{},cash,100000,bundle.Bytes()));
+    const auto block=f.Mine(payout);const auto hash=block->Orchard().Header().GetHash();
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,f.f.service->GetActiveTip()));
+    ASSERT_EQ(f.f.service->GetActiveTip()->hash,parent);
+    const auto undo_key=std::string("O1U")+std::string(reinterpret_cast<const char*>(parent.data),32);
+    const auto state=Rows::HandoffOrchardRow(f.f.db,"O1S"),undo=Rows::HandoffOrchardRow(f.f.db,undo_key);
+    // The balance follows magic, height, block hash and anchor in each state.
+    // An undo record is the state before and after, each behind its length.
+    const auto lower=[](std::string row,size_t start) {
+        for(size_t i=0;i<8;++i)row[start+72+i]=char(uint64_t{499999}>>(8*i));
+        return row;
+    };
+    const auto after=undo.find(state);ASSERT_NE(after,std::string::npos);ASSERT_GT(after,8u+72u);
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
+    ASSERT_FALSE(f.f.service->IsInSafeMode());
+    const auto low_state=lower(state,0);
+    Rows::HandoffPutOrchardRow(f.f.db,f.f.token,"O1S",low_state);
+    Rows::HandoffPutOrchardRow(f.f.db,f.f.token,undo_key,lower(lower(undo,8),after));
+    ASSERT_TRUE(f.f.db.getOrchardState().ok());ASSERT_EQ(f.f.db.getOrchardState()->pool_balance,499999u);
+    EXPECT_FALSE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
+    EXPECT_TRUE(f.f.service->IsInSafeMode());
+    EXPECT_FALSE(f.f.ingress->SubmitBody(payout,TxOrigin::INTERNAL).accepted());
+    EXPECT_FALSE(f.Submit(block->Orchard().WireBytes()).connected);
+    // The fault is in this node, so the block is not to blame.
+    EXPECT_FALSE(f.f.service->OrchardRefusals().IsRefused(hash));
+    EXPECT_EQ(f.f.service->GetActiveTip()->hash,parent);
+    EXPECT_EQ(Rows::HandoffOrchardRow(f.f.db,"O1S"),low_state);
+    EXPECT_EQ(f.f.db.getCoin(payout.GetTxid().AsUint256(),0).status(),Status::NotFound);
+    EXPECT_EQ(f.f.db.getOrchardNullifierOwner(CycleHash(note.Facts().nullifier)).status(),Status::NotFound);
+}
 #endif
 } // namespace dinero
