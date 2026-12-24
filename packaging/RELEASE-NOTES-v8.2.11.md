@@ -6,6 +6,8 @@ wallets use the same keys and notes.
 
 ## Synchronization and node
 
+- Improves how nodes handle blocks they cannot verify, so they keep following
+  the best valid chain. All node operators should update.
 - A full node restarted below block 150,000, with later blocks already
   downloaded, now connects the ordinary blocks first instead of staying at its
   old height.
