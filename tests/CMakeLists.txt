@@ -5834,6 +5834,9 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_metadata_lifecycle.cp
   message(STATUS "✅ AssumeUTXO metadata lifecycle test enabled")
 endif()
 
+add_test(NAME PackagedServiceExecPaths
+    COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/packaging/test_service_exec_paths.py)
+set_tests_properties(PackagedServiceExecPaths PROPERTIES LABELS "packaging;regression" TIMEOUT 30)
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/packaging/test_generate_snapshot_pipeline.sh)
   add_test(NAME GenerateSnapshotPipeline
     COMMAND ${CMAKE_SOURCE_DIR}/tests/packaging/test_generate_snapshot_pipeline.sh
