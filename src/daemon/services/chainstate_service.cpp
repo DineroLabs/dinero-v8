@@ -13,6 +13,7 @@
 #include "daemon/services/historical_catalog_range.h"
 #include "storage/historical_compact_validation.h"
 #include "daemon/services/orchard_branch_replay.h"
+#include "daemon/services/orchard_refusal.h"
 #endif
 #include "wallet/wallet_transaction_signer.h"
 #include "address/addr_codec.h"
@@ -1063,6 +1064,19 @@ struct PreparedOrchardParent::State {
         std::shared_ptr<const OrchardForkBaseline> baseline;
     };
     std::optional<ForkBase> fork_base_;
+    // The branch block that stopped the replay, and why.
+    std::optional<OrchardBlockRefusal> refusal_;
+    std::vector<uint8_t> refused_copy_;
+    void AppendBranchBlock(OrchardBranchReplay& replay,const OrchardBlockCandidate& body,
+                           uint32_t height,const arith_uint256& work,uint64_t now) {
+        try {replay.Append(body,height,work,now);}
+        catch(...) {
+            refusal_=OrchardBlockRefusal{body.Header().GetHash(),height,
+                ClassifyOrchardRefusal(std::current_exception(),body)};
+            if(refusal_->kind==OrchardRefusal::DamagedCopy)refused_copy_=body.WireBytes();
+            throw;
+        }
+    }
     uint32_t branch_base_height_;
     State(std::unique_ptr<ChainstateService::SelectedReadUse> use, const ChainstateService* source, std::shared_ptr<ChainDB> db,
         std::shared_ptr<BlockStorage> blocks, OrchardParentReplay::Target target,
@@ -12482,6 +12496,34 @@ const ChainDB* ChainstateService::GetChainDB() const {
 // mempool selection within mining borrows the same validated branch; it never
 // starts another replay under the outer selected lock. Scope presence with a
 // null result means unavailable, not permission to use the old locked replay.
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+// What the submitter of a block is told. ClassifyOrchardRefusal alone decides
+// what follows from the failure.
+static const char* OrchardFailureText(std::exception_ptr failure) {
+    using namespace consensus;
+    try {std::rethrow_exception(failure);}
+    catch(const orchard::BackendError& error) {
+        return error.Status()==DINERO_ORCHARD_PANIC
+            ?"Orchard verifier runtime fault":"Orchard authorization refused";
+    } catch(const OrchardBlockCoinError&) {return "Orchard block coin rules refused";}
+    catch(const OrchardResourceError&) {return "Orchard block resource limits refused";}
+    catch(const OrchardTransparentError& error) {
+        return error.Code()==OrchardTransparentErrorCode::MissingMedianTime
+            ?"Orchard parent median time unavailable":"Orchard transparent input refused";
+    } catch(const OrchardCandidateCoinError& error) {
+        return error.Code()==OrchardCandidateCoinErrorCode::Context
+            ?"Orchard candidate coin context unavailable":"Orchard candidate coin proof refused";
+    } catch(const OrchardStateError& error) {
+        return error.Code()==OrchardStateErrorCode::Context || error.Code()==OrchardStateErrorCode::ParentState
+            ?"Orchard selected parent changed":"Orchard state transition refused";
+    } catch(const OrchardStateLookupError&) {return "Orchard state lookup unavailable";}
+    catch(const OrchardCoinLookupError& error) {
+        return error.SourceStatus()==Status::NotFound
+            ?"Orchard block spends a missing coin":"Orchard coin lookup unavailable";
+    } catch(const std::bad_alloc&) {return "Orchard verifier memory unavailable";}
+    catch(...) {return "Orchard detached verification fault";}
+}
+#endif
 // One ordinary candidate captured from a held selected parent. This owns all
 // proof inputs; no database or header callback is used by detached verification.
 struct ChainstateService::PreparedOrchardExtension {
@@ -12531,6 +12573,16 @@ struct ChainstateService::PreparedOrchardExtension {
     bool witness=false;
     BlockRejectCode failure_code=BlockRejectCode::CONNECT_FAILED;
     const char* failure_reason="Orchard detached verification unavailable";
+    // Why the block was not proved. A capture that already met the reason
+    // returns the object with it instead of the usual captured inputs.
+    OrchardRefusal refusal=OrchardRefusal::Local;
+    bool refused_in_capture=false;
+    void SetRefusal(OrchardRefusal kind,const char* text) {
+        refusal=kind;
+        if(failure_code!=BlockRejectCode::CONNECT_FAILED)return;
+        if(kind==OrchardRefusal::Invalid)failure_code=BlockRejectCode::INVALID_TRANSACTION;
+        failure_reason=text;
+    }
     std::optional<consensus::PreparedOrchardBlockCoins> proved_coins;
     std::optional<consensus::PreparedOrchardState> proved_state;
     std::unique_ptr<const consensus::ValidatedOrchardBlock> bound;
@@ -13087,15 +13139,64 @@ void ChainstateService::ActivateBestChain() {
             if(!inverse)return;
         }
     }
-    std::unique_ptr<ActivationParentPlan> request;
-    ActivateBestChainPass(nullptr,request,may_prepare,inverse.get());
-    if(!request || !CompleteActivationParentPlan(*request)) {
-        DispatchQueuedCsnBodyRefetches();
-        return;
+    // A block that turns out to be invalid, or a damaged copy of one, must not
+    // hold back the next best candidate until something else happens to call
+    // again. Every round settles one block; the bound limits a single call.
+    constexpr int kMaximumRounds=16;
+    for(int round=0;round<kMaximumRounds;++round) {
+        std::unique_ptr<ActivationParentPlan> request;
+        ActivateBestChainPass(nullptr,request,may_prepare,inverse.get());
+        if(!request)break;
+        if(!CompleteActivationParentPlan(*request)) {
+            if(!SettleFailedActivationPlan(*request))break;
+            continue;
+        }
+        const auto refusals=refused_orchard_blocks_.Refusals();
+        std::unique_ptr<ActivationParentPlan> unused;
+        ActivateBestChainPass(request.get(),unused,false,inverse.get());
+        if(refused_orchard_blocks_.Refusals()==refusals)break;
     }
-    std::unique_ptr<ActivationParentPlan> unused;
-    ActivateBestChainPass(request.get(),unused,false,inverse.get());
     DispatchQueuedCsnBodyRefetches();
+}
+
+bool ChainstateService::SettleFailedActivationPlan(const ActivationParentPlan& plan) {
+    if(activation_mutex_.HeldByCurrentThread())return false;
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    // Only the branch to be connected can be at fault. The outgoing branch is
+    // this node's own selected chain.
+    OrchardBlockRefusal refusal;
+    const std::vector<uint8_t>* copy=nullptr;
+    if(plan.extension && plan.extension->body) {
+        const auto& body=*plan.extension->body;
+        refusal={body.Header().GetHash(),plan.extension->context.height,plan.extension->refusal};
+        copy=&body.WireBytes();
+    } else if(plan.parent && plan.parent->state_->refusal_) {
+        refusal=*plan.parent->state_->refusal_;
+        copy=&plan.parent->state_->refused_copy_;
+    }
+    std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+    if(refusal.kind==OrchardRefusal::Invalid && RefuseOrchardBlockUnderLock(refusal.hash,refusal.height))return true;
+    if(refusal.kind==OrchardRefusal::DamagedCopy &&
+        DiscardDamagedOrchardCopyUnderLock(refusal.hash,refusal.height,*copy))return true;
+    // No verdict. One failure can be a passing condition, or the fork path
+    // handing over to the activation-parent path. A candidate that keeps
+    // failing while another one could be connected cools down like any other
+    // failed activation, so that it cannot hold back the other for good. It
+    // stays a candidate. With nothing else to try there is nothing to protect,
+    // and the maintenance tick keeps its own retry pace.
+    if(last_undecided_activation_!=plan.candidate) {
+        last_undecided_activation_=plan.candidate;
+        return false;
+    }
+    const auto* waiting=GetBestCandidate(&plan.candidate);
+    if(!waiting || (active_tip_ && chainwork::CompareWork(waiting->chainwork,active_tip_->chainwork)<=0))return false;
+    const auto delay=activation_retries_.RecordFailure(plan.candidate,std::chrono::steady_clock::now());
+    if(logger_)logger_->warning("[ActivateBestChain] Candidate "+plan.candidate.GetHex().substr(0,16)+
+        "... could not be prepared again; trying others, next attempt in "+std::to_string(delay.count())+" ms");
+    return true;
+#else
+    (void)plan;return false;
+#endif
 }
 
 bool ChainstateService::ActivateBestChainSplitForTest(
@@ -13128,12 +13229,13 @@ void ChainstateService::DispatchQueuedCsnBodyRefetches() {
     if (activation_mutex_.HeldByCurrentThread()) return;
     auto* ctx = DaemonContext::instance();
     if (!ctx || !ctx->block_download) return;
-    std::set<uint256> hashes;
+    std::set<uint256> hashes, damaged;
     {
         std::lock_guard<AnnotatedRecursiveMutex> lock(activation_mutex_);
         hashes.swap(pending_csn_body_refetches_);
+        damaged.swap(pending_orchard_refetches_);
     }
-    if (hashes.empty()) return;
+    if (hashes.empty() && damaged.empty()) return;
     // A quarantined old side-branch body may not have an entry in the
     // scheduler's current window. Rebuild it once after the durable metadata
     // clear, then force RECEIVED/proof-staged entries back to MISSING.
@@ -13142,6 +13244,9 @@ void ChainstateService::DispatchQueuedCsnBodyRefetches() {
     for (const auto& hash : hashes) {
         if (!ctx->block_download->ReRequestBlock(hash)) deferred.insert(hash);
     }
+    // Outside the scheduler's window there is nothing to reset: when the window
+    // reaches the block it finds no stored body and requests one.
+    for (const auto& hash : damaged) (void)ctx->block_download->ReRequestBlock(hash);
     if (!deferred.empty()) {
         std::lock_guard<AnnotatedRecursiveMutex> lock(activation_mutex_);
         pending_csn_body_refetches_.insert(deferred.begin(), deferred.end());
@@ -14237,6 +14342,7 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
         // Retain the full queued candidate, including when the available
         // connect prefix stops below it. Never turn deferral into invalidity.
         activation_parent_retry_candidate_=queued_candidate->hash;
+        if(request) request->candidate=queued_candidate->hash;
         if(logger_) logger_->warning("[ActivateBestChain] Incoming parent preparation unavailable or pending; canonical state unchanged");
         return;
     }
@@ -19099,6 +19205,66 @@ void ChainstateService::RemoveCandidate(CBlockIndex* block_index) {
     candidates_.erase(block_index);
 }
 
+void ChainstateService::WithdrawCandidateUnderLock(CBlockIndex* index) {
+    activation_mutex_.AssertHeld("withdraw candidate");
+    if (!index) return;
+    RemoveCandidate(index);
+    // AddCandidate replaced the parent by this block; the parent is the tip of
+    // what is left of the branch.
+    if (index->pprev) AddCandidate(index->pprev);
+}
+
+bool ChainstateService::IsOnRefusedOrchardBranch(const uint256& hash) const {
+    // The selector knows every header built on a refused one. It holds its own
+    // leaf lock and calls nothing back.
+    return refused_orchard_blocks_.Any() &&
+        (refused_orchard_blocks_.IsRefused(hash) ||
+         (header_chain_selector_ && header_chain_selector_->IsHeaderFailedForSelection(hash)));
+}
+
+bool ChainstateService::RefuseOrchardBlockUnderLock(const uint256& hash, uint32_t height) {
+    activation_mutex_.AssertHeld("refuse Orchard block");
+    uint256 selected;
+    if (consensus::GetActiveChainHashAtHeight(active_tip_, height, selected) && selected == hash) return false;
+    const bool first = refused_orchard_blocks_.Refuse(hash);
+    // Header selection drives block download: without this the scheduler keeps
+    // following the refused branch and never asks for the others.
+    if (header_chain_selector_) header_chain_selector_->MarkFailedHeader(hash);
+    WithdrawCandidateUnderLock(FindBlockIndex(hash));
+    if (first && logger_)
+        logger_->error("[Orchard] Refused invalid block at height " + std::to_string(height) + " " +
+                       hash.GetHex() + "; following the best other branch");
+    return true;
+}
+
+bool ChainstateService::DiscardDamagedOrchardCopyUnderLock(
+    const uint256& hash, uint32_t height, const std::vector<uint8_t>& copy) {
+    activation_mutex_.AssertHeld("discard damaged Orchard copy");
+    uint256 selected, digest;
+    if (consensus::GetActiveChainHashAtHeight(active_tip_, height, selected) && selected == hash) return false;
+    crypto::CSHA256().Write(copy.data(), copy.size()).Finalize(digest.data);
+    refused_orchard_blocks_.RecordDamagedCopy(hash, digest, OrchardRefusedBlocks::Clock::now());
+    if (!chain_db_ || !block_storage_) return false;
+    const auto metadata = chain_db_->getHeaderMetadata(hash);
+    if (!metadata.ok() || !(metadata->status_flags & BLOCK_HAVE_DATA)) return false;
+    const auto stored = block_storage_->readBlockBytes(
+        FilePosition(metadata->file_number, metadata->data_pos, metadata->data_size));
+    // Another copy may have taken its place already.
+    if (!stored.ok() || stored->size() != copy.size() ||
+        !std::equal(copy.begin(), copy.end(), reinterpret_cast<const uint8_t*>(stored->data()))) return false;
+    auto* index = FindBlockIndex(hash);
+    if (!QuarantineStoredBodyForReplacement(hash, index)) {
+        if (logger_) logger_->error("[Orchard] Could not discard the damaged copy of block " + hash.GetHex());
+        return false;
+    }
+    WithdrawCandidateUnderLock(index);
+    pending_orchard_refetches_.insert(hash);
+    if (logger_)
+        logger_->warning("[Orchard] Discarded a damaged copy of block " + hash.GetHex() + " at height " +
+                         std::to_string(height) + "; requesting another one");
+    return true;
+}
+
 // #309: walk ancestors until a connected (BLOCK_VALID_CHAIN) base. Every block
 // above the base must have its body so the reorg ConnectTip walk can validate
 // and apply them in order. Genesis counts as a connected base. Returns false on
@@ -19144,14 +19310,15 @@ bool ChainstateService::IsReorgCandidateEligible(CBlockIndex* block_index) {
     if (!block_index) return false;
     if (block_index->status & (BLOCK_FAILED_VALID | BLOCK_FAILED_CHILD)) return false;
     if (!(block_index->status & BLOCK_HAVE_DATA)) return false;
+    if (IsOnRefusedOrchardBranch(block_index->hash)) return false;
     if(orchard_snapshot_startup_)return HasBranchDataToConnectedBase(block_index);
     if (block_index->status & BLOCK_VALID_CHAIN) return true;
     return HasBranchDataToConnectedBase(block_index);
 }
 
-CBlockIndex* ChainstateService::GetBestCandidate() {
+CBlockIndex* ChainstateService::GetBestCandidate(const uint256* except) {
     // Keep the per-pass memo and its raw parent pointers in one selected graph
-    // snapshot. Both production callers already hold the recursive selected
+    // snapshot. All production callers already hold the recursive selected
     // lock; this also enforces the established selected -> index order here.
     std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
     std::lock_guard<std::recursive_mutex> graph_lock(dinero::g_block_index_mutex);
@@ -19177,7 +19344,8 @@ CBlockIndex* ChainstateService::GetBestCandidate() {
             return false;
         }
         // Cooldown affects eligibility, never membership or chainwork order.
-        return activation_retries_.IsReady(candidate->hash, now);
+        return !(except && candidate->hash == *except) &&
+               activation_retries_.IsReady(candidate->hash, now);
     });
 
     for (CBlockIndex* candidate : invalid) {
@@ -19592,6 +19760,22 @@ bool ChainstateService::ReconsiderBlock(const uint256& hash, std::string& error)
     std::lock_guard<AnnotatedRecursiveMutex> activation_lock(activation_mutex_);
 
     CBlockIndex* target = FindBlockIndex(hash);
+    // The verdict on an Orchard block lives in memory only: without a flag to
+    // clear there is nothing to write, the block just gets checked again.
+    if (refused_orchard_blocks_.Forget(hash) &&
+        !(target && (target->status & (BLOCK_FAILED_VALID | BLOCK_FAILED_CHILD)))) {
+        if (header_chain_selector_) header_chain_selector_->ClearFailedHeaderHashes({&hash, 1});
+        std::vector<CBlockIndex*> branch;
+        if (target) branch.push_back(target);
+        for (size_t i = 0; i < branch.size(); ++i) {
+            if (!branch[i]) continue;
+            AddCandidate(branch[i]);
+            branch.insert(branch.end(), branch[i]->children.begin(), branch[i]->children.end());
+        }
+        if (logger_) logger_->info("[ReconsiderBlock] Checking refused Orchard block again: " + hash.GetHex());
+        ActivateBestChain();
+        return true;
+    }
     std::optional<ChainDB::PersistedHeaderMetadata> metadata_only_target;
     if (!target) {
         // A failed header-only root may have lost its separate HeaderStore row
@@ -22198,17 +22382,17 @@ bool ChainstateService::CompleteOrchardForkBranch(PreparedOrchardParent& prepare
                 {report("refused:incoming-body");return false;}
             const auto& wire=body->Orchard().WireBytes();
             if(wire.size()>limits.serialized_bytes-material){report("refused:material");return false;}
-            material+=wire.size();replay->Append(body->Orchard(),height,row.work,uint64_t(now));
+            material+=wire.size();p.AppendBranchBlock(*replay,body->Orchard(),height,row.work,uint64_t(now));
             p.branch_bodies_.push_back({row.hash,height,*body});
         }
         replay->Finish();
         p.fork_base_->live=baseline->live;p.branch_base_height_=base.height;p.branch_replay_=std::move(replay);
         report("ok");return true;
     } catch(const std::exception& e) {
-        // Not a local refusal: a replay refusal cannot tell a damaged seed from
-        // an invalid incoming block, and no path marks that block invalid, so
-        // falling back would make each retry of an invalid branch pay the
-        // activation-parent replay.
+        // Not a local refusal: AppendBranchBlock recorded which incoming block
+        // stopped the replay, and why. Falling back would only pay for the
+        // activation-parent replay. (The membership roots of the seed are bound
+        // one block later, by the state commitment of the first branch block.)
         report(std::string("refused:replay:")+e.what());return false;
     } catch(...) {report("refused:replay");return false;}
 #else
@@ -22247,7 +22431,7 @@ bool ChainstateService::CompletePreparedOrchardParent(PreparedOrchardParent& pre
                 const auto body=ReadRuntimeBlockUnderLock(*p.db_,p.blocks_.get(),row.hash,height);
                 if(!body.ok()||!body->IsOrchardProfile()||body->Orchard().Header().SerializeForHash()!=row.header.SerializeForHash())return false;
                 const auto& wire=body->Orchard().WireBytes();if(wire.size()>limits.serialized_bytes-material)return false;
-                material+=wire.size();replay->Append(body->Orchard(),height,row.work,uint64_t(now));
+                material+=wire.size();p.AppendBranchBlock(*replay,body->Orchard(),height,row.work,uint64_t(now));
                 p.branch_bodies_.push_back({row.hash,height,*body});
             }
             replay->Finish();p.branch_replay_=std::move(replay);return true;
@@ -22452,7 +22636,7 @@ bool ChainstateService::CompletePreparedOrchardBranch(PreparedOrchardParent& pre
                 const auto& wire=body->Orchard().WireBytes();
                 if(wire.size()>limits.serialized_bytes-material) return false;
                 material+=wire.size();
-                replay->Append(body->Orchard(),height,h.work,now>0?uint64_t(now):0);
+                prepared.state_->AppendBranchBlock(*replay,body->Orchard(),height,h.work,now>0?uint64_t(now):0);
                 prepared.state_->branch_bodies_.push_back({h.hash,height,*body});
             }
             replay->Finish();prepared.state_->branch_replay_=std::move(replay);
@@ -22931,6 +23115,16 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
             extension_wire=util::hex(extension_body->WireBytes());
             if(prepared && extension_wire!=prepared->extension_wire)return false;
         }
+        const auto bind_extension=[&](PreparedOrchardExtension& extension) {
+            try {(void)BindOrchardExtensionUnderLock(extension,*extension_body);}
+            catch(const consensus::OrchardStateError& e) {
+                // The last rule for this block needs the selected state, so its
+                // verdict falls here and not in the detached check.
+                if(e.Code()==consensus::OrchardStateErrorCode::StateCommitment)
+                    RefuseOrchardBlockUnderLock(best->hash,best->height);
+                throw;
+            }
+        };
         // An enrolled compact boundary already owns an authenticated selected
         // catalog and retirement record. Bind its independently verified exact
         // extension just as at later heights; do not demand a full-coin parent
@@ -22940,12 +23134,12 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
         if(single_extension && (incoming==connects.end() || compact_startup_)) {
             if(prepared) {
                 if(prepared->parent || !prepared->extension)return false;
-                (void)BindOrchardExtensionUnderLock(*prepared->extension,*extension_body);
+                bind_extension(*prepared->extension);
                 scope=std::make_unique<ParentPreparationScope>(*this,*prepared->extension);
                 return true;
             }
             if(const auto* outer=ParentPreparationScope::Find(*this);outer && outer->extension) {
-                (void)BindOrchardExtensionUnderLock(*outer->extension,*extension_body);
+                bind_extension(*outer->extension);
                 return true;
             }
             if(!may_prepare)return false;
@@ -23104,12 +23298,12 @@ bool ChainstateService::BindActivationParentUnderLock(CBlockIndex* best,CBlockIn
             if(outgoing_required!=bool(prepared->outgoing))return false;
             scope=std::make_unique<ParentPreparationScope>(*this,*prepared->parent,
                 prepared->extension.get(),prepared->outgoing.get());
-            if(single_extension)(void)BindOrchardExtensionUnderLock(*prepared->extension,*extension_body);
+            if(single_extension)bind_extension(*prepared->extension);
             return true;
         }
         if(const auto* outer=ParentPreparationScope::Find(*this)) {
             if(!whole_branch && outer->prepared && outer->extension && matches(*outer->prepared)) {
-                (void)BindOrchardExtensionUnderLock(*outer->extension,*extension_body);
+                bind_extension(*outer->extension);
                 return true;
             }
         }
@@ -24297,6 +24491,7 @@ ChainstateService::CaptureOrchardExtensionUnderLock(const std::string& hex) {
     if(!header || header->prev_block_hash!=active_tip_->hash || active_tip_->height>=uint32_t(INT32_MAX))return {};
     const auto height=active_tip_->height+1;
     if(!OrchardActiveForHeight(Params(),height))return {};
+    if(refused_orchard_blocks_.IsRefused(header->GetHash()))return {}; // Already judged.
     const bool compact=bool(compact_startup_);
     auto selected=compact
         ?CaptureSelectedOrchardPoolContextUnderLock(std::span<const MempoolProofView>{})
@@ -24310,6 +24505,14 @@ ChainstateService::CaptureOrchardExtensionUnderLock(const std::string& hex) {
     result->body.emplace(OrchardBlockCandidate::DecodeExact(wire));
     const auto context=SelectedOrchardBlockContext(result->body->Header(),height);
     if(!context)return {};
+    // A refusal found while capturing is an answer, not a failed capture: the
+    // caller must be able to tell a bad block or copy from a busy node.
+    const auto refuse=[&] {
+        const auto failure=std::current_exception();
+        result->SetRefusal(ClassifyOrchardRefusal(failure,*result->body),OrchardFailureText(failure));
+        result->refused_in_capture=true;
+        return std::move(result);
+    };
     result->context=*context;result->coins.height=height-1;
     const auto parent=chain_db_->getHeader(context->parent_hash);
     const auto parent_work=chain_db_->getBlockWork(context->parent_hash);
@@ -24317,8 +24520,10 @@ ChainstateService::CaptureOrchardExtensionUnderLock(const std::string& hex) {
     result->parent=*parent;result->parent_work=*parent_work;
     const auto now=std::chrono::duration_cast<std::chrono::seconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
-    CheckOrchardHeaderUnderChainstateLock(result->body->Header(),*parent,*context,
-        *header_chain_selector_,now>0?uint64_t(now):0);
+    try {
+        CheckOrchardHeaderUnderChainstateLock(result->body->Header(),*parent,*context,
+            *header_chain_selector_,now>0?uint64_t(now):0);
+    } catch(const OrchardHeaderError&) {return refuse();}
     result->parent_state=selected->parent;
     if(!result->parent_state) {
         // First-block inverse validation compares the canonical empty-set
@@ -24368,7 +24573,10 @@ ChainstateService::CaptureOrchardExtensionUnderLock(const std::string& hex) {
             // Facts select reads only. Detached verification must authenticate
             // the same immutable envelope before any authorization is used.
             const auto& facts=tx.Orchard().UnverifiedFacts();
-            if(facts.action_count>DINERO_ORCHARD_V1_MAX_ACTIONS)return {};
+            if(facts.action_count>DINERO_ORCHARD_V1_MAX_ACTIONS) {
+                try {throw OrchardResourceError(OrchardResourceErrorCode::Actions);}
+                catch(const OrchardResourceError&) {return refuse();}
+            }
             const auto anchor=raw_hash(facts.anchor);const auto known=lookups.active_anchor(anchor);
             if(!known.ok())return {};
             result->anchors.emplace(anchor,*known);
@@ -24385,12 +24593,15 @@ ChainstateService::CaptureOrchardExtensionUnderLock(const std::string& hex) {
     }
     std::set<uint32_t> time_heights{height-1};
     std::unique_ptr<OrchardCandidateCoinView> compact_inputs;
-    if(compact)compact_inputs=std::make_unique<OrchardCandidateCoinView>(CaptureOrchardCatalogCoins(
-        *result->body,*context,*parent,*result->catalog,[&](const uint256& id) {
-            const auto node=chain_db_->getOrchardCatalogNode(id);
-            if(!node.ok())throw OrchardStateLookupError(node.status(),"extension/compact-capture");
-            return *node;
-        }));
+    try {
+        if(compact)compact_inputs=std::make_unique<OrchardCandidateCoinView>(CaptureOrchardCatalogCoins(
+            *result->body,*context,*parent,*result->catalog,[&](const uint256& id) {
+                const auto node=chain_db_->getOrchardCatalogNode(id);
+                if(!node.ok())throw OrchardStateLookupError(node.status(),"extension/compact-capture");
+                return *node;
+            }));
+    } catch(const OrchardCandidateCoinError&) {return refuse();}
+    catch(const OrchardCoinLookupError&) {return refuse();}
     const ChainStateView& input_view=compact_inputs?static_cast<const ChainStateView&>(*compact_inputs):selected->coins;
     for(const auto& point:points) {
         const auto coin=input_view.getCoin(point);
@@ -24415,25 +24626,47 @@ bool ChainstateService::CompleteOrchardExtension(PreparedOrchardExtension& captu
     const auto refuse=[&](BlockRejectCode code,const char* reason) {
         captured.failure_code=code;captured.failure_reason=reason;return false;
     };
+    if(captured.refused_in_capture)return false;
     if(activation_mutex_.HeldByCurrentThread() || captured.source!=this ||
         captured.thread!=std::this_thread::get_id() || !captured.body || !captured.catalog ||
         bool(captured.forest)==bool(captured.compact_stump) ||
         captured.proved_coins || captured.proved_state || captured.bound)
         return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard detached proof owner changed");
+    OrchardBranchMtpLookup mtp=[&](uint32_t h)->std::optional<uint64_t> {
+        const auto value=captured.times.find(h);
+        if(value==captured.times.end() || !value->second)return {};
+        captured.used_times.emplace(h,*value->second);return value->second;
+    };
+    const auto lookup=[](const std::map<uint256,bool>& rows,const uint256& value)->StatusOr<bool> {
+        const auto i=rows.find(value);if(i==rows.end())return Status::Corruption;return i->second;
+    };
+    const OrchardStateLookups lookups{
+        [&](const uint256& a){return lookup(captured.anchors,a);},
+        [&](const uint256& n){return lookup(captured.nullifiers,n);}};
+    // The rules for the block itself, given the coins it spends.
+    const auto judge=[&](const ChainStateView& view) {
+        auto coins=OrchardContentStage([&] {
+            auto prepared=PrepareOrchardBlockCoinsUnderChainstateLock(*captured.body,captured.context,
+                view,RequireMedianTime(mtp),captured.witness);
+            (void)CheckOrchardBlockFilter(*captured.body,prepared);
+            return prepared;
+        });
+        auto state=PrepareOrchardStateTransition(captured.context,captured.parent_state,coins.Authorizations(),lookups);
+        if(captured.retirement.retired_value>orchard::kMaxMoneyUna)
+            throw OrchardStateError(OrchardStateErrorCode::ParentState);
+        if(state.Next().pool_balance>orchard::kMaxMoneyUna-captured.retirement.retired_value)
+            throw OrchardStateError(OrchardStateErrorCode::PoolBalance);
+        if(captured.forest && !PrepareOrchardForestTransition(coins,captured.parent,*captured.forest)
+                .MatchesHeader(captured.body->Header())) {
+            captured.failure_code=BlockRejectCode::INVALID_UTREEXO_ROOT;
+            captured.failure_reason="Orchard forest commitment rejected";
+            throw OrchardStateError(OrchardStateErrorCode::BlockBody);
+        }
+        return std::make_pair(std::move(coins),std::move(state));
+    };
     try {
         if(captured.profile!=ValidatedOrchardBlock::CaptureProfile())
             return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard verifier profile changed");
-        OrchardBranchMtpLookup mtp=[&](uint32_t h)->std::optional<uint64_t> {
-            const auto value=captured.times.find(h);
-            if(value==captured.times.end() || !value->second)return {};
-            captured.used_times.emplace(h,*value->second);return value->second;
-        };
-        const auto lookup=[](const std::map<uint256,bool>& rows,const uint256& value)->StatusOr<bool> {
-            const auto i=rows.find(value);if(i==rows.end())return Status::Corruption;return i->second;
-        };
-        const OrchardStateLookups lookups{
-            [&](const uint256& a){return lookup(captured.anchors,a);},
-            [&](const uint256& n){return lookup(captured.nullifiers,n);}};
         const auto authenticated=CaptureOrchardCatalogCoins(*captured.body,captured.context,captured.parent,
             *captured.catalog,[&](const uint256& id) {
                 const auto node=captured.db->getOrchardCatalogNode(id);
@@ -24451,64 +24684,40 @@ bool ChainstateService::CompleteOrchardExtension(PreparedOrchardExtension& captu
                     before->is_confidential!=found->is_confidential || before->commitment!=found->commitment)return false;
             } else if(found.ok() || found.status()!=Status::NotFound)return false;
         }
-        auto coins=PrepareOrchardBlockCoinsUnderChainstateLock(*captured.body,captured.context,
-            authenticated,mtp,captured.witness);
-        (void)CheckOrchardBlockFilter(*captured.body,coins);
-        auto state=PrepareOrchardStateTransition(captured.context,captured.parent_state,coins.Authorizations(),lookups);
-        if(captured.retirement.retired_value>orchard::kMaxMoneyUna ||
-            state.Next().pool_balance>orchard::kMaxMoneyUna-captured.retirement.retired_value)return false;
-        if(captured.compact_stump) {
+        auto [coins,state]=judge(authenticated);
+        if(captured.compact_stump)
             CheckOrchardCompactBlockUtreexoProof(*captured.body,coins,captured.parent,*captured.compact_stump);
-        } else {
-            if(!PrepareOrchardForestTransition(coins,captured.parent,*captured.forest).MatchesHeader(captured.body->Header())) {
-                captured.failure_code=BlockRejectCode::INVALID_UTREEXO_ROOT;
-                captured.failure_reason="Orchard forest commitment rejected";return false;
-            }
-            CheckOrchardBlockUtreexoProof(*captured.body,coins,captured.parent,*captured.forest);
-        }
+        else CheckOrchardBlockUtreexoProof(*captured.body,coins,captured.parent,*captured.forest);
         if(captured.profile!=ValidatedOrchardBlock::CaptureProfile())
             return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard verifier profile changed");
         captured.proved_coins.emplace(std::move(coins));captured.proved_state.emplace(std::move(state));
         // Full state-commitment binding still belongs to the selected recheck.
         // No public fully-validated result is available at this intermediate phase.
         return true;
-    } catch(const orchard::BackendError& error) {
-        if(error.Status()==DINERO_ORCHARD_PANIC)
-            return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard verifier runtime fault");
-        return refuse(BlockRejectCode::INVALID_TRANSACTION,"Orchard authorization refused");
-    } catch(const OrchardBlockCoinError& error) {
-        return refuse(error.Code()==OrchardBlockCoinErrorCode::Context
-            ?BlockRejectCode::CONNECT_FAILED:BlockRejectCode::INVALID_TRANSACTION,
-            "Orchard block coin rules refused");
-    } catch(const OrchardResourceError&) {
-        return refuse(BlockRejectCode::INVALID_TRANSACTION,"Orchard block resource limits refused");
-    } catch(const OrchardTransparentError& error) {
-        const bool missing_time=error.Code()==OrchardTransparentErrorCode::MissingMedianTime;
-        return refuse(missing_time?BlockRejectCode::CONNECT_FAILED:BlockRejectCode::INVALID_TRANSACTION,
-            missing_time?"Orchard parent median time unavailable":"Orchard transparent input refused");
-    } catch(const OrchardCandidateCoinError& error) {
-        const bool context=error.Code()==OrchardCandidateCoinErrorCode::Context;
-        return refuse(context?BlockRejectCode::CONNECT_FAILED:BlockRejectCode::INVALID_TRANSACTION,
-            context?"Orchard candidate coin context unavailable":"Orchard candidate coin proof refused");
-    } catch(const OrchardStateError& error) {
-        const bool parent=error.Code()==OrchardStateErrorCode::Context ||
-            error.Code()==OrchardStateErrorCode::ParentState;
-        return refuse(parent?BlockRejectCode::CONNECT_FAILED:BlockRejectCode::INVALID_TRANSACTION,
-            parent?"Orchard selected parent changed":"Orchard state transition refused");
-    } catch(const OrchardStateLookupError& error) {
-        if(logger_)try {logger_->warning(std::string("[OrchardExtension] ")+error.what());}catch(...){}
-        return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard state lookup unavailable");
-    } catch(const OrchardCoinLookupError& error) {
-        if(logger_)try {logger_->warning(std::string("[OrchardExtension] ")+error.what());}catch(...){}
-        return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard coin lookup unavailable");
-    } catch(const std::bad_alloc&) {
-        return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard verifier memory unavailable");
-    } catch(const std::exception& error) {
-        if(logger_)try {logger_->warning(std::string("[OrchardExtension] ")+error.what());}catch(...){}
-        return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard detached verification fault");
     } catch (...) {
-        return refuse(BlockRejectCode::CONNECT_FAILED,"Orchard detached verification fault");
+        const auto failure=std::current_exception();
+        captured.SetRefusal(ClassifyOrchardRefusal(failure,*captured.body),OrchardFailureText(failure));
+        if(captured.refusal==OrchardRefusal::Local && logger_)
+            try {std::rethrow_exception(failure);}
+            catch(const std::exception& error) {
+                try {logger_->warning(std::string("[OrchardExtension] ")+error.what());}catch(...){}
+            } catch(...) {}
     }
+    const auto hash=captured.body->Header().GetHash();
+    if(captured.refusal==OrchardRefusal::DamagedCopy && captured.forest &&
+        !refused_orchard_blocks_.IsKnownSound(hash)) {
+        // A full node has the coins itself. Without this check a bad block
+        // could hide behind bad proofs and be fetched again and again.
+        try {
+            (void)judge(captured.coins);
+            refused_orchard_blocks_.RememberSound(hash);
+        } catch (...) {
+            const auto failure=std::current_exception();
+            if(ClassifyOrchardRefusal(failure,*captured.body)==OrchardRefusal::Invalid)
+                captured.SetRefusal(OrchardRefusal::Invalid,OrchardFailureText(failure));
+        }
+    }
+    return false;
 #else
     (void)captured;return false;
 #endif
@@ -26144,6 +26353,8 @@ std::optional<BlockAcceptResult> ChainstateService::TryAcceptOrchardBlockFromRPC
                 return reject(BlockRejectCode::CONNECT_FAILED, "Canonical Orchard body unavailable", hash, height);
             return BlockAcceptResult{BlockRejectCode::OK, "Block already canonical", hash, height, true, false};
         }
+        if (IsOnRefusedOrchardBranch(hash) || IsOnRefusedOrchardBranch(header->prev_block_hash))
+            return reject(BlockRejectCode::INVALID_TRANSACTION, "Orchard block or its branch was refused before", hash, height);
         const bool extends_selected = active_tip_->hash == header->prev_block_hash &&
             active_tip_->height + uint64_t(1) == height;
         // Header admission uses the candidate's own ancestry. A retained side
@@ -26176,10 +26387,20 @@ std::optional<BlockAcceptResult> ChainstateService::TryAcceptOrchardBlockFromRPC
             if(!scope || !scope->extension)
                 return reject(BlockRejectCode::CONNECT_FAILED,"Orchard detached ingress unavailable",hash,height);
             auto& captured=*scope->extension;
-            if(!captured.proved_coins || !captured.proved_state)
+            if(!captured.proved_coins || !captured.proved_state) {
+                // A nested caller can hold the preparation of another block.
+                const bool judged=captured.body && captured.body->WireBytes()==wire;
+                if(judged && captured.refusal==OrchardRefusal::Invalid)RefuseOrchardBlockUnderLock(hash,height);
+                if(judged && captured.refusal==OrchardRefusal::DamagedCopy) {
+                    DiscardDamagedOrchardCopyUnderLock(hash,height,wire);
+                    return reject(BlockRejectCode::DAMAGED_PROOF_COPY,
+                        "The proof attached to this copy of the Orchard block does not verify",hash,height);
+                }
                 return reject(captured.failure_code,captured.failure_reason,hash,height);
+            }
             try {(void)BindOrchardExtensionUnderLock(captured,body);}
             catch(const OrchardStateError& e) {
+                if(e.Code()==OrchardStateErrorCode::StateCommitment)RefuseOrchardBlockUnderLock(hash,height);
                 if(e.Code()==OrchardStateErrorCode::StateCommitment)
                     return reject(BlockRejectCode::INVALID_TRANSACTION,"Orchard state commitment rejected",hash,height);
                 throw;
@@ -26218,19 +26439,35 @@ std::optional<BlockAcceptResult> ChainstateService::TryAcceptOrchardBlockFromRPC
                 indexed->nonce != header->nonce || indexed->status & (BLOCK_FAILED_VALID | BLOCK_FAILED_CHILD))
                 return reject(BlockRejectCode::CONNECT_FAILED, "Retained Orchard graph disagreement", hash, height);
         }
-        if ((metadata.status_flags & BLOCK_HAVE_DATA) && !old_header.ok()) {
-            // Body stored by the download scheduler, header not yet written:
-            // the runtime reader needs the header, so compare the exact bytes.
+        bool write_body = !(metadata.status_flags & BLOCK_HAVE_DATA);
+        if (!write_body) {
+            // The body may have been stored by the download scheduler before its
+            // header was written, which the runtime reader needs: compare the
+            // exact bytes instead.
             const auto raw = block_storage_->readBlockBytes(
                 FilePosition(metadata.file_number, metadata.data_pos, metadata.data_size));
-            if (!raw.ok() || raw->size() != wire.size() ||
-                !std::equal(wire.begin(), wire.end(), reinterpret_cast<const uint8_t*>(raw->data())))
-                return reject(BlockRejectCode::CONNECT_FAILED, "Retained Orchard body disagreement", hash, height);
-        } else if (metadata.status_flags & BLOCK_HAVE_DATA) {
-            const auto stored = ReadRuntimeBlockUnderLock(*chain_db_, block_storage_.get(), hash, height);
-            if (!stored.ok() || !stored->IsOrchardProfile() || stored->Orchard().WireBytes() != wire)
-                return reject(BlockRejectCode::CONNECT_FAILED, "Retained Orchard body disagreement", hash, height);
-        } else {
+            const bool same = raw.ok() && raw->size() == wire.size() &&
+                std::equal(wire.begin(), wire.end(), reinterpret_cast<const uint8_t*>(raw->data()));
+            bool readable = same;
+            if (!same && raw.ok()) {
+                try {
+                    const auto stored = OrchardBlockCandidate::DecodeExact(
+                        {reinterpret_cast<const uint8_t*>(raw->data()), raw->size()});
+                    readable = stored.Header().GetHash() == hash && stored.CheckSizeLimits(error) &&
+                        stored.CheckCoinbaseHeight(height, error) &&
+                        stored.CheckIdentityCommitments(Params().enforce_witness_commitment &&
+                            height >= Params().witness_commitment_enforcement_height, error);
+                } catch (const std::invalid_argument&) {}
+            }
+            // Two readable copies of one block differ only in bytes that its
+            // hash does not cover. A copy that extends the selected tip was just
+            // proved in full, so it takes the place of the stored one. For any
+            // other block nothing says yet which copy is good: keep the stored
+            // one, and let the proof of its whole branch throw it away if it is
+            // the damaged one.
+            write_body = !readable || (!same && extends_selected);
+        }
+        if (write_body) {
             const auto position = block_storage_->writeBlockBytes(hash, {wire.begin(), wire.end()});
             if (!position.ok()) return reject(BlockRejectCode::CONNECT_FAILED, "Orchard body persistence failed", hash, height);
             metadata.file_number = position->file_number;
@@ -26245,6 +26482,7 @@ std::optional<BlockAcceptResult> ChainstateService::TryAcceptOrchardBlockFromRPC
             chain_db_->putHeaderMetadata(token, hash, metadata, &batch) != Status::Ok ||
             chain_db_->writeBatch(token, std::move(batch), true) != Status::Ok)
             return reject(BlockRejectCode::CONNECT_FAILED, "Orchard index persistence failed", hash, height);
+        if (write_body) unreadable_blocks_.clear(hash);
         if (!headers->AddHeader(body.Header()))
             return reject(BlockRejectCode::CONNECT_FAILED, "Orchard header index unavailable", hash, height);
         auto* index = dinero::AddBlockIndex(body.Header(), height);
@@ -26266,7 +26504,7 @@ std::optional<BlockAcceptResult> ChainstateService::TryAcceptOrchardBlockFromRPC
         // block is connected when it belongs to the selected chain, even if
         // a child is now the tip. A side branch still requires canonical retry.
         if (!GetActiveChainHashAtHeight(active_tip_, height, canonical_hash) || canonical_hash != hash) {
-            if (HasInvalidAncestor(index))
+            if (HasInvalidAncestor(index) || IsOnRefusedOrchardBranch(hash))
                 return reject(BlockRejectCode::INVALID_TRANSACTION, "Orchard branch validation rejected", hash, height);
             // A submitted block can extend the selected tip while retained
             // descendants require detached whole-branch validation. Report the
@@ -26297,6 +26535,9 @@ std::optional<BlockAcceptResult> ChainstateService::TryAcceptOrchardBlockFromRPC
         return BlockAcceptResult{BlockRejectCode::OK, "Orchard block connected", hash, height, true, false};
     } catch (const OrchardHeaderError& e) {
         const bool temporary = e.Code() == OrchardHeaderErrorCode::Context || e.Code() == OrchardHeaderErrorCode::TimeTooNew;
+        // Only a header this node follows can hold anything back. An unknown
+        // one may not even carry work, so it is not remembered.
+        if (!temporary && header_chain_selector_->ContainsHeader(hash)) RefuseOrchardBlockUnderLock(hash, height);
         return reject(temporary ? BlockRejectCode::CONNECT_FAILED : BlockRejectCode::INVALID_HEADER,
             "Orchard incoming header rejected", hash, height);
     } catch (const std::exception&) {
@@ -26512,8 +26753,12 @@ void ChainstateService::RunPostConnectStorageCleanup() noexcept {
 }
 
 bool ChainstateService::QuarantineStoredBodyForReplacement(CBlockIndex* index) {
-    unreadable_blocks_.mark(index->hash);
-    const auto saved = chain_db_->getHeaderMetadata(index->hash);
+    return QuarantineStoredBodyForReplacement(index->hash, index);
+}
+
+bool ChainstateService::QuarantineStoredBodyForReplacement(const uint256& hash, CBlockIndex* index) {
+    unreadable_blocks_.mark(hash);
+    const auto saved = chain_db_->getHeaderMetadata(hash);
     if (!saved.ok()) return false;
     auto metadata = saved.value();
     const uint32_t stale_body_flags = static_cast<uint32_t>(BLOCK_HAVE_DATA) |
@@ -26526,10 +26771,10 @@ bool ChainstateService::QuarantineStoredBodyForReplacement(CBlockIndex* index) {
     // This is a full read-modify-write of the row, including its undo fields.
     // The preserving-undo writer ORs old status bits back and would undo the
     // HAVE_DATA clear, so it cannot be used for quarantine.
-    if (chain_db_->putHeaderMetadata(token, index->hash, metadata) != Status::Ok) {
+    if (chain_db_->putHeaderMetadata(token, hash, metadata) != Status::Ok) {
         return false;
     }
-    index->status &= ~stale_body_flags;
+    if (index) index->status &= ~stale_body_flags;
     return true;
 }
 

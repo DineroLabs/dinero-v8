@@ -110,6 +110,11 @@ enum class BlockRejectCode {
     STALE_TIMESTAMP,             // Template timestamp beyond acceptable drift (stale-time)
 
     STORED_NOT_VALIDATED,         // Exact body retained; no transaction/canonical validity claim
+
+    // The proof appended to THIS COPY of an Orchard block does not verify. The
+    // block hash does not cover that proof: another copy may be good, so this
+    // is neither a verdict on the block nor a reason to stop asking for it.
+    DAMAGED_PROOF_COPY,
 };
 
 /**
