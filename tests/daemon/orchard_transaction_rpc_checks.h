@@ -1,4 +1,5 @@
 #pragma once
+#include "rpc/tx_index_rebuild_slot.h"
 #include <fstream>
 #include <iterator>
 din::Json rpc_context_gettransaction(const ExecutionContext& ctx, const din::Json& params);  // methods_blockchain_context.cpp
@@ -7,6 +8,7 @@ void AddWalletTransactionChainDetail(const ExecutionContext& ctx, const std::str
 bool DpiChainAnchor(const dinero::ChainstateService& chainstate, din::Json& anchor);  // dpi_rpc_handlers.cpp
 bool WalletGetPrevoutInfo(dinero::ChainstateService* chainstate, dinero::ChainDB* chain_db, dinero::BlockStorage* block_storage,
     uint32_t current_height, const uint256& prev_txid, uint32_t vout, int64_t& out_value, std::vector<uint8_t>& out_script);
+namespace din { Json rpc_reindextx(const ExecutionContext& ctx, const Json& params); }  // methods_address_index.cpp
 namespace dinero {
 class ChainDBTransactionReadTestPeer {
 public:
@@ -346,6 +348,25 @@ TEST(OrchardTransactionRpc, RebuildingTheTransactionIndexCoversABlockWithAnOrcha
         ASSERT_TRUE(location.ok())<<"transaction "<<i<<" of the block was left out of the rebuilt index";
         EXPECT_EQ(location->first,hash);EXPECT_EQ(location->second,uint32_t(i));
         EXPECT_TRUE(f.f.service->getTransactionInclusion(ids[i]).ok())<<i;
+    }
+}
+// One rebuild already reads every stored block; a second request meanwhile is
+// told so instead of doing the same work again next to it.
+TEST(OrchardTransactionRpc, OnlyOneTransactionIndexRebuildRunsAtATime) {
+    CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    DaemonContext daemon;daemon.chainstate=f.f.service;ExecutionContext ctx;ctx.daemon=&daemon;
+    {
+        const dinero::rpc::TxIndexRebuildSlot running;ASSERT_TRUE(running.Acquired());
+        const auto refused=din::rpc_reindextx(ctx,din::Json(Json::arrayValue));
+        ASSERT_TRUE(refused.isMember("error"))<<refused.toStyledString();
+        EXPECT_NE(refused["error"]["message"].asString().find("already running"),std::string::npos);
+        EXPECT_FALSE(refused.isMember("indexed_blocks"));
+    }
+    // Refusing did not give away the running rebuild's place, and a finished
+    // rebuild leaves the place free for the next one.
+    for(int round=0;round<2;++round){
+        const auto done=din::rpc_reindextx(ctx,din::Json(Json::arrayValue));
+        ASSERT_FALSE(done.isMember("error"))<<done.toStyledString();EXPECT_GE(done["indexed_blocks"].asInt64(),1);
     }
 }
 // Before a stateful reorganisation disconnects anything, the forest is
