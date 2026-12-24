@@ -84,7 +84,7 @@ std::vector<uint8_t> RefusalWitness(const std::vector<uint8_t>& wire,std::vector
 // The daemon's own download path: headers first, then the scheduler stores the
 // body and offers it to the queue. DaemonApp connects the two the same way.
 struct RefusalNetworkFixture : NetworkRoutingFixture {
-    std::vector<uint256> requested;
+    std::vector<uint256> requested,offered;
     void Follow(const std::vector<BlockHeader>& chain) {
         for(const auto& block:f.blocks)OrchardAdmissionFixture::Require(headers->AddHeader(block.header));
         for(const auto& header:chain)OrchardAdmissionFixture::Require(headers->AddHeader(header));
@@ -96,6 +96,7 @@ struct RefusalNetworkFixture : NetworkRoutingFixture {
             return f.service->PersistStoredBodyPosition(hash,position);
         });
         downloads->SetConnectBlockBytesCallback([this](const auto& bytes,const auto& hash,uint32_t height,const auto&) {
+            offered.push_back(hash);
             return DrainResultForOrchardDisposition(SubmitDownloadedOrchardBlock(f.service,owner,parallel,bytes,hash,height));
         });
         Refresh();
@@ -294,6 +295,26 @@ TEST(OrchardRefusal, DamagedCopyInAStoredBranchIsFetchedAgain) {
     const auto row=f.f.db.getHeaderMetadata(branch.hash);ASSERT_TRUE(row.ok());
     EXPECT_EQ(row->status_flags&BLOCK_HAVE_DATA,0u)<<"the damaged copy is still there";
     (void)f.Submit(branch.second->WireBytes());f.f.service->ActivateBestChain();
+    EXPECT_EQ(f.f.service->GetActiveTip()->hash,branch.hash);
+    EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
+}
+// The same through the download queue. A block of another branch is stored first
+// and checked later, so the queue has handed it over once already.
+TEST(OrchardRefusal, ReplacementForADownloadedBranchBlockIsHandedOver) {
+    RefusalNetworkFixture f;RefusalSwitch branch;ASSERT_NO_FATAL_FAILURE(branch.Build(f));
+    f.Follow({branch.sibling,branch.first->Header(),branch.second->Header()});
+    const auto asked=f.Requests(branch.hash);ASSERT_GE(asked,1u);
+    f.Deliver("clean",branch.first->WireBytes());
+    f.Deliver("bad",branch.damaged);ASSERT_TRUE(f.Stored(branch.hash));
+    for(int i=0;i<2;++i)f.f.service->ActivateBestChain();
+    EXPECT_FALSE(f.Stored(branch.hash))<<"the damaged copy is still there";
+    for(int i=0;i<3;++i)f.downloads->Tick();
+    EXPECT_GT(f.Requests(branch.hash),asked)<<"no second copy was asked for";
+    // A full node also finds the new copy when it next looks through the stored
+    // blocks of the best header branch. Not every node can rely on that.
+    f.offered.clear();f.Deliver("clean",branch.second->WireBytes());
+    EXPECT_EQ(f.offered,std::vector<uint256>{branch.hash})<<"the replacement was not handed over";
+    f.f.service->ActivateBestChain();
     EXPECT_EQ(f.f.service->GetActiveTip()->hash,branch.hash);
     EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
 }
