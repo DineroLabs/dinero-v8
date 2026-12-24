@@ -7238,6 +7238,9 @@ din::Json rpc_context_wallet_dumpwallet(const ExecutionContext& ctx, const din::
             result["error"] = "Cannot open file for writing: " + filename;
             return result;
         }
+        // The file will hold private keys: owner only, set while still empty.
+        std::filesystem::permissions(target.path, std::filesystem::perms::owner_read |
+                                                  std::filesystem::perms::owner_write);
 
         // Write header
         auto now = std::chrono::system_clock::now();
@@ -7447,8 +7450,15 @@ din::Json rpc_context_wallet_exportcsv(const ExecutionContext& ctx, const din::J
         std::string filename = params[0].as<std::string>();
         const auto wallet_name = wallet_service->getCurrentWalletName();
         auto& wallet = wallet_service->get();
+        const std::string header = "Date,Type,Address,Amount,TxID,Confirmations,Label\n";
+        // An earlier CSV export may be renewed; any other file is left alone.
+        const auto target = dinero::rpc::ResolveNewOrSameKind(filename, dinero::rpc::RpcDataDir(ctx), header);
+        if (!target) {
+            result["error"] = target.error;
+            return result;
+        }
         std::ostringstream csv;
-        csv << "Date,Type,Address,Amount,TxID,Confirmations,Label\n";
+        csv << header;
 
         // Get transaction history
         auto txs = wallet.getTransactionHistory(10000, 0);  // Get up to 10k txs
@@ -7465,14 +7475,16 @@ din::Json rpc_context_wallet_exportcsv(const ExecutionContext& ctx, const din::J
             std::string address = tx.address;
             std::string label = tx.label;
 
-            // Write CSV row
-            csv << date_buf << ","
+            // Write CSV row; text inside it cannot start another one
+            std::ostringstream row;
+            row << date_buf << ","
                  << tx.category << ","
                  << address << ","
                  << std::fixed << std::setprecision(9) << tx.amount << ","
                  << tx.txid << ","
                  << tx.confirmations << ","
-                 << label << "\n";
+                 << label;
+            csv << dinero::rpc::SingleLine(row.str()) << "\n";
             exported++;
         }
         if (wallet_service->getCurrentWalletName() != wallet_name) {
@@ -7484,7 +7496,7 @@ din::Json rpc_context_wallet_exportcsv(const ExecutionContext& ctx, const din::J
 
         // Write next to the destination so publication is a same-volume
         // rename. The random suffix prevents concurrent exports colliding.
-        auto candidate = std::filesystem::path(filename);
+        auto candidate = target.path;
         candidate += ".partial-" +
             std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) +
             "-" + std::to_string(std::random_device{}());
@@ -7504,7 +7516,7 @@ din::Json rpc_context_wallet_exportcsv(const ExecutionContext& ctx, const din::J
             return result;
         }
         if (RefuseAfterLegacyTransparentRead(ctx, wallet_service, result)) return result;
-        std::filesystem::rename(temporary.path, filename);
+        std::filesystem::rename(temporary.path, target.path);
         temporary.path.clear();
 
         result["filename"] = filename;

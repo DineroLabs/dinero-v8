@@ -153,6 +153,32 @@ def main():
                 "a label does not stay on the line of its address")
         print("PASS a label stays on its line", flush=True)
 
+        if os.name == "posix":
+            for name in ("wallet.dumpwallet.txt", "wallet.backup.txt"):
+                require((plain / name).stat().st_mode & 0o077 == 0, f"{name} can be read by other accounts")
+            print("PASS key files belong to their owner only", flush=True)
+
+        # The CSV export may renew an earlier CSV export and nothing else.
+        ok("wallet.recordsend", {"txid": "aa\nbb", "address": LABEL, "amount": 1.5})
+        table = plain / "history.csv"
+        for _ in range(2):
+            ok("wallet.exportcsv", [str(table)])
+        rows = table.read_text().splitlines()
+        require(len(rows) > 1 and all(row.count(",") >= 6 for row in rows), f"broken CSV rows: {rows}")
+        require(any("groceries" in row and "third line" in row and "aa bb" in row for row in rows),
+                f"a recorded payment does not stay in its row: {rows}")
+        settings = plain / "settings.txt"
+        settings.write_text("listen=0\n")
+        (plain / "link.csv").symlink_to(table)
+        for target in (settings, hidden / "history.csv", inside / "history.csv", plain / "folder" / "history.csv",
+                       plain / "link.csv"):
+            require(error_of(node.call("wallet.exportcsv", [str(target)])) is not None,
+                    f"wallet.exportcsv accepted {target}")
+        require(settings.read_text() == "listen=0\n", "wallet.exportcsv changed another file")
+        require((plain / "link.csv").is_symlink(), "wallet.exportcsv replaced a link")
+        require(not list(hidden.iterdir()) and not list(inside.iterdir()), "wallet.exportcsv wrote to a hidden folder")
+        print("PASS wallet.exportcsv", flush=True)
+
         copy = hidden / "dump.txt"
         shutil.copyfile(plain / "wallet.dumpwallet.txt", copy)
         (plain / "link.txt").symlink_to(plain / "wallet.dumpwallet.txt")
