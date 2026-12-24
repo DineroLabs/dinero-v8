@@ -43,7 +43,7 @@ sudo cp dinero.conf /etc/dinero/
 sudo chown dinero:dinero /etc/dinero/dinero.conf
 
 # Fresh-snapshot bootstrap (first-time installs only): fetch the fleet's
-# daily signed AssumeUTXO snapshot so the node starts minutes from tip
+# latest AssumeUTXO snapshot so the node starts minutes from tip
 # instead of syncing weeks of blocks. Skipped when chain data already
 # exists (a snapshot is consumed once at bootstrap and irrelevant after).
 # Any failure is non-fatal — the node simply syncs the long way.

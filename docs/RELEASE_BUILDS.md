@@ -40,6 +40,10 @@ independent node and with your own download, then sign those exact bytes:
 openssl pkeyutl -sign -inkey PRIVATE_KEY -rawin -in manifest.json -out manifest.sig
 ```
 
+After the release, publish the same payload and manifest as `full-v6/latest` on
+every mirror, with that signature as `manifest.release.sig`. New servers download
+it by default.
+
 The signature a server makes while publishing serves existing phone apps and is
 not accepted for a new release primary. The packaging checks accept the earlier
 key only for release snapshots up to block 210,111, whose bytes are pinned.

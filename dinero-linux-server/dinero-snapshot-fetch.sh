@@ -3,10 +3,9 @@
 # dinero-snapshot-fetch — download and verify the fleet's fresh AssumeUTXO
 # snapshot for fast first-run bootstrap on ANY platform (Linux/macOS).
 #
-# The fleet publishes a daily, self-check-gated snapshot at the current tip
-# (see EU1 dinero-snapshot-publish). A fresh node bootstrapping from it is
-# minutes from tip instead of weeks of forward sync behind a release-bundled
-# snapshot.
+# The mirrors serve the full snapshot of the latest release, checked by loading
+# it into a throwaway node. A fresh node starts from it instead of syncing the
+# whole chain first.
 #
 # v4 / pre-activation snapshots require the pinned publisher signature.
 # Activated v5/v6 snapshots may be downloaded without it: only the daemon's
@@ -24,10 +23,12 @@
 #
 set -euo pipefail
 
+# The newest full snapshot. The parent folder keeps an older one for phone apps
+# that cannot read this format.
 MIRRORS=(
-    "https://seed3.dinerolabs.org/snapshot"
-    "https://seed.dinerolabs.org/snapshot"
-    "https://seed2.dinerolabs.org/snapshot"
+    "https://seed3.dinerolabs.org/snapshot/full-v6"
+    "https://seed.dinerolabs.org/snapshot/full-v6"
+    "https://seed2.dinerolabs.org/snapshot/full-v6"
 )
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 DEST="."

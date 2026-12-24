@@ -26,6 +26,9 @@ wallets use the same keys and notes.
 - The packaged Linux service lets the node run installed programs only. If you
   set `seeder.binary` or `embeddedtorpath`, add its path to `ExecPaths` in a
   drop-in for `dinero.service`.
+- The server package's `dinero-snapshot-fetch.sh` downloads the full snapshot
+  of the latest release, now block 210,111, instead of the one at block
+  128,475.
 - Snapshots published from now on are signed with a new key. The server
   package's `dinero-snapshot-fetch.sh --require-publisher-signature` accepts
   only that key.

@@ -34,6 +34,11 @@ class FetchTransition(unittest.TestCase):
   rc,exists,_=self.run_case(4,110999,True);self.assertEqual(rc,0);self.assertTrue(exists)
  def test_signature_for_earlier_apps_is_not_accepted(self):
   rc,exists,_=self.run_case(4,110999,True,signature_name='manifest.sig');self.assertNotEqual(rc,0);self.assertFalse(exists)
+ def test_default_mirrors_serve_the_full_snapshot(self):
+  text=self.script.read_text();mirrors=text[text.index('MIRRORS=('):].split(')',1)[0]
+  urls=[line.strip().strip('"') for line in mirrors.splitlines()[1:] if line.strip()]
+  self.assertEqual(len(urls),3)
+  for url in urls:self.assertTrue(url.startswith('https://') and url.endswith('.dinerolabs.org/snapshot/full-v6'),url)
  def test_script_and_release_checks_trust_the_same_key(self):
   key=SCRIPT.with_name('fleet-publisher-ed25519.pub.pem').read_text().strip()
   self.assertIn(key,self.script.read_text())
