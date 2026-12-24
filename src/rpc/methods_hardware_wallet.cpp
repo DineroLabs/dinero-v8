@@ -6,6 +6,7 @@
  */
 
 #include "rpc/rpc_registry.h"
+#include "rpc/caller_path.h"
 #include "http_rpc_server.h"
 #include "wallet/psbt.h"
 #include "wallet/descriptor_checksum.h"
@@ -45,6 +46,18 @@ std::string BytesToHex(const std::vector<uint8_t>& bytes) {
         out.push_back(kHex[(b >> 4) & 0x0f]);
         out.push_back(kHex[b & 0x0f]);
     }
+    return out;
+}
+
+const std::string kPsbtMagic("psbt\xff", 5);
+const std::string kPsbtMetadataTitle = "# Dinero Hardware Wallet PSBT Metadata";
+
+dinero::rpc::CallerPath ResolvePsbtPath(const ExecutionContext& ctx, const std::string& requested, bool write) {
+    const std::string datadir = dinero::rpc::RpcDataDir(ctx);
+    auto out = write ? dinero::rpc::ResolveNewOrSameKind(requested, datadir, kPsbtMagic)
+                     : dinero::rpc::ResolveExistingFile(requested, datadir);
+    if (out && dinero::rpc::LowerExtension(out.path) != ".psbt")
+        out.error = "PSBT file name must end in .psbt";
     return out;
 }
 
@@ -313,10 +326,18 @@ din::Json exportpsbttofile_impl(const ExecutionContext& ctx, const din::Json& pa
     std::string psbt_b64 = named["psbt"].asString();
     std::string filepath = named["filepath"].asString();
 
+    const auto target = ResolvePsbtPath(ctx, filepath, true);
+    if (!target) {
+        reply["error"] = din::obj();
+        reply["error"]["code"] = -8;
+        reply["error"]["message"] = target.error;
+        return reply;
+    }
+
     // Optional descriptor (BIP86 Taproot, BIP84 SegWit, etc.)
     std::string descriptor;
     if (named.isMember("descriptor") && named["descriptor"].isString()) {
-        descriptor = named["descriptor"].asString();
+        descriptor = dinero::rpc::SingleLine(named["descriptor"].asString());
     }
 
     // Optional metadata file creation
@@ -348,13 +369,10 @@ din::Json exportpsbttofile_impl(const ExecutionContext& ctx, const din::Json& pa
         auto psbt_bytes = psbt.Serialize();
 
         // Create directory if it doesn't exist
-        fs::path path(filepath);
-        if (path.has_parent_path()) {
-            fs::create_directories(path.parent_path());
-        }
+        fs::create_directories(target.path.parent_path());
 
         // Write PSBT to file (binary format for hardware wallet compatibility)
-        std::ofstream outfile(filepath, std::ios::binary);
+        std::ofstream outfile(target.path, std::ios::binary);
         if (!outfile.is_open()) {
             reply["error"] = din::obj();
             reply["error"]["code"] = -1;
@@ -366,7 +384,7 @@ din::Json exportpsbttofile_impl(const ExecutionContext& ctx, const din::Json& pa
         outfile.close();
 
         // Verify file was written
-        if (!fs::exists(filepath)) {
+        if (!fs::exists(target.path)) {
             reply["error"] = din::obj();
             reply["error"]["code"] = -1;
             reply["error"]["message"] = "File write verification failed";
@@ -393,9 +411,14 @@ din::Json exportpsbttofile_impl(const ExecutionContext& ctx, const din::Json& pa
             fs::path psbt_path(filepath);
             fs::path metadata_path = psbt_path.parent_path() / (psbt_path.stem().string() + ".txt");
 
-            std::ofstream metadata_file(metadata_path);
+            // An unrelated text file of the same name is left alone.
+            const auto metadata_target = dinero::rpc::ResolveNewOrSameKind(
+                metadata_path.string(), dinero::rpc::RpcDataDir(ctx), kPsbtMetadataTitle);
+            std::ofstream metadata_file;
+            if (metadata_target) metadata_file.open(metadata_target.path);
+            else result["metadata_error"] = metadata_target.error;
             if (metadata_file.is_open()) {
-                metadata_file << "# Dinero Hardware Wallet PSBT Metadata\n";
+                metadata_file << kPsbtMetadataTitle << "\n";
                 metadata_file << "# Generated: " << std::time(nullptr) << "\n";
                 metadata_file << "# PSBT File: " << psbt_path.filename().string() << "\n";
                 metadata_file << "#\n\n";
@@ -487,15 +510,16 @@ din::Json importpsbtfromfile_impl(const ExecutionContext& ctx, const din::Json& 
 
     try {
         // Check if file exists
-        if (!fs::exists(filepath)) {
+        const auto source = ResolvePsbtPath(ctx, filepath, false);
+        if (!source) {
             reply["error"] = din::obj();
             reply["error"]["code"] = -5;
-            reply["error"]["message"] = "File not found: " + filepath;
+            reply["error"]["message"] = source.error;
             return reply;
         }
 
         // Read PSBT file
-        std::ifstream infile(filepath, std::ios::binary | std::ios::ate);
+        std::ifstream infile(source.path, std::ios::binary | std::ios::ate);
         if (!infile.is_open()) {
             reply["error"] = din::obj();
             reply["error"]["code"] = -1;

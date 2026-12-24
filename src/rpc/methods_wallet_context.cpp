@@ -25,6 +25,7 @@
  */
 
 #include "din_json.h"
+#include "rpc/caller_path.h"
 #include "rpc/rpc_registry.h"
 #include "rpc/orchard_account_rpc.h"
 #include "rpc/proof_bundle_consistency.h"
@@ -7225,15 +7226,14 @@ din::Json rpc_context_wallet_dumpwallet(const ExecutionContext& ctx, const din::
         std::string filename = params[0].as<std::string>();
         auto& wallet = wallet_service->get();
 
-        // Security check - don't overwrite existing files by default
-        std::ifstream test(filename);
-        if (test.good()) {
-            test.close();
-            result["error"] = "File already exists: " + filename;
+        // Security check - never write over or through an existing file
+        const auto target = dinero::rpc::ResolveNewFile(filename, dinero::rpc::RpcDataDir(ctx));
+        if (!target) {
+            result["error"] = target.error;
             return result;
         }
 
-        std::ofstream file(filename);
+        std::ofstream file(target.path);
         if (!file.is_open()) {
             result["error"] = "Cannot open file for writing: " + filename;
             return result;
@@ -7268,7 +7268,7 @@ din::Json rpc_context_wallet_dumpwallet(const ExecutionContext& ctx, const din::
                 auto label_opt = wallet.getAddressLabel(addr);
                 file << wif << " " << addr;
                 if (label_opt.has_value() && !label_opt->empty()) {
-                    file << " label=" << *label_opt;
+                    file << " label=" << dinero::rpc::SingleLine(*label_opt);
                 }
                 file << "\n";
                 exported++;
@@ -7327,7 +7327,13 @@ din::Json rpc_context_wallet_importwallet(const ExecutionContext& ctx, const din
         uint64_t expected_session=0;
         { auto lease=wallet.AcquireDatabaseLease(); expected_session=lease->Session(); }
 
-        std::ifstream file(filename);
+        const auto source = dinero::rpc::ResolveExistingFile(filename, dinero::rpc::RpcDataDir(ctx));
+        if (!source) {
+            result["error"] = source.error;
+            return result;
+        }
+
+        std::ifstream file(source.path);
         if (!file.is_open()) {
             result["error"] = "Cannot open file: " + filename;
             return result;

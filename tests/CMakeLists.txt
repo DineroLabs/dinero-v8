@@ -17120,6 +17120,14 @@ if(BUILD_TESTING)
     )
 endif()
 
+# ─── wallet, forest and snapshot commands: which files a request may name ──
+if(BUILD_TESTING AND NOT WIN32)
+    add_test(NAME RpcFilePaths
+        COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_rpc_file_paths.py
+            $<TARGET_FILE:dinerod>)
+    set_tests_properties(RpcFilePaths PROPERTIES LABELS "rpc;wallet;regression" TIMEOUT 180)
+endif()
+
 # ─── seeder.status/start/stop lifecycle smoke test ──────────────────────────
 if(BUILD_TESTING AND DINERO_BUILD_SEEDER)
     add_test(NAME SeederLifecycleRpc
@@ -17369,6 +17377,15 @@ set_tests_properties(RpcRegistryRestartCycle PROPERTIES
   LABELS "rpc;nodecore;restart;regression"
   TIMEOUT 30
 )
+
+# Which files a request may name, and what seeder.start may run.
+add_executable(test_rpc_caller_path tests/rpc/test_rpc_caller_path.cpp
+  src/rpc/methods_hardware_wallet.cpp src/rpc/rpc_seeder_handlers.cpp)
+target_include_directories(test_rpc_caller_path PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_rpc_caller_path PRIVATE gtest_main dinero_wallet dinero_core dinero_crypto
+  OpenSSL::SSL OpenSSL::Crypto "$<$<PLATFORM_ID:Darwin>:-framework Security>")
+add_test(NAME RpcCallerPath COMMAND test_rpc_caller_path)
+set_tests_properties(RpcCallerPath PROPERTIES LABELS "rpc;wallet;regression;mandatory" TIMEOUT 60)
 
 # Read-only permissions follow actual registered handler origins.
 add_executable(test_rpc_readonly_policy tests/daemon/test_rpc_readonly_policy.cpp
