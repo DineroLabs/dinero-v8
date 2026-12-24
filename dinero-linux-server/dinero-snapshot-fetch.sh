@@ -23,8 +23,8 @@
 #
 set -euo pipefail
 
-# The newest full snapshot. The parent folder keeps an older one for phone apps
-# that cannot read this format.
+# The newest full snapshot. The parent folder keeps an older format for apps
+# already installed.
 MIRRORS=(
     "https://seed3.dinerolabs.org/snapshot/full-v6"
     "https://seed.dinerolabs.org/snapshot/full-v6"

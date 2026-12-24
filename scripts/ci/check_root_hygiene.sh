@@ -41,10 +41,10 @@ done
 # The dangerous config pattern must never come back anywhere in the tree:
 # an RPC interface bound to all interfaces with an allow-all source filter.
 # (This checker excludes itself — the pattern appears here as documentation.)
-pattern='rpcallowip=0\.0\.0\.0/0'
-hits=$(grep -rEn --include="*.sh" --exclude-dir=.git --exclude="check_root_hygiene.sh" "$pattern" . 2>/dev/null || true)
+pattern='^[^#]*(rpcallowip=0\.0\.0\.0/0|ufw allow (20998|22999))'
+hits=$(grep -rEn --include="*.sh" --include="*.conf" --exclude-dir=.git --exclude="check_root_hygiene.sh" "$pattern" . 2>/dev/null || true)
 if [ -n "$hits" ]; then
-  echo "ROOT HYGIENE VIOLATION: a script writes rpcallowip=0.0.0.0/0 (allow-all RPC)." >&2
+  echo "ROOT HYGIENE VIOLATION: a script or config opens RPC to every address." >&2
   echo "$hits" >&2
   fail=1
 fi

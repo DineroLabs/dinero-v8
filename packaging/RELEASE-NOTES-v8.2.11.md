@@ -26,6 +26,11 @@ wallets use the same keys and notes.
 - The packaged Linux service lets the node run installed programs only. If you
   set `seeder.binary` or `embeddedtorpath`, add its path to `ExecPaths` in a
   drop-in for `dinero.service`.
+- The Linux server package answers RPC and WebSocket requests on the server
+  itself only, and its installer no longer opens those ports in the firewall.
+  If you installed an earlier package, set `rpcbind` and `rpcallowip` to
+  `127.0.0.1` in `/etc/dinero/dinero.conf`, set `wsbind` to `127.0.0.1`, and
+  remove the firewall rules for ports 20998 and 22999.
 - The server package's `dinero-snapshot-fetch.sh` downloads the full snapshot
   of the latest release, now block 210,111, instead of the one at block
   128,475.
