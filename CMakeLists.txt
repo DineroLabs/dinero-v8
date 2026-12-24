@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.20)
 # repository name (DineroLabs/dinero). The daemon,
 # CLI, Qt GUI, and solo miner all derive their version from this
 # declaration; in-tree subprojects consume DINERO_MONOREPO_VERSION below.
-project(dinero VERSION 8.2.10 LANGUAGES C CXX)
+project(dinero VERSION 8.2.11 LANGUAGES C CXX)
 # Every shipping Rust dependency is staged from the pinned Dinero-owned
 # archive before CMake can invoke Cargo. A missing or changed source fails the
 # configure step; Cargo's repository config also forbids network fallback.

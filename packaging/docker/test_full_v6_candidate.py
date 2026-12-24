@@ -46,10 +46,10 @@ class FullV6DockerCandidateTest(unittest.TestCase):
         self.assertEqual(tracked.returncode, 0,
                          "publisher key exists locally but is absent from the source checkout")
 
-    def test_entrypoint_passes_all_eleven_fallbacks_to_daemon(self):
+    def test_entrypoint_passes_all_twelve_fallbacks_to_daemon(self):
         primary = self.root / "primary.dat"
         primary.touch()
-        fallbacks = [self.root / f"fallback-{i}.dat" for i in range(11)]
+        fallbacks = [self.root / f"fallback-{i}.dat" for i in range(12)]
         for path in fallbacks:
             path.touch()
         stub = self.root / "dinerod"
@@ -91,8 +91,9 @@ class FullV6DockerCandidateTest(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("fallback", result.stderr)
 
-    def test_recovery_manifest_checker_requires_all_eleven_exact_payloads(self):
-        names = ["dinero-assumeutxo-198077-v6-full.dat",
+    def test_recovery_manifest_checker_requires_all_twelve_exact_payloads(self):
+        names = ["dinero-assumeutxo-206275-v6-full.dat",
+                 "dinero-assumeutxo-198077-v6-full.dat",
                  "dinero-assumeutxo-169068-v6-full.dat",
                  "dinero-assumeutxo-167856-v6-full.dat",
                  "dinero-assumeutxo-163965-v6-full.dat",
@@ -103,8 +104,8 @@ class FullV6DockerCandidateTest(unittest.TestCase):
                  "dinero-assumeutxo-99677-v4.dat",
                  "dinero-assumeutxo-73035-v4.dat",
                  "utxo-snapshot-65300.dat"]
-        heights = [198077, 169068, 167856, 163965, 155650, 153578, 153051, 148375, 99677, 73035, 65300]
-        versions = [6, 6, 6, 6, 6, 6, 6, 5, 4, 4, 4]
+        heights = [206275, 198077, 169068, 167856, 163965, 155650, 153578, 153051, 148375, 99677, 73035, 65300]
+        versions = [6, 6, 6, 6, 6, 6, 6, 6, 5, 4, 4, 4]
         pins = []
         for name, height, version in zip(names, heights, versions):
             block_hash = f"{height:064x}"
@@ -162,7 +163,7 @@ class FullV6DockerCandidateTest(unittest.TestCase):
 
     def test_release_revision_and_swap_runtime_are_present(self):
         source = (ROOT / "Dockerfile").read_text()
-        self.assertIn('ARG PRIMARY_SNAPSHOT_RELEASE=v8.2.10', source)
+        self.assertIn('ARG PRIMARY_SNAPSHOT_RELEASE=v8.2.11', source)
         self.assertIn('BASE="https://github.com/DineroLabs/dinero-v8/releases/download/v${DINERO_VERSION}"', source)
         self.assertIn('PRIMARY="https://github.com/DineroLabs/dinero-v8/releases/download/${PRIMARY_SNAPSHOT_RELEASE}"', source)
         self.assertIn('libcurl4t64 ca-certificates', source)
@@ -180,6 +181,7 @@ class FullV6DockerCandidateTest(unittest.TestCase):
         self.assertNotIn('h153051-f7-05105aa3-20d87ae6/', release)
         for suffix in ('.dat', '.dat.publisher.manifest.json', '.dat.publisher.manifest.sig'):
             self.assertIn('${PRIMARY}/dinero-assumeutxo-153051-v6-full' + suffix, release)
+        self.assertIn('--fallback-height 206275', source)
         self.assertIn('--fallback-height 198077', source)
         self.assertIn('--fallback-height 169068', source)
         self.assertIn('--fallback-height 153578', source)
@@ -327,9 +329,9 @@ case "$1" in
   exec)
     case "$*" in
       *getsnapshotbootstrapstatus*)
-        echo '{"snapshot_bootstrap":{"assumeutxo_active":true,"fatal":false,"snapshot_base_height":206275,"snapshot_base_block":"000000185a081c60bf8a3f5bc42aa3b599d915c55eda73723487ce70722bca60"}}' ;;
-      *getblockchaininfo*) echo '{"blocks":206276}' ;;
-      *getblockhash*) echo '"000000185a081c60bf8a3f5bc42aa3b599d915c55eda73723487ce70722bca60"' ;;
+        echo '{"snapshot_bootstrap":{"assumeutxo_active":true,"fatal":false,"snapshot_base_height":210111,"snapshot_base_block":"0000001509aec43c7d13a2db60c9089fac31c2f3ce34c3e944083068b89691da"}}' ;;
+      *getblockchaininfo*) echo '{"blocks":210112}' ;;
+      *getblockhash*) echo '"0000001509aec43c7d13a2db60c9089fac31c2f3ce34c3e944083068b89691da"' ;;
       *) exit 1 ;;
     esac
     exit 0 ;;
@@ -353,7 +355,7 @@ exit 1
         self.assertIn('Docker restart daemon reached RPC readiness', result.stdout)
         starts = [line for line in calls.read_text().splitlines() if line.startswith('run -d ')]
         self.assertEqual(len(starts), 2)
-        for rpc in ('getsnapshotbootstrapstatus', 'getblockchaininfo', 'getblockhash 206275'):
+        for rpc in ('getsnapshotbootstrapstatus', 'getblockchaininfo', 'getblockhash 210111'):
             self.assertGreaterEqual(
                 sum(line.startswith('exec ') and rpc in line for line in calls.read_text().splitlines()),
                 2, f'{rpc} was not checked on both the fresh and restart passes')
@@ -401,13 +403,13 @@ exit 1
         for path in primary_sidecars:
             path.touch()
         primary_sidecars[-1].write_text('{"publisher_signature_verified": true}\n')
-        fallbacks = [self.root / f'fallback {i}-v6-full.dat' for i in range(7)]
-        fallbacks.extend(self.root / f'fallback {i}.dat' for i in range(7, 11))
+        fallbacks = [self.root / f'fallback {i}-v6-full.dat' for i in range(8)]
+        fallbacks.extend(self.root / f'fallback {i}.dat' for i in range(8, 12))
         for path in fallbacks:
             path.touch()
             Path(str(path) + '.manifest.json').touch()
         publisher_sidecars = []
-        for path in fallbacks[:7]:
+        for path in fallbacks[:8]:
             for suffix in ('.publisher.manifest.json', '.publisher.manifest.sig'):
                 sidecar = Path(str(path) + suffix)
                 sidecar.touch()
