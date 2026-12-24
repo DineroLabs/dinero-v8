@@ -329,9 +329,9 @@ case "$1" in
   exec)
     case "$*" in
       *getsnapshotbootstrapstatus*)
-        echo '{"snapshot_bootstrap":{"assumeutxo_active":true,"fatal":false,"snapshot_base_height":209630,"snapshot_base_block":"0000001226952ed8a558c1e69735d9420310244e966fa89dda0f01b614e4d3bf"}}' ;;
-      *getblockchaininfo*) echo '{"blocks":209631}' ;;
-      *getblockhash*) echo '"0000001226952ed8a558c1e69735d9420310244e966fa89dda0f01b614e4d3bf"' ;;
+        echo '{"snapshot_bootstrap":{"assumeutxo_active":true,"fatal":false,"snapshot_base_height":210111,"snapshot_base_block":"0000001509aec43c7d13a2db60c9089fac31c2f3ce34c3e944083068b89691da"}}' ;;
+      *getblockchaininfo*) echo '{"blocks":210112}' ;;
+      *getblockhash*) echo '"0000001509aec43c7d13a2db60c9089fac31c2f3ce34c3e944083068b89691da"' ;;
       *) exit 1 ;;
     esac
     exit 0 ;;
@@ -355,7 +355,7 @@ exit 1
         self.assertIn('Docker restart daemon reached RPC readiness', result.stdout)
         starts = [line for line in calls.read_text().splitlines() if line.startswith('run -d ')]
         self.assertEqual(len(starts), 2)
-        for rpc in ('getsnapshotbootstrapstatus', 'getblockchaininfo', 'getblockhash 209630'):
+        for rpc in ('getsnapshotbootstrapstatus', 'getblockchaininfo', 'getblockhash 210111'):
             self.assertGreaterEqual(
                 sum(line.startswith('exec ') and rpc in line for line in calls.read_text().splitlines()),
                 2, f'{rpc} was not checked on both the fresh and restart passes')

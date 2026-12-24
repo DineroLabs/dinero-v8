@@ -16,7 +16,7 @@ if [[ "${DINERO_SKIP_SNAPSHOTS:-0}" == "1" ]]; then
     exit 0
 fi
 
-PRIMARY_NAME="dinero-assumeutxo-209630-v6-full.dat"
+PRIMARY_NAME="dinero-assumeutxo-210111-v6-full.dat"
 V8210_NAME="dinero-assumeutxo-206275-v6-full.dat"
 V829_NAME="dinero-assumeutxo-198077-v6-full.dat"
 V828_NAME="dinero-assumeutxo-169068-v6-full.dat"

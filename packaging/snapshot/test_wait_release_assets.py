@@ -78,7 +78,7 @@ class WaitReleaseAssetsTests(unittest.TestCase):
         source = WORKFLOW.read_text()
         self.assertIn("python -B packaging/snapshot/test_wait_release_assets.py -v", source)
         fetch_step = source.index("- name: Fetch full-v6 primary and exact recovery bases")
-        pinned_url = source.index("v8211/h209630-43827491/snapshot.dat", fetch_step)
+        pinned_url = source.index("v8211/h210111-079f8b96/snapshot.dat", fetch_step)
         primary = source.index("python packaging/snapshot/fetch_desktop_primary.py", pinned_url)
         fallback = source.index("--fallback-height 206275", primary)
         self.assertLess(fetch_step, pinned_url)

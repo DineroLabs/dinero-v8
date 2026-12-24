@@ -14,7 +14,7 @@ wallets use the same keys and notes.
   `safemode.exit`. The alarm no longer waits for the built-in miner.
 - `setnetworkactive false` also refuses a peer that was still in its handshake.
 - A brand-new data folder opens RPC only after its short set-up pass.
-- Fresh desktop installations use the full snapshot at block 209,630. The
+- Fresh desktop installations use the full snapshot at block 210,111. The
   installer retains the earlier recovery snapshots, including block 206,275.
 
 ## Wallet

@@ -17,9 +17,9 @@ class SnapshotWiring(unittest.TestCase):
         self.primary_height = catalog['primary']['height']
         self.primary_sha256 = catalog['primary']['sha256']
         self.assertEqual(len(self.names), 12)
-        self.assertEqual(self.primary_height, 209630)
+        self.assertEqual(self.primary_height, 210111)
         self.assertEqual(self.primary_sha256,
-                         '43827491b8f586c5efcd409ee142205f139fc93b4aedaea4a1bc6a90bd68c301')
+                         '079f8b967f6fbae7c10145ad0a71172bd054f82645fb27f7ef737085ab0dd9bb')
         self.assertEqual(catalog['fallbacks'][0]['height'], 206275)
         self.assertEqual(catalog['fallbacks'][0]['sha256'],
                          '59ed2a74d7ad07d734bd4d2b5040570f9b82bf31d4c474887c67a7348d39d7ae')
@@ -203,7 +203,7 @@ class SnapshotWiring(unittest.TestCase):
             self.assertIn('cmp -s "${GITHUB_WORKSPACE}/tooling/packaging/mac/build-installer.sh" packaging/mac/build-installer.sh', source)
 
         smoke = (ROOT / '.github/workflows/windows-openssl-release-smoke.yml').read_text(encoding='utf-8')
-        self.assertIn("-SnapshotFileName 'dinero-assumeutxo-209630-v6-full.dat'", smoke)
+        self.assertIn("-SnapshotFileName 'dinero-assumeutxo-210111-v6-full.dat'", smoke)
         self.assertIn('fetch_desktop_primary.py', smoke)
         candidate_url = (f'https://seed3.dinerolabs.org/v823-candidate/v8211/'
                          f'h{self.primary_height}-{self.primary_sha256[:8]}')
@@ -211,7 +211,7 @@ class SnapshotWiring(unittest.TestCase):
                            ('manifest.json', '--manifest-url'),
                            ('manifest.sig', '--signature-url')]:
             self.assertIn(f"{flag} '{candidate_url}/{name}'", smoke)
-        self.assertIn('--publisher-signature snapshot-inputs/dinero-assumeutxo-209630-v6-full.dat.publisher.manifest.sig', smoke)
+        self.assertIn('--publisher-signature snapshot-inputs/dinero-assumeutxo-210111-v6-full.dat.publisher.manifest.sig', smoke)
         version = re.search(r"-Version '([^']+)'", smoke)[1]
         filename = 'Dinero-Server-' + version + '-windows-x86_64-Setup.exe'
         self.assertEqual(smoke.count(filename), 2, 'Install and artifact paths must match the built version')

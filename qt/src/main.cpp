@@ -132,7 +132,7 @@ QStringList currentBootstrapAddnodes() {
 // All remain armed on every start. The daemon treats them as inert on an
 // ordinary synced datadir, but an interrupted first sync needs the exact old
 // artifact even after the app bundle has been upgraded.
-constexpr char kBundledSnapshotPrimary[] = "dinero-assumeutxo-209630-v6-full.dat";
+constexpr char kBundledSnapshotPrimary[] = "dinero-assumeutxo-210111-v6-full.dat";
 constexpr char kBundledSnapshotV8210[] = "dinero-assumeutxo-206275-v6-full.dat";
 constexpr char kBundledSnapshotV829[] = "dinero-assumeutxo-198077-v6-full.dat";
 constexpr char kBundledSnapshotV828[] = "dinero-assumeutxo-169068-v6-full.dat";
