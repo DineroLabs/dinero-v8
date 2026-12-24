@@ -88,7 +88,9 @@
 # eligible headers before reporting synchronization. This also determines
 # when the scheduler and Orchard network handler leave sync mode.
 6 sha256 include/consensus/block_download_scheduler.h c837a014933f8032ce7ff6eaa6a02830175bf442e5593c92e8f5956b1016c409
-6 sha256 src/consensus/block_download_scheduler.cpp 653090b5ffbbffe8cff16185ad73ebdfeead433dc39c6fa404ffc04b61d5b576
+# Owner approval 2026-12-23: a block that is requested again is offered to the
+# chainstate again (one assignment in ReRequestBlock). Block validity is unchanged.
+6 sha256 src/consensus/block_download_scheduler.cpp 9e25f74ae3f4162402dbe245b176eb4446446131f5e8f964a9f76731fc0fc363
 
 # Preserve complete compact-v6 catalog, coin and forest checks. Allow the
 # background worker to cancel during full or cached verification on shutdown.

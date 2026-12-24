@@ -3108,6 +3108,7 @@ TEST(OrchardSnapshotRuntime, FullNodeRejectsBadDnorst02WithCompactBootstrapOff) 
     EXPECT_EQ(refused.code,BlockRejectCode::INVALID_TRANSACTION);
     EXPECT_EQ(refused.reason,"Orchard state commitment rejected");
     EXPECT_EQ(fixture.f.service->GetActiveTip(),fixture.parent);fixture.f.CheckUnpublished();
+    EXPECT_TRUE(fixture.f.service->OrchardRefusals().IsRefused(header.GetHash()));
     const auto valid=SolveCatalogTemplate(honest);ASSERT_TRUE(valid);
     const auto accepted=fixture.Submit(valid->WireBytes());EXPECT_TRUE(accepted.connected)<<accepted.reason;
     EXPECT_FALSE(config->CompactSnapshotBootstrapEnabled());

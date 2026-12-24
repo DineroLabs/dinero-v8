@@ -29,6 +29,7 @@
 #include "consensus/utxo_snapshot.h"  // Phase 42: AssumeUTXO snapshot structures
 #include "daemon/services/assumeutxo_lifecycle.h"  // AssumeUTXO fatal state machine
 #include "daemon/services/unreadable_block_set.h"  // thread-safe unreadable-block tracking
+#include "daemon/services/orchard_refused_blocks.h"  // refused Orchard blocks, damaged copies
 #include "daemon/services/stateless_replay_shielded_decision.h"  // #356: marker-guard decision
 #include "daemon/sync_stats_recorder.h"  // Forest checkpoint delta campaign phase 0
 #include "daemon/reorg_log.h"
@@ -467,7 +468,8 @@ public:
     // True when the block was eligible and is now in the candidate set.
     bool AddCandidate(class CBlockIndex* block_index);
     void RemoveCandidate(class CBlockIndex* block_index);
-    class CBlockIndex* GetBestCandidate();
+    // `except`: look for the best one besides this block.
+    class CBlockIndex* GetBestCandidate(const uint256* except = nullptr);
 
     // #309: candidate eligibility for reorg targets. A not-yet-validated side
     // branch is a legitimate reorg target if its whole branch back to a connected
@@ -498,6 +500,8 @@ public:
     StoredBodyBindingResult QuarantineIfStoredBodyUnbound(
         class CBlockIndex* index, const Block& body);
     bool QuarantineStoredBodyForReplacement(class CBlockIndex* index);
+    // The same for a body whose block has no index entry yet.
+    bool QuarantineStoredBodyForReplacement(const uint256& hash, class CBlockIndex* index);
 
     // Mixed-body transitions require a complete typed consumer implementation.
     // Absence/refusal prevents the durable write; this is not an optional event.
@@ -1768,6 +1772,11 @@ public:
     // compact storage owner. No chain lock remains held when this returns;
     // canonical tasks still prepare and validate their exact block separately.
     bool MatchesOrchardNetworkStorageMode(bool stateless);
+    // Refused Orchard blocks and damaged copies (memory only, own leaf lock).
+    // The network code asks it before it stores or submits a delivered copy.
+    OrchardRefusedBlocks& OrchardRefusals() { return refused_orchard_blocks_; }
+    // This block, or a block it builds on, was found invalid.
+    bool IsOnRefusedOrchardBranch(const uint256& hash) const;
     // Scheduling predicate only, not conversion/owner authority. Header
     // selection and burial are checked separately by the catalog client.
     bool NeedsOrchardActivationCatalog();
@@ -1961,7 +1970,13 @@ private:
         std::unique_ptr<PreparedOrchardOutgoing> outgoing;
         std::unique_ptr<PreparedOrchardExtension> extension;
         std::string extension_wire;
+        // The queued branch tip this plan works towards.
+        uint256 candidate;
     };
+    // After a plan could not be completed: refuse the invalid block, throw away
+    // the damaged copy or let the candidate cool down. True when it is worth
+    // looking for the next best candidate right away.
+    bool SettleFailedActivationPlan(const ActivationParentPlan&);
     // Test access only: split capture, detached completion and exact rebind so
     // a candidate can be staged deterministically between the proof and the
     // commit without adding a callback to the production replay hot loop.
@@ -2480,6 +2495,21 @@ private:
     // How many times HasBranchDataToConnectedBase walked a whole branch.
     uint64_t branch_data_full_walks_ = 0;
     consensus::ActivationRetryTracker activation_retries_;
+    OrchardRefusedBlocks refused_orchard_blocks_;
+    // Stops offering an invalid block and everything built on it, and offers
+    // its parent again. Writes nothing to disk. False when the block is on the
+    // active chain, which is never refused this way. Under activation_mutex_.
+    bool RefuseOrchardBlockUnderLock(const uint256& hash, uint32_t height);
+    // Throws away this node's stored copy if it is exactly this one, so that
+    // another copy can be fetched. True when it did. Under activation_mutex_.
+    bool DiscardDamagedOrchardCopyUnderLock(const uint256& hash, uint32_t height,
+                                            const std::vector<uint8_t>& copy);
+    // Undoes what AddCandidate did for this entry. Under activation_mutex_.
+    void WithdrawCandidateUnderLock(class CBlockIndex* index);
+    // Damaged copies thrown away whose block should be requested again.
+    std::set<uint256> pending_orchard_refetches_;
+    // The candidate whose preparation failed last without blaming a block.
+    std::optional<uint256> last_undecided_activation_;
     std::unordered_map<uint256, std::vector<class CBlockIndex*>> orphan_pool_;
     class CBlockIndex* active_tip_ = nullptr;  // Current active chain tip
 
