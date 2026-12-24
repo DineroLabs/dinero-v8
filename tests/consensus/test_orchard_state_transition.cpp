@@ -41,6 +41,15 @@ int main(int argc,char**argv) {
                     throw std::runtime_error("wrong parent error, case " + std::to_string(kind));
             }
         }
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+        // The native tree reports the backend's own status, so a fault of this
+        // node stays apart from a malformed value.
+        orchard::Hash no_leaf;no_leaf.fill(0xff);
+        std::int32_t status=0;
+        try {(void)orchard::OrchardFrontier::Empty().AppendNative({&no_leaf,1},0);}
+        catch(const orchard::BackendError& e) {status=e.Status();}
+        Require(status==DINERO_ORCHARD_ENCODING);
+#endif
         auto poor=funded.Next();poor.pool_balance=499;
         StateReject(StateError::PoolBalance,[&]{(void)PrepareOrchardStateTransition(next,poor,spends,view);});
         const std::vector<VerifiedOrchardAuthorizations> repeated{shield,shield};

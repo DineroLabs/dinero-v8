@@ -8,6 +8,12 @@ void Require(bool ok) {
     if (!ok)
         throw BackendError(DINERO_ORCHARD_FORMAT);
 }
+// Keeps the backend's own status: a fault of this node must not look like a
+// malformed value, because that is blamed on the block.
+[[maybe_unused]] void Check(int32_t status) {
+    if (status)
+        throw BackendError(status);
+}
 Hash Copy(const uint8_t *data) {
     Hash h;
     std::copy_n(data, 32, h.begin());
@@ -101,8 +107,7 @@ OrchardFrontier OrchardFrontier::DecodeNative(std::span<const uint8_t> bytes) {
 #ifdef DINERO_SHIELDED_REGTEST_FORK
     auto parts = Split(bytes);
     dinero_shielded_v2_frontier output{};
-    Require(dinero_shielded_v2_append(parts.native.data(), parts.native.size(), nullptr, 0, &output) ==
-            0);
+    Check(dinero_shielded_v2_append(parts.native.data(), parts.native.size(), nullptr, 0, &output));
     return Native(parts.legacy, parts.exits, output);
 #else
     throw BackendError(DINERO_ORCHARD_FORMAT);
@@ -116,8 +121,7 @@ OrchardFrontier OrchardFrontier::AppendNative(std::span<const Hash> leaves, uint
         p = Split(bytes_);
     dinero_shielded_v2_frontier output{};
     static_assert(sizeof(Hash) == 32);
-    Require(dinero_shielded_v2_append(p.native.data(), p.native.size(), leaves[0].data(), leaves.size(),
-                                      &output) == 0);
+    Check(dinero_shielded_v2_append(p.native.data(), p.native.size(), leaves[0].data(), leaves.size(), &output));
     return Native(p.legacy, p.exits + exits, output);
 #else
     throw BackendError(DINERO_ORCHARD_FORMAT);
