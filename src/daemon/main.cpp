@@ -24,6 +24,9 @@
 #include "build/build_identity.h"
 #include "consensus/chain_identity.h"
 #include "consensus/chainparams.h"
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+#include "consensus/dinero_shielded_profile.h"
+#endif
 #include "consensus/shielded/pedersen_generators.h"
 #include "version_config.h"
 #include <iostream>
@@ -775,6 +778,7 @@ void print_usage(const char* program_name) {
 #ifdef DINERO_SHIELDED_REGTEST_FORK
     std::cout << "  --dinero-light-regtest     Commit the Orchard catalog for private mobile regtest peers\n";
     std::cout << "  --regtest-without-orchard  Keep Orchard dormant, for legacy shielded pool tests\n";
+    std::cout << "  --regtest-old-shielded-rules  Act as a node that never upgraded past the old Orchard rules\n";
 #endif
     std::cout << "  --regtest-enforce-pow      Enforce PoW/ASERT in an isolated fresh regtest datadir\n";
     std::cout << "  --testnet           Use test network\n";
@@ -856,6 +860,7 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
     bool regtest_enforce_pow = false;
     bool private_light_regtest = false;
     bool regtest_without_orchard = false;
+    bool regtest_old_shielded_rules = false;
     bool explicit_datadir = false;
     bool run_as_daemon = false;
     bool do_reindex = false;
@@ -895,6 +900,12 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
             regtest_without_orchard = true;
 #else
             std::cerr << "Orchard is already dormant on this build's regtest\n"; return 1;
+#endif
+        } else if (arg == "--regtest-old-shielded-rules") {
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+            regtest_old_shielded_rules = true;
+#else
+            std::cerr << "This build has no Dinero shielded pool to keep off\n"; return 1;
 #endif
         } else if (arg == "--regtest-enforce-pow") {
             regtest_enforce_pow = true;
@@ -1447,6 +1458,19 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
         mp.orchard_activation_height = UINT32_MAX;
         mp.orchard_branch_id = 0;
         std::cout << "[Network] REGTEST: Orchard kept dormant (test-only)\n";
+    }
+
+    // REGTEST test-only: stands in for a node or miner that did not upgrade,
+    // so a test can put both sides of the fork on one peer network.
+    if (regtest_old_shielded_rules) {
+        if (chain != dinero::Chain::REGTEST) {
+            std::cerr << "[FATAL] --regtest-old-shielded-rules is REGTEST-only\n";
+            return 1;
+        }
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+        dinero::consensus::g_old_format_fixtures_only = true;
+#endif
+        std::cout << "[Network] REGTEST: Dinero shielded pool kept off (test-only)\n";
     }
 
     // REGTEST test-only override: force the shielded epoch reset + cv-binding
