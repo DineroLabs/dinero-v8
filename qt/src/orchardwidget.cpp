@@ -1,5 +1,6 @@
 #include "orchardwidget.h"
 
+#include "chaintiming.h"
 #include "chromestyle.h"
 #include "paycollectpolicy.h"
 #include "rpcclient.h"
@@ -30,6 +31,7 @@ namespace OF = OrchardFlow;
 namespace {
 constexpr int kFormStretch = 3, kCardStretch = 2, kGutter = 12;
 constexpr int kPollMs = 3000;
+constexpr int kPoolBlockSeconds = 60;  // the pool always follows the 60-second release
 constexpr int kAccountDiscoveryReadyMs = 60000;
 // The page ticks every kPollMs, but it only reads the account when a block
 // has arrived since the last read. Every wallet.orchard.* read takes the
@@ -148,7 +150,7 @@ void OrchardWidget::setupUi() {
     accountGrid->addWidget(createAccount_, 2, 0, Qt::AlignLeft);
     connect(accountSelector_,&QComboBox::currentIndexChanged,this,&OrchardWidget::onAccountChanged);
 
-    auto* balanceCard = new QGroupBox(tr("Orchard balance"), this);
+    auto* balanceCard = new QGroupBox(tr("Private balance"), this);
     balanceCard->setObjectName("orchardBalanceCard");
     auto* balanceLayout = new QVBoxLayout(balanceCard);
     balance_ = Plain(kUnknown, balanceCard);
@@ -396,6 +398,7 @@ void OrchardWidget::setWalletScope(const QString& walletName) {
     {QSignalBlocker blocked(accountSelector_);accountSelector_->clear();}
     activationObserved_ = false;
     poolOpen_ = withdrawalOpen_ = false;
+    poolHeight_ = 0;
     forgetPoolActions();
     chain_.clear();
     revision_ = 0;
@@ -1355,7 +1358,16 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
         const auto state=observed?observed->state:QString();
         activationObserved_=observed && observed->activeAtTip && observed->walletBackend && observed->nodeSupported;
         auto* intro=findChild<QLabel*>("orchardIntro");
-        if (intro) intro->setText(activationObserved_ ? tr("Orchard rules are active.")
+        poolHeight_=OC::ReadUna(object.value("dinero_migration_height")).value_or(0);
+        const auto left=observed && poolHeight_>observed->tipHeight ? qint64(poolHeight_-observed->tipHeight) : 0;
+        if (intro) intro->setText(activationObserved_ && poolOpen_
+                ? tr("Dinero's own shielded pool, built on the open-source Orchard and Halo 2 technology.")
+            : activationObserved_ && left
+                ? tr("Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. "
+                     "After that block, press “Update my private coins” once and give out your new private address. "
+                     "A private payment sent just before it may not go through; its coins then stay yours.")
+                      .arg(poolHeight_).arg(left).arg(formatApproxSeconds(left * kPoolBlockSeconds))
+            : activationObserved_ ? tr("Orchard rules are active.")
             : observed && !observed->nodeSupported ? observed->nodeNotice
             : state=="unscheduled" ? "Orchard activation is not scheduled on this node."
             : state=="scheduled" ? "Orchard is scheduled but not active on this node."

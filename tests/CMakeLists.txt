@@ -6064,7 +6064,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
     target_sources(test_assumeutxo_replay PRIVATE
       src/daemon/http_rpc_server.cpp src/daemon/rpc_auth.cpp src/daemon/legacy_globals_stub.cpp
       qt/src/rpcclient.cpp qt/src/rpcclient.h
-      qt/src/orchardwidget.cpp qt/src/orchardwidget.h qt/src/paycollectpolicy.cpp
+      qt/src/orchardwidget.cpp qt/src/orchardwidget.h qt/src/paycollectpolicy.cpp qt/src/chaintiming.cpp
       qt/tests/orchard_http_transport_adapter.cpp)
     target_include_directories(test_assumeutxo_replay PRIVATE ${CMAKE_SOURCE_DIR}/qt/src)
     target_compile_definitions(test_assumeutxo_replay PRIVATE DINERO_TEST_ORCHARD_HTTP_TRANSPORT=1 QT_NO_KEYWORDS=1 DINERO_CLI_VERSION="8.2.0")

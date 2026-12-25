@@ -50,11 +50,14 @@ Result evaluate(const QString& appVersion, const QString& latestTag, const Notic
 }
 
 std::optional<quint32> parseReleaseActivationHeight(const QJsonObject& consensusInfo) {
-    const QJsonValue v = consensusInfo.value(QStringLiteral("release_activation_height"));
-    if (!v.isDouble()) return std::nullopt;
-    const double h = v.toDouble();
-    if (!(h >= 1 && h < 4294967295.0)) return std::nullopt;
-    return quint32(h);
+    // The newest upgrade this node has a height for. An older one that is long
+    // past must not hide the countdown to the next.
+    for (const auto* field : {"dinero_shielded_activation_height", "release_activation_height"}) {
+        const QJsonValue v = consensusInfo.value(QLatin1String(field));
+        const double h = v.toDouble();
+        if (v.isDouble() && h >= 1 && h < 4294967295.0) return quint32(h);
+    }
+    return std::nullopt;
 }
 
 QString stateName(State s) {

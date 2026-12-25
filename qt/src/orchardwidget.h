@@ -140,6 +140,7 @@ private:
     QLabel* balance_;
     // --- After the switch to the Dinero pool ---
     bool poolOpen_ = false;        // the next block belongs to it
+    quint64 poolHeight_ = 0;       // its first block; 0 = the node has no height for it
     bool withdrawalOpen_ = false;  // and may pay public addresses out of it
     // The coins from before the switch are moved with one button. A press can take
     // several transactions; the user reviews the total fee once.

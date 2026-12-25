@@ -37,5 +37,24 @@ upgrade pending" to older wallets and silences their warning.
 The height above is an example. Publish the real activation height only once
 it is fixed in the release's chain parameters.
 
+## v8.3.0: the Dinero shielded pool
+
+`docs/release/network-upgrade.v8.3.0.json` is the notice for this upgrade. Its
+height is the "no notice" value until the real height is fixed in the release's
+chain parameters (`include/consensus/dinero_shielded_profile.h`).
+
+1. Put the same height in both places.
+2. Add `dinerodpi` with the first phone version that has the new pool. Without
+   the key, phones show no notice.
+3. Attach the file as `network-upgrade.json` to v8.3.0 and to every normal
+   release after it. Choose the height so that it is at least three weeks away
+   when v8.3.0 is published.
+
+Every desktop wallet since v8.2.0 then shows "Update required" with a
+countdown. An updated wallet counts down too, and its private page says what
+will change. From the block before the switch, updated nodes refuse peers that
+do not announce `NODE_DINERO_SHIELDED_V1`, with the reason
+`upgrade-required: dinero-shielded-v1`.
+
 Client behaviour is pinned by `qt/tests/vectors/network_upgrade_policy_v1.json`
 (byte-identical copy in DineroDPI `DineroDPI/test-vectors/`).

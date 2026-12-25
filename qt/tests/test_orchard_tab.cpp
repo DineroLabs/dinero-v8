@@ -161,6 +161,9 @@ private:
     QJsonObject openActivation() {
         auto a=activationFixture();a["dinero_migration_active"]=true;a["dinero_withdrawal_active"]=true;return a;
     }
+    QJsonObject activationBeforeSwitch(qint64 height) {
+        auto a=activationFixture();a["dinero_migration_active"]=false;a["dinero_migration_height"]=height;return a;
+    }
     // "alice" once the pool is open: 5 DIN, of which `old` una still need the update.
     void readyAfterSwitch(qint64 old=0) { ready();openPool(old); }
     void openPool(qint64 old=0) {
@@ -321,6 +324,22 @@ private Q_SLOTS:
         rawReply(last("wallet.orchard.withdraw"),QJsonObject{{"error","changed"},{"error_code","quote_changed"}});
         QCOMPARE(Find<QLabel>(tab_,"orchardPaymentState")->text(),QString("Not sent"));
         QVERIFY(!Find<QPushButton>(tab_,"orchardRetry")->isVisible() && review->isEnabled());
+    }
+    void thePageTellsAboutTheSwitchBeforehand() {
+        ready();
+        auto* intro=Find<QLabel>(tab_,"orchardIntro");
+        const auto says=[&](const QJsonObject& status) {
+            QMetaObject::invokeMethod(tab_,"onPoll");
+            rawReply(last("orchard.getactivationstatus"),status);
+            return intro->text();
+        };
+        // The node has no height for it: nothing to announce.
+        QCOMPARE(says(activationFixture()),QString("Orchard rules are active."));
+        const auto text=says(activationBeforeSwitch(20+3*1440));
+        for(const auto* part:{"block 4340","in 4320 blocks","3 days","nothing to do now","Update my private coins"})
+            QVERIFY2(text.contains(part),qPrintable(part+(" is missing in: "+text)));
+        QVERIFY(!Find<QPushButton>(tab_,"privateUpdate")->isVisibleTo(tab_));
+        QVERIFY(says(openActivation()).startsWith("Dinero's own shielded pool, built on the open-source Orchard and Halo 2"));
     }
     void theSwitchReplacesTheReceiveAddress() {
         ready();

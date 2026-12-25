@@ -1,0 +1,9 @@
+{
+  "schema": "dinero.network-upgrade.v1",
+  "network": "mainnet",
+  "profile": "dinero-shielded-v1",
+  "release": "8.3.0",
+  "activation_height": 4294967295,
+  "min_versions": { "dinero-qt": "8.3.0", "dinerod": "8.3.0" },
+  "message": "v8.3.0: Dinero's own shielded pool. Update before the block shown here. Coins stay yours; private coins need one update afterwards."
+}

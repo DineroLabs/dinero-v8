@@ -31,6 +31,7 @@
 #include "consensus/shielded/compact.h"
 #include "primitives/transaction.h"
 #include "consensus/chainparams.h"
+#include "consensus/dinero_shielded_release.h"
 #include "storage/chain_direct.h"
 #include "common/logger.h"
 #include "crypto/sha256.h"
@@ -431,6 +432,9 @@ din::Json rpc_context_getconsensusinfo(const ExecutionContext& ctx, const din::J
         result["release_profile"] = dinero::consensus::kReleaseProfileV8113;
         result["release_activation_height"] = static_cast<int64_t>(chainparams.release_v8113_activation_height);
         result["release_p2p_required_service"] = static_cast<int64_t>(dinero::ServiceFlags::NODE_COMPACT_TIMING_V1);
+        // First block of the Dinero shielded pool, 4294967295 while no height is chosen.
+        result["dinero_shielded_activation_height"] =
+            static_cast<int64_t>(dinero::consensus::DineroShieldedHeight(chainparams));
         result["shielded_compact_supported"] = true;
         result["shielded_compact_proof_encoding"] = "DZE1/v1";
         result["shielded_compact_version"] = static_cast<int64_t>(dinero::Transaction::TX_VERSION_SHIELDED_V2);
