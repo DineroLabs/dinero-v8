@@ -311,6 +311,10 @@ RuntimeEnrolledWalletRecoveryResult RuntimeWalletRecovery::ResumePreparedCatalog
             current.catalog.accounts[i].state=Account::CommitCatalogRecoveryAccount(wallet,session,*prepared.second,i);
         // After this event's plan fully committed, never inside it (v8.2.4).
         (void)Account::BoundRetainedHistory(wallet,session,view);
+        // As in ResumePreparedOrchardCatalog: without this, every event restores
+        // the wallet's whole retained history again.
+        try{Account::RememberCatalogRecovery(wallet,session,view,current.catalog);}
+        catch(const std::exception&){Account::ForgetCatalogRecovery();}
     }
     Require(current.indexed.cursor==target&&current.ordinary.cursor==target&&Same(current.indexed,current.ordinary),"Wallet recovery captured head mismatch");
     for(const auto& entry:current.catalog.accounts)Require(cursor(entry)==target,"Wallet recovery captured head mismatch");
