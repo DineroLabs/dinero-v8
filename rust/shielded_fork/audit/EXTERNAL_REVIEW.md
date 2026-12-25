@@ -3,9 +3,9 @@
 Start here. This file says what to review, at which revision, what is already
 known and what is not. No independent cryptographer has reviewed this protocol.
 The code was written with AI assistants, and so were the internal reviews in this
-folder. Every build with the Orchard backend contains the pool. A public network uses
-it only from the block that `DineroShieldedHeight` names, and at the revision below
-no public network has such a block. A separate test build starts it on regtest.
+folder. Every build with the Orchard backend contains the pool. A network uses it only
+from the block that `DineroShieldedHeight` names: 230,000 on mainnet, none on public
+testnet. A separate test build starts it on regtest.
 
 ## 1. What is being asked
 
@@ -31,7 +31,7 @@ and the counter alone would not show it.
 | Item | Value |
 | --- | --- |
 | Repository | `https://github.com/DineroLabs/dinero-v8`, branch `claude/option-b-v830` (draft PR #1107) |
-| Code revision under review | `634af786cae8f57cd99dba64b12b4d12e3f2ac6c` |
+| Code revision under review | `287156a4da6218bdc404a37a807fc779e1aad573` |
 | Published crate archive | `dinero-rust-sources.tar.gz` from release v8.2.10, also inside `rust/owned_sources/dinero-shielded-stack.tar`, SHA-256 `99724230d5e1d43fe1a5df14f2a5a0258b441daa5a78a33c2e7d2f186e7d7167` |
 | Rust toolchain | 1.91.1 (`rust/orchard_backend/rust-toolchain.toml`) |
 
@@ -39,7 +39,7 @@ Later commits on the branch may change documents and tests. This must print
 nothing. If it prints a file, ask for a new revision before you continue.
 
 ```sh
-git diff --stat 634af786cae8f57cd99dba64b12b4d12e3f2ac6c HEAD -- \
+git diff --stat 287156a4da6218bdc404a37a807fc779e1aad573 HEAD -- \
   rust src include ':!*.md' ':!rust/shielded_fork/audit' ':!rust/shielded_fork/tests'
 ```
 
@@ -229,7 +229,8 @@ Derived sources appear under `rust/shielded_fork/build/deps`, and the originals 
 | Nine node tests listed below, all passed | `cb6cbddb2`, 2026-12-23 |
 | macOS, test build that starts the pool on regtest: 419 selected node and wallet tests, all passed | `c62b94ef1`, 2026-12-25 |
 | macOS, the ordinary build that is released: 421 selected node and wallet tests, all passed | `8b5dc339c`, 2026-12-25 |
-| Linux and Windows build and tests at the code revision | **Not done yet** |
+| macOS, the ordinary build with block 230,000: 422 selected node and wallet tests. One needed a second run on its own | `ae7d66300`, 2026-12-25 |
+| Linux and Windows build and tests at the code revision | See the checks of pull request #1107 |
 
 In that Linux run 1303 of 1308 tests passed with Option B and 1302 of 1304 without
 it. `ReleaseSuite` and `RelayNatNetnsHarness` cannot run in that setup and fail in both
@@ -246,8 +247,9 @@ makes a new pair of proofs with the test-only prover. The test build registers t
 and the later tests of wallets, late updates and network splits with `ctest`
 (`ctest -N -R '^Dinero'`). The Rust tests run there as `DineroPoolRust`.
 
-The check "K5 consensus source freeze" is red on purpose. It lists the approved
-consensus files, and the owner has not approved Option B's changes to them yet.
+The check "K5 consensus source freeze" lists the approved consensus files. The project
+owner approved the pool's changes to them on 2026-12-25. That approval is a release
+decision and not a cryptographic review.
 
 Tests with chosen inputs cannot show soundness. We know of these gaps:
 
@@ -256,12 +258,12 @@ Tests with chosen inputs cannot show soundness. We know of these gaps:
   A likely cause, a race at the first Orchard block, was fixed. The log was not kept.
 - Recovery has been sampled on small regtest chains only.
 
-## 9. What a public activation still changes
+## 9. What starts the pool on a network
 
 `DineroShieldedHeight` in `include/consensus/dinero_shielded_profile.h` is the only
-source of the first block, and withdrawals start two blocks later. A public activation
-returns a height for that network there. It follows from the height, not from a build
-option, so every program with the pool changes over at the same block.
+source of the first block, and withdrawals start two blocks later. It returns 230,000
+for mainnet. The start follows from the height, not from a build option, so every
+program with the pool changes over at the same block.
 
 - The upgrade identifier `DN02` stays. The digest also binds the network and the genesis
   block, so a regtest transaction is not valid on mainnet.
