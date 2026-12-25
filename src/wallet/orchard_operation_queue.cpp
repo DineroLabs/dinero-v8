@@ -292,7 +292,7 @@ std::optional<unsigned> OrchardOperationQueue::SavedPlanVersion(const Entry &ent
   const auto bytes = entry.recovery->Bytes();
   if (bytes.size() < 8 || !std::equal(plan.begin(), plan.end(), bytes.begin())) return 0u;
   if (bytes[7] == '2' && g_report_current_plans_as_version_1.load()) return 1u;
-  return bytes[7] == '1' ? 1u : bytes[7] == '2' ? 2u : 0u;
+  return bytes[7] >= '1' && bytes[7] <= '3' ? static_cast<unsigned>(bytes[7] - '0') : 0u;
 }
 OrchardOperationQueue OrchardOperationQueue::ReserveSpendRequest(
     const Hash &id, const WalletProvingIntent &intent, const Hash &request,

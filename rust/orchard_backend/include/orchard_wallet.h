@@ -14,13 +14,17 @@ class WalletReceiver {
 public:
     [[nodiscard]] static WalletReceiver FromViewingKey(const FullViewingKeyBytes&,
         WalletScope, const DiversifierIndex&);
+    // Accepts Orchard and Dinero addresses. The kind stays with the receiver:
+    // the same 43 bytes mean different keys in the two pools.
     [[nodiscard]] static WalletReceiver DecodeAddress(std::string_view, WalletNetwork expected_network);
     [[nodiscard]] std::string EncodeAddress(WalletNetwork) const;
     const std::array<uint8_t,43>& Raw() const noexcept { return raw_; }
+    bool IsDinero() const noexcept { return dinero_; }
     bool operator==(const WalletReceiver&) const = default;
 private:
-    explicit WalletReceiver(std::array<uint8_t,43> raw):raw_(raw){}
+    explicit WalletReceiver(std::array<uint8_t,43> raw,bool dinero=false):raw_(raw),dinero_(dinero){}
     const std::array<uint8_t,43> raw_;
+    const bool dinero_;
 };
 
 // Text form of a full viewing key, for handing to an auditor. Whoever holds
@@ -45,6 +49,9 @@ private:
     struct Deleter { void operator()(DineroOrchardWalletKeys*) const noexcept; };
     explicit WalletKeys(DineroOrchardWalletKeys* handle):handle_(handle){}
     std::unique_ptr<DineroOrchardWalletKeys,Deleter> handle_;
+    // Only the viewing key of the same account in the Dinero pool. Absent without the fork.
+    struct WipeKey { void operator()(FullViewingKeyBytes*) const noexcept; };
+    std::unique_ptr<FullViewingKeyBytes,WipeKey> dinero_;
 };
 
 // Created only by decrypting an already authorized bundle. This is NOT a
@@ -163,10 +170,17 @@ public:
     // Consumes this plan, including after a failed attempt. There is no public
     // caller-digest overload. Context must originate from authenticated coins.
     [[nodiscard]] ProvedWalletBundle Prove(const SigningContext&) &&;
+    bool IsDinero() const noexcept { return static_cast<bool>(dinero_); }
 private:
+    struct DineroDeleter { void operator()(dinero_shielded_v2_plan*) const noexcept; };
+    using DineroPlan = std::unique_ptr<dinero_shielded_v2_plan,DineroDeleter>;
+    explicit WalletBundlePlan(DineroPlan plan);
+    [[nodiscard]] static const FullViewingKeyBytes& DineroKey(const WalletKeys&);
+    Hash Message(const SigningContext&) const;
     struct Deleter { void operator()(DineroOrchardWalletPlan*) const noexcept; };
     explicit WalletBundlePlan(DineroOrchardWalletPlan* handle);
     std::unique_ptr<DineroOrchardWalletPlan,Deleter> handle_;
+    DineroPlan dinero_;
     DineroOrchardFacts facts_{};
 };
 } // namespace dinero::orchard

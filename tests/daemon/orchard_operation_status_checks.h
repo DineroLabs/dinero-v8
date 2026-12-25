@@ -143,7 +143,9 @@ TEST(OrchardOperationStatus, SavedPlanVersionIsReadFromThePlanItself) {
     EXPECT_EQ(with("DNOPLN01 the rest of a plan"),std::optional<unsigned>(1));
     EXPECT_EQ(with("DNOPLN02 the rest of a plan"),std::optional<unsigned>(2));
     EXPECT_EQ(with("DNOPLN01"),std::optional<unsigned>(1));
-    EXPECT_EQ(with("DNOPLN03 a later plan"),std::optional<unsigned>(0));
+    EXPECT_EQ(with("DNOPLN03 the rest of a Dinero plan"),std::optional<unsigned>(3));
+    EXPECT_EQ(with("DNOPLN04 a later plan"),std::optional<unsigned>(0));
+    EXPECT_EQ(with("DNOPLN00 not a plan"),std::optional<unsigned>(0));
     EXPECT_EQ(with("DNOPLN0"),std::optional<unsigned>(0));
     EXPECT_EQ(with("XNOPLN01 not a plan"),std::optional<unsigned>(0));
 }

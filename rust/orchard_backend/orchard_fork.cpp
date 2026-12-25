@@ -53,23 +53,81 @@ Parts Split(std::span<const uint8_t> bytes) {
     return {legacy, bytes.subspan(20 + length), exits};
 }
 }
+// Unlike the other Dinero kinds a funding has a public balance, spends no note
+// and carries the effect that its plan showed before proving.
+DineroOrchardFacts FundingFacts(const dinero_shielded_v2_funding_facts &f) {
+    DineroOrchardFacts facts{};
+    const auto &e = f.effects;
+    Require(e.native_count && e.native_count <= kMaxActionsV1 && !e.exit_count && f.value_balance < 0);
+    facts.action_count = e.native_count;
+    facts.flags = 2;
+    facts.value_balance = f.value_balance;
+    std::copy_n(e.anchor, 32, facts.anchor);
+    std::copy_n(f.effect, 32, facts.effect);
+    for (uint32_t i = 0; i < e.native_count; ++i) {
+        std::copy_n(e.native_nullifiers[i], 32, facts.nullifiers[i]);
+        std::copy_n(e.commitments[i], 32, facts.commitments[i]);
+    }
+    return facts;
+}
 TransactionEnvelope::TransactionEnvelope(std::shared_ptr<const dinero_shielded_v2_effects> effects,
                                          std::vector<TransparentOutput> outputs, std::span<const uint8_t> bytes)
     : native_(std::move(effects)), lock_time_(0), outputs_(std::move(outputs)), fee_(native_->fee),
       bundle_(nullptr, PublicFacts(*native_, outputs_)), bytes_(bytes.begin(), bytes.end()) {}
-Hash TransactionEnvelope::NativeDigest(SigningDomain domain, bool verify) const {
+TransactionEnvelope::TransactionEnvelope(std::shared_ptr<const dinero_shielded_v2_funding_facts> facts,
+                                         std::uint32_t lock_time, std::vector<EnvelopeInput> inputs,
+                                         std::vector<TransparentOutput> outputs,
+                                         std::vector<std::uint8_t> bundle_bytes, std::vector<std::uint8_t> bytes)
+    : native_(facts, &facts->effects), lock_time_(lock_time), inputs_(std::move(inputs)),
+      outputs_(std::move(outputs)), fee_(native_->fee), bundle_bytes_(std::move(bundle_bytes)),
+      bundle_(nullptr, FundingFacts(*facts)), bytes_(std::move(bytes)) {}
+Hash TransactionEnvelope::NativeDigest(SigningDomain domain, std::span<const PreviousOutput> coins, bool verify) const {
 #ifdef DINERO_SHIELDED_REGTEST_FORK
     Require(domain.network_code == 2);
     Hash digest{};
-    const auto status = dinero_shielded_v2_authorize(
-        bytes_.data(), bytes_.size(), domain.network_code, domain.genesis_wire.data(),
-        consensus::kDineroShieldedUpgrade, verify, digest.data());
-    if (status)
-        throw BackendError(status);
+    if (IsDineroFunding()) {
+        const auto context = Context(domain, coins);
+        std::vector<dinero_shielded_v2_coin> resolved;
+        const auto funding = context.Funding(resolved);
+        Check(dinero_shielded_v2_funding_authorize(bytes_.data(), bytes_.size(), &funding, verify, digest.data()));
+        return digest;
+    }
+    Require(coins.empty());
+    Check(dinero_shielded_v2_authorize(bytes_.data(), bytes_.size(), domain.network_code, domain.genesis_wire.data(),
+                                       consensus::kDineroShieldedUpgrade, verify, digest.data()));
     return digest;
 #else
     throw BackendError(DINERO_ORCHARD_FORMAT);
 #endif
+}
+dinero_shielded_v2_funding_context SigningContext::Funding(std::vector<dinero_shielded_v2_coin> &coins) const {
+    dinero_shielded_v2_funding_context context{};
+    context.network = domain_.network_code;
+    std::copy(domain_.genesis_wire.begin(), domain_.genesis_wire.end(), context.genesis);
+    context.upgrade = consensus::kDineroShieldedUpgrade;
+    context.fee = fee_;
+    context.lock_time = lock_time_;
+    coins.clear();
+    for (const auto &in : inputs_) {
+        auto &coin = coins.emplace_back();
+        std::copy(in.txid_wire.begin(), in.txid_wire.end(), coin.txid);
+        coin.vout = in.output_index;
+        coin.sequence = in.sequence;
+        coin.amount = in.amount_una;
+        coin.script = in.script_pub_key.data();
+        coin.script_len = in.script_pub_key.size();
+    }
+    context.coins = coins.data();
+    context.coin_count = coins.size();
+    Require(outputs_.size() <= 1);
+    if (!outputs_.empty()) {
+        const auto &change = outputs_.front();
+        Require(!change.script_pub_key.empty() && change.script_pub_key.size() <= sizeof(context.change.script));
+        context.change.amount = change.amount_una;
+        context.change.len = static_cast<uint32_t>(change.script_pub_key.size());
+        std::copy(change.script_pub_key.begin(), change.script_pub_key.end(), context.change.script);
+    }
+    return context;
 }
 std::vector<Hash> TransactionEnvelope::Nullifiers() const {
     std::vector<Hash> result;

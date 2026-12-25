@@ -25,6 +25,8 @@ void CheckAnchor(const VerifiedOrchardAuthorizations& verified, const uint256& e
     const auto& facts = verified.Orchard().Orchard().Facts();
     constexpr uint8_t spends_enabled_flag = 0x01; // Orchard flag-byte bit 0.
     const auto anchor = WireHash(facts.anchor);
+    // It spends no note, and its format allows only the empty Dinero root here.
+    if (verified.Transaction().IsDineroFunding()) return;
     if ((every_bundle || (facts.flags & spends_enabled_flag)) && (verified.Transaction().IsDinero() || anchor != empty_root) &&
         !Lookup(lookups.active_anchor, anchor)) Fail(Error::Anchor);
 }

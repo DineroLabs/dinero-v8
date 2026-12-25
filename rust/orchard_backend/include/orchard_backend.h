@@ -81,12 +81,15 @@ public:
     std::int64_t RequiredValueBalance() const noexcept { return required_balance_; }
 private:
     friend class ParsedBundle;
+    friend class TransactionEnvelope;
     friend class WalletBundlePlan;
     SigningContext(SigningDomain domain, std::uint32_t lock_time,
                    std::vector<ResolvedInput> inputs,
                    std::vector<TransparentOutput> outputs,
                    std::uint64_t fee, std::int64_t required_balance);
     Hash Digest(const DineroOrchardFacts& facts) const;
+    // The same context for a Dinero funding. It points into this object and `coins`.
+    dinero_shielded_v2_funding_context Funding(std::vector<dinero_shielded_v2_coin>& coins) const;
     const SigningDomain domain_;
     const std::uint32_t lock_time_;
     const std::vector<ResolvedInput> inputs_;
@@ -118,6 +121,7 @@ private:
     friend class ParsedBundle;
     friend class TransactionEnvelope;
     friend class WalletNote;
+    friend class WalletBundlePlan;
     VerifiedAuthorization(std::shared_ptr<const DineroOrchardHandle> handle,
                           DineroOrchardFacts facts, Hash digest);
     const std::shared_ptr<const DineroOrchardHandle> handle_;
@@ -142,4 +146,6 @@ private:
     const std::shared_ptr<const DineroOrchardHandle> handle_;
     const DineroOrchardFacts facts_;
 };
+// Unverified facts of a Dinero funding in the common form.
+[[nodiscard]] DineroOrchardFacts FundingFacts(const dinero_shielded_v2_funding_facts&);
 } // namespace dinero::orchard
