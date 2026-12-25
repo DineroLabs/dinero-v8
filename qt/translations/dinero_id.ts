@@ -7202,6 +7202,126 @@ Coba lagi.</translation>
         <source>wait for the current payment to finish</source>
         <translation>tunggu hingga pembayaran saat ini selesai</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Saldo privat</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Perbarui koin privat saya</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Memindahkan koin dari sebelum peralihan agar dapat Anda gunakan. Koin tetap milik Anda dan tetap privat.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>%1 DIN di antaranya perlu diperbarui satu kali sebelum dapat digunakan. Koin tetap milik Anda dan tetap privat.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>%1 DIN di antaranya sedang diperbarui. Anda dapat menggunakannya setelah blok berikutnya.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>Dompet yang menentukannya. Anda akan melihatnya sebelum apa pun dikirim.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>tunggu hingga koin privat Anda diperbarui</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>minta alamat privat baru (%1…) dari penerima karena alamat ini dari sebelum peralihan</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>tunggu peralihan karena alamat privat baru ini baru berfungsi sejak saat itu</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>masukkan alamat privat (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>tunggu beberapa blok karena pembayaran publik dari saldo privat belum dibuka</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Jawaban node tidak dapat dipahami. Tidak ada yang dikirim.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>Saat ini Anda dapat mengirim paling banyak %1 DIN dalam satu pembayaran.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>Saat ini tidak ada yang dapat digunakan di akun ini.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Perbarui koin privat Anda untuk menggunakan sisanya.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>Lebih banyak dapat digunakan setelah blok berikutnya.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Buka kunci dompet dan tekan tombol lagi untuk melanjutkan.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Jawaban node tidak dapat dipahami.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>Koin privat Anda sudah diperbarui. Anda dapat menggunakannya setelah blok berikutnya.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Tidak ada yang perlu diperbarui.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>Perbarui %1 DIN koin privat?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>Koin tetap di dompet ini dan tetap privat. Anda menyimpan %1 DIN dan membayar biaya jaringan %2 DIN. Proses ini dapat memakan waktu satu menit.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Perbarui</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Memperbarui koin privat Anda — langkah %1 dari %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Memperbarui koin privat Anda…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Tidak dikirim</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Pool terlindung milik Dinero sendiri, dibangun dengan teknologi sumber terbuka Orchard dan Halo 2.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>Koin privat akan ditingkatkan pada blok %1 (dalam %2 blok, %3). Saat ini tidak ada yang perlu dilakukan. Setelah blok itu, tekan “Perbarui koin privat saya” satu kali dan bagikan alamat privat baru Anda. Pembayaran privat yang dikirim tepat sebelumnya mungkin tidak berhasil. Jika demikian, koinnya tetap milik Anda.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Melewatkan peralihan — tidak dikirim</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Kedaluwarsa — tidak ada yang dikirim</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>

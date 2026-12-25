@@ -7202,6 +7202,126 @@ Probeer het opnieuw.</translation>
         <source>wait for the current payment to finish</source>
         <translation>wacht tot de huidige betaling is voltooid</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Privésaldo</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Mijn privémunten bijwerken</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Verplaatst de munten van vóór de overgang, zodat je ze kunt uitgeven. Ze blijven van jou en blijven privé.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>%1 DIN daarvan moet één keer worden bijgewerkt voordat je het kunt uitgeven. De munten blijven van jou en blijven privé.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>%1 DIN daarvan wordt bijgewerkt. Je kunt het na het volgende blok uitgeven.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>De wallet bepaalt ze. Je ziet ze voordat er iets wordt verzonden.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>wacht tot je privémunten zijn bijgewerkt</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>vraag de ontvanger om een nieuw privéadres (%1…), want dit adres is van vóór de overgang</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>wacht op de overgang, want dit nieuwe privéadres werkt pas vanaf dan</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>voer een privéadres in (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>wacht een paar blokken, want openbare betalingen vanuit het privésaldo zijn nog niet mogelijk</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Het antwoord van de node is niet begrepen. Er is niets verzonden.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>Je kunt nu maximaal %1 DIN in één betaling verzenden.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>Er valt nu niets uit te geven in dit account.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Werk je privémunten bij om de rest te gebruiken.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>Na het volgende blok kun je meer uitgeven.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Ontgrendel de wallet en klik opnieuw op de knop om door te gaan.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Het antwoord van de node is niet begrepen.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>Je privémunten zijn bijgewerkt. Je kunt ze na het volgende blok uitgeven.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Er is niets om bij te werken.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>%1 DIN aan privémunten bijwerken?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>Ze blijven in deze wallet en blijven privé. Je houdt %1 DIN over en betaalt %2 DIN netwerkkosten. Dit kan een minuut duren.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Bijwerken</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Je privémunten worden bijgewerkt — stap %1 van %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Je privémunten worden bijgewerkt…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Niet verzonden</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Dinero’s eigen afgeschermde pool, gebouwd op de opensourcetechnologie van Orchard en Halo 2.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>Privémunten krijgen een upgrade bij blok %1 (over %2 blokken, %3). Je hoeft nu niets te doen. Klik na dat blok één keer op “Mijn privémunten bijwerken” en geef je nieuwe privéadres door. Een privébetaling die vlak ervoor is verzonden, gaat mogelijk niet door. De munten blijven dan van jou.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Overgang gemist — niet verzonden</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Verlopen — er is niets verzonden</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>

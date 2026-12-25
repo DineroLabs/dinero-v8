@@ -7202,6 +7202,126 @@ Sicela uzame futhi.</translation>
         <source>wait for the current payment to finish</source>
         <translation>linda inkokhelo yamanje ize iphele</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Ibhalansi eyimfihlo</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Buyekeza izinhlamvu zami eziyimfihlo</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Ihambisa izinhlamvu zangaphambi koshintsho ukuze ukwazi ukuzisebenzisa. Zihlala zingezakho futhi ziyimfihlo.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>U-%1 DIN wayo udinga ukubuyekezwa kanye ngaphambi kokuba uwusebenzise. Izinhlamvu zihlala zingezakho futhi ziyimfihlo.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>U-%1 DIN wayo uyabuyekezwa. Ungawusebenzisa ngemva kwebhulokhi elandelayo.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>Isikhwama siyayibeka. Uyayibona ngaphambi kokuba kuthunyelwe noma yini.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>linda izinhlamvu zakho eziyimfihlo zize zibuyekezwe</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>cela umamukeli ikheli elisha eliyimfihlo (%1…) ngoba leli elangaphambi koshintsho</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>linda ushintsho ngoba leli kheli elisha eliyimfihlo lisebenza kusukela lapho</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>faka ikheli eliyimfihlo (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>linda amabhulokhi ambalwa ngoba izinkokhelo zasobala ezivela kubhalansi eyimfihlo azikavulwa</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Impendulo yenodi ayizwakalanga. Akukho okuthunyelwe.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>Okwamanje ungathumela okungeqi ku-%1 DIN enkokhelweni eyodwa.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>Akukho ongakusebenzisa kule akhawunti okwamanje.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Buyekeza izinhlamvu zakho eziyimfihlo ukuze usebenzise okusele.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>Ungasebenzisa okwengeziwe ngemva kwebhulokhi elandelayo.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Vula isikhwama bese ucindezela inkinobho futhi ukuze uqhubeke.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Impendulo yenodi ayizwakalanga.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>Izinhlamvu zakho eziyimfihlo zibuyekeziwe. Ungazisebenzisa ngemva kwebhulokhi elandelayo.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Akukho okufanele kubuyekezwe.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>Ubuyekeze u-%1 DIN wezinhlamvu eziyimfihlo?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>Zihlala kulesi sikhwama futhi zihlala ziyimfihlo. Usala no-%1 DIN bese ukhokha imali yenethiwekhi engu-%2 DIN. Lokhu kungathatha umzuzu.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Buyekeza</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Kubuyekezwa izinhlamvu zakho eziyimfihlo — isinyathelo %1 kwezingu-%2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Kubuyekezwa izinhlamvu zakho eziyimfihlo…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Akuthunyelwanga</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Iqoqo elivikelwe likaDinero uqobo, elakhelwe kubuchwepheshe obuvulekile be-Orchard ne-Halo 2.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>Izinhlamvu eziyimfihlo zizothuthukiswa kubhulokhi %1 (emabhulokhini angu-%2, %3). Akukho okufanele ukwenze manje. Ngemva kwalelo bhulokhi, cindezela “Buyekeza izinhlamvu zami eziyimfihlo” kanye bese unikeza ikheli lakho elisha eliyimfihlo. Inkokhelo eyimfihlo ethunyelwe ngaphambi nje kwalo ingase ingaphumeleli. Uma kunjalo, izinhlamvu zihlala zingezakho.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Ushintsho luphuthelwe — akuthunyelwanga</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Isikhathi siphelile — akukho okuthunyelwe</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>

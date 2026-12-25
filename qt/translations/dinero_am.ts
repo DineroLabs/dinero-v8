@@ -7202,6 +7202,126 @@ Please try again.</source>
         <source>wait for the current payment to finish</source>
         <translation>የአሁኑ ክፍያ እስኪያልቅ ይጠብቁ</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>የግል ቀሪ ሂሳብ</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>የግል ሳንቲሞቼን አዘምን</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>ከለውጡ በፊት የነበሩትን ሳንቲሞች እንዲያወጧቸው ያዛውራል። የእርስዎ እና የግል ሆነው ይቆያሉ።</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>ከዚህ ውስጥ %1 DIN ከማውጣትዎ በፊት አንድ ጊዜ መዘመን አለበት። ሳንቲሞቹ የእርስዎ እና የግል ሆነው ይቆያሉ።</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>ከዚህ ውስጥ %1 DIN እየተዘመነ ነው። ከሚቀጥለው ብሎክ በኋላ ሊያወጡት ይችላሉ።</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>ቦርሳው ይወስነዋል። ምንም ከመላኩ በፊት ያዩታል።</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>የግል ሳንቲሞችዎ እስኪዘምኑ ይጠብቁ</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>ተቀባዩን አዲስ የግል አድራሻ (%1…) ይጠይቁ። ይህ ከለውጡ በፊት የነበረ ነው</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>ለውጡን ይጠብቁ። ይህ አዲስ የግል አድራሻ ከዚያ ጀምሮ ይሠራል</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>የግል አድራሻ ያስገቡ (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>ጥቂት ብሎኮች ይጠብቁ። ከግል ቀሪ ሂሳብ ይፋዊ ክፍያ ገና አልተከፈተም</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>የኖዱ ምላሽ አልተረዳም። ምንም አልተላከም።</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>አሁን በአንድ ክፍያ ቢበዛ %1 DIN መላክ ይችላሉ።</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>በዚህ መለያ ውስጥ አሁን የሚወጣ ነገር የለም።</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>ቀሪውን ለመጠቀም የግል ሳንቲሞችዎን ያዘምኑ።</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>ከሚቀጥለው ብሎክ በኋላ ተጨማሪ ማውጣት ይቻላል።</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>ለመቀጠል ቦርሳውን ከፍተው ቁልፉን እንደገና ይጫኑ።</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>የኖዱ ምላሽ አልተረዳም።</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>የግል ሳንቲሞችዎ ተዘምነዋል። ከሚቀጥለው ብሎክ በኋላ ሊያወጧቸው ይችላሉ።</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>የሚዘመን ነገር የለም።</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>%1 DIN የግል ሳንቲሞች ይዘመኑ?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>በዚህ ቦርሳ ውስጥ እና የግል ሆነው ይቆያሉ። %1 DIN ይቀርልዎታል፣ %2 DIN የመረብ ክፍያ ይከፍላሉ። ይህ አንድ ደቂቃ ሊወስድ ይችላል።</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>አዘምን</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>የግል ሳንቲሞችዎ እየተዘመኑ ነው — ደረጃ %1 ከ%2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>የግል ሳንቲሞችዎ እየተዘመኑ ነው…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>አልተላከም</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>የDinero የራሱ የተጠበቀ ገንዳ፣ በክፍት ምንጭ የOrchard እና Halo 2 ቴክኖሎጂ ላይ የተገነባ።</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>የግል ሳንቲሞች በብሎክ %1 ላይ ይሻሻላሉ (ከ%2 ብሎኮች በኋላ፣ %3)። አሁን ምንም ማድረግ አያስፈልግዎትም። ከዚያ ብሎክ በኋላ “የግል ሳንቲሞቼን አዘምን” የሚለውን አንድ ጊዜ ይጫኑ እና አዲሱን የግል አድራሻዎን ይስጡ። ከዚያ ጥቂት ቀደም ብሎ የተላከ የግል ክፍያ ላይሳካ ይችላል። በዚያ ጊዜ ሳንቲሞቹ የእርስዎ ሆነው ይቆያሉ።</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>ለውጡ አምልጦታል — አልተላከም</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>ጊዜው አልፏል — ምንም አልተላከም</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>

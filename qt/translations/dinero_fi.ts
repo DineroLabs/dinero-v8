@@ -7202,6 +7202,126 @@ Yritä uudelleen.</translation>
         <source>wait for the current payment to finish</source>
         <translation>odota nykyisen maksun valmistumista</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Yksityinen saldo</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Päivitä yksityiset kolikkoni</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Siirtää ennen vaihtoa saadut kolikot, jotta voit käyttää ne. Ne pysyvät sinun ja yksityisinä.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>%1 DIN saldosta on päivitettävä kerran, ennen kuin voit käyttää sen. Kolikot pysyvät sinun ja yksityisinä.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>%1 DIN saldosta päivitetään parhaillaan. Voit käyttää sen seuraavan lohkon jälkeen.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>Lompakko määrittää sen. Näet sen ennen kuin mitään lähetetään.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>odota, että yksityiset kolikkosi on päivitetty</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>pyydä vastaanottajalta uusi yksityinen osoite (%1…), sillä tämä on ajalta ennen vaihtoa</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>odota vaihtoa, sillä tämä uusi yksityinen osoite toimii vasta sen jälkeen</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>anna yksityinen osoite (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>odota muutama lohko, sillä julkiset maksut yksityisestä saldosta eivät ole vielä käytössä</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Solmun vastausta ei ymmärretty. Mitään ei lähetetty.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>Voit lähettää nyt enintään %1 DIN yhdessä maksussa.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>Tällä tilillä ei ole nyt mitään käytettävää.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Päivitä yksityiset kolikkosi, jotta voit käyttää loput.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>Voit käyttää enemmän seuraavan lohkon jälkeen.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Avaa lompakon lukitus ja jatka painamalla painiketta uudelleen.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Solmun vastausta ei ymmärretty.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>Yksityiset kolikkosi on päivitetty. Voit käyttää ne seuraavan lohkon jälkeen.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Päivitettävää ei ole.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>Päivitetäänkö %1 DIN yksityisiä kolikoita?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>Ne pysyvät tässä lompakossa ja yksityisinä. Sinulle jää %1 DIN, ja maksat verkkokulua %2 DIN. Tämä voi kestää minuutin.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Päivitä</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Yksityisiä kolikoitasi päivitetään — vaihe %1/%2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Yksityisiä kolikoitasi päivitetään…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Ei lähetetty</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Dineron oma suojattu varanto, joka perustuu Orchardin ja Halo 2:n avoimen lähdekoodin tekniikkaan.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>Yksityiset kolikot päivittyvät uuteen muotoon lohkossa %1 (%2 lohkon päästä, %3). Nyt ei tarvitse tehdä mitään. Paina kyseisen lohkon jälkeen kerran ”Päivitä yksityiset kolikkoni” ja anna uusi yksityinen osoitteesi. Juuri ennen sitä lähetetty yksityinen maksu ei ehkä mene läpi. Silloin kolikot pysyvät sinun.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Myöhästyi vaihdosta — ei lähetetty</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Vanhentunut — mitään ei lähetetty</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>

@@ -7202,6 +7202,126 @@ Please try again.</source>
         <source>wait for the current payment to finish</source>
         <translation>বর্তমান পেমেন্ট শেষ হওয়া পর্যন্ত অপেক্ষা করুন</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>গোপন ব্যালেন্স</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>আমার গোপন কয়েন হালনাগাদ করুন</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>পরিবর্তনের আগের কয়েনগুলো সরিয়ে আনে, যাতে আপনি সেগুলো খরচ করতে পারেন। সেগুলো আপনারই থাকে এবং গোপন থাকে।</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>এর মধ্যে %1 DIN খরচ করার আগে একবার হালনাগাদ করতে হবে। কয়েনগুলো আপনারই থাকে এবং গোপন থাকে।</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>এর মধ্যে %1 DIN হালনাগাদ হচ্ছে। পরের ব্লকের পর আপনি তা খরচ করতে পারবেন।</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>ওয়ালেট এটি ঠিক করে। কিছু পাঠানোর আগে আপনি এটি দেখতে পাবেন।</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>আপনার গোপন কয়েন হালনাগাদ হওয়া পর্যন্ত অপেক্ষা করুন</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>প্রাপকের কাছে নতুন গোপন ঠিকানা (%1…) চান। এটি পরিবর্তনের আগের ঠিকানা</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>পরিবর্তন পর্যন্ত অপেক্ষা করুন। এই নতুন গোপন ঠিকানা তখন থেকে কাজ করবে</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>গোপন ঠিকানা দিন (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>কয়েকটি ব্লক অপেক্ষা করুন। গোপন ব্যালেন্স থেকে প্রকাশ্য পেমেন্ট এখনো চালু হয়নি</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>নোডের উত্তর বোঝা যায়নি। কিছুই পাঠানো হয়নি।</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>এখন একটি পেমেন্টে সর্বোচ্চ %1 DIN পাঠাতে পারবেন।</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>এই অ্যাকাউন্টে এখন খরচ করার মতো কিছু নেই।</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>বাকিটা ব্যবহার করতে আপনার গোপন কয়েন হালনাগাদ করুন।</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>পরের ব্লকের পর আরও খরচ করা যাবে।</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>এগোতে ওয়ালেট আনলক করে আবার বোতামটি চাপুন।</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>নোডের উত্তর বোঝা যায়নি।</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>আপনার গোপন কয়েন হালনাগাদ হয়েছে। পরের ব্লকের পর সেগুলো খরচ করতে পারবেন।</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>হালনাগাদ করার মতো কিছু নেই।</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>%1 DIN গোপন কয়েন হালনাগাদ করবেন?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>সেগুলো এই ওয়ালেটেই থাকে এবং গোপন থাকে। আপনার কাছে %1 DIN থাকবে এবং নেটওয়ার্ক ফি হিসেবে %2 DIN দেবেন। এতে এক মিনিট লাগতে পারে।</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>হালনাগাদ করুন</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>আপনার গোপন কয়েন হালনাগাদ হচ্ছে — ধাপ %1, মোট %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>আপনার গোপন কয়েন হালনাগাদ হচ্ছে…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>পাঠানো হয়নি</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Dinero-র নিজস্ব সুরক্ষিত পুল, যা Orchard ও Halo 2-এর ওপেন সোর্স প্রযুক্তির ওপর তৈরি।</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>%1 নম্বর ব্লকে গোপন কয়েনের আপগ্রেড হবে (%2 ব্লক পরে, %3)। এখন কিছু করার নেই। ওই ব্লকের পর একবার ‘আমার গোপন কয়েন হালনাগাদ করুন’ চাপুন এবং আপনার নতুন গোপন ঠিকানা দিন। ঠিক তার আগে পাঠানো গোপন পেমেন্ট সম্পন্ন না-ও হতে পারে। তখন কয়েনগুলো আপনারই থাকে।</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>পরিবর্তনের আগে পৌঁছায়নি — পাঠানো হয়নি</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>মেয়াদ শেষ — কিছুই পাঠানো হয়নি</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
