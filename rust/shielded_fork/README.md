@@ -1,5 +1,7 @@
 # Dinero shielded protocol fork
 
+Dinero's own shielded pool, built on the open-source Orchard and Halo 2 technology. See [Credits](#credits) for the original authors.
+
 This is Dinero's Option B regtest implementation. New keys, note commitments, nullifiers, tree roots, encrypted notes, transaction commitments, signatures and proving parameters use Dinero domains. A holder can spend a historical Orchard note into the new pool and spend the resulting note under the new rules. The migration amount is private. The fee is public.
 
 The opt-in Core build uses historical Orchard starting at regtest height 102. From height 120 it accepts version 7 profile 3 for shielded migrations and payments. Height 122 adds direct withdrawals to transparent DIN addresses. The same verifier runs in dinerod, the Qt wallet's daemon and both mobile NodeCore libraries. Only regtest schedules this fork.
@@ -106,6 +108,22 @@ Optional `--sim-set` and `--adb-port` select isolated simulator and adb services
 Outside reviewers start with [the review package](audit/EXTERNAL_REVIEW.md).
 
 The independent review handoff includes the conservation argument, open soundness questions and an exact one-extra-una regression against the same funded note as a balanced control. [Migration balance review](audit/REVIEW.md) · [Reproduction instructions](audit/REPRODUCE.md)
+
+## Credits
+
+The protocol design, the Action circuit and the proving system come from Orchard and Halo 2. Dinero changed the domain strings, the constants computed from them and one wallet accessor, and added the migration between the two pools. We thank the original authors. They have not reviewed or endorsed this fork.
+
+| Component | Authors named in the package |
+| --- | --- |
+| [Orchard](https://github.com/zcash/orchard) | Sean Bowe, Jack Grigg, Daira-Emma Hopwood, Ying Tong Lai, Kris Nuttycombe |
+| [Halo 2](https://github.com/zcash/halo2) (`halo2_proofs`, `halo2_gadgets`, `halo2_poseidon`) | Sean Bowe, Jack Grigg, Daira-Emma Hopwood, Ying Tong Lai, Kris Nuttycombe |
+| [Pasta curves](https://github.com/zcash/pasta_curves) | Sean Bowe, Ying Tong Lai, Daira-Emma Hopwood, Jack Grigg, Kris Nuttycombe, Danny Willems |
+| [Sinsemilla](https://github.com/zcash/sinsemilla) | Jack Grigg, Kris Nuttycombe, Ying Tong Lai |
+| [RedDSA](https://github.com/ZcashFoundation/reddsa) | Henry de Valence, Deirdre Connolly, Chelsea Komlo, Jack Grigg, Conrado Gouvea |
+| [ZIP 32](https://github.com/zcash/zip32), [note encryption](https://github.com/zcash/zcash_note_encryption) | Jack Grigg, Kris Nuttycombe |
+| [Zcash specification types](https://github.com/zcash/zcash_spec) | Jack Grigg |
+
+These packages are licensed under MIT or Apache-2.0. Their copyright notices name the Electric Coin Company, the Zcash Open Development Lab, the Zcash Foundation, the Halo 2 developers, the pasta_curves contributors, Isis Agora Lovecruft and Henry de Valence. Keep the authors, copyright and licence files when copying or changing this code.
 
 ## Production qualification
 
