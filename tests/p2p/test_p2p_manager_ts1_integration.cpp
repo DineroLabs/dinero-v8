@@ -833,6 +833,8 @@ TEST(P2PManager_TS1_Integration, NetworkDisableRefusesPeerThatIsStillHandshaking
     constexpr uint16_t kListenPort = 30110;
     P2PManager manager(kListenPort);
     ASSERT_TRUE(manager.start());
+    // start() returns before the listen thread has opened the port.
+    ASSERT_TRUE(manager.WaitUntilListening(std::chrono::seconds(5)));
 
     const auto readable = [](int fd, int seconds) {
         fd_set set;
