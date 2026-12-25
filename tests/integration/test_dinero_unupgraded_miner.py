@@ -24,6 +24,7 @@ if not __debug__:
 
 class PeerNode(ForkNode):
     """The enforced-PoW fixture node, on a real localhost peer network."""
+    start_seconds = 90
 
     def __init__(self, binary, migrator, name, peers=(), extra=()):
         super().__init__(binary, migrator)
@@ -48,7 +49,7 @@ class PeerNode(ForkNode):
                 return isinstance(self.rpc("getblockcount"), int)
             except (OSError, ValueError, RpcError):
                 return False
-        self.wait(listening, f"{self.name} JSON-RPC listener")
+        self.wait(listening, f"{self.name} JSON-RPC listener", self.start_seconds)
         self.check_profile()
 
     def tip(self):

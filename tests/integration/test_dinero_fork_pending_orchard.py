@@ -46,7 +46,7 @@ def run(owner, miner):
     first = miner.mine(miner_address)
     assert owner.rpc("submitblock", [miner.rpc("getblock", [first, 0])]) == {}
     assert owner.rpc("getblockcount") == 119
-    assert owner.rpc("getrawmempool") == [pending]
+    assert owner.rpc("getrawmempool") == []  # No block from now on can take it.
     fork = miner.mine(miner_address)
     assert owner.rpc("submitblock", [miner.rpc("getblock", [fork, 0])]) == {}
     assert owner.rpc("getblockcount") == 120
@@ -62,9 +62,9 @@ def run(owner, miner):
     confirmed = miner.mine(miner_address)
     assert owner.rpc("submitblock", [miner.rpc("getblock", [confirmed, 0])]) == {}
     assert owner.rpc("getbestblockhash") == confirmed
-    print("PASS old Orchard pending at height 119 evicted on Option B fork block 120", flush=True)
+    print("PASS old Orchard pending at height 118 evicted by the last block before the Option B fork", flush=True)
     print("PASS private migration admitted and mined after fork eviction", flush=True)
-    return dict(network="regtest", pending_old_txid=pending, first_old_height=119,
+    return dict(network="regtest", pending_old_txid=pending, first_old_height=119, evicted_at_height=119,
                 fork_height=120, fork_block=fork, mempool_after_fork=[],
                 fresh_migration_txid=migrated["txid"], fresh_migration_block=confirmed)
 

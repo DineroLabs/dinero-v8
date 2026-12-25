@@ -571,7 +571,9 @@ public:
 
     // Block invalidation (production-safe, all networks)
     // Mark a block and all descendants as invalid; disconnect from active chain if needed.
-    bool InvalidateBlock(const uint256& hash, std::string& error);
+    // The caller that undoes a branch in parts leaves the choice of the next
+    // chain to the last part.
+    bool InvalidateBlock(const uint256& hash, std::string& error, bool choose_next_chain = true);
     // Clear invalid flags from a block and descendants; re-evaluate for best chain.
     bool ReconsiderBlock(const uint256& hash, std::string& error);
     // Blocks that an older version connected are not checked again, so a node
@@ -1960,7 +1962,7 @@ private:
     friend struct OrchardCompactTransitionTestAccess;
     bool CheckCompactTransitionUnderLock(const std::vector<CBlockIndex*>&,
         const std::vector<CBlockIndex*>&);
-    bool InvalidateBlockPass(const uint256&,std::string&,const PreparedOrchardOutgoing*);
+    bool InvalidateBlockPass(const uint256&,std::string&,const PreparedOrchardOutgoing*,bool choose_next_chain);
     struct ActivationParentPlan {
         using Entry=OrchardIndexBeforeImage;
         static Entry Capture(const CBlockIndex&);

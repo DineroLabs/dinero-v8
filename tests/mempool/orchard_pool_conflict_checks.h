@@ -174,9 +174,10 @@ TEST_F(OrchardPoolConflicts, OptionBForkEvictsOldOrchardAndRetainsNativeMigratio
     ASSERT_TRUE(native.Orchard().IsDinero());
     dinero::ChainDbMempoolView view{&db};Mempool pool(&view,&coins);
     MempoolOrchardConflictTestPeer::Install(pool,{old,native});
-    EXPECT_EQ(pool.onBlockConnected(ConnectedBlockEffects{},119),0U);
+    EXPECT_EQ(pool.onBlockConnected(ConnectedBlockEffects{},118),0U);
     EXPECT_EQ(ids(pool).size(),2U);
-    EXPECT_EQ(pool.onBlockConnected(ConnectedBlockEffects{},120),1U);
+    // Block 120, the next one, can no longer take the old one.
+    EXPECT_EQ(pool.onBlockConnected(ConnectedBlockEffects{},119),1U);
     EXPECT_EQ(ids(pool),std::vector<uint256>{native.GetTxid().AsUint256()});
 }
 #else

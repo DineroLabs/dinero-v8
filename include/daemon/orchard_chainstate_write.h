@@ -89,7 +89,8 @@ public:
         bool require_witness, bool checkpoint,
         const std::optional<storage::LegacyRetirementRecord>& authenticated_boundary = std::nullopt,
         const consensus::ValidatedOrchardBlock* detached = nullptr,
-        const PreparedOrchardCatalog* initial_catalog = nullptr, bool require_catalog = false);
+        const PreparedOrchardCatalog* initial_catalog = nullptr, bool require_catalog = false,
+        consensus::ShieldedFormatRule = consensus::ShieldedFormatRule::Block);
     [[nodiscard]] static std::unique_ptr<PreparedOrchardChainstateWrite> Disconnect(
         AnnotatedRecursiveMutex&, ChainDB&, const ChainWriteToken&,
         consensus::ConsensusUTXOSet&, const consensus::OrchardBlockContext&,
@@ -114,7 +115,8 @@ public:
         const std::optional<storage::LegacyRetirementRecord>& authenticated_boundary = std::nullopt,
         bool contextual_header_validated = false,
         const consensus::ValidatedOrchardBlock* detached = nullptr,
-        const PreparedOrchardCatalog* initial_catalog = nullptr, bool require_catalog = false);
+        const PreparedOrchardCatalog* initial_catalog = nullptr, bool require_catalog = false,
+        consensus::ShieldedFormatRule = consensus::ShieldedFormatRule::Block);
     [[nodiscard]] static std::unique_ptr<PreparedOrchardChainstateWrite> DisconnectIndexed(
         AnnotatedRecursiveMutex&, ChainDB&, const ChainWriteToken&, BlockStorage&,
         CBlockIndex&, consensus::ConsensusUTXOSet&, const consensus::OrchardBlockContext&,

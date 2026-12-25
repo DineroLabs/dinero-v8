@@ -1879,7 +1879,7 @@ std::unique_ptr<OrchardCompactChainstate> OrchardSnapshotStore::RestoreActivatio
 }
 consensus::OrchardBlockContext OrchardSnapshotStore::Authenticate(const consensus::OrchardSnapshotSection& s,
     const consensus::HeaderChainSelector& headers,uint32_t burial,bool require_best_ancestry,
-    consensus::OrchardSnapshotStop stop) {
+    consensus::OrchardSnapshotStop stop,consensus::ShieldedFormatRule rule) {
     stop.Check();
     using namespace consensus;
     Require(OrchardCatalogCommitmentActive(Params(),s.state.height)&&
@@ -1905,7 +1905,7 @@ consensus::OrchardBlockContext OrchardSnapshotStore::Authenticate(const consensu
     };
     VerifyOrchardSnapshotSection(s,s.profile,*context,parent->header,base.header,parent->chainwork,base.chainwork,
         base.hash,std::max(best->height,base.height),burial,mtp,Params().enforce_witness_commitment&&
-        base.height>=Params().witness_commitment_enforcement_height,stop);
+        base.height>=Params().witness_commitment_enforcement_height,stop,rule);
     return *context;
 }
 void OrchardSnapshotStore::VerifyCatalogTransferProof(const consensus::OrchardSnapshotSection& proof,
@@ -2184,7 +2184,8 @@ OrchardSnapshotStore::Publication OrchardSnapshotStore::Restore(AnnotatedRecursi
     }
     const auto current=Capture(db,base.profile,accumulator,
         retained.selected_nodes?retained.selected_nodes:base.disk_nodes,!retained.selected_nodes);
-    (void)Authenticate(current,headers,0,false);
+    // An older version may have taken the tip. A daemon leaves such a branch after this.
+    (void)Authenticate(current,headers,0,false,{},ShieldedFormatRule::Recorded);
     uint256 base_ancestor;uint32_t selected_height=0;
     Require(headers.GetAncestorHashByHash(tip.hash,base.state.height,base_ancestor,selected_height)&&
         selected_height==uint32_t(tip.height)&&base_ancestor==base.state.block_hash);

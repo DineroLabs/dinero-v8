@@ -99,6 +99,8 @@ def proof_is_pending(detail):
 
 
 class Node:
+    rpc_timeout = 60
+
     def __init__(self, binary, migrator, *, coupled_release=False):
         self.binary = str(Path(binary).resolve())
         self.migrator = str(Path(migrator).resolve())
@@ -154,7 +156,7 @@ class Node:
                   {"Content-Type": "application/json",
                    "Authorization": "Basic " + base64.b64encode(cookie).decode()})
         self.pace_rpc()
-        with urllib.request.urlopen(request, timeout=60) as response:
+        with urllib.request.urlopen(request, timeout=self.rpc_timeout) as response:
             reply = json.load(response)
         # Retain only explicit non-secret outcome fields. Never serialize
         # request parameters, credentials, mnemonics or signed transaction bytes.

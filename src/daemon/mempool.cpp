@@ -3243,7 +3243,7 @@ size_t Mempool::applyBlockConnectedLocked(const ConnectedBlockEffects& effects, 
     const bool legacy_retired = consensus::OrchardActiveForHeight(Params(), height);
 #ifdef DINERO_SHIELDED_POOL
     const bool orchard_v2_retired =
-        consensus::DineroShieldedActive(consensus::ShieldedNetworkCode(Params()),height);
+        consensus::DineroShieldedActive(consensus::ShieldedNetworkCode(Params()),height+1);
 #endif
     to_remove.reserve(m_transactions.size());
     for (const auto& [txid, entry] : m_transactions) {
@@ -3304,6 +3304,7 @@ size_t Mempool::applyBlockConnectedLocked(const ConnectedBlockEffects& effects, 
     // 5. Mark ALL remaining TXs as proof-stale (accumulator root changed)
     if (!new_root.empty()) {
         for (auto& [txid, entry] : m_transactions) {
+    // The next block is the first that these bodies must fit into.
             if (!entry.validated_at_root.empty()) {
                 entry.is_proof_stale = true;
                 entry.cached_utxotx_payload.clear();

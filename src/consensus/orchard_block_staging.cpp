@@ -473,7 +473,8 @@ OrchardBlockCandidate ReadStoredOrchardBlock(const ChainDB& db,const uint256& ha
 PreparedOrchardState StageOrchardBlockUnderChainstateLock(ChainDB& db,
     const ChainWriteToken& token, const OrchardBlockContext& context,
     const OrchardBlockCandidate& block, bool require_witness_commitment,
-    std::span<const VerifiedOrchardAuthorizations> transactions, rocksdb::WriteBatch& batch) {
+    std::span<const VerifiedOrchardAuthorizations> transactions, rocksdb::WriteBatch& batch,
+    ShieldedFormatRule rule) {
     if (context.activation_height == UINT32_MAX || context.activation_height == 0 ||
         context.height < context.activation_height) throw OrchardStateError(OrchardStateErrorCode::Inactive);
     if (block.Header().GetHash() != context.block_hash || block.Header().prev_block_hash != context.parent_hash)
@@ -533,7 +534,7 @@ PreparedOrchardState StageOrchardBlockUnderChainstateLock(ChainDB& db,
         }};
     const auto prepared = [&] {
         try {
-            return PrepareOrchardStateTransition(context, parent, transactions, lookups);
+            return PrepareOrchardStateTransition(context, parent, transactions, lookups, rule);
         } catch (const OrchardStateError& e) {
             // These bytes came from our committed database. Quarantine/recover
             // local state rather than marking the candidate block invalid.
@@ -552,7 +553,8 @@ static StagedOrchardBlock StageOrchardCoinsAndStateImpl(ChainDB& db,
     const ChainWriteToken& token, const OrchardBlockContext& context,
     const OrchardBlockCandidate& block, const OrchardBranchMtpLookup& mtp,
     bool require_witness_commitment, rocksdb::WriteBatch& batch,
-    const ValidatedOrchardBlock* detached,const ChainStateView* compact_view=nullptr) {
+    const ValidatedOrchardBlock* detached,const ChainStateView* compact_view=nullptr,
+    ShieldedFormatRule rule=ShieldedFormatRule::Block) {
     EmptyBatchGuard guard(batch);
     const auto tip=db.getTip();
     if (!tip.ok()) throw OrchardStateLookupError(tip.status());
@@ -562,10 +564,10 @@ static StagedOrchardBlock StageOrchardCoinsAndStateImpl(ChainDB& db,
     // Both adapters check exact wire/profile and every parent before-image
     // before supplying a sealed detached result to this private helper.
     auto coins=detached?detached->Coins():
-        PrepareOrchardBlockCoinsUnderChainstateLock(block,context,compact_view?*compact_view:view,mtp,require_witness_commitment);
+        PrepareOrchardBlockCoinsUnderChainstateLock(block,context,compact_view?*compact_view:view,mtp,require_witness_commitment,rule);
     auto state=[&] {
         if(!detached) return StageOrchardBlockUnderChainstateLock(db,token,context,block,
-            require_witness_commitment,coins.Authorizations(),batch);
+            require_witness_commitment,coins.Authorizations(),batch,rule);
         const auto& prepared=detached->State();
         StorageCheck(db.stageOrchardConnect(token,prepared.Parent(),prepared.Next(),
             prepared.Nullifiers(),prepared.Flows(),batch));
@@ -803,7 +805,8 @@ static auto StageOrchardChainstateConnectImpl(ChainDB& db,
     bool require_witness_commitment,bool checkpoint,rocksdb::WriteBatch& batch,
     const std::optional<storage::LegacyRetirementRecord>& authenticated_boundary,
     const ValidatedOrchardBlock* detached,const OrchardCandidateCoinView* compact_view,
-    const storage::catalog::State* parent_catalog,const OrchardSelectedConsistency* consistency=nullptr) {
+    const storage::catalog::State* parent_catalog,const OrchardSelectedConsistency* consistency=nullptr,
+    ShieldedFormatRule rule=ShieldedFormatRule::Block) {
     constexpr bool compact=std::is_same_v<Accumulator,UtreexoStump>;
     if(compact!=bool(compact_view)||(compact&&checkpoint)||(!compact&&consistency))
         throw OrchardStateLookupError(Status::Invalid);
@@ -833,7 +836,7 @@ static auto StageOrchardChainstateConnectImpl(ChainDB& db,
         else CheckValidatedOrchardParentUnderLock(db,context,block,parent,forest,mtp,require_witness_commitment,*detached);
     }
     auto prepared=StageOrchardCoinsAndStateImpl(db,token,context,block,mtp,
-        require_witness_commitment,batch,detached,compact_view);
+        require_witness_commitment,batch,detached,compact_view,rule);
     operation="connect/filter-and-parent-journal";
     const auto filter=CheckOrchardBlockFilter(block,prepared.coins);
     if(prepared.orchard.Parent())CheckCommitRecord(db,ParentContext(context,parent),parent,parent_work,
@@ -939,9 +942,9 @@ StagedOrchardChainstate StageOrchardChainstateConnectUnderLock(ChainDB& db,
     const BlockHeader& parent,const UtreexoForest& forest,const OrchardBranchMtpLookup& mtp,
     bool witness,bool checkpoint,rocksdb::WriteBatch& batch,
     const std::optional<storage::LegacyRetirementRecord>& boundary,const ValidatedOrchardBlock* detached,
-    const storage::catalog::State* parent_catalog) {
+    const storage::catalog::State* parent_catalog,ShieldedFormatRule rule) {
     return StageOrchardChainstateConnectImpl(db,token,context,block,parent,forest,mtp,
-        witness,checkpoint,batch,boundary,detached,nullptr,parent_catalog);
+        witness,checkpoint,batch,boundary,detached,nullptr,parent_catalog,nullptr,rule);
 }
 StagedOrchardCompactChainstate StageOrchardCompactChainstateConnectUnderLock(ChainDB& db,
     const ChainWriteToken& token,const OrchardBlockContext& context,const OrchardBlockCandidate& block,
@@ -1017,8 +1020,9 @@ static auto StageOrchardChainstateDisconnectImpl(ChainDB& db,
                 } else {
                     // Synchronous component/reindex callers retain their full
                     // verifier. Production service callers require a seal.
+                    // A block to undo may be from an older version.
                     forward_coins.emplace(PrepareOrchardBlockCoinsUnderChainstateLock(block,context,view,
-                        *compact_mtp,require_witness_commitment));
+                        *compact_mtp,require_witness_commitment,ShieldedFormatRule::Recorded));
                 }
                 const auto transition=PrepareCompactTransition(block,*forward_coins,parent,before);
                 std::string rebuilt_delta,encoding_error;

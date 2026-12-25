@@ -7431,6 +7431,11 @@ StatusOr<std::shared_ptr<const RuntimeEnrolledWalletRecoveryResult>>
 ChainstateService::resumeRuntimeWalletRecoveryIfNeeded(WalletManager& wallet, UTXOIndex& index,
         uint64_t expected_session,size_t legacy_material_limit_bytes) {
     if (activation_mutex_.HeldByCurrentThread()) return Status::Invalid;
+    // The caller can be a request like wallet.unlock. After many blocks this
+    // takes minutes, and the end of the daemon must not wait for it.
+    const RuntimeReplayCancellationScope cancellation([this] {
+        return snapshot_import_stop_requested_.load(std::memory_order_acquire);
+    });
     auto result=resumeRuntimeWalletRecoveryIfNeededImpl(wallet,index,expected_session,legacy_material_limit_bytes);
     continueRestoredOrchardAccount0(wallet,expected_session);
     return result;
@@ -12585,6 +12590,7 @@ struct ChainstateService::PreparedOrchardExtension {
     std::map<uint32_t,std::optional<uint64_t>> times;
     std::map<uint32_t,uint64_t> used_times;
     bool witness=false;
+    consensus::ShieldedFormatRule format_rule=consensus::ShieldedFormatRule::Block;
     BlockRejectCode failure_code=BlockRejectCode::CONNECT_FAILED;
     const char* failure_reason="Orchard detached verification unavailable";
     // Why the block was not proved. A capture that already met the reason
@@ -19428,7 +19434,7 @@ std::optional<consensus::BlockStatusGeneration> ChainstateService::StageNextBloc
     return next;
 }
 
-bool ChainstateService::InvalidateBlock(const uint256& hash, std::string& error) {
+bool ChainstateService::InvalidateBlock(const uint256& hash, std::string& error, bool choose_next_chain) {
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     {
         std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
@@ -19441,7 +19447,7 @@ bool ChainstateService::InvalidateBlock(const uint256& hash, std::string& error)
     // A root compact invalidation captures the exact outgoing branch, validates
     // it without the selected lock, then reproduces and binds the plan under
     // that lock. Nested callers cannot release another transition's ownership.
-    if(activation_mutex_.HeldByCurrentThread())return InvalidateBlockPass(hash,error,nullptr);
+    if(activation_mutex_.HeldByCurrentThread())return InvalidateBlockPass(hash,error,nullptr,choose_next_chain);
     std::unique_ptr<PreparedOrchardOutgoing> outgoing;
     {
         std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
@@ -19462,11 +19468,11 @@ bool ChainstateService::InvalidateBlock(const uint256& hash, std::string& error)
     if(outgoing && !CompleteOrchardOutgoing(*outgoing)) {
         error="Compact invalidation proof unavailable";return false;
     }
-    return InvalidateBlockPass(hash,error,outgoing.get());
+    return InvalidateBlockPass(hash,error,outgoing.get(),choose_next_chain);
 }
 
 bool ChainstateService::InvalidateBlockPass(const uint256& hash, std::string& error,
-    const PreparedOrchardOutgoing* outgoing) {
+    const PreparedOrchardOutgoing* outgoing, bool choose_next_chain) {
     // #586 bolt 3: this runs on the RPC thread and walks DisconnectTip in a
     // loop — WITHOUT this lock it races ActivateBestChain's ConnectTips on
     // P2P threads (activation_mutex_ holders). Observed live: a connect
@@ -19714,7 +19720,7 @@ bool ChainstateService::InvalidateBlockPass(const uint256& hash, std::string& er
     runtime_reorg.reset();
 
     // Step 4: Re-evaluate best chain (may switch to a fork)
-    ActivateBestChain();
+    if (choose_next_chain) ActivateBestChain();
 
     if (!typed_reorg && !manually_disconnected_blocks.empty()) {
         auto* daemon_ctx = DaemonContext::instance();
@@ -19799,7 +19805,23 @@ bool ChainstateService::LeaveOldShieldedRulesBranch(std::string& error) {
     if (first.IsNull()) return true;
     if (logger_) logger_->warning("[ChainstateService] This node followed blocks that are not valid since the "
         "start of the Dinero private pool. Undoing them from block " + first.GetHex());
-    return InvalidateBlock(first, error);
+    // One undo keeps all its blocks in memory and is limited, and a node can be
+    // days late. So take the branch back in parts, from its end.
+    constexpr size_t kPartBlocks = 1000, kPartBytes = 32 * 1024 * 1024;
+    for (uint256 part; part != first;) {
+        {
+            std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+            size_t blocks = 0, bytes = 0;
+            for (const auto* node = active_tip_; node && part != first; node = node->pprev) {
+                bytes += node->data_size;
+                if (blocks && (blocks == kPartBlocks || bytes > kPartBytes)) break;
+                ++blocks;
+                part = node->hash;
+            }
+        }
+        if (!InvalidateBlock(part, error, part == first)) return false;
+    }
+    return true;
 #else
     (void)error; return true;
 #endif
@@ -24718,11 +24740,12 @@ bool ChainstateService::CompleteOrchardExtension(PreparedOrchardExtension& captu
     const auto judge=[&](const ChainStateView& view) {
         auto coins=OrchardContentStage([&] {
             auto prepared=PrepareOrchardBlockCoinsUnderChainstateLock(*captured.body,captured.context,
-                view,RequireMedianTime(mtp),captured.witness);
+                view,RequireMedianTime(mtp),captured.witness,captured.format_rule);
             (void)CheckOrchardBlockFilter(*captured.body,prepared);
             return prepared;
         });
-        auto state=PrepareOrchardStateTransition(captured.context,captured.parent_state,coins.Authorizations(),lookups);
+        auto state=PrepareOrchardStateTransition(captured.context,captured.parent_state,coins.Authorizations(),lookups,
+            captured.format_rule);
         if(captured.retirement.retired_value>orchard::kMaxMoneyUna)
             throw OrchardStateError(OrchardStateErrorCode::ParentState);
         if(state.Next().pool_balance>orchard::kMaxMoneyUna-captured.retirement.retired_value)
@@ -24954,6 +24977,7 @@ ChainstateService::CaptureOrchardInverseForIndexUnderLock(
         std::chrono::system_clock::now().time_since_epoch()).count();
     CheckOrchardHeaderUnderChainstateLock(captured.body->Header(),captured.parent,c,
         *header_chain_selector_,now>0?uint64_t(now):0);
+    captured.format_rule=ShieldedFormatRule::Recorded; // The tip may be from an older version.
     // Authenticate actual enrollment directly. Calling the service's general
     // selected-context helper here would recurse into the inverse audit which
     // this detached operation is preparing; capture grants no publication.

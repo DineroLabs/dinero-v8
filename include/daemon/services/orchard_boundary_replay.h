@@ -60,7 +60,9 @@ private:
             const auto [it,inserted]=times.emplace(h,time);Require(inserted||it->second==time);return time;
         };
         const bool witness=Params().enforce_witness_commitment&&height>=Params().witness_commitment_enforcement_height;
-        const auto coins=PrepareOrchardBlockCoinsUnderChainstateLock(block,*context,view,mtp,witness);
+        // Event mode repeats this node's own history, also blocks that an older version took.
+        const auto rule=events_?ShieldedFormatRule::Recorded:ShieldedFormatRule::Block;
+        const auto coins=PrepareOrchardBlockCoinsUnderChainstateLock(block,*context,view,mtp,witness,rule);
         (void)CheckOrchardBlockFilter(block,coins);
         const OrchardStateLookups lookups{
             [&](const uint256& a)->StatusOr<bool>{if(events_)return ActiveContains(2,a);const auto prefix=Key(2,a);const auto row=spool_.Next(2,prefix);
@@ -72,7 +74,7 @@ private:
         // mode can rewind and follows its existing full-read path.
         const auto before=!events_&&history_sets_?*history_sets_:Commitments();
         if(events_&&state_)Require(LoadCheckpoint(header_.GetHash()).after_sets==before);
-        const auto state=PrepareOrchardStateTransition(*context,state_,coins.Authorizations(),lookups);
+        const auto state=PrepareOrchardStateTransition(*context,state_,coins.Authorizations(),lookups,rule);
         Require(state.Next().pool_balance<=orchard::kMaxMoneyUna-retirement_.retired_value);
         const auto stump=DeriveOrchardCompactBlockStump(block,coins,header_,UtreexoStump::deserialize(catalog_.stump));
         std::unique_ptr<const ValidatedOrchardBlock> verified;

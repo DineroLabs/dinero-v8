@@ -1531,6 +1531,7 @@ if(BUILD_TESTING AND DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod AND TARGET 
     set_tests_properties(DineroLateUpdate_${case} PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
       LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
   endforeach()
+  set_tests_properties(DineroLateUpdate_long PROPERTIES TIMEOUT 3600)  # 2,100 blocks.
   # Two connected nodes change to a longer chain that a third one built apart from them.
   add_test(NAME DineroNetworkSplit COMMAND python3 -B
     "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_network_split.py"

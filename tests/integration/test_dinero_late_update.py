@@ -12,15 +12,20 @@ before the switch and is updated in place only when MINER's chain is past it.
   snapshot The same as branch, on a node that was started from a snapshot.
   light    The same on a node without a coin set, like the phone apps. Its
            wallet has the words of an old full node, whose branch it follows.
+  long     The same as branch with more blocks than one undo step can hold.
+  reindex  LATE builds its data again (--reindex) from the blocks on its disk:
+           at the update, still on the old-rule branch, and after it has left.
 
 --old-daemon is the previous release's program with this regtest schedule. By
 default this version stands in for it with --regtest-old-shielded-rules.
 """
 import argparse
 from contextlib import ExitStack
+from http.client import HTTPException
 import os
 from pathlib import Path
 import shutil
+import threading
 import time
 
 from test_dinero_migration_conservation import follow
@@ -71,11 +76,15 @@ class LateNode(PeerNode):
         assert self.process.returncode == 0, "the old program did not stop cleanly"
         self.process = None
 
-    def update(self):
+    def update(self, extra=(), unlock=True):
         self.stop()
         self.binary, self.extra, self.previous = str(Path(self.daemon).resolve()), self.profile, False
         self.peers = [self.miner]
-        self.start()
+        self.start(extra)
+        if unlock:
+            self.open_wallet()
+
+    def open_wallet(self):
         self.rpc("wallet.open", [self.wallet])
         assert self.rpc("wallet.unlock", [self.password, 3600])["success"]
         self.refresh_wallet_binding()
@@ -304,10 +313,12 @@ def light(phone, miner):
     recover(phone)
     to_the_switch(old, miner, mine)
     same_chain(phone, miner)
-    old.synced(0)
-    paid = old.ready("spend", request(old, 0, 2, [(away, 150000)], []), check_restart=False)
-    lost = [old.mine(public) for _ in range(7)]
-    assert paid in old.rpc("getblock", [lost[0], 1])["tx"]
+    lost = []
+    for number, blocks in ((2, 6), (3, 1)):  # The start-up checks read the last block again.
+        old.synced(0)
+        paid = old.ready("spend", request(old, 0, number, [(away, 50000)], []), check_restart=False)
+        lost += [old.mine(public) for _ in range(blocks)]
+        assert paid in old.rpc("getblock", [lost[-blocks], 1])["tx"]
     same_chain(phone, old)
     first = cross(miner, mine, FORK + 3)
     old.stop()
@@ -330,8 +341,66 @@ def light(phone, miner):
     same_chain(phone, miner)
 
 
+def long(late, miner):
+    mine, public, old = prepare(late, miner)
+    to_the_switch(late, miner, mine)
+    paid = late.ready("spend", request(late, 3, 2, [(old[17], 150000)], []), check_restart=False)
+    first = late.mine(public)
+    assert paid in late.rpc("getblock", [first, 1])["tx"]
+    real = cross(miner, mine, FORK + 3)
+    while late.rpc("getblockcount") < FORK + 2099:
+        late.generate(min(100, FORK + 2099 - late.rpc("getblockcount")), public)
+    late.start_seconds = late.rpc_timeout = 900  # A slow computer needs minutes for each step.
+    late.update(unlock=False)
+    assert log(late).count("[InvalidateBlock] Invalidating block") == 3, "it was not undone in parts"
+    # The answer to unlock comes when the wallet has undone these blocks too.
+    # A stop meanwhile must still end the daemon normally.
+    late.rpc("wallet.open", [late.wallet])
+
+    def unlock():
+        try:
+            late.raw("wallet.unlock", [late.password, 3600])
+        except (OSError, HTTPException):
+            pass  # The daemon ended first.
+    waiting = threading.Thread(target=unlock)
+    waiting.start()
+    time.sleep(5)
+    assert waiting.is_alive(), "the wallet was done too early for this check"
+    late.stop()
+    waiting.join()
+    late.start()
+    late.open_wallet()
+    same_chain(late, miner)
+    assert late.rpc("getblockhash", [FORK]) == real
+    everything_is_there(late, miner, mine)
+
+
+def reindex(late, miner):
+    mine, public, old = prepare(late, miner)
+    to_the_switch(late, miner, mine)
+    for number, blocks in ((2, 3), (3, 1)):
+        paid = late.ready("spend", request(late, 3, number, [(old[17], 50000)], []), check_restart=False)
+        assert paid in late.rpc("getblock", [late.mine(public), 1])["tx"]
+        for _ in range(blocks - 1):
+            late.mine(public)
+        late.synced(3)
+    real = cross(miner, mine, FORK + 2)
+    for start in (late.update, late.start):
+        late.stop()
+        start(["--reindex"])
+        same_chain(late, miner)
+        assert late.rpc("getblockhash", [FORK]) == real
+        assert "Reindex failed" not in log(late)
+        print("PASS a node that followed an old-rule branch can build its data again", flush=True)
+    late.open_wallet()
+    while miner.rpc("getblockcount") < FORK + 11:
+        miner.mine(mine)
+    same_chain(late, miner)
+    everything_is_there(late, miner, mine)
+
+
 CASES = {"before": before, "refused": refused, "branch": branch, "pending": pending, "snapshot": snapshot,
-         "light": light}
+         "light": light, "long": long, "reindex": reindex}
 
 
 def main():
