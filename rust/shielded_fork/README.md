@@ -130,6 +130,8 @@ The protocol design, the Action circuit and the proving system come from Orchard
 
 These packages are licensed under MIT or Apache-2.0. Their copyright notices name the Electric Coin Company, the Zcash Open Development Lab, the Zcash Foundation, the Halo 2 developers, the pasta_curves contributors, Isis Agora Lovecruft and Henry de Valence. Keep the authors, copyright and licence files when copying or changing this code.
 
-## Production qualification
+## Status
 
-Mainnet and public testnet have no activation height for the Dinero protocol. The new two-circuit composition needs independent cryptographic review. Production work includes independent review of withdrawal authorization and accounting, historical witness and mobile compact-sync recovery at chain scale, watch-only and external signers, authenticated snapshot qualification, and coordinated signed wallet releases. The regtest mobile wallets use the full-block profile and local selected-chain data.
+Mainnet and public testnet have no first block for the Dinero protocol yet.
+
+No independent cryptographer has reviewed the new composition of two circuits. The review package is [audit/EXTERNAL_REVIEW.md](audit/EXTERNAL_REVIEW.md), and findings are welcome. Watch-only wallets and external signers are not supported for private coins.
