@@ -180,19 +180,26 @@ TEST_F(OrchardPoolConflicts, OptionBForkEvictsOldOrchardAndRetainsNativeMigratio
     EXPECT_EQ(ids(pool),std::vector<uint256>{native.GetTxid().AsUint256()});
 }
 #else
-// Every build reads the format. A network without a first block accepts none of it,
-// and mainnet refuses this envelope because it was signed for regtest.
+// Every build reads the format. A network without a first block refuses it before
+// any cryptography. Mainnet has a first block and refuses this envelope by its
+// signatures, which are for regtest: the digest alone shows that the inputs are fine.
 TEST_F(OrchardPoolConflicts, NormalBuildRefusesPrivateMigrationEnvelope) {
     const auto tx=migration();ASSERT_TRUE(tx.IsDinero());
+    const auto status=[](const auto& call) {
+        try {call();return int32_t(DINERO_ORCHARD_OK);}
+        catch(const orchard::BackendError& error) {return error.Status();}
+    };
     for(const auto chain:{Chain::MAINNET,Chain::TESTNET,Chain::REGTEST}) {
         SelectParams(chain);const auto network=consensus::ShieldedNetworkCode(Params());
         orchard::SigningDomain domain{network,{},consensus::kDineroShieldedUpgrade};
         uint256 genesis;ASSERT_TRUE(uint256::FromHex(Params().genesis_hash,genesis));
         std::copy(genesis.begin(),genesis.end(),domain.genesis_wire.begin());
-        EXPECT_THROW((void)tx.VerifyAuthorization(domain,{}),std::exception)<<int(network);
-        if(consensus::DineroShieldedHeight(network)==consensus::kDineroUnscheduled) {
-            EXPECT_THROW((void)tx.SigningDigest(domain,{}),std::exception)<<int(network);
-        }
+        const bool starts=consensus::DineroShieldedHeight(network)!=consensus::kDineroUnscheduled;
+        EXPECT_EQ(starts,chain==Chain::MAINNET);
+        EXPECT_EQ(status([&]{(void)tx.SigningDigest(domain,{});}),
+            starts?DINERO_ORCHARD_OK:DINERO_ORCHARD_FORMAT)<<int(network);
+        EXPECT_EQ(status([&]{(void)tx.VerifyAuthorization(domain,{});}),
+            starts?DINERO_ORCHARD_BINDING_SIGNATURE:DINERO_ORCHARD_FORMAT)<<int(network);
     }
 }
 #endif
