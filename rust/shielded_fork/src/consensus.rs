@@ -15,7 +15,7 @@ fn index(domain: &[u8], value: [u8; 32]) -> [u8; 32] {
     hash.update(value);
     hash.finalize().into()
 }
-fn anchor(value: [u8; 32]) -> [u8; 32] {
+pub(super) fn anchor(value: [u8; 32]) -> [u8; 32] {
     index(b"DIN/shielded/native-anchor/v1\0", value)
 }
 pub(super) fn nullifier(value: [u8; 32]) -> [u8; 32] {
@@ -24,15 +24,15 @@ pub(super) fn nullifier(value: [u8; 32]) -> [u8; 32] {
 #[repr(C)]
 #[derive(Default)]
 pub struct Effects {
-    fee: u64,
-    native_count: u32,
-    exit_count: u32,
-    anchor: [u8; 32],
-    exit_nullifiers: [[u8; 32]; 8],
-    native_nullifiers: [[u8; 32]; 8],
-    commitments: [[u8; 32]; 8],
+    pub(super) fee: u64,
+    pub(super) native_count: u32,
+    pub(super) exit_count: u32,
+    pub(super) anchor: [u8; 32],
+    pub(super) exit_nullifiers: [[u8; 32]; 8],
+    pub(super) native_nullifiers: [[u8; 32]; 8],
+    pub(super) commitments: [[u8; 32]; 8],
 }
-unsafe fn frame<'a>(p: *const u8, n: usize) -> Result<&'a [u8], Status> {
+pub(super) unsafe fn frame<'a>(p: *const u8, n: usize) -> Result<&'a [u8], Status> {
     if p.is_null() {
         return Err(Status::NullArgument);
     }
@@ -52,9 +52,9 @@ pub unsafe extern "C" fn dinero_shielded_v2_effect(
 
 #[repr(C)]
 pub struct PublicPayout {
-    amount: u64,
-    len: u32,
-    script: [u8; 34],
+    pub(super) amount: u64,
+    pub(super) len: u32,
+    pub(super) script: [u8; 34],
 }
 
 #[no_mangle]
@@ -98,6 +98,8 @@ pub unsafe extern "C" fn dinero_shielded_v2_effect_with_payout(
                 }
             }
             Body::Spend(b, _) => effects.anchor = anchor(b.anchor().to_bytes()),
+            // Consumers of this ABI cannot account for public inputs.
+            Body::Funding(_) => return Err(Status::Format),
         }
         for (i, a) in tx.new_actions().iter().enumerate() {
             effects.native_nullifiers[i] = nullifier(a.nullifier().to_bytes());

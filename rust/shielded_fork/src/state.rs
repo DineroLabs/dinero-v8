@@ -1,8 +1,10 @@
 //! In-memory block connection at the fork boundary. Inputs describing the parent
 //! come from the host's validated history. Persistent storage is a host integration.
-use crate::{candidate, wire::MAX_MONEY, Body, ChainDomain, Network, Status, Transaction};
+use crate::{
+    candidate, funding::Coin, wire::MAX_MONEY, Body, ChainDomain, Network, Status, Transaction,
+};
 use incrementalmerkletree::frontier::Frontier;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 type Tree = Frontier<candidate::tree::MerkleHashOrchard, 32>;
 type Hash = [u8; 32];
@@ -21,12 +23,17 @@ pub struct LegacySnapshot {
     pub nullifiers: BTreeSet<Hash>,
 }
 
+/// The host's unspent public coins at the parent: outpoint to amount and script.
+/// It checks their owners' signatures, maturity and locks, and removes them itself.
+pub type PublicCoins = BTreeMap<(Hash, u32), (u64, Vec<u8>)>;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ConnectError {
     Inactive,
     WrongParent,
     UnknownAnchor,
     SpentNullifier,
+    UnknownCoin,
     Supply,
     FullTree,
     InvalidBundle(Status),
@@ -149,6 +156,17 @@ impl ForkState {
         next: Hash,
         txs: &[Transaction],
     ) -> Result<u64, ConnectError> {
+        self.connect_spending(parent, next, txs, &PublicCoins::new())
+    }
+
+    /// As `connect`, for a block that may also move public coins into the pool.
+    pub fn connect_spending(
+        &mut self,
+        parent: Tip,
+        next: Hash,
+        txs: &[Transaction],
+        coins: &PublicCoins,
+    ) -> Result<u64, ConnectError> {
         if parent != self.tip {
             return Err(ConnectError::WrongParent);
         }
@@ -163,8 +181,10 @@ impl ForkState {
         let mut supply = self.shielded_supply;
         let mut old_nullifiers = BTreeSet::new();
         let mut new_nullifiers = BTreeSet::new();
+        let mut spent_coins = BTreeSet::new();
         let mut fees = 0u64;
         for tx in txs {
+            let mut resolved = Vec::new();
             if tx.payout().is_some() && !self.rules.withdrawals_active(height) {
                 return Err(ConnectError::Inactive);
             }
@@ -185,20 +205,44 @@ impl ForkState {
                     return Err(ConnectError::UnknownAnchor)
                 }
                 Body::Spend(_, _) => (),
+                // It spends no note, so there is no anchor to look up.
+                Body::Funding(funding) => {
+                    for input in &funding.inputs {
+                        let outpoint = (input.txid, input.vout);
+                        let (amount, script) =
+                            coins.get(&outpoint).ok_or(ConnectError::UnknownCoin)?;
+                        if !spent_coins.insert(outpoint) {
+                            return Err(ConnectError::UnknownCoin);
+                        }
+                        resolved.push(Coin {
+                            txid: input.txid,
+                            vout: input.vout,
+                            sequence: input.sequence,
+                            amount: *amount,
+                            script: script.clone(),
+                        });
+                    }
+                }
             }
             stage_nullifiers(
                 &self.new_nullifiers,
                 &mut new_nullifiers,
                 tx.new_actions().iter().map(|a| a.nullifier().to_bytes()),
             )?;
-            // Only the explicit fee and any transparent payout leave the combined reserve.
-            let debit = tx.fee() + tx.payout().map_or(0, |p| p.amount);
-            supply = supply.checked_sub(debit).ok_or(ConnectError::Supply)?;
+            supply = match &tx.body {
+                // The coins paid the fee. The pool grows by what the bundle creates.
+                Body::Funding(funding) => supply
+                    .checked_add(funding.deposit())
+                    .filter(|sum| *sum <= MAX_MONEY),
+                // Only the explicit fee and any transparent payout leave the combined reserve.
+                _ => supply.checked_sub(tx.fee() + tx.payout().map_or(0, |p| p.amount)),
+            }
+            .ok_or(ConnectError::Supply)?;
             fees = fees
                 .checked_add(tx.fee())
                 .filter(|v| *v <= MAX_MONEY)
                 .ok_or(ConnectError::Supply)?;
-            tx.verify_authorizations(self.rules.domain)
+            tx.verify_spending(self.rules.domain, &resolved)
                 .map_err(ConnectError::InvalidBundle)?;
             for action in tx.new_actions() {
                 if !frontier.append(candidate::tree::MerkleHashOrchard::from_cmx(action.cmx())) {

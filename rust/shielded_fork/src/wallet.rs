@@ -118,7 +118,7 @@ pub fn migrate(
     sign_migration(chain, fee, old, new, &exit_key, rng)
 }
 
-fn credit_builder() -> Result<candidate::builder::Builder, Status> {
+pub(super) fn credit_builder() -> Result<candidate::builder::Builder, Status> {
     candidate::builder::Builder::new(
         candidate::builder::BundleType::DEFAULT,
         native::BUNDLE_VERSION,
@@ -175,12 +175,12 @@ fn sign_migration(
     Transaction::migration(exit::leg::Leg::from_signed(old)?, credit, binding, fee)
 }
 
-type CandidatePlan = candidate::Bundle<
+pub(super) type CandidatePlan = candidate::Bundle<
     candidate::builder::InProgress<candidate::builder::Unproven, candidate::builder::Unauthorized>,
     i64,
 >;
 
-fn authorize(
+pub(super) fn authorize(
     plan: CandidatePlan,
     digest: [u8; 32],
     keys: &[candidate::keys::SpendAuthorizingKey],

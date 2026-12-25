@@ -101,6 +101,61 @@ int32_t dinero_shielded_v2_build(const dinero_shielded_v2_build_request *request
 /* Kind 3 spends native notes and returns optional shielded change in outputs. */
 int32_t dinero_shielded_v2_withdraw(const dinero_shielded_v2_build_request*, const uint8_t *script,
                                     size_t len, uint64_t amount, dinero_shielded_v2_transaction*);
+
+/* Kind 4 spends public coins, creates native notes and has at most one public change
+ * output. The calls above that take a frame refuse it, because its digest needs the
+ * coins it spends. The host resolves those coins and checks their owners' signatures
+ * over the digest, their maturity and their locks. */
+typedef struct {
+    uint8_t txid[32];
+    uint32_t vout, sequence;
+    uint64_t amount;
+    const uint8_t *script;
+    size_t script_len;
+} dinero_shielded_v2_coin;
+typedef struct {
+    uint8_t network;
+    uint8_t genesis[32];
+    uint32_t upgrade;
+    uint64_t fee;
+    uint32_t lock_time;
+    const dinero_shielded_v2_coin *coins; /* In input order. */
+    size_t coin_count;
+    dinero_shielded_v2_payout change; /* A zero length means none. */
+} dinero_shielded_v2_funding_context;
+typedef struct {
+    dinero_shielded_v2_effects effects;
+    uint8_t effect[32];
+    int64_t value_balance; /* Negative: what enters the pool. */
+} dinero_shielded_v2_funding_facts;
+int32_t dinero_shielded_v2_funding_effect(const uint8_t*, size_t, dinero_shielded_v2_funding_facts*);
+/* The digest exists only when coins = change + fee + what enters the pool. */
+int32_t dinero_shielded_v2_funding_digest(const dinero_shielded_v2_funding_context*,
+                                         const dinero_shielded_v2_funding_facts*, uint8_t digest[32]);
+/* Refuses a context that differs from the frame. verify=1 also checks the bundle. */
+int32_t dinero_shielded_v2_funding_authorize(const uint8_t*, size_t, const dinero_shielded_v2_funding_context*,
+                                            uint8_t verify, uint8_t digest[32]);
+
+int32_t dinero_shielded_v2_receiver_decode(const uint8_t *text, size_t len, uint8_t network, uint8_t out[43]);
+int32_t dinero_shielded_v2_receiver_encode(const uint8_t receiver[43], uint8_t network, char out[91]);
+
+/* A plan fixes the notes before the public inputs are signed. Its capsule rebuilds
+ * the same plan after a restart. The capsule is private wallet data. */
+typedef struct dinero_shielded_v2_plan dinero_shielded_v2_plan;
+typedef struct { uint64_t amount; uint8_t receiver[43]; uint8_t memo[512]; } dinero_shielded_v2_funding_payment;
+typedef struct { uint32_t len; uint8_t bytes[4676]; } dinero_shielded_v2_capsule;
+typedef struct { uint32_t len; uint8_t bytes[65536]; } dinero_shielded_v2_bundle;
+int32_t dinero_shielded_v2_funding_plan(const uint8_t viewing_key[96], const dinero_shielded_v2_funding_payment*,
+                                       size_t count, dinero_shielded_v2_plan **out);
+int32_t dinero_shielded_v2_funding_restore(const uint8_t viewing_key[96], const uint8_t*, size_t,
+                                          dinero_shielded_v2_plan **out);
+/* The fee is not part of a plan and reads as zero. */
+int32_t dinero_shielded_v2_funding_plan_facts(const dinero_shielded_v2_plan*, dinero_shielded_v2_funding_facts*);
+int32_t dinero_shielded_v2_funding_capsule(const dinero_shielded_v2_plan*, dinero_shielded_v2_capsule*);
+/* One use, also when proving fails. */
+int32_t dinero_shielded_v2_funding_prove(dinero_shielded_v2_plan*, const dinero_shielded_v2_funding_context*,
+                                        dinero_shielded_v2_bundle*);
+int32_t dinero_shielded_v2_funding_free(dinero_shielded_v2_plan*);
 #ifdef __cplusplus
 }
 #endif

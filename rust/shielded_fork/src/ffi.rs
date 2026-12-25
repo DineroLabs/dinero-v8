@@ -191,9 +191,9 @@ pub struct BuiltTransaction {
     bytes: [u8; MAX_TRANSACTION_BYTES],
 }
 
-fn prove_on_wallet_pool(
-    build: impl FnOnce(&mut rand::rngs::StdRng) -> Result<Transaction, Status> + Send,
-) -> Result<Transaction, Status> {
+pub(super) fn prove_on_wallet_pool<T: Send>(
+    build: impl FnOnce(&mut rand::rngs::StdRng) -> Result<T, Status> + Send,
+) -> Result<T, Status> {
     use rand::SeedableRng;
     use std::sync::{Mutex, OnceLock};
     static LOCK: Mutex<()> = Mutex::new(());

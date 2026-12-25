@@ -10,6 +10,8 @@ mod consensus;
 mod exit;
 mod fingerprint;
 mod ffi;
+pub mod funding;
+mod funding_plan;
 mod legacy;
 mod native;
 pub mod state;
@@ -48,9 +50,10 @@ enum Kind {
     Migration = 1,
     Payment = 2,
     Withdrawal = 3,
+    Funding = 4,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 struct Payout {
     amount: u64,
     script: Vec<u8>,
@@ -87,6 +90,7 @@ impl Payout {
 enum Intent<'a> {
     Migration([u8; 32]),
     Spend(Option<&'a Payout>),
+    Funding(funding::Public<'a>),
 }
 
 impl Intent<'_> {
@@ -95,6 +99,7 @@ impl Intent<'_> {
             Self::Migration(_) => Kind::Migration,
             Self::Spend(None) => Kind::Payment,
             Self::Spend(Some(_)) => Kind::Withdrawal,
+            Self::Funding(_) => Kind::Funding,
         }
     }
 }
@@ -116,6 +121,11 @@ fn signing_digest(chain: ChainDomain, fee: u64, intent: Intent<'_>, native: [u8;
             hash.update(bytes);
         }
         Intent::Spend(None) => (),
+        Intent::Funding(public) => {
+            let mut bytes = Vec::new();
+            public.encode(&mut bytes);
+            hash.update(bytes);
+        }
     }
     hash.update(native);
     hash.finalize().into()
@@ -147,6 +157,7 @@ enum Body {
         binding: BindingSignature,
     },
     Spend(NativeBundle, Option<Payout>),
+    Funding(funding::Funding),
 }
 
 pub struct Transaction {
@@ -197,6 +208,18 @@ impl Transaction {
         })
     }
 
+    fn funding(funding: funding::Funding, fee: u64) -> Result<Self, Status> {
+        let public = funding.change.as_ref().map_or(0, |c| c.amount);
+        fee.checked_add(public)
+            .and_then(|sum| sum.checked_add(funding.deposit()))
+            .filter(|sum| *sum <= MAX_MONEY)
+            .ok_or(Status::Money)?;
+        Ok(Self {
+            body: Body::Funding(funding),
+            fee,
+        })
+    }
+
     pub fn decode(bytes: &[u8]) -> Result<Self, Status> {
         if bytes.len() > MAX_TRANSACTION_BYTES {
             return Err(Status::Limit);
@@ -229,6 +252,9 @@ impl Transaction {
                 let payout = Payout::new(amount, sized(&mut body)?)?;
                 Self::spend(native::codec::decode(sized(&mut body)?)?, fee, Some(payout))?
             }
+            k if k == Kind::Funding as u8 => {
+                Self::funding(funding::Funding::decode(&mut body)?, fee)?
+            }
             _ => return Err(Status::Format),
         };
         body.finish()?;
@@ -236,8 +262,13 @@ impl Transaction {
     }
 
     pub fn encode(&self) -> Result<Vec<u8>, Status> {
+        self.frame(true)
+    }
+
+    fn frame(&self, witnesses: bool) -> Result<Vec<u8>, Status> {
         let kind = match self.body {
             Body::Migration { .. } => Kind::Migration,
+            Body::Funding(_) => Kind::Funding,
             Body::Spend(_, ref p) => Intent::Spend(p.as_ref()).kind(),
         };
         let mut body = vec![kind as u8];
@@ -259,6 +290,7 @@ impl Transaction {
                 }
                 put_bundle(&mut body, &native::codec::encode(bundle)?);
             }
+            Body::Funding(funding) => funding.encode(&mut body, witnesses)?,
         }
         if HEADER.len() + 4 + body.len() > MAX_TRANSACTION_BYTES {
             return Err(Status::Limit);
@@ -269,12 +301,28 @@ impl Transaction {
         Ok(frame)
     }
 
+    /// Public signatures are outside the identifier. Only a funding has any.
     pub fn txid(&self) -> Result<[u8; 32], Status> {
-        Ok(Sha256::digest(Sha256::digest(self.encode()?)).into())
+        Ok(Sha256::digest(Sha256::digest(self.frame(false)?)).into())
     }
 
     fn digest(&self, chain: ChainDomain) -> Result<[u8; 32], Status> {
+        self.digest_spending(chain, &[])
+    }
+
+    fn digest_spending(
+        &self,
+        chain: ChainDomain,
+        coins: &[funding::Coin],
+    ) -> Result<[u8; 32], Status> {
+        if let Body::Funding(funding) = &self.body {
+            return funding.digest(chain, self.fee, coins);
+        }
+        if !coins.is_empty() {
+            return Err(Status::Format);
+        }
         let (intent, native) = match &self.body {
+            Body::Funding(_) => return Err(Status::Format),
             Body::Migration { exit, credit, .. } => (
                 Intent::Migration(exit::leg::effect(exit.anchor, &exit.actions)),
                 native::leg::effect(credit.anchor, &credit.actions),
@@ -290,8 +338,18 @@ impl Transaction {
         Ok(signing_digest(chain, self.fee, intent, native))
     }
 
+    /// A funding never verifies here: its digest needs the coins it spends.
     pub fn verify_authorizations(&self, chain: ChainDomain) -> Result<(), Status> {
-        let digest = self.digest(chain)?;
+        self.verify_spending(chain, &[])
+    }
+
+    /// Checks everything except the public signatures over the returned digest.
+    pub fn verify_spending(
+        &self,
+        chain: ChainDomain,
+        coins: &[funding::Coin],
+    ) -> Result<(), Status> {
+        let digest = self.digest_spending(chain, coins)?;
         match &self.body {
             Body::Migration {
                 exit,
@@ -305,13 +363,14 @@ impl Transaction {
                 credit.verify(&digest)
             }
             Body::Spend(bundle, _) => native::codec::verify(bundle, &digest),
+            Body::Funding(funding) => native::codec::verify(&funding.bundle, &digest),
         }
     }
 
     fn payout(&self) -> Option<&Payout> {
         match &self.body {
             Body::Spend(_, output) => output.as_ref(),
-            Body::Migration { .. } => None,
+            Body::Migration { .. } | Body::Funding(_) => None,
         }
     }
 
@@ -323,6 +382,7 @@ impl Transaction {
         match &self.body {
             Body::Migration { credit, .. } => &credit.actions,
             Body::Spend(b, _) => b.actions(),
+            Body::Funding(f) => f.bundle.actions(),
         }
     }
 }
@@ -362,5 +422,7 @@ fn migration_binding_key(
         .map_err(|_| Status::BindingSignature)
 }
 
+#[cfg(test)]
+mod funding_tests;
 #[cfg(test)]
 mod tests;
