@@ -179,6 +179,12 @@ OrchardAccountState::IssueReceiver(WalletScope scope) const {
   return {OrchardAccountState(std::move(next)), receiver};
 }
 
+uint32_t OrchardAccountState::NextReceiverIndex(WalletScope scope) const {
+  const auto &next = data_->next.at(static_cast<uint8_t>(scope));
+  Check(std::all_of(next.begin() + 4, next.end(), [](uint8_t byte) { return byte == 0; }));
+  return uint32_t(next[0]) | uint32_t(next[1]) << 8 | uint32_t(next[2]) << 16 | uint32_t(next[3]) << 24;
+}
+
 std::optional<WalletReceiver> OrchardAccountState::FirstIssuedExternalReceiver() const {
   const auto& next = data_->next[static_cast<uint8_t>(WalletScope::External)];
   if (!data_->exhausted[static_cast<uint8_t>(WalletScope::External)] &&

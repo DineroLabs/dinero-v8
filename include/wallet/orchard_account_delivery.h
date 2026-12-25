@@ -230,7 +230,7 @@ public:
     // account restoration against its immutable branch view must then succeed.
     // No metadata-only spendable account or unauthenticated cursor is exposed.
     static Applied ReadForReplay(WalletManager&,uint64_t session,const Profile&,const RuntimeAccountReplay&);
-    struct IssuedReceiver { uint64_t revision; std::string address; };
+    struct IssuedReceiver { uint64_t revision; std::string address; uint32_t index; };
     // Existing authenticated account only. Capture replay material before
     // wallet ownership. The FULL transaction retains the previous envelope
     // and advances just its issuance counter before returning the address.

@@ -235,12 +235,13 @@ pub unsafe extern "C" fn dinero_shielded_v2_append(
 }
 
 #[repr(C)]
-#[derive(Default)]
 pub struct OwnedNote {
     amount: u64,
     index: u32,
-    reserved: u32,
+    external: u32,
     nullifier: [u8; 32],
+    recipient: [u8; 43],
+    memo: [u8; 512],
 }
 #[no_mangle]
 pub unsafe extern "C" fn dinero_shielded_v2_notes(
@@ -257,19 +258,28 @@ pub unsafe extern "C" fn dinero_shielded_v2_notes(
         let full = candidate::keys::FullViewingKey::from_bytes(unsafe { &*key })
             .ok_or(Status::Encoding)?;
         let tx = Transaction::decode(unsafe { frame(p, n)? })?;
-        let notes = crate::wallet::scan(&tx, &full);
-        let mut rows = std::array::from_fn(|_| OwnedNote::default());
+        let mut rows = std::array::from_fn(|_| OwnedNote {
+            amount: 0,
+            index: 0,
+            external: 0,
+            nullifier: [0; 32],
+            recipient: [0; 43],
+            memo: [0; 512],
+        });
         let mut used = 0;
-        for (i, note) in notes {
+        for found in crate::wallet::receive(&tx, &full) {
+            let note = found.note;
             let amount = note.value().inner();
             if amount == 0 {
                 continue;
             }
             rows[used] = OwnedNote {
                 amount,
-                index: i as u32,
-                reserved: 0,
+                index: found.index as u32,
+                external: found.external as u32,
                 nullifier: nullifier(note.nullifier(&full).to_bytes()),
+                recipient: note.recipient().to_raw_address_bytes(),
+                memo: found.memo,
             };
             used += 1;
         }

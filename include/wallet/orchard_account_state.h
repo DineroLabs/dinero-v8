@@ -47,6 +47,9 @@ public:
       const storage::OrchardStoredState &checkpoint);
   [[nodiscard]] std::pair<OrchardAccountState, orchard::WalletReceiver>
       IssueReceiver(orchard::WalletScope) const;
+  // The number that the next receiver of this scope gets. A Dinero address with
+  // the same number belongs to the same account.
+  [[nodiscard]] uint32_t NextReceiverIndex(orchard::WalletScope) const;
   // The first receiver was issued when the account was created. Reconstruct
   // it from authenticated account state without issuing another address.
   [[nodiscard]] std::optional<orchard::WalletReceiver> FirstIssuedExternalReceiver() const;

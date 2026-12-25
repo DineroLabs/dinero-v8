@@ -4,6 +4,9 @@
 #include "consensus/dinero_shielded_profile.h"
 #include "wallet/authenticated_shield_inputs.h"
 #include <ctime>
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+#include "wallet/dinero_private_wallet.h"
+#endif
 #include "wallet/orchard_proof_jobs.h"
 #include "wallet/runtime_account_replay.h"
 #include "wallet/orchard_operation_archive.h"
@@ -1260,7 +1263,7 @@ OrchardAccountDelivery::IssuedReceiver OrchardAccountDelivery::IssueReceiverForR
     Transaction tx(lease->Database());Owner owner(w,session,p,true);
     auto current=owner.RestoreReplay(p,view);
     auto issued=current.account.IssueReceiver(scope);
-    IssuedReceiver result{0,issued.second.EncodeAddress(owner.identity.network)};
+    IssuedReceiver result{0,issued.second.EncodeAddress(owner.identity.network),current.account.NextReceiverIndex(scope)};
     result.revision=owner.Replace(current.revision,std::move(issued.first)).revision;
     tx.Commit();return result;
 }
@@ -1428,6 +1431,9 @@ ObservedCatalog& Observed(){static ObservedCatalog value;return value;}
 void OrchardAccountDelivery::ForgetObservedCatalog(){
     auto& kept=Observed();std::lock_guard<std::mutex> lock(kept.mutex);
     ++kept.generation;kept.wallet=nullptr;kept.session=0;kept.captured.reset();kept.restored.reset();
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    ForgetDineroPoolScans();
+#endif
 }
 uint64_t OrchardAccountDelivery::ObservedCatalogRestores(){return Observed().restores.load();}
 std::shared_ptr<const OrchardAccountDelivery::CatalogEnrolled> OrchardAccountDelivery::ObserveCatalogForReplay(
@@ -1836,7 +1842,7 @@ OrchardAccountDelivery::IssuedReceiver OrchardAccountDelivery::IssueCatalogWithR
     auto issued=account.IssueReceiver(scope);auto encoded=issued.first.Encode();
     const auto expected_revision=creating?0:found->state.revision;
     Check(expected_revision<uint64_t(INT64_MAX));
-    IssuedReceiver result{expected_revision+1,issued.second.EncodeAddress(identity.network)};
+    IssuedReceiver result{expected_revision+1,issued.second.EncodeAddress(identity.network),account.NextReceiverIndex(scope)};
     const auto index=creating?size_t{0}:static_cast<size_t>(found-inventory.accounts.begin());
     if(!creating){
         auto& bytes=*captured->bytes[index];

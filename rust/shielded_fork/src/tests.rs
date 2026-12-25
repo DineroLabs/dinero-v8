@@ -79,11 +79,12 @@ fn migrate_existing_note_and_spend_restored_credit() {
     let witness = two_action_witness(&migration, *index);
     let recipient_key = wallet::spending_key(&[0x22; 32], 0).unwrap();
     let recipient = wallet::receive_address(&recipient_key, 2);
+    let memo = std::array::from_fn(|i| (i % 251) as u8);
     let pay = wallet::pay(
         chain,
         &restored,
         &[(*received, witness)],
-        &[(recipient, 4800)],
+        &[(recipient, 4800, memo)],
         100,
         &mut rng,
     )
@@ -95,6 +96,10 @@ fn migrate_existing_note_and_spend_restored_credit() {
         wallet::scan(&pay, &recipient_fvk)[0].1.value().inner(),
         4800
     );
+    let opened = wallet::receive(&pay, &recipient_fvk);
+    assert_eq!(opened.len(), 1);
+    assert!(opened[0].external && opened[0].memo == memo);
+    assert!(opened[0].note.recipient() == recipient);
     assert!(wallet::scan(&migration, &recipient_fvk).is_empty());
 }
 

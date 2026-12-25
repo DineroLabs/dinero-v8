@@ -3,9 +3,12 @@
 #include "crypto/sha256.h"
 #include <sqlite3.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <map>
+#include <mutex>
+#include <openssl/crypto.h>
 namespace dinero::wallet {
 namespace {
 using Hash = orchard::Hash;
@@ -33,6 +36,8 @@ void BindDestination(crypto::CSHA256 &digest, const DineroPayment &payment) {
     if (!payment.payout_script.empty()) {
         AmountHash(digest, payment.payout_script.size());
         digest.Write(payment.payout_script.data(), payment.payout_script.size());
+    } else {
+        digest.Write(payment.memo.data(), payment.memo.size());
     }
     AmountHash(digest, payment.amount);
     digest.Write(reinterpret_cast<const uint8_t *>(payment.address.data()), payment.address.size());
@@ -54,136 +59,232 @@ struct Transaction {
     }
 };
 }
-DineroWalletView ReadDineroWallet(const RuntimeAccountReplay &replay, const OrchardAccountState &account,
-                                  uint32_t number, std::span<const uint8_t> seed, double rate,
-                                  std::optional<DineroPayment> payment) {
-    DineroWalletView result;
-    const auto domain = replay.Profile().domain;
-    Check(domain.network_code == 2, "Dinero shielded migration is enabled on regtest");
-    const auto head = replay.Head();
-    const auto point = replay.Point(head);
-    Check(account.Scan().Checkpoint() == point.checkpoint, "Wallet is still synchronizing");
-    result.height = point.checkpoint.height;
-    orchard::FullViewingKeyBytes key{};
-    Check(dinero_shielded_v2_viewing_key(seed.data(), seed.size(), number, key.data()) == 0,
+DineroViewingKey::DineroViewingKey(std::span<const uint8_t> seed, uint32_t account) {
+    Check(dinero_shielded_v2_viewing_key(seed.data(), seed.size(), account, bytes.data()) == 0,
           "Invalid wallet key");
+}
+DineroViewingKey::~DineroViewingKey() { OPENSSL_cleanse(bytes.data(), bytes.size()); }
+std::string DineroViewingKey::ReceiveAddress(uint8_t network, uint32_t index) const {
     char address[91]{};
-    Check(dinero_shielded_v2_receive_address(key.data(), 2, 0, address) == 0,
+    Check(dinero_shielded_v2_receive_address(bytes.data(), network, index, address) == 0,
           "Cannot derive Dinero address");
-    result.address = address;
-    result.payment = std::move(payment);
-    if (result.payment) {
-        const auto &pay = *result.payment;
-        Check(
-            pay.amount && pay.amount <= orchard::kMaxMoneyUna &&
-                (!pay.payout_script.empty() || dinero_shielded_v2_check_receiver(reinterpret_cast<const uint8_t *>(pay.address.data()),
-                                                  pay.address.size(), domain.network_code) == 0),
-            "Invalid Dinero shielded destination or amount");
+    return address;
+}
+namespace {
+struct Opened {
+    std::array<dinero_shielded_v2_note, 8> notes{};
+    uint32_t count = 0;
+    Opened(const orchard::TransactionEnvelope &envelope, std::span<const uint8_t> key) {
+        Check(key.size() == 96, "Invalid Dinero viewing key");
+        const auto &raw = envelope.CanonicalBytes();
+        Check(dinero_shielded_v2_notes(raw.data(), raw.size(), key.data(), notes.data(), &count) == 0 &&
+                  count <= notes.size(),
+              "Cannot scan validated Dinero transaction");
     }
-    const auto hashes = replay.SelectedHashes(head);
-    std::map<Hash, DineroOwnedNote> owned;
-    for (uint64_t height = consensus::kDineroRegtestHeight; height <= result.height; ++height) {
-        const uint32_t h = static_cast<uint32_t>(height);
-        const auto hash = hashes(h);
-        Check(hash.ok(), "Selected block hash unavailable");
-        auto block = point.lookups.selected_block(h, *hash);
-        Check(block && block->Header().GetHash() == *hash, "Selected block body unavailable");
-        for (const auto &tx : block->Transactions()) {
-            if (!tx.IsOrchard() || !tx.Orchard().IsDinero())
+    std::span<const dinero_shielded_v2_note> Rows() const { return {notes.data(), count}; }
+};
+// What the account did in a transaction, given what its own notes in it were worth.
+std::optional<DineroOwnTransaction> Describe(const orchard::TransactionEnvelope &envelope,
+                                             const Opened &opened, uint64_t spent, uint32_t height) {
+    using Kind = DineroOwnTransaction::Kind;
+    uint64_t received = 0;
+    bool internal = false;
+    for (const auto &note : opened.Rows()) {
+        Check(note.amount <= orchard::kMaxMoneyUna - received, "Invalid Dinero note value");
+        received += note.amount;
+        internal = internal || !note.external;
+    }
+    const auto fee = envelope.ExplicitFee();
+    if (spent) {
+        Check(spent >= received && spent - received >= fee, "Invalid Dinero spend value");
+        return DineroOwnTransaction{envelope.Txid(), height,
+                                    envelope.IsDineroWithdrawal() ? Kind::Withdrawal : Kind::Payment,
+                                    spent - received - fee, fee};
+    }
+    // The wallet moves old notes to its own change address, which nobody else knows.
+    if (envelope.ExitCount() && internal)
+        return DineroOwnTransaction{envelope.Txid(), height, Kind::Update, received, fee};
+    return std::nullopt;
+}
+}
+void DineroPoolScan::Connect(const OrchardBlockCandidate &block,
+                             const RuntimeAccountReplay::DineroBlock &place, std::span<const uint8_t> key) {
+    blocks.emplace_back(place.height, leaves.size());
+    for (const auto &tx : block.Transactions()) {
+        if (!tx.IsOrchard() || !tx.Orchard().IsDinero())
+            continue;
+        const auto &envelope = tx.Orchard();
+        uint64_t spent = 0;
+        for (const auto &nullifier : envelope.Nullifiers()) {
+            const auto found = by_nullifier.find(nullifier);
+            if (found == by_nullifier.end())
                 continue;
-            const auto &envelope = tx.Orchard();
-            result.confirmed.insert(envelope.Txid());
-            for (const auto &nf : envelope.Nullifiers())
-                owned.erase(nf);
-            dinero_shielded_v2_note notes[8]{};
-            uint32_t count = 0;
-            const auto &raw = envelope.CanonicalBytes();
-            Check(dinero_shielded_v2_notes(raw.data(), raw.size(), key.data(), notes, &count) == 0 &&
-                      count <= 8,
-                  "Cannot scan validated Dinero transaction");
-            const auto &facts = envelope.UnverifiedFacts();
-            const auto first = result.leaves.size();
-            std::shared_ptr<const std::vector<uint8_t>> source;
-            if (result.payment) {
-                for (uint32_t i = 0; i < facts.action_count; ++i)
-                    result.leaves.push_back(Key(facts.commitments[i]));
-                if (count)
-                    source = std::make_shared<const std::vector<uint8_t>>(raw);
-            }
-            for (uint32_t i = 0; i < count; ++i) {
-                const auto &n = notes[i];
-                Check(n.index < facts.action_count && first + n.index <= UINT32_MAX,
-                      "Invalid Dinero note position");
-                const auto id = Key(n.nullifier);
-                Check(owned
-                          .emplace(id, DineroOwnedNote{n.amount, n.index, uint32_t(first + n.index), id,
-                                                       source})
-                          .second,
-                      "Duplicate owned Dinero note");
-            }
+            auto &note = notes[found->second];
+            Check(!note.spent_height, "Dinero note spent twice");
+            note.spent_height = place.height;
+            spent += note.amount;
+        }
+        const Opened opened(envelope, key);
+        const auto &facts = envelope.UnverifiedFacts();
+        const auto first = leaves.size();
+        for (uint32_t i = 0; i < facts.action_count; ++i)
+            leaves.push_back(Key(facts.commitments[i]));
+        for (const auto &row : opened.Rows()) {
+            Check(row.index < facts.action_count && first + row.index <= UINT32_MAX,
+                  "Invalid Dinero note position");
+            auto &note = notes.emplace_back(DineroOwnedNote{row.amount, row.index, uint32_t(first + row.index),
+                place.height, row.external != 0, envelope.Txid(), Key(row.nullifier),
+                block.Header().GetHash(), {}, {}, place});
+            std::copy(std::begin(row.recipient), std::end(row.recipient), note.recipient.begin());
+            std::copy(std::begin(row.memo), std::end(row.memo), note.memo.begin());
+            Check(by_nullifier.emplace(note.nullifier, notes.size() - 1).second,
+                  "Duplicate owned Dinero note");
+        }
+        if (auto own = Describe(envelope, opened, spent, place.height))
+            transactions.push_back(std::move(*own));
+    }
+}
+void DineroPoolScan::Disconnect(uint32_t height) {
+    Check(!blocks.empty() && blocks.back().first == height, "Dinero wallet scan lost its place");
+    leaves.resize(blocks.back().second);
+    blocks.pop_back();
+    while (!notes.empty() && notes.back().height == height) {
+        by_nullifier.erase(notes.back().nullifier);
+        notes.pop_back();
+    }
+    for (auto &note : notes)
+        if (note.spent_height == height)
+            note.spent_height = 0;
+    while (!transactions.empty() && transactions.back().height == height)
+        transactions.pop_back();
+}
+uint64_t DineroPoolScan::BalanceUna() const {
+    uint64_t total = 0;
+    for (const auto &note : notes) {
+        if (note.spent_height)
+            continue;
+        Check(note.amount <= orchard::kMaxMoneyUna - total, "Invalid Dinero wallet balance");
+        total += note.amount;
+    }
+    return total;
+}
+std::vector<DineroOwnTransaction>
+DineroPoolScan::Pending(std::span<const uint8_t> key,
+                        std::span<const orchard::TransactionEnvelope> pending) const {
+    std::vector<DineroOwnTransaction> result;
+    for (const auto &envelope : pending) {
+        if (!envelope.IsDinero())
+            continue;
+        uint64_t spent = 0;
+        for (const auto &nullifier : envelope.Nullifiers())
+            if (const auto found = by_nullifier.find(nullifier); found != by_nullifier.end())
+                spent += notes[found->second].amount;
+        // Already in a block of this scan: not waiting any more.
+        const auto id = envelope.Txid();
+        if (std::any_of(transactions.begin(), transactions.end(), [&](const auto &own) { return own.txid == id; }))
+            continue;
+        if (auto own = Describe(envelope, Opened(envelope, key), spent, 0))
+            result.push_back(std::move(*own));
+    }
+    return result;
+}
+namespace {
+struct RememberedScans {
+    struct Entry {
+        Hash key;
+        uint256 origin;
+        std::shared_ptr<DineroPoolScan> scan;
+    };
+    std::mutex mutex; // Never held while scanning.
+    const WalletManager *wallet = nullptr;
+    uint64_t session = 0;
+    std::map<uint32_t, Entry> accounts;
+    // Moves on every forget. A scan that began before one must not be kept after it.
+    uint64_t generation = 0;
+};
+RememberedScans &Remembered() {
+    static RememberedScans value;
+    return value;
+}
+}
+void ForgetDineroPoolScans() {
+    auto &kept = Remembered();
+    std::lock_guard lock(kept.mutex);
+    ++kept.generation;
+    kept.wallet = nullptr;
+    kept.session = 0;
+    kept.accounts.clear();
+}
+std::shared_ptr<const DineroPoolScan> ScanDineroPool(const WalletManager &wallet, uint64_t session,
+                                                     uint32_t account, std::span<const uint8_t> key,
+                                                     const RuntimeAccountReplay &replay, RuntimeOutboxCursor at) {
+    Check(at.sequence <= replay.Head().sequence, "Wallet is still synchronizing");
+    const auto origin = replay.Point({}).checkpoint.block_hash;
+    Hash id{};
+    crypto::CSHA256().Write(key.data(), key.size()).Finalize(id.data());
+    auto &kept = Remembered();
+    std::shared_ptr<DineroPoolScan> scan;
+    uint64_t generation;
+    {
+        std::lock_guard lock(kept.mutex);
+        generation = kept.generation;
+        if (kept.wallet != &wallet || kept.session != session)
+            kept.accounts.clear();
+        else if (const auto found = kept.accounts.find(account); found != kept.accounts.end()) {
+            if (found->second.key == id && found->second.origin == origin)
+                scan = std::move(found->second.scan);
+            kept.accounts.erase(found);
         }
     }
-    for (const auto &[id, note] : owned) {
-        Check(note.amount <= orchard::kMaxMoneyUna - result.balance, "Invalid Dinero wallet balance");
-        result.balance += note.amount;
+    const auto blocks = replay.DineroBlocks();
+    std::atomic_thread_fence(std::memory_order_acquire); // Pairs with a reader letting go of `scan`.
+    const auto from = scan ? scan->cursor : RuntimeOutboxCursor{};
+    if (scan && (scan->applied > blocks.size() || from.sequence > replay.Head().sequence ||
+                 (from.sequence && replay.Event(from.sequence)->cursor != from)))
+        scan.reset(); // The node's record is not the one that this scan followed.
+    if (!scan)
+        scan = std::make_shared<DineroPoolScan>();
+    else if (scan.use_count() != 1 && scan->cursor != at)
+        scan = std::make_shared<DineroPoolScan>(*scan); // An earlier caller still reads it.
+    const size_t target = std::partition_point(blocks.begin(), blocks.end(), [&](const auto &block) {
+                              return block.sequence <= at.sequence;
+                          }) - blocks.begin();
+    const auto step = [&](const RuntimeAccountReplay::DineroBlock &place, bool connect) {
+        if (!connect)
+            return scan->Disconnect(place.height);
+        const auto block = replay.Block(place);
+        Check(bool(block), "Selected block body unavailable");
+        scan->Connect(*block, place, key);
+    };
+    while (scan->applied < target) {
+        step(blocks[scan->applied], blocks[scan->applied].connect);
+        ++scan->applied;
     }
-    if (result.payment) {
-        std::vector<DineroOwnedNote> available;
-        for (const auto &[id, note] : owned)
-            available.push_back(note);
-        std::stable_sort(available.begin(), available.end(),
-                         [](const auto &a, const auto &b) { return a.amount > b.amount; });
-        for (const auto &n : available) {
-            result.native_inputs.push_back(n);
-            result.selected += n.amount;
-            const auto actions = std::max<size_t>(2, result.native_inputs.size());
-            const auto &script = result.payment->payout_script;
-            const auto payout_bytes = script.empty() ? 0 : 12 + script.size();
-            result.fee = FeeAtRate(rate, 19 + 9 + payout_bytes + 4 + orchard::BundleBytesForActions(actions));
-            if (result.selected >= result.payment->amount &&
-                result.selected - result.payment->amount >= result.fee)
-                break;
-            if (result.native_inputs.size() == 8)
-                break;
-        }
-        if (result.selected < result.payment->amount ||
-            result.selected - result.payment->amount < result.fee)
-            return result;
-        crypto::CSHA256 digest;
-        const std::string_view label = result.payment->payout_script.empty() ? "DIN/wallet/payment-quote/v1" : "DIN/wallet/withdrawal-quote/v1";
-        digest.Write(reinterpret_cast<const uint8_t *>(label.data()), label.size())
-            .Write(domain.genesis_wire.data(), 32)
-            .Write(key.data(), key.size());
-        digest.Write(point.checkpoint.anchor.begin(), 32);
-        BindDestination(digest, *result.payment);
-        AmountHash(digest, result.fee);
-        for (const auto &n : result.native_inputs)
-            digest.Write(n.nullifier.data(), 32);
-        digest.Finalize(result.quote.data());
-        return result;
+    while (scan->applied > target) {
+        --scan->applied;
+        step(blocks[scan->applied], !blocks[scan->applied].connect);
     }
-    // Ignore reservations that the wallet already observed on the selected chain,
-    // and those of old payments that the next block can no longer take.
-    const bool open = consensus::DineroShieldedActive(domain.network_code, result.height + 1);
-    std::set<Hash> reserved;
-    for (const auto &[id, entry] : account.Operations().Entries())
-        if (!account.Observations().contains(id) && !(open && OrchardOperationQueue::IsOldFormat(entry)))
-            reserved.insert(entry.nullifiers.begin(), entry.nullifiers.end());
-    auto eligible = account.Scan().Notes();
-    std::erase_if(eligible, [&](const auto &item) {
-        return reserved.contains(Key(item.note->Facts().nullifier));
-    });
-    std::sort(eligible.begin(), eligible.end(), [](const auto &left, const auto &right) {
-        const auto &a = left.note->Facts();
-        const auto &b = right.note->Facts();
-        if (a.amount != b.amount)
-            return a.amount > b.amount;
-        return Key(a.nullifier) < Key(b.nullifier);
-    });
-    // Sweep as many notes as can cover their own proof fee. Pair small notes
-    // with larger ones so affordable notes cannot get stuck behind dust.
-    for (size_t count = std::min<size_t>(8, eligible.size()); count > 0 && result.inputs.empty();
-         --count) {
+    if (scan->cursor != at)
+        scan->cursor = at;
+    std::lock_guard lock(kept.mutex);
+    if (kept.generation == generation) {
+        kept.wallet = &wallet;
+        kept.session = session;
+        kept.accounts.insert_or_assign(account, RememberedScans::Entry{id, origin, scan});
+    }
+    return scan;
+}
+namespace {
+struct Update {
+    std::vector<ScannedOrchardNote> inputs;
+    uint64_t selected = 0, fee = 0;
+};
+// Takes the next notes to move out of `eligible`, which is sorted by falling amount:
+// as many as can cover their own proof fee. Small notes are paired with larger ones
+// so that affordable notes cannot get stuck behind dust. Empty when none can.
+Update TakeUpdate(std::vector<ScannedOrchardNote> &eligible, double rate) {
+    Update result;
+    for (size_t count = std::min<size_t>(8, eligible.size()); count > 0; --count) {
         const uint64_t actions = std::max<size_t>(2, count);
         const uint64_t bytes = 19 + 9 + 8 + 64 + 2 * (8 + 4 + 32 + 2720) + (actions + 2) * (884 + 2272);
         const auto fee = FeeAtRate(rate, bytes);
@@ -201,25 +302,154 @@ DineroWalletView ReadDineroWallet(const RuntimeAccountReplay &replay, const Orch
                 continue;
             result.inputs.assign(eligible.begin(), eligible.begin() + large);
             result.inputs.insert(result.inputs.end(), eligible.end() - small, eligible.end());
+            eligible.erase(eligible.end() - small, eligible.end());
+            eligible.erase(eligible.begin(), eligible.begin() + large);
+            result.selected = value;
             result.fee = fee;
-            break;
+            return result;
         }
     }
-    if (result.inputs.empty())
+    return result;
+}
+}
+DineroUpdatePlan PlanDineroUpdates(const OrchardAccountState &account, uint8_t network, uint32_t next,
+                                   double rate, const std::set<Hash> &pending) {
+    // Ignore reservations that the wallet already observed on the selected chain,
+    // and those of old payments that the next block can no longer take.
+    const bool open = consensus::DineroShieldedActive(network, next);
+    std::set<Hash> reserved;
+    for (const auto &[id, entry] : account.Operations().Entries())
+        if (!account.Observations().contains(id) && !(open && OrchardOperationQueue::IsOldFormat(entry)))
+            reserved.insert(entry.nullifiers.begin(), entry.nullifiers.end());
+    auto eligible = account.Scan().Notes();
+    std::erase_if(eligible, [&](const auto &item) {
+        const auto nullifier = Key(item.note->Facts().nullifier);
+        return reserved.contains(nullifier) || pending.contains(nullifier);
+    });
+    std::sort(eligible.begin(), eligible.end(), [](const auto &left, const auto &right) {
+        const auto &a = left.note->Facts();
+        const auto &b = right.note->Facts();
+        if (a.amount != b.amount)
+            return a.amount > b.amount;
+        return Key(a.nullifier) < Key(b.nullifier);
+    });
+    DineroUpdatePlan plan;
+    for (auto update = TakeUpdate(eligible, rate); !update.inputs.empty(); update = TakeUpdate(eligible, rate)) {
+        plan.receiving += update.selected - update.fee;
+        plan.fees += update.fee;
+        if (++plan.count == 1) {
+            plan.inputs = std::move(update.inputs);
+            plan.selected = update.selected;
+            plan.fee = update.fee;
+        }
+    }
+    for (const auto &item : eligible)
+        plan.too_small += item.note->Facts().amount;
+    return plan;
+}
+DineroWalletView ReadDineroWallet(const RuntimeAccountReplay &replay, const OrchardAccountState &account,
+                                  std::shared_ptr<const DineroPoolScan> pool, const DineroViewingKey &key,
+                                  double rate, const std::set<Hash> &pending,
+                                  std::optional<DineroPayment> payment) {
+    DineroWalletView result;
+    const auto domain = replay.Profile().domain;
+    Check(domain.network_code == 2, "Dinero shielded migration is enabled on regtest");
+    const auto point = replay.Point(replay.Head());
+    Check(account.Scan().Checkpoint() == point.checkpoint && pool && pool->cursor == replay.Head(),
+          "Wallet is still synchronizing");
+    result.pool = std::move(pool);
+    result.height = point.checkpoint.height;
+    result.address = key.ReceiveAddress(domain.network_code);
+    char change[91]{};
+    Check(dinero_shielded_v2_change_address(key.bytes.data(), domain.network_code, change) == 0,
+          "Cannot derive Dinero address");
+    result.change = change;
+    result.payment = std::move(payment);
+    if (result.payment) {
+        const auto &pay = *result.payment;
+        Check(
+            pay.amount && pay.amount <= orchard::kMaxMoneyUna &&
+                (!pay.payout_script.empty() || dinero_shielded_v2_check_receiver(reinterpret_cast<const uint8_t *>(pay.address.data()),
+                                                  pay.address.size(), domain.network_code) == 0),
+            "Invalid Dinero shielded destination or amount");
+    }
+    std::vector<DineroOwnedNote> available;
+    for (const auto &note : result.pool->notes) {
+        if (note.spent_height)
+            continue;
+        if (pending.contains(note.nullifier)) {
+            result.pending += note.amount;
+            continue;
+        }
+        result.available += note.amount;
+        available.push_back(note);
+    }
+    std::stable_sort(available.begin(), available.end(),
+                     [](const auto &a, const auto &b) { return a.amount > b.amount; });
+    const auto spend_fee = [&](size_t inputs, size_t script) {
+        const auto payout = script ? 12 + script : 0;
+        return FeeAtRate(rate, 19 + 9 + payout + 4 + orchard::BundleBytesForActions(std::max<size_t>(2, inputs)));
+    };
+    {
+        uint64_t most = 0;
+        const auto script = result.payment ? result.payment->payout_script.size() : 0;
+        for (size_t i = 0; i < std::min<size_t>(8, available.size()); ++i) {
+            most += available[i].amount;
+            if (const auto fee = spend_fee(i + 1, script); most > fee)
+                result.largest_payment = std::max(result.largest_payment, most - fee);
+        }
+    }
+    result.updates = PlanDineroUpdates(account, domain.network_code, result.height + 1, rate, pending);
+    if (result.payment) {
+        for (const auto &n : available) {
+            result.native_inputs.push_back(n);
+            result.selected += n.amount;
+            result.fee = spend_fee(result.native_inputs.size(), result.payment->payout_script.size());
+            if (result.selected >= result.payment->amount &&
+                result.selected - result.payment->amount >= result.fee)
+                break;
+            if (result.native_inputs.size() == 8)
+                break;
+        }
+        if (result.selected < result.payment->amount ||
+            result.selected - result.payment->amount < result.fee)
+            return result;
+        for (const auto &n : result.native_inputs) {
+            const auto block = replay.Block(n.place);
+            Check(bool(block), "Selected block body unavailable");
+            for (const auto &tx : block->Transactions())
+                if (tx.IsOrchard() && tx.Orchard().Txid() == n.txid)
+                    result.sources.push_back(
+                        std::make_shared<const std::vector<uint8_t>>(tx.Orchard().CanonicalBytes()));
+        }
+        Check(result.sources.size() == result.native_inputs.size(), "Owned Dinero transaction unavailable");
+        crypto::CSHA256 digest;
+        const std::string_view label = result.payment->payout_script.empty() ? "DIN/wallet/payment-quote/v1" : "DIN/wallet/withdrawal-quote/v1";
+        digest.Write(reinterpret_cast<const uint8_t *>(label.data()), label.size())
+            .Write(domain.genesis_wire.data(), 32)
+            .Write(key.bytes.data(), key.bytes.size());
+        digest.Write(point.checkpoint.anchor.begin(), 32);
+        BindDestination(digest, *result.payment);
+        AmountHash(digest, result.fee);
+        for (const auto &n : result.native_inputs)
+            digest.Write(n.nullifier.data(), 32);
+        digest.Finalize(result.quote.data());
         return result;
+    }
+    const auto &inputs = result.updates.inputs;
+    if (inputs.empty())
+        return result;
+    result.selected = result.updates.selected;
+    result.fee = result.updates.fee;
     crypto::CSHA256 digest;
     constexpr std::string_view label = "DIN/wallet/migration-quote/v1";
     digest.Write(reinterpret_cast<const uint8_t *>(label.data()), label.size())
         .Write(domain.genesis_wire.data(), 32)
-        .Write(key.data(), key.size());
-    digest.Write(result.inputs.front().witness->Facts().root, 32);
+        .Write(key.bytes.data(), key.bytes.size());
+    digest.Write(inputs.front().witness->Facts().root, 32);
     AmountHash(digest, result.fee);
-    for (const auto &item : result.inputs) {
-        const auto &facts = item.note->Facts();
-        Check(facts.amount <= orchard::kMaxMoneyUna - result.selected, "Invalid historical note value");
-        result.selected += facts.amount;
-        digest.Write(facts.nullifier, 32);
-    }
+    for (const auto &item : inputs)
+        digest.Write(item.note->Facts().nullifier, 32);
     digest.Finalize(result.quote.data());
     return result;
 }
@@ -253,8 +483,8 @@ std::vector<uint8_t> SignDineroWalletTransaction(WalletManager::DatabaseLease &l
         transaction.Commit();
         return saved;
     }
-    Check(requested == view.quote && view.selected > view.fee,
-          "The reviewed notes or fee changed, or funds are insufficient");
+    if (requested != view.quote || view.selected <= view.fee)
+        throw DineroQuoteChanged("The reviewed notes or fee changed, or funds are insufficient");
     dinero_shielded_v2_build_request request{};
     request.seed = seed.data();
     request.seed_len = seed.size();
@@ -265,7 +495,7 @@ std::vector<uint8_t> SignDineroWalletTransaction(WalletManager::DatabaseLease &l
     std::copy(domain.genesis_wire.begin(), domain.genesis_wire.end(), request.genesis);
     request.fee = view.fee;
     std::vector<dinero_shielded_v2_witness> witnesses;
-    for (const auto &item : view.inputs) {
+    for (const auto &item : view.updates.inputs) {
         const auto raw = item.origin->Transaction().HistoricalBundle();
         const auto &witness = item.witness->Facts();
         dinero_shielded_v2_witness input{};
@@ -281,22 +511,25 @@ std::vector<uint8_t> SignDineroWalletTransaction(WalletManager::DatabaseLease &l
         witnesses.push_back(input);
     }
     std::vector<dinero_shielded_v2_payment> payments;
-    auto add_output = [&](const std::string &address, uint64_t amount) {
+    auto add_output = [&](const std::string &address, uint64_t amount, const std::array<uint8_t, 512> &memo) {
         dinero_shielded_v2_payment p{};
+        std::copy(memo.begin(), memo.end(), p.memo);
         Check(address.size() < sizeof(p.address), "Invalid Dinero receiver");
         std::copy(address.begin(), address.end(), p.address);
         p.amount = amount;
         payments.push_back(p);
     };
     if (view.payment) {
-        for (const auto &n : view.native_inputs) {
+        const auto &leaves = view.pool->leaves;
+        for (size_t i = 0; i < view.native_inputs.size(); ++i) {
+            const auto &n = view.native_inputs[i];
             dinero_shielded_v2_witness input{};
-            input.source = n.source->data();
-            input.source_len = n.source->size();
+            input.source = view.sources.at(i)->data();
+            input.source_len = view.sources[i]->size();
             input.index = n.index;
             input.position = n.position;
             Hash root{};
-            Check(dinero_shielded_v2_path(view.leaves.front().data(), view.leaves.size(), n.position,
+            Check(dinero_shielded_v2_path(leaves.front().data(), leaves.size(), n.position,
                                           root.data(), input.siblings) == 0,
                   "Cannot reconstruct Dinero witness");
             if (witnesses.empty())
@@ -305,12 +538,12 @@ std::vector<uint8_t> SignDineroWalletTransaction(WalletManager::DatabaseLease &l
             witnesses.push_back(input);
         }
         if (!withdraw)
-            add_output(view.payment->address, view.payment->amount);
+            add_output(view.payment->address, view.payment->amount, view.payment->memo);
         const auto change = view.selected - view.fee - view.payment->amount;
         if (change)
-            add_output(view.address, change);
+            add_output(view.change, change, {});
     } else {
-        add_output(view.address, view.selected - view.fee);
+        add_output(view.change, view.selected - view.fee, {});
     }
     request.inputs = witnesses.data();
     request.input_count = witnesses.size();

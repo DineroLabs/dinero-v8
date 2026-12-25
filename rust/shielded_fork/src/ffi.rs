@@ -62,12 +62,32 @@ pub unsafe extern "C" fn dinero_shielded_v2_receive_address(
     index: u32,
     out: *mut [u8; 91],
 ) -> i32 {
+    unsafe { own_address(key, id, index, Scope::External, out) }
+}
+
+/// Where the wallet sends its own change and the notes it moves out of the old pool.
+#[no_mangle]
+pub unsafe extern "C" fn dinero_shielded_v2_change_address(
+    key: *const [u8; 96],
+    id: u8,
+    out: *mut [u8; 91],
+) -> i32 {
+    unsafe { own_address(key, id, 0, Scope::Internal, out) }
+}
+
+unsafe fn own_address(
+    key: *const [u8; 96],
+    id: u8,
+    index: u32,
+    scope: Scope,
+    out: *mut [u8; 91],
+) -> i32 {
     boundary(|| {
         if key.is_null() || out.is_null() {
             return Err(Status::NullArgument);
         }
         let full = FullViewingKey::from_bytes(unsafe { &*key }).ok_or(Status::Encoding)?;
-        let text = wallet::encode_address(full.address_at(index, Scope::External), network(id)?);
+        let text = wallet::encode_address(full.address_at(index, scope), network(id)?);
         let mut encoded = [0u8; 91];
         encoded[..text.len()].copy_from_slice(text.as_bytes());
         unsafe { out.write(encoded) };
@@ -166,6 +186,7 @@ impl Witness {
 pub struct Payment {
     amount: u64,
     address: [u8; 91],
+    memo: [u8; 512],
 }
 
 #[repr(C)]
@@ -258,6 +279,7 @@ unsafe fn build_for_wallet(
                 chain.network,
             )?,
             payment.amount,
+            payment.memo,
         ))
     })
     .collect::<Result<Vec<_>, Status>>()?;
@@ -293,7 +315,10 @@ unsafe fn build_for_wallet(
                 .ok_or(Status::Money)?;
             notes.push((note, path));
         }
-        let (dest, amount) = outputs[0];
+        let (dest, amount, memo) = outputs[0];
+        if memo != [0; 512] {
+            return Err(Status::Format);
+        }
         if total.checked_sub(fee) != Some(amount) {
             return Err(Status::BalanceMismatch);
         }

@@ -201,7 +201,7 @@ pub fn pay(
     chain: ChainDomain,
     key: &candidate::keys::SpendingKey,
     notes: &[(candidate::Note, candidate::tree::MerklePath)],
-    outputs: &[(candidate::Address, u64)],
+    outputs: &[(candidate::Address, u64, [u8; 512])],
     fee: u64,
     rng: &mut impl CryptoRng,
 ) -> Result<Transaction, Status> {
@@ -212,7 +212,7 @@ pub(super) fn spend(
     chain: ChainDomain,
     key: &candidate::keys::SpendingKey,
     notes: &[(candidate::Note, candidate::tree::MerklePath)],
-    outputs: &[(candidate::Address, u64)],
+    outputs: &[(candidate::Address, u64, [u8; 512])],
     fee: u64,
     payout: Option<super::Payout>,
     rng: &mut impl CryptoRng,
@@ -251,7 +251,7 @@ pub(super) fn spend(
         .filter(|v| *v <= MAX_MONEY)
         .ok_or(Status::Money)?;
     let ovk = fvk.to_ovk(candidate::keys::Scope::External);
-    for &(receiver, amount) in outputs {
+    for &(receiver, amount, memo) in outputs {
         if amount == 0 {
             return Err(Status::Money);
         }
@@ -264,7 +264,7 @@ pub(super) fn spend(
                 Some(ovk.clone()),
                 receiver,
                 candidate::value::NoteValue::from_raw(amount),
-                [0; 512],
+                memo,
             )
             .map_err(|_| Status::Format)?;
     }
@@ -331,22 +331,42 @@ fn exit_witness(
     Ok((note, witness))
 }
 
+/// An output that one of the wallet's own keys opened.
+pub struct Received {
+    pub index: usize,
+    pub note: candidate::Note,
+    pub memo: [u8; 512],
+    pub external: bool,
+}
+
 /// Trial-decrypt both scopes using a local viewing key. The wallet alone learns each note value.
 pub fn scan(
     tx: &Transaction,
     fvk: &candidate::keys::FullViewingKey,
 ) -> Vec<(usize, candidate::Note)> {
+    let received = receive(tx, fvk).into_iter();
+    received.map(|found| (found.index, found.note)).collect()
+}
+
+/// The same scan, with the memo and the scope of the receiving address.
+pub fn receive(tx: &Transaction, fvk: &candidate::keys::FullViewingKey) -> Vec<Received> {
     use candidate::keys::{PreparedIncomingViewingKey, Scope};
-    let keys = [Scope::External, Scope::Internal]
-        .map(|scope| PreparedIncomingViewingKey::new(&fvk.to_ivk(scope)));
+    let keys = [(Scope::External, true), (Scope::Internal, false)]
+        .map(|(scope, external)| (PreparedIncomingViewingKey::new(&fvk.to_ivk(scope)), external));
     tx.new_actions()
         .iter()
         .enumerate()
         .filter_map(|(idx, action)| {
             let domain = candidate::note_encryption::OrchardDomain::for_action(action);
-            keys.iter().find_map(|key| {
-                zcash_note_encryption::try_note_decryption(&domain, key, action)
-                    .map(|(note, _, _)| (idx, note))
+            keys.iter().find_map(|(key, external)| {
+                zcash_note_encryption::try_note_decryption(&domain, key, action).map(
+                    |(note, _, memo)| Received {
+                        index: idx,
+                        note,
+                        memo,
+                        external: *external,
+                    },
+                )
             })
         })
         .collect()

@@ -104,7 +104,7 @@ def check_observer(sender, ids, quotes):
         shutil.rmtree(observer.root)
 
 
-def widget_submit(node, binary, amount, fee, recipient=None, change=None):
+def widget_submit(node, binary, amount, fee, recipient=None):
     def display(una):
         return f"{una//100000000}.{una%100000000:08d}"
 
@@ -118,7 +118,7 @@ def widget_submit(node, binary, amount, fee, recipient=None, change=None):
         display(fee),
     ]
     if recipient:
-        args.extend([recipient, display(change)])
+        args.append(recipient)
     proc = subprocess.run(
         args,
         env={
@@ -176,7 +176,7 @@ def check_withdrawal(sender, miner, widget):
         assert offer["change_una"] == before - amount - fee
         reviewed = {**params, "quote": offer["quote"]}
         qt_id = (
-            widget_submit(sender, widget, amount, fee, address, offer["change_una"])
+            widget_submit(sender, widget, amount, fee, address)
             if widget
             else None
         )

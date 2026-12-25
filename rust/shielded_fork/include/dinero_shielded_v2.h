@@ -14,6 +14,9 @@ int32_t dinero_shielded_v2_viewing_key(const uint8_t *seed, size_t seed_len,
 int32_t dinero_shielded_v2_receive_address(const uint8_t viewing_key[96],
                                            uint8_t network, uint32_t index,
                                            char out[91]);
+/* The account's own change address. Never hand it out. */
+int32_t dinero_shielded_v2_change_address(const uint8_t viewing_key[96],
+                                          uint8_t network, char out[91]);
 
 /* Public consensus effects. Historical exit nullifiers retain their original
  * identifiers. Native nullifiers and anchor lookups use separate index domains. */
@@ -36,7 +39,12 @@ typedef struct {
     uint32_t len;
     uint8_t bytes[1073];
 } dinero_shielded_v2_frontier;
-typedef struct { uint64_t amount; uint32_t index, reserved; uint8_t nullifier[32]; } dinero_shielded_v2_note;
+/* external: the receiver was one that the account hands out, not its own change address. */
+typedef struct {
+    uint64_t amount;
+    uint32_t index, external;
+    uint8_t nullifier[32], recipient[43], memo[512];
+} dinero_shielded_v2_note;
 /* Wallet-only scan of an already authenticated transaction and its native tree. */
 int32_t dinero_shielded_v2_notes(const uint8_t*, size_t, const uint8_t viewing_key[96],
                                 dinero_shielded_v2_note out[8], uint32_t* count);
@@ -71,7 +79,7 @@ typedef struct {
     uint8_t siblings[32][32];
 } dinero_shielded_v2_witness;
 
-typedef struct { uint64_t amount; char address[91]; } dinero_shielded_v2_payment;
+typedef struct { uint64_t amount; char address[91]; uint8_t memo[512]; /* All zero means none. */ } dinero_shielded_v2_payment;
 typedef struct {
     const uint8_t *seed;
     size_t seed_len;

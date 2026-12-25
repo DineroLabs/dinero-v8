@@ -408,7 +408,7 @@ fn a_funded_note_can_be_spent_and_a_full_pool_refuses_more() {
         domain(),
         &wallet::spending_key(&SEED, 0).unwrap(),
         &[(note, path)],
-        &[(receiver(), DEPOSIT - 50)],
+        &[(receiver(), DEPOSIT - 50, [0; 512])],
         50,
         &mut <rand::rngs::StdRng as rand::SeedableRng>::from_seed([0x13; 32]),
     )

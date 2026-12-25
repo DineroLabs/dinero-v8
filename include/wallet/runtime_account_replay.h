@@ -34,6 +34,12 @@ public:
     BlockHandle Block(uint64_t sequence) const;
     StateHandle State(uint64_t sequence) const;
     AuthorizationHandle Authorizations(uint64_t sequence) const;
+    // Every place in this record where a block with Dinero pool transactions was
+    // connected or disconnected, in order. Sequence 0 is the revalidated prefix,
+    // which holds one block per height. A wallet scan reads only these blocks.
+    struct DineroBlock {uint64_t sequence;uint32_t height;bool connect;};
+    std::span<const DineroBlock> DineroBlocks() const;
+    BlockHandle Block(const DineroBlock&) const;
     // A separately revalidated pre-outbox prefix never manufactures local
     // delivery events. These observations are for uncertified recovery scans;
     // only Event/AdvanceDelivery may advance a canonical receipt.

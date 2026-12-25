@@ -44,6 +44,10 @@ public:
     bool hasCoin(const OutPoint& p) const override{return coins.contains(p);}
     uint32_t getHeight() const override{return height;}
 };
+bool HasDinero(const OrchardBlockCandidate& block) {
+    return std::any_of(block.Transactions().begin(),block.Transactions().end(),
+        [](const auto& tx){return tx.IsOrchard()&&tx.Orchard().IsDinero();});
+}
 std::vector<VerifiedOrchardAuthorizations> Authorize(const RuntimeOutboxEvent& e,const OrchardBlockCandidate& block) {
     const auto& frame=*e.orchard_replay;
     const auto undo=UndoRecord::Deserialize(frame.coin_undo);
@@ -109,6 +113,7 @@ struct RuntimeAccountReplay::Data {
     };
     RuntimeOutboxCursor head;uint32_t activation=0;orchard::SigningDomain domain;
     uint256 origin;uint32_t prefix_height=0;
+    std::vector<DineroBlock> dinero;
     // Lookups (Point/State/Authorizations through the index) run thousands of
     // times per wallet read. Keep their three statements prepared rather than
     // re-parsing SQL on every Get: on the owner's Mac sqlite3Prepare was about
@@ -348,6 +353,7 @@ std::shared_ptr<const RuntimeAccountReplay> RuntimeAccountReplay::BuildWithActiv
             node.anchors=data->membership.With(parent.anchors,Data::MembershipKey(node.checkpoint.anchor));batch.Commit();
         }
         data->Put(c.block_hash,node);data->index.Set(Data::PrefixHeightKey(height),{c.block_hash.data,32});
+        if(HasDinero(*step.block))data->dinero.push_back({0,height,true});
     }
     Require(data->PrefixHash(data->prefix_height)==e.context.parent_hash&&
         data->At(e.context.parent_hash).checkpoint==*e.orchard_replay->parent);
@@ -404,11 +410,15 @@ std::shared_ptr<const RuntimeAccountReplay> RuntimeAccountReplay::BuildTail(std:
                         previous->orchard_replay&&previous->orchard_replay->coin_undo==frame.coin_undo&&
                         previous->orchard_replay->branch_mtp==frame.branch_mtp);
                 } else data->Put(e.context.block_hash,node);
+                if(HasDinero(*block))data->dinero.push_back({sequence,e.context.height,true});
             }else{
                 const auto& node=data->At(before);const auto previous=data->ReadEvent(node.event_sequence);
                 Require(node.state&&previous->body==e.body&&node.checkpoint==frame.next&&data->states.Load(*node.state)->Parent()==frame.parent&&
                     previous->orchard_replay&&previous->orchard_replay->coin_undo==frame.coin_undo&&
                     previous->orchard_replay->branch_mtp==frame.branch_mtp);
+                if(std::any_of(data->dinero.begin(),data->dinero.end(),[&](const auto& known){
+                        return known.connect&&known.sequence==node.event_sequence;}))
+                    data->dinero.push_back({sequence,e.context.height,false});
             }
         }else{
             auto decoded=dinero::Block::Deserialize(e.body);Require(decoded.has_value());
@@ -546,6 +556,10 @@ bool RuntimeAccountReplay::IsAncestorOf(RuntimeOutboxCursor cursor,const uint256
 }
 RuntimeAccountReplay::BlockHandle RuntimeAccountReplay::Block(uint64_t sequence) const{
     const auto& n=data_->At(Event(sequence)->context.block_hash);Require(bool(n.state));return data_->ReadBody(n).orchard;
+}
+std::span<const RuntimeAccountReplay::DineroBlock> RuntimeAccountReplay::DineroBlocks() const{return data_->dinero;}
+RuntimeAccountReplay::BlockHandle RuntimeAccountReplay::Block(const DineroBlock& block) const{
+    return block.sequence?Block(block.sequence):PrefixStep(block.height).block;
 }
 RuntimeAccountReplay::StateHandle RuntimeAccountReplay::State(uint64_t sequence) const{
     const auto& n=data_->At(Event(sequence)->context.block_hash);Require(bool(n.state));return data_->states.Load(*n.state);
