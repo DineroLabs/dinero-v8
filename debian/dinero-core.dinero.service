@@ -49,6 +49,13 @@ PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
 ReadWritePaths=/var/lib/dinero
+# Nothing in a folder the daemon can write to may be run as a program. Name
+# every such folder: "/" alone leaves ReadWritePaths= and /tmp executable.
+# A helper program set in dinero.conf (seeder.binary, embeddedtorpath) needs
+# its own ExecPaths= line in a drop-in. Needs systemd 248 or newer; older
+# versions ignore these two settings.
+NoExecPaths=/ /var/lib/dinero /tmp /var/tmp /dev/shm
+ExecPaths=/usr/bin/dinerod /usr/lib -/usr/lib64 -/lib -/lib64
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes

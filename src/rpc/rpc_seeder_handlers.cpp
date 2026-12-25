@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include "rpc/rpc_seeder_handlers.h"
+#include "rpc/caller_path.h"
 
 #include "config/seed_nodes.h"
 #include "daemon/services/config_service.h"
@@ -426,6 +427,41 @@ SeederRunConfig BuildRunConfig(dinero::ConfigService* config,
     return cfg;
 }
 
+bool IsInside(const std::filesystem::path& root, const std::filesystem::path& path) {
+    const auto below = BelowRoot(root, path);
+    return below != path.begin() && below != path.end();
+}
+
+// Files the seeder writes stay in its own folder, and the program it runs is
+// installed software, never a file from the node's data directory.
+// Returns an empty string when the configuration is acceptable.
+std::string CheckAndResolvePaths(dinero::ConfigService* config, SeederRunConfig& cfg) {
+    namespace fs = std::filesystem;
+    const std::string datadir = config ? config->DataDir() : std::string(".");
+    std::error_code ec;
+    const fs::path data_root = ResolveFolder(datadir, ec);
+    if (ec) return "cannot resolve the data directory";
+    const fs::path seeder_root = ResolveFolder(SeederDir(config), ec);
+    if (ec) return "cannot resolve the seeder folder";
+
+    for (std::string* file : {&cfg.state_path, &cfg.output_path, &cfg.log_path}) {
+        const auto resolved = ResolveCallerPath(*file, datadir);
+        if (!resolved) return resolved.error;
+        if (!IsInside(seeder_root, resolved.path) || fs::is_symlink(resolved.path, ec))
+            return "seeder files must be inside " + seeder_root.string();
+        *file = resolved.path.string();
+    }
+
+    if (cfg.binary_path.empty()) return {};  // Start() reports this
+    // Judge both the name that is given and the file it finally leads to.
+    const fs::path given(cfg.binary_path);
+    const fs::path named = ResolveFolder(given.parent_path().empty() ? fs::path(".") : given.parent_path(), ec) / given.filename();
+    const fs::path real = ec ? fs::path() : fs::weakly_canonical(named, ec);
+    if (ec || IsInside(data_root, named) || IsInside(data_root, real))
+        return "seeder.binary must be outside the data directory";
+    return {};
+}
+
 }  // namespace
 
 din::Json HandleSeederStatus(dinero::ConfigService* /*config*/) {
@@ -437,7 +473,10 @@ din::Json HandleSeederStart(dinero::ConfigService* config,
     if (!params.isObject()) {
         return Error(-8, "seeder.start expects an object parameter");
     }
-    return SeederController().Start(BuildRunConfig(config, params));
+    SeederRunConfig cfg = BuildRunConfig(config, params);
+    const std::string refused = CheckAndResolvePaths(config, cfg);
+    if (!refused.empty()) return Error(-8, refused);
+    return SeederController().Start(cfg);
 }
 
 din::Json HandleSeederStop(dinero::ConfigService* config) {

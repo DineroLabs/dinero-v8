@@ -22,6 +22,7 @@
 // Order matters: include daemon_context.h AFTER rpc_registry.h
 // so the forward declaration gets replaced with the full definition
 #include "din_json.h"
+#include "rpc/caller_path.h"
 #include "rpc/rpc_registry.h"
 #include "rpc/legacy_transparent_freshness.h"
 #include "daemon/daemon_context.h"  // Full DaemonContext definition (replaces forward decl)
@@ -1776,6 +1777,12 @@ din::Json rpc_context_utreexo_dumpforestinternal(const ExecutionContext& ctx, co
     }
 
     const std::string output_path = params[0].as<std::string>();
+    const auto target = dinero::rpc::ResolveNewFile(output_path, dinero::rpc::RpcDataDir(ctx));
+    if (!target) {
+        result["error"] = target.error;
+        result["code"] = -32602;
+        return result;
+    }
     // Structural dump of the live forest under the shared lock (audit: forest UAF).
     std::string dump;
     {
@@ -1783,7 +1790,7 @@ din::Json rpc_context_utreexo_dumpforestinternal(const ExecutionContext& ctx, co
         dump = utxo_set->GetForest().dumpInternalState();
     }
 
-    std::ofstream out(output_path, std::ios::trunc);
+    std::ofstream out(target.path, std::ios::trunc);
     if (!out) {
         result["error"] = "Failed to open output path: " + output_path;
         result["code"] = -32603;
@@ -1862,9 +1869,16 @@ static din::Json rpc_context_dumptxoutset(const ExecutionContext& ctx, const din
             result["error"]["message"] = "Usage: blockchain.dumptxoutset <path> [compact]";
             return result;
         }
+        const auto target = dinero::rpc::ResolveNewFile(
+            snapshot_path, dinero::rpc::RpcDataDir(ctx), dinero::rpc::HiddenName::AllowDat);
+        if (!target) {
+            result["error"]["code"] = -32602;
+            result["error"]["message"] = target.error;
+            return result;
+        }
         // Compact export changes the artifact, never the live full-node owner.
         // Before Orchard the shared legacy format remains unchanged.
-        auto export_result = chainstate->ExportSnapshot(snapshot_path, params.size() == 2);
+        auto export_result = chainstate->ExportSnapshot(target.path, params.size() == 2);
 
         if (!export_result.success) {
             result["error"]["code"] = -1;

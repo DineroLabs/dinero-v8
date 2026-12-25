@@ -11,8 +11,18 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 
 from snapshot_transport import inspect
+
+# The publisher key was replaced on 2026-12-24. The earlier key stays valid
+# only for release snapshots that already existed then. The catalog pins the
+# exact bytes of each of them, so that key cannot admit anything new.
+RETIRED_PUBLISHER_KEY = """-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAlFOdW71hOC7Q5Y0bYRLDvyFtv8ddU9Tf4a8dbr1Y4Yw=
+-----END PUBLIC KEY-----
+"""
+RETIRED_PUBLISHER_KEY_LAST_HEIGHT = 210111
 
 
 def full_v6_pin(catalog_path: Path, fallback_height: int | None = None) -> dict:
@@ -94,16 +104,36 @@ def verify_recent_fallback(payload: Path, manifest_path: Path, catalog_path: Pat
     return verify_pinned(payload, manifest_path, pin, expected_name)
 
 
+def _signed_by(key: Path, manifest: Path, signature: Path) -> bool:
+    return subprocess.run(
+        ["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", str(key),
+         "-rawin", "-in", str(manifest), "-sigfile", str(signature)],
+        capture_output=True, check=False).returncode == 0
+
+
+def publisher_signature_valid(manifest: Path, signature: Path,
+                              publisher_key: Path | None = None) -> bool:
+    """Check a publisher signature. The caller also checks the payload's pin."""
+    key = publisher_key or Path(__file__).with_name("fleet-publisher-ed25519.pub.pem")
+    if _signed_by(key, manifest, signature):
+        return True
+    if publisher_key is not None:
+        return False
+    with tempfile.TemporaryDirectory(prefix="dinero-publisher-key-") as work:
+        retired = Path(work) / "retired.pub.pem"
+        retired.write_text(RETIRED_PUBLISHER_KEY, encoding="ascii")
+        if not _signed_by(retired, manifest, signature):
+            return False
+    identity = json.loads(manifest.read_text(encoding="utf-8")).get("snapshot")
+    height = identity.get("height") if isinstance(identity, dict) else None
+    return type(height) is int and 0 < height <= RETIRED_PUBLISHER_KEY_LAST_HEIGHT
+
+
 def verify_publisher(normalized_manifest: Path, publisher_manifest: Path,
                      publisher_signature: Path, expected_name: str,
                      publisher_key: Path | None = None) -> None:
     """Bind the unsigned runtime manifest to signed original publisher bytes."""
-    key = publisher_key or Path(__file__).with_name("fleet-publisher-ed25519.pub.pem")
-    result = subprocess.run(
-        ["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", str(key),
-         "-rawin", "-in", str(publisher_manifest), "-sigfile", str(publisher_signature)],
-        capture_output=True, check=False)
-    if result.returncode != 0:
+    if not publisher_signature_valid(publisher_manifest, publisher_signature, publisher_key):
         raise ValueError("publisher manifest signature verification failed")
     original = json.loads(publisher_manifest.read_text(encoding="utf-8"))
     normalized = json.loads(normalized_manifest.read_text(encoding="utf-8"))

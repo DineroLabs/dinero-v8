@@ -16,6 +16,27 @@ wallets use the same keys and notes.
   `safemode.exit`. The alarm no longer waits for the built-in miner.
 - `setnetworkactive false` also refuses a peer that was still in its handshake.
 - A brand-new data folder opens RPC only after its short set-up pass.
+- Requests that read or write a file on the node's computer follow one set of
+  rules: no hidden folders, no links, and no replacing of other files. PSBT
+  files must end in `.psbt`. A repeated PSBT or CSV export to the same file
+  still works. Wallet key dumps are readable only by their owner.
+- `seeder.start` keeps its files in the seeder folder and does not run a
+  program from the data folder.
+- Only one transaction index rebuild runs at a time.
+- The packaged Linux service lets the node run installed programs only. If you
+  set `seeder.binary` or `embeddedtorpath`, add its path to `ExecPaths` in a
+  drop-in for `dinero.service`.
+- The Linux server package answers RPC and WebSocket requests on the server
+  itself only, and its installer no longer opens those ports in the firewall.
+  If you installed an earlier package, set `rpcbind` and `rpcallowip` to
+  `127.0.0.1` in `/etc/dinero/dinero.conf`, set `wsbind` to `127.0.0.1`, and
+  remove the firewall rules for ports 20998 and 22999.
+- The server package's `dinero-snapshot-fetch.sh` downloads the full snapshot
+  of the latest release, now block 210,111, instead of the one at block
+  128,475.
+- Snapshots published from now on are signed with a new key. The server
+  package's `dinero-snapshot-fetch.sh --require-publisher-signature` accepts
+  only that key.
 - Fresh desktop installations use the full snapshot at block 210,111. The
   installer retains the earlier recovery snapshots, including block 206,275.
 

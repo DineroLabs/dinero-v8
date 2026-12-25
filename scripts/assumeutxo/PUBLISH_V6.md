@@ -10,7 +10,10 @@ The staging and serving paths include the profile. Compact iOS snapshots use
 `/var/www/dinero-snapshots/compact-v6`; a pre-existing legacy `pending.dat`
 under `/var/lib/dinero/snapshots` is never reused. The publisher rejects any
 export whose format is not v6 or whose profile differs from the requested one.
-The signing key remains on the server at `/etc/dinero-snapshot/ed25519.key`.
+The signing key remains on the server at `/etc/dinero-snapshot/ed25519.key`. It
+signs `manifest.sig` for existing phone apps only. Release snapshots and
+`manifest.release.sig` use a separate key that is never stored on a server; see
+`docs/RELEASE_BUILDS.md`.
 
 To install the compact publisher on a host that serves `/snapshot/compact-v6`:
 

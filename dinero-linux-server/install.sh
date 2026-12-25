@@ -26,7 +26,6 @@ sudo apt install -y \
 echo "👤 Creating dinero user..."
 if ! id "dinero" &>/dev/null; then
     sudo useradd -m -s /bin/bash dinero
-    sudo usermod -aG sudo dinero
 fi
 
 # Setup directories
@@ -40,10 +39,12 @@ sudo chown -R dinero:dinero /var/log/dinero
 # Copy configuration
 echo "⚙️  Installing configuration..."
 sudo cp dinero.conf /etc/dinero/
-sudo chown dinero:dinero /etc/dinero/dinero.conf
+# The node reads its settings but cannot change them.
+sudo chown root:dinero /etc/dinero/dinero.conf
+sudo chmod 640 /etc/dinero/dinero.conf
 
 # Fresh-snapshot bootstrap (first-time installs only): fetch the fleet's
-# daily signed AssumeUTXO snapshot so the node starts minutes from tip
+# latest AssumeUTXO snapshot so the node starts minutes from tip
 # instead of syncing weeks of blocks. Skipped when chain data already
 # exists (a snapshot is consumed once at bootstrap and irrelevant after).
 # Any failure is non-fatal — the node simply syncs the long way.
@@ -67,8 +68,7 @@ fi
 echo "🔒 Configuring firewall..."
 sudo ufw allow ssh
 sudo ufw allow 23999/tcp  # P2P
-sudo ufw allow 20998/tcp  # RPC (be careful with this in production)
-sudo ufw allow 22999/tcp  # WebSocket
+# RPC (20998) and WebSocket (22999) stay on this computer.
 sudo ufw --force enable
 
 # Setup systemd service
@@ -130,7 +130,5 @@ echo "2. Start the service: sudo systemctl start dinerod"
 echo "3. Check status: sudo systemctl status dinerod"
 echo "4. View logs: sudo journalctl -u dinerod -f"
 echo ""
-echo "🌐 Your server will be accessible at:"
-echo "   P2P: 96.9.226.98:23999"
-echo "   RPC: 96.9.226.98:20998"
-echo "   WebSocket: 96.9.226.98:22999"
+echo "🌐 Other nodes reach this server on port 23999."
+echo "   RPC (20998) and WebSocket (22999) answer on this computer only."

@@ -25,6 +25,7 @@
 #include "wallet/recipient_descriptor.h"
 #include "primitives/block.h"
 #include "rpc/methods_utreexo.h"
+#include "rpc/tx_index_rebuild_slot.h"
 #include "consensus/orchard_profile.h"
 #include "daemon/mempool_transaction.h"
 #if DINERO_WALLET_RAW_ORCHARD
@@ -1187,7 +1188,7 @@ Json rpc_getaddressbatch(const ExecutionContext& ctx, const Json& params) {
  *
  * One-time backfill: iterates every block and writes txid -> (block_hash, offset)
  * entries to the tx index. Required for getaddresshistory send detection.
- * Safe to call multiple times (idempotent).
+ * Safe to call multiple times (idempotent), one call at a time.
  *
  * Params: none
  * Returns: { indexed_blocks, indexed_txs }
@@ -1199,6 +1200,13 @@ Json rpc_reindextx(const ExecutionContext& ctx, const Json& params) {
         if (!ctx.daemon || !ctx.daemon->chainstate) {
             result["error"]["code"] = -1;
             result["error"]["message"] = "Daemon/chainstate not available";
+            return result;
+        }
+
+        const dinero::rpc::TxIndexRebuildSlot slot;
+        if (!slot.Acquired()) {
+            result["error"]["code"] = -1;
+            result["error"]["message"] = "A transaction index rebuild is already running";
             return result;
         }
 
