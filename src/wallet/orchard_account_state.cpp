@@ -2,6 +2,7 @@
 #include "daemon/runtime_block_outbox.h"
 #include "primitives/block.h"
 #include "consensus/merkle_root.h"
+#include "consensus/dinero_shielded_profile.h"
 #include <algorithm>
 #include <openssl/crypto.h>
 #include <openssl/sha.h>
@@ -206,6 +207,16 @@ OrchardAccountState OrchardAccountState::AdvanceScan(
       continue;
     if (auto observation = observed.Find(entry, context.height))
       next->observations.emplace(id, *observation);
+  }
+  // An old-format payment still waiting at the switch can never be mined, and
+  // its entry alone keeps its coins and notes set aside. Let go of it here, so
+  // that they are free again without the owner having to do anything.
+  if (DineroOldFormatReleased(data_->domain.network_code, context.height)) {
+    const auto waiting = next->operations;
+    for (const auto &[id, entry] : waiting.Entries())
+      if (!next->observations.contains(id) &&
+          OrchardOperationQueue::IsOldFormat(entry))
+        next->operations = next->operations.ReleaseOldFormat(id);
   }
   return OrchardAccountState(std::move(next));
 }

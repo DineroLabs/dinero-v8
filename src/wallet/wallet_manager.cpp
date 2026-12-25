@@ -8585,6 +8585,38 @@ WalletManager::Balance WalletManager::getScriptPubKeyBalance(const std::string& 
 }
 
 // Transaction history methods - uses wallet transaction table with real data
+std::set<std::string> WalletManager::ExpiredPrivateTransactions(sqlite3* db) {
+    std::set<std::string> result;
+    if (!tableExists(db, "orchard_expired_v1")) return result;
+    sqlite3_stmt* raw = nullptr;
+    if (sqlite3_prepare_v2(db, "SELECT txid FROM orchard_expired_v1 WHERE txid<>''", -1, &raw, nullptr) != SQLITE_OK)
+        throw std::runtime_error("Expired payment record unavailable");
+    std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> rows(raw, sqlite3_finalize);
+    int rc;
+    while ((rc = sqlite3_step(raw)) == SQLITE_ROW)
+        result.emplace(reinterpret_cast<const char*>(sqlite3_column_text(raw, 0)));
+    if (rc != SQLITE_DONE) throw std::runtime_error("Expired payment record unreadable");
+    return result;
+}
+
+bool WalletManager::HasUnminedOutgoing(sqlite3* db, std::optional<int> wallet_id) {
+    const auto expired = ExpiredPrivateTransactions(db);
+    sqlite3_stmt* raw = nullptr;
+    if (sqlite3_prepare_v2(db, "SELECT txid FROM transactions WHERE height=0 AND category IN ('send','shield','unshield')"
+            " AND (?1 IS NULL OR wallet_id=?1)", -1, &raw, nullptr) != SQLITE_OK)
+        throw std::runtime_error("Outgoing payment record unavailable");
+    std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> rows(raw, sqlite3_finalize);
+    if (wallet_id && sqlite3_bind_int(raw, 1, *wallet_id) != SQLITE_OK)
+        throw std::runtime_error("Outgoing payment record unavailable");
+    int rc;
+    while ((rc = sqlite3_step(raw)) == SQLITE_ROW) {
+        const auto* txid = reinterpret_cast<const char*>(sqlite3_column_text(raw, 0));
+        if (!txid || !expired.contains(txid)) return true;
+    }
+    if (rc != SQLITE_DONE) throw std::runtime_error("Outgoing payment record unreadable");
+    return false;
+}
+
 std::vector<WalletManager::TransactionInfo> WalletManager::getTransactionHistory(int limit, int offset) const {
     std::vector<TransactionInfo> history;
     
@@ -8613,6 +8645,7 @@ std::vector<WalletManager::TransactionInfo> WalletManager::getTransactionHistory
         LIMIT ? OFFSET ?
     )";
 
+    const auto expired = ExpiredPrivateTransactions(db_);
     if (!SqlLog::prepare(&stmt, db_, sql, "tx-history-get-real"))
         throw std::runtime_error("Transaction history query unavailable");
     std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> statement(stmt, sqlite3_finalize);
@@ -8632,6 +8665,7 @@ std::vector<WalletManager::TransactionInfo> WalletManager::getTransactionHistory
         tx.label = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 6));
         tx.is_coinbase = sqlite3_column_int(stmt, 7) != 0;
         tx.height = static_cast<uint32_t>(sqlite3_column_int(stmt, 8));
+        tx.expired = tx.height == 0 && expired.contains(tx.txid);
         
         history.push_back(tx);
     }
@@ -10254,9 +10288,7 @@ bool WalletManager::RescanBlockchainImpl(int start_height, int gap_limit,
             checked(sqlite3_step(restore.get()), SQLITE_DONE);
         }
         if(prepared&&prepared->snapshot_){
-            auto pending=prepare("SELECT 1 FROM transactions WHERE wallet_id=? AND height=0 AND category IN ('send','shield','unshield') LIMIT 1");
-            checked(sqlite3_bind_int(pending.get(),1,current_wallet_id_),SQLITE_OK);
-            if(sqlite3_step(pending.get())!=SQLITE_DONE)throw std::runtime_error("Pending outgoing payment prevents snapshot reconciliation");
+            if(HasUnminedOutgoing(db_,current_wallet_id_))throw std::runtime_error("Pending outgoing payment prevents snapshot reconciliation");
             auto clear=prepare("DELETE FROM utxos WHERE wallet_id=? AND is_spent=0");
             checked(sqlite3_bind_int(clear.get(),1,current_wallet_id_),SQLITE_OK);checked(sqlite3_step(clear.get()),SQLITE_DONE);
             for(const auto& coin:prepared->snapshot_->coins){

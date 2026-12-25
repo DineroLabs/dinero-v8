@@ -13251,7 +13251,10 @@ void MainWindow::updateTransactionTable(const QJsonArray& transactions) {
     
     // Confirmation status
     QString confirmStatus;
-    if (confirmations == 0) {
+    if (tx.value("status").toString() == "Expired") {
+      // Signed before the shielded switch and never mined: its coins are free.
+      confirmStatus = "✖ Expired, not sent";
+    } else if (confirmations == 0) {
       confirmStatus = "⏳ Pending";
     } else if (confirmations < 6) {
       confirmStatus = QString("🔄 %1/6").arg(confirmations);

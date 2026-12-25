@@ -372,6 +372,7 @@ void PopulateWalletHistoryMetadata(din::Json& tx_obj,
     tx_obj["classification"] = privacy_flow;
     tx_obj["has_confidential_activity"] = privacy_flow != "transparent";
     tx_obj["amount_hidden"] = false;
+    if (tx.expired) tx_obj["status"] = "Expired";
 }
 
 std::string BytesToHex(const std::vector<uint8_t>& bytes) {

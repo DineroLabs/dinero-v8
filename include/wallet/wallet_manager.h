@@ -863,7 +863,14 @@ public:
         std::string label;
         bool is_coinbase;
         uint32_t height{0};
+        // Signed before the switch to the Dinero pool and never mined: it can
+        // no longer happen, and its coins are free again.
+        bool expired{false};
     };
+    // Transaction IDs of such payments. Their rows stay in the history.
+    static std::set<std::string> ExpiredPrivateTransactions(sqlite3*);
+    // Whether an outgoing payment still waits for a block. An expired one does not.
+    static bool HasUnminedOutgoing(sqlite3*, std::optional<int> wallet_id = std::nullopt);
     std::vector<TransactionInfo> getTransactionHistory(int limit = 100, int offset = 0) const;
     std::vector<TransactionInfo> getAddressHistory(const std::string& address, int limit = 100) const;
     

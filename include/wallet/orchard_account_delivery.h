@@ -32,6 +32,26 @@ public:
     OrchardSavedPlanRetired() : std::runtime_error(
         "This saved request was made by an older version and can no longer be finished. It has been cancelled; nothing was sent. Make the payment again.") {}
 };
+// A payment that the switch to the Dinero pool does not allow at this height:
+// the old kind of private address stops working when the pool starts, the new
+// kind starts then, and old private coins must be moved before they are spent.
+class OrchardSwitchRefusal final : public std::runtime_error {
+public:
+    enum class Kind { OldAddress, NewAddress, OldCoins };
+    OrchardSwitchRefusal(Kind kind,unsigned network,uint32_t start)
+        : std::runtime_error(Text(kind,network,start)), kind_(kind) {}
+    Kind Reason() const noexcept { return kind_; }
+private:
+    static std::string Text(Kind kind,unsigned network,uint32_t start) {
+        const std::string prefix=network==0?"":network==1?"t":"r";
+        const auto before=prefix+"dinorch1",after=prefix+"dinsh1";
+        if(kind==Kind::OldCoins)return "Update your private coins first, then make the payment.";
+        return kind==Kind::OldAddress
+            ?"This is an old private address (it starts with "+before+"). It can no longer receive DIN. Ask for the new private address, which starts with "+after+"."
+            :"New private addresses (they start with "+after+") work from block "+std::to_string(start)+". Until then, use the private address that starts with "+before+".";
+    }
+    Kind kind_;
+};
 // A request that names an Orchard account this wallet does not have.
 class OrchardAccountNotFound final : public std::runtime_error {
 public:
@@ -253,6 +273,10 @@ public:
     static void RecordSubmissionAttempt(WalletManager&,uint64_t session,const orchard::Hash& operation);
     static void RecordSubmissionOutcome(WalletManager&,uint64_t session,const orchard::Hash& operation,bool may_have_left);
     [[nodiscard]] static bool SubmissionMayHaveLeft(WalletManager&,uint64_t session,const orchard::Hash& operation);
+    // Operations from before the switch to the Dinero pool that no block took.
+    // They no longer hold coins or notes; this list is all that is left of them.
+    struct ExpiredOperation { orchard::Hash id{}; bool shield=false; std::string txid; };
+    [[nodiscard]] static std::vector<ExpiredOperation> ReadExpired(WalletManager&,uint64_t session,uint32_t account);
 
     // Remove one SIGNED spend whose transaction is known not to have left
     // this node, and release its notes. Refuses with

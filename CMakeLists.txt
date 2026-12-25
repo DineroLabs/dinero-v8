@@ -1498,4 +1498,11 @@ if(BUILD_TESTING AND DINERO_SHIELDED_SOURCE_ARCHIVE AND TARGET dinerod AND TARGE
     $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> ${DINERO_PRIVATE_MIGRATION_TEST_ARGS})
   set_tests_properties(DineroPrivateMigration PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
     LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
+  foreach(case funding pending)
+    add_test(NAME DineroPrivateFunding_${case} COMMAND python3 -B
+      "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_private_funding.py"
+      $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> --case ${case})
+    set_tests_properties(DineroPrivateFunding_${case} PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
+      LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
+  endforeach()
 endif()

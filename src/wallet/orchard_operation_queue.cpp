@@ -360,6 +360,20 @@ OrchardOperationQueue::CancelUnsentSpend(const Hash &id) const {
   next.entries_.erase(id);
   return next;
 }
+bool OrchardOperationQueue::IsOldFormat(const Entry &entry) {
+  if (entry.phase == Phase::Ready)
+    return !TransactionEnvelope::DecodeExact(entry.transaction).IsDinero();
+  const auto plan = SavedPlanVersion(entry);
+  return !plan || *plan == 1 || *plan == 2; // Not a plan this build cannot name.
+}
+OrchardOperationQueue
+OrchardOperationQueue::ReleaseOldFormat(const Hash &id) const {
+  auto it = entries_.find(id);
+  Check(it != entries_.end() && IsOldFormat(it->second));
+  auto next = *this;
+  next.entries_.erase(id);
+  return next;
+}
 WalletStateBytes OrchardOperationQueue::Encode() const {
   Writer w;
   // Preserve byte-identical legacy encoding unless a real bound request exists.

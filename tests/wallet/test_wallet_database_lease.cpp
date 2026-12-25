@@ -1960,3 +1960,21 @@ TEST_F(WalletHistoricalSigningTest, WrongPolicyScriptKeyAndOutpointRefuse) {
         EXPECT_FALSE(dinero::TransactionSigner::Sign(Unsigned({coin}),provider).success);
     }
 }
+// A private payment that missed the switch to the Dinero pool can never be
+// mined, so it must not hold up what waits for outgoing payments to settle.
+TEST(WalletOutgoingHistory, ExpiredPrivatePaymentIsNotWaiting) {
+    sqlite3* raw=nullptr;ASSERT_EQ(sqlite3_open(":memory:",&raw),SQLITE_OK);
+    std::unique_ptr<sqlite3,decltype(&sqlite3_close)> db(raw,sqlite3_close);
+    const auto exec=[&](const std::string& sql){ASSERT_EQ(sqlite3_exec(raw,sql.c_str(),nullptr,nullptr,nullptr),SQLITE_OK)<<sqlite3_errmsg(raw);};
+    using Wallet=dinero::WalletManager;
+    exec("CREATE TABLE transactions(wallet_id INTEGER,txid TEXT,category TEXT,height INTEGER)");
+    exec("INSERT INTO transactions VALUES(1,'old','shield',0),(1,'mined','send',7),(1,'in','receive',0)");
+    EXPECT_TRUE(Wallet::HasUnminedOutgoing(raw));EXPECT_TRUE(Wallet::HasUnminedOutgoing(raw,1));
+    EXPECT_FALSE(Wallet::HasUnminedOutgoing(raw,2));EXPECT_TRUE(Wallet::ExpiredPrivateTransactions(raw).empty());
+    exec("CREATE TABLE orchard_expired_v1(operation_id BLOB,account INTEGER,shield INTEGER,txid TEXT)");
+    exec("INSERT INTO orchard_expired_v1 VALUES(x'01',3,1,'old'),(x'02',3,0,'')");
+    EXPECT_FALSE(Wallet::HasUnminedOutgoing(raw));EXPECT_FALSE(Wallet::HasUnminedOutgoing(raw,1));
+    EXPECT_EQ(Wallet::ExpiredPrivateTransactions(raw),std::set<std::string>{"old"});
+    exec("INSERT INTO transactions VALUES(1,'new','shield',0)");
+    EXPECT_TRUE(Wallet::HasUnminedOutgoing(raw));EXPECT_TRUE(Wallet::HasUnminedOutgoing(raw,1));
+}

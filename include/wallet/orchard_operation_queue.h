@@ -76,6 +76,13 @@ public:
   // did not, that it is not in the mempool, and that the chain has not seen it.
   [[nodiscard]] OrchardOperationQueue
   CancelUnsentSpend(const orchard::Hash &) const;
+  // Whether the entry's transaction, saved or signed, has the format that
+  // blocks stop accepting when the Dinero pool starts.
+  [[nodiscard]] static bool IsOldFormat(const Entry &);
+  // Remove one operation of that format, whatever its phase. The wallet host
+  // must have established that no block of this chain has it or can take it.
+  [[nodiscard]] OrchardOperationQueue
+  ReleaseOldFormat(const orchard::Hash &) const;
   const std::map<orchard::Hash, Entry> &Entries() const noexcept {
     return entries_;
   }

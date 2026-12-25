@@ -20,4 +20,13 @@ inline bool DineroShieldedActive(uint8_t network,uint32_t height) {
 inline bool DineroWithdrawalActive(uint8_t network,uint32_t height) {
     return DineroShieldedActive(network,height) && height>=kDineroWithdrawalHeight;
 }
+// Wallet policy, not a block rule. An old-format transaction that no block
+// took before the switch can never be mined on this chain. The wallet lets go
+// of it once the switch is this many blocks deep, so that a short
+// reorganisation across the switch does not make it valid again unnoticed.
+inline constexpr uint32_t kDineroOldFormatReleaseDepth=10;
+inline bool DineroOldFormatReleased(uint8_t network,uint32_t height) {
+    return height>=kDineroOldFormatReleaseDepth &&
+        DineroShieldedActive(network,height-kDineroOldFormatReleaseDepth);
+}
 }

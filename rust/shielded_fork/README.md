@@ -132,4 +132,4 @@ These packages are licensed under MIT or Apache-2.0. Their copyright notices nam
 
 ## Production qualification
 
-Mainnet and public testnet have no activation height for the Dinero protocol. The new two-circuit composition needs independent cryptographic review. Production work includes native transparent funding, independent review of withdrawal authorization and accounting, historical witness and mobile compact-sync recovery at chain scale, watch-only and external signers, authenticated snapshot qualification, and coordinated signed wallet releases. The regtest mobile wallets use the full-block profile and local selected-chain data.
+Mainnet and public testnet have no activation height for the Dinero protocol. The new two-circuit composition needs independent cryptographic review. Production work includes independent review of withdrawal authorization and accounting, historical witness and mobile compact-sync recovery at chain scale, watch-only and external signers, authenticated snapshot qualification, and coordinated signed wallet releases. The regtest mobile wallets use the full-block profile and local selected-chain data.

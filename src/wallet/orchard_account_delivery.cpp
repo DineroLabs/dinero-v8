@@ -47,14 +47,26 @@ void CheckShieldSourcePosition(const RuntimeAccountReplay& view){
 void CheckRequest(bool value, OrchardRequestError::Code code) {
     if(!value) throw OrchardRequestError(code);
 }
-// A new old-format request would reserve funds for a transaction that no block
-// can contain once the Dinero pool is active. Retries and cancellations of
-// earlier requests do not come through here.
-void CheckOldFormatOpen([[maybe_unused]] const RuntimeAccountReplay& view) {
-#ifdef DINERO_SHIELDED_REGTEST_FORK
-    if(consensus::DineroShieldedActive(view.Profile().domain.network_code,view.Point(view.Head()).checkpoint.height+1))
-        throw std::runtime_error("Old-format shielded requests are closed: the Dinero shielded pool is active");
-#endif
+bool DineroPoolOpen(const RuntimeAccountReplay& view) {
+    return consensus::DineroShieldedActive(view.Profile().domain.network_code,view.Point(view.Head()).checkpoint.height+1);
+}
+// The address decides the format of a new request, and the next block accepts
+// only one: the old one before the switch, the Dinero one from it on. A request
+// of the other format would set funds aside for a transaction that cannot be
+// mined. Retries and cancellations of earlier requests do not come here.
+void CheckPrivateRecipients(const RuntimeAccountReplay& view,std::span<const orchard::WalletPayment> payments) {
+    using Kind=OrchardSwitchRefusal::Kind;
+    const bool open=DineroPoolOpen(view);
+    for(const auto& payment:payments)if(payment.recipient.IsDinero()!=open)
+        throw OrchardSwitchRefusal(open?Kind::OldAddress:Kind::NewAddress,
+            view.Profile().domain.network_code,consensus::kDineroRegtestHeight);
+}
+// A payment from old notes. They are only moved into the Dinero pool now.
+void CheckOldSpendOpen(const RuntimeAccountReplay& view,std::span<const orchard::WalletPayment> payments) {
+    CheckPrivateRecipients(view,payments);
+    if(DineroPoolOpen(view))
+        throw OrchardSwitchRefusal(OrchardSwitchRefusal::Kind::OldCoins,
+            view.Profile().domain.network_code,consensus::kDineroRegtestHeight);
 }
 void Exec(sqlite3* db,const char* sql) { Check(sqlite3_exec(db,sql,nullptr,nullptr,nullptr)==SQLITE_OK); }
 struct Transaction {
@@ -957,9 +969,15 @@ bool SameCatalog(const OrchardAccountDelivery::CatalogEnrolled& a,const OrchardA
     return true;
 }
 }
+namespace {
+// The operations that a connected block made the account let go of. Only
+// OrchardAccountState::AdvanceScan drops entries there.
+std::vector<OrchardAccountDelivery::ExpiredOperation> Expired(const OrchardAccountState& before,const OrchardAccountState& after);
+void RecordExpiredInTransaction(sqlite3* db,uint32_t account,const std::vector<OrchardAccountDelivery::ExpiredOperation>&);
+}
 struct OrchardCatalogRecoveryPlan::Data {
     struct Step { bool retaining; orchard::LoadedWalletState next; };
-    struct Account { OrchardAccountDelivery::Applied result; std::vector<Step> steps; };
+    struct Account { OrchardAccountDelivery::Applied result; std::vector<Step> steps; std::vector<OrchardAccountDelivery::ExpiredOperation> expired; };
     std::unique_ptr<OrchardAccountDelivery::Owner::CapturedCatalog> expected;
     std::shared_ptr<const RuntimeAccountReplay> replay;
     OrchardAccountDelivery::Profile profile;
@@ -1084,7 +1102,7 @@ void OrchardAccountDelivery::CompleteCatalogRecoveryWithPoints(OrchardCatalogRec
         Check(before.number==captured.entry.account);
         const Profile p{profile.domain,profile.activation,before.number};
         auto current=before.state;
-        data->accounts.push_back({current,{}});auto& planned=data->accounts.back();
+        data->accounts.push_back({current,{},{}});auto& planned=data->accounts.back();
         const auto replace=[&](OrchardAccountState next,bool retaining){
             Check(current.revision<uint64_t(INT64_MAX));const auto revision=current.revision+1;
             auto encoded=next.Encode();planned.steps.push_back({retaining,{revision,std::move(encoded)}});
@@ -1122,7 +1140,8 @@ void OrchardAccountDelivery::CompleteCatalogRecoveryWithPoints(OrchardCatalogRec
             if(!event->IsOrchardProfile())replace(current.account.ApplyHistoricalDelivery(*event),true);
             else if(event->direction==RuntimeBlockDirection::Connect){
                 const auto block=view.Block(sequence);const auto state=view.State(sequence);const auto auth=view.Authorizations(sequence);
-                replace(current.account.AdvanceDelivery(*event,*block,*state,*auth).WithParentSnapshotRevision(current.revision),true);
+                auto next=current.account.AdvanceDelivery(*event,*block,*state,*auth).WithParentSnapshotRevision(current.revision);
+                planned.expired=Expired(current.account,next);replace(std::move(next),true);
             }else{
                 const auto revision=current.account.ParentSnapshotRevision();
                 // A bounded window cut this link: refuse clearly (v8.2.4).
@@ -1179,6 +1198,7 @@ OrchardAccountDelivery::Applied OrchardAccountDelivery::CommitCatalogRecoveryAcc
             }
             bytes.current=std::move(step.next);
         }
+        RecordExpiredInTransaction(lease->Database(),p.account,planned.expired);
     }
     // Reauthenticate the complete expected post-write catalog before committing.
     // No scan restore, archive cause computation or proof runs here. The
@@ -1869,6 +1889,12 @@ namespace {
 constexpr const char* kSubmissionTable=
     "CREATE TABLE IF NOT EXISTS orchard_submission_v1(operation_id BLOB PRIMARY KEY CHECK(length(operation_id)=32),"
     "sent INTEGER NOT NULL,attempts INTEGER NOT NULL) WITHOUT ROWID";
+// Operations that were let go of because no block can take them any more. The
+// history row of a signed shield stays (retained snapshots are checked against
+// it), so this is what tells it from a payment that is still waiting.
+constexpr const char* kExpiredTable=
+    "CREATE TABLE IF NOT EXISTS orchard_expired_v1(operation_id BLOB PRIMARY KEY CHECK(length(operation_id)=32),"
+    "account INTEGER NOT NULL,shield INTEGER NOT NULL,txid TEXT NOT NULL) WITHOUT ROWID"; // No txid: never signed.
 struct SubmissionStatement {
     sqlite3_stmt* p=nullptr;
     SubmissionStatement(sqlite3* db,const char* sql){Check(sqlite3_prepare_v2(db,sql,-1,&p,nullptr)==SQLITE_OK);}
@@ -1888,6 +1914,27 @@ std::optional<SubmissionRow> SubmissionRead(sqlite3* db,const orchard::Hash& id)
     if(rc==SQLITE_DONE)return std::nullopt;
     const auto sent=sqlite3_column_int64(q.p,0),attempts=sqlite3_column_int64(q.p,1);
     Check((sent==0||sent==1||sent==2)&&attempts>=0);return SubmissionRow{sent==1,attempts,sent==2};
+}
+std::vector<OrchardAccountDelivery::ExpiredOperation> Expired(const OrchardAccountState& before,const OrchardAccountState& after){
+    std::vector<OrchardAccountDelivery::ExpiredOperation> result;
+    for(const auto& [id,entry]:before.Operations().Entries()){
+        if(after.Operations().Entries().contains(id))continue;
+        auto& row=result.emplace_back();row.id=id;row.shield=entry.shield_request||entry.shield_ready_time;
+        if(entry.phase!=OrchardOperationQueue::Phase::Ready)continue;
+        const auto wire=orchard::TransactionEnvelope::DecodeExact(entry.transaction).Txid();uint256 txid;
+        std::copy(wire.begin(),wire.end(),txid.begin());row.txid=txid.GetHex();
+    }
+    return result;
+}
+void RecordExpiredInTransaction(sqlite3* db,uint32_t account,const std::vector<OrchardAccountDelivery::ExpiredOperation>& expired){
+    if(expired.empty())return;
+    Check(db&&!sqlite3_get_autocommit(db));Exec(db,kExpiredTable);
+    for(const auto& row:expired){
+        SubmissionStatement q(db,"INSERT OR IGNORE INTO orchard_expired_v1(operation_id,account,shield,txid) VALUES(?,?,?,?)");
+        q.Id(row.id);
+        Check(sqlite3_bind_int64(q.p,2,account)==SQLITE_OK&&sqlite3_bind_int(q.p,3,row.shield)==SQLITE_OK&&
+            sqlite3_bind_text(q.p,4,row.txid.data(),int(row.txid.size()),SQLITE_TRANSIENT)==SQLITE_OK);q.Done();
+    }
 }
 // In the transaction that makes the operation signed: it exists as signed
 // and has never been handed to anything.
@@ -1936,6 +1983,22 @@ bool OrchardAccountDelivery::SubmissionMayHaveLeft(WalletManager& w,uint64_t ses
     // Known not to have left only when this binary signed it, never saw it
     // admitted, and has no attempt whose outcome is unrecorded.
     return !row||row->sent||row->cancelled||row->attempts>0;
+}
+std::vector<OrchardAccountDelivery::ExpiredOperation> OrchardAccountDelivery::ReadExpired(
+        WalletManager& w,uint64_t session,uint32_t account){
+    auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session&&lease->Database());
+    auto* db=lease->Database();std::vector<ExpiredOperation> result;
+    if(!WalletManager::tableExists(db,"orchard_expired_v1"))return result;
+    SubmissionStatement q(db,"SELECT operation_id,shield,txid FROM orchard_expired_v1 WHERE account=? ORDER BY operation_id");
+    Check(sqlite3_bind_int64(q.p,1,account)==SQLITE_OK);
+    int rc;
+    while((rc=sqlite3_step(q.p))==SQLITE_ROW){
+        auto& row=result.emplace_back();Check(sqlite3_column_bytes(q.p,0)==int(row.id.size()));
+        std::memcpy(row.id.data(),sqlite3_column_blob(q.p,0),row.id.size());
+        row.shield=sqlite3_column_int(q.p,1)!=0;
+        row.txid=reinterpret_cast<const char*>(sqlite3_column_text(q.p,2));
+    }
+    Check(rc==SQLITE_DONE);return result;
 }
 uint64_t OrchardAccountDelivery::CancelReservedForReplay(
         WalletManager& w,uint64_t session,const Profile& p,const RuntimeAccountReplay& view,
@@ -2452,7 +2515,7 @@ std::unique_ptr<OrchardCatalogRecoveryPlan> OrchardAccountDelivery::PrepareShiel
     // Exact retries precede availability and reconciliation. They do not issue
     // change, generate a plan, inspect an executor or release reservations.
     if(retry||existing_only)return prepared;
-    CheckOldFormatOpen(view);
+    CheckPrivateRecipients(view,payments);
     CheckRequest(found->state.revision==expected,OrchardRequestError::Code::StaleAccountRevision);
     CheckShieldSourcePosition(view);
     for(size_t i=0;i<data.before.accounts.size();++i){
@@ -2565,8 +2628,14 @@ OrchardAccountDelivery::ShieldResult OrchardAccountDelivery::CommitShieldReserva
         auto recovery=request?std::make_shared<const orchard::WalletStateBytes>(plan.ExportRecovery()):nullptr;
         const auto intent=plan.Intent(signing);Check(!intent.Nullifiers().empty()&&intent.Inputs().size()==inputs.size());
         std::unique_ptr<OrchardProofJobs::Submission> submission;
-        if(jobs)submission=jobs->PrepareOwned(id,{owner.identity,p.domain.branch_id,session,lease->InstanceToken()},
-            std::move(plan),std::move(signing));
+        if(jobs){
+            const OrchardProofJobs::Binding binding{owner.identity,p.domain.branch_id,session,lease->InstanceToken()};
+            std::set<orchard::Hash> present;
+            for(const auto& account:data.accounts)for(const auto& [operation,entry]:account.result.account.Operations().Entries())
+                present.insert(operation);
+            jobs->DropOwnedExcept(binding,present);
+            submission=jobs->PrepareOwned(id,binding,std::move(plan),std::move(signing));
+        }
         auto staged=owner.Replace(current.revision,request?
             current.account.ReserveShieldRequest(id,intent,*request,StoreShieldRequest(owner.identity.network,payments,outputs,fee),std::move(recovery)):
             current.account.Reserve(id,intent));
@@ -2672,7 +2741,7 @@ OrchardAccountDelivery::SpendResult OrchardAccountDelivery::ReserveSpendWithRest
             transaction.Commit();return result;
         }
     }
-    CheckOldFormatOpen(view);
+    CheckOldSpendOpen(view,payments);
     CheckRequest(requested->state.revision==expected,OrchardRequestError::Code::StaleAccountRevision);
     const auto head=view.Head();Check(head.sequence&&!head.digest.IsNull());
     for(size_t i=0;i<data.before.accounts.size();++i){
@@ -2857,6 +2926,13 @@ OrchardAccountDelivery::RequestProof OrchardAccountDelivery::ReadCatalogProofWit
     const auto head=view.Head();
     const bool eligible=resume_missing&&entry.phase==OrchardOperationQueue::Phase::Reserved&&
         !requested->state.account.Observations().contains(id);
+    // Asked to finish a request that is not signed yet, in the format that the
+    // next block no longer accepts: nothing was sent, so cancel it and say so
+    // instead of signing a transaction that cannot be mined.
+    if(eligible&&DineroPoolOpen(view)&&OrchardOperationQueue::IsOldFormat(entry)){
+        (void)CancelReservedForReplay(w,session,p,view,id,&jobs);
+        throw OrchardSavedPlanRetired();
+    }
     std::unique_ptr<orchard::WalletKeys> recovery_keys;
     {
         auto lease=w.AcquireDatabaseLease();
@@ -3132,9 +3208,12 @@ OrchardAccountDelivery::Applied OrchardAccountDelivery::ApplyForReplay(WalletMan
     current=owner.Reconcile(std::move(current),p,view);
     auto result=[&]{
         if(!event.IsOrchardProfile())return owner.Replace(current.revision,current.account.ApplyHistoricalDelivery(event));
-        if(event.direction==RuntimeBlockDirection::Connect)
-            return owner.Replace(current.revision,current.account.AdvanceDelivery(event,*view.Block(sequence),*view.State(sequence),*view.Authorizations(sequence))
-                .WithParentSnapshotRevision(current.revision));
+        if(event.direction==RuntimeBlockDirection::Connect){
+            auto next=current.account.AdvanceDelivery(event,*view.Block(sequence),*view.State(sequence),*view.Authorizations(sequence))
+                .WithParentSnapshotRevision(current.revision);
+            RecordExpiredInTransaction(owner.lease->Database(),p.account,Expired(current.account,next));
+            return owner.Replace(current.revision,std::move(next));
+        }
         return owner.Undo(p,current,event,*view.Block(sequence),view.Point(event.cursor));
     }();
     result=owner.Reconcile(std::move(result),p,view);tx.Commit();return result;

@@ -83,6 +83,12 @@ void OrchardRpcFailure(din::Json& result,const std::exception& error) {
         // The operation is gone. Asking again cannot bring it back.
         result["error_code"]="saved_plan_retired";result["retryable"]=false;result["cancelled"]=true;
     }
+    if(const auto* refusal=dynamic_cast<const dinero::wallet::OrchardSwitchRefusal*>(&error)) {
+        using Kind=dinero::wallet::OrchardSwitchRefusal::Kind;
+        result["error_code"]=refusal->Reason()==Kind::OldAddress?"old_private_address":
+            refusal->Reason()==Kind::NewAddress?"new_private_address_early":"private_coins_need_update";
+        result["retryable"]=false;
+    }
     if(dynamic_cast<const dinero::wallet::OrchardAccountNotFound*>(&error)) {
         result["error_code"]="account_not_found";result["retryable"]=false;
     }
@@ -648,6 +654,15 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
         result["captured_source_sequence"]=Json::UInt64(view->Head().sequence);
         result["captured_source_digest"]=view->Head().digest.GetHex();
         result["operations"]=std::move(operations);
+        // Payments that missed the switch to the Dinero pool. Nothing was sent
+        // and nothing is reserved for them; the owner only needs to know.
+        result["expired"]=din::arr();
+        for(const auto& entry:dinero::wallet::OrchardAccountDelivery::ReadExpired(wallet_use->Wallet(),session,found->number)) {
+            din::Json row;row["operation_id"]=util::hex(std::vector<unsigned char>(entry.id.begin(),entry.id.end()));
+            row["kind"]=entry.shield?"shield":"spend";
+            row["txid"]=entry.txid.empty()?din::Json():din::Json(entry.txid);
+            result["expired"].append(std::move(row));
+        }
         result["unsigned_version_1_plans"]=Json::UInt64(unsigned_version_1_plans);
 #else
         (void)ctx;

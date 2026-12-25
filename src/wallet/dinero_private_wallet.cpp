@@ -162,10 +162,12 @@ DineroWalletView ReadDineroWallet(const RuntimeAccountReplay &replay, const Orch
         digest.Finalize(result.quote.data());
         return result;
     }
-    // Ignore reservations that the wallet already observed on the selected chain.
+    // Ignore reservations that the wallet already observed on the selected chain,
+    // and those of old payments that the next block can no longer take.
+    const bool open = consensus::DineroShieldedActive(domain.network_code, result.height + 1);
     std::set<Hash> reserved;
     for (const auto &[id, entry] : account.Operations().Entries())
-        if (!account.Observations().contains(id))
+        if (!account.Observations().contains(id) && !(open && OrchardOperationQueue::IsOldFormat(entry)))
             reserved.insert(entry.nullifiers.begin(), entry.nullifiers.end());
     auto eligible = account.Scan().Notes();
     std::erase_if(eligible, [&](const auto &item) {
