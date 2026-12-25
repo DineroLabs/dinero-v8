@@ -2,15 +2,16 @@
 #include <cstdint>
 namespace dinero::consensus {
 inline constexpr uint32_t kDineroShieldedUpgrade=0x32304e44; // DN02 in wire order
+inline constexpr uint32_t kDineroMainnetHeight=230000;
 inline constexpr uint32_t kDineroRegtestHeight=120;
 inline constexpr uint32_t kDineroUnscheduled=UINT32_MAX;
 // The only source of the first block of the pool, by network code (0 mainnet,
-// 1 testnet, 2 regtest). No public network has one yet.
+// 1 testnet, 2 regtest). Testnet has none.
 inline constexpr uint32_t DineroShieldedHeight(uint8_t network) {
 #ifdef DINERO_SHIELDED_REGTEST_FORK
     if(network==2)return kDineroRegtestHeight;
 #endif
-    (void)network;return kDineroUnscheduled;
+    return network==0?kDineroMainnetHeight:kDineroUnscheduled;
 }
 // Payments out of the pool to a public address start two blocks later.
 inline constexpr uint32_t DineroWithdrawalHeight(uint8_t network) {

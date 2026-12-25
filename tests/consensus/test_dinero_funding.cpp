@@ -150,7 +150,7 @@ int main(int argc, char** argv) {
         f.view.height = kFork - 1;
 
         // A network without a start height takes none of it, however high its chain is.
-        static_assert(DineroShieldedHeight(0) == kDineroUnscheduled, "a mainnet height is the owner's decision");
+        static_assert(DineroShieldedHeight(0) == 230000 && DineroWithdrawalHeight(0) == 230002, "the owner's decision");
         for (const uint8_t network : {0, 1}) {
             if (DineroShieldedHeight(network) != kDineroUnscheduled) continue;
             auto domain = f.domain;

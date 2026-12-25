@@ -225,7 +225,7 @@ TEST(ChainParamsSelection, CatalogScheduleFingerprintsAndSnapshotBoundary) {
         // Mainnet adds the height-1 canonical first-transaction rule. Do not
         // update this fingerprint blindly.
         EXPECT_EQ(dinero::ConsensusChecksum(profile),mainnet?
-            "cfe4657542c39613f70aff6bd3989f7300fee6ec184e5c24e9a980e87373a229":chain==Chain::TESTNET?
+            "875ad6a0688a23c8ac5c9136ba22f7602fbd516fc0bc80cdde5d15dbd2f43ffc":chain==Chain::TESTNET?
             "d999b0b59cc9f9575e85f424e763a15a53e50c8e24b50c5a96268cb11d93cbf8":
 #ifdef DINERO_SHIELDED_REGTEST_FORK
             "9c50a482707b0d5aa3077b993742d88bcd00fd414783d43ac73a1fd3890b56ac");

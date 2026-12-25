@@ -12,7 +12,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[2]
 REVIEWED = {
     'src/consensus/chainparams_impl.cpp': 'afb394d374a59a2e5fbe51d8a11b70e67f91d2033122c0b5351bd7804008c392',
-    'include/consensus/dinero_shielded_profile.h': '0f8cbbb67ae73f10ebeccdbcdb54add5a00a6c634c39254b9bf1b92c5d68c6c9',
+    'include/consensus/dinero_shielded_profile.h': '33fc263baa48c223933bb442ff0de744203f2ef662c200a23506402b71e4cc71',
     'include/consensus/chainparams.h': '9c1714adc86d41eddf428b972809b98c81056f37370afa2d2ccfb216efcc0eaf',
 }
 
@@ -25,8 +25,8 @@ def reviewed_defaults(root=ROOT, private_regtest=False):
                 evidence='reviewed source defaults, NOT runtime attestation', source_sha256=actual,
                 dnorst02_activation_height=dict(mainnet=150000, testnet=4294967295, regtest=4294967295),
                 orchard_activation_height=dict(mainnet=150000, testnet=4294967295, regtest=102 if private_regtest else 4294967295),
-                private_migration_height=dict(mainnet=4294967295, testnet=4294967295, regtest=120 if private_regtest else 4294967295),
-                private_withdrawal_height=dict(mainnet=4294967295, testnet=4294967295, regtest=122 if private_regtest else 4294967295),
+                private_migration_height=dict(mainnet=230000, testnet=4294967295, regtest=120 if private_regtest else 4294967295),
+                private_withdrawal_height=dict(mainnet=230002, testnet=4294967295, regtest=122 if private_regtest else 4294967295),
                 coinbase_structure_activation_height=dict(mainnet=1, testnet=4294967295, regtest=1),
                 never_activation_height=4294967295)
     if private_regtest:
