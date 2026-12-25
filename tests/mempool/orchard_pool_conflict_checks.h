@@ -7,6 +7,7 @@
 #ifdef DINERO_TEST_ORCHARD_BODY
 #include "daemon/orchard_connected_block_effects.h"
 #include "consensus/merkle_root.h"
+#include "consensus/dinero_shielded_release.h"
 #endif
 namespace dinero {
 class MempoolOrchardConflictTestPeer {
@@ -179,9 +180,20 @@ TEST_F(OrchardPoolConflicts, OptionBForkEvictsOldOrchardAndRetainsNativeMigratio
     EXPECT_EQ(ids(pool),std::vector<uint256>{native.GetTxid().AsUint256()});
 }
 #else
+// Every build reads the format. A network without a first block accepts none of it,
+// and mainnet refuses this envelope because it was signed for regtest.
 TEST_F(OrchardPoolConflicts, NormalBuildRefusesPrivateMigrationEnvelope) {
-    try {(void)migration();FAIL()<<"Option B migration decoded without the fork";}
-    catch(const std::exception& error) {EXPECT_STREQ(error.what(),"invalid draft Orchard transaction envelope");}
+    const auto tx=migration();ASSERT_TRUE(tx.IsDinero());
+    for(const auto chain:{Chain::MAINNET,Chain::TESTNET,Chain::REGTEST}) {
+        SelectParams(chain);const auto network=consensus::ShieldedNetworkCode(Params());
+        orchard::SigningDomain domain{network,{},consensus::kDineroShieldedUpgrade};
+        uint256 genesis;ASSERT_TRUE(uint256::FromHex(Params().genesis_hash,genesis));
+        std::copy(genesis.begin(),genesis.end(),domain.genesis_wire.begin());
+        EXPECT_THROW((void)tx.VerifyAuthorization(domain,{}),std::exception)<<int(network);
+        if(consensus::DineroShieldedHeight(network)==consensus::kDineroUnscheduled) {
+            EXPECT_THROW((void)tx.SigningDigest(domain,{}),std::exception)<<int(network);
+        }
+    }
 }
 #endif
 TEST_F(OrchardPoolConflicts, ConflictAndDescendantsAbandonThenPublish) {
