@@ -1539,7 +1539,8 @@ din::Json DineroWalletRpc(const ExecutionContext& ctx,const din::Json& params,bo
                 const auto bytes = SpendHex(SpendText(params["memo_hex"], "memo_hex", 1024, true));
                 std::copy(bytes.begin(), bytes.end(), destination->memo.begin());
             }
-            if (withdraw) destination->payout_script = SpendOutputScript(destination->address, 2);
+            if (withdraw)
+                destination->payout_script = SpendOutputScript(destination->address, consensus::ShieldedNetworkCode(Params()));
         }
         orchard::Hash requested{};
         if (submit) {

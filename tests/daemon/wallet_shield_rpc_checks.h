@@ -47,6 +47,34 @@ TEST(WalletShieldRpc, RegistryAndBackendPolicyRemainExplicit){
 #endif
     }
 }
+#if defined(DINERO_TEST_ORCHARD_ORIGIN) && defined(DINERO_SHIELDED_POOL)
+// The public networks are checked here because node tests run on regtest only.
+TEST(WalletShieldRpc, WithdrawalTakesThePublicAddressOfTheSelectedNetwork){
+    struct Restore{~Restore(){SelectParams(Chain::REGTEST);}} restore;
+    RegisterOrchardAccountRpc();ExecutionContext context;
+    const std::string accepted="The Dinero shielded pool has no start height on this network"; // The next check, without services.
+    const auto base58=[](uint8_t version){std::vector<uint8_t> payload(21,0x31);payload[0]=version;return Address::encodeBase58Check(payload);};
+    struct Network{Chain chain;std::string hrp;uint8_t legacy;};
+    const std::vector<Network> networks{{Chain::MAINNET,"din",AddressVersion::DINERO_P2PKH},
+        {Chain::TESTNET,"tdin",AddressVersion::DINERO_TESTNET_P2PKH},{Chain::REGTEST,"rdin",AddressVersion::DINERO_TESTNET_P2PKH}};
+    for(const auto& selected:networks){
+        SelectParams(selected.chain);
+        for(const std::string method:{"wallet.orchard.withdrawalinfo","wallet.orchard.withdraw"}){
+            const auto* handler=g_rpcRegistry.lookup(method);ASSERT_NE(handler,nullptr);
+            const auto answer=[&](const std::string& address){
+                din::Json request;request["account"]=Json::UInt64(3);request["address"]=address;request["amount_una"]=Json::UInt64(100);
+                if(method=="wallet.orchard.withdraw")request["quote"]=std::string(64,'1');
+                return (*handler)(context,OrchardBoundParamsForTest(context,request))["error"].asString();
+            };
+            for(const auto& other:networks){
+                const auto taproot=bech32::Encode(other.hrp,1,std::vector<uint8_t>(32,1),bech32::Encoding::BECH32M);
+                EXPECT_EQ(answer(taproot)==accepted,selected.hrp==other.hrp)<<method<<' '<<selected.hrp<<' '<<answer(taproot);
+                EXPECT_EQ(answer(base58(other.legacy))==accepted,selected.legacy==other.legacy)<<method<<' '<<selected.hrp;
+            }
+        }
+    }
+}
+#endif
 #ifdef DINERO_TEST_ORCHARD_ORIGIN
 namespace {
 struct ShieldRpcFixture:ShieldReservationFixture {
