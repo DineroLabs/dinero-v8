@@ -170,6 +170,7 @@ chmod +x "$STAGE_DIR/dinero-qt.app/Contents/MacOS/dinero-seeder"
 mkdir -p "$STAGE_DIR/dinero-qt.app/Contents/Resources"
 cp "$BUILD_DIR/seeder/dinero-seeder" "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-seeder"
 chmod +x "$STAGE_DIR/dinero-qt.app/Contents/Resources/dinero-seeder"
+cp "$PROJECT_ROOT/THIRD_PARTY_NOTICES.txt" "$STAGE_DIR/dinero-qt.app/Contents/Resources/" || echo "WARNING: third-party notices are missing from this download" >&2
 
 # Keep the older exact bases available after upgrading the app bundle.
 SNAPSHOT_DAT="${DINERO_SNAPSHOT_DAT:-$PROJECT_ROOT/packaging/mac/snapshot/dinero-assumeutxo-210111-v6-full.dat}"
@@ -390,6 +391,7 @@ for bin in dinero-gpu-miner dinero-miner dinero-stratum-worker dinero-wallet-cli
 done
 
 cp "$PROJECT_ROOT/LICENSE" "$STAGE_DIR/LICENSE" 2>/dev/null || true
+cp "$PROJECT_ROOT/THIRD_PARTY_NOTICES.txt" "$STAGE_DIR/" || echo "WARNING: third-party notices are missing from this download" >&2
 
 echo ""
 echo "Stage contents:"
@@ -428,6 +430,7 @@ cp "$BUILD_DIR/dinero-swap-tower" "$OPERATOR_ROOT/bin/dinero-swap-tower"
 python3 "$PROJECT_ROOT/scripts/verify-swap-tower-binary.py" "$OPERATOR_ROOT/bin/dinero-swap-tower"
 cp "$BUILD_DIR/seeder/dinero-seeder" "$OPERATOR_ROOT/bin/dinero-seeder"
 cp "$PROJECT_ROOT/LICENSE" "$OPERATOR_ROOT/LICENSE" 2>/dev/null || true
+cp "$PROJECT_ROOT/THIRD_PARTY_NOTICES.txt" "$OPERATOR_ROOT/" || echo "WARNING: third-party notices are missing from this download" >&2
 cat > "$OPERATOR_ROOT/README.txt" <<EOF
 Dinero macOS operator archive ${VERSION}
 

@@ -381,6 +381,8 @@ foreach ($b in $daemonBinaries) {
     Write-Host "  $b.exe"
 }
 Copy-Item (Join-Path $ProjectRoot 'LICENSE') (Join-Path $Stage 'LICENSE')
+Copy-Item (Join-Path $ProjectRoot 'THIRD_PARTY_NOTICES.txt') $Stage -ErrorAction SilentlyContinue
+if (-not $?) { Write-Warning 'third-party notices are missing from this download' }
 
 Write-Host 'Copying runtime DLLs from vcpkg if required...'
 $vcpkgDlls = @()  # server lane is fully static (vendored libcurl+OpenSSL 3.5.7 + zlib-off)

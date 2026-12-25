@@ -324,6 +324,8 @@ foreach ($entry in $optionalBinaries) {
     }
 }
 Copy-Item (Join-Path $ProjectRoot 'LICENSE') (Join-Path $Stage 'LICENSE')
+Copy-Item (Join-Path $ProjectRoot 'THIRD_PARTY_NOTICES.txt') $Stage -ErrorAction SilentlyContinue
+if (-not $?) { Write-Warning 'third-party notices are missing from this download' }
 
 # The embedded CUDA miner compiles its kernel with NVRTC at runtime. The
 # NVIDIA display driver supplies nvcuda.dll, but ordinary driver-only systems
