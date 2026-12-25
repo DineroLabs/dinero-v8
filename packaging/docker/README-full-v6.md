@@ -2,23 +2,23 @@
 
 The root `Dockerfile`, `docker-entrypoint.sh`, and `docker-publish.yml` now
 prepare the next server image. The copies in this directory are review fixtures.
-Before release, check that H206275 has 288 to 1,000 descendants and the
+Before release, check that H210111 has 288 to 1,000 descendants and the
 manifest is at most seven days old. Verify native import and cold restart.
 
-The new image takes the exact H206275 full-v6 payload and original publisher
+The new image takes the exact H210111 full-v6 payload and original publisher
 manifest from the release, plus its detached signature. The fetch
 helper requires and verifies that signature and creates the normalized runtime
 manifest. It independently checks the payload profile, internal checksum,
 catalog SHA-256 and byte count, and manifest age. The normalized manifest is
 **unsigned** because its `snapshot_file` field changes to the installed
 filename. Its catalog pin and the daemon's native
-selected-chain check remain mandatory. The image retains H198077, H169068, H167856, H163965, H155650, H153578,
+selected-chain check remain mandatory. The image retains H206275, H198077, H169068, H167856, H163965, H155650, H153578,
 H153051, H148375, H99677, H73035, and H65300 for exact-base restart recovery.
-H73035 is extra image lineage beyond the ten desktop fallbacks.
+H73035 is extra image lineage beyond the eleven desktop fallbacks.
 
 Before a release tag exists, the desktop candidate workflows and Docker manual
 dry-run can take the exact snapshot, publisher manifest, and signature HTTPS
-URLs as inputs. The Docker dry-run also needs the exact Linux 8.2.10 archive
+URLs as inputs. The Docker dry-run also needs the exact Linux 8.2.11 archive
 and SHA256SUMS from the qualified `linux-release.yml` candidate run, staged at
 HTTPS URLs with reviewed SHA-256 hashes for both files. Supply the full
 `candidate_source` SHA matching this workflow's checkout. The archive includes
@@ -28,11 +28,11 @@ remain mandatory. Manual runs with URL overrides cannot publish an image.
 The final release must carry
 the `.dat`, normalized `.dat.manifest.json`, original
 `.dat.publisher.manifest.json`, `.dat.publisher.manifest.sig`, and
-qualification receipt. Its exact H206275 payload SHA-256 and length must come
+qualification receipt. Its exact H210111 payload SHA-256 and length must come
 from a successful native export, import, and restart at the frozen source SHA.
 Pull-request CI checks the source and packaging rules. To qualify the image,
-run the manual dry run with all eleven fallback paths. The daemon must import
+run the manual dry run with all twelve fallback paths. The daemon must import
 into a fresh volume and restart successfully with that same volume. The
-release workflow repeats both checks with the published v8.2.10 binaries and
+release workflow repeats both checks with the published v8.2.11 binaries and
 signed snapshot assets before pushing the image to GHCR. The `v8.2.2` tag
 supplies older recovery files.

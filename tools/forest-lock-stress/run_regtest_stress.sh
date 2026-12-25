@@ -99,7 +99,7 @@ reader_loop() {
   done
 }
 for _ in $(seq 1 "$READERS"); do reader_loop & PIDS+=($!); done
-( while [[ ! -f "$STOP" ]]; do rpc "{\"method\":\"dumptxoutset\",\"params\":[\"$DATADIR/dump.dat\"]}" >/dev/null; sleep 3; done ) & PIDS+=($!)
+( while [[ ! -f "$STOP" ]]; do rm -f "$DATADIR/dump.dat"; rpc "{\"method\":\"dumptxoutset\",\"params\":[\"$DATADIR/dump.dat\"]}" >/dev/null; sleep 3; done ) & PIDS+=($!)
 
 # writer: continuous block connect (the forest WRITER path).
 ( while [[ ! -f "$STOP" ]]; do rpc "{\"method\":\"generatetoaddress\",\"params\":[1,\"$ADDR\"]}" >/dev/null; done ) & PIDS+=($!)

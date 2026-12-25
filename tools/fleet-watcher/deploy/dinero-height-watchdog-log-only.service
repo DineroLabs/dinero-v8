@@ -3,5 +3,14 @@ Description=Observe an unchanged Dinero tip (log only; no local restart)
 
 [Service]
 Type=oneshot
+# Reads the node's height and writes one line to the journal; needs no more
+# rights than the node's own account.
+User=dinero
+Group=dinero
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+# /var/lib/dinero-watchdog/state
+StateDirectory=dinero-watchdog
 Environment=STALL_SECONDS=900
 ExecStart=/usr/local/bin/dinero-height-watchdog.sh

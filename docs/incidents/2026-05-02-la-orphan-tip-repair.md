@@ -85,7 +85,7 @@ Window:
 LA restarted through `systemd`:
 
 ```text
-/root/Dinero-Coin/build/dinerod --datadir /root/Dinero-Coin/data-main --listen --port 20999 --rpc --rpcport 20998 --rpcbind=0.0.0.0 --rpcuser=dinero --rpcpassword=dinerodpi2026 --utreexo-bridge=1
+/root/Dinero-Coin/build/dinerod --datadir /root/Dinero-Coin/data-main --listen --port 20999 --rpc --rpcport 20998 --rpcbind=0.0.0.0 --rpcuser=dinero --rpcpassword=<RPC_PASSWORD> --utreexo-bridge=1
 ```
 
 RPC verification:

@@ -16,7 +16,7 @@ set -euo pipefail
 OUTDIR="${1:-$HOME/Desktop}"
 RPCURL="http://127.0.0.1:20998/"
 RPCUSER="${DINERO_RPCUSER:-dinero}"
-RPCPASS="${DINERO_RPCPASS:-dinerodpi2026}"
+RPCPASS="${DINERO_RPCPASS:?set DINERO_RPCPASS to the RPC password of the node}"
 
 rpc() {
     curl -s --user "$RPCUSER:$RPCPASS" --data-binary \

@@ -53,8 +53,8 @@ The daemon still performs mandatory selected-chain snapshot validation.
 
 ### Network Settings
 - **P2P Port:** 23999 (open to internet)
-- **RPC Port:** 20998 (⚠️ secure this in production)
-- **WebSocket:** 22999 (for real-time data)
+- **RPC Port:** 20998 (this computer only)
+- **WebSocket:** 22999 (this computer only)
 
 ### Security Features
 - Dedicated `dinero` user
@@ -88,13 +88,10 @@ cd /opt/dinero
 
 Your node will be accessible at:
 - **P2P Network:** `96.9.226.98:23999`
-- **RPC API:** `96.9.226.98:20998` 
-- **WebSocket:** `96.9.226.98:22999`
 
-⚠️ **Security Warning:** RPC is currently open to all IPs. For production:
-1. Restrict `rpcallowip` to specific IPs
-2. Use SSL/TLS certificates
-3. Set strong RPC credentials
+RPC and WebSocket answer on the server itself only. To use them from another
+computer, open an SSH tunnel: `ssh -L 20998:127.0.0.1:20998 user@your-server`.
+Do not open these ports in the firewall.
 
 ## 📈 Monitoring
 

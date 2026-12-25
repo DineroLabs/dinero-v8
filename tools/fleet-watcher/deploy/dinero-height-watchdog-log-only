@@ -5,7 +5,7 @@
 set -u
 
 STALL_SECONDS="${STALL_SECONDS:-900}"
-STATE="${STATE:-/var/lib/dinero/.height-watchdog}"
+STATE="${STATE:-/var/lib/dinero-watchdog/state}"
 SERVICE="${SERVICE:-dinero.service}"
 DINERO_CLI="${DINERO_CLI:-/usr/bin/dinero-cli}"
 DATADIR="${DATADIR:-/var/lib/dinero}"
@@ -16,17 +16,22 @@ LOGGER="${LOGGER:-logger}"
 height=$("$DINERO_CLI" -datadir="$DATADIR" getblockcount 2>/dev/null)
 case "$height" in ''|*[!0-9]*) exit 0;; esac
 
+# The state file is plain data. Accept only decimal numbers from it: a value
+# that reaches shell arithmetic unchecked is evaluated as an expression.
+is_number() { case "$1" in ''|*[!0-9]*) return 1;; esac; [ "${#1}" -le 12 ]; }
+
 now=$(date +%s)
 if [[ -f "$STATE" ]]; then
     read -r previous_height previous_time < "$STATE" || {
         printf '%s %s\n' "$height" "$now" > "$STATE"
         exit 0
     }
-    if [[ "$height" != "$previous_height" ]]; then
+    if ! is_number "$previous_height" || ! is_number "$previous_time" ||
+       [[ "$height" != "$previous_height" ]]; then
         printf '%s %s\n' "$height" "$now" > "$STATE"
         exit 0
     fi
-    elapsed=$((now - previous_time))
+    elapsed=$((now - 10#$previous_time))
     if (( elapsed >= STALL_SECONDS )); then
         "$LOGGER" -t dinero-watchdog \
             "tip unchanged at $height for ${elapsed}s; observation only — no restart without fleet-relative evidence"

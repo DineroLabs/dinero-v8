@@ -1,10 +1,12 @@
 """Build the release regtest daemon in a disposable checkout and record its identity."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import tarfile
 import tomllib
 
 from stack import BACKEND, CORE, HERE, PIN, REGISTRY, digest, prepare, require_digest, unpack
@@ -40,6 +42,17 @@ def prior_home(source, archive, checksum, out):
     (home / "config.toml").write_text('[net]\noffline=true\n[source.crates-io]\nreplace-with="archive"\n'
         '[source.archive]\ndirectory=' + json.dumps(str(base / "vendor")) + '\n')
 
+def owned_graph(source, work, env):
+    # The selected release graph is already in the checkout: build it from an
+    # empty Cargo home after the checkout's own checker passes, without edits.
+    (work / "cargo-home").mkdir(parents=True, exist_ok=False)
+    env.pop("DINERO_SHIELDED_QUALIFICATION", None)
+    subprocess.run(["python3", "-B", source / "scripts/ci/check_owned_rust_sources.py"],
+                   cwd=source, env=env, check=True)
+    if subprocess.check_output(["git", "-C", source, "status", "--porcelain", "--ignore-submodules=all"]):
+        raise ValueError("owned SDK source checkout has local changes")
+    return env
+
 def stage(args):
     source, work = args.source.resolve(), args.work.resolve()
     archive = args.archive.resolve()
@@ -53,16 +66,20 @@ def stage(args):
         require_digest(archive, PIN["vendored_archive_sha256"])
         require_digest(owned, PIN["vendored_archive_sha256"])
         require_digest(source / BACKEND / "Cargo.lock", PIN["vendored_lock_sha256"])
-        (work / "cargo-home").mkdir(parents=True, exist_ok=False)
-        env.pop("DINERO_SHIELDED_QUALIFICATION", None)
-        subprocess.run(["python3", "-B", source / "scripts/ci/check_owned_rust_sources.py"],
-                       cwd=source, env=env, check=True)
-        if subprocess.check_output(["git", "-C", source, "status", "--porcelain", "--ignore-submodules=all"]):
-            raise ValueError("owned SDK source checkout has local changes")
-        return env
+        return owned_graph(source, work, env)
     if args.variant == "prior":
         if not args.sha256:
             raise ValueError("expected published release archive SHA-256")
+        if owned.is_file():
+            # From v8.2.10 a release's locks select Dinero-owned Orchard and
+            # Halo 2, so they differ from the stock locks in its published
+            # archive. Its bundle must carry that archive; its own checker
+            # then proves every package resolves to those bytes, offline.
+            require_digest(archive, args.sha256)
+            with tarfile.open(owned) as bundle, bundle.extractfile(REGISTRY) as carried:
+                if hashlib.file_digest(carried, "sha256").hexdigest() != args.sha256:
+                    raise ValueError("previous release bundle does not carry its published archive")
+            return owned_graph(source, work, env)
         prior_home(source, archive, args.sha256, work)
     else:
         prepare(source, work, archive, args.variant, install=True)

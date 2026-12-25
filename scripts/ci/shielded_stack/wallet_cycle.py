@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 
 from exercise import MNEMONIC
@@ -11,7 +12,10 @@ from wallet_cleanup import clean_wallets
 from stack import CORE, HERE, digest
 
 sys.path.insert(0, str(CORE / "tests/integration"))
+from test_orchard_daemon_wallet_cycle import RpcError
 from test_orchard_multinode_cycle import Follower, Miner, follow, state
+
+CATCHING_UP = "Legacy transparent wallet is catching up to the selected chain"
 
 class WalletMiner(Miner):
     # The existing lifecycle helper retries a signed request after a cold
@@ -34,6 +38,34 @@ def restored_at_tip(wallet, expected_tip):
             or result["checkpoint_hash"] != expected_tip):
         raise ValueError("account zero was not recovered at the expected tip")
     return True
+
+def upgrade_wallet_index(wallet):
+    # The candidate serves one wallet from a folder's v2 wallet index and
+    # refuses any other until the operator's offline upgrade. Run that upgrade
+    # with the node stopped, then reopen the same wallet on the same tip.
+    tip = wallet.rpc("getbestblockhash")
+    wallet.stop()
+    subprocess.run([wallet.binary, "--fixture-upgrade-wallet-index-v3", f"--datadir={wallet.datadir}"],
+                   check=True, timeout=120)
+    wallet.start()
+    wallet.rpc("wallet.open", [wallet.wallet])
+    unlocked = wallet.rpc("wallet.unlock", [wallet.password, 3600])
+    if (unlocked["success"] is not True or unlocked.get("recovery_mode") == "upgrade_required"
+            or wallet.rpc("getbestblockhash") != tip):
+        raise ValueError("wallet index upgrade did not release the restored wallet at the same tip")
+    wallet.refresh_wallet_binding()
+
+    def caught_up():
+        # The upgraded index rebuilds this wallet's history from the chain in
+        # the background. Its catch-up answer is the only one waited out.
+        try:
+            wallet.rpc("wallet.getwalletinfo", [])
+        except RpcError as refusal:
+            if refusal.rpc_message != CATCHING_UP:
+                raise
+            return False
+        return True
+    wallet.wait(caught_up, "restored wallet history after the index upgrade", seconds=180)
 
 def snapshot(wallet, accounts):
     rows = wallet.rpc("wallet.orchard.listaccounts", {})["accounts"]
@@ -138,8 +170,12 @@ def run(prior, candidate, rollback, destination):
         result = wallet.rpc("wallet.restore", {"name": wallet.wallet, "mnemonic": MNEMONIC, "rescan": False})
         assert result["success"]
         assert wallet.rpc("wallet.encrypt", [wallet.password])["success"]
-        assert wallet.rpc("wallet.unlock", [wallet.password, 3600])["success"]
-        wallet.refresh_wallet_binding()
+        unlocked = wallet.rpc("wallet.unlock", [wallet.password, 3600])
+        assert unlocked["success"]
+        # The first wallet owns this folder's v2 wallet index, so the restored
+        # one is told to upgrade before any of its history is read.
+        assert unlocked.get("recovery_mode") == "upgrade_required"
+        upgrade_wallet_index(wallet)
         wallet.wait(lambda: restored_at_tip(wallet, records[-1]["block"]),
                     "restore historical account zero", seconds=180)
         assert snapshot(wallet, [0])[0] == (golden_receive, 70000)

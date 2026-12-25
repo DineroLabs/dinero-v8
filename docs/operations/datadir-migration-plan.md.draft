@@ -184,7 +184,7 @@ For MO (cookie + static-credentials for DineroDPI iOS):
 ```bash
 # Same as above PLUS:
     --rpcuser=dinero \
-    --rpcpassword=dinerodpi2026 \
+    --rpcpassword=<RPC_PASSWORD> \
 ```
 
 ```bash
@@ -311,7 +311,7 @@ Before any server is touched:
 
 ## 10. Open questions for the operator
 
-- Do you want to keep MO's static `dinerod:dinerodpi2026` credentials in plaintext in the systemd unit? Long-term, those should move to a config file with restrictive permissions.
+- Do you want to keep MO's static `dinerod:<RPC_PASSWORD>` credentials in plaintext in the systemd unit? Long-term, those should move to a config file with restrictive permissions.
 - Do you want this migration to also rotate the MO static-credentials password? (Cookie auth is unaffected; iOS would need a config update if the password changes.)
 - Do you want a parallel `chaindb.pre-migration-<ts>` symlink kept in `/root/Dinero-Coin/` for safety, or is the move-and-go approach acceptable?
 - Should Dell stay on `nohup` or move to a systemd unit too? (Out of scope of this doc but worth a decision.)

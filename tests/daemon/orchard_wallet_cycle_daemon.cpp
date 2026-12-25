@@ -76,6 +76,19 @@ int main(int argc, char** argv) try {
     // The enforced-PoW fixture must own a fresh folder before any wallet
     // files are copied there. No chain store or wallet is created by this step.
     if (argc == 3 && std::string(argv[1]) == "--fixture-bind-profile-only") return 0;
+    // The operator's offline wallet index upgrade for this fixture's folder.
+    // dinerod's own command takes no PoW profile option, so it cannot open an
+    // enforced-PoW regtest folder; this runs the same checked upgrade under
+    // the same datadir lock, with no service started.
+    if (argc == 3 && std::string(argv[1]) == "--fixture-upgrade-wallet-index-v3") {
+        const auto index = std::filesystem::path(datadir) / "blockchain" / "utxo";
+        const auto upgraded = dinero::UpgradeFullArchiveWalletIndexSchemaToV3(index);
+        const auto verified = dinero::RequireFullArchiveWalletIndexV3(index);
+        if (verified.rollback_backup != upgraded.rollback_backup)
+            throw std::runtime_error("Wallet index v3 upgrade backup changed during verification");
+        std::cout << "PASS wallet index v3 offline upgrade verified" << std::endl;
+        return 0;
+    }
     const bool automatic_upgrade = [] {
         const char* v = std::getenv("DINERO_TEST_AUTOMATIC_STORAGE_UPGRADE");
         return v && std::string(v) == "1";
