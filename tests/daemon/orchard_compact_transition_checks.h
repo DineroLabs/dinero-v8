@@ -5,6 +5,10 @@
 #include "daemon/services/historical_catalog_range.h"
 namespace dinero {
 struct OrchardCompactTransitionTestAccess {
+    static bool AcceptsUnprovedTip(ChainstateService& service) {
+        std::lock_guard<AnnotatedRecursiveMutex> selected(service.activation_mutex_);
+        return service.ValidateOrchardSelectionProofsUnderLock({},service.active_tip_->height+1).result.accepted();
+    }
     static void SelectAuditedComponent(ChainstateService& service) {
         // Component setup, not Start qualification: real reconstruction, owned
         // DB and completed detached startup audit precede selected publication.
