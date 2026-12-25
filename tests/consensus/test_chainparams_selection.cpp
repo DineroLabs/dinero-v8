@@ -38,6 +38,7 @@
 // separate SelectParamsFreshProcess executable.
 
 #include "consensus/chainparams.h"
+#include "consensus/dinero_shielded_release.h"
 #include "consensus/orchard_profile.h"
 #include "consensus/shielded/wallet_activation.h"
 #include "consensus/utreexo_maturity_leaf_activation.h"
@@ -231,6 +232,12 @@ TEST(ChainParamsSelection, CatalogScheduleFingerprintsAndSnapshotBoundary) {
 #else
             "521b2ce10c314a26c76d35d9359425e160b95f9e4730ca17e09759ca13309a25");
 #endif
+        // Every v8.2.11 data folder carries this value. It must never change
+        // when the Dinero pool gets a height, or those folders stop opening.
+        const bool pool=dinero::consensus::DineroShieldedHeight(profile)!=dinero::consensus::kDineroUnscheduled;
+        EXPECT_EQ(dinero::consensus::StoredDataChecksum(profile)!=dinero::ConsensusChecksum(profile),pool);
+        if(mainnet)EXPECT_EQ(dinero::consensus::StoredDataChecksum(profile),
+            "cfe4657542c39613f70aff6bd3989f7300fee6ec184e5c24e9a980e87373a229");
         if(!mainnet)continue;
         auto predecessor=profile;predecessor.orchard_catalog_commitment_activation_height=UINT32_MAX;
         EXPECT_EQ(dinero::ConsensusChecksum(predecessor),

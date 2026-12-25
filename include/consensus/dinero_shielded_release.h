@@ -13,6 +13,9 @@ inline uint32_t DineroShieldedHeight(const ChainParams& params) {
     return params.orchard_activation_height==UINT32_MAX?kDineroUnscheduled
         :DineroShieldedHeight(ShieldedNetworkCode(params));
 }
+// The checksum that a node saves with its data: ConsensusChecksum without the
+// Dinero pool. Data saved before the pool had a height must still open after it.
+std::string StoredDataChecksum(const ChainParams& params);
 // Peer policy, not a block rule. Like the Orchard cutoff it looks at the next
 // block after the locally validated tip.
 inline bool DineroServiceCutoffActive(const ChainParams& params,uint32_t validated_tip) {

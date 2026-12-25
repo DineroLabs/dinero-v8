@@ -740,7 +740,7 @@ void GenerateCompletedActivationFixtures(){
         if(phase==1||phase==2){f.Undo(f.full.second);if(phase==2)f.Undo(f.full.first);}
         Json::Value row;row["datadir"]=f.root.string();row["original"]=f.original_path.string();
         row["tip"]=f.live.database->getTip()->hash.GetHex();row["height"]=f.live.database->getTip()->height;
-        row["profile"]=ConsensusChecksum(Params());row["phase"]=phase;
+        row["profile"]=consensus::StoredDataChecksum(Params());row["phase"]=phase;
         row["refuse"]=phase>=3;
         const auto archives=f.full.files->getBlockFilePath(0).parent_path();
         if(std::filesystem::exists(f.root/"blocks"))std::filesystem::rename(f.root/"blocks",f.root/"genesis-archives-preserved");
@@ -1738,11 +1738,11 @@ TEST(OrchardActivationHandoff, H1OriginRefusesDormantProfileWithoutChangingCandi
     MutableParams().coinbase_structure_activation_height=1;
     ActivationHandoffFixture fixture;
     auto prepared=fixture.Prepare();ASSERT_TRUE(prepared);
-    const auto scheduled_profile=ConsensusChecksum(Params());
+    const auto scheduled_profile=consensus::StoredDataChecksum(Params());
     const auto origin=storage::ReadOrchardActivationOrigin(prepared->CandidateForInspection());
     ASSERT_TRUE(origin);EXPECT_EQ(origin->profile,scheduled_profile);
     MutableParams().coinbase_structure_activation_height=UINT32_MAX;
-    ASSERT_NE(ConsensusChecksum(Params()),scheduled_profile);
+    ASSERT_NE(consensus::StoredDataChecksum(Params()),scheduled_profile);
     EXPECT_ANY_THROW(OrchardSnapshotStoreTestAccess::CheckHandoff(fixture.guard,*prepared));
     const auto after=storage::ReadOrchardActivationOrigin(prepared->CandidateForInspection());
     ASSERT_TRUE(after);EXPECT_EQ(after->Encode(),origin->Encode());
@@ -1754,17 +1754,28 @@ TEST(OrchardActivationHandoff, DormantOriginRefusesH1ProfileWithoutChangingCandi
     MutableParams().coinbase_structure_activation_height=UINT32_MAX;
     ActivationHandoffFixture fixture;
     auto prepared=fixture.Prepare();ASSERT_TRUE(prepared);
-    const auto dormant_profile=ConsensusChecksum(Params());
+    const auto dormant_profile=consensus::StoredDataChecksum(Params());
     const auto origin=storage::ReadOrchardActivationOrigin(prepared->CandidateForInspection());
     ASSERT_TRUE(origin);EXPECT_EQ(origin->profile,dormant_profile);
     const auto rows=ChainDBTransactionReadTestPeer::HandoffRows(prepared->CandidateForInspection());
     MutableParams().coinbase_structure_activation_height=1;
-    ASSERT_NE(ConsensusChecksum(Params()),dormant_profile);
+    ASSERT_NE(consensus::StoredDataChecksum(Params()),dormant_profile);
     EXPECT_ANY_THROW(OrchardSnapshotStoreTestAccess::CheckHandoff(fixture.guard,*prepared));
     const auto after=storage::ReadOrchardActivationOrigin(prepared->CandidateForInspection());
     ASSERT_TRUE(after);EXPECT_EQ(after->Encode(),origin->Encode());
     EXPECT_EQ(ChainDBTransactionReadTestPeer::HandoffRows(prepared->CandidateForInspection()),rows);
     MutableParams().coinbase_structure_activation_height=UINT32_MAX;
+    EXPECT_NO_THROW(OrchardSnapshotStoreTestAccess::CheckHandoff(fixture.guard,*prepared));
+}
+// A wallet folder made before the Dinero pool had a height must open after it
+// has one, so the pool may change what a node reports but not what it saves.
+TEST(OrchardActivationHandoff, SavedOriginDoesNotNameTheDineroPool){
+    ActivationHandoffFixture fixture;
+    auto prepared=fixture.Prepare();ASSERT_TRUE(prepared);
+    const auto origin=storage::ReadOrchardActivationOrigin(prepared->CandidateForInspection());ASSERT_TRUE(origin);
+    EXPECT_EQ(origin->profile,consensus::StoredDataChecksum(Params()));
+    const bool pool=consensus::DineroShieldedHeight(Params())!=consensus::kDineroUnscheduled;
+    EXPECT_EQ(origin->profile!=ConsensusChecksum(Params()),pool);
     EXPECT_NO_THROW(OrchardSnapshotStoreTestAccess::CheckHandoff(fixture.guard,*prepared));
 }
 TEST(OrchardActivationHandoff, MissingCorruptOriginOrSelectionCannotBecomeFreshParentAuthority){
