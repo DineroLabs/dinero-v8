@@ -516,6 +516,13 @@ jobs:
           cmake --build build-msvc-native --config Release --parallel 2 --target test_daemon_output test_i18n test_wallet_layout test_wallet_backup_lock test_header_skip_pointers test_legacy_snapshot_fixture test_assumeutxo_replay test_runtime_replay_spool
           if ($LASTEXITCODE -ne 0) { throw 'Qt, header, or Orchard cache test build failed' }
           $env:QT_QPA_PLATFORM = 'offscreen'
+          # Qt's offscreen platform has no fonts of its own on Windows. Without
+          # the system fonts every character is measured as a placeholder box
+          # and the layout checks do not measure what a user sees.
+          $env:QT_QPA_FONTDIR = "$env:WINDIR\Fonts"
+          # On Windows QtTest writes its log to the debugger unless stderr is
+          # forced, so a failing test would print nothing here.
+          $env:QT_FORCE_STDERR_LOGGING = '1'
           ctest --test-dir build-msvc-native\qt -C Release -R '^(DaemonOutputBeforeEventLoop|QtI18nChain|QtSeedPhraseNeverTranslated|QtUniversalTermsUntranslated|WalletLayout|WalletBackupLock)$' --output-on-failure --no-tests=error
           if ($LASTEXITCODE -ne 0) { throw 'Qt safety test failed' }
           python -B tests/integration/test_legacy_snapshot_status_mainnet.py build-msvc-native/Release/dinerod.exe build-msvc-native/Release/test_legacy_snapshot_fixture.exe
