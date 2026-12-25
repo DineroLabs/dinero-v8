@@ -1,6 +1,6 @@
 name: Option B qualification
 # Qualification of the Dinero shielded pool. It never publishes. "on" is the test
-# build that starts the pool early on regtest; "off" is a build without the pool.
+# build that starts the pool early on regtest; "off" is the build that is released.
 # prepare.py checks the committed source bundle and Option B's own changes
 # against rust/shielded_fork/modifications.json.
 on:
@@ -64,7 +64,7 @@ jobs:
           cmake -S . -B build-suite -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DDINERO_USE_VENDORED_DEPS=ON -DENABLE_GRPC=OFF -DBUILD_TESTING=ON -DBUILD_NODECORE=ON \
             -DDINERO_BUILD_ORCHARD_BACKEND=ON -DDINERO_ORCHARD_BUILD_TESTS=ON \
-            -DDINERO_SHIELDED_REGTEST_FORK=${{ matrix.build }} -DDINERO_SHIELDED_POOL=${{ matrix.build }} \
+            -DDINERO_SHIELDED_REGTEST_FORK=${{ matrix.build }} \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build build-suite --parallel 4 -- -k 0
           df -h /
@@ -87,7 +87,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   compare:
-    name: No test fails only with Option B
+    name: No test fails with or without Option B
     needs: linux
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04

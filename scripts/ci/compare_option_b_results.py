@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Fail when a test passes in the ordinary build but not in the Option B build.
+"""Fail when a test fails in the ordinary build or in the Option B build.
+
+"on" is the Option B test build, "off" the ordinary build that is released.
 
 Each shard directory is named <on|off>-<number> and holds inventory.json from
 ctest --show-only plus first.xml and, after a failure, retry.xml. A test that
@@ -11,6 +13,10 @@ import json
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
+
+
+# These two cannot pass on the runners of this workflow, with or without Option B.
+CANNOT_RUN = {"ReleaseSuite", "RelayNatNetnsHarness"}
 
 
 def results(path):
@@ -46,16 +52,18 @@ def main(root, shards):
     regressions = sorted(name for name, passed in on.items() if not passed and off.get(name, True) and name not in disabled)
     dropped = sorted(name for name, passed in off.items() if passed and name not in on)
     existing = sorted(name for name, passed in off.items() if not passed)
+    broken = sorted(set(existing) - CANNOT_RUN)
     print(f"Option B on: {sum(on.values())}/{len(on)} passed. Off: {sum(off.values())}/{len(off)} passed.")
     for title, names in (("Fail in both builds or only in the ordinary one", existing),
                          ("Passed only on a serial retry", sorted(on_retried | off_retried)),
                          ("Disabled in the Option B build", sorted(disabled)),
                          ("Missing from the Option B build", dropped),
+                         ("FAIL IN THE RELEASED BUILD", broken),
                          ("FAIL ONLY WITH OPTION B", regressions)):
         print(f"\n{title}: {len(names)}")
         for name in names:
             print(f"  {name}")
-    return 1 if regressions or dropped else 0
+    return 1 if regressions or dropped or broken else 0
 
 
 if __name__ == "__main__":

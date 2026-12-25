@@ -38,7 +38,7 @@
     "excess_una": 1,
     "rpc_error": {
       "code": -32603,
-      "message": "Orchard detached verification unavailable"
+      "message": "Orchard authorization refused"
     },
     "block_coin_error": "BindingSignature",
     "block_coin_status": 8
