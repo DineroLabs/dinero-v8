@@ -46,7 +46,8 @@ void CheckOrchardAnchorPolicy(std::span<const VerifiedOrchardAuthorizations>, co
 class CheckedOrchardTransactions;
 [[nodiscard]] CheckedOrchardTransactions CheckOrchardTransactions(
     const OrchardTransactionContext&, const std::optional<storage::OrchardStoredState>&,
-    std::span<const VerifiedOrchardAuthorizations>, const OrchardStateLookups&);
+    std::span<const VerifiedOrchardAuthorizations>, const OrchardStateLookups&,
+    ShieldedFormatRule = ShieldedFormatRule::Block);
 
 // Immutable result for one ordered sequence against one selected parent. The
 // caller owns chain/coin/pool locks and must supply every relevant transaction
@@ -64,7 +65,8 @@ public:
 private:
     friend CheckedOrchardTransactions CheckOrchardTransactions(
         const OrchardTransactionContext&, const std::optional<storage::OrchardStoredState>&,
-        std::span<const VerifiedOrchardAuthorizations>, const OrchardStateLookups&);
+        std::span<const VerifiedOrchardAuthorizations>, const OrchardStateLookups&,
+        ShieldedFormatRule);
     CheckedOrchardTransactions(std::optional<storage::OrchardStoredState> parent,
         uint64_t balance, uint64_t size, uint256 anchor, std::string frontier,
         std::vector<uint256> nullifiers, std::vector<OrchardValueFlow> flows, uint64_t fees)
@@ -82,7 +84,8 @@ private:
 class PreparedOrchardState;
 [[nodiscard]] PreparedOrchardState PrepareOrchardStateTransition(
     const OrchardBlockContext&, const std::optional<storage::OrchardStoredState>&,
-    std::span<const VerifiedOrchardAuthorizations>, const OrchardStateLookups&);
+    std::span<const VerifiedOrchardAuthorizations>, const OrchardStateLookups&,
+    ShieldedFormatRule = ShieldedFormatRule::Block);
 
 // Sealed Orchard-state update, NOT a full-block validity or freshness token.
 // The caller must include every Orchard transaction in canonical block order,
@@ -102,7 +105,8 @@ private:
     friend class dinero::wallet::detail::RuntimeReplayStateRetention;
     friend PreparedOrchardState PrepareOrchardStateTransition(
         const OrchardBlockContext&, const std::optional<storage::OrchardStoredState>&,
-        std::span<const VerifiedOrchardAuthorizations>, const OrchardStateLookups&);
+        std::span<const VerifiedOrchardAuthorizations>, const OrchardStateLookups&,
+        ShieldedFormatRule);
     PreparedOrchardState(std::optional<storage::OrchardStoredState> parent,
         storage::OrchardStoredState next, std::vector<uint256> nullifiers,
         std::vector<OrchardValueFlow> flows, uint64_t fees)

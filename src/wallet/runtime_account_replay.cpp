@@ -72,7 +72,7 @@ std::vector<VerifiedOrchardAuthorizations> Authorize(const RuntimeOutboxEvent& e
                     const auto it=frame.branch_mtp.find(height);
                     if(it==frame.branch_mtp.end())return std::nullopt;
                     return it->second;
-                }));
+                },ShieldedFormatRule::Recorded));
             for(const auto& out:tx.Orchard().Outputs())
                 outputs.emplace_back(AmountUna::Una(out.amount_una),out.script_pub_key,e.context.height,false);
         } else {
@@ -382,7 +382,8 @@ std::shared_ptr<const RuntimeAccountReplay> RuntimeAccountReplay::BuildTail(std:
                 OrchardStateLookups lookups{
                     [&data,before](const uint256& a)->StatusOr<bool>{return data->Anchor(before,a);},
                     [&data,before](const uint256& n)->StatusOr<bool>{return data->Nullifier(before,n);}};
-                auto state=std::make_shared<const PreparedOrchardState>(PrepareOrchardStateTransition(e.context,frame.parent,auths,lookups));
+                auto state=std::make_shared<const PreparedOrchardState>(PrepareOrchardStateTransition(e.context,frame.parent,auths,lookups,
+                    ShieldedFormatRule::Recorded)); // Also blocks an older version took, undone since.
                 Require(state->Next()==frame.next);
                 Data::Node node;node.height=e.context.height;node.parent=e.context.parent_hash;node.event_sequence=sequence;
                 node.state=data->states.Capture(*state);node.auths=data->authorizations.Capture(auths);node.checkpoint=frame.next;

@@ -571,6 +571,12 @@ public:
     bool InvalidateBlock(const uint256& hash, std::string& error);
     // Clear invalid flags from a block and descendants; re-evaluate for best chain.
     bool ReconsiderBlock(const uint256& hash, std::string& error);
+    // Blocks that an older version connected are not checked again, so a node
+    // that is updated after the start of the Dinero pool could stay on a branch
+    // the network refuses. Undo such a branch from its first block with an
+    // old-format private transaction. Run once at start-up, before any peer.
+    // False: there is such a branch and it could not be undone.
+    bool LeaveOldShieldedRulesBranch(std::string& error);
 
     // Regtest maintenance helpers (used by invalidateblock path)
     // Rebind in-memory active tip pointer to a specific block hash.

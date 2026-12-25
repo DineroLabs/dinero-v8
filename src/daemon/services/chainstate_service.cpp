@@ -61,6 +61,7 @@
 #include "consensus/witness_commitment.h"
 #endif
 #include "consensus/orchard_profile.h"
+#include "consensus/dinero_shielded_release.h"
 #include <tuple>
 #include "consensus/assumeutxo_fork_guard.h"
 #include "daemon/chainstate_recovery_marker.h"
@@ -19743,6 +19744,50 @@ bool ChainstateService::InvalidateBlockPass(const uint256& hash, std::string& er
     }
 
     return true;
+}
+
+bool ChainstateService::LeaveOldShieldedRulesBranch(std::string& error) {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    uint256 first;
+    {
+        std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+        const auto network = consensus::ShieldedNetworkCode(Params());
+        if (!chain_db_ || !active_tip_ || active_tip_->height < 0 ||
+            !consensus::DineroShieldedActive(network, uint32_t(active_tip_->height))) return true;
+        auto state = chain_db_->getOrchardState();
+        if (!state.ok() || state->block_hash != active_tip_->hash) {
+            error = "the private-coin state of the current block is not readable";
+            return false;
+        }
+        const auto native = [](const storage::OrchardStoredState& value) {
+            return orchard::OrchardFrontier::Decode({
+                reinterpret_cast<const uint8_t*>(value.frontier.data()), value.frontier.size()}).IsNative();
+        };
+        // Only the new rules write the new tree format, with the first private
+        // transaction after the start. From then on there is nothing to look for.
+        if (native(*state)) return true;
+        // An authenticated snapshot is not undone, and has no history below it.
+        const uint32_t floor = orchard_snapshot_startup_ ? orchard_snapshot_startup_->state.height : 0;
+        while (state->height > floor && consensus::DineroShieldedActive(network, state->height)) {
+            auto parent = chain_db_->getOrchardUndoParent(*state);
+            if (!parent.ok()) {
+                error = "the undo data of block " + std::to_string(state->height) + " is not readable";
+                return false;
+            }
+            if (!*parent) break;
+            // Every old-format transaction adds a note; under the new rules
+            // this tree does not grow any more.
+            if ((*parent)->tree_size != state->tree_size) first = state->block_hash;
+            state = **parent;
+        }
+    }
+    if (first.IsNull()) return true;
+    if (logger_) logger_->warning("[ChainstateService] This node followed blocks that are not valid since the "
+        "start of the Dinero private pool. Undoing them from block " + first.GetHex());
+    return InvalidateBlock(first, error);
+#else
+    (void)error; return true;
+#endif
 }
 
 bool ChainstateService::ReconsiderBlock(const uint256& hash, std::string& error) {

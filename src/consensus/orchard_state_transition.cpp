@@ -46,7 +46,8 @@ void CheckOrchardAnchorPolicy(std::span<const VerifiedOrchardAuthorizations> tra
 }
 CheckedOrchardTransactions CheckOrchardTransactions(const OrchardTransactionContext& context,
     const std::optional<storage::OrchardStoredState>& parent,
-    std::span<const VerifiedOrchardAuthorizations> transactions, const OrchardStateLookups& lookups) {
+    std::span<const VerifiedOrchardAuthorizations> transactions, const OrchardStateLookups& lookups,
+    ShieldedFormatRule rule) {
     if (context.activation_height == UINT32_MAX || context.activation_height == 0 ||
         context.height < context.activation_height) Fail(Error::Inactive);
     if (context.height == 0 || context.height > uint32_t(std::numeric_limits<int32_t>::max()) ||
@@ -83,8 +84,8 @@ CheckedOrchardTransactions CheckOrchardTransactions(const OrchardTransactionCont
     for (const auto& verified : transactions) {
         const auto& transparent = verified.Transparent();
         const auto& tx = verified.Transaction();
-        if (tx.IsDinero()!=DineroShieldedActive(context.domain.network_code,context.height)) Fail(Error::Inactive);
-        if (tx.IsDineroWithdrawal() && !DineroWithdrawalActive(context.domain.network_code,context.height)) Fail(Error::Inactive);
+        if (!ShieldedFormatAllowed(context.domain.network_code,context.height,tx.IsDinero(),tx.IsDineroWithdrawal(),rule))
+            Fail(Error::Inactive);
         if (transparent.CandidateHeight() != context.height ||
             transparent.Snapshot().ViewHeight() != context.height - 1 ||
             transparent.Snapshot().SigningDigest(context.domain) != transparent.OrchardIntent())
@@ -124,7 +125,8 @@ CheckedOrchardTransactions CheckOrchardTransactions(const OrchardTransactionCont
 
 PreparedOrchardState PrepareOrchardStateTransition(const OrchardBlockContext& context,
     const std::optional<storage::OrchardStoredState>& parent,
-    std::span<const VerifiedOrchardAuthorizations> transactions, const OrchardStateLookups& lookups) {
+    std::span<const VerifiedOrchardAuthorizations> transactions, const OrchardStateLookups& lookups,
+    ShieldedFormatRule rule) {
     // A real block identity is required only by the block-state preparation
     // path. Transaction eligibility never fabricates one for its checks.
     if (context.activation_height == UINT32_MAX || context.activation_height == 0 ||
@@ -133,7 +135,7 @@ PreparedOrchardState PrepareOrchardStateTransition(const OrchardBlockContext& co
         Fail(Error::Context);
     const auto checked = CheckOrchardTransactions(
         {context.height, context.parent_hash, context.activation_height, context.domain},
-        parent, transactions, lookups);
+        parent, transactions, lookups, rule);
     storage::OrchardStoredState next{context.height, context.block_hash, checked.Anchor(),
         checked.PoolBalance(), checked.TreeSize(), checked.Frontier()};
     return PreparedOrchardState(checked.Parent(), std::move(next), checked.Nullifiers(),

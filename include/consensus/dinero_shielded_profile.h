@@ -33,7 +33,17 @@ inline bool DineroShieldedActive(uint8_t network,uint32_t height) {
 #endif
 }
 inline bool DineroWithdrawalActive(uint8_t network,uint32_t height) {
-    return DineroShieldedActive(network,height) && height>=kDineroWithdrawalHeight;
+    return DineroShieldedActive(network,height) && height>=DineroWithdrawalHeight(network);
+}
+// Which shielded format may appear at a height. Recorded is only for reading
+// back blocks this node connected before: an older version also took the old
+// format after the start, and those blocks stay in the recorded history after
+// they are undone. Never use it to accept a block or a transaction.
+enum class ShieldedFormatRule : uint8_t { Block, Recorded };
+inline bool ShieldedFormatAllowed(uint8_t network,uint32_t height,bool dinero,bool withdrawal,
+                                  ShieldedFormatRule rule=ShieldedFormatRule::Block) {
+    if(!dinero)return rule==ShieldedFormatRule::Recorded || !DineroShieldedActive(network,height);
+    return DineroShieldedActive(network,height) && (!withdrawal || DineroWithdrawalActive(network,height));
 }
 // Wallet policy, not a block rule. An old-format transaction that no block
 // took before the switch can never be mined on this chain. The wallet lets go

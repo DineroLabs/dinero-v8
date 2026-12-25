@@ -7541,6 +7541,17 @@ bool DaemonApp::Start() {
                       << " listener start until startup recovery completes" << std::endl;
             continue;
         }
+        if (service == ctx_.p2p) {
+            auto chainstate = std::dynamic_pointer_cast<ChainstateService>(ctx_.chainstate);
+            std::string reason;
+            if (chainstate && !chainstate->LeaveOldShieldedRulesBranch(reason)) {
+                std::cerr << "[DaemonApp] This node followed blocks that are no longer valid and could not undo them: "
+                          << reason << ". Start once with --reindex, or import a new snapshot if this node was "
+                             "started from one. Your wallet is not affected." << std::endl;
+                Stop();
+                return false;
+            }
+        }
         std::cout << "[DaemonApp] Starting " << service->Name() << "..." << std::endl;
         if (!service->Start()) {
             std::cerr << "[DaemonApp] ❌ Failed to start " << service->Name() << std::endl;
