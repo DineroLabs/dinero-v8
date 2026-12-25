@@ -1,4 +1,5 @@
 #include "consensus/release_profile.h"
+#include "consensus/dinero_shielded_release.h"
 #include "consensus/orchard_profile.h"
 #include "daemon/services/p2p_service.h"
 #include "p2p/start_once_due.h"
@@ -2707,6 +2708,8 @@ bool P2PService::Start() {
             const bool compact_scheduled = params.release_v8113_activation_height != UINT32_MAX;
             const bool orchard_scheduled = params.orchard_activation_height != UINT32_MAX;
             if (!compact_scheduled && !orchard_scheduled) return 0;
+            // The Dinero pool is left out here: a node that does not know its
+            // own height yet must not refuse peers that are fine until the switch.
             uint64_t scheduled = (compact_scheduled ? ServiceFlags::NODE_COMPACT_TIMING_V1 : 0) |
                                  (orchard_scheduled ? ServiceFlags::NODE_ORCHARD_V1 : 0);
             if (!consensus::ReleaseProfileConfigurationValid(params) ||
@@ -2718,7 +2721,9 @@ bool P2PService::Start() {
             return (consensus::ReleaseServiceCutoffActive(params, *height)
                         ? ServiceFlags::NODE_COMPACT_TIMING_V1 : 0) |
                    (consensus::OrchardServiceCutoffActive(params, *height)
-                        ? ServiceFlags::NODE_ORCHARD_V1 : 0);
+                        ? ServiceFlags::NODE_ORCHARD_V1 : 0) |
+                   (consensus::DineroServiceCutoffActive(params, *height)
+                        ? ServiceFlags::NODE_DINERO_SHIELDED_V1 : 0);
         });
 
         // Wire service flags provider (prune-aware: NODE_NETWORK_LIMITED after snapshot)
@@ -2736,6 +2741,9 @@ bool P2PService::Start() {
                 uint64_t flags = ServiceFlags::NODE_UTREEXO | ServiceFlags::NODE_COMPACT_TIMING_V1;
 #ifdef DINERO_HAS_ORCHARD_P2P
                 flags |= ServiceFlags::NODE_ORCHARD_V1;
+                // Only a build that knows the height for this network may claim it.
+                if (consensus::DineroShieldedHeight(Params()) != consensus::kDineroUnscheduled)
+                    flags |= ServiceFlags::NODE_DINERO_SHIELDED_V1;
                 if(orchard_catalog_server_)flags |= ServiceFlags::NODE_ORCHARD_CATALOG_V1;
 #endif
                 if (bridge_enabled) {

@@ -235,11 +235,13 @@ struct PeerInfo : PeerSharedState {
           relay_quic_options(std::move(other.relay_quic_options)),
           compact_timing_capable(other.compact_timing_capable.load()),
           orchard_capable(other.orchard_capable.load()),
+          dinero_shielded_capable(other.dinero_shielded_capable.load()),
           release_handshake_complete(other.release_handshake_complete.load()) {}
 
     // Published by the handshake; sweeps never inspect partially parsed fields.
     std::atomic<bool> compact_timing_capable{false};
     std::atomic<bool> orchard_capable{false};
+    std::atomic<bool> dinero_shielded_capable{false};
     std::atomic<bool> release_handshake_complete{false};
 
     // Default constructor
@@ -1104,6 +1106,7 @@ public:
     void test_process_message(const std::string& key, const P2PMessage& message) { process_message(key, message); }
     void test_set_release_capability(const std::string& key, bool capable, bool complete = true);
     void test_set_orchard_capability(const std::string& key, bool capable);
+    void test_set_dinero_shielded_capability(const std::string& key, bool capable);
     void test_run_outbox() { outbox_loop(); }
     void test_stop_outbox() { shutdown_requested_.store(true); outbox_cv_.notify_all(); }
     void test_cleanup_peer(const std::string& peer_address);
