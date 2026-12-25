@@ -249,6 +249,7 @@ jobs:
           TOWER_ARCH=$(lipo -archs "$ROOT/bin/dinero-swap-tower")
           test "$TOWER_ARCH" = "$A"
           cp LICENSE "$ROOT/LICENSE" 2>/dev/null || true
+          cp THIRD_PARTY_NOTICES.txt "$ROOT/" || echo "::warning::third-party notices are missing from this download"
           cat > "$ROOT/README.txt" <<EOF
           Dinero macOS operator archive ${V} (${A})
           Headless daemon, RPC CLI and swap watchtower for macOS ${A} node operators (min-OS 13.0).

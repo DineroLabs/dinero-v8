@@ -110,3 +110,8 @@ override_dh_auto_test:
 # /lib/systemd/system/dinero.service.
 override_dh_installsystemd:
 	dh_installsystemd --name=dinero --no-enable --no-start
+
+# Credits for the open-source code built into the package. The leading "-" keeps
+# a missing file from failing the build.
+execute_after_dh_installdocs:
+	-install -m 644 THIRD_PARTY_NOTICES.txt debian/dinero-core/usr/share/doc/dinero-core/
