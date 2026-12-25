@@ -216,7 +216,7 @@ TEST(ChainParamsSelection, CatalogScheduleFingerprintsAndSnapshotBoundary) {
             // Existing Orchard origins and reopen journals carry this old
             // checksum. A mainnet H1 rule changes it immediately, so startup
             // migration or a separate profile identity is a release gate.
-            EXPECT_EQ(dinero::ConsensusChecksum(previous),
+            EXPECT_EQ(dinero::consensus::StoredDataChecksum(previous),
                       "d81a7474229102455fb552224c63c8b0e13947f16cb59e86d9b5d02630057ad2");
             EXPECT_NE(dinero::ConsensusChecksum(previous),
                       dinero::ConsensusChecksum(profile));
@@ -240,7 +240,7 @@ TEST(ChainParamsSelection, CatalogScheduleFingerprintsAndSnapshotBoundary) {
             "cfe4657542c39613f70aff6bd3989f7300fee6ec184e5c24e9a980e87373a229");
         if(!mainnet)continue;
         auto predecessor=profile;predecessor.orchard_catalog_commitment_activation_height=UINT32_MAX;
-        EXPECT_EQ(dinero::ConsensusChecksum(predecessor),
+        EXPECT_EQ(dinero::consensus::StoredDataChecksum(predecessor),
             "1e18b8f9b73d30edc5277e3f8c824789bcf1162e97da9c0425268cb18c78403a");
         const auto format=[&](uint32_t version,uint32_t height) {
             return dinero::consensus::EvaluateSnapshotFormat(version,height,profile.shielded_activation_height,
