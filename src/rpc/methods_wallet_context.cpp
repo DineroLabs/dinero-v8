@@ -709,6 +709,11 @@ public:
     struct RequiresFullArchive {};
     explicit LegacyBalanceNotCurrent(RequiresFullArchive) : std::runtime_error(
         dinero::WalletManager::kLegacyWalletRequiresFullArchive), requires_full_archive(true) {}
+    // The same for a wallet that a snapshot-started node cannot serve next to
+    // the one it already serves.
+    struct SecondOnSnapshot {};
+    explicit LegacyBalanceNotCurrent(SecondOnSnapshot) : std::runtime_error(
+        dinero::WalletManager::kSecondWalletOnSnapshotNode), requires_full_archive(true) {}
     // Not a catch-up: a full-archive v3 node cannot enroll this wallet until
     // the user unlocks it (enrollment needs the seed). Retrying alone never
     // clears it.
@@ -759,6 +764,8 @@ static auto ReadWithCurrentLegacyTransparentTip(
         session = lease->Session();
         if (lease->LegacyV3UpgradeRequired())
             throw LegacyBalanceNotCurrent(LegacyBalanceNotCurrent::UpgradeRequired{});
+        if (lease->SecondWalletOnSnapshotNode())
+            throw LegacyBalanceNotCurrent(LegacyBalanceNotCurrent::SecondOnSnapshot{});
         if (wallet.LegacyRecoveryRequiresFullArchive(session))
             throw LegacyBalanceNotCurrent(LegacyBalanceNotCurrent::RequiresFullArchive{});
         // Either typed v3 class (#939): a native wallet keeps the legacy
@@ -3285,6 +3292,9 @@ din::Json rpc_context_wallet_unlock(const ExecutionContext& ctx, const din::Json
             // that class migrates only through the offline v3 upgrade.
             result["recovery_mode"] = "upgrade_required";
             result["recovery_warning"] = dinero::WalletManager::kLegacyWalletV3UpgradeRequired;
+        } else if (wallet_use->Wallet().AcquireDatabaseLease()->SecondWalletOnSnapshotNode()) {
+            result["recovery_mode"] = "requires_full_archive";
+            result["recovery_warning"] = dinero::WalletManager::kSecondWalletOnSnapshotNode;
         } else {
             std::string recovery_error;
             if (!wallet_service->RecoverActiveWalletFromSnapshotIfNeeded(&recovery_error, unlocked_session)) {
@@ -4759,6 +4769,11 @@ din::Json rpc_context_wallet_utxoproof(const ExecutionContext& ctx, const din::J
             if (use->Wallet().AcquireDatabaseLease()->LegacyV3UpgradeRequired()) {
                 MarkLegacyBalanceNotCurrent(result,
                     LegacyBalanceNotCurrent(LegacyBalanceNotCurrent::UpgradeRequired{}));
+                return result;
+            }
+            if (use->Wallet().AcquireDatabaseLease()->SecondWalletOnSnapshotNode()) {
+                MarkLegacyBalanceNotCurrent(result,
+                    LegacyBalanceNotCurrent(LegacyBalanceNotCurrent::SecondOnSnapshot{}));
                 return result;
             }
         }

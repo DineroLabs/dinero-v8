@@ -3470,6 +3470,10 @@ bool ChainstateService::FullArchiveV2LegacySourceClass(const UTXOIndex& index) {
         index.GetMetadata("wallet_snapshot_recovery_base_height") ||
         chain_db_->getPreBaseCoinSetBase().status()!=Status::NotFound);
 }
+bool ChainstateService::FullNodeStartedFromOrchardSnapshot() {
+    std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+    return orchard_snapshot_startup_ && !compact_startup_ && !GetConfig().utreexo_stateless;
+}
 bool ChainstateService::NativeWalletServable(std::string* why) {
     if(why)why->clear();
     if(Params().orchard_activation_height==UINT32_MAX)return true;
@@ -3481,7 +3485,14 @@ bool ChainstateService::NativeWalletServable(std::string* why) {
         if(index.IsFullArchiveV3MetadataOnly())return true;          // synced from the first block
         std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
         if(!chain_db_ || GetConfig().utreexo_stateless || compact_startup_)return true;  // their own gates
-        if(orchard_snapshot_startup_)return true;                    // authenticated Orchard snapshot base
+        if(orchard_snapshot_startup_) {                              // authenticated Orchard snapshot base
+            // One wallet at most: the index's only receipt is never handed on.
+            if(!WalletManager::V2IndexReceiptOwner(index))return true;
+            if(why)*why="This node was started from a snapshot and can keep one wallet up to date, and another wallet "
+                "already has that place in this data folder. No wallet was created. Create it in a data folder of its own "
+                "(start dinerod with another --datadir), or on a node that was synced from the first block.";
+            return false;
+        }
         // A legacy index on a stateful node. Without snapshot markers it is a
         // plain full archive (slow origin replay, but served, and upgradable).
         const bool older_snapshot=assumeutxo_active_ || GetSnapshotWalletRecoveryBaseHeight()!=0 ||

@@ -18885,6 +18885,10 @@ if(UNIX AND DINERO_BUILD_ORCHARD_BACKEND AND TARGET test_orchard_wallet_cycle_da
         $<TARGET_FILE:test_orchard_wallet_cycle_daemon> $<TARGET_FILE:migrate_shielded_datadir> $<TARGET_FILE:test_daemon_service_release>)
     set_tests_properties(WalletSecondOnV2Index PROPERTIES LABELS "integration;wallet;regression" TIMEOUT 240 RUN_SERIAL TRUE)
   endif()
+  add_test(NAME WalletSecondOnSnapshotNode
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_second_on_snapshot_node.py
+      $<TARGET_FILE:test_orchard_wallet_cycle_daemon> $<TARGET_FILE:migrate_shielded_datadir>)
+  set_tests_properties(WalletSecondOnSnapshotNode PROPERTIES LABELS "integration;wallet;snapshot;restart;regression" TIMEOUT 300 RUN_SERIAL TRUE)
   add_test(NAME GenerateOrchardRestart
     COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/integration/test_generate_orchard_restart.py
       $<TARGET_FILE:test_orchard_wallet_cycle_daemon> $<TARGET_FILE:migrate_shielded_datadir>)

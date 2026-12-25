@@ -404,6 +404,13 @@ void WalletManager::MarkFullArchiveV2LegacySource() {
     full_archive_v2_legacy_source_ = true;
 }
 
+void WalletManager::MarkSnapshotV2Source() {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    if (full_archive_v3_legacy_rescans_disabled_)
+        throw std::runtime_error("Full-archive v3 wallet source cannot be a v2 snapshot source");
+    snapshot_v2_source_ = true;
+}
+
 bool WalletManager::NoteLegacyRecoveryRequiresFullArchive(uint64_t session) {
     std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
     if (legacy_full_archive_refused_session_ == session) return false;
@@ -5105,13 +5112,12 @@ WalletManager::DatabaseLease::UnenrolledLegacyTransparentScanHeight() const {
         "SELECT last_scanned_height FROM sync_meta WHERE id=1");
 }
 
-namespace {
 // The v2 full-node index keeps ONE delivery receipt for the whole data folder
 // (runtime_index_delivery.cpp, "DNUI01"): a 6-byte magic, a 2-byte
 // little-endian identity length, the owning wallet's identity, its progress,
 // then SHA-256 of everything before it. Returns the owner an intact receipt
 // names. A missing, damaged or differently framed receipt names nobody.
-std::optional<std::string> V2IndexReceiptOwner(const dinero::UTXOIndex& index) {
+std::optional<std::string> WalletManager::V2IndexReceiptOwner(const dinero::UTXOIndex& index) {
     if (index.IsFullArchiveV3MetadataOnly()) return std::nullopt;
     static constexpr std::string_view magic = "DNUI01";
     const auto receipt = index.GetMetadata("runtime_delivery:v1:receipt");
@@ -5128,6 +5134,7 @@ std::optional<std::string> V2IndexReceiptOwner(const dinero::UTXOIndex& index) {
     return std::string(payload.substr(magic.size() + 2, length));
 }
 
+namespace {
 // This wallet's identity as delivery receipts record it, or nothing when the
 // wallet has none. Read-only: an identity is never created here.
 std::optional<std::string> ExistingDeliveryIdentityText(sqlite3* db) {
@@ -5146,6 +5153,21 @@ std::optional<std::string> ExistingDeliveryIdentityText(sqlite3* db) {
     for (size_t i = 0; i < 32; ++i) { text += hex[bytes[i] >> 4]; text += hex[bytes[i] & 15]; }
     return text;
 }
+
+// Once another wallet owns the folder's single v2 receipt, delivery refuses
+// this wallet at every block and its rows stop where it was last served.
+bool AnotherWalletOwnsV2Index(const dinero::UTXOIndex& index, sqlite3* db) {
+    const auto owner = WalletManager::V2IndexReceiptOwner(index);
+    if (!owner) return false;
+    const auto identity = ExistingDeliveryIdentityText(db);
+    return identity && *identity != *owner;
+}
+
+// The snapshot lifecycle leaves its base in the index, also when the snapshot
+// was loaded after this manager was bound to a still empty node.
+bool V2IndexStartedFromSnapshot(const dinero::UTXOIndex& index) {
+    return index.GetMetadata("assumeutxo_lc_base_height").has_value();
+}
 } // namespace
 
 bool WalletManager::DatabaseLease::LegacyV3UpgradeRequired() const {
@@ -5159,19 +5181,26 @@ bool WalletManager::DatabaseLease::LegacyV3UpgradeRequired() const {
     if (state == WalletManager::LegacyTransparentState::Pending) return true;
     if (state == WalletManager::LegacyTransparentState::Absent &&
         UnenrolledLegacyTransparentScanHeight().has_value()) return true;
-    // Once another wallet owns the folder's single v2 receipt, delivery
-    // refuses this wallet at every block and its rows stop where it was last
-    // served. Only the v3 index gives each wallet a receipt of its own.
-    if (!index) return false;
-    const auto owner = V2IndexReceiptOwner(*index);
-    if (!owner) return false;
-    const auto identity = ExistingDeliveryIdentityText(db_);
-    return identity && *identity != *owner;
+    // Only the v3 index gives each wallet a receipt of its own, and only an
+    // index that was built from the first block can be updated to it.
+    return index && !V2IndexStartedFromSnapshot(*index) && AnotherWalletOwnsV2Index(*index, db_);
+}
+
+bool WalletManager::DatabaseLease::SecondWalletOnSnapshotNode() const {
+    const dinero::UTXOIndex* index = nullptr;
+    {
+        std::lock_guard<std::recursive_mutex> lock(owner_.database_lifecycle_mutex_);
+        if (!owner_.snapshot_v2_source_ && !owner_.full_archive_v2_legacy_source_) return false;
+        index = owner_.utxo_index_;
+    }
+    return index && V2IndexStartedFromSnapshot(*index) && AnotherWalletOwnsV2Index(*index, db_);
 }
 
 void WalletManager::DatabaseLease::RequireLegacyTransparentFinancialReady() const {
     if (LegacyV3UpgradeRequired())
         throw std::runtime_error(WalletManager::kLegacyWalletV3UpgradeRequired);
+    if (SecondWalletOnSnapshotNode())
+        throw std::runtime_error(WalletManager::kSecondWalletOnSnapshotNode);
     // Either typed v3 class: a native-complete wallet gets the same
     // tip/scan/memory-height publication check as a legacy-complete one.
     const auto state = TypedTransparentState();
