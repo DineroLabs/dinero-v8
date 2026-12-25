@@ -19767,6 +19767,8 @@ bool ChainstateService::LeaveOldShieldedRulesBranch(std::string& error) {
         const auto network = consensus::ShieldedNetworkCode(Params());
         if (!chain_db_ || !active_tip_ || active_tip_->height < 0 ||
             !consensus::DineroShieldedActive(network, uint32_t(active_tip_->height))) return true;
+        // A regtest without Orchard has no private-coin state and no old format to undo.
+        if (!consensus::OrchardActiveForHeight(Params(), uint32_t(active_tip_->height))) return true;
         auto state = chain_db_->getOrchardState();
         if (!state.ok() || state->block_hash != active_tip_->hash) {
             error = "the private-coin state of the current block is not readable";
