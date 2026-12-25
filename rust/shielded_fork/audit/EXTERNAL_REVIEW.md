@@ -3,8 +3,9 @@
 Start here. This file says what to review, at which revision, what is already
 known and what is not. No independent cryptographer has reviewed this protocol.
 The code was written with AI assistants, and so were the internal reviews in this
-folder. Nothing here is active on a public network: the rules exist only in an
-opt-in build and only on regtest.
+folder. Every build with the Orchard backend contains the pool. A public network uses
+it only from the block that `DineroShieldedHeight` names, and at the revision below
+no public network has such a block. A separate test build starts it on regtest.
 
 ## 1. What is being asked
 
@@ -13,6 +14,7 @@ Dinero has a live shielded pool that runs the unmodified Orchard protocol (crate
 It is the same protocol with Dinero's own domain strings, so it has different
 bases, tables, keys and proving parameters. Holders move notes from the old pool
 to the new one with a **migration**, a transaction whose amount stays private.
+Public DIN enters the new pool with a **funding**, whose amount is public.
 
 The migration is the new cryptography. It joins two Halo 2 proofs from two
 different circuits with one RedPallas binding signature.
@@ -29,15 +31,15 @@ and the counter alone would not show it.
 | Item | Value |
 | --- | --- |
 | Repository | `https://github.com/DineroLabs/dinero-v8`, branch `claude/option-b-v830` (draft PR #1107) |
-| Code revision under review | `e5bc14fda3ea5ed7580451a3a7eb6e5a86fbd7e0` |
-| Published crate archive | `dinero-rust-sources.tar.gz` from release v8.2.10, SHA-256 `99724230d5e1d43fe1a5df14f2a5a0258b441daa5a78a33c2e7d2f186e7d7167` |
+| Code revision under review | `634af786cae8f57cd99dba64b12b4d12e3f2ac6c` |
+| Published crate archive | `dinero-rust-sources.tar.gz` from release v8.2.10, also inside `rust/owned_sources/dinero-shielded-stack.tar`, SHA-256 `99724230d5e1d43fe1a5df14f2a5a0258b441daa5a78a33c2e7d2f186e7d7167` |
 | Rust toolchain | 1.91.1 (`rust/orchard_backend/rust-toolchain.toml`) |
 
 Later commits on the branch may change documents and tests. This must print
 nothing. If it prints a file, ask for a new revision before you continue.
 
 ```sh
-git diff --stat e5bc14fda3ea5ed7580451a3a7eb6e5a86fbd7e0 HEAD -- \
+git diff --stat 634af786cae8f57cd99dba64b12b4d12e3f2ac6c HEAD -- \
   rust src include ':!*.md' ':!rust/shielded_fork/audit' ':!rust/shielded_fork/tests'
 ```
 
@@ -98,6 +100,11 @@ If both proofs yield openings and the signature yields `b` with `B = b R`, then
 `X - Y - f != 0` gives a discrete-log relation between `V` and `R`.
 [REVIEW.md](REVIEW.md) has the longer argument.
 
+A funding has one native bundle with spends disabled and upstream's own balance
+check. Its value balance must be exactly `-(inputs - change - f)`, computed from
+coins that the node looked up itself. [`funding.rs`](../src/funding.rs) refuses to
+compute a digest for any other amount.
+
 ## 5. Questions, in priority order
 
 1. **Joint extraction.** Does the argument above hold for one adversary that picks
@@ -122,11 +129,13 @@ If both proofs yield openings and the signature yields `b` with `B = b R`, then
    accepted encoding? The proofs and signatures are outside the digest, so the
    signer can change the transaction ID of the same effect. Payments and withdrawals
    use upstream's binding check without the explicit identity rejection that
-   migrations have. Is that harmless?
+   migrations have. Is that harmless? A funding's digest is also the message that the
+   owners of the public coins sign, and its transaction ID leaves the input witnesses
+   out. Does the digest cover every spent coin with its amount and script?
 6. **Privacy.** Does publishing only the joint signature hide the migration amount,
    apart from fee, action counts and timing?
 7. **Reserve accounting.** A migration and a payment lower the reserve by the fee, a
-   withdrawal by payout plus fee. Check order within a block, underflow, the coinbase
+   withdrawal by payout plus fee. A funding raises it by inputs less change and fee. Check order within a block, underflow, the coinbase
    bound, and that disconnecting a block restores everything.
 8. **Value already in the old pool.** Notes migrate at face value, so an old
    counterfeit would migrate too. The node's source has selected `FixedPostNu6_2`
@@ -137,11 +146,11 @@ If both proofs yield openings and the signature yields `b` with `B = b R`, then
 
 | Tier | Files | Lines |
 | --- | --- | ---: |
-| 1. Verifier | `rust/shielded_fork/src/{lib,leg,exit,native,consensus,fingerprint}.rs`, `rust/orchard_backend/src/{wire,action_wire,bundle_codec}.rs` | 1,145 |
+| 1. Verifier | `rust/shielded_fork/src/{lib,leg,exit,native,consensus,fingerprint,funding}.rs`, `rust/orchard_backend/src/{wire,action_wire,bundle_codec}.rs` | 1,473 |
 | 1. Derivation | `prepare.py`, `params/src/main.rs`, `domains.txt`, `window-hints.txt` | 534 |
-| 2a. Node rules | `rust/orchard_backend/orchard_{fork,transaction}.cpp`, `src/consensus/orchard_{authorization,transparent,block_coins,state_transition,state_root}.cpp`, `include/consensus/{orchard_pool_balance,dinero_shielded_profile}.h` | 1,288 |
+| 2a. Node rules | `rust/orchard_backend/orchard_{fork,transaction}.cpp`, `src/consensus/orchard_{authorization,transparent,block_coins,state_transition,state_root}.cpp`, `include/consensus/{orchard_pool_balance,dinero_shielded_profile}.h` | 1,402 |
 | 2b. Stored state | The functions listed below | |
-| 3. Prover and wallet | `rust/shielded_fork/src/{wallet,ffi}.rs`, `src/wallet/dinero_private_wallet.cpp` | 1,313 |
+| 3. Prover and wallet | `rust/shielded_fork/src/{wallet,ffi,funding_plan}.rs`, `src/wallet/dinero_private_wallet.cpp` | 2,157 |
 | Upstream circuit, unchanged | `circuit.rs`, `circuit/{gadget,note_commit,commit_ivk}.rs` | 5,638 |
 
 Tiers 1 and 2 decide what is accepted. Tier 3 matters for privacy and for the safety
@@ -150,12 +159,16 @@ of the user's own coins.
 - The accepting call is `VerifyOrchardAuthorizations`, then
   `TransactionEnvelope::NativeDigest(domain, true)`, then
   `dinero_shielded_v2_authorize` with `verify = 1`, then
-  `Transaction::verify_authorizations`.
-- The same C function with `verify = 0` only computes the digest and also returns
-  success. Today only signing and context checks use it. Please confirm that.
+  `Transaction::verify_authorizations`. A funding goes through
+  `dinero_shielded_v2_funding_authorize` instead, with the coins it spends.
+- The same C functions with `verify = 0` only compute the digest and also return
+  success. Today only signing and context checks use that. Please confirm that.
 - `include/wallet/runtime_replay_authorization_retention.h` (146 lines) is a friend
   class that rebuilds already verified objects in memory during wallet replay. It
   belongs in tier 2a.
+- `ShieldedFormatRule` in `dinero_shielded_profile.h` decides which format a block may
+  hold. `Recorded` lets a node read blocks that an older version connected after the
+  switch, so that it can undo them. Please confirm that no path accepts with it.
 - `src/state.rs` is a **reference model for tests**. The node never runs it. The live
   rules are the C++ files in tiers 2a and 2b. Five of the named Rust tests cover the model.
 
@@ -195,7 +208,7 @@ python3 -B rust/shielded_fork/audit/check_regtest.py dinero-rust-sources.tar.gz 
 | Step | Result to expect |
 | --- | --- |
 | `materialize.py` | `Owned Rust source: OK`. It unpacks a second archive, kept in the repository, that the historical backend's own tests use |
-| `prepare.py --test`, `shielded_fork` | 16 passed, 2 ignored. The ignored tests need saved or live regtest data. The next command runs one of them |
+| `prepare.py --test`, `shielded_fork` | 24 passed, 3 ignored. Two ignored tests need saved or live regtest data, and the next command runs one of them. The third writes a test vector |
 | `prepare.py --test`, `orchard_backend` | 33 passed, 1 ignored (it only writes fixture files) |
 | `check_regtest.py --pair` | 11 named tests pass, then `verify_archived_migration_pair` passes |
 
@@ -214,24 +227,26 @@ Derived sources appear under `rust/shielded_fork/build/deps`, and the originals 
 | Rust steps in section 7 | `e5bc14fda`, 2026-12-24 |
 | Linux suite, run 51437696468, built with and without Option B. No test fails only with Option B | `2a0297c58`, 2026-12-23 |
 | Nine node tests listed below, all passed | `cb6cbddb2`, 2026-12-23 |
-| Full node build and tests at the code revision | **Not done yet** |
+| macOS, test build that starts the pool on regtest: 419 selected node and wallet tests, all passed | `c62b94ef1`, 2026-12-25 |
+| Linux and Windows build and tests at the code revision | **Not done yet** |
 
 In that Linux run 1303 of 1308 tests passed with Option B and 1302 of 1304 without
 it. `ReleaseSuite` and `RelayNatNetnsHarness` cannot run in that setup and fail in both
 builds. Three more are switched off with Option B because they need an ordinary
 regtest: `LegacyRelayWalletReadiness`, `NodeCoreSdkPendingReopen` and
-`NodeCoreSnapshotConsumers`.
+`NodeCoreSnapshotConsumers`. "With Option B" means the test build that starts the pool
+on regtest.
 
 The nine node tests are `tests/integration/test_dinero_*.py`: `one_extra_una`,
 `one_extra_una_block`, `miner_overclaim`, `snapshot_block_admission`,
 `migration_conservation`, `stale_migration_mempool`, `fork_pending_orchard`,
-`first_boundary_race` and `unupgraded_miner`. They are run by hand. The automatic
-suite registers only `DineroPinnedSources` and `DineroPrivateMigration`. Results will
-be added here when they have been repeated at the code revision.
+`first_boundary_race` and `unupgraded_miner`. `one_extra_una` is run by hand because it
+makes a new pair of proofs with the test-only prover. The test build registers the others
+and the later tests of wallets, late updates and network splits with `ctest`
+(`ctest -N -R '^Dinero'`). The Rust tests run there as `DineroPoolRust`.
 
 The check "K5 consensus source freeze" is red on purpose. It lists the approved
-consensus files, and Option B's changes to them are to be approved only after this
-review.
+consensus files, and the owner has not approved Option B's changes to them yet.
 
 Tests with chosen inputs cannot show soundness. We know of these gaps:
 
@@ -240,18 +255,18 @@ Tests with chosen inputs cannot show soundness. We know of these gaps:
   A likely cause, a race at the first Orchard block, was fixed. The log was not kept.
 - Recovery has been sampled on small regtest chains only.
 
-## 9. What a public activation would still change
+## 9. What a public activation still changes
 
-The reviewed code cannot activate on a public network. A later patch would have to
-change at least the following, and that patch needs its own short review:
+`DineroShieldedHeight` in `include/consensus/dinero_shielded_profile.h` is the only
+source of the first block, and withdrawals start two blocks later. A public activation
+returns a height for that network there. It follows from the height, not from a build
+option, so every program with the pool changes over at the same block.
 
-- `include/consensus/dinero_shielded_profile.h`: heights 120 and 122, the regtest
-  condition, the upgrade identifier `DN02` and the test-only switch
-  `g_old_format_fixtures_only`;
-- the regtest checks in `orchard_fork.cpp` (`NativeDigest`), `ffi.rs`
-  (withdrawals) and `dinero_private_wallet.cpp`;
-- the build switch `DINERO_SHIELDED_REGTEST_FORK`, which 13 source files test
-  (`git grep -l DINERO_SHIELDED_REGTEST_FORK -- src include rust ':!*.md'`).
+- The upgrade identifier `DN02` stays. The digest also binds the network and the genesis
+  block, so a regtest transaction is not valid on mainnet.
+- `DINERO_SHIELDED_REGTEST_FORK` stays for test builds. It adds the regtest heights and
+  the test-only switch `g_old_format_fixtures_only`.
+- `src/state.rs`, the reference model for tests, keeps accepting only regtest.
 
 ## 10. What we would like back
 

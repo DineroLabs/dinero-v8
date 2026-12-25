@@ -2,9 +2,9 @@
 
 Dinero's own shielded pool, built on the open-source Orchard and Halo 2 technology. See [Credits](#credits) for the original authors.
 
-This is Dinero's Option B regtest implementation. New keys, note commitments, nullifiers, tree roots, encrypted notes, transaction commitments, signatures and proving parameters use Dinero domains. A holder can spend a historical Orchard note into the new pool and spend the resulting note under the new rules. The migration amount is private. The fee is public.
+This is the implementation of Dinero's Option B. New keys, note commitments, nullifiers, tree roots, encrypted notes, transaction commitments, signatures and proving parameters use Dinero domains. A holder can spend a historical Orchard note into the new pool and spend the resulting note under the new rules. The migration amount is private. The fee is public.
 
-The opt-in Core build uses historical Orchard starting at regtest height 102. From height 120 it accepts version 7 profile 3 for shielded migrations and payments. Height 122 adds direct withdrawals to transparent DIN addresses. The same verifier runs in dinerod, the Qt wallet's daemon and both mobile NodeCore libraries. Only regtest schedules this fork.
+Every Core build with the Orchard backend contains this pool. A test build (`DINERO_SHIELDED_REGTEST_FORK=ON`) uses historical Orchard starting at regtest height 102. From height 120 it accepts version 7 profile 3 for shielded migrations and payments. Height 122 adds direct withdrawals to transparent DIN addresses. The same verifier runs in dinerod, the Qt wallet's daemon and both mobile NodeCore libraries. Only a regtest test build gives the pool a first block today.
 
 ## Cryptographic suites
 
