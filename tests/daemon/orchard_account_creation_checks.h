@@ -438,6 +438,11 @@ TEST(OrchardAccountCreation, ViewingKeyIsExportedOnlyWhenAskedPlainlyAndWritesNo
     EXPECT_THROW((void)orchard::DecodeViewingKey(key,orchard::WalletNetwork::Mainnet),std::exception);
     EXPECT_THROW((void)orchard::WalletReceiver::DecodeAddress(key,orchard::WalletNetwork::Regtest),std::exception);
     EXPECT_EQ(ask(request)["viewing_key"].asString(),key);
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    EXPECT_EQ(out["dinero_viewing_key"].asString().rfind("rdinshview1",0),0u)<<out.toStyledString();
+#else
+    EXPECT_FALSE(out.isMember("dinero_viewing_key"));
+#endif
     // Each account has its own key; an account the wallet does not have has none.
     auto other=request;other["account"]=Json::UInt64(17);const auto second=ask(other);
     ASSERT_FALSE(second.isMember("error"))<<second.toStyledString();EXPECT_NE(second["viewing_key"].asString(),key);

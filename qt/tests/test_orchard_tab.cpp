@@ -1012,7 +1012,9 @@ private Q_SLOTS:
             {{"account",0},{"can_spend",false},{"viewing_key","rdinorch1"+QString(150,'q')}}, // an address
             {{"account",0},{"can_spend",false},{"viewing_key","dinview1"+QString(150,'q')}},  // another network
             {{"account",0},{"can_spend",false},{"viewing_key","rdinview1"+QString(150,'Q')}}, // not the text form
-            {{"account",0},{"can_spend",false},{"viewing_key","rdinview1qq"}}};            // too short
+            {{"account",0},{"can_spend",false},{"viewing_key","rdinview1qq"}},             // too short
+            {{"account",0},{"can_spend",false},{"viewing_key",key},{"dinero_viewing_key",key}}, // the old key twice
+            {{"account",0},{"can_spend",false},{"viewing_key",key},{"dinero_viewing_key","rdinsh1"+QString(150,'q')}}}; // an address
         for(const auto& reply:wrong) {
             rawReply(sent,reply);
             QVERIFY2(field->isHidden(),QJsonDocument(reply).toJson().constData());QVERIFY(field->text().isEmpty());
@@ -1033,6 +1035,11 @@ private Q_SLOTS:
         // A late copy of the reply after hiding shows nothing.
         rawReply(sent,QJsonObject{{"account",0},{"can_spend",false},{"viewing_key",key}});
         QVERIFY(field->isHidden());QVERIFY(field->text().isEmpty());
+        // With a key for the payments after the switch, both are shown and copied.
+        const QString both=key+" rdinshview1"+QString(150,'q');
+        confirmNextDialog();button->click();sent=last("wallet.orchard.exportviewingkey");
+        rawReply(sent,QJsonObject{{"account",0},{"can_spend",false},{"viewing_key",key},{"dinero_viewing_key",both.section(' ',1)}});
+        QCOMPARE(field->text(),both);copy->click();QCOMPARE(QApplication::clipboard()->text(),both);
         // Locking the wallet removes a shown key, and a locked wallet cannot ask.
         confirmNextDialog();button->click();sent=last("wallet.orchard.exportviewingkey");
         rawReply(sent,QJsonObject{{"account",0},{"can_spend",false},{"viewing_key",key}});

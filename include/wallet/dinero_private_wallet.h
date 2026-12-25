@@ -68,6 +68,7 @@ struct DineroViewingKey {
     DineroViewingKey(const DineroViewingKey &) = delete;
     DineroViewingKey &operator=(const DineroViewingKey &) = delete;
     std::string ReceiveAddress(uint8_t network, uint32_t index = 0) const;
+    std::string Text(uint8_t network) const; // For an auditor: shows every payment, cannot spend.
 };
 // Scans up to `at`, starting from the previous result for the same account when the
 // chain still contains it. Needs no wallet lease. Results stay in memory until the

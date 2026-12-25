@@ -207,6 +207,14 @@ fn fingerprints_and_receivers() {
         receiver
     );
     assert!(wallet::decode_address(&address, Network::Main).is_err());
+    let key = wallet::encode_viewing_key(&new_fvk, Network::Regtest);
+    let parts = bech32::primitives::decode::CheckedHrpstring::new::<bech32::Bech32m>(&key).unwrap();
+    assert_eq!(parts.hrp().as_str(), "rdinshview");
+    assert_eq!(
+        parts.byte_iter().collect::<Vec<_>>(),
+        [&[2u8][..], &new_fvk.to_bytes()].concat()
+    );
+    assert!(wallet::decode_address(&key, Network::Regtest).is_err());
     assert_eq!(
         hex::encode(candidate::Anchor::empty_tree().to_bytes()),
         "bd1fcae06a93064c719d84ef4e7e903af0df02400cd439d53118aeab1d270d09"

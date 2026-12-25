@@ -55,6 +55,26 @@ pub unsafe extern "C" fn dinero_shielded_v2_viewing_key(
     })
 }
 
+/// NUL-terminated text of a viewing key.
+#[no_mangle]
+pub unsafe extern "C" fn dinero_shielded_v2_viewing_key_text(
+    key: *const [u8; 96],
+    id: u8,
+    out: *mut [u8; 192],
+) -> i32 {
+    boundary(|| {
+        if key.is_null() || out.is_null() {
+            return Err(Status::NullArgument);
+        }
+        let full = FullViewingKey::from_bytes(unsafe { &*key }).ok_or(Status::Encoding)?;
+        let text = wallet::encode_viewing_key(&full, network(id)?);
+        let mut encoded = [0u8; 192];
+        encoded[..text.len()].copy_from_slice(text.as_bytes());
+        unsafe { out.write(encoded) };
+        Ok(())
+    })
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn dinero_shielded_v2_receive_address(
     key: *const [u8; 96],

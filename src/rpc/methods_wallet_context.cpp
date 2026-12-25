@@ -3658,7 +3658,11 @@ din::Json rpc_context_wallet_sendtoaddress(const ExecutionContext& ctx, const di
                 addr_ok = dinero::wallet::DecodeP2MRAddress(address).has_value();
             }
             if (!addr_ok) {
-                result["error"] = "Invalid address: unsupported format";
+                const auto text = address.substr(0, address.find('1'));
+                const bool private_address = text == "dinorch" || text == "tdinorch" || text == "rdinorch" ||
+                    text == "dinsh" || text == "tdinsh" || text == "rdinsh";
+                result["error"] = private_address ? "This is a private address. Pay it from the Shielded page."
+                                                  : "Invalid address: unsupported format";
                 return result;
             }
         }

@@ -48,6 +48,17 @@ pub fn decode_address(text: &str, network: Network) -> Result<candidate::Address
     Ok(address)
 }
 
+/// Text form of an account's full viewing key, for an auditor. It shows every
+/// payment of the account in this pool and cannot spend. Its own prefix keeps it
+/// from being read as an address or as a key of the historical pool.
+pub fn encode_viewing_key(key: &candidate::keys::FullViewingKey, network: Network) -> String {
+    let prefix = Hrp::parse(&format!("{}view", hrp(network))).expect("static viewing key HRP");
+    let mut payload = [0u8; 97];
+    payload[0] = RECEIVER_PROFILE;
+    payload[1..].copy_from_slice(&key.to_bytes());
+    bech32::encode::<Bech32m>(prefix, &payload).expect("fixed size viewing key")
+}
+
 pub fn spending_key(seed: &[u8], account: u32) -> Result<candidate::keys::SpendingKey, Status> {
     if !(32..=252).contains(&seed.len()) {
         return Err(Status::Limit);

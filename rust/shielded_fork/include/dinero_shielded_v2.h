@@ -11,6 +11,9 @@ extern "C" {
  * values are main=0, test=1, regtest=2. Genesis and txid use raw wire order. */
 int32_t dinero_shielded_v2_viewing_key(const uint8_t *seed, size_t seed_len,
                                        uint32_t account, uint8_t out[96]);
+/* The key as text (dinshview1..., tdinshview1..., rdinshview1...), for an auditor. */
+int32_t dinero_shielded_v2_viewing_key_text(const uint8_t viewing_key[96],
+                                            uint8_t network, char out[192]);
 int32_t dinero_shielded_v2_receive_address(const uint8_t viewing_key[96],
                                            uint8_t network, uint32_t index,
                                            char out[91]);

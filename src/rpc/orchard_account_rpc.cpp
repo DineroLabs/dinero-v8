@@ -432,6 +432,13 @@ din::Json rpc_context_wallet_orchard_exportviewingkey(const ExecutionContext& ct
         }
         const auto account=static_cast<uint32_t>(number.asUInt64());
         result["viewing_key"]=dinero::wallet::OrchardAccountDelivery::ExportViewingKeyText(wallet_use->Wallet(),session,account);
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+        // Payments after the switch need their own key; it is given as soon as
+        // this version knows the height, because the text says "past and future".
+        if(dinero::consensus::DineroShieldedHeight(dinero::Params())!=dinero::consensus::kDineroUnscheduled)
+            result["dinero_viewing_key"]=ReadDineroViewingKey(ctx,wallet_use->Wallet(),session,account)
+                ->Text(dinero::consensus::ShieldedNetworkCode(dinero::Params()));
+#endif
         result["account"]=Json::UInt64(account);
         result["can_spend"]=false;
 #else
@@ -1800,7 +1807,7 @@ void RegisterOrchardAccountRpc(){
         "Return the full viewing key of an existing Orchard account as text, for an auditor or accountant.",
         {{"account","integer","Existing account number (0 through 2147483647).",true},
          {"reveals_all_payments","boolean","Must be true: the caller accepts that the key shows every private payment of the account.",true}},
-        {"object","viewing_key (text), account, can_spend (always false)."},
+        {"object","viewing_key (text), dinero_viewing_key (text, for the payments from the start of the Dinero pool on, once that height is set), account, can_spend (always false)."},
         "Requires an unlocked wallet. Whoever holds the key sees every payment the account received and made, past and future; it cannot spend and cannot be revoked. Without reveals_all_payments: true the request refuses with error_code confirmation_required. An account the wallet does not have refuses with account_not_found. Writes nothing. There is no import of a viewing key in this release."};
     RegisterBoundOrchard(viewing,rpc_context_wallet_orchard_exportviewingkey);
     const RpcMethodMeta balance{

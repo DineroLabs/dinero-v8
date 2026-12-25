@@ -70,6 +70,11 @@ std::string DineroViewingKey::ReceiveAddress(uint8_t network, uint32_t index) co
           "Cannot derive Dinero address");
     return address;
 }
+std::string DineroViewingKey::Text(uint8_t network) const {
+    char text[192]{};
+    Check(dinero_shielded_v2_viewing_key_text(bytes.data(), network, text) == 0, "Cannot write Dinero viewing key");
+    return text;
+}
 namespace {
 struct Opened {
     std::array<dinero_shielded_v2_note, 8> notes{};

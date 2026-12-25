@@ -106,6 +106,17 @@ def wallet(owner, miner):
     given = [*new.values(), *later, created]
     assert len(set(given)) == 5 and all(a.startswith("rdinsh1") for a in given), given
     print("PASS every address handed out from the switch on is a new one", flush=True)
+    for address in (old[3], new[3]):
+        try:
+            owner.rpc("wallet.sendtoaddress", [address, 1.0])
+        except RpcError as error:
+            assert "This is a private address" in error.rpc_message, error.rpc_message
+        else:
+            raise AssertionError("a public payment to a private address was accepted")
+    keys = [owner.rpc("wallet.orchard.exportviewingkey", {"account": a, "reveals_all_payments": True}) for a in old]
+    assert all(k["viewing_key"].startswith("rdinview1") and k["dinero_viewing_key"].startswith("rdinshview1") for k in keys)
+    assert len({k[name] for k in keys for name in ("viewing_key", "dinero_viewing_key")}) == 4
+    print("PASS a public payment to a private address is refused, and an auditor gets the keys of both", flush=True)
 
     # The button: updates follow each other without waiting for a block.
     assert balance(owner, 3) == (TOTAL, 0, TOTAL, 0) and balance(owner, 17) == (DUST, 0, 0, 0)

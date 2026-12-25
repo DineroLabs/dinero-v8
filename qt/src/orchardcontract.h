@@ -137,19 +137,27 @@ inline QJsonObject ViewingKeyParams(quint64 account) {
     return QJsonObject{{"account", QJsonValue(qint64(account))}, {"reveals_all_payments", true}};
 }
 // The key, only from a reply for THIS account that says it cannot spend and
-// carries a key of this network's viewing-key form (never an address).
+// carries a key of this network's viewing-key form (never an address). With a
+// second key for the payments after the switch, both, separated by a space.
 inline std::optional<QString> ParseViewingKey(const QJsonValue& v, quint64 account, const QString& chain) {
     if (!v.isObject()) return {};
     const auto o = v.toObject();
     if (o.contains("error")) return {};
     if (!o.value("account").isDouble() || o.value("account").toDouble() != double(account)) return {};
     if (!o.value("can_spend").isBool() || o.value("can_spend").toBool()) return {};
-    const auto key = o.value("viewing_key").toString();
     const QString c = chain.toLower();
-    const QString prefix = (c == "main" || c == "mainnet") ? "dinview1" : (c == "test" || c == "testnet") ? "tdinview1" : "rdinview1";
-    if (!key.startsWith(prefix) || key.size() > 192 || key.size() < prefix.size() + 100) return {};
-    for (const QChar ch : key) if (!((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9'))) return {};
-    return key;
+    const QString network = (c == "main" || c == "mainnet") ? "" : (c == "test" || c == "testnet") ? "t" : "r";
+    const auto valid = [](const QString& key, const QString& prefix) {
+        if (!key.startsWith(prefix) || key.size() > 192 || key.size() < prefix.size() + 100) return false;
+        for (const QChar ch : key) if (!((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9'))) return false;
+        return true;
+    };
+    const auto key = o.value("viewing_key").toString();
+    if (!valid(key, network + "dinview1")) return {};
+    if (!o.contains("dinero_viewing_key")) return key;
+    const auto dinero = o.value("dinero_viewing_key").toString();
+    if (!valid(dinero, network + "dinshview1")) return {};
+    return key + ' ' + dinero;
 }
 inline QJsonObject CancelParams(quint64 account, const QString& operationId) {
     return QJsonObject{{"account", QJsonValue(qint64(account))}, {"operation_id", operationId}};
