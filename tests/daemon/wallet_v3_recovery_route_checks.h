@@ -1017,12 +1017,14 @@ TEST(WalletV3NativeInterim, TheSnapshotLifecycleBaseAloneRefusesWalletCreation) 
 // credited. WalletService::Start acts only on this decision.
 TEST(WalletV3NativeInterim, NoImplicitDefaultWalletOnANodeThatCouldNeverCreditIt) {
     using W=WalletService::ImplicitDefaultWallet;
-    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,false,false),W::NoneNeverCredited);
-    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,false,true),W::Create);      // plain archive: as before
-    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(true,false,true),W::NoneOnV3Index);
-    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,true,true),W::NoneWhileSnapshotLoads);
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,false,false,false),W::NoneNeverCredited);
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,false,true,false),W::Create);      // plain archive: as before
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(true,false,true,false),W::NoneOnV3Index);
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,true,true,true),W::NoneWhileSnapshotLoads);
     // A snapshot still loading says "wait", not "never": it may become servable.
-    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,true,false),W::NoneWhileSnapshotLoads);
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,true,false,true),W::NoneWhileSnapshotLoads);
+    // It would take the only place of a node started from a snapshot.
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,false,true,true),W::NoneOnSnapshotNode);
 }
 // A node synced from the first block (v3 index) is where a new wallet belongs.
 TEST(WalletV3NativeInterim, V3CreatesGeneratedWalletsWithThreeAddresses) {

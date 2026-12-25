@@ -211,6 +211,9 @@ public:
     // An incomplete legacy wallet on this class needs the offline v3 upgrade
     // (WalletManager::MarkFullArchiveV2LegacySource); never auto-migrated.
     bool FullArchiveV2LegacySourceClass(const UTXOIndex& index);
+    // A stateful node on an authenticated Orchard (v6) snapshot base. Its v2
+    // wallet index has one delivery receipt and cannot be updated to v3.
+    bool FullNodeStartedFromOrchardSnapshot();
     // Can a wallet created on this node now ever be credited by it? A wallet
     // created by 8.2 is a native wallet: it is served through the v3 wallet
     // index (a node synced from the first block), through an authenticated

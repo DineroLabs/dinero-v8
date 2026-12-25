@@ -1313,6 +1313,55 @@ TEST(WalletCanonicalRecovery, F9CatalogWalletOnFullArchiveV2IsNotUpgradeRequired
     const auto balance=rpc_context_wallet_getbalance(request,din::obj());
     EXPECT_NE(balance["error_code"].asString(),"wallet_index_upgrade_required") << balance.toStyledString();
 }
+// The same on a node that was started from a snapshot, where no index update
+// exists: the refusal names the folder copy that works, and a further wallet
+// is refused before it is created.
+TEST(WalletCanonicalRecovery, SecondWalletOnSnapshotStartedNodeIsRefusedWithTheFolderCopy) {
+    CanonicalRecoveryFixture f;f.MineAndAdopt();f.MineEmpty();
+    ASSERT_TRUE(f.wallet->Start());
+    {
+        // What a loaded snapshot leaves in the index this manager is bound to.
+        auto index=ChainstateService::AcquireWalletIndexUse(f.f.service);
+        index->Index().ApplyAtomically([&]{
+            if(!index->Index().SetMetadata("assumeutxo_lc_base_height","50"))
+                throw std::runtime_error("fixture lifecycle base");
+        });
+    }
+    const auto refused_here=[&] {
+        return f.wallet->get().AcquireDatabaseLease()->SecondWalletOnSnapshotNode();
+    };
+    EXPECT_FALSE(refused_here());   // it owns the receipt
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        use->Wallet().create("second-on-snapshot");
+        (void)use->Wallet().getNewAddress();
+    }
+    EXPECT_TRUE(refused_here());
+    EXPECT_FALSE(f.wallet->get().AcquireDatabaseLease()->LegacyV3UpgradeRequired());
+    std::string error;
+    EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),Recovery::Deferred);
+    EXPECT_EQ(error,WalletManager::kSecondWalletOnSnapshotNode);
+    ExecutionContext second;second.daemon=&f.context;second.walletName="second-on-snapshot";
+    for(const auto& refused:{rpc_context_wallet_getbalance(second,din::obj()),
+                             rpc_context_wallet_getwalletinfo(second,din::obj()),
+                             rpc_context_wallet_listunspent(second,din::obj())}) {
+        ASSERT_TRUE(refused.isObject()) << refused.toStyledString();
+        EXPECT_EQ(refused["error_code"].asString(),"wallet_requires_full_archive") << refused.toStyledString();
+        EXPECT_FALSE(refused["retryable"].asBool());
+        EXPECT_NE(refused["error"].asString().find("--adopt-wallets"),std::string::npos) << refused.toStyledString();
+        EXPECT_EQ(refused["error"].asString().find("--upgrade-wallet-index-v3"),std::string::npos);
+        EXPECT_FALSE(refused.isMember("total"));EXPECT_FALSE(refused.isMember("balance"));
+    }
+    // Sends use the same wallet-layer gate as the signer.
+    try { f.wallet->get().AcquireDatabaseLease()->RequireLegacyTransparentFinancialReady(); ADD_FAILURE() << "send gate admitted"; }
+    catch(const std::runtime_error& e) { EXPECT_STREQ(e.what(),WalletManager::kSecondWalletOnSnapshotNode); }
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        use->Wallet().open("canonical-recovery");
+        use->Wallet().LoadAddressesIntoUTXOIndex();
+    }
+    EXPECT_FALSE(refused_here());
+}
 // The v2 index has one receipt for the whole data folder. A second wallet
 // with its own identity is refused by delivery at every block, so its reads
 // must name the offline update instead of the amount it last had.

@@ -223,6 +223,13 @@ public:
     // supported path is the offline `dinerod --upgrade-wallet-index-v3`.
     // Set once when chainstate binds the v2 index; one-way per manager.
     void MarkFullArchiveV2LegacySource();
+    // The same v2 index on a full node that was started from an Orchard
+    // snapshot. It keeps one delivery receipt too, and no index update exists
+    // for it. Set once when chainstate binds that index; one-way per manager.
+    void MarkSnapshotV2Source();
+    // The wallet an intact v2 receipt was sealed for, as its delivery
+    // identity; nothing for a v3 index or a missing or damaged receipt.
+    [[nodiscard]] static std::optional<std::string> V2IndexReceiptOwner(const dinero::UTXOIndex& index);
     // Recorded by chainstate when it refuses this database session's legacy
     // (or never-enrolled) transparent recovery because the node is not a
     // full-archive source (snapshot, AssumeUTXO, compact, stateless or
@@ -317,6 +324,15 @@ public:
         "Wallet index upgrade required: stop dinerod and run "
         "`dinerod --upgrade-wallet-index-v3 --datadir=<dir>`, then restart. "
         "Balances stay unavailable until the upgrade completes.";
+    // The remedy was run with real folders: --adopt-wallets into a folder that
+    // syncs from the first block serves every wallet copied there.
+    static constexpr const char* kSecondWalletOnSnapshotNode =
+        "This node cannot show this wallet: it was started from a snapshot, so it can keep one "
+        "wallet up to date, and another wallet already has that place in this data folder. The coins "
+        "are safe on the chain and this wallet's keys are unchanged. To use it, stop dinerod, copy the "
+        "wallets into a new folder with `dinerod --adopt-wallets --from=<this folder> "
+        "--datadir=<new folder>`, and start dinerod on the new folder; it reads the whole chain and "
+        "can serve all wallets.";
     // A complete legacy wallet whose durable tip, scan height and in-memory
     // height are not yet one published height (delivery is still finishing).
     // Typed so balance readers can report the retryable catch-up state;
@@ -555,6 +571,10 @@ public:
         // never-enrolled (absent) or pending legacy transparent wallet, or
         // another wallet owns the folder's single index delivery receipt.
         [[nodiscard]] bool LegacyV3UpgradeRequired() const;
+        // Non-mutating: a full node that was started from a snapshot, whose
+        // single index delivery receipt belongs to another wallet. Unlike the
+        // class above there is no index update to run.
+        [[nodiscard]] bool SecondWalletOnSnapshotNode() const;
         // An identity alone never makes this transparent-only wallet an
         // Orchard account or a source of Orchard binding authority.
         void RequireOrchardWalletReady() const;
@@ -1515,6 +1535,7 @@ private:
     mutable std::recursive_mutex database_lifecycle_mutex_;
     bool full_archive_v3_legacy_rescans_disabled_ = false; // same lock; one-way per manager
     bool full_archive_v2_legacy_source_ = false; // same lock; one-way per manager
+    bool snapshot_v2_source_ = false; // same lock; one-way per manager
     std::optional<uint64_t> legacy_full_archive_refused_session_; // same lock
     std::optional<std::pair<uint64_t, LegacyReconcileRefusal>> legacy_reconcile_refusal_; // same lock
     std::optional<std::pair<uint64_t, std::string>> legacy_reconcile_wait_; // same lock
