@@ -501,7 +501,8 @@ std::vector<uint8_t> SignDineroWalletTransaction(WalletManager::DatabaseLease &l
     std::copy(domain.genesis_wire.begin(), domain.genesis_wire.end(), request.genesis);
     request.fee = view.fee;
     std::vector<dinero_shielded_v2_witness> witnesses;
-    for (const auto &item : view.updates.inputs) {
+    // Old notes that still wait for their update are no part of a payment.
+    for (const auto &item : view.payment ? std::vector<ScannedOrchardNote>{} : view.updates.inputs) {
         const auto raw = item.origin->Transaction().HistoricalBundle();
         const auto &witness = item.witness->Facts();
         dinero_shielded_v2_witness input{};
