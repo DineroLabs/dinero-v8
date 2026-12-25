@@ -47,6 +47,25 @@ inline QString balanceTip(const std::optional<KnownBalance>& b) {
 inline bool askAgainRefusal(const QString& error) {
     return error.contains("replay source unavailable", Qt::CaseInsensitive);
 }
+// The same for a payment or an update, which also needs the account at the tip.
+inline bool stillCatchingUp(const QString& error) {
+    return askAgainRefusal(error) || error.contains("still synchronizing", Qt::CaseInsensitive) ||
+        error.contains("history unavailable", Qt::CaseInsensitive) || error.contains("changed during read", Qt::CaseInsensitive);
+}
+
+// The account's own transactions in the Dinero pool, in the list of operations.
+inline QString transactionKind(const OrchardContract::PrivateTransaction& t) {
+    return t.kind == "update" ? QString("Update of private coins")
+         : t.kind == "withdrawal" ? QString("Sent to a public address") : QString("Sent privately");
+}
+inline QString transactionState(const OrchardContract::PrivateTransaction& t) {
+    return t.height ? QString("Confirmed (block %1)").arg(t.height) : QString("Waiting for a block");
+}
+inline QStringList transactionDetail(const OrchardContract::PrivateTransaction& t) {
+    return {"Kind: " + transactionKind(t), "State: " + transactionState(t),
+            "Amount: " + OrchardFlow::FormatDin(t.amount) + " DIN", "Network fee: " + OrchardFlow::FormatDin(t.fee) + " DIN",
+            "Transaction: " + t.txid};
+}
 
 // The Wallet page's "Shielded / private" column.
 struct WalletPrivate {

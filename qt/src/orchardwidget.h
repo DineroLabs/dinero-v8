@@ -138,13 +138,38 @@ private:
     QLabel* accountStatus_;
     QPushButton* createAccount_;
     QLabel* balance_;
-    QPushButton* migrate_;
-    QWidget* withdrawalForm_;
-    QLineEdit *withdrawalAddress_, *withdrawalAmount_;
-    QPushButton* withdraw_;
-    bool withdrawalAvailable_ = false;
-    QLabel* dineroAddress_;
-    bool migrationAvailable_=false, migrationPending_=false;
+    // --- After the switch to the Dinero pool ---
+    bool poolOpen_ = false;        // the next block belongs to it
+    bool withdrawalOpen_ = false;  // and may pay public addresses out of it
+    // The coins from before the switch are moved with one button. A press can take
+    // several transactions; the user reviews the total fee once.
+    QPushButton* update_;
+    QLabel* updateHint_;
+    quint64 needsUpdate_ = 0, updating_ = 0;
+    struct CoinUpdate {
+        bool approved = false;
+        quint64 feeLeft = 0;  // of the reviewed total
+        quint64 fee = 0;      // of the transaction being sent
+        quint64 done = 0, steps = 0;
+        int attempts = 0;
+    };
+    std::optional<CoinUpdate> coinUpdate_;
+    void onUpdateCoins();
+    void askForUpdate();
+    void onUpdateOffer(const QJsonValue& result);
+    void onUpdateSent(const QJsonValue& result);
+    void updateTryAgain(const QString& problem);
+    void stopUpdate(const QString& text, bool error);
+    // Private sends and unshields: the node names the fee in a quote, the user
+    // reviews it, and exactly that quote is sent.
+    struct PendingOffer { QString mode, token; OrchardContract::Recipient to; };
+    std::optional<PendingOffer> offer_;
+    std::optional<OrchardFlow::QuotedPayment> quoted_;
+    void onPaymentOffer(const QJsonValue& result);
+    void sendQuoted();
+    bool confirmPayment(const QString& mode, const OrchardContract::Recipient& to, quint64 fee);
+    bool paymentOpen() const;
+    void forgetPoolActions();
     QPushButton* newAddress_;
     QLineEdit* receiveAddress_;
     QPushButton* copyAddress_;

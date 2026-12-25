@@ -156,6 +156,49 @@ class OrchardTabTest : public QObject {
         });
     }
 
+private:
+    // --- After the switch to the Dinero pool ---------------------------------
+    QJsonObject openActivation() {
+        auto a=activationFixture();a["dinero_migration_active"]=true;a["dinero_withdrawal_active"]=true;return a;
+    }
+    // "alice" once the pool is open: 5 DIN, of which `old` una still need the update.
+    void readyAfterSwitch(qint64 old=0) { ready();openPool(old); }
+    void openPool(qint64 old=0) {
+        QMetaObject::invokeMethod(tab_,"onPoll");
+        auto accounts=accountsFixture();auto rows=accounts["accounts"].toArray();auto first=rows[0].toObject();
+        first["first_receive_address"]="rdinsh1qqqqmine";rows[0]=first;accounts["accounts"]=rows;
+        rawReply(last("orchard.getactivationstatus"),openActivation());
+        rawReply(last("wallet.orchard.listaccounts"),accounts);
+        rawReply(last("wallet.orchard.listoperations"),operationsAfterSwitch({}));
+        rawReply(last("wallet.orchard.getbalance"),balanceAfterSwitch(old,0));
+    }
+    QJsonObject balanceAfterSwitch(qint64 old,qint64 moving) {
+        auto b=balanceFixture();b["confirmed_una"]=500000000;b["reserved_confirmed_una"]=moving;
+        b["unreserved_confirmed_una"]=500000000-moving;b["needs_update_una"]=old;b["updating_una"]=moving;
+        return b;
+    }
+    QJsonObject operationsAfterSwitch(const QJsonArray& made,const QJsonArray& expired={},const QJsonArray& saved={}) {
+        auto o=storedSnapshot();o["operations"]=saved;o["dinero_transactions"]=made;o["expired"]=expired;return o;
+    }
+    QJsonObject updateOffer(QChar quote,int left,qint64 fee,qint64 receiving,qint64 allFees,qint64 all) {
+        return {{"active",true},{"quote",QString(64,quote)},{"updates",left},{"fee_una",fee},{"receiving_una",receiving},
+            {"total_fee_una",allFees},{"total_receiving_una",all}};
+    }
+    int calls(const QString& method) const {
+        int n=0;for(const auto& s:sent_)if(s.method==method)++n;return n;
+    }
+    QString dialog_;
+    // Answers the next dialog and keeps what it said.
+    void answerNextDialog(bool accept,int after=50) {
+        dialog_.clear();
+        QTimer::singleShot(after,this,[this,accept] {
+            auto* box=qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            if(!box)return;
+            dialog_=box->text()+" "+box->informativeText();
+            for(auto* b:box->buttons())if((box->buttonRole(b)==QMessageBox::AcceptRole)==accept)return b->click();
+        });
+    }
+
 private Q_SLOTS:
     void init() {
         tab_ = new OrchardWidget(nullptr);  // passive transport: no sockets or IPC
@@ -167,6 +210,153 @@ private Q_SLOTS:
         tab_->show();
     }
     void cleanup() { delete tab_; tab_ = nullptr; }
+
+    void oneUpdatePressMovesEverything() {
+        readyAfterSwitch(300000000);
+        auto* button=Find<QPushButton>(tab_,"privateUpdate");auto* hint=Find<QLabel>(tab_,"privateUpdateHint");
+        QVERIFY(button->isVisible() && button->isEnabled() && hint->text().contains("3.00000000"));
+        QVERIFY(Find<QLabel>(tab_,"orchardBalance")->text().contains("5.00000000"));  // one balance
+        button->click();button->click();
+        QCOMPARE(calls("wallet.orchard.migrationinfo"),1);QVERIFY(!button->isEnabled());
+        answerNextDialog(true);
+        rawReply(last("wallet.orchard.migrationinfo"),updateOffer('1',2,40000,200000000,70000,299930000));
+        QVERIFY2(dialog_.contains("3.00000000") && dialog_.contains("2.99930000") && dialog_.contains("0.00070000"),qPrintable(dialog_));
+        QCOMPARE(last("wallet.orchard.migrate").params.value("quote").toString(),QString(64,'1'));
+        QVERIFY(Find<QLabel>(tab_,"orchardStatus")->text().contains("1") && !Find<QPushButton>(tab_,"orchardReview")->isEnabled());
+        // The second one follows without another question.
+        answerNextDialog(false);
+        rawReply(last("wallet.orchard.migrate"),QJsonObject{{"txid",QString(64,'e')},{"admitted",true}});
+        QCOMPARE(calls("wallet.orchard.migrationinfo"),2);
+        rawReply(last("wallet.orchard.migrationinfo"),updateOffer('2',1,30000,99930000,30000,99930000));
+        QTest::qWait(80);QVERIFY2(dialog_.isEmpty(),qPrintable(dialog_));
+        QCOMPARE(last("wallet.orchard.migrate").params.value("quote").toString(),QString(64,'2'));
+        rawReply(last("wallet.orchard.migrate"),QJsonObject{{"txid",QString(64,'f')},{"admitted",true}});
+        rawReply(last("wallet.orchard.migrationinfo"),
+            QJsonObject{{"active",true},{"updates",0},{"total_fee_una",0},{"total_receiving_una",0}});
+        QVERIFY(Find<QLabel>(tab_,"orchardStatus")->text().contains("updated"));
+        QCOMPARE(calls("wallet.orchard.migrate"),2);
+        rawReply(last("wallet.orchard.getbalance"),balanceAfterSwitch(0,300000000));
+        QVERIFY(!button->isVisible() && hint->isVisible() && hint->text().contains("next block"));
+        QMetaObject::invokeMethod(tab_,"onPoll");tab_->setTipHeight(21);
+        rawReply(last("wallet.orchard.getbalance"),balanceAfterSwitch(0,0));
+        QVERIFY(!button->isVisible() && !hint->isVisible());
+    }
+    void updateNeverSpendsMoreFeeThanReviewed() {
+        readyAfterSwitch(300000000);
+        Find<QPushButton>(tab_,"privateUpdate")->click();
+        answerNextDialog(true);
+        rawReply(last("wallet.orchard.migrationinfo"),updateOffer('1',2,40000,200000000,70000,299930000));
+        rawReply(last("wallet.orchard.migrate"),QJsonObject{{"txid",QString(64,'e')},{"admitted",true}});
+        answerNextDialog(false);
+        rawReply(last("wallet.orchard.migrationinfo"),updateOffer('2',1,30001,99930000,30001,99930000));
+        QVERIFY(dialog_.contains("0.00030001"));  // dearer than reviewed: asked again
+        QCOMPARE(calls("wallet.orchard.migrate"),1);
+        QVERIFY(Find<QPushButton>(tab_,"privateUpdate")->isEnabled());
+        // Declining the first review sends nothing either.
+        Find<QPushButton>(tab_,"privateUpdate")->click();answerNextDialog(false);
+        rawReply(last("wallet.orchard.migrationinfo"),updateOffer('3',1,30000,99930000,30000,99930000));
+        QVERIFY(!dialog_.isEmpty());QCOMPARE(calls("wallet.orchard.migrate"),1);
+    }
+    void updateWaitsForABusyNodeAndStopsForAnotherWallet() {
+        readyAfterSwitch(300000000);
+        Find<QPushButton>(tab_,"privateUpdate")->click();
+        rawReply(last("wallet.orchard.migrationinfo"),QJsonObject{{"error","Wallet is still synchronizing"}});
+        QCOMPARE(calls("wallet.orchard.migrationinfo"),1);QTest::qWait(2700);
+        QCOMPARE(calls("wallet.orchard.migrationinfo"),2);
+        // Any other refusal ends it and is shown.
+        rawReply(last("wallet.orchard.migrationinfo"),QJsonObject{{"error","Disk full"}});
+        QVERIFY(Find<QLabel>(tab_,"orchardStatus")->text().contains("Disk full"));
+        QVERIFY(Find<QPushButton>(tab_,"privateUpdate")->isEnabled());
+        // The wallet changes while the review is open: nothing is sent for either.
+        Find<QPushButton>(tab_,"privateUpdate")->click();
+        const auto asked=last("wallet.orchard.migrationinfo");
+        QTimer::singleShot(30,this,[this]{tab_->setWalletScope("bob");});answerNextDialog(true,80);
+        rawReply(asked,updateOffer('1',1,40000,200000000,40000,200000000));
+        QVERIFY(!dialog_.isEmpty());QCOMPARE(calls("wallet.orchard.migrate"),0);
+        QVERIFY(!Find<QPushButton>(tab_,"privateUpdate")->isVisible());
+    }
+    void sendingAfterTheSwitchReviewsTheNodesFee() {
+        readyAfterSwitch(300000000);
+        auto* review=Find<QPushButton>(tab_,"orchardReview");auto* hint=Find<QLabel>(tab_,"orchardFormHint");
+        auto* to=Find<QLineEdit>(tab_,"orchardRecipient");auto* status=Find<QLabel>(tab_,"orchardStatus");
+        fillSend();  // an address from before the switch
+        QVERIFY(!review->isEnabled());QVERIFY2(hint->text().contains("new private address"),qPrintable(hint->text()));
+        QVERIFY(!Find<QLineEdit>(tab_,"orchardFee")->isEnabled());
+        to->setText("rdinsh1qqqqrecipient");Find<QLineEdit>(tab_,"orchardMemo")->setText("hi");
+        QTest::qWait(450);QCOMPARE(calls("wallet.orchard.estimatefee"),0);
+        QVERIFY2(review->isEnabled(),qPrintable(hint->text()));
+        review->click();QVERIFY(!review->isEnabled());
+        auto asked=last("wallet.orchard.dineropaymentinfo");
+        QCOMPARE(asked.params.value("memo_hex").toString(),QString("6869"));
+        // Not enough: says what is possible and what the update adds.
+        rawReply(asked,QJsonObject{{"active",true},{"largest_payment_una",120000000}});
+        QVERIFY(status->text().contains("1.20000000") && status->text().contains("Update your private coins"));
+        QCOMPARE(calls("wallet.orchard.senddinero"),0);
+        const QJsonObject offer{{"active",true},{"largest_payment_una",400000000},{"quote",QString(64,'7')},{"fee_una",12345},
+            {"change_una",5},{"receiver","rdinsh1qqqqrecipient"},{"amount_una",150000000}};
+        auto other=offer;other["receiver"]="rdinsh1qqqqsomebody";
+        review->click();rawReply(last("wallet.orchard.dineropaymentinfo"),other);  // not what was asked for
+        QCOMPARE(calls("wallet.orchard.senddinero"),0);
+        review->click();answerNextDialog(true);rawReply(last("wallet.orchard.dineropaymentinfo"),offer);
+        QVERIFY(dialog_.contains("1.50000000") && dialog_.contains("0.00012345") && dialog_.contains("rdinsh1qqqqrecipient"));
+        const auto paid=last("wallet.orchard.senddinero");
+        QCOMPARE(paid.params.value("quote").toString(),QString(64,'7'));QCOMPARE(paid.params.value("memo_hex").toString(),QString("6869"));
+        // The answer is lost. Nothing new can start, and a retry repeats the very same call.
+        rawReply(paid,QJsonObject{{"error","Connection reset"}});
+        QCOMPARE(Find<QLabel>(tab_,"orchardPaymentState")->text(),QString("Needs retry"));
+        QVERIFY(!review->isEnabled() && !Find<QPushButton>(tab_,"privateUpdate")->isEnabled());
+        Find<QPushButton>(tab_,"orchardRetry")->click();
+        QCOMPARE(calls("wallet.orchard.senddinero"),2);QCOMPARE(last("wallet.orchard.senddinero").params,paid.params);
+        rawReply(last("wallet.orchard.senddinero"),QJsonObject{{"txid",QString(64,'9')},{"admitted",true}});
+        QVERIFY(Find<QLabel>(tab_,"orchardPaymentState")->text().startsWith("Submitted"));
+        QVERIFY(Find<QLineEdit>(tab_,"orchardAmount")->text().isEmpty());
+        rawReply(last("wallet.orchard.listoperations"),operationsAfterSwitch({QJsonObject{{"txid",QString(64,'9')},
+            {"kind","payment"},{"amount_una",150000000},{"fee_una",12345},{"height",21}}}));
+        QCOMPARE(Find<QLabel>(tab_,"orchardPaymentState")->text(),QString("Confirmed"));
+        // A quote that no longer holds is not a payment: review it again.
+        Find<QComboBox>(tab_,"orchardMode")->setCurrentIndex(2);
+        to->setText("rdin1qqqqpublic");Find<QLineEdit>(tab_,"orchardAmount")->setText("1.5");
+        review->click();auto out=offer;out["receiver"]="rdin1qqqqpublic";
+        answerNextDialog(true);rawReply(last("wallet.orchard.withdrawalinfo"),out);
+        rawReply(last("wallet.orchard.withdraw"),QJsonObject{{"error","changed"},{"error_code","quote_changed"}});
+        QCOMPARE(Find<QLabel>(tab_,"orchardPaymentState")->text(),QString("Not sent"));
+        QVERIFY(!Find<QPushButton>(tab_,"orchardRetry")->isVisible() && review->isEnabled());
+    }
+    void theSwitchReplacesTheReceiveAddress() {
+        ready();
+        QMetaObject::invokeMethod(tab_,"onNewAddress");
+        rawReply(last("wallet.orchard.getnewaddress"),QJsonObject{{"account",0},{"revision",5},{"address","rdinorch1qqqqold"}});
+        auto* shown=Find<QLineEdit>(tab_,"orchardReceiveAddress");QCOMPARE(shown->text(),QString("rdinorch1qqqqold"));
+        openPool();
+        QCOMPARE(shown->text(),QString("rdinsh1qqqqmine"));QVERIFY(shown->isVisible());
+        // A new address is still taken when it arrives.
+        QMetaObject::invokeMethod(tab_,"onNewAddress");
+        rawReply(last("wallet.orchard.getnewaddress"),QJsonObject{{"account",0},{"revision",5},{"address","rdinsh1qqqqnext"}});
+        QCOMPARE(shown->text(),QString("rdinsh1qqqqnext"));
+    }
+    void operationsShowWhatMissedTheSwitch() {
+        readyAfterSwitch();
+        QMetaObject::invokeMethod(tab_,"onPoll");tab_->setTipHeight(21);
+        const QJsonObject missed{{"operation_id",QString(64,'b')},{"durable_state","reserved"},{"missed_switch",true},
+            {"chain_observation",QJsonValue(QJsonValue::Null)},{"completion_method","wallet.orchard.finishshield"}};
+        const QJsonArray made{QJsonObject{{"txid",QString(64,'1')},{"kind","update"},{"amount_una",7},{"fee_una",3},{"height",20}},
+            QJsonObject{{"txid",QString(64,'2')},{"kind","withdrawal"},{"amount_una",7},{"fee_una",3},{"height",QJsonValue(QJsonValue::Null)}}};
+        const QJsonArray expired{QJsonObject{{"operation_id",QString(64,'c')},{"kind","spend"},{"txid",QJsonValue(QJsonValue::Null)}}};
+        rawReply(last("wallet.orchard.listoperations"),operationsAfterSwitch(made,expired,{missed}));
+        auto* table=Find<QTableWidget>(tab_,"orchardOperationsTable");QCOMPARE(table->rowCount(),4);
+        QVERIFY(table->item(0,1)->text().contains("not sent"));
+        QVERIFY(table->item(1,0)->text().contains("Update") && table->item(1,1)->text().contains("20"));
+        QVERIFY(table->item(2,1)->text().contains("Waiting"));QVERIFY(table->item(3,1)->text().contains("nothing was sent"));
+        table->selectRow(1);QVERIFY(Find<QLabel>(tab_,"orchardOperationDetail")->text().contains(QString(64,'1')));
+        // It holds nothing up: public coins can still go in.
+        Find<QLineEdit>(tab_,"orchardRecipient")->setText("rdinsh1qqqqmine");Find<QLineEdit>(tab_,"orchardAmount")->setText("1");
+        QVERIFY2(Find<QPushButton>(tab_,"orchardReview")->isEnabled(),qPrintable(Find<QLabel>(tab_,"orchardFormHint")->text()));
+        // A malformed list is not shown as a shorter one.
+        for(const char* broken:{"expired","dinero_transactions"}) {
+            auto bad=operationsAfterSwitch(made,expired);bad[broken]=QJsonArray{QJsonObject{{"kind","update"}}};
+            QVERIFY(!OrchardContract::ParseOperations(bad));
+        }
+    }
 
     void transientOperationsErrorClearsAfterRecovery() {
         ready();

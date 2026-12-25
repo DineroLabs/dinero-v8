@@ -226,6 +226,48 @@ private:
     QString detail_, txid_, operationId_;
 };
 
+// A payment out of the private balance after the switch to the Dinero pool. The
+// reviewed call names the wallet's quote: repeating it returns the transaction that
+// was signed for it, so a retry can never pay twice.
+class QuotedPayment {
+public:
+    QuotedPayment(QString method,QJsonObject reviewed) : method_(std::move(method)),params_(std::move(reviewed)) {}
+    const QString& method() const { return method_; }
+    const QJsonObject& params() const { return params_; }
+    QString quote() const { return params_.value("quote").toString(); }
+    State state() const { return state_; }
+    QString txid() const { return txid_; }
+    QString detail() const { return detail_; }
+    bool canRetry() const { return state_==State::NeedsRetry; }
+    // While its outcome is open, no other payment may start.
+    bool open() const { return state_==State::Proving || state_==State::NeedsRetry; }
+    void onRetry() { if(canRetry())state_=State::Proving; }
+    void onReply(const QJsonValue& v) {
+        if(const auto id=OrchardContract::ParseSent(v)) {
+            txid_=*id;detail_.clear();state_=State::Submitted;return;
+        }
+        const auto error=OrchardContract::InBandError(v).value_or(QStringLiteral("The node's answer was not understood"));
+        if(v.toObject().value("error_code").toString()=="quote_changed") {
+            state_=State::Archived;
+            detail_=QStringLiteral("Your balance or the network fee changed since the review. Nothing was sent: review the payment again.");
+            return;
+        }
+        // The node holds the signed payment but does not take it: it is not on its way.
+        state_=v.toObject().value("error_code").toString()=="admission_refused"?State::Rejected:State::NeedsRetry;
+        detail_=error;
+    }
+    void onOperations(const OrchardContract::OperationsReply& ops) {
+        for(const auto& t:ops.transactions)if(!txid_.isEmpty() && t.txid==txid_) {
+            state_=t.height?State::Confirmed:State::Submitted;
+            detail_=t.height?QString("Block %1 at the wallet checkpoint").arg(t.height):QString();
+        }
+    }
+private:
+    QString method_;QJsonObject params_;
+    State state_=State::Proving;
+    QString txid_,detail_;
+};
+
 // Replies are routed by tag. A reply carries the wallet and generation it was
 // requested for; anything else (a previously selected wallet) is dropped.
 struct ReplyTag {
@@ -280,6 +322,13 @@ inline QString OrchardHrp(const QString& chain) {
 }
 inline bool LooksLikeOrchardAddress(const QString& address, const QString& chain) {
     return address.trimmed().toLower().startsWith(OrchardHrp(chain) + "1");
+}
+// Private addresses from the switch to the Dinero pool on: dinsh1…, tdinsh1…, rdinsh1….
+inline QString PrivateHrp(const QString& chain, bool dineroPool) {
+    return dineroPool ? OrchardHrp(chain).replace("orch", "sh") : OrchardHrp(chain);
+}
+inline bool LooksLikePrivateAddress(const QString& address, const QString& chain, bool dineroPool) {
+    return address.trimmed().toLower().startsWith(PrivateHrp(chain, dineroPool) + "1");
 }
 inline QString TransparentHrp(const QString& chain) {
     const QString c = chain.toLower();
