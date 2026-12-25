@@ -3,7 +3,21 @@
 namespace dinero::consensus {
 inline constexpr uint32_t kDineroShieldedUpgrade=0x32304e44; // DN02 in wire order
 inline constexpr uint32_t kDineroRegtestHeight=120;
-inline constexpr uint32_t kDineroWithdrawalHeight=kDineroRegtestHeight+2;
+inline constexpr uint32_t kDineroUnscheduled=UINT32_MAX;
+// The only source of the first block of the pool, by network code (0 mainnet,
+// 1 testnet, 2 regtest). No public network has one yet.
+inline constexpr uint32_t DineroShieldedHeight(uint8_t network) {
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    return network==2?kDineroRegtestHeight:kDineroUnscheduled;
+#else
+    (void)network;return kDineroUnscheduled;
+#endif
+}
+// Payments out of the pool to a public address start two blocks later.
+inline constexpr uint32_t DineroWithdrawalHeight(uint8_t network) {
+    const auto start=DineroShieldedHeight(network);
+    return start>=kDineroUnscheduled-2?kDineroUnscheduled:start+2;
+}
 #ifdef DINERO_SHIELDED_REGTEST_FORK
 // TEST-ONLY. The signed old-format component fixtures commit to lock height
 // 12345, so they are never final below this build's boundary. Only
@@ -12,9 +26,10 @@ inline bool g_old_format_fixtures_only=false;
 #endif
 inline bool DineroShieldedActive(uint8_t network,uint32_t height) {
 #ifdef DINERO_SHIELDED_REGTEST_FORK
-    return !g_old_format_fixtures_only && network==2 && height>=kDineroRegtestHeight;
+    const auto start=DineroShieldedHeight(network);
+    return !g_old_format_fixtures_only && start!=kDineroUnscheduled && height>=start;
 #else
-    return false;
+    (void)network;(void)height;return false;
 #endif
 }
 inline bool DineroWithdrawalActive(uint8_t network,uint32_t height) {

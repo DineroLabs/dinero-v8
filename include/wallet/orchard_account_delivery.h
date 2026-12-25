@@ -48,6 +48,7 @@ private:
         if(kind==Kind::OldCoins)return "Update your private coins first, then make the payment.";
         return kind==Kind::OldAddress
             ?"This is an old private address (it starts with "+before+"). It can no longer receive DIN. Ask for the new private address, which starts with "+after+"."
+            :start==UINT32_MAX?"Private addresses that start with "+after+" are not in use on this network yet. Use the one that starts with "+before+"."
             :"New private addresses (they start with "+after+") work from block "+std::to_string(start)+". Until then, use the private address that starts with "+before+".";
     }
     Kind kind_;

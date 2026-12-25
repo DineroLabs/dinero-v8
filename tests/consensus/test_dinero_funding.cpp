@@ -149,6 +149,36 @@ int main(int argc, char** argv) {
         Throws([&] { (void)f.Authorize(); });
         f.view.height = kFork - 1;
 
+        // A network without a start height takes none of it, however high its chain is.
+        static_assert(DineroShieldedHeight(0) == kDineroUnscheduled, "a mainnet height is the owner's decision");
+        for (const uint8_t network : {0, 1}) {
+            if (DineroShieldedHeight(network) != kDineroUnscheduled) continue;
+            auto domain = f.domain;
+            domain.network_code = network;
+            Throws([&] { (void)tx.SigningDigest(domain, {}); });
+            for (const uint32_t height : {kFork, 211658u, uint32_t(INT32_MAX)}) {
+                Require(!DineroShieldedActive(network, height) && !DineroWithdrawalActive(network, height));
+                View high;
+                high.height = height - 1;
+                for (const auto* name : {"/funding.bin", "/migration.bin", "/payment.bin"}) {
+                    if (name == std::string("/funding.bin")) high.coins = f.view.coins;
+                    std::string why;
+                    try {
+                        (void)VerifyOrchardAuthorizations(OrchardCoinSnapshot::ResolveUnderChainstateLock(
+                            name == std::string("/funding.bin") ? f.Build() : TransactionEnvelope::DecodeExact(Load(vectors + name)),
+                            high), domain, height, {});
+                    } catch (const std::invalid_argument& e) { why = e.what(); }
+                    Require(why == "shielded transaction profile inactive at this height");
+                }
+                auto elsewhere = block;
+                elsewhere.domain = domain;
+                elsewhere.height = height;
+                elsewhere.activation_height = height;
+                StateReject(StateError::Inactive, [&] {
+                    (void)PrepareOrchardStateTransition(elsewhere, std::nullopt, {{funded}}, Lookups(false)); });
+            }
+        }
+
         // A hostile wallet claims one una more than its coins and signs everything for that claim.
         Funding greedy(base, kFork);
         greedy.Fund(alice, 1);

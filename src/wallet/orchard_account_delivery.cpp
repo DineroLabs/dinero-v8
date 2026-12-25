@@ -62,14 +62,14 @@ void CheckPrivateRecipients(const RuntimeAccountReplay& view,std::span<const orc
     const bool open=DineroPoolOpen(view);
     for(const auto& payment:payments)if(payment.recipient.IsDinero()!=open)
         throw OrchardSwitchRefusal(open?Kind::OldAddress:Kind::NewAddress,
-            view.Profile().domain.network_code,consensus::kDineroRegtestHeight);
+            view.Profile().domain.network_code,consensus::DineroShieldedHeight(view.Profile().domain.network_code));
 }
 // A payment from old notes. They are only moved into the Dinero pool now.
 void CheckOldSpendOpen(const RuntimeAccountReplay& view,std::span<const orchard::WalletPayment> payments) {
     CheckPrivateRecipients(view,payments);
     if(DineroPoolOpen(view))
         throw OrchardSwitchRefusal(OrchardSwitchRefusal::Kind::OldCoins,
-            view.Profile().domain.network_code,consensus::kDineroRegtestHeight);
+            view.Profile().domain.network_code,consensus::DineroShieldedHeight(view.Profile().domain.network_code));
 }
 void Exec(sqlite3* db,const char* sql) { Check(sqlite3_exec(db,sql,nullptr,nullptr,nullptr)==SQLITE_OK); }
 struct Transaction {

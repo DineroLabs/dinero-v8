@@ -353,7 +353,8 @@ DineroWalletView ReadDineroWallet(const RuntimeAccountReplay &replay, const Orch
                                   std::optional<DineroPayment> payment) {
     DineroWalletView result;
     const auto domain = replay.Profile().domain;
-    Check(domain.network_code == 2, "Dinero shielded migration is enabled on regtest");
+    Check(consensus::DineroShieldedHeight(domain.network_code) != consensus::kDineroUnscheduled,
+          "The Dinero shielded pool has no start height on this network");
     const auto point = replay.Point(replay.Head());
     Check(account.Scan().Checkpoint() == point.checkpoint && pool && pool->cursor == replay.Head(),
           "Wallet is still synchronizing");
@@ -475,7 +476,7 @@ std::vector<uint8_t> SignDineroWalletTransaction(WalletManager::DatabaseLease &l
         digest.Finalize(storage_id.data());
     }
     Store store(lease.Database(),
-                {orchard::WalletNetwork::Regtest, domain.genesis_wire, storage_id, number}, seed,
+                {static_cast<orchard::WalletNetwork>(domain.network_code), domain.genesis_wire, storage_id, number}, seed,
                 Store::Scope::DineroTransactions);
     if (auto previous = store.Read()) {
         const auto bytes = previous->state.Bytes();

@@ -256,9 +256,7 @@ unsafe fn build_for_wallet(
         genesis: request.genesis,
         upgrade: request.upgrade,
     };
-    if (request.kind == super::Kind::Withdrawal as u8) != payout.is_some()
-        || (payout.is_some() && chain.network != Network::Regtest)
-    {
+    if (request.kind == super::Kind::Withdrawal as u8) != payout.is_some() {
         return Err(Status::Format);
     }
     let fee = request.fee;

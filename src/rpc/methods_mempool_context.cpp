@@ -28,7 +28,7 @@
 #include "daemon/interfaces/origin.h"            // Step 5: TxOrigin enum
 #include "daemon/mempool.h"
 #ifdef DINERO_SHIELDED_REGTEST_FORK
-#include "consensus/chainparams.h"
+#include "consensus/dinero_shielded_release.h"
 #include "daemon/relay_transaction_reader.h"
 #include "orchard_transaction.h"
 #include "util/hex.h"
@@ -1051,7 +1051,8 @@ din::Json rpc_context_mempool_sendrawtransaction(const ExecutionContext& ctx, co
 #ifdef DINERO_SHIELDED_REGTEST_FORK
         // Preserve the exact typed bytes through RPC admission, as in peer ingress.
         const auto prefix = ::util::HexToBytes(raw_tx_hex.substr(0, 12));
-        if (dinero::Params().name == "regtest" && TransactionSerializer::HasOrchardEnvelopeMarker(prefix.data(), prefix.size())) {
+        if (dinero::consensus::DineroShieldedHeight(dinero::Params()) != dinero::consensus::kDineroUnscheduled &&
+            TransactionSerializer::HasOrchardEnvelopeMarker(prefix.data(), prefix.size())) {
             std::vector<uint8_t> bytes;
             if (raw_tx_hex.size() > 2 * dinero::orchard::kMaxTransactionBytes || !::util::unhex(raw_tx_hex, bytes)) {
                 result["error"] = "Invalid shielded transaction hex";

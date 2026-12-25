@@ -20,7 +20,7 @@
 #include "wallet/orchard_account_delivery.h"
 #ifdef DINERO_SHIELDED_REGTEST_FORK
 #include "wallet/dinero_private_wallet.h"
-#include "consensus/dinero_shielded_profile.h"
+#include "consensus/dinero_shielded_release.h"
 #endif
 #include "wallet/authenticated_shield_inputs.h"
 #include "rpc/orchard_issuance_retry.h"
@@ -1466,11 +1466,12 @@ din::Json rpc_context_orchard_getactivationstatus(const ExecutionContext& ctx,co
         result["next_block_height"]=Json::UInt64(next);
         result["rule_active_at_tip"]=active;
 #if DINERO_WALLET_RAW_ORCHARD && defined(DINERO_SHIELDED_REGTEST_FORK)
-        if(profile.name=="regtest"){
-            result["dinero_migration_height"]=Json::UInt(dinero::consensus::kDineroRegtestHeight);
-            result["dinero_withdrawal_height"]=Json::UInt(dinero::consensus::kDineroWithdrawalHeight);
-            result["dinero_withdrawal_active"]=dinero::consensus::DineroWithdrawalActive(2,next);
-            result["dinero_migration_active"]=dinero::consensus::DineroShieldedActive(2,next);
+        const uint8_t network=dinero::consensus::ShieldedNetworkCode(profile);
+        if(const auto start=dinero::consensus::DineroShieldedHeight(profile);start!=dinero::consensus::kDineroUnscheduled){
+            result["dinero_migration_height"]=Json::UInt(start);
+            result["dinero_withdrawal_height"]=Json::UInt(dinero::consensus::DineroWithdrawalHeight(network));
+            result["dinero_withdrawal_active"]=dinero::consensus::DineroWithdrawalActive(network,next);
+            result["dinero_migration_active"]=dinero::consensus::DineroShieldedActive(network,next);
         }
 #endif
         result["rule_active_for_next_block"]=configured && next>=profile.orchard_activation_height;
@@ -1507,7 +1508,7 @@ void CheckDineroRecipient(const std::string& address,uint8_t network,uint32_t ne
     }
     const bool open=dinero::consensus::DineroShieldedActive(network,next_height);
     if(receiver->IsDinero()!=open)
-        throw Refusal(open?Refusal::Kind::OldAddress:Refusal::Kind::NewAddress,network,dinero::consensus::kDineroRegtestHeight);
+        throw Refusal(open?Refusal::Kind::OldAddress:Refusal::Kind::NewAddress,network,dinero::consensus::DineroShieldedHeight(network));
 }
 din::Json DineroWalletRpc(const ExecutionContext& ctx,const din::Json& params,bool submit,DineroOperation operation=DineroOperation::Migration) {
     const bool payment = operation != DineroOperation::Migration;
@@ -1540,8 +1541,9 @@ din::Json DineroWalletRpc(const ExecutionContext& ctx,const din::Json& params,bo
             const auto bytes = SpendHex(params["quote"].asString());
             std::copy(bytes.begin(), bytes.end(), requested.begin());
         }
-        if (!ctx.daemon || Params().name != "regtest")
-            throw std::runtime_error("Dinero migration requires regtest");
+        const uint8_t network = consensus::ShieldedNetworkCode(Params());
+        if (!ctx.daemon || consensus::DineroShieldedHeight(Params()) == consensus::kDineroUnscheduled)
+            throw std::runtime_error("The Dinero shielded pool has no start height on this network");
         auto source = std::dynamic_pointer_cast<ChainstateService>(ctx.daemon->chainstate);
         auto service = std::dynamic_pointer_cast<WalletService>(ctx.daemon->wallet);
         auto pool = std::dynamic_pointer_cast<MempoolService>(ctx.daemon->mempool);
@@ -1598,7 +1600,8 @@ din::Json DineroWalletRpc(const ExecutionContext& ctx,const din::Json& params,bo
             raw = wallet::SignDineroWalletTransaction(*lease, seed->Bytes(), domain, account, requested, inventory);
         }
         if (!submit) {
-            result["active"] = withdraw ? consensus::DineroWithdrawalActive(2, inventory.height + 1) : consensus::DineroShieldedActive(2, inventory.height + 1);
+            result["active"] = withdraw ? consensus::DineroWithdrawalActive(network, inventory.height + 1)
+                                        : consensus::DineroShieldedActive(network, inventory.height + 1);
             result["height"] = Json::UInt(inventory.height);
             result["address"] = inventory.address;
             result["dinero_balance_una"] = Json::UInt64(inventory.pool->BalanceUna());

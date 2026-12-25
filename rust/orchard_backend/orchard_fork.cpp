@@ -83,7 +83,7 @@ TransactionEnvelope::TransactionEnvelope(std::shared_ptr<const dinero_shielded_v
       bundle_(nullptr, FundingFacts(*facts)), bytes_(std::move(bytes)) {}
 Hash TransactionEnvelope::NativeDigest(SigningDomain domain, std::span<const PreviousOutput> coins, bool verify) const {
 #ifdef DINERO_SHIELDED_REGTEST_FORK
-    Require(domain.network_code == 2);
+    Require(consensus::DineroShieldedHeight(domain.network_code) != consensus::kDineroUnscheduled);
     Hash digest{};
     if (IsDineroFunding()) {
         const auto context = Context(domain, coins);

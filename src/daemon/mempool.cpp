@@ -27,7 +27,7 @@
 #include "consensus/pq/p2mr_consensus.h"   // Phase 8 Commit 2: ComputeVWU for fee/eviction/RBF ordering
 #include "consensus/chainparams.h"
 #include "consensus/orchard_profile.h"
-#include "consensus/dinero_shielded_profile.h"
+#include "consensus/dinero_shielded_release.h"
 #include "consensus/interfaces/iconsensus_utxo_set.h"
 #include "consensus/shielded/binding_sig.h"
 #include "consensus/shielded/shielded_serialization.h"
@@ -3242,8 +3242,8 @@ size_t Mempool::applyBlockConnectedLocked(const ConnectedBlockEffects& effects, 
     std::vector<uint256> to_remove;
     const bool legacy_retired = consensus::OrchardActiveForHeight(Params(), height);
 #ifdef DINERO_SHIELDED_REGTEST_FORK
-    const bool orchard_v2_retired = Params().name=="regtest" &&
-        consensus::DineroShieldedActive(2,height);
+    const bool orchard_v2_retired =
+        consensus::DineroShieldedActive(consensus::ShieldedNetworkCode(Params()),height);
 #endif
     to_remove.reserve(m_transactions.size());
     for (const auto& [txid, entry] : m_transactions) {

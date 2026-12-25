@@ -1,5 +1,5 @@
 #include "consensus/orchard_profile.h"
-#include "consensus/dinero_shielded_profile.h"
+#include "consensus/dinero_shielded_release.h"
 #include "consensus/release_profile.h"
 // Canonical ChainParams implementation
 // This is the ONLY file that defines g_chainParams and implements Params()
@@ -570,9 +570,10 @@ std::string ConsensusChecksum(const ChainParams& params) {
     // boundary. Include both values in fleet drift detection while retaining
     // the exact historical checksum of dormant profiles.
 #ifdef DINERO_SHIELDED_REGTEST_FORK
-    if (params.name == "regtest")
-        ss << "dinero_shielded_private_height=" << consensus::kDineroRegtestHeight << '\n'
-           << "dinero_shielded_withdrawal_height=" << consensus::kDineroWithdrawalHeight << '\n'
+    if (const auto network = consensus::ShieldedNetworkCode(params);
+        consensus::DineroShieldedHeight(network) != consensus::kDineroUnscheduled)
+        ss << "dinero_shielded_private_height=" << consensus::DineroShieldedHeight(network) << '\n'
+           << "dinero_shielded_withdrawal_height=" << consensus::DineroWithdrawalHeight(network) << '\n'
            << "dinero_shielded_private_upgrade=" << consensus::kDineroShieldedUpgrade << '\n';
 #endif
     if (params.orchard_activation_height != UINT32_MAX) {
