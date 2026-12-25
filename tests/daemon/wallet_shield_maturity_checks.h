@@ -68,7 +68,8 @@ struct ShieldMaturityFixture : ShieldReservationFixture {
 TEST(WalletShieldMaturity, OldFormatRequestsAreRefusedOnceTheDineroPoolIsActive) {
     ShieldMaturityFixture f;f.AdvanceToNextSpendAge(100);
     const auto before=f.Snapshot();const auto revision=f.Account(3).revision;const auto payments=f.Payments();
-    constexpr auto refusal="Old-format shielded requests are closed: the Dinero shielded pool is active";
+    constexpr auto refusal="This is an old private address (it starts with rdinorch1). It can no longer receive DIN. "
+        "Ask for the new private address, which starts with rdinsh1.";
     auto use=WalletService::AcquireWalletUse(f.wallet);auto& jobs=use->OrchardProofs();
     try {(void)f.QueueCoinbase(jobs);FAIL()<<"Old-format shield was queued";}
     catch(const std::runtime_error& error){EXPECT_STREQ(error.what(),refusal);}
