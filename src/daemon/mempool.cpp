@@ -804,13 +804,14 @@ TxAcceptResult Mempool::submitOrchardBody(const MempoolTransaction& body,
             if(nullifiers.contains(nf))return fail(TxRejectCode::DOUBLE_SPEND_NO_RBF,"Conflicting Orchard nullifier");
         pending.push_back({entry.tx,entry.cached_utxotx_payload});
     }
+    const auto vsize=body.GetVirtualSize();const auto claimed_fee=body.ExplicitFee();
+    if(!vsize || !claimed_fee)return fail(TxRejectCode::UNAVAILABLE,"Orchard checked fee unavailable");
+    const double rate=static_cast<double>(*claimed_fee)/vsize;
+    if(rate<m_min_fee_rate)return fail(TxRejectCode::INSUFFICIENT_FEE,"Orchard fee rate below minimum");
     const auto checked=chain->ValidateOrchardWithProofs({body,proof},pending);
     if(!checked.result.accepted())return checked.result;
-    const auto vsize=body.GetVirtualSize();
-    if(!vsize || body.ExplicitFee()!=std::optional<uint64_t>(checked.fee))
+    if(claimed_fee!=std::optional<uint64_t>(checked.fee))
         return fail(TxRejectCode::UNAVAILABLE,"Orchard checked fee unavailable");
-    const double rate=static_cast<double>(checked.fee)/vsize;
-    if(rate<m_min_fee_rate)return fail(TxRejectCode::INSUFFICIENT_FEE,"Orchard fee rate below minimum");
     if(!proof.empty() && checked.proof_root.size()!=32)
         return fail(TxRejectCode::UNAVAILABLE,"Selected input proof unavailable");
     if(test_only)return TxAcceptResult::Accepted(id);
@@ -2216,11 +2217,13 @@ MempoolTypedBlockSelection Mempool::CaptureBlockSelectionImpl(
         const bool retired_legacy = !entry.tx.IsOrchard() &&
             UsesShieldedValueSemantics(entry.tx.Historical()) &&
             consensus::OrchardActiveForHeight(Params(), next_block_height);
-        const bool selectable = !retired_legacy && (typed ? entry.tx.HasBody() :
+        const bool selectable = !retired_legacy && (typed ? entry.tx.HasBody() && !entry.unusable_since :
             (!entry.tx.IsOrchard() &&
              isSelectableAtHeightLocked(entry, next_block_height, &local_reason)));
         if (retired_legacy)
             local_reason = "legacy shielded pool retired at target block height";
+        if (typed && entry.unusable_since)
+            local_reason = "its coin, note or tree root is not in this chain";
         if (!typed && entry.tx.IsOrchard())
             local_reason = "Orchard body requires typed block selection";
         selectable_cache.emplace(txid, selectable);
@@ -2488,8 +2491,28 @@ MempoolTypedBlockSelection Mempool::CaptureBlockSelectionImpl(
     size_t current_size = 0;
     uint64_t current_weight = 0;
     consensus::shielded::AuthBlockResourceUsage current_auth_resources;
+    MempoolBlockUse current_block_use;
     bool considered_selection_candidate = false;
 
+    // Proofs and signatures of the whole ordered list, and its exact fees.
+    const auto validated = [&](const std::vector<MempoolTransaction>& proposed) {
+        std::vector<MempoolProofView> proof_entries;
+        proof_entries.reserve(proposed.size());
+        for(const auto& body:proposed)proof_entries.push_back(
+            {body,m_transactions.at(body.GetTxid().AsUint256()).cached_utxotx_payload});
+        const auto checked = chainstate_guard->ValidateBlockSelectionWithProofs(proof_entries, next_block_height);
+        if (!checked.result.accepted() || checked.parent_hash != parent.parent_hash ||
+            checked.parent_height != parent.parent_height || checked.fees.size() != proposed.size())
+            return false;
+        for (const auto& body : proposed) {
+            const auto id = body.GetTxid().AsUint256();
+            const auto fee = checked.fees.find(id);
+            if (fee == checked.fees.end() || fee->second != m_transactions.at(id).fee) return false;
+        }
+        return true;
+    };
+
+    const auto select = [&](bool validate_each) {
     for (const auto& score : scored_txs) {
         // Complete at most one validated package even if its proof check
         // exhausted the budget during scoring. All validity/size/weight
@@ -2539,8 +2562,8 @@ MempoolTypedBlockSelection Mempool::CaptureBlockSelectionImpl(
         }
 
         // Historical selection retains its incremental Auth budget. The
-        // active Orchard profile checks each proposed ordered mixed prefix
-        // below, including resolved input work and exact validated fees.
+        // active Orchard profile counts bodies below; the validated list
+        // includes resolved input work and exact fees.
         auto candidate_auth_resources = current_auth_resources;
         bool auth_resources_ok = true;
         auto add_auth_resources = [&](const Transaction& candidate) {
@@ -2578,30 +2601,20 @@ MempoolTypedBlockSelection Mempool::CaptureBlockSelectionImpl(
             continue;  // Skip this package - doesn't fit
         }
 
+        auto candidate_block_use = current_block_use;
         if (typed) {
-            auto proposed = selected;
+            std::vector<MempoolTransaction> added;
             for (const auto& ancestor : score.ancestors) {
-                if (!included.count(ancestor)) proposed.push_back(m_transactions.at(ancestor).tx);
+                if (!included.count(ancestor)) added.push_back(m_transactions.at(ancestor).tx);
             }
-            proposed.push_back(score.entry->tx);
-            std::vector<MempoolProofView> proof_entries;
-            proof_entries.reserve(proposed.size());
-            for(const auto& body:proposed)proof_entries.push_back(
-                {body,m_transactions.at(body.GetTxid().AsUint256()).cached_utxotx_payload});
-            const auto checked = chainstate_guard->ValidateBlockSelectionWithProofs(proof_entries, next_block_height);
-            if (!checked.result.accepted() || checked.parent_hash != parent.parent_hash ||
-                checked.parent_height != parent.parent_height || checked.fees.size() != proposed.size())
-                continue;
-            bool exact_fees = true;
-            for (const auto& body : proposed) {
-                const auto id = body.GetTxid().AsUint256();
-                const auto fee = checked.fees.find(id);
-                if (fee == checked.fees.end() || fee->second != m_transactions.at(id).fee) {
-                    exact_fees = false;
-                    break;
-                }
+            added.push_back(score.entry->tx);
+            if (!std::all_of(added.begin(), added.end(), [&](const auto& body) {
+                    return chainstate_guard->AddToBlock(body, candidate_block_use); })) continue;
+            if (validate_each) {
+                auto proposed = selected;
+                proposed.insert(proposed.end(), added.begin(), added.end());
+                if (!validated(proposed)) continue;
             }
-            if (!exact_fees) continue;
         }
 
         // Include all ancestors first (in correct order)
@@ -2622,10 +2635,24 @@ MempoolTypedBlockSelection Mempool::CaptureBlockSelectionImpl(
         current_size += score.entry->tx_size;
         current_weight += score.entry->tx.GetWeight();
         current_auth_resources = candidate_auth_resources;
+        current_block_use = candidate_block_use;
 
         MPLOG_DEBUG("CPFP: Selected " + score.txid.GetHex() + " with " +
                      std::to_string(score.ancestors.size()) + " ancestors, " +
                      "ancestor fee rate: " + std::to_string(score.ancestor_fee_rate) + " sat/vB-effective");
+    }
+    };
+    select(false);
+    // Checking the finished list once is enough. Only a list with something
+    // that the block cannot take is built again, with a check at every step.
+    if (typed && !selected.empty() && !validated(selected)) {
+        selected.clear();
+        included.clear();
+        current_size = 0;
+        current_weight = 0;
+        current_block_use = {};
+        considered_selection_candidate = false;
+        select(true);
     }
 
     MPLOG_INFO("CPFP block template: Selected " + std::to_string(selected.size()) +
@@ -2983,6 +3010,41 @@ void Mempool::removeExpiredTransactions() {
     }
 }
 
+size_t Mempool::removeUnusableOrchard() {
+    {
+        std::shared_lock<std::shared_mutex> lock(m_mutex);
+        if (std::none_of(m_transactions.begin(), m_transactions.end(),
+                [](const auto& item) { return item.second.tx.IsOrchard(); })) return 0;
+    }
+    auto chain = chainstate_read_guard_factory_ ? chainstate_read_guard_factory_() : nullptr;
+    if (!chain) return 0;
+    std::unique_lock<std::shared_mutex> lock(m_mutex);
+    std::vector<MempoolProofView> pending;
+    for (const auto& [txid, entry] : m_transactions)
+        if (entry.tx.IsOrchard()) pending.push_back({entry.tx, entry.cached_utxotx_payload});
+    const auto review = chain->ReviewOrchardWithProofs(pending);
+    if (!review.complete) return 0;
+    std::vector<uint256> roots;
+    for (auto& [txid, entry] : m_transactions) {
+        if (!entry.tx.IsOrchard()) continue;
+        if (!review.unusable.count(txid)) {
+            entry.unusable_since.reset();
+        } else if (!entry.unusable_since || *entry.unusable_since > review.parent_height) {
+            entry.unusable_since = review.parent_height;
+        } else if (review.parent_height - *entry.unusable_since >= UNUSABLE_ORCHARD_BLOCKS) {
+            roots.push_back(txid);
+        }
+    }
+    const auto branch = GatherRemovalBranch(m_transactions, roots);
+    for (auto it = branch.rbegin(); it != branch.rend(); ++it) removeTransactionLocked(*it);
+    if (!branch.empty()) {
+        rebuildCoinsViewLocked();
+        MPLOG_INFO("Removed " + std::to_string(branch.size()) +
+                   " transactions that a chain switch left without a coin or note to spend");
+    }
+    return branch.size();
+}
+
 void Mempool::limitMempoolSize() {
     std::unique_lock<std::shared_mutex> lock(m_mutex);
     
@@ -3242,6 +3304,7 @@ size_t Mempool::applyBlockConnectedLocked(const ConnectedBlockEffects& effects, 
     std::vector<uint256> to_remove;
     const bool legacy_retired = consensus::OrchardActiveForHeight(Params(), height);
 #ifdef DINERO_SHIELDED_POOL
+    // The next block is the first that these bodies must fit into.
     const bool orchard_v2_retired =
         consensus::DineroShieldedActive(consensus::ShieldedNetworkCode(Params()),height+1);
 #endif
@@ -3304,7 +3367,6 @@ size_t Mempool::applyBlockConnectedLocked(const ConnectedBlockEffects& effects, 
     // 5. Mark ALL remaining TXs as proof-stale (accumulator root changed)
     if (!new_root.empty()) {
         for (auto& [txid, entry] : m_transactions) {
-    // The next block is the first that these bodies must fit into.
             if (!entry.validated_at_root.empty()) {
                 entry.is_proof_stale = true;
                 entry.cached_utxotx_payload.clear();

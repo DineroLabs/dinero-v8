@@ -114,6 +114,7 @@ struct MempoolEntry {
     // Utreexo proof staleness tracking (CSN mode)
     std::vector<uint8_t> validated_at_root;                     // Accumulator root when TX was validated
     uint32_t validated_at_height = 0;                           // Block height when TX was validated
+    std::optional<uint32_t> unusable_since;                      // First tip that could not take this private body
     bool is_proof_stale = false;                                // True after a block connects post-validation
     std::vector<uint8_t> cached_utxotx_payload;                  // CSN-to-CSN: raw utxotx wire bytes
     uint32_t proof_refresh_attempts = 0;                        // Refresh attempts since last fresh proof
@@ -362,6 +363,12 @@ public:
     // Mempool management (Phase M.0: Changed to uint256)
     void removeConfirmedTransactions(const std::vector<uint256>& confirmed_txids);
     void removeExpiredTransactions();
+
+    // Call once per tip. After a chain switch a private body may lack its coin
+    // or tree root. Both can come back when the undone transactions are mined
+    // again, so it leaves only after UNUSABLE_ORCHARD_BLOCKS such blocks.
+    static constexpr uint32_t UNUSABLE_ORCHARD_BLOCKS = 6;
+    size_t removeUnusableOrchard();
     void limitMempoolSize();
     void clear();
 

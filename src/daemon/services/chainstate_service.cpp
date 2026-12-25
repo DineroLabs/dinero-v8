@@ -23734,6 +23734,23 @@ struct ChainstateService::MempoolReadGuard final : MempoolChainstateReadGuard {
         if(publication_source)return {};
         return owner->ValidateOrchardPoolProofsUnderLock(body,pending,&snapshot,&publication_source);
     }
+    bool AddToBlock(const MempoolTransaction& body,MempoolBlockUse& use) override {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+        try {
+            consensus::OrchardResourceUsage usage{use.bundles,use.actions,use.sigops};
+            consensus::AccumulateOrchardTransactionResources(
+                ParsedTransaction::DecodeExact(body.Serialize(),TransactionReadMode::StagedOrchard),usage);
+            use={usage.bundles,usage.actions,usage.sigops};return true;
+        } catch(const std::bad_alloc&) {throw;}
+          catch(const std::exception&) {return false;}
+#else
+        (void)body;(void)use;return false;
+#endif
+    }
+    MempoolOrchardReview ReviewOrchardWithProofs(std::span<const MempoolProofView> pending) override {
+        if(thread!=std::this_thread::get_id())throw std::logic_error("Selected pool owner is thread-affine");
+        return owner->ReviewOrchardPoolProofsUnderLock(pending);
+    }
     MempoolSelectionValidation ValidateBlockSelectionWithProofs(
         std::span<const MempoolProofView> bodies,uint32_t height) override {
         if(thread!=std::this_thread::get_id())throw std::logic_error("Selected pool owner is thread-affine");
@@ -24960,6 +24977,7 @@ ChainstateService::CaptureOrchardInverseForIndexUnderLock(
     result->validation=std::make_unique<PreparedOrchardExtension>(
         std::move(use),chain_db_owner_,block_storage_,this);
     auto& captured=*result->validation;
+    captured.format_rule=ShieldedFormatRule::Recorded; // The tip may be from an older version.
     captured.profile=ValidatedOrchardBlock::CaptureProfile();
     const auto body=require(ReadRuntimeBlockUnderLock(*chain_db_,block_storage_.get(),tip.hash,uint32_t(tip.height)));
     if(!body.IsOrchardProfile() || !body.Context())return {};
@@ -24977,7 +24995,6 @@ ChainstateService::CaptureOrchardInverseForIndexUnderLock(
         std::chrono::system_clock::now().time_since_epoch()).count();
     CheckOrchardHeaderUnderChainstateLock(captured.body->Header(),captured.parent,c,
         *header_chain_selector_,now>0?uint64_t(now):0);
-    captured.format_rule=ShieldedFormatRule::Recorded; // The tip may be from an older version.
     // Authenticate actual enrollment directly. Calling the service's general
     // selected-context helper here would recurse into the inverse audit which
     // this detached operation is preparing; capture grants no publication.
@@ -25872,6 +25889,96 @@ MempoolOrchardValidation ChainstateService::ValidateOrchardPoolUnderLock(
     for(const auto& value:pending)entries.push_back({value,{}});
     return ValidateOrchardPoolProofsUnderLock({body,{}},entries);
 }
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+namespace {
+uint256 OrchardPoolBodyKey(const MempoolTransaction& body) {
+    const auto wire=body.Serialize(); // Witnesses included, unlike the transaction id.
+    uint256 key;crypto::CSHA256().Write(wire.data(),wire.size()).Finalize(key.begin());
+    return key;
+}
+}
+struct ChainstateService::CheckedOrchardPoolBodies {
+    struct Body {
+        uint256 parent;consensus::OrchardValueFlow flow; // The last parent it passed on.
+        uint32_t branch=0;
+        std::optional<uint256> anchor; // Must be active; none if it needs no tree root.
+    };
+    std::map<uint256,Body> bodies;
+    void KeepOnly(std::span<const MempoolProofView> entries) {
+        std::map<uint256,Body> kept;
+        for(const auto& entry:entries)
+            if(auto body=bodies.extract(OrchardPoolBodyKey(entry.body)))kept.insert(std::move(body));
+        bodies=std::move(kept);
+    }
+    static bool FormatAllowed(const SelectedOrchardPoolContext& selected,const orchard::TransactionEnvelope& body) {
+        return consensus::ShieldedFormatAllowed(selected.context.domain.network_code,selected.context.height,
+            body.IsDinero(),body.IsDineroWithdrawal(),consensus::ShieldedFormatRule::Block);
+    }
+    // Everything the chain decides, for a body whose proofs passed before. Those
+    // depend only on its bytes and the coins that its input ids commit to.
+    static void CheckAgain(const SelectedOrchardPoolContext& selected,const MempoolTransaction& body,Body& known) {
+        using Code=consensus::OrchardStateErrorCode;
+        const auto& context=selected.context;const auto lookups=selected.Lookups();
+        const auto found=[](const StatusOr<bool>& value) {
+            if(!value.ok())throw consensus::OrchardStateLookupError(value.status());
+            return *value;
+        };
+        const auto snapshot=consensus::OrchardCoinSnapshot::ResolveUnderChainstateLock(body.Orchard(),selected.coins);
+        const auto inputs=consensus::VerifyOrchardTransparentInputs(snapshot,context.domain,context.height,selected.Mtp());
+        if(known.anchor && !found(lookups.active_anchor(*known.anchor)))throw consensus::OrchardStateError(Code::Anchor);
+        for(const auto& bytes:body.OrchardNullifiers()) {
+            uint256 nullifier;std::copy(bytes.begin(),bytes.end(),nullifier.begin());
+            if(found(lookups.spent_nullifier(nullifier)))throw consensus::OrchardStateError(Code::SpentNullifier);
+        }
+        known.flow=consensus::GetOrchardValueFlow(inputs);known.parent=context.parent_hash;
+    }
+    consensus::OrchardValueFlow Check(const SelectedOrchardPoolContext& selected,const MempoolProofView& entry,uint64_t& proof_checks) {
+        const auto& transaction=entry.body;const auto& context=selected.context;
+        (void)selected.CheckProof(entry);
+        if(!transaction.IsOrchard())throw std::invalid_argument("Non-Orchard pending body");
+        const auto key=OrchardPoolBodyKey(transaction);
+        if(const auto known=bodies.find(key);known!=bodies.end() && known->second.branch==context.domain.branch_id &&
+           FormatAllowed(selected,transaction.Orchard())) {
+            if(known->second.parent!=context.parent_hash)CheckAgain(selected,transaction,known->second);
+            return known->second.flow;
+        }
+        const auto parsed=ParsedTransaction::DecodeExact(transaction.Serialize(),TransactionReadMode::StagedOrchard);
+        consensus::OrchardResourceUsage usage;
+        consensus::AccumulateOrchardTransactionResources(parsed,usage);
+        const auto snapshot=consensus::OrchardCoinSnapshot::ResolveUnderChainstateLock(transaction.Orchard(),selected.coins);
+        consensus::AccumulateOrchardInputResources(parsed,snapshot.Coins(),usage);
+        ++proof_checks;
+        const auto verified=consensus::VerifyOrchardAuthorizations(snapshot,context.domain,context.height,selected.Mtp());
+        const auto lookups=selected.Lookups();
+        const auto checked=consensus::CheckOrchardTransactions(context,selected.parent,{&verified,1},lookups);
+        consensus::CheckOrchardAnchorPolicy({&verified,1},lookups);
+        Body body{context.parent_hash,checked.Flows().at(0),context.domain.branch_id,{}};
+        const auto wire=[](const auto& bytes){uint256 value;std::copy(std::begin(bytes),std::end(bytes),value.begin());return value;};
+        const auto anchor=wire(verified.Orchard().Orchard().Facts().anchor);
+        const auto& envelope=transaction.Orchard(); // The same exceptions as CheckOrchardAnchorPolicy.
+        if(!envelope.IsDineroFunding() && (envelope.IsDinero() || anchor!=wire(orchard::OrchardFrontier::Empty().Root())))
+            body.anchor=anchor;
+        return bodies.insert_or_assign(key,std::move(body)).first->second.flow;
+    }
+    // Returns if the chain says that the next block cannot take a waiting body,
+    // and whether only time is missing. Rethrows a failed read or a missing
+    // proof, which say nothing about the body.
+    static bool OnlyTimeIsMissing(std::exception_ptr error) {
+        try {std::rethrow_exception(error);}
+        catch(const consensus::OrchardStateError& e) {
+            if(e.Code()==consensus::OrchardStateErrorCode::Anchor || e.Code()==consensus::OrchardStateErrorCode::SpentNullifier ||
+               e.Code()==consensus::OrchardStateErrorCode::PoolBalance)return false;
+            throw;
+        } catch(const consensus::OrchardCoinLookupError& e) {
+            if(e.SourceStatus()==Status::NotFound)return false;
+            throw;
+        } catch(const consensus::OrchardTransparentError& e) {
+            if(e.Code()==consensus::OrchardTransparentErrorCode::ImmatureCoinbase || e.Code()==consensus::OrchardTransparentErrorCode::NonFinal)return true;
+            throw;
+        }
+    }
+};
+#endif
 MempoolOrchardValidation ChainstateService::ValidateOrchardPoolProofsUnderLock(
     const MempoolProofView& incoming,std::span<const MempoolProofView> pending,
     const std::unique_lock<std::mutex>* snapshot,
@@ -25899,31 +26006,19 @@ MempoolOrchardValidation ChainstateService::ValidateOrchardPoolProofsUnderLock(
         if (!selected) return fail("Orchard selected service unavailable");
         const auto& context = selected->context;
         const auto& parent = selected->parent;
-        const auto& coins = selected->coins;
         const auto parent_height = context.height - 1;
-        const auto mtp = selected->Mtp();
-        const auto lookups = selected->Lookups();
         const uint64_t balance=parent?parent->pool_balance:0;
         uint64_t deposits=0,withdrawals=0;
         std::set<std::array<uint8_t,32>> nullifiers;
         std::set<OutPoint> inputs;
-        const auto check=[&](const MempoolProofView& entry) {
-            const auto& transaction=entry.body;
-            (void)selected->CheckProof(entry);
-            if(!transaction.IsOrchard())throw std::invalid_argument("Non-Orchard pending body");
+        if(!checked_orchard_pool_bodies_)checked_orchard_pool_bodies_=std::make_shared<CheckedOrchardPoolBodies>();
+        auto& bodies=*checked_orchard_pool_bodies_;bodies.KeepOnly(entries);
+        const auto verify=[&](const MempoolProofView& entry){return bodies.Check(*selected,entry,orchard_pool_proof_checks_);};
+        const auto reserve=[&](const MempoolTransaction& transaction,const consensus::OrchardValueFlow& flow) {
             for(const auto& p:transaction.Inputs())if(!inputs.insert(p).second)
                 throw std::invalid_argument("Conflicting pending Orchard input");
             for(const auto& n:transaction.OrchardNullifiers())if(!nullifiers.insert(n).second)
                 throw std::invalid_argument("Conflicting pending Orchard nullifier");
-            const auto parsed=ParsedTransaction::DecodeExact(transaction.Serialize(),TransactionReadMode::StagedOrchard);
-            consensus::OrchardResourceUsage usage;
-            consensus::AccumulateOrchardTransactionResources(parsed,usage);
-            const auto snapshot=consensus::OrchardCoinSnapshot::ResolveUnderChainstateLock(transaction.Orchard(),coins);
-            consensus::AccumulateOrchardInputResources(parsed,snapshot.Coins(),usage);
-            const auto verified=consensus::VerifyOrchardAuthorizations(snapshot,context.domain,context.height,mtp);
-            const auto checked=consensus::CheckOrchardTransactions(context,parent,{&verified,1},lookups);
-            consensus::CheckOrchardAnchorPolicy({&verified,1},lookups);
-            const auto& flow=checked.Flows().at(0);
             // Each independent reservation must fit the selected parent in
             // every selection order; pending deposits cannot fund withdrawals.
             if(flow.transparent_outputs>orchard::kMaxMoneyUna || flow.fee>orchard::kMaxMoneyUna-flow.transparent_outputs)
@@ -25939,13 +26034,25 @@ MempoolOrchardValidation ChainstateService::ValidateOrchardPoolProofsUnderLock(
                 if(withdrawals>balance || withdrawal>balance-withdrawals)throw std::invalid_argument("Orchard pending withdrawal capacity");
                 withdrawals+=withdrawal;
             }
-            return flow.fee;
         };
+        // The new body first: if it is refused, nothing else needs a check.
+        const auto flow=verify(incoming);
         // Existing entries need real readmission on a changed parent. Refuse
         // this operation without discarding them or asserting they remain ready.
-        try {for(const auto& transaction:pending)(void)check(transaction);}
-        catch(const std::exception&){return fail("Existing Orchard pool requires readmission");}
-        result.fee=check(incoming);result.parent_height=parent_height;
+        // One that the next block cannot take needs no share of it: the pool
+        // already refuses a body that spends the same coins or notes.
+        try {
+            for(const auto& entry:pending) {
+                if(entry.body.IsOrchard() && !CheckedOrchardPoolBodies::FormatAllowed(*selected,entry.body.Orchard()))continue;
+                std::optional<consensus::OrchardValueFlow> waiting;
+                try {waiting=verify(entry);}
+                catch(...) {(void)CheckedOrchardPoolBodies::OnlyTimeIsMissing(std::current_exception());}
+                if(waiting)reserve(entry.body,*waiting);
+            }
+        } catch(const std::bad_alloc&) {throw;}
+          catch(const std::exception&) {return fail("Existing Orchard pool requires readmission");}
+        reserve(body,flow);
+        result.fee=flow.fee;result.parent_height=parent_height;
         result.proof_root=selected->CheckProof(incoming);
         if(selected->imported_source){
             if(!utxo_index_||utxo_index_->ReadAssumedStartupMetadata()!=selected->imported_source->metadata)
@@ -25973,6 +26080,44 @@ MempoolOrchardValidation ChainstateService::ValidateOrchardPoolProofsUnderLock(
     (void)body;(void)pending;
     return fail("Orchard backend unavailable");
 #endif
+}
+MempoolOrchardReview ChainstateService::ReviewOrchardPoolProofsUnderLock(std::span<const MempoolProofView> pending) {
+    MempoolOrchardReview review;
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    // An imported snapshot authenticates one admission at a time, never a review.
+    if(assumeutxo_active_ && !compact_startup_ && !IsBackgroundValidationComplete())return review;
+    try {
+        std::vector<MempoolProofView> entries;
+        for(const auto& entry:pending)
+            if((!compact_startup_ || entry.body.Inputs().empty() || !entry.proof.empty()) && entry.body.IsOrchard())entries.push_back(entry);
+        const auto selected=CaptureSelectedOrchardPoolContextUnderLock(std::span<const MempoolProofView>(entries));
+        if(!selected)return review;
+        if(!checked_orchard_pool_bodies_)checked_orchard_pool_bodies_=std::make_shared<CheckedOrchardPoolBodies>();
+        for(const auto& entry:entries) {
+            bool usable=false,later=!CheckedOrchardPoolBodies::FormatAllowed(*selected,entry.body.Orchard());
+            if(!later)try {
+                (void)checked_orchard_pool_bodies_->Check(*selected,entry,orchard_pool_proof_checks_);usable=true;
+            } catch(...) {later=CheckedOrchardPoolBodies::OnlyTimeIsMissing(std::current_exception());}
+            if(!usable && !later)review.unusable.insert(entry.body.GetTxid().AsUint256());
+        }
+        review.parent_height=selected->context.height-1;review.complete=true;
+    } catch(const std::bad_alloc&) {throw;}
+      catch(const std::exception&) {return {};}
+#else
+    (void)pending;
+#endif
+    return review;
+}
+void ChainstateService::reviewPendingOrchard() {
+    std::unique_ptr<MempoolService::PoolUse> pool;
+    {
+        std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+        const auto* context=DaemonContext::instance();
+        if(safe_mode_active_ || !context || context->chainstate.get()!=this || !context->mempool || !active_tip_ ||
+           active_tip_->hash==orchard_pool_reviewed_tip_)return;
+        orchard_pool_reviewed_tip_=active_tip_->hash;pool=MempoolService::AcquirePoolUse(context->mempool);
+    }
+    if(pool)(void)pool->Pool().removeUnusableOrchard();
 }
 MempoolSelectionValidation ChainstateService::ValidateOrchardSelectionUnderLock(
     std::span<const MempoolTransaction> bodies, uint32_t height) {

@@ -1387,6 +1387,8 @@ public:
     // Refuses outer selected ownership. No plan deletion, acknowledgment,
     // relay or promise of continuing pool membership. A partial pool prefix
     // may remain after operational failure; retained source remains retryable.
+    // Once per tip: lets the pool drop private payments that no block can take.
+    void reviewPendingOrchard();
     StatusOr<std::shared_ptr<const RuntimeReorgReadmission>> readmitRuntimeReorg(
         const RuntimeOutboxCursor& after, size_t maximum_blocks = 2048,
         size_t maximum_bytes = 64 * 1024 * 1024) const;
@@ -2110,6 +2112,13 @@ private:
         std::unique_ptr<const ImportedWalletSource>* publication_source=nullptr);
     MempoolSelectionValidation ValidateOrchardSelectionProofsUnderLock(
         std::span<const MempoolProofView>, uint32_t);
+    MempoolOrchardReview ReviewOrchardPoolProofsUnderLock(std::span<const MempoolProofView>);
+    // Pool policy only, under activation_mutex_: private bodies whose proofs
+    // passed. Holds at most the waiting bodies and the newest one.
+    struct CheckedOrchardPoolBodies;
+    std::shared_ptr<CheckedOrchardPoolBodies> checked_orchard_pool_bodies_;
+    uint64_t orchard_pool_proof_checks_=0;
+    uint256 orchard_pool_reviewed_tip_;
     // Storage-layout startup regression exercises the actual loader without
     // booting network/wallet services. No public runtime mutation API is added.
     friend struct ShieldedStateStartupTestAccess;
@@ -2683,7 +2692,7 @@ private:
     std::string bg_validation_error_;              // Error message if failed
     std::unique_ptr<std::thread> bg_validation_thread_;  // Background validation worker
     std::atomic<bool> bg_validation_should_stop_{false}; // Signal to stop worker
-    std::atomic<bool> snapshot_import_stop_requested_{false}; // Shutdown-only import cancellation
+    std::atomic<bool> snapshot_import_stop_requested_{false}; // Shutdown only: ends an import and wallet replays
     mutable std::mutex bg_validation_mutex_;       // Protects background validation state
 
     // #298 wake-on-store: a newly stored backfill body fires the scheduler's

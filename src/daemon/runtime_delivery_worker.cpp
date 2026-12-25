@@ -244,7 +244,9 @@ bool RuntimeDeliveryWorker::ReconcileSlice(Report& report) const {
         if (report.reorg_head && *report.reorg_head!=read.observed_head) return false;
         report.reorg_head=read.observed_head;
         if (!read.intent) {
-            report.source_deferred=false;report.reorg_eof=true;return false;
+            report.source_deferred=false;report.reorg_eof=true;
+            try {source_->reviewPendingOrchard();} catch(...) {} // Again after the next block.
+            return false;
         }
         if (read.intent->sequence<=report.after_intent.sequence) return false;
         if (report.intents==std::numeric_limits<size_t>::max() ||

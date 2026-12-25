@@ -177,6 +177,120 @@ TEST(OrchardCanonicalPool, DisconnectReopenAndExplicitReadmissionKeepSelectedHei
     EXPECT_EQ(notices->published,4u);EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
 }
 
+TEST(OrchardCanonicalPool, WaitingBodiesAreProvedOncePerParent) {
+    CanonicalPoolFixture f;const auto first=f.Build();ASSERT_TRUE(first);auto& pool=f.f.ingress->mempool();
+    f.f.service->setRuntimeBlockNotifications(std::make_shared<CanonicalPoolNotices>());
+    ASSERT_TRUE(f.Submit(first->WireBytes()).accepted());ASSERT_EQ(pool.size(),0u);
+    auto done=ShieldedStateStartupTestAccess::PoolProofChecks(*f.f.service);
+    const auto checks=[&]{ // Since the last call.
+        const auto total=ShieldedStateStartupTestAccess::PoolProofChecks(*f.f.service);
+        const auto added=total-done;done=total;return added;
+    };
+    const auto submit=[&](const MempoolTransaction& body){return f.f.ingress->SubmitBody(body,TxOrigin::INTERNAL);};
+    const auto mined=f.f.Shield(2);ASSERT_TRUE(submit(mined).accepted());EXPECT_EQ(checks(),1u);
+    BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+    const auto next=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(next);ASSERT_EQ(next->Transactions().size(),2u);
+    const auto waiting=f.f.Shield(3);const auto bundle=f.f.last_bundle;
+    ASSERT_TRUE(submit(waiting).accepted());EXPECT_EQ(checks(),1u);EXPECT_EQ(pool.size(),2u);
+    // Not spendable before height 104. Its refusal costs no second look at
+    // the two waiting bodies, and is not remembered as a success.
+    const auto early=f.f.Shield(4);
+    EXPECT_FALSE(submit(early).accepted());EXPECT_EQ(checks(),1u);
+    EXPECT_FALSE(submit(early).accepted());EXPECT_EQ(checks(),1u);EXPECT_EQ(pool.size(),2u);
+    // The same transaction id with another signature is another body.
+    {
+        const auto& good=waiting.Orchard();auto inputs=good.Inputs();inputs.at(0).witness.at(0).at(0)^=1;
+        const auto changed=MempoolTransaction::FromOrchard(orchard::TransactionEnvelope::Create(
+            good.LockTime(),inputs,good.Outputs(),*waiting.ExplicitFee(),bundle));
+        ASSERT_EQ(changed.GetTxid(),waiting.GetTxid());
+        const auto guard=ChainstateService::AcquireMempoolChainstateRead(f.f.service);ASSERT_TRUE(guard);
+        EXPECT_FALSE(guard->ValidateOrchard(changed,{}).result.accepted());
+        EXPECT_FALSE(guard->ValidateOrchard(mined,std::vector<MempoolTransaction>{changed}).result.accepted());
+    }
+    (void)checks();
+    // A new parent ends every remembered result.
+    ASSERT_TRUE(f.Submit(next->WireBytes()).accepted());ASSERT_EQ(pool.size(),1u);
+    ASSERT_TRUE(pool.hasTransaction(waiting.GetTxid().AsUint256()));(void)checks();
+    const auto accepted=submit(early);EXPECT_TRUE(accepted.accepted())<<accepted.message;
+    EXPECT_EQ(checks(),2u);EXPECT_EQ(pool.size(),2u);
+}
+TEST(OrchardCanonicalPool, FullPrivateBlockIsVerifiedOnce) {
+    CanonicalPoolFixture f;const auto first=f.Build();ASSERT_TRUE(first);auto& pool=f.f.ingress->mempool();
+    f.f.service->setRuntimeBlockNotifications(std::make_shared<CanonicalPoolNotices>());
+    ASSERT_TRUE(f.Submit(first->WireBytes()).accepted());
+    BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+    while(f.f.service->GetActiveTip()->height<112) {
+        const auto block=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(block);
+        ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    }
+    // Ten private payments, two more than a block takes, and an ordinary one
+    // that pays less than they do.
+    for(uint32_t coin=2;coin<12;++coin)
+        ASSERT_TRUE(f.f.ingress->SubmitBody(f.f.Shield(coin),TxOrigin::INTERNAL).accepted())<<coin;
+    const OutPoint point(f.f.blocks[12].vtx.front().GetTxid(),0);
+    const MempoolTransaction ordinary(SelectionSpend(f.f,point,f.f.replay->ProvenUtxos().at(point),1000));
+    const auto admitted=f.f.ingress->SubmitBody(ordinary,TxOrigin::INTERNAL);ASSERT_TRUE(admitted.accepted())<<admitted.message;
+    ASSERT_EQ(pool.size(),11u);
+    std::vector<size_t> lists;CountedSelectionGuard::Install(f.f,lists);
+    const auto selected=pool.CaptureTypedBlockSelection(1000000,4000000,113);ASSERT_TRUE(selected.available);
+    EXPECT_EQ(selected.transactions.size(),9u);EXPECT_EQ(lists,std::vector<size_t>{9});
+    EXPECT_EQ(std::count_if(selected.transactions.begin(),selected.transactions.end(),[](const auto& tx){return tx.IsOrchard();}),8);
+    EXPECT_TRUE(std::any_of(selected.transactions.begin(),selected.transactions.end(),[&](const auto& tx){return tx.GetTxid()==ordinary.GetTxid();}));
+}
+TEST(OrchardCanonicalPool, LostInputBlocksNobodyAndLeavesAfterSixBlocks) {
+    CanonicalPoolFixture f;const auto first=f.Build();ASSERT_TRUE(first);auto& pool=f.f.ingress->mempool();
+    f.f.service->setRuntimeBlockNotifications(std::make_shared<CanonicalPoolNotices>());
+    ASSERT_TRUE(f.Submit(first->WireBytes()).accepted());ASSERT_EQ(pool.size(),0u);
+    struct OneCoin final:consensus::ChainStateView {
+        OutPoint point;consensus::UTXOEntry coin;
+        OneCoin(OutPoint p,consensus::UTXOEntry c):point(p),coin(std::move(c)){}
+        StatusOr<consensus::UTXOEntry> getCoin(const OutPoint& p)const override{if(p==point)return coin;return Status::NotFound;}
+        bool hasCoin(const OutPoint& p)const override{return p==point;}
+        uint32_t getHeight()const override{return 102;}
+    };
+    const auto parent_body=MempoolTransaction::FromOrchard(first->Transactions()[1].Orchard());
+    const OneCoin change(OutPoint(parent_body.GetTxid(),0),parent_body.OutputCoin(0,102));
+    const auto dependent=f.f.Shield(change.point,change.coin,change);const auto id=dependent.GetTxid().AsUint256();
+    const auto submitted=f.f.ingress->SubmitBody(dependent,TxOrigin::INTERNAL);ASSERT_TRUE(submitted.accepted())<<submitted.message;
+    const auto review=[&]{f.f.service->reviewPendingOrchard();return pool.getMempoolEntry(id);};
+    auto entry=review();ASSERT_TRUE(entry);EXPECT_FALSE(entry->unusable_since);
+    // The block with its coin is undone, then comes back.
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,f.f.service->GetActiveTip()));
+    entry=review();ASSERT_TRUE(entry);EXPECT_EQ(entry->unusable_since,std::optional<uint32_t>(101));
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::WaitForActivationRetry(*f.f.service,first->Header().GetHash()));
+    ASSERT_TRUE(f.Submit(first->WireBytes()).accepted());ASSERT_EQ(f.f.service->GetActiveTip()->height,102u);
+    entry=review();ASSERT_TRUE(entry);EXPECT_FALSE(entry->unusable_since);
+    // It is undone for good. Another payment is admitted and mined meanwhile.
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,f.f.service->GetActiveTip()));
+    const auto other=f.f.Shield(2);const auto accepted=f.f.ingress->SubmitBody(other,TxOrigin::INTERNAL);
+    EXPECT_TRUE(accepted.accepted())<<accepted.message;EXPECT_EQ(pool.size(),2u);
+    // A list with the lost body is refused whole, then built without it. After
+    // the review nothing has to be tried any more.
+    std::vector<size_t> lists;CountedSelectionGuard::Install(f.f,lists);
+    for(const auto& expected:{std::vector<size_t>{2,1},std::vector<size_t>{1}}) {
+        lists.clear();const auto selected=pool.CaptureTypedBlockSelection(1000000,4000000,102);
+        ASSERT_TRUE(selected.available);ASSERT_EQ(selected.transactions.size(),1u);
+        EXPECT_EQ(selected.transactions[0].GetTxid(),other.GetTxid());
+        ASSERT_GE(lists.size(),expected.size());EXPECT_EQ(lists.front(),expected.front());
+        if(expected.size()==1)EXPECT_EQ(lists.size(),1u);
+        (void)review();
+    }
+    BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+    for(uint32_t tip=101;;++tip) {
+        ASSERT_EQ(f.f.service->GetActiveTip()->height,tip);
+        entry=review();
+        if(tip==107)break;
+        ASSERT_TRUE(entry)<<tip;EXPECT_EQ(entry->unusable_since,std::optional<uint32_t>(101));
+        const auto block=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(block);
+        EXPECT_EQ(block->Transactions().size(),tip==101?2u:1u);
+        // Of two blocks with the same work the lower hash is preferred, and the
+        // undone one stays a candidate.
+        auto header=block->Header();while(tip==101&&!(header.GetHash()<first->Header().GetHash()))++header.nonce;
+        auto wire=block->WireBytes();const auto solved=header.SerializeForHash();std::copy(solved.begin(),solved.end(),wire.begin());
+        const auto taken=f.Submit(wire);ASSERT_TRUE(taken.accepted())<<tip<<" "<<taken.reason;
+    }
+    EXPECT_FALSE(entry);EXPECT_EQ(pool.size(),0u);
+}
 
 TEST(OrchardPoolProofTransport, AdmissionRefreshAndSelectionUseExactProof) {
     CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);

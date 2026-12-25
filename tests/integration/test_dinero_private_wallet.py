@@ -3,6 +3,7 @@
 import argparse
 from contextlib import ExitStack
 import shutil
+import time
 
 from test_dinero_migration_conservation import follow
 from test_dinero_private_funding import FEE, FORK, Owner, balances, info, migrate, refused, \
@@ -243,7 +244,72 @@ def floor(owner, miner):
     print("PASS a deposit at exactly the smallest fee is relayed and mined; one unit less is refused", flush=True)
 
 
-CASES = {"wallet": wallet, "floor": floor}
+def lost(owner, miner):
+    """A chain switch takes away the state that a waiting payment was made from.
+
+    The payment proves its coins against the notes in the last block. When that
+    block is undone, it cannot be mined until the same notes are back."""
+    public, old = start(owner)
+    owner.ready("shield", request(owner, 3, 1, [(old[3], 900000)]), check_restart=False)
+    owner.mine(public)
+    owner.generate(FORK - 1 - owner.rpc("getblockcount"), public)
+    _, quote = migrate(owner, 3)
+    owner.mine(public)
+    have = 900000 - quote["fee_una"]
+    target = info(owner, 17)["address"]
+
+    def pay(amount):
+        owner.synced(3)
+        review = {"account": 3, "address": target, "amount_una": amount}
+        offer = owner.rpc("wallet.orchard.dineropaymentinfo", review)
+        return owner.rpc("wallet.orchard.senddinero", {**review, "quote": offer["quote"]})["txid"], offer["fee_una"]
+
+    def switch(number, amount):
+        """A deposit is mined, a payment made on top, and the block replaced by two without the deposit."""
+        height = owner.rpc("getblockcount")
+        follow(miner, owner, height)
+        deposit = owner.ready("shield", request(owner, 17, number, [(target, 90000)]), check_restart=False)
+        block = owner.mine(public)
+        assert owner.rpc("getblock", [block, 1])["tx"][1:] == [deposit]
+        payment, fee = pay(amount)
+        assert owner.rpc("getrawmempool") == [payment] and balance(owner, 3)[1] == have
+        owner.rpc("blockchain.invalidateblock", [block])
+        for _ in range(2):
+            miner.mine(public)
+        follow(owner, miner, height + 2)
+        # The waiting payment must not keep the undone deposit out.
+        owner.wait(lambda: sorted(owner.rpc("getrawmempool")) == sorted([deposit, payment]), "the deposit's return")
+        assert balance(owner, 3) == (have, have, 0, 0)
+        return deposit, payment, fee
+
+    deposit, payment, fee = switch(2, 100000)
+    assert owner.rpc("getblock", [owner.mine(public), 1])["tx"][1:] == [deposit]
+    assert owner.rpc("getblock", [owner.mine(public), 1])["tx"][1:] == [payment]
+    have -= 100000 + fee
+    assert balance(owner, 3) == (have, 0, 0, 0) and owner.rpc("getrawmempool") == []
+    print("PASS a payment waits through a chain switch and is mined after the notes that it needs", flush=True)
+
+    deposit, payment, _ = switch(3, 150000)
+    for _ in range(4):
+        miner.mine(public)
+    follow(owner, miner, miner.rpc("getblockcount"))
+    time.sleep(3)  # The node looks once a second.
+    assert payment in owner.rpc("getrawmempool")
+    for _ in range(2):
+        miner.mine(public)
+    follow(owner, miner, miner.rpc("getblockcount"))
+    owner.wait(lambda: owner.rpc("getrawmempool") == [deposit], "the end of the lost payment")
+    assert balance(owner, 3) == (have, 0, 0, 0)
+    assert payment not in [row[4] for row in made(owner, 3)]
+    again, fee = pay(150000)
+    assert sorted(owner.rpc("getblock", [owner.mine(public), 1])["tx"][1:]) == sorted([deposit, again])
+    have -= 150000 + fee
+    assert balance(owner, 3) == (have, 0, 0, 0)
+    assert balance(owner, 17) == (100000 + 150000 + 2 * 90000, 0, 0, 0)
+    print("PASS a payment that lost its notes for good gives its coins back, and they can be spent", flush=True)
+
+
+CASES = {"wallet": wallet, "floor": floor, "lost": lost}
 
 
 def main():
