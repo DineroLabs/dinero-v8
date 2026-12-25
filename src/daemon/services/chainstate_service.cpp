@@ -1068,9 +1068,11 @@ struct PreparedOrchardParent::State {
     // The branch block that stopped the replay, and why.
     std::optional<OrchardBlockRefusal> refusal_;
     std::vector<uint8_t> refused_copy_;
+    // Blocks that this node leaves may be from an older version.
+    consensus::ShieldedFormatRule format_rule_=consensus::ShieldedFormatRule::Block;
     void AppendBranchBlock(OrchardBranchReplay& replay,const OrchardBlockCandidate& body,
                            uint32_t height,const arith_uint256& work,uint64_t now) {
-        try {replay.Append(body,height,work,now);}
+        try {replay.Append(body,height,work,now,format_rule_);}
         catch(...) {
             refusal_=OrchardBlockRefusal{body.Header().GetHash(),height,
                 ClassifyOrchardRefusal(std::current_exception(),body)};
@@ -22935,6 +22937,7 @@ ChainstateService::CaptureOrchardOutgoingUnderLock(
             std::make_unique<PreparedOrchardParent::State>(std::move(use),this,chain_db_owner_,
                 block_storage_,OrchardParentReplay::Target{parent->height,parent->hash,
                     ChainworkFromHex(parent->chainwork)})));
+        result->parent->state_->format_rule_=consensus::ShieldedFormatRule::Recorded;
         if(uint64_t(fork->height)+1<activation)
             result->parent->state_->historical_target_=HistoricalCompactReplay::Target{
                 fork->height,fork->hash,ChainworkFromHex(fork->chainwork)};
@@ -23954,6 +23957,16 @@ ChainstateService::CaptureSelectedOrchardPoolContextUnderLock(
        ChainworkFromHex(active_tip_->chainwork)!=*parent_work ||
        active_tip_->status&(BLOCK_FAILED_VALID|BLOCK_FAILED_CHILD))
         return refuse("selected-02");
+    // The caller proved the tip it saw before it took the lock. When another
+    // block was connected meanwhile, only this attempt is void: that is no sign
+    // of damaged data and must not stop the node.
+    if(compact && consensus::OrchardActiveForHeight(Params(),parent_height) &&
+        !(orchard_snapshot_startup_ && parent_height==orchard_snapshot_startup_->base.height)) {
+        bool proved=true;
+        try {proved=DetachedOrchardBlockUnderLock(parent_height,parent_hash)!=nullptr;}
+        catch(...) {} // The audit below reports what does not match.
+        if(!proved)return refuse("selected-tip-moved");
+    }
     if(!VerifyConsensusJournalAtActiveTip())return refuse("selected-03");
     consensus::OrchardTransactionContext context;
     context.height=parent_height+1;context.parent_hash=parent_hash;

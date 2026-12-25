@@ -63,7 +63,8 @@ private:
 class PreparedOrchardBlockCoins;
 [[nodiscard]] PreparedOrchardBlockCoins PrepareOrchardBlockCoinsUnderChainstateLock(
     const OrchardBlockCandidate&, const OrchardBlockContext&, const ChainStateView&,
-    const OrchardBranchMtpLookup&, bool require_witness_commitment);
+    const OrchardBranchMtpLookup&, bool require_witness_commitment,
+    ShieldedFormatRule = ShieldedFormatRule::Block);
 
 // Validated authorization, ordered coin spending and fees, NOT full block
 // validity: PoW/header context, Utreexo proofs, remaining resource obligations, Orchard
@@ -83,7 +84,7 @@ public:
 private:
     friend PreparedOrchardBlockCoins PrepareOrchardBlockCoinsUnderChainstateLock(
         const OrchardBlockCandidate&, const OrchardBlockContext&, const ChainStateView&,
-        const OrchardBranchMtpLookup&, bool);
+        const OrchardBranchMtpLookup&, bool, ShieldedFormatRule);
     PreparedOrchardBlockCoins(uint256 hash, uint256 parent, uint32_t height, std::vector<OrchardTransactionCoins> transactions,
         std::vector<OrchardCoinChange> changes,
         std::vector<VerifiedOrchardAuthorizations> authorizations, uint64_t fees,

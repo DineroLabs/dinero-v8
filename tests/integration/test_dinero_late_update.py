@@ -10,6 +10,8 @@ before the switch and is updated in place only when MINER's chain is past it.
            work than the real chain when it is updated.
   pending  LATE has private payments that no block took.
   snapshot The same as branch, on a node that was started from a snapshot.
+  light    The same on a node without a coin set, like the phone apps. Its
+           wallet has the words of an old full node, whose branch it follows.
 
 --old-daemon is the previous release's program with this regtest schedule. By
 default this version stands in for it with --regtest-old-shielded-rules.
@@ -24,6 +26,7 @@ import time
 from test_dinero_migration_conservation import follow
 from test_dinero_private_funding import FEE, FORK, info, migrate, operations, queue, request, request_id
 from test_dinero_private_wallet import balance, made
+from test_dinero_restored_wallet import recover
 from test_dinero_unupgraded_miner import PeerNode
 from test_orchard_daemon_wallet_cycle import RpcError
 
@@ -36,6 +39,7 @@ TOTAL = sum(COINS)
 
 class LateNode(PeerNode):
     """The old rules first; after update() this version on the same folder."""
+    form = []  # Of its snapshot.
 
     def __init__(self, daemon, migrator, old_daemon, miner, profile):
         super().__init__(old_daemon or daemon, migrator, "late", peers=[miner],
@@ -51,7 +55,7 @@ class LateNode(PeerNode):
         if self.previous:  # One isolated network for both programs.
             os.environ.update(DINERO_TEST_SHARED_PROFILE=self.miner.pow_profile,
                               DINERO_TEST_AUTOMATIC_STORAGE_UPGRADE="1")
-            if self.snapshot:
+            if self.profile:
                 os.environ["DINERO_TEST_CATALOG"] = "1"
         super().start(extra)
 
@@ -70,10 +74,19 @@ class LateNode(PeerNode):
     def update(self):
         self.stop()
         self.binary, self.extra, self.previous = str(Path(self.daemon).resolve()), self.profile, False
+        self.peers = [self.miner]
         self.start()
         self.rpc("wallet.open", [self.wallet])
         assert self.rpc("wallet.unlock", [self.password, 3600])["success"]
         self.refresh_wallet_binding()
+
+
+class LightNode(LateNode):
+    """It keeps no coins, only what the blocks prove, and starts from a small snapshot."""
+    form = ["compact"]
+
+    def start(self, extra=()):
+        super().start([*extra, "--utreexo-bridge=0", "--utreexo-stateless=1", "--sync-profile=ios_utreexo"])
 
 
 def log(node):
@@ -89,15 +102,21 @@ def same_chain(late, miner, seconds=120):
 
 
 def create_wallet(node):
+    words = []
+
     def created():
         try:
-            return node.rpc("wallet.createhd", [node.wallet, 12, "", node.password])["success"]
+            answer = node.rpc("wallet.createhd", [node.wallet, 12, "", node.password])
+            assert answer["success"]
+            words.append(answer["mnemonic"])
+            return True
         except RpcError as error:  # A node from a snapshot loads the private history first.
             assert "Retry after history sync" in error.rpc_message, error.rpc_message
             return False
     node.wait(created, "the wallet")
     assert node.rpc("wallet.unlock", [node.password, 3600])["success"]
     node.refresh_wallet_binding()
+    return words[0]
 
 
 def prepare(late, miner):
@@ -121,28 +140,38 @@ def prepare(late, miner):
     return mine, public, old
 
 
-def prepare_snapshot(late, miner):
-    """The same, but LATE starts from a snapshot and MINER pays it the old coins."""
+def start_from_snapshot(late, miner):
     create_wallet(miner)
     mine = miner.rpc("wallet.getnewaddress", ["taproot", "regtest"])["address"]
     miner.generate(101, mine)
     while miner.rpc("getblockcount") < FORK - 14:
         miner.mine(mine)
     late.snapshot = miner.root / "base.snapshot"
-    assert miner.rpc("blockchain.dumptxoutset", [str(late.snapshot)])["base_height"] == FORK - 14
+    assert miner.rpc("blockchain.dumptxoutset", [str(late.snapshot), *late.form])["base_height"] == FORK - 14
     while miner.rpc("getblockcount") < FORK - 4:  # A node loads a snapshot only once it is buried.
         miner.mine(mine)
     shutil.copyfile(miner.datadir / "regtest-pow-profile", late.datadir / "regtest-pow-profile")
     shutil.copytree(miner.datadir / "headers", late.datadir / "headers")
     late.start()
     same_chain(late, miner)
+    return mine
+
+
+def pay_old_coins(miner, mine, payments):
+    own = miner.rpc("wallet.orchard.createaccount", {"account": 3})["address"]
+    miner.synced(3)
+    miner.ready("shield", request(miner, 3, 1, payments), check_restart=False)
+    miner.mine(mine)
+    return own
+
+
+def prepare_snapshot(late, miner):
+    """The same, but LATE starts from a snapshot and MINER pays it the old coins."""
+    mine = start_from_snapshot(late, miner)
     create_wallet(late)
     public = late.rpc("wallet.getnewaddress", ["taproot", "regtest"])["address"]
     old = {a: late.rpc("wallet.orchard.createaccount", {"account": a})["address"] for a in (3, 17)}
-    miner.rpc("wallet.orchard.createaccount", {"account": 3})
-    miner.synced(3)
-    miner.ready("shield", request(miner, 3, 1, [(old[3], v) for v in COINS] + [(old[17], SMALL)]), check_restart=False)
-    miner.mine(mine)
+    pay_old_coins(miner, mine, [(old[3], v) for v in COINS] + [(old[17], SMALL)])
     same_chain(late, miner)
     return mine, public, old
 
@@ -260,7 +289,49 @@ def snapshot(late, miner):
     branch(late, miner, prepare_snapshot)
 
 
-CASES = {"before": before, "refused": refused, "branch": branch, "pending": pending, "snapshot": snapshot}
+def light(phone, miner):
+    old = phone.peers[0]  # It has the same words, and it can mine.
+    words = create_wallet(old)
+    mine = start_from_snapshot(phone, miner)
+    public = old.rpc("wallet.getnewaddress", ["taproot", "regtest"])["address"]
+    own = old.rpc("wallet.orchard.createaccount", {"account": 0})["address"]
+    away = pay_old_coins(miner, mine, [(own, v) for v in COINS])
+    same_chain(phone, miner)
+    assert phone.rpc("wallet.restore", {"name": phone.wallet, "mnemonic": words, "rescan": False})["success"]
+    assert phone.rpc("wallet.encrypt", [phone.password])["success"]
+    assert phone.rpc("wallet.unlock", [phone.password, 3600])["success"]
+    phone.refresh_wallet_binding()
+    recover(phone)
+    to_the_switch(old, miner, mine)
+    same_chain(phone, miner)
+    old.synced(0)
+    paid = old.ready("spend", request(old, 0, 2, [(away, 150000)], []), check_restart=False)
+    lost = [old.mine(public) for _ in range(7)]
+    assert paid in old.rpc("getblock", [lost[0], 1])["tx"]
+    same_chain(phone, old)
+    first = cross(miner, mine, FORK + 3)
+    old.stop()
+    phone.update()
+    same_chain(phone, miner)
+    assert phone.rpc("getblockhash", [FORK]) == first
+    recover(phone)
+    assert balance(phone, 0) == (TOTAL, 0, TOTAL, 0), balance(phone, 0)
+    print("PASS an updated light node leaves the old-rule branch and has every old coin back", flush=True)
+    txid, quote = migrate(phone, 0)
+    miner.wait(lambda: txid in miner.rpc("getrawmempool"), "the update at the miner")
+    miner.mine(mine)
+    same_chain(phone, miner)
+    recover(phone)
+    assert balance(phone, 0) == (TOTAL - quote["fee_una"], 0, 0, 0), balance(phone, 0)
+    assert "SAFE MODE ACTIVATED" not in log(phone)
+    phone.stop()
+    phone.start()
+    miner.mine(mine)
+    same_chain(phone, miner)
+
+
+CASES = {"before": before, "refused": refused, "branch": branch, "pending": pending, "snapshot": snapshot,
+         "light": light}
 
 
 def main():
@@ -274,15 +345,20 @@ def main():
     for case in args.case or CASES:
         with ExitStack() as stack:
             # Only this profile has snapshots with the private pool in them.
-            profile = ["--dinero-light-regtest"] if case == "snapshot" else []
+            profile = ["--dinero-light-regtest"] if case in ("snapshot", "light") else []
             miner = PeerNode(args.daemon, args.storage_migrator, "miner", extra=profile)
             late = LateNode(args.daemon, args.storage_migrator, args.old_daemon, miner, profile)
-            for node in (miner, late):
+            nodes = [miner, late]
+            if case == "light":
+                late = LightNode(args.daemon, args.storage_migrator, args.old_daemon, miner, profile)
+                late.peers = [nodes[1]]
+                nodes.append(late)
+            for node in nodes:
                 print(node.name, node.root, flush=True)
                 if not args.keep:
                     stack.callback(shutil.rmtree, node.root)
                 stack.callback(node.stop)
-                if node is miner or case != "snapshot":
+                if node is not late or not profile:
                     node.start()
             began = time.monotonic()
             CASES[case](late, miner)
