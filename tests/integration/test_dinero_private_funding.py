@@ -233,8 +233,11 @@ def pending(owner, miner):
         raise AssertionError("the coins of the old payments were free too early")
     except RpcError as error:
         assert "nsufficient" in error.rpc_message, error.rpc_message
-    owner.mine(public)
-    assert owner.rpc("getblockcount") == RELEASE
+    # The wallet is locked when that block arrives and catches up on four at once.
+    assert owner.rpc("wallet.lock")["success"]
+    owner.generate(4, public)
+    assert owner.rpc("getblockcount") == RELEASE + 3
+    assert owner.rpc("wallet.unlock", [owner.password, 3600])["success"]
     assert waiting() == (set(), set())
     rows = {row["txid"]: row for row in owner.rpc("wallet.listtransactions", [1000])}
     assert rows[signed[0]]["status"] == "Expired", rows[signed[0]]
@@ -245,8 +248,8 @@ def pending(owner, miner):
     print("PASS old payments that missed the switch let go of their coins ten blocks later", flush=True)
 
     # Undoing the block that let go of them does not bring them back.
-    follow(miner, owner, RELEASE)
-    replace(owner, miner, owner.rpc("getbestblockhash"), 2)
+    follow(miner, owner, RELEASE + 3)
+    replace(owner, miner, owner.rpc("getblockhash", [RELEASE]), 5)
     assert waiting() == (set(), set())
     assert {account: expired(account) for account in gone} == gone
     assert sorted(row["txid"] for row in owner.rpc("wallet.listtransactions", [1000])
