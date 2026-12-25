@@ -38,12 +38,7 @@ nothing. If it prints a file, ask for a new revision before you continue.
 
 ```sh
 git diff --stat e5bc14fda3ea5ed7580451a3a7eb6e5a86fbd7e0 HEAD -- \
-  rust/shielded_fork/src rust/shielded_fork/include rust/shielded_fork/params \
-  rust/shielded_fork/prepare.py rust/shielded_fork/domains.txt \
-  rust/shielded_fork/window-hints.txt rust/shielded_fork/modifications.json \
-  rust/shielded_fork/Cargo.toml rust/shielded_fork/Cargo.lock \
-  rust/orchard_backend/src rust/orchard_backend/include 'rust/orchard_backend/*.cpp' \
-  src/consensus include/consensus
+  rust src include ':!*.md' ':!rust/shielded_fork/audit' ':!rust/shielded_fork/tests'
 ```
 
 Not part of this review: the research branch `claude/shielded-v2` (September 2026).
@@ -144,7 +139,8 @@ If both proofs yield openings and the signature yields `b` with `B = b R`, then
 | --- | --- | ---: |
 | 1. Verifier | `rust/shielded_fork/src/{lib,leg,exit,native,consensus,fingerprint}.rs`, `rust/orchard_backend/src/{wire,action_wire,bundle_codec}.rs` | 1,145 |
 | 1. Derivation | `prepare.py`, `params/src/main.rs`, `domains.txt`, `window-hints.txt` | 534 |
-| 2. Node acceptance | `rust/orchard_backend/orchard_{fork,transaction}.cpp`, `src/consensus/orchard_{authorization,transparent,block_coins,state_transition,state_root}.cpp`, `include/consensus/{orchard_pool_balance,dinero_shielded_profile}.h` | 1,288 |
+| 2a. Node rules | `rust/orchard_backend/orchard_{fork,transaction}.cpp`, `src/consensus/orchard_{authorization,transparent,block_coins,state_transition,state_root}.cpp`, `include/consensus/{orchard_pool_balance,dinero_shielded_profile}.h` | 1,288 |
+| 2b. Stored state | The functions listed below | |
 | 3. Prover and wallet | `rust/shielded_fork/src/{wallet,ffi}.rs`, `src/wallet/dinero_private_wallet.cpp` | 1,313 |
 | Upstream circuit, unchanged | `circuit.rs`, `circuit/{gadget,note_commit,commit_ivk}.rs` | 5,638 |
 
@@ -157,10 +153,24 @@ of the user's own coins.
   `Transaction::verify_authorizations`.
 - The same C function with `verify = 0` only computes the digest and also returns
   success. Today only signing and context checks use it. Please confirm that.
-- `RuntimeReplayAuthorizationRetention` is a friend class that rebuilds already
-  verified objects in memory during wallet replay. It belongs in tier 2.
+- `include/wallet/runtime_replay_authorization_retention.h` (146 lines) is a friend
+  class that rebuilds already verified objects in memory during wallet replay. It
+  belongs in tier 2a.
 - `src/state.rs` is a **reference model for tests**. The node never runs it. The live
-  rules are the C++ files in tier 2. Five of the named Rust tests cover the model.
+  rules are the C++ files in tiers 2a and 2b. Five of the named Rust tests cover the model.
+
+**Tier 2b.** The rules in tier 2a ask two questions through callbacks: is this anchor
+known, and is this nullifier spent? Questions 4 and 7 depend on who answers and on
+how the answers are stored and undone. These files are large, so read the functions.
+
+| Job | File | Functions |
+| --- | --- | --- |
+| Record and undo a block's nullifiers, anchor and reserve in one batch | `src/storage/orchard_state.cpp` | `stageOrchardConnect`, `stageOrchardDisconnect`, `getOrchardNullifierOwner`, `getOrchardAnchorReferences` |
+| Answer from the database, and check that a block verified earlier still fits its parent | `src/consensus/orchard_block_staging.cpp` | `StageOrchardBlockUnderChainstateLock`, `StageOrchardCoinsAndStateImpl`, `CheckValidatedOrchardParentImpl`, `StageOrchardChainstateDisconnectImpl` |
+| Verify a new block without holding the chain lock, using answers captured first | `src/daemon/services/chainstate_service.cpp` | `CaptureOrchardExtensionUnderLock`, `CompleteOrchardExtension`, `BindOrchardExtensionUnderLock` |
+| Admit a transaction to the pool, and prepare a mined block | same file | `ValidateOrchardPoolProofsUnderLock`, `AuthorizeOrchardMiningDetached`, `CompleteOrchardMiningDetached` |
+| Replay another branch | `include/daemon/services/orchard_{branch,boundary}_replay.h` | the `OrchardStateLookups` each one builds |
+| Start from a snapshot instead of from genesis | `src/daemon/orchard_snapshot_store.cpp`, `src/consensus/orchard_snapshot.cpp` | `Authenticate`, `Install`, `VerifyOrchardSnapshotSection` |
 
 ## 7. Reproduce
 
@@ -172,6 +182,7 @@ few minutes.
 ```sh
 git clone --filter=blob:none -b claude/option-b-v830 https://github.com/DineroLabs/dinero-v8.git
 cd dinero-v8
+export RUSTUP_TOOLCHAIN=1.91.1
 curl -LO https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.10/dinero-rust-sources.tar.gz
 shasum -a 256 dinero-rust-sources.tar.gz
 
@@ -201,16 +212,26 @@ Derived sources appear under `rust/shielded_fork/build/deps`, and the originals 
 | Evidence | Revision and date |
 | --- | --- |
 | Rust steps in section 7 | `e5bc14fda`, 2026-12-24 |
-| Linux suite, run 51437696468: 1303 of 1308 pass with Option B, 1302 of 1304 without it, and no test fails only with Option B | `2a0297c58`, 2026-12-23 |
-| Eight node tests listed below | `20dfd8163`, 2026-12-22 |
+| Linux suite, run 51437696468, built with and without Option B. No test fails only with Option B | `2a0297c58`, 2026-12-23 |
+| Nine node tests listed below, all passed | `cb6cbddb2`, 2026-12-23 |
 | Full node build and tests at the code revision | **Not done yet** |
 
-The eight node tests are `tests/integration/test_dinero_*.py`: `one_extra_una`,
+In that Linux run 1303 of 1308 tests passed with Option B and 1302 of 1304 without
+it. `ReleaseSuite` and `RelayNatNetnsHarness` cannot run in that setup and fail in both
+builds. Three more are switched off with Option B because they need an ordinary
+regtest: `LegacyRelayWalletReadiness`, `NodeCoreSdkPendingReopen` and
+`NodeCoreSnapshotConsumers`.
+
+The nine node tests are `tests/integration/test_dinero_*.py`: `one_extra_una`,
 `one_extra_una_block`, `miner_overclaim`, `snapshot_block_admission`,
-`migration_conservation`, `stale_migration_mempool`, `fork_pending_orchard` and
-`first_boundary_race`. They are run by hand. The automatic suite registers only
-`DineroPinnedSources` and `DineroPrivateMigration`. Results will be added here when
-they have been repeated at the code revision.
+`migration_conservation`, `stale_migration_mempool`, `fork_pending_orchard`,
+`first_boundary_race` and `unupgraded_miner`. They are run by hand. The automatic
+suite registers only `DineroPinnedSources` and `DineroPrivateMigration`. Results will
+be added here when they have been repeated at the code revision.
+
+The check "K5 consensus source freeze" is red on purpose. It lists the approved
+consensus files, and Option B's changes to them are to be approved only after this
+review.
 
 Tests with chosen inputs cannot show soundness. We know of these gaps:
 
@@ -230,7 +251,7 @@ change at least the following, and that patch needs its own short review:
 - the regtest checks in `orchard_fork.cpp` (`NativeDigest`), `ffi.rs`
   (withdrawals) and `dinero_private_wallet.cpp`;
 - the build switch `DINERO_SHIELDED_REGTEST_FORK`, which 13 source files test
-  (`git grep -l DINERO_SHIELDED_REGTEST_FORK -- src include rust`).
+  (`git grep -l DINERO_SHIELDED_REGTEST_FORK -- src include rust ':!*.md'`).
 
 ## 10. What we would like back
 
@@ -246,8 +267,9 @@ For the revision in section 2, please state:
    the change or evidence that would close it;
 6. what you did not look at.
 
-Please report problems privately to the project owner before publishing them. The
-old pool is live.
+Please report problems privately before publishing them, because the old pool is
+live. Write to <security@dinerolabs.org> or use GitHub's private reporting, as
+described in [SECURITY.md](../../../SECURITY.md).
 
 ## 11. Older documents in this folder
 
