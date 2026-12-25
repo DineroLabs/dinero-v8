@@ -1,5 +1,7 @@
 # Reproduce the Option B migration audit
 
+This is an older record. Start with [EXTERNAL_REVIEW.md](EXTERNAL_REVIEW.md).
+
 This file reproduces the original audit packet. The later remediation checkout
 and its additional running-node tests are described in
 [REMEDIATION.md](REMEDIATION.md).

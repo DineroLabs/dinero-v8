@@ -1,5 +1,7 @@
 # Dinero Option B migration balance review
 
+This is an older record. Start with [EXTERNAL_REVIEW.md](EXTERNAL_REVIEW.md).
+
 The original packet below records the earlier audit target. See
 [REMEDIATION.md](REMEDIATION.md) for the later Core fixes, new regtest block
 evidence, released-circuit provenance and remaining review obligations.

@@ -55,6 +55,7 @@ The published `dinero-rust-sources.tar.gz` from release v8.2.10 is the baseline 
 From this directory, use Python 3.12 or newer and the repository-pinned Rust 1.91.1 toolchain. Supply the original archive from the pinned Orchard rehearsal. Its SHA-256 is `99724230d5e1d43fe1a5df14f2a5a0258b441daa5a78a33c2e7d2f186e7d7167`. Preparation verifies the archive and derives private path packages under the ignored build directory. Cargo runs frozen from the offline source. [Archived input in DineroLabs/orchard](https://github.com/DineroLabs/orchard/blob/592c2d60f8a4ddf234ec314af52616999917d3c3/dinero-qualification/dinero-rust-sources.tar.gz)
 
 ```sh
+python3 ../owned_sources/materialize.py
 python3 prepare.py /path/to/dinero-rust-sources.tar.gz --test
 bash tests/build_client.sh macos
 build/client-macos tests/vectors/migration.bin tests/vectors/payment.bin \
@@ -101,6 +102,8 @@ python3 -B tests/integration/test_dinero_light_wallet.py /path/to/dinerod /path/
 ```
 
 Optional `--sim-set` and `--adb-port` select isolated simulator and adb services. The runner prints both evidence directories and each transaction ID.
+
+Outside reviewers start with [the review package](audit/EXTERNAL_REVIEW.md).
 
 The independent review handoff includes the conservation argument, open soundness questions and an exact one-extra-una regression against the same funded note as a balanced control. [Migration balance review](audit/REVIEW.md) · [Reproduction instructions](audit/REPRODUCE.md)
 
