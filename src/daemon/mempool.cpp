@@ -4,7 +4,7 @@
 #include "consensus/block_index.h"
 #include "consensus/shielded/resource_limits.h"
 #include "daemon/mempool.h"
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
 #include "orchard_transaction.h"  // absent in builds without the Orchard backend
 #endif
 #include "daemon/relay_transaction_reader.h"
@@ -3241,7 +3241,7 @@ size_t Mempool::applyBlockConnectedLocked(const ConnectedBlockEffects& effects, 
     std::vector<uint256> conflict_queue;
     std::vector<uint256> to_remove;
     const bool legacy_retired = consensus::OrchardActiveForHeight(Params(), height);
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
     const bool orchard_v2_retired =
         consensus::DineroShieldedActive(consensus::ShieldedNetworkCode(Params()),height);
 #endif
@@ -3257,7 +3257,7 @@ size_t Mempool::applyBlockConnectedLocked(const ConnectedBlockEffects& effects, 
         // reserving the mempool until its ordinary expiry.
         bool conflict = legacy_retired && entry.tx.HasBody() && !entry.tx.IsOrchard() &&
             UsesShieldedValueSemantics(entry.tx.Historical());
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
         conflict = conflict || (orchard_v2_retired && entry.tx.HasBody() &&
             entry.tx.IsOrchard() && !entry.tx.Orchard().IsDinero());
 #endif

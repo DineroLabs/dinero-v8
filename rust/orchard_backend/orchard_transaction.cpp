@@ -149,7 +149,7 @@ TransactionEnvelope TransactionEnvelope::Create(std::uint32_t lock_time,
     std::uint64_t fee, std::span<const std::uint8_t> bundle) {
     (void)Check(inputs,outputs,fee,bundle.size());
     if (bundle.size()>=kDineroBundle.size() && std::equal(kDineroBundle.begin(),kDineroBundle.end(),bundle.begin())) {
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
         auto bytes=Encode(lock_time,inputs,outputs,fee,bundle,true,true);
         auto facts=std::make_shared<dinero_shielded_v2_funding_facts>();
         const auto status=dinero_shielded_v2_funding_effect(bytes.data(),bytes.size(),facts.get());
@@ -175,7 +175,7 @@ std::pair<TransactionEnvelope,std::size_t> TransactionEnvelope::DecodePrefix(std
     auto body=frame.Take(payload);
     const bool funding = native && !body.empty() && body[0]==kFundingKind;
     if (native && !funding) {
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
         auto effects=std::make_shared<dinero_shielded_v2_effects>();
         const auto wire=bytes.first(kHeaderSize+payload);
         dinero_shielded_v2_payout payout{};

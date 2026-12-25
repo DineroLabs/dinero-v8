@@ -1,7 +1,8 @@
 name: Option B qualification
-# Regtest-only qualification of the Option B build. It never publishes.
-# The published source bundle is the baseline; prepare.py checks it and
-# Option B's own changes against rust/shielded_fork/modifications.json.
+# Qualification of the Dinero shielded pool. It never publishes. "on" is the test
+# build that starts the pool early on regtest; "off" is a build without the pool.
+# prepare.py checks the committed source bundle and Option B's own changes
+# against rust/shielded_fork/modifications.json.
 on:
   push:
     branches: ['claude/option-b-**']
@@ -11,9 +12,6 @@ permissions:
 concurrency:
   group: option-b-${{ github.ref }}
   cancel-in-progress: true
-env:
-  BUNDLE_URL: https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.10/dinero-rust-sources.tar.gz
-  BUNDLE_SHA256: 99724230d5e1d43fe1a5df14f2a5a0258b441daa5a78a33c2e7d2f186e7d7167
 jobs:
   linux:
     name: Linux suite option-b=${{ matrix.build }} shard ${{ matrix.shard }}
@@ -61,18 +59,12 @@ jobs:
           OPENSSL_VERSION=3.5.7 bash scripts/build-openssl-vendored.sh
           cmake -S depends -B depends/build
           cmake --build depends/build --parallel 4
-      - name: Fetch the published source bundle
-        if: matrix.build == 'on'
-        run: |
-          curl -fsSL --retry 5 -o "$RUNNER_TEMP/dinero-rust-sources.tar.gz" "$BUNDLE_URL"
-          echo "$BUNDLE_SHA256  $RUNNER_TEMP/dinero-rust-sources.tar.gz" | sha256sum --check --strict
-          echo "FORK_ARCHIVE=$RUNNER_TEMP/dinero-rust-sources.tar.gz" >> "$GITHUB_ENV"
       - name: Configure and build everything
         run: |
           cmake -S . -B build-suite -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DDINERO_USE_VENDORED_DEPS=ON -DENABLE_GRPC=OFF -DBUILD_TESTING=ON -DBUILD_NODECORE=ON \
             -DDINERO_BUILD_ORCHARD_BACKEND=ON -DDINERO_ORCHARD_BUILD_TESTS=ON \
-            -DDINERO_SHIELDED_SOURCE_ARCHIVE="${FORK_ARCHIVE:-}" \
+            -DDINERO_SHIELDED_REGTEST_FORK=${{ matrix.build }} -DDINERO_SHIELDED_POOL=${{ matrix.build }} \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build build-suite --parallel 4 -- -k 0
           df -h /
@@ -151,13 +143,6 @@ jobs:
         run: |
           & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install curl:x64-windows --no-print-usage
           exit $LASTEXITCODE
-      - name: Fetch the published source bundle
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $archive = "$env:RUNNER_TEMP\dinero-rust-sources.tar.gz"
-          Invoke-WebRequest -Uri $env:BUNDLE_URL -OutFile $archive
-          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLower() -ne $env:BUNDLE_SHA256) { throw 'bundle checksum differs' }
-          "FORK_ARCHIVE=$($archive -replace '\\','/')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Configure
         run: |
           cmake -S . -B build-suite -G Ninja -DCMAKE_BUILD_TYPE=Release `
@@ -165,7 +150,7 @@ jobs:
             -DDINERO_USE_VENDORED_DEPS=ON -DENABLE_GRPC=OFF -DBUILD_TESTING=ON `
             -DDINERO_BUILD_ORCHARD_BACKEND=ON -DDINERO_ORCHARD_WINDOWS_QUALIFICATION=ON `
             -DDINERO_WINDOWS_SERVER_BUILD=ON -DDINERO_BUILD_MINER=OFF `
-            "-DDINERO_SHIELDED_SOURCE_ARCHIVE=$env:FORK_ARCHIVE" `
+            -DDINERO_SHIELDED_REGTEST_FORK=ON `
             "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake"
           exit $LASTEXITCODE
       - name: Build

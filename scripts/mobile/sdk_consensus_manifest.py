@@ -12,7 +12,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[2]
 REVIEWED = {
     'src/consensus/chainparams_impl.cpp': 'afb394d374a59a2e5fbe51d8a11b70e67f91d2033122c0b5351bd7804008c392',
-    'include/consensus/dinero_shielded_profile.h': 'bd3e72470ae012b6b4c4d8a08117b1c505ec8cc55ad9fdb28e4d16ba151131c3',
+    'include/consensus/dinero_shielded_profile.h': '0f8cbbb67ae73f10ebeccdbcdb54add5a00a6c634c39254b9bf1b92c5d68c6c9',
     'include/consensus/chainparams.h': '9c1714adc86d41eddf428b972809b98c81056f37370afa2d2ccfb216efcc0eaf',
 }
 
@@ -49,7 +49,7 @@ def build_source_receipt(build):
     matches=re.findall(r'^CMAKE_HOME_DIRECTORY:INTERNAL=(.+)$',cache,re.M)
     if len(matches)!=1:
         raise ValueError('missing or ambiguous SDK build source directory')
-    enabled=bool(re.search(r"^DINERO_SHIELDED_SOURCE_ARCHIVE:FILEPATH=.+$",cache,re.M))
+    enabled=bool(re.search(r"^DINERO_SHIELDED_REGTEST_FORK:BOOL=ON$",cache,re.M))
     return source_receipt(Path(matches[0]).resolve(),enabled)
 
 

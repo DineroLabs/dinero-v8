@@ -82,7 +82,7 @@ TransactionEnvelope::TransactionEnvelope(std::shared_ptr<const dinero_shielded_v
       outputs_(std::move(outputs)), fee_(native_->fee), bundle_bytes_(std::move(bundle_bytes)),
       bundle_(nullptr, FundingFacts(*facts)), bytes_(std::move(bytes)) {}
 Hash TransactionEnvelope::NativeDigest(SigningDomain domain, std::span<const PreviousOutput> coins, bool verify) const {
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
     Require(consensus::DineroShieldedHeight(domain.network_code) != consensus::kDineroUnscheduled);
     Hash digest{};
     if (IsDineroFunding()) {
@@ -162,7 +162,7 @@ OrchardFrontier OrchardFrontier::Native(std::span<const uint8_t> legacy, uint64_
     return {Copy(native.index_root), historical.Size() + exits + native.count, std::move(bytes)};
 }
 OrchardFrontier OrchardFrontier::DecodeNative(std::span<const uint8_t> bytes) {
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
     auto parts = Split(bytes);
     dinero_shielded_v2_frontier output{};
     Check(dinero_shielded_v2_append(parts.native.data(), parts.native.size(), nullptr, 0, &output));
@@ -172,7 +172,7 @@ OrchardFrontier OrchardFrontier::DecodeNative(std::span<const uint8_t> bytes) {
 #endif
 }
 OrchardFrontier OrchardFrontier::AppendNative(std::span<const Hash> leaves, uint32_t exits) const {
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
     Require(!leaves.empty() && leaves.size() <= 8 && exits <= 8);
     Parts p{bytes_, {}, 0};
     if (IsNative())

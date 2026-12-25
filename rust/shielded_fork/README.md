@@ -73,11 +73,11 @@ The client builder also accepts `ios-sim` and `android`. Set `ANDROID_NDK_HOME` 
 
 ## Run Core, desktop and mobile qualification
 
-In a separate Core checkout, configure Qt and the platform's usual Core dependencies. The offline input enables the regtest implementation. From the repository root run the following commands.
+In a separate Core checkout, configure Qt and the platform's usual Core dependencies. The build option below starts both pools early on regtest; ordinary builds contain the pool without a regtest height. From the repository root run the following commands.
 
 ```sh
 cmake -S . -B ../build-core -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DDINERO_SHIELDED_SOURCE_ARCHIVE=/absolute/path/dinero-rust-sources.tar.gz \
+  -DDINERO_SHIELDED_REGTEST_FORK=ON \
   -DDIN_ENABLE_ORCHARD_UI=ON -DBUILD_TESTING=ON
 cmake --build ../build-core --target dinerod migrate_shielded_datadir dinero-qt qt_private_migration_regtest
 ctest --test-dir ../build-core -R '^DineroPrivateMigration$' --output-on-failure
@@ -87,7 +87,7 @@ The test creates two historical accounts, funds them with different values and m
 
 To generate a stopped height-119 wallet for the mobile tests, run the Python test directly and add `--save-upgrade-fixture /absolute/path/upgrade-fixture` after the daemon and storage migrator executable paths. It writes a separate `upgrade-fixture.receiver` containing the test wallet's public identity. Each platform test operates on a fresh copy of this synthetic wallet.
 
-Build each SDK from this same Core revision using `scripts/mobile/build_nodecore_slice.py` with `--dinero-shielded-archive`, a fresh `--build` directory, `--openssl` for that target and one of `--platform ios-device`, `ios-simulator`, or `android-arm64`. Android also takes an NDK prefix with `--ndk`. The Apple packager links the combined archive into a target executable as a check. The Android output is the shared JNI library. The manifest records the Core revision and fork heights. [SDK builder](../../scripts/mobile/build_nodecore_slice.py)
+Build each SDK from this same Core revision using `scripts/mobile/build_nodecore_slice.py` with `--dinero-shielded-regtest`, a fresh `--build` directory, `--openssl` for that target and one of `--platform ios-device`, `ios-simulator`, or `android-arm64`. Android also takes an NDK prefix with `--ndk`. The Apple packager links the combined archive into a target executable as a check. The Android output is the shared JNI library. The manifest records the Core revision and fork heights. [SDK builder](../../scripts/mobile/build_nodecore_slice.py)
 
 ## Private regtest light wallets
 

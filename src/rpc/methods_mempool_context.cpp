@@ -27,7 +27,7 @@
 #include "daemon/interfaces/tx_ingress.h"        // Step 5: ITxIngress interface
 #include "daemon/interfaces/origin.h"            // Step 5: TxOrigin enum
 #include "daemon/mempool.h"
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
 #include "consensus/dinero_shielded_release.h"
 #include "daemon/relay_transaction_reader.h"
 #include "orchard_transaction.h"
@@ -1048,7 +1048,7 @@ din::Json rpc_context_mempool_sendrawtransaction(const ExecutionContext& ctx, co
         std::string raw_tx_hex = params[0].as<std::string>();
 
         dinero::MempoolTransaction body;
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
         // Preserve the exact typed bytes through RPC admission, as in peer ingress.
         const auto prefix = ::util::HexToBytes(raw_tx_hex.substr(0, 12));
         if (dinero::consensus::DineroShieldedHeight(dinero::Params()) != dinero::consensus::kDineroUnscheduled &&

@@ -4,7 +4,7 @@
 #include "consensus/dinero_shielded_profile.h"
 #include "wallet/authenticated_shield_inputs.h"
 #include <ctime>
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
 #include "wallet/dinero_private_wallet.h"
 #endif
 #include "wallet/orchard_proof_jobs.h"
@@ -1431,7 +1431,7 @@ ObservedCatalog& Observed(){static ObservedCatalog value;return value;}
 void OrchardAccountDelivery::ForgetObservedCatalog(){
     auto& kept=Observed();std::lock_guard<std::mutex> lock(kept.mutex);
     ++kept.generation;kept.wallet=nullptr;kept.session=0;kept.captured.reset();kept.restored.reset();
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
     ForgetDineroPoolScans();
 #endif
 }

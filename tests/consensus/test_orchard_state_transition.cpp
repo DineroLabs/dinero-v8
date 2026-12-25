@@ -41,7 +41,7 @@ int main(int argc,char**argv) {
                     throw std::runtime_error("wrong parent error, case " + std::to_string(kind));
             }
         }
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
         // The native tree reports the backend's own status, so a fault of this
         // node stays apart from a malformed value.
         orchard::Hash no_leaf;no_leaf.fill(0xff);

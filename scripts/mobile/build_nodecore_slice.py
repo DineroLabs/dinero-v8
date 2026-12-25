@@ -23,7 +23,7 @@ def main():
     parser.add_argument('--build', type=Path, required=True)
     parser.add_argument('--openssl', type=Path, required=True, help='platform prefix with include/ and libcrypto.a or lib/libcrypto.a')
     parser.add_argument('--ndk', type=Path)
-    parser.add_argument('--dinero-shielded-archive', type=Path, help='build the Option B regtest SDK from its pinned archive')
+    parser.add_argument('--dinero-shielded-regtest', action='store_true', help='test SDK: start both shielded pools early on regtest')
     parser.add_argument('--jobs', type=int, default=4)
     parser.add_argument('--memory-benchmark', action='store_true')
     args = parser.parse_args()
@@ -40,7 +40,7 @@ def main():
                '-DBUILD_LIGHTNINGD=OFF', '-DDINERO_ENABLE_PORTMAPPING=OFF',
                '-DDINERO_VENDORED_OPENSSL_DIR='+str(libs),
                '-DDINERO_VENDORED_OPENSSL_SOURCE_DIR='+str(crypto)]
-    options.append('-DDINERO_SHIELDED_SOURCE_ARCHIVE='+str(args.dinero_shielded_archive.resolve() if args.dinero_shielded_archive else ''))
+    options.append('-DDINERO_SHIELDED_REGTEST_FORK='+('ON' if args.dinero_shielded_regtest else 'OFF'))
     targets = ['nodecore_link_smoke']
     if args.memory_benchmark:
         options.append('-DDINERO_ORCHARD_MEMORY_BENCHMARK=ON')

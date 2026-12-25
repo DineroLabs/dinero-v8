@@ -28,7 +28,7 @@ WalletKeys WalletKeys::FromSeed(std::span<const uint8_t> seed,uint32_t account) 
     DineroOrchardWalletKeys* handle=nullptr;
     Check(dinero_orchard_wallet_keys_v1(seed.data(),seed.size(),account,&handle));
     WalletKeys keys(handle);
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
     keys.dinero_.reset(new FullViewingKeyBytes{});
     Check(dinero_shielded_v2_viewing_key(seed.data(),seed.size(),account,keys.dinero_->data()));
 #endif
@@ -49,7 +49,7 @@ WalletReceiver WalletReceiver::FromViewingKey(const FullViewingKeyBytes& fvk,
 }
 WalletReceiver WalletReceiver::DecodeAddress(std::string_view text,WalletNetwork network) {
     std::array<uint8_t,43> raw{};
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
     // Bech32 separates the human-readable part at the last "1".
     std::string prefix(text.substr(0,std::min(text.rfind('1'),std::size_t{8})));
     for(auto& c:prefix)if(c>='A'&&c<='Z')c=static_cast<char>(c-'A'+'a');
@@ -62,7 +62,7 @@ WalletReceiver WalletReceiver::DecodeAddress(std::string_view text,WalletNetwork
     return WalletReceiver(raw);
 }
 std::string WalletReceiver::EncodeAddress(WalletNetwork network)const {
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
     if(dinero_){
         std::array<char,91> encoded{};Check(dinero_shielded_v2_receiver_encode(raw_.data(),uint8_t(network),encoded.data()));
         return encoded.data();
@@ -160,12 +160,12 @@ static_assert(sizeof(dinero_shielded_v2_funding_context)==120);
 static_assert(sizeof(dinero_shielded_v2_funding_payment)==568);
 static_assert(offsetof(dinero_shielded_v2_funding_payment,memo)==51);
 void WalletBundlePlan::DineroDeleter::operator()([[maybe_unused]] dinero_shielded_v2_plan* plan)const noexcept {
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
     if(dinero_shielded_v2_funding_free(plan)!=DINERO_ORCHARD_OK)std::terminate();
 #endif
 }
 WalletBundlePlan::WalletBundlePlan(DineroPlan plan):dinero_(std::move(plan)) {
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
     dinero_shielded_v2_funding_facts facts{};Check(dinero_shielded_v2_funding_plan_facts(dinero_.get(),&facts));
     facts_=FundingFacts(facts);
 #endif
@@ -175,7 +175,7 @@ const FullViewingKeyBytes& WalletBundlePlan::DineroKey(const WalletKeys& keys) {
     return *keys.dinero_;
 }
 Hash WalletBundlePlan::Message(const SigningContext& context)const {
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
     if(dinero_){
         dinero_shielded_v2_funding_facts facts{};Check(dinero_shielded_v2_funding_plan_facts(dinero_.get(),&facts));
         std::vector<dinero_shielded_v2_coin> coins;const auto funding=context.Funding(coins);
@@ -187,7 +187,7 @@ Hash WalletBundlePlan::Message(const SigningContext& context)const {
 }
 WalletBundlePlan WalletBundlePlan::PrepareShield(const WalletKeys& keys,std::span<const WalletPayment> payments) {
     if(payments.empty()||payments.size()>kMaxActionsV1)throw BackendError(DINERO_ORCHARD_LIMIT);
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
     // Payments() below refuses a mixture.
     if(std::all_of(payments.begin(),payments.end(),[](const auto& payment){return payment.recipient.IsDinero();})) {
         std::vector<dinero_shielded_v2_funding_payment> wire(payments.size());
@@ -223,7 +223,7 @@ WalletBundlePlan WalletBundlePlan::PrepareSpend(const WalletKeys& keys,std::span
         outputs.data(),outputs.size(),&handle));return WalletBundlePlan(handle);
 }
 WalletStateBytes WalletBundlePlan::ExportRecovery() const {
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
     if(dinero_){
         dinero_shielded_v2_capsule capsule{};
         const auto status=dinero_shielded_v2_funding_capsule(dinero_.get(),&capsule);
@@ -241,7 +241,7 @@ WalletStateBytes WalletBundlePlan::ExportRecovery() const {
 }
 WalletBundlePlan WalletBundlePlan::Restore(const WalletKeys& keys,const WalletStateBytes& bytes) {
     if(bytes.Bytes().empty()||bytes.Bytes().size()>kMaxRecoveryBytes)throw BackendError(DINERO_ORCHARD_LIMIT);
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
     constexpr std::string_view dinero="DNOPLN03";
     if(bytes.Bytes().size()>=dinero.size()&&std::equal(dinero.begin(),dinero.end(),bytes.Bytes().begin())) {
         dinero_shielded_v2_plan* plan=nullptr;
@@ -260,7 +260,7 @@ WalletProvingIntent WalletBundlePlan::Intent(const SigningContext& context)const
     return WalletProvingIntent(context.domain_,Message(context),context.inputs_,std::move(nullifiers));
 }
 ProvedWalletBundle WalletBundlePlan::Prove(const SigningContext& context)&& {
-#ifdef DINERO_SHIELDED_REGTEST_FORK
+#ifdef DINERO_SHIELDED_POOL
     if(dinero_){
         const auto message=Message(context);const auto plan=std::move(dinero_);
         std::vector<dinero_shielded_v2_coin> coins;const auto funding=context.Funding(coins);

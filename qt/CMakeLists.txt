@@ -1733,7 +1733,7 @@ if(BUILD_TESTING)
 
   if(DIN_ENABLE_ORCHARD_UI)
     # The Orchard preview screens, offline (no node).
-    if(DINERO_SHIELDED_SOURCE_ARCHIVE)
+    if(DINERO_SHIELDED_REGTEST_FORK)
       add_executable(qt_private_migration_regtest tests/private_migration_regtest.cpp
         src/orchardwidget.cpp src/orchardwidget.h src/rpcclient.cpp src/rpcclient.h src/paycollectpolicy.cpp src/chaintiming.cpp)
       target_include_directories(qt_private_migration_regtest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)

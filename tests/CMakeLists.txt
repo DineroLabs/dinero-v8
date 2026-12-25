@@ -67,7 +67,7 @@ endif()
 # regtest activates Orchard at h102, so there they run with it kept dormant.
 # Other networks take the daemon unchanged: the switch is regtest-only.
 set(PRE_ORCHARD_DINEROD "$<TARGET_FILE:dinerod>")
-if(UNIX AND DINERO_SHIELDED_SOURCE_ARCHIVE AND TARGET dinerod)
+if(UNIX AND DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod)
   set(PRE_ORCHARD_DINEROD "${CMAKE_BINARY_DIR}/dinerod-without-orchard")
   file(GENERATE OUTPUT "${PRE_ORCHARD_DINEROD}"
     CONTENT "#!/bin/sh\nfor arg in \"$@\"; do\n  case \"$arg\" in\n    --regtest|-regtest) exec \"$<TARGET_FILE:dinerod>\" --regtest-without-orchard \"$@\";;\n  esac\ndone\nexec \"$<TARGET_FILE:dinerod>\" \"$@\"\n"
@@ -1257,7 +1257,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/test_ibd_torture.sh)
 
   # The strict profile switches 4,142 blocks at once, more than the 2,048 an
   # Orchard reorg may prepare. The release profile stays inside that limit.
-  if(DINERO_SHIELDED_SOURCE_ARCHIVE)
+  if(DINERO_SHIELDED_REGTEST_FORK)
     add_test(NAME IBDTortureOrchard
       COMMAND ${CMAKE_SOURCE_DIR}/tests/test_ibd_torture.sh --profile release)
     set_tests_properties(IBDTortureOrchard PROPERTIES
@@ -10692,7 +10692,7 @@ if(TARGET nodecore_ffi)
       NODECORE_SCENARIO=snapshot
       NODECORE_EVIDENCE_DIR=${CMAKE_BINARY_DIR}/Testing/nodecore-runtime
       python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_runtime.py)
-  if(DINERO_SHIELDED_SOURCE_ARCHIVE)
+  if(DINERO_SHIELDED_REGTEST_FORK)
     # In Option B builds the SDK runs regtest only as a private chain in its own
     # new folder, with full proof of work and snapshot export off. These three
     # need an ordinary regtest: its easy blocks, a folder made elsewhere, or a

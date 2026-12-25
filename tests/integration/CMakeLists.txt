@@ -445,7 +445,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_mine_after_invalidate_restart.sh)
         TIMEOUT 420
     )
     message(STATUS "  ✓ MineAfterInvalidateRestart registered")
-    if(DINERO_SHIELDED_SOURCE_ARCHIVE)
+    if(DINERO_SHIELDED_REGTEST_FORK)
         # Same check on the Orchard builder: this regtest activates at h102.
         add_test(
             NAME MineAfterInvalidateRestartOrchard
@@ -2725,7 +2725,7 @@ endif()
 
 # These take the daemon from ENVIRONMENT; see PRE_ORCHARD_DINEROD in
 # tests/CMakeLists.txt.
-if(DINERO_SHIELDED_SOURCE_ARCHIVE AND TARGET dinerod)
+if(DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod)
     foreach(name IN ITEMS
         BlockAcceptorFeeLifecycle
         BridgeCsnHistoricalRangeSoak

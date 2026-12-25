@@ -3157,6 +3157,11 @@ jobs:
               assert s.count(marker)==1,marker
           PYCODE
 
+      - name: Require and execute the Dinero pool library tests
+        run: |
+          ctest --test-dir build-orchard-root -R '^Dinero(PinnedSources|PoolRust)$' --verbose --no-tests=error --output-log orchard-dinero-pool-execution.log
+          grep -F '100% tests passed, 0 tests failed out of 2' orchard-dinero-pool-execution.log
+          grep -E 'test result: ok\. [1-9][0-9]* passed; 0 failed' orchard-dinero-pool-execution.log
       - name: Require and execute all root Orchard lanes
         run: |
           ctest --test-dir build-orchard-root -R '^(OrchardAccountDelivery|OrchardAuthorization|OrchardBackend(Cpp|Rust)|OrchardTransactionReader|OrchardCoinSnapshot|OrchardTransparent|OrchardStateStorage|OrchardStateTransition|OrchardForestTransition|OrchardBlockCoins|OrchardHeader|OrchardBlockReader|OrchardBlockStaging|OrchardAtomicCrash|OrchardMemoryPublication|OrchardStateCommitment|OrchardStateRoot|OrchardLegacyAccounting|OrchardRuntimeReader|OrchardRuntimeOutbox|OrchardCommitOwner|OrchardIndexDelivery|OrchardIndexedCommit|OrchardWalletKeys|OrchardWalletShield|OrchardWalletSpend|OrchardWalletStorage|OrchardWalletAccount|OrchardChainRestore|OrchardOperationArchive|OrchardWalletOperations|OrchardProofJobs|OrchardResources|OrchardServiceReorgPlan|OrchardServiceForkPoint|OrchardServiceConnect|OrchardServiceDeliverySource|OrchardServiceDisconnect|OrchardServicePersistence|OrchardServiceStartup|OrchardServiceUndoCoverage|OrchardBlockFilter|OrchardWalletScan|OrchardLegacyBoundary|OrchardLegacyRetirement)$' --show-only=json-v1 > orchard-root-inventory.json

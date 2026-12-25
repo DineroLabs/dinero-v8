@@ -29,3 +29,8 @@ dinero_halo2 = { package = "dinero-v2-halo2_proofs", path = "build/deps/halo2_pr
 
 [dev-dependencies]
 hex = "=0.4.3"
+
+# The same two corrected crates that the Orchard backend ships.
+[patch.crates-io]
+orchard = { path = "../owned_sources/materialized/overrides/orchard" }
+halo2_proofs = { path = "../owned_sources/materialized/overrides/halo2_proofs" }

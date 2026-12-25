@@ -25,11 +25,20 @@ endif()
 # retain a local fallback in their own CMakeLists.txt.
 set(DINERO_MONOREPO_VERSION "${PROJECT_VERSION}")
 
-# Isolated format experiment. Ordinary builds do not recognize its wire version.
-set(DINERO_SHIELDED_SOURCE_ARCHIVE "" CACHE FILEPATH "Pinned Option B offline source archive for the isolated regtest fork")
-if(DINERO_SHIELDED_SOURCE_ARCHIVE)
+# Every build with the Orchard backend contains the Dinero shielded pool. Its
+# first block is set in include/consensus/dinero_shielded_profile.h.
+option(DINERO_SHIELDED_POOL "Build the Dinero shielded pool with the Orchard backend" ON)
+option(DINERO_SHIELDED_REGTEST_FORK "Test builds only: start both shielded pools early on regtest" OFF)
+if(DINERO_SHIELDED_REGTEST_FORK)
   set(DINERO_BUILD_ORCHARD_BACKEND ON)
+  set(DINERO_SHIELDED_POOL ON)
   add_compile_definitions(DINERO_SHIELDED_REGTEST_FORK=1)
+elseif(NOT DINERO_BUILD_ORCHARD_BACKEND OR "$ENV{DINERO_SHIELDED_QUALIFICATION}" STREQUAL "1")
+  # The qualification variants replace the Orchard sources that the pool needs.
+  set(DINERO_SHIELDED_POOL OFF)
+endif()
+if(DINERO_SHIELDED_POOL)
+  add_compile_definitions(DINERO_SHIELDED_POOL=1)
 endif()
 
 option(DINERO_ENABLE_COMPACT_REGTEST "Enable regtest-only compact activation overrides and qualification tools" OFF)
@@ -1481,12 +1490,12 @@ endif()
 include(cmake/MempoolConsumers.cmake)
 
 
-if(BUILD_TESTING AND DINERO_SHIELDED_SOURCE_ARCHIVE)
+if(BUILD_TESTING AND DINERO_SHIELDED_POOL)
   add_test(NAME DineroPinnedSources COMMAND "${Python3_EXECUTABLE}" -B
     "${CMAKE_SOURCE_DIR}/rust/shielded_fork/tests/check_record.py")
   set_tests_properties(DineroPinnedSources PROPERTIES TIMEOUT 120 LABELS "orchard")
 endif()
-if(BUILD_TESTING AND DINERO_SHIELDED_SOURCE_ARCHIVE AND TARGET dinerod AND TARGET migrate_shielded_datadir)
+if(BUILD_TESTING AND DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod AND TARGET migrate_shielded_datadir)
   add_executable(dinero_migration_block_fixture EXCLUDE_FROM_ALL
     rust/shielded_fork/audit/migration_block_fixture.cpp)
   target_link_libraries(dinero_migration_block_fixture PRIVATE dinero_orchard_snapshot dinero_orchard_block_context)

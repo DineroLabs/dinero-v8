@@ -8,10 +8,9 @@ inline constexpr uint32_t kDineroUnscheduled=UINT32_MAX;
 // 1 testnet, 2 regtest). No public network has one yet.
 inline constexpr uint32_t DineroShieldedHeight(uint8_t network) {
 #ifdef DINERO_SHIELDED_REGTEST_FORK
-    return network==2?kDineroRegtestHeight:kDineroUnscheduled;
-#else
-    (void)network;return kDineroUnscheduled;
+    if(network==2)return kDineroRegtestHeight;
 #endif
+    (void)network;return kDineroUnscheduled;
 }
 // Payments out of the pool to a public address start two blocks later.
 inline constexpr uint32_t DineroWithdrawalHeight(uint8_t network) {
@@ -26,11 +25,10 @@ inline bool g_old_format_fixtures_only=false;
 #endif
 inline bool DineroShieldedActive(uint8_t network,uint32_t height) {
 #ifdef DINERO_SHIELDED_REGTEST_FORK
-    const auto start=DineroShieldedHeight(network);
-    return !g_old_format_fixtures_only && start!=kDineroUnscheduled && height>=start;
-#else
-    (void)network;(void)height;return false;
+    if(g_old_format_fixtures_only)return false;
 #endif
+    const auto start=DineroShieldedHeight(network);
+    return start!=kDineroUnscheduled && height>=start;
 }
 inline bool DineroWithdrawalActive(uint8_t network,uint32_t height) {
     return DineroShieldedActive(network,height) && height>=DineroWithdrawalHeight(network);
