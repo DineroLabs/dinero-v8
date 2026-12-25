@@ -6,6 +6,9 @@ None of them has reviewed or endorsed Dinero.
 Dinero's shielded pool is built on the open-source Orchard and Halo 2
 technology by Sean Bowe, Jack Grigg, Daira-Emma Hopwood, Ying Tong Lai,
 Kris Nuttycombe and the other Orchard and Halo 2 developers.
+It uses changed copies of their orchard, halo2_proofs, halo2_gadgets,
+sinsemilla, reddsa, zcash_spec and zip32 packages. Every changed file is listed
+in Dinero's source code, in rust/shielded_fork/modifications.json.
 
 This file covers every Dinero download, so it can name a component that your
 download does not contain. Dinero's own licence is in the file LICENSE.
