@@ -228,6 +228,7 @@ Derived sources appear under `rust/shielded_fork/build/deps`, and the originals 
 | Linux suite, run 51437696468, built with and without Option B. No test fails only with Option B | `2a0297c58`, 2026-12-23 |
 | Nine node tests listed below, all passed | `cb6cbddb2`, 2026-12-23 |
 | macOS, test build that starts the pool on regtest: 419 selected node and wallet tests, all passed | `c62b94ef1`, 2026-12-25 |
+| macOS, the ordinary build that is released: 421 selected node and wallet tests, all passed | `8b5dc339c`, 2026-12-25 |
 | Linux and Windows build and tests at the code revision | **Not done yet** |
 
 In that Linux run 1303 of 1308 tests passed with Option B and 1302 of 1304 without
