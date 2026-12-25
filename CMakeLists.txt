@@ -1513,13 +1513,19 @@ if(BUILD_TESTING AND DINERO_SHIELDED_SOURCE_ARCHIVE AND TARGET dinerod AND TARGE
       LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
   endforeach()
   # A node that is updated after the switch. The old side is this build with the old rules.
-  foreach(case before refused branch pending)
+  foreach(case before refused branch pending snapshot)
     add_test(NAME DineroLateUpdate_${case} COMMAND python3 -B
       "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_late_update.py"
       $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> --case ${case})
     set_tests_properties(DineroLateUpdate_${case} PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
       LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
   endforeach()
+  # Two connected nodes change to a longer chain that a third one built apart from them.
+  add_test(NAME DineroNetworkSplit COMMAND python3 -B
+    "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_network_split.py"
+    $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir>)
+  set_tests_properties(DineroNetworkSplit PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
+    LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
   # A wallet restored from its words still finds and updates its old private coins.
   if(TARGET test_orchard_wallet_cycle_daemon)
     foreach(case full before after)

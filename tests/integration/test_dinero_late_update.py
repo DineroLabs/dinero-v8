@@ -4,11 +4,12 @@
 MINER runs this version. LATE runs the old rules, keeps private coins from
 before the switch and is updated in place only when MINER's chain is past it.
 
-  before  LATE was switched off before the switch.
-  refused LATE kept running and was handed blocks of the new pool.
-  branch  LATE mined on by the old rules, with a private payment, and has more
-          work than the real chain when it is updated.
-  pending LATE has private payments that no block took.
+  before   LATE was switched off before the switch.
+  refused  LATE kept running and was handed blocks of the new pool.
+  branch   LATE mined on by the old rules, with a private payment, and has more
+           work than the real chain when it is updated.
+  pending  LATE has private payments that no block took.
+  snapshot The same as branch, on a node that was started from a snapshot.
 
 --old-daemon is the previous release's program with this regtest schedule. By
 default this version stands in for it with --regtest-old-shielded-rules.
@@ -36,19 +37,26 @@ TOTAL = sum(COINS)
 class LateNode(PeerNode):
     """The old rules first; after update() this version on the same folder."""
 
-    def __init__(self, daemon, migrator, old_daemon, miner):
+    def __init__(self, daemon, migrator, old_daemon, miner, profile):
         super().__init__(old_daemon or daemon, migrator, "late", peers=[miner],
-                         extra=[] if old_daemon else ["--regtest-old-shielded-rules"])
+                         extra=profile + ([] if old_daemon else ["--regtest-old-shielded-rules"]))
+        self.profile = profile
         self.daemon, self.miner, self.previous = daemon, miner, bool(old_daemon)
+        self.snapshot = None
 
     def start(self, extra=()):
+        if self.snapshot:
+            extra = [*extra, "--assumeutxo_forward_connect=1", "--utreexo.checkpoint_interval=1",
+                     f"--assumeutxo_snapshot={self.snapshot}"]
         if self.previous:  # One isolated network for both programs.
             os.environ.update(DINERO_TEST_SHARED_PROFILE=self.miner.pow_profile,
                               DINERO_TEST_AUTOMATIC_STORAGE_UPGRADE="1")
+            if self.snapshot:
+                os.environ["DINERO_TEST_CATALOG"] = "1"
         super().start(extra)
 
     def check_profile(self):
-        if not self.previous:
+        if not self.previous and not self.snapshot:  # That one is busy with MINER's blocks.
             super().check_profile()
 
     def stop(self):
@@ -61,7 +69,7 @@ class LateNode(PeerNode):
 
     def update(self):
         self.stop()
-        self.binary, self.extra, self.previous = str(Path(self.daemon).resolve()), [], False
+        self.binary, self.extra, self.previous = str(Path(self.daemon).resolve()), self.profile, False
         self.start()
         self.rpc("wallet.open", [self.wallet])
         assert self.rpc("wallet.unlock", [self.password, 3600])["success"]
@@ -80,12 +88,22 @@ def same_chain(late, miner, seconds=120):
     late.wait(lambda: late.tip() == miner.tip(), f"the real chain ({late.tip()} instead of {miner.tip()})", seconds)
 
 
+def create_wallet(node):
+    def created():
+        try:
+            return node.rpc("wallet.createhd", [node.wallet, 12, "", node.password])["success"]
+        except RpcError as error:  # A node from a snapshot loads the private history first.
+            assert "Retry after history sync" in error.rpc_message, error.rpc_message
+            return False
+    node.wait(created, "the wallet")
+    assert node.rpc("wallet.unlock", [node.password, 3600])["success"]
+    node.refresh_wallet_binding()
+
+
 def prepare(late, miner):
     """LATE owns old private coins, and both nodes share a block before the switch."""
     for node in (miner, late):
-        assert node.rpc("wallet.createhd", [node.wallet, 12, "", node.password])["success"]
-        assert node.rpc("wallet.unlock", [node.password, 3600])["success"]
-        node.refresh_wallet_binding()
+        create_wallet(node)
     mine = miner.rpc("wallet.getnewaddress", ["taproot", "regtest"])["address"]
     public = late.rpc("wallet.getnewaddress", ["taproot", "regtest"])["address"]
     miner.generate(2, public)  # Mined DIN can go into the pool after 100 blocks.
@@ -100,6 +118,32 @@ def prepare(late, miner):
     while miner.rpc("getblockcount") < FORK - 3:
         miner.mine(mine)
     late.wait(lambda: late.tip() == miner.tip(), "the last blocks before the switch")
+    return mine, public, old
+
+
+def prepare_snapshot(late, miner):
+    """The same, but LATE starts from a snapshot and MINER pays it the old coins."""
+    create_wallet(miner)
+    mine = miner.rpc("wallet.getnewaddress", ["taproot", "regtest"])["address"]
+    miner.generate(101, mine)
+    while miner.rpc("getblockcount") < FORK - 14:
+        miner.mine(mine)
+    late.snapshot = miner.root / "base.snapshot"
+    assert miner.rpc("blockchain.dumptxoutset", [str(late.snapshot)])["base_height"] == FORK - 14
+    while miner.rpc("getblockcount") < FORK - 4:  # A node loads a snapshot only once it is buried.
+        miner.mine(mine)
+    shutil.copyfile(miner.datadir / "regtest-pow-profile", late.datadir / "regtest-pow-profile")
+    shutil.copytree(miner.datadir / "headers", late.datadir / "headers")
+    late.start()
+    same_chain(late, miner)
+    create_wallet(late)
+    public = late.rpc("wallet.getnewaddress", ["taproot", "regtest"])["address"]
+    old = {a: late.rpc("wallet.orchard.createaccount", {"account": a})["address"] for a in (3, 17)}
+    miner.rpc("wallet.orchard.createaccount", {"account": 3})
+    miner.synced(3)
+    miner.ready("shield", request(miner, 3, 1, [(old[3], v) for v in COINS] + [(old[17], SMALL)]), check_restart=False)
+    miner.mine(mine)
+    same_chain(late, miner)
     return mine, public, old
 
 
@@ -174,8 +218,8 @@ def refused(late, miner):
     everything_is_there(late, miner, mine)
 
 
-def branch(late, miner):
-    mine, public, old = prepare(late, miner)
+def branch(late, miner, start=prepare):
+    mine, public, old = start(late, miner)
     to_the_switch(late, miner, mine)
     paid = late.ready("spend", request(late, 3, 2, [(old[17], 150000)], []), check_restart=False)
     lost = [late.mine(public) for _ in range(7)]
@@ -212,7 +256,11 @@ def pending(late, miner):
     everything_is_there(late, miner, mine)
 
 
-CASES = {"before": before, "refused": refused, "branch": branch, "pending": pending}
+def snapshot(late, miner):
+    branch(late, miner, prepare_snapshot)
+
+
+CASES = {"before": before, "refused": refused, "branch": branch, "pending": pending, "snapshot": snapshot}
 
 
 def main():
@@ -225,14 +273,17 @@ def main():
     args = parser.parse_args()
     for case in args.case or CASES:
         with ExitStack() as stack:
-            miner = PeerNode(args.daemon, args.storage_migrator, "miner")
-            late = LateNode(args.daemon, args.storage_migrator, args.old_daemon, miner)
+            # Only this profile has snapshots with the private pool in them.
+            profile = ["--dinero-light-regtest"] if case == "snapshot" else []
+            miner = PeerNode(args.daemon, args.storage_migrator, "miner", extra=profile)
+            late = LateNode(args.daemon, args.storage_migrator, args.old_daemon, miner, profile)
             for node in (miner, late):
                 print(node.name, node.root, flush=True)
                 if not args.keep:
                     stack.callback(shutil.rmtree, node.root)
                 stack.callback(node.stop)
-                node.start()
+                if node is miner or case != "snapshot":
+                    node.start()
             began = time.monotonic()
             CASES[case](late, miner)
             print(f"PASS {case} in {time.monotonic() - began:.0f} s", flush=True)
