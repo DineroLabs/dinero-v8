@@ -48,6 +48,18 @@ def made(node, account):
             for row in node.synced(account)["dinero_transactions"]]
 
 
+def mined_again(node, public):
+    """Undone payments return by themselves, each only after the one whose change it spends is in a block."""
+    for _ in range(600):
+        if all(row[1] for row in made(node, 3)):
+            return
+        if node.rpc("getrawmempool"):
+            node.mine(public)
+        else:
+            time.sleep(0.1)
+    raise AssertionError(("an undone payment did not return", made(node, 3)))
+
+
 def picture(node):
     """Everything that the wallet shows, except for where its scan stands."""
     result = {}
@@ -211,8 +223,10 @@ def wallet(owner, miner):
     # Blocks are undone and mined again under a wallet that remembers its scan:
     # first the withdrawal, then everything from the switch on.
     replace(owner, miner, third, 2)
+    mined_again(owner, public)
     assert made(owner, 3)[:3] == history[:3] and balance(owner, 3) == (left, 0, 0, 0)
     replace(owner, miner, block, 5)
+    mined_again(owner, public)
     assert owner.rpc("getrawmempool") == []
     assert [balance(owner, a) for a in (3, 17)] == [(left, 0, 0, 0), (700000 + DUST, 0, 0, 0)]
     assert sorted(row[4] for row in made(owner, 3)) == sorted(row[4] for row in history)

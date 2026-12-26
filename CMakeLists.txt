@@ -1516,7 +1516,7 @@ if(BUILD_TESTING AND DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod AND TARGET 
     set_tests_properties(DineroPrivateFunding_${case} PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
       LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
   endforeach()
-  foreach(case wallet floor lost)
+  foreach(case wallet floor lost undone)
     add_test(NAME DineroPrivateWallet_${case} COMMAND python3 -B
       "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_private_wallet.py"
       $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> --case ${case})

@@ -101,6 +101,8 @@ TEST(OrchardReorgReadmission, UndonePaymentIsLetGoSixBlocksAfterItsFirstRefusal)
     ReorgReadmissionFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
     auto* tip=f.f.service->GetActiveTip();f.Prepare({tip});auto& pool=f.f.ingress->mempool();
     ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,tip));
+    // Otherwise the undone block competes with the next one, which has the same work.
+    std::string error;ASSERT_TRUE(f.f.service->InvalidateBlock(tip->hash,error,false))<<error;
     BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
     const auto mine=[&]{const auto next=assembler.CreateOrchardBlock(OrchardMiningPayout);return next&&next->Transactions().size()==1&&f.Submit(next->WireBytes()).accepted();};
     // Nobody tried yet: these two blocks do not count.
