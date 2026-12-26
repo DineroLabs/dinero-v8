@@ -499,6 +499,10 @@ TEST(WalletV3NativeOrchardSpend, EstimateFeeNamesTheFeeTheQueueAcceptsAndReserve
     ASSERT_TRUE(beyond.isMember("error")) << beyond.toStyledString();
     EXPECT_EQ(beyond["error_code"].asString(),"insufficient_funds") << beyond.toStyledString();
     EXPECT_FALSE(beyond.isMember("required_fee_una"));
+    // The queue says the same.
+    const auto unpaid=queue(449000,20000).second;
+    ASSERT_TRUE(unpaid.isMember("error")) << unpaid.toStyledString();
+    EXPECT_EQ(unpaid["error_code"].asString(),"insufficient_funds") << unpaid.toStyledString();
     // An unknown account and a malformed intent are refused.
     {auto other=intent(100000);other["account"]=Json::UInt64(9);
      EXPECT_TRUE(rpc_context_wallet_orchard_estimatefee(ctx,other).isMember("error"));

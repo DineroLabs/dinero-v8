@@ -2930,7 +2930,7 @@ OrchardAccountDelivery::SpendResult OrchardAccountDelivery::ReserveSpendWithRest
     // One function selects the notes and sizes the result, for this path and
     // for the fee estimate (EstimateSpendFee): they cannot disagree.
     const auto shape=SizeSpendForIntent(current.account,reserved,payments.size(),outputs,required,fee);
-    Check(shape.has_value());
+    if(!shape)throw OrchardInsufficientForFee();
     uint64_t selected=shape->selected;std::vector<orchard::WalletSpendInput> inputs;
     inputs.reserve(shape->notes.size());
     for(const auto* note:shape->notes)inputs.push_back({*note->note,*note->witness});
