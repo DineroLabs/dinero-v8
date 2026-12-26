@@ -14339,6 +14339,21 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
         else if (connect_path.back()->height>=activation) connect_path.resize(activation-next);
         best_candidate=connect_path.back();
     }
+    // To replace blocks, take only the first blocks of the better branch that
+    // together have more work than the current tip. The rest follows as ordinary
+    // extensions. For a node that was off after its last block lost, the branch
+    // can be tens of thousands of blocks long, and some still on their way.
+    if (!disconnect_path.empty() && active_tip_ && consensus_utxo_set_ && !compact_startup_ &&
+        !GetConfig().utreexo_stateless) {
+        const auto enough=std::find_if(connect_path.begin(),connect_path.end(),[&](const auto* block) {
+            return chainwork::CompareWork(block->chainwork,active_tip_->chainwork)>0;
+        });
+        if (enough!=connect_path.end() && *enough!=best_candidate) {
+            connect_path.erase(enough+1,connect_path.end());
+            best_candidate=connect_path.back();
+            selected_prepared_prefix=true;
+        }
+    }
 #endif
 
     // Never move the canonical tip until the complete replacement branch is
@@ -22449,6 +22464,8 @@ bool ChainstateService::CompleteOrchardForkBranch(PreparedOrchardParent& prepare
             const auto height=uint32_t(base.height+remaining);
             const auto header=p.db_->getHeader(hash);const auto work=p.db_->getBlockWork(hash);
             const auto stored_height=p.db_->getBlockHeight(hash);
+            // A block that was stored but not accepted yet has no record. It gets one.
+            if(header.status()==Status::NotFound){report("waiting:incoming-headers");return false;}
             if(!header.ok()||header->GetHash()!=hash||!work.ok()||!stored_height.ok()||*stored_height!=int(height))
                 {p.fork_base_->local_refusal=true;report("refused:incoming-headers");return false;}
             p.branch_headers_[remaining-1]={hash,*header,*work};hash=header->prev_block_hash;
