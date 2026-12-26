@@ -127,3 +127,12 @@
 6 sha256 include/consensus/orchard_snapshot.h f3f127af7c88bcc4ecea86f69be4984e0a1bb2f5917e266bf451348f7b0bbce9
 6 sha256 src/consensus/orchard_block_staging.cpp bf2ae9b1badff91df0e0c779439a9f4fe1fd98f5bf20f1b1b4030c477df8136b
 6 sha256 src/consensus/orchard_snapshot.cpp 2b53aadde12e99efcac5c5b904c5063236e63ec52574ede57677494d3e536be2
+
+# Owner approval 2026-12-26: a headers message releases the request in flight
+# and asks for more only if it can be the reply to that request, that is, it
+# starts right after a hash of the request's locator. A fresh node took the
+# peer's push on connect for the reply and downloaded every batch of the first
+# download twice. Which headers are stored and which chain is selected is
+# unchanged; block validity is unchanged.
+6 sha256 include/consensus/header_sync.h 3378f24bdf4b7d4c8565a6a62e89d148fa50c65b41ab11ccaf74a87a22ffc0f4
+6 sha256 src/consensus/header_sync.cpp 8385395204594e8051354d6d908e03503820de988f892945e52b3cccc003b701

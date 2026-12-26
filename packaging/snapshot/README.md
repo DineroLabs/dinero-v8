@@ -134,6 +134,32 @@ as well. The latter legacy consumer and the v6 service lifecycle are distinct
 claims. Real mobile consumption and activated-chain qualification remain
 separate evidence; never call a transfer check a consensus pass.
 
+## Snapshot store for package builds
+
+Every package build takes its snapshots from one place: the store named by
+`store` in `desktop-inputs-candidate.json`. `fetch_desktop_inputs.py` fetches
+the primary and every fallback of that catalog from it and refuses anything
+that differs from its pin; a full-v6 input also needs the publisher
+signature. No build reads a release page, a release tag or a fleet server for
+a snapshot.
+
+To add a snapshot, upload its files to the store under the names a release
+uses, then add its entry to the catalog:
+
+- full v6: `<name>.dat`, `<name>.dat.manifest.json`,
+  `<name>.dat.publisher.manifest.json` and
+  `<name>.dat.publisher.manifest.sig`. The last two are the publisher's
+  `manifest.json` and `manifest.sig`, unchanged.
+- v4 or v5: `<name>.dat` and its manifest. A manifest that is not named
+  `<name>.dat.manifest.json` is given as `manifest_filename` in the catalog.
+
+Upload before the tag is pushed: the Windows release build starts on the tag.
+A manual run can still take a primary that is not in the store yet by URL
+(`snapshot_payload_url`, `snapshot_manifest_url`).
+
+Files in the store are never replaced or removed, so a published release
+stays rebuildable from its own catalog.
+
 ## Future discovery constraints
 
 Advertisements are untrusted availability hints. Never vote on provider counts

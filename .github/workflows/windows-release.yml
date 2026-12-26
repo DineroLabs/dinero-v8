@@ -46,11 +46,11 @@ on:
         required: false
         type: string
       snapshot_payload_url:
-        description: 'For artifact-only preparation: qualified full-v6 snapshot.dat HTTPS URL'
+        description: 'Only for a primary not yet in the snapshot store: full-v6 snapshot.dat HTTPS URL'
         required: false
         type: string
       snapshot_manifest_url:
-        description: 'For artifact-only preparation: full-v6 manifest.json HTTPS URL; sibling .sig required'
+        description: 'Only with snapshot_payload_url: full-v6 manifest.json HTTPS URL; sibling .sig required'
         required: false
         type: string
 
@@ -181,117 +181,12 @@ jobs:
           SNAPSHOT_MANIFEST_URL: ${{ inputs.snapshot_manifest_url }}
         shell: bash
         run: |
-          mkdir -p packaging/windows/dist
-          SNAPSHOT_PAYLOAD_URL="${SNAPSHOT_PAYLOAD_URL:-https://seed3.dinerolabs.org/v823-candidate/v8211/h210111-079f8b96/snapshot.dat}"
-          SNAPSHOT_MANIFEST_URL="${SNAPSHOT_MANIFEST_URL:-https://seed3.dinerolabs.org/v823-candidate/v8211/h210111-079f8b96/manifest.json}"
-            python packaging/snapshot/fetch_desktop_primary.py \
-              --payload-url "$SNAPSHOT_PAYLOAD_URL" \
-              --manifest-url "$SNAPSHOT_MANIFEST_URL" \
-              --destination packaging/windows/dist
-            python packaging/snapshot/fetch_desktop_primary.py \
-              --fallback-height 206275 \
-              --payload-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.10/dinero-assumeutxo-206275-v6-full.dat' \
-              --manifest-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.10/dinero-assumeutxo-206275-v6-full.dat.publisher.manifest.json' \
-              --destination packaging/windows/dist
-            python packaging/snapshot/fetch_desktop_primary.py \
-              --fallback-height 198077 \
-              --payload-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.9/dinero-assumeutxo-198077-v6-full.dat' \
-              --manifest-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.9/dinero-assumeutxo-198077-v6-full.dat.publisher.manifest.json' \
-              --destination packaging/windows/dist
-            python packaging/snapshot/fetch_desktop_primary.py \
-              --fallback-height 169068 \
-              --payload-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.8/dinero-assumeutxo-169068-v6-full.dat' \
-              --manifest-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.8/dinero-assumeutxo-169068-v6-full.dat.publisher.manifest.json' \
-              --destination packaging/windows/dist
-            python packaging/snapshot/fetch_desktop_primary.py \
-              --fallback-height 167856 \
-              --payload-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.6/dinero-assumeutxo-167856-v6-full.dat' \
-              --manifest-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.6/dinero-assumeutxo-167856-v6-full.dat.publisher.manifest.json' \
-              --destination packaging/windows/dist
-            python packaging/snapshot/fetch_desktop_primary.py \
-              --fallback-height 163965 \
-              --payload-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.5/dinero-assumeutxo-163965-v6-full.dat' \
-              --manifest-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.5/dinero-assumeutxo-163965-v6-full.dat.publisher.manifest.json' \
-              --destination packaging/windows/dist
-            python packaging/snapshot/fetch_desktop_primary.py \
-              --fallback-height 155650 \
-              --payload-url 'https://seed3.dinerolabs.org/v823-candidate/v824/h155650/snapshot.dat' \
-              --manifest-url 'https://seed3.dinerolabs.org/v823-candidate/v824/h155650/manifest.json' \
-              --destination packaging/windows/dist
-            python packaging/snapshot/fetch_desktop_primary.py \
-              --fallback-height 153051 \
-              --payload-url 'https://seed3.dinerolabs.org/v823-candidate/h153051-f7-05105aa3-20d87ae6/snapshot.dat' \
-              --manifest-url 'https://seed3.dinerolabs.org/v823-candidate/h153051-f7-05105aa3-20d87ae6/manifest.json' \
-              --destination packaging/windows/dist
-          # GITHUB_TOKEN intermittently reports older GitHub releases as
-          # missing. These recovery assets are also published with v8.2.9.
-          # Fetch their public HTTPS bytes and verify each one against the
-          # immutable payload identity in this candidate's snapshot catalog.
-          python - <<'PY'
-          import hashlib
-          import json
-          import os
-          from pathlib import Path
-          import time
-          from urllib.error import HTTPError, URLError
-          from urllib.request import Request, urlopen
-
-          dest = Path('packaging/windows/dist')
-          pins = {p['filename']: p for p in json.loads(
-              Path('packaging/snapshot/desktop-inputs-candidate.json').read_text()
-          )['fallbacks']}
-          assets = {
-              'dinero-assumeutxo-153578-v6-full.dat': [
-                  'dinero-assumeutxo-153578-v6-full.dat.manifest.json',
-                  'dinero-assumeutxo-153578-v6-full.dat.publisher.manifest.json',
-                  'dinero-assumeutxo-153578-v6-full.dat.publisher.manifest.sig'],
-              'dinero-assumeutxo-148375-v5.dat': [
-                  'dinero-assumeutxo-148375-v5.dat.manifest.json'],
-              'dinero-assumeutxo-99677-v4.dat': [
-                  'dinero-assumeutxo-99677-v4.manifest.json'],
-              'utxo-snapshot-65300.dat': [
-                  'utxo-snapshot-65300.dat.manifest.json'],
-          }
-          base = 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.9/'
-          for payload, companions in assets.items():
-              pin = pins[payload]
-              for name in [payload, *companions]:
-                  target = dest / name
-                  temp = dest / (name + '.download')
-                  limit = pin['bytes'] if name == payload else 1024 * 1024
-                  for attempt in range(4):
-                      try:
-                          req = Request(base + name, headers={'User-Agent': 'Dinero-release-qualification'})
-                          with urlopen(req, timeout=60) as response, temp.open('wb') as out:
-                              total = 0
-                              while chunk := response.read(1024 * 1024):
-                                  total += len(chunk)
-                                  if total > limit:
-                                      raise ValueError('recovery asset exceeds pinned limit: ' + name)
-                                  out.write(chunk)
-                          break
-                      except (HTTPError, URLError, TimeoutError):
-                          temp.unlink(missing_ok=True)
-                          if attempt == 3:
-                              raise
-                          time.sleep(2 ** attempt)
-                  os.replace(temp, target)
-              candidate = dest / payload
-              digest = hashlib.sha256()
-              with candidate.open('rb') as stream:
-                  for chunk in iter(lambda: stream.read(1024 * 1024), b''):
-                      digest.update(chunk)
-              if candidate.stat().st_size != pin['bytes'] or digest.hexdigest() != pin['sha256']:
-                  raise ValueError('recovery payload differs from candidate pin: ' + payload)
-              manifest = json.loads((dest / companions[0]).read_text())
-              if manifest.get('network') != 'mainnet' or any(
-                  manifest['snapshot'].get(field) != value for field, value in
-                  [('snapshot_file', payload), *[(field, pin[field]) for field in
-                  ('height', 'block_hash', 'bytes', 'sha256')]]
-              ):
-                  raise ValueError('recovery manifest differs from candidate pin: ' + payload)
-              print('Verified pinned recovery asset', payload)
-          PY
+          # Every input comes from the snapshot store named in the catalog.
+          # The two URLs are only for a primary that is not in the store yet.
+          python packaging/snapshot/fetch_desktop_inputs.py \
+            --primary-payload-url "$SNAPSHOT_PAYLOAD_URL" \
+            --primary-manifest-url "$SNAPSHOT_MANIFEST_URL" \
+            --destination packaging/windows/dist
           python packaging/snapshot/check_desktop_primary.py \
             --recent-fallback \
             --payload packaging/windows/dist/dinero-assumeutxo-153578-v6-full.dat \

@@ -24,16 +24,16 @@ on:
         required: true
         type: string
       snapshot_payload_url:
-        description: 'Qualified full-v6 snapshot.dat HTTPS URL; must match source catalog pin'
-        required: true
+        description: 'Only for a primary not yet in the snapshot store: full-v6 snapshot.dat HTTPS URL'
+        required: false
         type: string
       snapshot_manifest_url:
-        description: 'Matching full-v6 manifest.json HTTPS URL; sibling .sig is required'
-        required: true
+        description: 'Only with snapshot_payload_url: matching manifest.json HTTPS URL; sibling .sig is required'
+        required: false
         type: string
 permissions:
-  # Needed to read historical snapshot assets if their release is still draft.
-  contents: write
+  # Snapshot inputs come from the public snapshot store; the jobs only read.
+  contents: read
 concurrency:
   group: macos-desktop-candidate-${{ inputs.candidate_source || github.ref }}
   cancel-in-progress: false
@@ -238,72 +238,18 @@ jobs:
 
       - name: Fetch full-v6 primary and exact recovery bases
         env:
-          GH_TOKEN: ${{ github.token }}
           SNAPSHOT_PAYLOAD_URL: ${{ inputs.snapshot_payload_url }}
           SNAPSHOT_MANIFEST_URL: ${{ inputs.snapshot_manifest_url }}
         run: |
+          # Every input comes from the snapshot store named in the catalog.
+          # The two URLs are only for a primary that is not in the store yet.
           # Keep OpenSSL 3 scoped to signature verification; CMake uses vendored 3.5.7.
           OPENSSL_BIN="$(brew --prefix openssl@3)/bin"
           "$OPENSSL_BIN/openssl" version | grep -Eq '^OpenSSL 3[.]'
-          mkdir -p release-inputs
-          PATH="$OPENSSL_BIN:$PATH" python3 packaging/snapshot/fetch_desktop_primary.py \
-            --payload-url "$SNAPSHOT_PAYLOAD_URL" \
-            --manifest-url "$SNAPSHOT_MANIFEST_URL" \
+          PATH="$OPENSSL_BIN:$PATH" python3 packaging/snapshot/fetch_desktop_inputs.py \
+            --primary-payload-url "$SNAPSHOT_PAYLOAD_URL" \
+            --primary-manifest-url "$SNAPSHOT_MANIFEST_URL" \
             --destination release-inputs
-          PATH="$OPENSSL_BIN:$PATH" python3 packaging/snapshot/fetch_desktop_primary.py \
-            --fallback-height 206275 \
-            --payload-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.10/dinero-assumeutxo-206275-v6-full.dat' \
-            --manifest-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.10/dinero-assumeutxo-206275-v6-full.dat.publisher.manifest.json' \
-            --destination release-inputs
-          PATH="$OPENSSL_BIN:$PATH" python3 packaging/snapshot/fetch_desktop_primary.py \
-            --fallback-height 198077 \
-            --payload-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.9/dinero-assumeutxo-198077-v6-full.dat' \
-            --manifest-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.9/dinero-assumeutxo-198077-v6-full.dat.publisher.manifest.json' \
-            --destination release-inputs
-          PATH="$OPENSSL_BIN:$PATH" python3 packaging/snapshot/fetch_desktop_primary.py \
-            --fallback-height 169068 \
-            --payload-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.8/dinero-assumeutxo-169068-v6-full.dat' \
-            --manifest-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.8/dinero-assumeutxo-169068-v6-full.dat.publisher.manifest.json' \
-            --destination release-inputs
-          PATH="$OPENSSL_BIN:$PATH" python3 packaging/snapshot/fetch_desktop_primary.py \
-            --fallback-height 167856 \
-            --payload-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.6/dinero-assumeutxo-167856-v6-full.dat' \
-            --manifest-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.6/dinero-assumeutxo-167856-v6-full.dat.publisher.manifest.json' \
-            --destination release-inputs
-          PATH="$OPENSSL_BIN:$PATH" python3 packaging/snapshot/fetch_desktop_primary.py \
-            --fallback-height 163965 \
-            --payload-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.5/dinero-assumeutxo-163965-v6-full.dat' \
-            --manifest-url 'https://github.com/DineroLabs/dinero-v8/releases/download/v8.2.5/dinero-assumeutxo-163965-v6-full.dat.publisher.manifest.json' \
-            --destination release-inputs
-          PATH="$OPENSSL_BIN:$PATH" python3 packaging/snapshot/fetch_desktop_primary.py \
-            --fallback-height 155650 \
-            --payload-url 'https://seed3.dinerolabs.org/v823-candidate/v824/h155650/snapshot.dat' \
-            --manifest-url 'https://seed3.dinerolabs.org/v823-candidate/v824/h155650/manifest.json' \
-            --destination release-inputs
-          PATH="$OPENSSL_BIN:$PATH" python3 packaging/snapshot/fetch_desktop_primary.py \
-            --fallback-height 153051 \
-            --payload-url 'https://seed3.dinerolabs.org/v823-candidate/h153051-f7-05105aa3-20d87ae6/snapshot.dat' \
-            --manifest-url 'https://seed3.dinerolabs.org/v823-candidate/h153051-f7-05105aa3-20d87ae6/manifest.json' \
-            --destination release-inputs
-          gh release download v8.2.3 \
-            --repo DineroLabs/dinero-v8 \
-            --pattern 'dinero-assumeutxo-153578-v6-full.dat*' \
-            --dir release-inputs
-          gh release download v8.2.2 \
-            --repo DineroLabs/dinero-v8 \
-            --pattern dinero-assumeutxo-148375-v5.dat \
-            --pattern dinero-assumeutxo-148375-v5.dat.manifest.json \
-            --dir release-inputs
-          gh release download v8.2.2 \
-            --repo DineroLabs/dinero-v8 \
-            --pattern dinero-assumeutxo-99677-v4.dat \
-            --pattern dinero-assumeutxo-99677-v4.manifest.json \
-            --dir release-inputs
-          gh release download v8.2.2 \
-            --repo DineroLabs/dinero-v8 \
-            --pattern utxo-snapshot-65300.dat \
-            --pattern utxo-snapshot-65300.dat.manifest.json \
-            --dir release-inputs
           {
             echo "DINERO_SNAPSHOT_DAT=$PWD/release-inputs/dinero-assumeutxo-210111-v6-full.dat"
             echo "DINERO_SNAPSHOT_MANIFEST=$PWD/release-inputs/dinero-assumeutxo-210111-v6-full.dat.manifest.json"

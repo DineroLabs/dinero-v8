@@ -338,6 +338,8 @@ private:
 
     // Active sync peer (who we're currently requesting from)
     uint64_t active_sync_peer_;
+    // Locator of the request in flight; meaningful while active_sync_peer_ != 0.
+    std::vector<uint256> active_request_locator_;
 
     // Peer switch callback (signals to P2P layer)
     PeerSwitchCallback peer_switch_callback_;
@@ -405,6 +407,12 @@ private:
      * mutex_. Run from Tick() and BeginHeadersRequest().
      */
     void ExpirePeerPenalties(uint64_t now_ms);
+
+    /**
+     * True if `headers` can be the reply to the request in flight: they start
+     * right after a hash of its locator. Caller holds mutex_.
+     */
+    bool AnswersActiveRequest(const std::vector<BlockHeader>& headers) const;
 
     /**
      * Request peer switch (signals to P2P layer via callback).

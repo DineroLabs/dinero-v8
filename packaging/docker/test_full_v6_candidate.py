@@ -163,31 +163,21 @@ class FullV6DockerCandidateTest(unittest.TestCase):
 
     def test_release_revision_and_swap_runtime_are_present(self):
         source = (ROOT / "Dockerfile").read_text()
-        self.assertIn('ARG PRIMARY_SNAPSHOT_RELEASE=v8.2.11', source)
         self.assertIn('BASE="https://github.com/DineroLabs/dinero-v8/releases/download/v${DINERO_VERSION}"', source)
-        self.assertIn('PRIMARY="https://github.com/DineroLabs/dinero-v8/releases/download/${PRIMARY_SNAPSHOT_RELEASE}"', source)
         self.assertIn('libcurl4t64 ca-certificates', source)
         workflow = (ROOT / ".github/workflows/linux-release.yml").read_text()
         self.assertIn('libcurl.so.4', workflow)
         self.assertIn('build-release/dinerod build-release/dinero-swap-tower', workflow)
         self.assertIn('-DDINERO_SWAP_LIGHT_BTC=ON', (ROOT / 'debian/rules').read_text())
 
-    def test_h153051_candidate_and_release_sources_are_distinct(self):
+    def test_pre_release_primary_is_the_only_snapshot_override(self):
         source = (ROOT / "Dockerfile").read_text()
-        conditional = source.split('if [ -n "${PRIMARY_SNAPSHOT_PAYLOAD_URL}${PRIMARY_SNAPSHOT_MANIFEST_URL}${PRIMARY_SNAPSHOT_SIGNATURE_URL}" ]; then', 1)[1]
-        candidate, release = conditional.split('    else \\\n', 1)
-        release = release.split('    fi; \\\n', 1)[0]
-        self.assertIn('h153051-f7-05105aa3-20d87ae6/snapshot.dat', candidate)
-        self.assertNotIn('h153051-f7-05105aa3-20d87ae6/', release)
-        for suffix in ('.dat', '.dat.publisher.manifest.json', '.dat.publisher.manifest.sig'):
-            self.assertIn('${PRIMARY}/dinero-assumeutxo-153051-v6-full' + suffix, release)
-        self.assertIn('--fallback-height 206275', source)
-        self.assertIn('--fallback-height 198077', source)
-        self.assertIn('--fallback-height 169068', source)
-        self.assertIn('--fallback-height 153578', source)
-        for variable in ('PAYLOAD', 'MANIFEST', 'SIGNATURE'):
-            self.assertIn('--' + ('payload' if variable == 'PAYLOAD' else 'manifest' if variable == 'MANIFEST' else 'signature') +
-                          '-url "${RECENT_FALLBACK_' + variable + '_URL}"', source)
+        self.assertIn("all three signed snapshot URLs are required for pre-release bootstrap", source)
+        call = source.split('python3 /verify/fetch_desktop_inputs.py \\\n', 1)[1].split('; \\\n', 1)[0]
+        for name in ('payload', 'manifest', 'signature'):
+            self.assertIn(f'--primary-{name}-url "${{PRIMARY_SNAPSHOT_{name.upper()}_URL}}"', call)
+        self.assertIn('--destination /tmp/dl --catalog /verify/desktop-inputs-candidate.json', call)
+        self.assertNotIn('--fallback-height', source)
 
     def test_compiled_daemon_identity_is_checked_separately_from_archive_receipt(self):
         expected_sha = 'a' * 40

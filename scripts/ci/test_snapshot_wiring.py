@@ -79,15 +79,12 @@ class SnapshotWiring(unittest.TestCase):
             self.assertEqual(re.search(r'kBundledSnapshot' + constant + r'\[\]\s*=\s*"([^"]+)"', source)[1], name)
             if constant == 'V8210':
                 self.assertIn("$v8210Name = '" + name + "'", builder)
-                self.assertIn("$v8210Tag = 'v8.2.10'", builder)
                 self.assertIn("throw 'Required H206275 exact-lifecycle snapshot fallback missing.'", builder)
             elif constant == 'V829':
                 self.assertIn("$v829Name = '" + name + "'", builder)
-                self.assertIn("$v829Tag = 'v8.2.9'", builder)
                 self.assertIn("throw 'Required H198077 exact-lifecycle snapshot fallback missing.'", builder)
             elif constant == 'V828':
                 self.assertIn("$v828Name = '" + name + "'", builder)
-                self.assertIn("$v828Tag = 'v8.2.8'", builder)
                 self.assertIn("throw 'Required H169068 exact-lifecycle snapshot fallback missing.'", builder)
             elif constant == 'PreviousRelease':
                 self.assertIn("$previousReleaseName = '" + name + "'", builder)
@@ -151,66 +148,43 @@ class SnapshotWiring(unittest.TestCase):
     def test_release_workflows_fetch_and_pass_the_new_primary(self):
         for path in ['windows-release.yml', 'desktop-release.yml', 'macos-desktop-candidate.yml']:
             source = (ROOT / '.github/workflows' / path).read_text(encoding='utf-8')
+            steps = source.split('- name: Fetch full-v6 primary and exact recovery bases')[1:]
+            self.assertEqual(len(steps), 2 if path == 'desktop-release.yml' else 1)
+            python = 'python' if path.startswith('windows') else 'python3'
             with self.subTest(path=path):
-                self.assertIn('fetch_desktop_primary.py', source)
+                for index, fragment in enumerate(steps):
+                    step = fragment.split('\n      - name:', 1)[0]
+                    self.assertEqual(step.count(python + ' packaging/snapshot/fetch_desktop_inputs.py'), 1)
+                    # The Intel release stage is never built from a candidate.
+                    if (path, index) != ('desktop-release.yml', 1):
+                        self.assertIn('--primary-payload-url "$SNAPSHOT_PAYLOAD_URL"', step)
+                        self.assertIn('--primary-manifest-url "$SNAPSHOT_MANIFEST_URL"', step)
+                    if not path.startswith('windows'):
+                        self.assertIn('--destination release-inputs', step)
+                        for role in ('', 'RECENT_FALLBACK_', 'FALLBACK_', 'LEGACY_FALLBACK_', 'OLDEST_FALLBACK_'):
+                            self.assertIn(f'DINERO_SNAPSHOT_{role}DAT=', step)
+                            self.assertIn(f'DINERO_SNAPSHOT_{role}MANIFEST=', step)
+                self.assertIn(self.names[0] + '.manifest.json', source)
                 if path == 'macos-desktop-candidate.yml':
-                    self.assertIn('--payload-url "$SNAPSHOT_PAYLOAD_URL"', source)
-                    self.assertIn('--manifest-url "$SNAPSHOT_MANIFEST_URL"', source)
                     self.assertIn('cp release-inputs/*publisher.* packaging/mac/dist/', source)
-                elif path == 'windows-release.yml':
-                    # Tag and manual builds share the pinned, signed public
-                    # input route; GITHUB_TOKEN cannot reliably list old releases.
-                    candidate_url = (f'https://seed3.dinerolabs.org/v823-candidate/v8211/'
-                                     f'h{self.primary_height}-{self.primary_sha256[:8]}')
-                    self.assertIn(candidate_url + '/snapshot.dat', source)
-                    self.assertIn(candidate_url + '/manifest.json', source)
+                if path.startswith('windows'):
+                    self.assertIn('--destination packaging/windows/dist', steps[0])
                     self.assertIn('check_desktop_primary.py', source)
                     self.assertIn(self.names[0] + '.publisher.manifest.json', source)
                     self.assertIn(self.names[0] + '.publisher.manifest.sig', source)
-                else:
-                    self.assertIn('--pattern ' + self.names[0], source)
-                    self.assertGreaterEqual(source.count(self.names[0] + '.publisher.manifest.json'), 2)
-                    self.assertGreaterEqual(source.count(self.names[0] + '.publisher.manifest.sig'), 2)
-                self.assertIn(self.names[0] + '.manifest.json', source)
-                for index, height in enumerate((206275, 198077, 169068, 167856, 163965, 155650), start=1):
-                    self.assertIn(f'--fallback-height {height}', source)
-                    if path == 'desktop-release.yml':
-                        self.assertIn("--pattern '" + self.names[index] + "*'", source)
-                    if path == 'windows-release.yml':
-                        if height == 155650:
-                            self.assertIn('h155650/snapshot.dat', source)
-                            self.assertIn('h155650/manifest.json', source)
-                        else:
-                            self.assertIn(self.names[index] + '.publisher.manifest.json', source)
-                self.assertIn('--fallback-height 153051', source)
-                self.assertIn('h153051-f7-05105aa3-20d87ae6/', source)
-                if path.startswith('windows'):
                     self.assertIn('-SnapshotRecentFallbackPath', source)
                     self.assertIn('-SnapshotRecentFallbackManifestPath', source)
-                if path.startswith('windows'):
                     # The hosted Windows runner exposes Python as `python`;
                     # no setup-python step provides a `python3` executable.
                     self.assertNotRegex(source, r'\bpython3\b')
-                else:
-                    self.assertIn('DINERO_SNAPSHOT_RECENT_FALLBACK_DAT=', source)
-                    self.assertIn('DINERO_SNAPSHOT_RECENT_FALLBACK_MANIFEST=', source)
-                    self.assertIn('DINERO_SNAPSHOT_LEGACY_FALLBACK_DAT=', source)
-                    self.assertIn('DINERO_SNAPSHOT_LEGACY_FALLBACK_MANIFEST=', source)
-                    self.assertIn('DINERO_SNAPSHOT_OLDEST_FALLBACK_DAT=', source)
-                    self.assertIn('DINERO_SNAPSHOT_OLDEST_FALLBACK_MANIFEST=', source)
         for path in ['desktop-release.yml', 'macos-desktop-candidate.yml']:
             source = (ROOT / '.github/workflows' / path).read_text(encoding='utf-8')
             self.assertIn('cmp -s "${GITHUB_WORKSPACE}/tooling/packaging/mac/build-installer.sh" packaging/mac/build-installer.sh', source)
 
         smoke = (ROOT / '.github/workflows/windows-openssl-release-smoke.yml').read_text(encoding='utf-8')
         self.assertIn("-SnapshotFileName 'dinero-assumeutxo-210111-v6-full.dat'", smoke)
-        self.assertIn('fetch_desktop_primary.py', smoke)
-        candidate_url = (f'https://seed3.dinerolabs.org/v823-candidate/v8211/'
-                         f'h{self.primary_height}-{self.primary_sha256[:8]}')
-        for name, flag in [('snapshot.dat', '--payload-url'),
-                           ('manifest.json', '--manifest-url'),
-                           ('manifest.sig', '--signature-url')]:
-            self.assertIn(f"{flag} '{candidate_url}/{name}'", smoke)
+        self.assertIn('python packaging/snapshot/fetch_desktop_primary.py \\\n'
+                      '            --destination snapshot-inputs\n', smoke)
         self.assertIn('--publisher-signature snapshot-inputs/dinero-assumeutxo-210111-v6-full.dat.publisher.manifest.sig', smoke)
         version = re.search(r"-Version '([^']+)'", smoke)[1]
         filename = 'Dinero-Server-' + version + '-windows-x86_64-Setup.exe'
@@ -226,55 +200,62 @@ class SnapshotWiring(unittest.TestCase):
             with self.subTest(workflow=workflow.name):
                 self.assertNotRegex(source, r'https://[^\s\'"/]+/snapshot/full-v6/(?:latest/)?(?:snapshot\.dat|manifest\.json)')
 
-    def test_h153051_release_builds_verify_signed_inputs(self):
-        base = self.names[8]
-        signed_names = (base, base + '.manifest.json',
-                        base + '.publisher.manifest.json',
-                        base + '.publisher.manifest.sig')
-        candidate_route = 'h153051-f7-05105aa3-20d87ae6/'
-        desktop = (ROOT / '.github/workflows/desktop-release.yml').read_text(encoding='utf-8')
-        desktop_steps = desktop.split('- name: Fetch full-v6 primary and exact recovery bases')[1:]
-        self.assertEqual(len(desktop_steps), 2)
-        for index, fragment in enumerate(desktop_steps):
-            step = fragment.split('\n      - name:', 1)[0]
-            if index == 0:
-                candidate, release = step.split('          else\n', 1)
-                self.assertIn(candidate_route, candidate)
-                self.assertNotIn(candidate_route, release)
-            else:
-                release = step
-                self.assertNotIn(candidate_route, release)
-            self.assertIn('gh release download "${{ inputs.release_tag }}"', release)
-            for name in signed_names:
-                self.assertIn('--pattern ' + name, release)
-
-        windows = (ROOT / '.github/workflows/windows-release.yml').read_text(encoding='utf-8')
-        step = windows.split('- name: Fetch full-v6 primary and exact recovery bases', 1)[1].split('\n      - name:', 1)[0]
-        self.assertIn(candidate_route, step)
-        self.assertIn('--fallback-height 153051', step)
-        self.assertIn(candidate_route + 'manifest.json', step)
+    def test_every_full_v6_input_is_fetched_through_the_signature_check(self):
+        inputs = (ROOT / 'packaging/snapshot/fetch_desktop_inputs.py').read_text(encoding='utf-8')
+        self.assertIn('staged = [_repeat(lambda: fetch(\n'
+                      '        primary_payload_url, primary_manifest_url, catalog_path, destination,', inputs)
+        self.assertIn('if pin.get("format_version") == 6:\n'
+                      '            staged.append(_repeat(lambda: fetch(\n'
+                      '                None, None, catalog_path, destination,', inputs)
         fetcher = (ROOT / 'packaging/snapshot/fetch_desktop_primary.py').read_text(encoding='utf-8')
         self.assertIn('full_v6_pin(catalog_path, fallback_height)', fetcher)
         self.assertIn('verify_pinned(staged_payload, staged_manifest, pin, pin["filename"])', fetcher)
         self.assertIn('verify_publisher(staged_manifest, source_manifest, source_signature,', fetcher)
+        self.assertIn('raise ValueError("publisher manifest signature is required")', fetcher)
+        windows = (ROOT / '.github/workflows/windows-release.yml').read_text(encoding='utf-8')
+        step = windows.split('- name: Fetch full-v6 primary and exact recovery bases', 1)[1].split('\n      - name:', 1)[0]
         self.assertIn('--recent-fallback', step)
 
-    def test_oldest_recovery_bases_come_from_the_docker_recovery_release(self):
-        # GitHub no longer has the releases below v8.2.0. The bases they first
-        # shipped with are published again with RECOVERY_SNAPSHOT_RELEASE.
+    def test_every_build_takes_its_snapshots_from_the_catalog_store(self):
+        catalog = json.loads((ROOT / 'packaging/snapshot/desktop-inputs-candidate.json').read_text(encoding='utf-8'))
+        self.assertRegex(catalog['store'], r'^https://github\.com/DineroLabs/[^\s]+[^/\s]$')
+        # A release page, a release tag or a fleet server as a snapshot source
+        # is a second place to keep in step, and a build that stops when an
+        # old release is hidden or a server is down.
+        builds = ['Dockerfile', 'packaging/docker/Dockerfile.full-v6',
+                  'packaging/windows/build-installer.ps1', 'packaging/windows/build-server-installer.ps1',
+                  *('.github/workflows/' + name for name in (
+                      'desktop-release.yml', 'macos-desktop-candidate.yml', 'windows-release.yml',
+                      'windows-openssl-release-smoke.yml', 'docker-publish.yml'))]
+        for path in builds:
+            source = (ROOT / path).read_text(encoding='utf-8')
+            with self.subTest(path=path):
+                self.assertNotRegex(source, r'https://[^\s\'"]*(?:assumeutxo|utxo-snapshot|snapshot\.dat|manifest\.(?:json|sig))')
+                self.assertNotRegex(source, r'gh release download')
+                self.assertNotRegex(source, r'dinerolabs\.org/')
+                self.assertNotRegex(source, r'ReleaseTag|_SNAPSHOT_RELEASE')
         docker = (ROOT / 'Dockerfile').read_text(encoding='utf-8')
-        recovery = re.search(r'^ARG RECOVERY_SNAPSHOT_RELEASE=(\S+)$', docker, re.M)[1]
-        for path, steps in [('desktop-release.yml', 2), ('macos-desktop-candidate.yml', 1)]:
-            source = (ROOT / '.github/workflows' / path).read_text(encoding='utf-8')
-            commands = re.findall(r'gh release download (\S+) \\\n((?:\s+--.*\n)+)', source)
-            for name in self.names[9:]:
-                with self.subTest(path=path, name=name):
-                    tags = [tag for tag, arguments in commands
-                            if '--pattern ' + name + ' \\\n' in arguments]
-                    self.assertEqual(tags, [recovery] * steps)
-        builder = (ROOT / 'packaging/windows/build-installer.ps1').read_text(encoding='utf-8')
-        for role in ('Fallback', 'LegacyFallback', 'OldestFallback'):
-            self.assertIn(f"[string]$Snapshot{role}ReleaseTag = '{recovery}',", builder)
+        self.assertEqual(docker.count('python3 /verify/fetch_desktop_inputs.py'), 1)
+        self.assertNotIn('fetch_desktop_primary.py \\', docker)
+        self.assertIn('print(json.load(open("/verify/desktop-inputs-candidate.json"))["store"])', docker)
+        self.assertEqual(re.findall(r'curl -fsSL -O "\$\{(\w+)\}/[^"]*(?:assumeutxo|utxo-snapshot)', docker),
+                         ['STORE', 'STORE'])
+        self.assertIn('!packaging/snapshot/fetch_desktop_inputs.py\n',
+                      (ROOT / 'Dockerfile.dockerignore').read_text(encoding='utf-8'))
+        self.assertIn('      - packaging/snapshot/fetch_desktop_inputs.py\n',
+                      (ROOT / '.github/workflows/docker-publish.yml').read_text(encoding='utf-8'))
+        for path in builds[2:4]:
+            builder = (ROOT / path).read_text(encoding='utf-8')
+            with self.subTest(path=path):
+                self.assertIn("'packaging\\snapshot\\desktop-inputs-candidate.json') | ConvertFrom-Json).store)", builder)
+                urls = re.findall(r'\$url = "([^"]+)"', builder)
+                self.assertGreaterEqual(len(urls), 3)
+                for url in urls:
+                    self.assertRegex(url, r'^\$(?:Store|SnapshotStore)/\$\w+$')
+        # A base whose manifest is not <payload>.manifest.json says so in the catalog.
+        self.assertEqual({entry['filename']: entry['manifest_filename']
+                          for entry in catalog['fallbacks'] if 'manifest_filename' in entry},
+                         {self.names[10]: 'dinero-assumeutxo-99677-v4.manifest.json'})
 
     def test_full_v6_fallbacks_precede_older_bases_in_every_runtime(self):
         for path in ('qt/src/main.cpp', 'docker-entrypoint.sh'):

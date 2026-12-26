@@ -1,6 +1,7 @@
 {
   "schema": "dinero.desktop-snapshot-inputs.v1",
   "purpose": "H210111 full-v6 desktop primary with exact prior lifecycle bases",
+  "store": "https://github.com/DineroLabs/dinero-snapshots/releases/download/store",
   "primary": {
     "filename": "dinero-assumeutxo-210111-v6-full.dat",
     "height": 210111,
@@ -93,6 +94,7 @@
     },
     {
       "filename": "dinero-assumeutxo-99677-v4.dat",
+      "manifest_filename": "dinero-assumeutxo-99677-v4.manifest.json",
       "height": 99677,
       "format_version": 4,
       "block_hash": "0000003863308eb65aff8a1915ef50febc74d834e444e56b26d89d987999268b",

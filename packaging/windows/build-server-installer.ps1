@@ -26,7 +26,6 @@ param(
     [string]$SnapshotManifestPath = '',
     [string]$SnapshotAssetName  = '',
     [string]$SnapshotFileName   = 'dinero-assumeutxo-210111-v6-full.dat',
-    [string]$SnapshotReleaseTag = 'v8.2.11',
     [switch]$SkipBuild,
     [switch]$CiOrchardQualification
 )
@@ -48,6 +47,10 @@ if ($CiOrchardQualification) {
 
 $ScriptDir   = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ProjectRoot = (Resolve-Path (Join-Path $ScriptDir '..\..')).Path
+
+# Every snapshot the builder downloads comes from the one store the catalog names.
+$SnapshotStore = ([string](Get-Content -Raw (Join-Path $ProjectRoot 'packaging\snapshot\desktop-inputs-candidate.json') | ConvertFrom-Json).store).TrimEnd('/')
+if (-not $SnapshotStore.StartsWith('https://')) { throw 'Snapshot catalog names no HTTPS snapshot store.' }
 $DistDir     = Join-Path $ScriptDir 'dist'
 $Stage       = Join-Path $DistDir 'server-installer-stage'
 
@@ -195,14 +198,14 @@ function Resolve-Snapshot {
     # Precedence:
     #   1. -SnapshotPath (explicit local file; for offline / mirrored builds)
     #   2. Cached copy at $DistDir\$SnapshotAssetName
-    #   3. Download $SnapshotAssetName from the v8 release tagged by -SnapshotReleaseTag.
+    #   3. Download $SnapshotAssetName from the snapshot store named in the catalog.
     #
     # Default is the height-210111 full-v6 snapshot. The daemon
     # verifies its checksum, selected header-chain commitment and burial.
     # Existing installs keep their prior dinero.conf and datadir snapshot, so an
     # in-progress older lifecycle is not rewritten by an installer upgrade. When
     # a future cut publishes a new snapshot height, bump
-    # -SnapshotAssetName + -SnapshotFileName + -SnapshotReleaseTag together.
+    # -SnapshotAssetName + -SnapshotFileName together.
 
     if ($SnapshotPath) {
         if (-not (Test-Path $SnapshotPath)) {
@@ -218,7 +221,7 @@ function Resolve-Snapshot {
 
     $cached = Join-Path $DistDir $SnapshotAssetName
     if (-not (Test-Path $cached)) {
-        $url = "https://github.com/DineroLabs/dinero-v8/releases/download/$SnapshotReleaseTag/$SnapshotAssetName"
+        $url = "$SnapshotStore/$SnapshotAssetName"
         Write-Host "Downloading AssumeUTXO snapshot from $url..."
         Invoke-WebRequest $url -OutFile $cached
     }
@@ -252,7 +255,7 @@ function Resolve-SnapshotManifest([string]$SnapshotSourcePath) {
     foreach ($asset in $assetCandidates) {
         $cached = Join-Path $DistDir $asset
         if (Test-Path $cached) { return $cached }
-        $url = "https://github.com/DineroLabs/dinero-v8/releases/download/$SnapshotReleaseTag/$asset"
+        $url = "$SnapshotStore/$asset"
         try {
             Write-Host "Downloading AssumeUTXO manifest from $url..."
             Invoke-WebRequest $url -OutFile $cached -ErrorAction Stop
@@ -269,7 +272,7 @@ function Resolve-PrimaryPublisherAsset([string]$SnapshotSourcePath, [string]$Ass
     if (Test-Path $adjacent) { return (Resolve-Path $adjacent).Path }
     $cached = Join-Path $DistDir $AssetName
     if (Test-Path $cached) { return $cached }
-    $url = "https://github.com/DineroLabs/dinero-v8/releases/download/$SnapshotReleaseTag/$AssetName"
+    $url = "$SnapshotStore/$AssetName"
     try { Invoke-WebRequest $url -OutFile $cached -ErrorAction Stop }
     catch {
         if (Test-Path $cached) { Remove-Item $cached -Force }
