@@ -1743,6 +1743,44 @@ void RuntimeIndexDelivery::ForgetWalletV3(WalletManager& wallet,UTXOIndex& index
         throw;
     }
 }
+std::optional<std::map<std::vector<uint8_t>,std::string>> RuntimeIndexDelivery::RowsBeforeEnrollmentV3(
+        WalletManager& wallet,UTXOIndex& index,uint64_t expected_session) {
+    const auto lease=wallet.AcquireDatabaseLease();
+    if(!wallet.SoleDatabaseLeaseHeld()||lease->Session()!=expected_session||!lease->Database()||
+       lease->TypedTransparentState()!=WalletManager::LegacyTransparentState::Absent)
+        Fail("Coverage v3 wallet owner changed");
+    {   // A wallet without its delivery identity has no rows, and gets none here.
+        Statement column(lease->Database(),"SELECT 1 FROM pragma_table_info('wallet_meta') WHERE name='runtime_delivery_id'");
+        const int rc=sqlite3_step(column.value);if(rc==SQLITE_DONE)return {};
+        if(rc!=SQLITE_ROW)Fail("Coverage v3 wallet identity unavailable");
+        Statement id(lease->Database(),"SELECT runtime_delivery_id FROM wallet_meta WHERE id=1");
+        if(sqlite3_step(id.value)!=SQLITE_ROW)Fail("Coverage v3 wallet identity unavailable");
+        if(sqlite3_column_type(id.value,0)==SQLITE_NULL)return {};
+    }
+    const auto owner=WalletIndexV3OwnerToken::Capture(*lease);
+    const auto paths=V3RecordedPaths(*lease);
+    std::lock_guard<std::recursive_mutex> index_lock(index.db_mutex_);
+    if(index.open_mode_!=UTXOIndex::OpenMode::FullArchiveV3MetadataOnly || !index.db_ ||
+       index.atomic_write_active_ || !sqlite3_get_autocommit(index.db_))
+        Fail("Coverage v3 metadata index unavailable");
+    std::map<std::vector<uint8_t>,std::string> unknown;
+    Statement rows(index.db_,"SELECT DISTINCT spk,path FROM wallet_utxos WHERE wallet_identity=? "
+        "AND typeof(spk)='blob' AND typeof(path)='text'");
+    owner.BindCurrentIdentity(rows.value,1,*lease);
+    int rc;bool any=false;
+    while((rc=sqlite3_step(rows.value))==SQLITE_ROW) {
+        any=true;
+        const auto* bytes=static_cast<const uint8_t*>(sqlite3_column_blob(rows.value,0));
+        const std::vector<uint8_t> script(bytes,bytes+sqlite3_column_bytes(rows.value,0));
+        if(!paths.contains(script))unknown.emplace(script,reinterpret_cast<const char*>(sqlite3_column_text(rows.value,1)));
+    }
+    if(rc!=SQLITE_DONE)Fail("Coverage v3 row inventory incomplete");
+    if(any)return unknown;
+    Statement receipt(index.db_,"SELECT 1 FROM wallet_index_receipts_v3 WHERE wallet_identity=?");
+    owner.BindCurrentIdentity(receipt.value,1,*lease);rc=sqlite3_step(receipt.value);
+    if(rc!=SQLITE_ROW&&rc!=SQLITE_DONE)Fail("Coverage v3 receipt unavailable");
+    return rc==SQLITE_ROW?std::optional(unknown):std::nullopt;
+}
 std::optional<RuntimeIndexProgress> RuntimeIndexDelivery::ReadForWalletV3(
         UTXOIndex& index,WalletManager::DatabaseLease& lease,bool* other_scripts) {
     if(!lease.Database() || lease.TypedTransparentState()==WalletManager::LegacyTransparentState::Absent)
@@ -2115,9 +2153,10 @@ RuntimeIndexProgress RuntimeOrdinaryDelivery::AdvanceCoverage(WalletManager& wal
          const auto pending=lease->ReadPendingPaymentsInTransaction(*pin);std::set<TxOutPoint> reserved;
          const auto reserve=[&](const TxOutPoint& point,uint64_t value,const std::vector<uint8_t>& script){
              const auto found=source.ObservedCoins().find(point);
-             if(!reserved.insert(point).second||found==source.ObservedCoins().end()||
+             // As in ReconcileCoverage: one that this record never had stays reserved.
+             if(!reserved.insert(point).second||(found!=source.ObservedCoins().end()&&
                 !std::any_of(found->second.begin(),found->second.end(),[&](const auto& coin){
-                    return coin.output.value.GetUna()==value&&coin.output.scriptPubKey==script;}))
+                    return coin.output.value.GetUna()==value&&coin.output.scriptPubKey==script;})))
                  Fail("Incremental encrypted pending input changed");
          };
          for(const auto& entry:ownership.current_inputs){uint256 hash;std::copy(entry.input.txid_wire.begin(),entry.input.txid_wire.end(),hash.begin());
@@ -2198,9 +2237,10 @@ WalletManager::BalanceSummary RuntimeOrdinaryDelivery::ReadCoverageBalance(Walle
     const auto reserve=[&](const std::string& id,uint32_t n,uint64_t value,const std::vector<uint8_t>& script){
         const TxOutPoint point{TxId(uint256::FromHexUnsafe(id)),n};
         const auto observed=source.ObservedCoins().find(point);
+        // As in ReconcileCoverage: one that this record never had stays reserved.
         if(point.txid.AsUint256().GetHex()!=id||!reservations.insert(id+":"+std::to_string(n)).second||
-           observed==source.ObservedCoins().end()||!std::any_of(observed->second.begin(),observed->second.end(),[&](const auto& coin){
-               return coin.output.value.GetUna()==value&&coin.output.scriptPubKey==script;}))
+           (observed!=source.ObservedCoins().end()&&!std::any_of(observed->second.begin(),observed->second.end(),[&](const auto& coin){
+               return coin.output.value.GetUna()==value&&coin.output.scriptPubKey==script;})))
             Fail("Balance pending input ownership changed");
     };
     for(const auto& input:ownership.current_inputs){uint256 hash;

@@ -89,7 +89,8 @@ def migrate(node, account):
 def prepare(owner, notes):
     """A wallet with public DIN and old private coins. Returns its addresses."""
     assert owner.rpc("wallet.createhd", [owner.wallet, 12, "", owner.password])["success"]
-    assert owner.rpc("wallet.unlock", [owner.password, 3600])["success"]
+    if owner.password:
+        assert owner.rpc("wallet.unlock", [owner.password, 3600])["success"]
     owner.refresh_wallet_binding()
     public = owner.rpc("wallet.getnewaddress", ["taproot", "regtest"])["address"]
     owner.generate(101, public)

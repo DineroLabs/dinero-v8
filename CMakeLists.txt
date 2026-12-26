@@ -1587,7 +1587,7 @@ if(BUILD_TESTING AND DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod AND TARGET 
       LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
   endforeach()
   # An older copy of the wallet or of the chain data catches up; a rescan changes nothing.
-  foreach(case file only chain gone rescan)
+  foreach(case file only plain chain gone rescan)
     add_test(NAME DineroOlderCopy_${case} COMMAND python3 -B
       "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_older_copy.py"
       $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> --case ${case})
@@ -1595,7 +1595,7 @@ if(BUILD_TESTING AND DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod AND TARGET 
       LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
   endforeach()
   if(TARGET test_orchard_wallet_cycle_daemon)
-    foreach(case file-v3 chain-v3 gone-v3)
+    foreach(case file-v3 before-v3 plain-v3 chain-v3 gone-v3)
       add_test(NAME DineroOlderCopy_${case} COMMAND python3 -B
         "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_older_copy.py"
         $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir>

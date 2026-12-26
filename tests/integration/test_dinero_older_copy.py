@@ -7,10 +7,16 @@ show all of that again by itself and go on; the user only gives the password.
 
   file      The whole wallets folder of some blocks ago comes back.
   only      Only the wallet's own file. The store of its quantum-safe keys stays.
+  plain     As `only`, for a wallet without a password. No coin came to its
+            newest quantum-safe address so far.
   chain     The chain data comes back, and the wallet is the newer one.
   gone      The chain data is deleted. The wallet's last block has lost its
             place in the chain meanwhile, and no other node has it any more.
   file-v3   As `file`, in a folder with the upgraded wallet index.
+  before-v3 As `file-v3`, and the copy is from before that upgrade. The wallet
+            gave out more new addresses since than the upgrade itself prepares.
+  plain-v3  As `before-v3`, for a wallet without a password. Only the wallet's
+            own file comes back, so its quantum-safe keys are newer.
   chain-v3  As `chain`, in such a folder.
   gone-v3   As `gone`, in such a folder. The new one has to be upgraded again,
             and the wallet says so.
@@ -55,7 +61,8 @@ def patient(node, *call):
 
 def open_wallet(node):
     patient(node, "wallet.open", [node.wallet])
-    assert node.rpc("wallet.unlock", [node.password, 3600])["success"]
+    if node.password:
+        assert node.rpc("wallet.unlock", [node.password, 3600])["success"]
     node.refresh_wallet_binding()
 
 
@@ -145,7 +152,7 @@ def put_back(node, case):
         for folder in CHAIN_DATA:
             shutil.rmtree(node.datadir / folder)
         return
-    if case == "only":
+    if case in ("only", "plain", "plain-v3"):
         for file in (node.datadir / "wallets").glob(f"wallet_{node.wallet}.db*"):
             file.unlink()
         for file in (older / "wallets").glob(f"wallet_{node.wallet}.db*"):
@@ -169,6 +176,8 @@ def run(args, stack):
     owner = PeerNode(args.daemon, args.storage_migrator, "owner", [miner])
     begin(miner)
     owner.pow_profile = miner.pow_profile
+    if args.case.startswith("plain"):
+        owner.password = ""
     begin(owner)
     public, old, _ = prepare(owner, [(3, 400000), (17, 300000)])
     together(miner, owner)
@@ -176,6 +185,9 @@ def run(args, stack):
         rescan(owner, miner, public, old)
         return
     owner.stop()
+    early = args.case in ("before-v3", "plain-v3")
+    if early:
+        shutil.copytree(owner.datadir / "wallets", owner.root / "older" / "wallets")
     if args.case.endswith("v3"):
         upgrade_index(owner, args.index_upgrade)
         owner.start()  # The wallet's history moves into the new index first.
@@ -183,7 +195,7 @@ def run(args, stack):
         open_wallet(owner)
         settled(owner)
         owner.stop()
-    for folder in () if args.case.startswith("gone") else CHAIN_DATA if args.case.startswith("chain") else ("wallets",):
+    for folder in () if early or args.case.startswith("gone") else CHAIN_DATA if args.case.startswith("chain") else ("wallets",):
         shutil.copytree(owner.datadir / folder, owner.root / "older" / folder)
     owner.start()
     together(owner, miner)
@@ -191,7 +203,10 @@ def run(args, stack):
     settled(owner)
 
     paid = owner.ready("spend", request(owner, 3, 2, [(old[17], 150000)], []), check_restart=False)
-    later = [patient(owner, "wallet.getnewaddress", [kind, "regtest"])["address"] for kind in ("taproot", "p2mr") * 2]
+    later = [patient(owner, "wallet.getnewaddress", [kind, "regtest"])["address"] for kind in
+             (("taproot",) * 4 + ("p2mr",) if args.case.startswith("plain") else ("taproot", "p2mr") * 2)]
+    if early:
+        later += [patient(owner, "wallet.getnewaddress", ["taproot", "regtest"])["address"] for _ in range(20)]
     assert paid in owner.rpc("getblock", [owner.mine(later[1]), 1])["tx"]
     patient(owner, "wallet.sendtoaddress", [ELSEWHERE, 1.5])
     owner.mine(later[3])
@@ -233,7 +248,7 @@ def run(args, stack):
     comes_to(owner, had, "everything from after the copy")
     print("PASS everything from after the copy is there again", flush=True)
 
-    for address in (later[3], later[0]):
+    for address in (later[4 if args.case.startswith("plain") else 3], later[0]):
         owner.mine(address)
         together(miner, owner)
         now = settled(owner)
@@ -259,7 +274,9 @@ def main():
     parser.add_argument("storage_migrator")
     parser.add_argument("index_upgrade", nargs="?", type=Path,
                         help="test_orchard_wallet_cycle_daemon, for its offline index upgrade")
-    parser.add_argument("--case", choices=("file", "only", "chain", "gone", "file-v3", "chain-v3", "gone-v3", "rescan"), required=True)
+    parser.add_argument("--case", choices=("file", "only", "plain", "chain", "gone", "file-v3", "before-v3", "plain-v3",
+                                           "chain-v3", "gone-v3",
+                                           "rescan"), required=True)
     parser.add_argument("--keep", action="store_true", help="keep the node folders")
     args = parser.parse_args()
     if args.case.endswith("v3") and not args.index_upgrade:

@@ -274,6 +274,17 @@ TEST(WalletScriptReconciliation, CurrentOrchardReservationMatchesTheRecordOrStay
         EXPECT_EQ(OrchardCreationBytes(f.Account(17).account),account);
         EXPECT_EQ(f.Snapshot().find(f.funding.txid.GetHex())!=std::string::npos,input!=Input::Unknown);
         if(input==Input::Unknown)EXPECT_FALSE(index->Index().GetUTXO(point.txid,point.vout));
+        if(input==Input::Different)continue;
+        // The balance is read by the same rule, and so is the next block taken in.
+        using Access=RuntimeOriginProjectionTestAccess;
+        const auto fresh=CaptureScriptCoverage(f);ASSERT_TRUE(fresh.ok());
+        {const auto prepared=Access::PrepareCoverage(use->Wallet(),**fresh);
+         const auto selected=f.f.service->AcquireBlockIngressActivationLock();
+         EXPECT_NO_THROW(Access::ReadBalance(use->Wallet(),index->Index(),**fresh,*prepared,use->Wallet().current(),[]{}));}
+        f.MineEmpty();const auto next=CaptureScriptCoverage(f);ASSERT_TRUE(next.ok());
+        const auto prepared=Access::PrepareCoverage(use->Wallet(),**next);
+        const auto selected=f.f.service->AcquireBlockIngressActivationLock();
+        EXPECT_NO_THROW(Access::Advance(use->Wallet(),index->Index(),**next,*prepared,[]{}));
     }
 }
 TEST(WalletScriptCoverage, CatalogInventoryUsesCallerSnapshotWithoutCommit) {

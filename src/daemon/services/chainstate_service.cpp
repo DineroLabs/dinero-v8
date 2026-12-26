@@ -7522,7 +7522,8 @@ bool ChainstateService::continueRestoredOrchardAccount0(WalletManager& wallet,ui
     return false;
 }
 
-void ReissueKnownAddresses(WalletManager&,UTXOIndex&,uint64_t session);
+void TakeBackP2MRKeys(WalletManager&,uint64_t session);
+void ReissueKnownAddresses(WalletManager&,const std::map<std::vector<uint8_t>,std::string>&,uint64_t session);
 StatusOr<std::shared_ptr<const RuntimeEnrolledWalletRecoveryResult>>
 ChainstateService::resumeRuntimeWalletRecoveryIfNeededImpl(WalletManager& wallet, UTXOIndex& index,
         uint64_t expected_session,size_t legacy_material_limit_bytes) {
@@ -7652,8 +7653,10 @@ ChainstateService::resumeRuntimeWalletRecoveryIfNeededImpl(WalletManager& wallet
                                  "reading its public coins again\n";
                 }
             }
-            if(RuntimeOrdinaryDelivery::CoverageRequiredForWallet(wallet,index,session))
-                ReissueKnownAddresses(wallet,index,session);
+            if(RuntimeOrdinaryDelivery::CoverageRequiredForWallet(wallet,index,session)) {
+                TakeBackP2MRKeys(wallet,session);
+                ReissueKnownAddresses(wallet,RuntimeIndexDelivery::UnknownScripts(index),session);
+            }
         }
         const ChainstateRuntimeRecoverySource recovery_source(*this,legacy_material_limit_bytes);
         return std::make_shared<const RuntimeEnrolledWalletRecoveryResult>(
@@ -7794,13 +7797,22 @@ void IssueP2MRAddress(WalletManager& wallet,WalletManager::DatabaseLease& lease,
     lease.CompleteP2MRIssuance(seed,path,0,wallet::BuildP2MRScriptPubKey(issued.merkle_root));
 }
 
+// The store of the quantum-safe keys can be newer than the wallet file. A wallet
+// with a password takes such keys back when it is unlocked, one without a
+// password here, before its public coins are read again.
+void TakeBackP2MRKeys(WalletManager& wallet,uint64_t session) {
+    const auto lease=wallet.AcquireDatabaseLease();
+    if(lease->Session()!=session)throw std::runtime_error("P2MR key wallet changed");
+    lease->AuthenticateP2MRInventory(*lease->CopyRecoverySeed(session));
+}
+
 // An older copy of the wallet file lacks the addresses that were given out after
 // it was made. The wallet index of the folder still has their coins and names
 // their paths: the ones that the wallet's own seed proves are issued again.
 // Every other unknown row stays refused.
-void ReissueKnownAddresses(WalletManager& wallet,UTXOIndex& index,uint64_t session) {
+void ReissueKnownAddresses(WalletManager& wallet,const std::map<std::vector<uint8_t>,std::string>& known,
+        uint64_t session) {
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
-    const auto known=RuntimeIndexDelivery::UnknownScripts(index);
     if(known.empty())return;
     size_t issued=wallet.ReissueTaprootAddresses(known);
     const std::string chain="m/88'/1448'/0'/0/";
@@ -7832,11 +7844,19 @@ void ReissueKnownAddresses(WalletManager& wallet,UTXOIndex& index,uint64_t sessi
             IssueP2MRAddress(wallet,*lease,*seed,idx);
         }
     }
-    std::cerr << "[ChainstateService] The wallet file is older than its coins: "
+    if(issued)std::cerr << "[ChainstateService] The wallet file is older than its coins: "
               << known.size() << " unknown scripts, " << issued << " addresses given out again\n";
 #else
-    (void)wallet;(void)index;(void)session;
+    (void)wallet;(void)known;(void)session;
 #endif
+}
+
+// An older wallet file does not know which of its addresses were used since: it
+// looks for them as a wallet does that was restored from its words.
+void SearchUsedAddressesV3(WalletManager& wallet) {
+    if(!wallet::DecodeRestoreRecovery(wallet.getSetting(wallet::kRestoreRecoverySetting)))
+        wallet.setSetting(wallet::kRestoreRecoverySetting,
+            wallet::EncodeRestoreRecovery({"native_v3","in_progress","",false}));
 }
 
 // v8.2.4 (#939): issue every P2MR pool index an open native v3 target owes,
@@ -7920,26 +7940,6 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
                !UtreexoRpcSnapshotUnderLock().ok())return Status::Invalid;
             storage::RequireFullOrchardStorage(*chain_db_);
         }
-        // #939 phase 2: a native-complete wallet whose receive (or change)
-        // pool ran low extends here, in the runtime worker, never inline in
-        // an RPC. The extension needs the seed, so a locked wallet keeps its
-        // per-block delivery and extends after the next unlock. Its durable
-        // Pending then takes the same coverage/reconcile path as enrollment.
-        if(state==WalletManager::LegacyTransparentState::Complete && native && !wallet.isWalletLocked()) {
-            auto lease=wallet.AcquireDatabaseLease();
-            if(!wallet.SoleDatabaseLeaseHeld() || lease->Session()!=session ||
-               wallet.getUTXOIndex()!=nullptr)return Status::Invalid;
-            // A refused extension rolled back whole: the wallet is still
-            // Complete over its sealed domain, so keep delivering to it and
-            // retry on a later pass.
-            try {
-                if(lease->NativeV3PoolNeedsExtension() &&
-                   lease->BeginNativePoolExtensionV3(metadata_index,session))
-                    state=WalletManager::LegacyTransparentState::Pending;
-            } catch(const std::exception& e) {
-                std::cerr << "[ChainstateService] Native v3 address pool extension deferred: " << e.what() << "\n";
-            }
-        }
         // The two stores can differ by one event after an interrupted
         // index-first commit. Everything else means that one of them is older.
         const auto fit=[](const RuntimeIndexProgress& index,const RuntimeIndexProgress& wallet_rows) {
@@ -7965,25 +7965,54 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
                 ordinary_before=RuntimeOrdinaryDelivery::ReadForWallet(wallet,session);
             const bool apart=index_before && (other_scripts || !ordinary_before || !fit(*index_before,*ordinary_before));
             if((!index_before || apart) && !wallet.isWalletLocked() && RecordEndsAtSyncedTip() &&
-               (!apart || v3_renewed_session_.exchange(session)!=session)) {
+               (!apart || v3_renewed_session_!=session)) {
+                TakeBackP2MRKeys(wallet,session);
                 if(apart) {
-                    // An older wallet file does not know which of its addresses
-                    // were used since: it looks for them as a restored one does.
-                    if(native && (!ordinary_before || index_before->cursor.sequence>ordinary_before->cursor.sequence) &&
-                       !wallet::DecodeRestoreRecovery(wallet.getSetting(wallet::kRestoreRecoverySetting)))
-                        wallet.setSetting(wallet::kRestoreRecoverySetting,
-                            wallet::EncodeRestoreRecovery({"native_v3","in_progress","",false}));
+                    if(native && (!ordinary_before || index_before->cursor.sequence>ordinary_before->cursor.sequence))
+                        SearchUsedAddressesV3(wallet);
                     RuntimeIndexDelivery::ForgetWalletV3(wallet,metadata_index,session);
                 }
                 auto lease=wallet.AcquireDatabaseLease();
                 if(!wallet.SoleDatabaseLeaseHeld() || lease->Session()!=session)return Status::Invalid;
                 lease->RequireNewIndexCoverageV3(metadata_index,session);
+                if(apart)v3_renewed_session_=session;
                 state=WalletManager::LegacyTransparentState::Pending;
                 std::cerr << "[ChainstateService] " << (apart?"The wallet file and the wallet index do not fit"
                     :"The wallet index of this folder is new") << ": reading the wallet's history again\n";
             } else if(apart)return Status::Invalid;
         }
+        // #939 phase 2: a native-complete wallet whose receive (or change)
+        // pool ran low extends here, in the runtime worker, never inline in
+        // an RPC. The extension needs the seed, so a locked wallet keeps its
+        // per-block delivery and extends after the next unlock. Its durable
+        // Pending then takes the same coverage/reconcile path as enrollment.
+        if(state==WalletManager::LegacyTransparentState::Complete && native && !wallet.isWalletLocked()) {
+            auto lease=wallet.AcquireDatabaseLease();
+            if(!wallet.SoleDatabaseLeaseHeld() || lease->Session()!=session ||
+               wallet.getUTXOIndex()!=nullptr)return Status::Invalid;
+            // A refused extension rolled back whole: the wallet is still
+            // Complete over its sealed domain, so keep delivering to it and
+            // retry on a later pass.
+            try {
+                if(lease->NativeV3PoolNeedsExtension() &&
+                   lease->BeginNativePoolExtensionV3(metadata_index,session))
+                    state=WalletManager::LegacyTransparentState::Pending;
+            } catch(const std::exception& e) {
+                std::cerr << "[ChainstateService] Native v3 address pool extension deferred: " << e.what() << "\n";
+            }
+        }
         if(state==WalletManager::LegacyTransparentState::Absent) {
+            TakeBackP2MRKeys(wallet,session);
+            // The index can have rows of this wallet already. Its file is then an
+            // older copy, from before it was certified here. It gets the addresses
+            // that those rows name, and is certified like a new one.
+            if(const auto rows=RuntimeIndexDelivery::RowsBeforeEnrollmentV3(wallet,metadata_index,session)) {
+                ReissueKnownAddresses(wallet,*rows,session);
+                if(native)SearchUsedAddressesV3(wallet);
+                RuntimeIndexDelivery::ForgetWalletV3(wallet,metadata_index,session);
+                std::cerr << "[ChainstateService] The wallet file is older than the wallet index: "
+                             "reading the wallet's history again\n";
+            }
             auto lease=wallet.AcquireDatabaseLease();
             if(!wallet.SoleDatabaseLeaseHeld() || lease->Session()!=session ||
                wallet.getUTXOIndex()!=nullptr)return Status::Invalid;

@@ -52,6 +52,11 @@ public:
     // Removes this wallet's rows and receipt, and no other wallet's. The next
     // coverage reads them from the chain again.
     static void ForgetWalletV3(WalletManager&,UTXOIndex& metadata_index,uint64_t expected_session);
+    // For a wallet that was not certified on this index so far: nothing unless
+    // the index has a receipt or rows of it. Then the scripts of those rows that
+    // the wallet file has no address for, as UnknownScripts gives them.
+    static std::optional<std::map<std::vector<uint8_t>,std::string>> RowsBeforeEnrollmentV3(
+        WalletManager&,UTXOIndex& metadata_index,uint64_t expected_session);
     // The scripts of the index rows that the wallet file has no address for,
     // each with the path that its row names. Nothing about them is proved here.
     static std::map<std::vector<uint8_t>,std::string> UnknownScripts(UTXOIndex&);
