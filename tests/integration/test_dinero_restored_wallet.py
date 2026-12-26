@@ -148,7 +148,10 @@ def restored(node, owner, words, index_upgrade):
             assert refused.rpc_message.startswith("Snapshot-aware wallet recovery is required"), refused.rpc_message
             assert "synced from the first block" in refused.rpc_message, refused.rpc_message
         assert not list((node.datadir / "wallets").glob("*.db")), "the refused restore left a wallet"
-    assert node.rpc("wallet.restore", ask)["success"]
+    done = node.rpc("wallet.restore", ask)
+    assert done["success"]
+    # Without the older blocks its public coins are missing: said, not hidden.
+    assert ("does not have the older blocks" in done.get("warning", "")) == bool(node.snapshot), done.get("warning")
     assert node.rpc("wallet.encrypt", [node.password])["success"]
     assert node.rpc("wallet.unlock", [node.password, 3600])["success"]
     node.refresh_wallet_binding()
@@ -164,6 +167,33 @@ def recover(node):
             assert "Recovery requires" in error.rpc_message, error.rpc_message
             return False
     node.wait(complete, f"{node.name}: the private coins from the words", 180)
+
+
+def rescan_is_refused(node, owner, public):
+    """The scan button on a node without the older blocks gives the reason and leaves the coins alone."""
+    node.wait(lambda: node.tip() == owner.tip(), "the owner's block", 120)
+    def created():
+        try:
+            return node.rpc("wallet.createhd", [node.wallet, 12, "", node.password])["success"]
+        except RpcError:  # Until the node has checked its private history.
+            return False
+    node.wait(created, "a new wallet on the snapshot node")
+    assert node.rpc("wallet.unlock", [node.password, 3600])["success"]
+    node.refresh_wallet_binding()
+    mine = node.rpc("wallet.getnewaddress", ["taproot", "regtest"])["address"]
+    owner.rpc("wallet.sendtoaddress", [mine, 1.0])
+    owner.mine(public)
+    node.wait(lambda: node.tip() == owner.tip(), "the block with its public coin")
+    def coins():
+        return node.rpc("wallet.getbalance")["total"], node.rpc("wallet.listunspent")
+    node.wait(lambda: coins()[0] == 1.0, "its public coin")
+    had = coins()
+    for start in ([], [node.tip()[0] // 2]):
+        try:
+            raise AssertionError(node.rpc("wallet.rescanblockchain", start))
+        except RpcError as refused:
+            assert "does not have the older blocks" in refused.rpc_message, refused.rpc_message
+        assert coins() == had, (coins(), had)
 
 
 def run(args, stack):
@@ -200,6 +230,11 @@ def run(args, stack):
         assert balance(owner, ACCOUNT)[1:] == (0, 0, 0)
         print(f"PASS {case}: it spends, and both wallets agree ({time.monotonic() - began:.0f} s)", flush=True)
         node.stop()
+        if case == "after":
+            node = begin(Node(args, "scan", [owner], after, owner))
+            rescan_is_refused(node, owner, public)
+            node.stop()
+            print("PASS a scan the node cannot do is refused with the reason, and the coins stay", flush=True)
 
 
 def main():

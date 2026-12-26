@@ -42,9 +42,13 @@ QString privateCovenantJournalKey(const QString& dataDir, const QString& walletN
 // Names are compared case-insensitively after normalization.
 QString uniqueRestoreName(const QString& base, const QStringList& existing);
 
-enum class RestoreErrorKind { None, NameExists, Other };
-// Classifies a wallet.restore error; NameExists means the daemon refused to overwrite.
+enum class RestoreErrorKind { None, NameExists, NeedsFullHistory, Other };
+// Classifies a wallet.restore error; NameExists means the daemon refused to overwrite,
+// NeedsFullHistory that this node started from a snapshot and lacks the older blocks.
 RestoreErrorKind classifyRestoreError(const QString& error);
+
+// What to tell the user after a NeedsFullHistory refusal.
+QString restoreNeedsFullHistoryText();
 
 // The question asked before a restore. A phrase restores Taproot and P2MR
 // addresses; the restore checks P2MR addresses until 20 in a row are unused.

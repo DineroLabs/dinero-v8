@@ -1539,10 +1539,11 @@ bool RestoreSeedPage::validatePage() {
     bool success = false;
     bool responded = false;
     bool nameExists = false;
+    bool needsFullHistory = false;
     QString p2mrWarning;
     
     connect(walletWizard->rpcClient(), &RpcClient::rpcResult, &loop,
-      [this, walletWizard, walletName, &loop, &success, &responded, &nameExists, &p2mrWarning](const QString& method, const QJsonValue& result) {
+      [this, walletWizard, walletName, &loop, &success, &responded, &nameExists, &needsFullHistory, &p2mrWarning](const QString& method, const QJsonValue& result) {
         if (method != "wallet.restore") return;
         responded = true;
         
@@ -1570,7 +1571,9 @@ bool RestoreSeedPage::validatePage() {
                 : QString("⚠️ Wallet '%1' restored, but not everything was recovered").arg(walletName));
           } else {
             const QString error = obj["error"].toString();
-            nameExists = classifyRestoreError(error) == RestoreErrorKind::NameExists;
+            const auto kind = classifyRestoreError(error);
+            nameExists = kind == RestoreErrorKind::NameExists;
+            needsFullHistory = kind == RestoreErrorKind::NeedsFullHistory;
             lblStatus_->setText(obj["error_code"].toString() == "snapshot_bootstrap_pending"
                 ? QStringLiteral("⏳ Your node is still loading its starting snapshot. Nothing was changed. "
                                  "Try the restore again in a few minutes.")
@@ -1581,11 +1584,13 @@ bool RestoreSeedPage::validatePage() {
       });
 
     connect(walletWizard->rpcClient(), &RpcClient::rpcError, &loop,
-      [this, &loop, &responded, &nameExists](const QString& method, int code, const QString& message) {
+      [this, &loop, &responded, &nameExists, &needsFullHistory](const QString& method, int code, const QString& message) {
         if (method != "wallet.restore") return;
         Q_UNUSED(code);
         responded = true;
-        nameExists = classifyRestoreError(message) == RestoreErrorKind::NameExists;
+        const auto kind = classifyRestoreError(message);
+        nameExists = kind == RestoreErrorKind::NameExists;
+        needsFullHistory = kind == RestoreErrorKind::NeedsFullHistory;
         lblStatus_->setText(message.contains("still loading its starting snapshot", Qt::CaseInsensitive)
             ? QStringLiteral("⏳ Your node is still loading its starting snapshot. Nothing was changed. "
                              "Try the restore again in a few minutes.")
@@ -1624,6 +1629,8 @@ bool RestoreSeedPage::validatePage() {
                && w->visitedIds().first() != w->currentId())
           w->back();
       });
+    } else if (needsFullHistory) {
+      lblStatus_->setText("⚠️ " + restoreNeedsFullHistoryText());
     }
     
     return success;

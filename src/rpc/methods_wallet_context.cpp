@@ -7881,7 +7881,12 @@ din::Json rpc_context_wallet_rescanblockchain(const ExecutionContext& ctx, const
             chain_view ? &*chain_view : nullptr);
 
         if (!rescan_ok) {
-            result["error"] = "Block-scanning rescan failed";
+            // The scan is one database transaction: a failed one changed no coin.
+            std::string failure = "Block-scanning rescan failed";
+            if (chainstate->FullNodeStartedFromOrchardSnapshot())
+                failure += ". This node was started from a snapshot and does not have the older blocks a full rescan "
+                           "reads. The wallet's coins and balance were not changed.";
+            result["error"] = failure;
             return result;
         }
 
@@ -8959,6 +8964,13 @@ din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Jso
 
     if (result.isMember("success") && result["success"].asBool()) {
         result["orchard_account0_recovery"] = "automatic_after_unlock";
+        if (!rescan_requested) {
+            const auto source = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.daemon->chainstate);
+            if (source && source->FullNodeStartedFromOrchardSnapshot())
+                result["warning"] = "This node was started from a snapshot and does not have the older blocks, so it "
+                                    "cannot show this wallet's public coins. The coins are safe. Restore the words on "
+                                    "a node that was synced from the first block to see them.";
+        }
         if (native_v3_recovery) {
             result["history_recovery"] = "native_v3_after_unlock";
         } else if (rescan_requested) {
