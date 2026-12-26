@@ -1099,6 +1099,7 @@ void P2PService::StartSchedulerTickLoop() {
 #endif
 
         while (scheduler_tick_running_.load(std::memory_order_relaxed)) {
+            bool more_to_connect = false;
             MaybeRemeasureStun();
             if (auto* ctx = DaemonContext::instance()) {
                 if (ctx->header_sync) {
@@ -1193,7 +1194,7 @@ void P2PService::StartSchedulerTickLoop() {
                 // restarts anything.
                 if (ctx->chainstate) {
                     ctx->chainstate->CheckHangWatchdog();
-                    ctx->chainstate->PumpReplayMetadataRecovery();
+                    more_to_connect = ctx->chainstate->PumpReplayMetadataRecovery();
                 }
 
                 // P1 reorg fix: Periodic ActivateBestChain safety net (every 30s).
@@ -1315,7 +1316,9 @@ void P2PService::StartSchedulerTickLoop() {
 
                 MaybeRepeatWaitingPayments(now);
             }
-            std::this_thread::sleep_for(scheduler_tick_interval_);
+            // Stored blocks of a better branch are waiting: come back soon.
+            std::this_thread::sleep_for(more_to_connect ? std::chrono::milliseconds(250)
+                                                        : scheduler_tick_interval_);
         }
 
         if (logger_interface_) {

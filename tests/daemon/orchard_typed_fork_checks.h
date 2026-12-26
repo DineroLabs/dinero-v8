@@ -1192,6 +1192,15 @@ TEST(OrchardBranchReplay, ALongBetterBranchIsEnteredWithItsFirstBlocks) {
     EXPECT_EQ(f.f.service->GetActiveTip()->hash,s.later.back())<<"stopped at "<<f.f.service->GetActiveTip()->height;
     EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
 }
+// The rest of such a branch is on disk already. Nothing else asks for these
+// blocks again, so one maintenance step has to bring in all of them.
+TEST(OrchardBranchReplay, OneMaintenanceStepFollowsTheWholeBetterBranch) {
+    CatalogCommitmentFromActivation catalog;CanonicalPoolFixture f;f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+    OneBlockOrphanSwitch s;ASSERT_NO_FATAL_FAILURE(s.Build(f,113));ASSERT_EQ(s.later.size(),5u);
+    f.f.service->PumpReplayMetadataRecovery();
+    EXPECT_EQ(f.f.service->GetActiveTip()->hash,s.later.back())<<"stopped at "<<f.f.service->GetActiveTip()->height;
+    EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
+}
 // A record that is only still to come is not damage of the node's own data.
 TEST(OrchardBranchReplay, ForkBranchWaitsForARecordThatIsStillToCome) {
     CatalogCommitmentFromActivation catalog;CanonicalPoolFixture f;f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());

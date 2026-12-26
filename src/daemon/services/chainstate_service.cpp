@@ -12521,12 +12521,19 @@ bool ChainstateService::QueueReplayMetadataResponse(
     return true;
 }
 
-void ChainstateService::PumpReplayMetadataRecovery() {
+bool ChainstateService::PumpReplayMetadataRecovery() {
     // The existing P2P maintenance tick reaches this before its height-only
     // safety net. Parent preparation applies to stateful nodes too and must
     // not be confused with completion of CSN metadata recovery.
-    PumpActivationParentRetry(std::chrono::steady_clock::now());
-    if (!GetConfig().utreexo_stateless || !chain_db_) return;
+    // After a switch to a longer branch the rest of it is on disk, each attempt
+    // connects one block, and no arriving block asks for the next. Go on while
+    // it gets further, but not for long: this thread has other work too.
+    bool advanced = false;
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    do {
+        advanced = PumpActivationParentRetry(std::chrono::steady_clock::now());
+    } while (advanced && std::chrono::steady_clock::now() < until);
+    if (!GetConfig().utreexo_stateless || !chain_db_) return advanced;
     {
         std::lock_guard<AnnotatedRecursiveMutex> guard(activation_mutex_);
         // Operational activation cooldown is not branch abandonment. Keep
@@ -12582,7 +12589,7 @@ void ChainstateService::PumpReplayMetadataRecovery() {
     // Retry branch selection after repair even for equal-height/heavier-work
     // branches, which the generic height-ahead safety net does not cover.
     if (replay_metadata_retry_activation_.exchange(false)) ActivateBestChain();
-    if (!p2p_service_ || !replay_metadata_recovery_.HasPending()) return;
+    if (!p2p_service_ || !replay_metadata_recovery_.HasPending()) return advanced;
     std::vector<std::string> peers;
     const auto connected = p2p_service_->GetConnectedPeers();
     for (bool bridge : {true, false}) {
@@ -12596,6 +12603,7 @@ void ChainstateService::PumpReplayMetadataRecovery() {
         if (!p2p_service_->get().send_to_peer(attempt->peer, CreateBlockGetDataMessage(attempt->hash.GetHex())))
             replay_metadata_recovery_.Finish(*attempt, false, ReplayMetadataRecoveryQueue::Clock::now());
     }
+    return advanced;
 }
 
 void ChainstateService::HandleNotFoundFromPeer(const std::string& peer_addr,
@@ -13339,18 +13347,18 @@ bool ChainstateService::ActivationParentPlan::Snapshot::operator==(const Snapsho
         generation.state==other.generation.state && generation.value==other.generation.value;
 }
 
-void ChainstateService::PumpActivationParentRetry(std::chrono::steady_clock::time_point now) {
+bool ChainstateService::PumpActivationParentRetry(std::chrono::steady_clock::time_point now) {
     // A nested maintenance call cannot release its caller's selected lock.
     // Keep the request until a genuine root tick can perform detached replay.
-    if(activation_mutex_.HeldByCurrentThread()) return;
+    if(activation_mutex_.HeldByCurrentThread()) return false;
     // Keep the service, database and selected owners alive through the root
     // retry, and refuse new work after shutdown closes admission.
     std::optional<SelectedReadUse> use;
-    try { use.emplace(weak_from_this().lock()); } catch (...) { return; }
+    try { use.emplace(weak_from_this().lock()); } catch (...) { return false; }
     std::string work_before;
     {
         std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
-        if(!activation_parent_retry_candidate_ || now<activation_parent_retry_after_) return;
+        if(!activation_parent_retry_candidate_ || now<activation_parent_retry_after_) return false;
         if(active_tip_) work_before=active_tip_->chainwork;
         std::lock_guard<std::recursive_mutex> graph(dinero::g_block_index_mutex);
         const auto wanted=*activation_parent_retry_candidate_;
@@ -13363,7 +13371,7 @@ void ChainstateService::PumpActivationParentRetry(std::chrono::steady_clock::tim
         if(!candidate || HasInvalidAncestor(candidate) ||
             (active_tip_ && chainwork::CompareWork(candidate->chainwork,active_tip_->chainwork)<=0)) {
             activation_parent_retry_candidate_.reset();
-            return;
+            return false;
         }
         // One maintenance attempt per thirty seconds, even if a new candidate
         // replaces the request or detached validation fails. Explicit ingress
@@ -13373,16 +13381,17 @@ void ChainstateService::PumpActivationParentRetry(std::chrono::steady_clock::tim
     // Neither the selected nor graph lock crosses independent parent replay.
     // Keep the request through operational failure and activation cooldown;
     // the next tick retires it only after selection/removal/invalidity above.
-    ActivateBestChain();
+    const bool tried=ActivateBestChain();
     // The wait is for attempts that lead nowhere. One that brought more work
-    // must not hold back the next switch, which can come within seconds.
+    // must not hold back the next switch, which can come within seconds. Nor
+    // must one that could not even start because another thread was at it.
     std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
-    if(active_tip_ && chainwork::CompareWork(active_tip_->chainwork,work_before)>0) {
-        activation_parent_retry_after_={};
-    }
+    const bool advanced=active_tip_ && chainwork::CompareWork(active_tip_->chainwork,work_before)>0;
+    if(advanced || !tried) activation_parent_retry_after_={};
+    return advanced;
 }
 
-void ChainstateService::ActivateBestChain() {
+bool ChainstateService::ActivateBestChain() {
     // Recursive callers retain their entire transition lock. They may consume
     // an already prepared exact parent, but may not release somebody else's
     // lock to validate a new fork. A root activation pass performs that work.
@@ -13391,7 +13400,7 @@ void ChainstateService::ActivateBestChain() {
     // catalog. Keep peer handlers and scheduler ticks from rebuilding that
     // catalog concurrently while another root is still completing/binding it.
     std::unique_lock<std::mutex> preparation(activation_prepare_mutex_,std::defer_lock);
-    if(may_prepare && !preparation.try_lock())return;
+    if(may_prepare && !preparation.try_lock())return false;
     // Compact entry audits need a completed selected inverse even before the
     // replacement planner has captured its independently verified old branch.
     // Capture/proof completion remains outside the selected transition lock.
@@ -13408,7 +13417,7 @@ void ChainstateService::ActivateBestChain() {
         }
         if(needs_inverse) {
             inverse=PrepareSelectedOrchardInverse();
-            if(!inverse)return;
+            if(!inverse)return true;
         }
     }
     // A block that turns out to be invalid, or a damaged copy of one, must not
@@ -13429,6 +13438,7 @@ void ChainstateService::ActivateBestChain() {
         if(refused_orchard_blocks_.Refusals()==refusals)break;
     }
     DispatchQueuedCsnBodyRefetches();
+    return true;
 }
 
 bool ChainstateService::SettleFailedActivationPlan(const ActivationParentPlan& plan) {

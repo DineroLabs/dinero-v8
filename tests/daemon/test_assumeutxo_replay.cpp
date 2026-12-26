@@ -311,6 +311,9 @@ struct ShieldedStateStartupTestAccess {
         std::lock_guard<AnnotatedRecursiveMutex> lock(service.activation_mutex_);
         return service.activation_parent_retry_candidate_;
     }
+    static auto HoldActivationPreparation(ChainstateService& service) {
+        return std::unique_lock<std::mutex>(service.activation_prepare_mutex_);
+    }
     static void PumpParentRetryAt(ChainstateService& service,std::chrono::steady_clock::time_point now) {
         service.PumpActivationParentRetry(now);
     }

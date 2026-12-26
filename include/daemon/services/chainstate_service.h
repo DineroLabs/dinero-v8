@@ -462,7 +462,8 @@ public:
     // Phase 40: Chain Activation (foundation for reorg logic)
     // Activates the best chain tip and notifies dependent services
     // Phase 41: Now includes full reorg logic via BlockIndex graph
-    void ActivateBestChain();
+    // False when another thread was already at it and nothing was tried here.
+    bool ActivateBestChain();
 
     // Phase 41: BlockIndex Management
     // Create or find block index entry in the chain graph
@@ -1547,7 +1548,8 @@ public:
     bool QueueReplayMetadataResponse(const std::string& peer, const uint256& hash,
         uint32_t height, const consensus::BlockUtreexoData& proof,
         const consensus::UtreexoHash& root_after);
-    void PumpReplayMetadataRecovery();
+    // True when it brought more work and there is more to connect at once.
+    bool PumpReplayMetadataRecovery();
 
     // Serialize sidecar publication with repair's read/compare/write. If both
     // locks are needed, acquire activation_mutex_ first; release this lock
@@ -2980,7 +2982,7 @@ private:
     // Separate from CSN repair; all access is under activation_mutex_.
     std::optional<uint256> activation_parent_retry_candidate_;
     std::chrono::steady_clock::time_point activation_parent_retry_after_{};
-    void PumpActivationParentRetry(std::chrono::steady_clock::time_point now);
+    bool PumpActivationParentRetry(std::chrono::steady_clock::time_point now);  // true: brought more work
 
     bool EnsureCsnReplayMetadata(const CBlockIndex* index,
         const Block& block, const std::string& original_record,

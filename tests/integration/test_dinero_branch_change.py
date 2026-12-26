@@ -4,6 +4,9 @@
 C only knows B, and nobody mines another block. B has to fetch the whole branch
 from the one node that has it, without waiting for C, which does not. Then B has
 to tell C that its chain changed, although no new block brought it there.
+
+The branch is much longer than the one it replaces. Both nodes have to follow it
+to its end at once, not one block at a time with a pause after each.
 """
 import argparse
 from contextlib import ExitStack
@@ -17,7 +20,7 @@ if not __debug__:
 # Nobody here owns them. Different ones keep the blocks of both branches apart.
 ONE = "rdin1pxttmnpze5s0mwzeewnvddjejnxpeayy5uxsetvnsxe6serry5sxqnz6h64"
 OTHER = "rdin1pzuexyzg0kl8j3lv3gldgykjftzm57dx8rhcjev9ydn7r2l9asnfsv7ts0m"
-BASE, SHORT, LONG = 104, 6, 9
+BASE, SHORT, LONG = 104, 6, 36
 
 
 def same_tip(leader, node, seconds):
@@ -42,12 +45,13 @@ def run(a, b, c):
     a.stop()
     a.peers = [b]
     a.start()
-    same_tip(a, b, 180)
-    waited = [line for line in (b.root / f"process-{b.starts}.log").read_text(errors="replace").splitlines()
-              if "Request deadline expired" in line]
+    same_tip(a, b, 40)
+    lines = (b.root / f"process-{b.starts}.log").read_text(errors="replace").splitlines()
+    waited = [line for line in lines if "Request deadline expired" in line]
     assert not waited, waited
+    assert any(f"REORG DETECTED: disconnect={SHORT} blocks" in line for line in lines), "no branch was replaced"
     print("PASS the middle node fetched the longer branch without waiting for a node that lacks it", flush=True)
-    same_tip(b, c, 60)
+    same_tip(b, c, 40)
     print("PASS its neighbour heard of the change without a new block", flush=True)
 
 

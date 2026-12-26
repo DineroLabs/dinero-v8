@@ -44,6 +44,24 @@ TEST(OrchardParentRetry, FailedReplaySurvivesCooldownAndRetriesAfterRepair) {
     // An attempt that brought more work leaves no wait for the next switch.
     EXPECT_EQ(ShieldedStateStartupTestAccess::ParentRetryAfter(*f.f.service),std::chrono::steady_clock::time_point{});
 }
+// While another thread prepares a switch, this one cannot try. That is no failed
+// attempt, and the next step must not have to wait for it.
+TEST(OrchardParentRetry, AnAttemptThatCouldNotStartLeavesNoWait) {
+    CanonicalPoolFixture f;const auto built=f.Build();ASSERT_TRUE(built);
+    auto* next=RetainActivationCandidate(f,*built);
+    {
+        auto caller=f.f.service->AcquireBlockIngressActivationLock();
+        f.f.service->ActivateBestChain();
+    }
+    ASSERT_EQ(ShieldedStateStartupTestAccess::ParentRetryCandidate(*f.f.service),next->hash);
+    {
+        const auto busy=ShieldedStateStartupTestAccess::HoldActivationPreparation(*f.f.service);
+        std::thread([&]{f.f.service->PumpReplayMetadataRecovery();}).join();
+    }
+    ASSERT_EQ(f.f.service->GetActiveTip(),f.parent);
+    f.f.service->PumpReplayMetadataRecovery();
+    EXPECT_EQ(f.f.service->GetActiveTip(),next);
+}
 TEST(OrchardParentRetry, RemovedCandidateRetiresRequestWithoutEffects) {
     CanonicalPoolFixture f;const auto built=f.Build();ASSERT_TRUE(built);
     auto* next=RetainActivationCandidate(f,*built);
