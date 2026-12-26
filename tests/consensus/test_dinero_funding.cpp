@@ -191,6 +191,14 @@ int main(int argc, char** argv) {
             }
             return coins; }()); });
 
+        // An output without a script cannot be spent. That is the block's fault, not this node's.
+        Refused(DINERO_ORCHARD_FORMAT, [&] {
+            std::vector<PreviousOutput> coins;
+            for (const auto& in : f.inputs)
+                coins.push_back({in.txid_wire, in.output_index, f.view.coins.at(Point(in)).value.GetUna(), {}});
+            (void)tx.VerifyAuthorization(f.domain, coins);
+        });
+
         // Any public change needs new owners' signatures, and with those the bundle no longer fits.
         const auto changed = [&](auto edit) {
             auto copy = std::make_unique<Funding>(base, kFork);

@@ -109,6 +109,9 @@ dinero_shielded_v2_funding_context SigningContext::Funding(std::vector<dinero_sh
     context.lock_time = lock_time_;
     coins.clear();
     for (const auto &in : inputs_) {
+        // No funding can spend an output without a script. It has no address to
+        // pass on either, which the backend would report as a fault of this node.
+        Require(!in.script_pub_key.empty());
         auto &coin = coins.emplace_back();
         std::copy(in.txid_wire.begin(), in.txid_wire.end(), coin.txid);
         coin.vout = in.output_index;
