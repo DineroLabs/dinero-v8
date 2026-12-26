@@ -457,7 +457,8 @@ class Node:
             trace.write(json.dumps(observation, sort_keys=True) + "\n")
         return block_hash
 
-    def mine(self, address):
+    def solve(self, address):
+        """The next block for this node's tip, found but not handed in: height, submission and hash."""
         before = self.rpc("getblockcount")
         job = self.rpc("mining.getjob", {"address": address})
         assert job["height"] == before + 1
@@ -469,13 +470,17 @@ class Node:
             header[offset:offset + size] = nonce.to_bytes(size, "little")
             digest = hashlib.sha256(hashlib.sha256(header).digest()).digest()
             if int.from_bytes(digest, "big") <= target:
-                # The HTTP adapter normalizes this handler's successful null
-                # to an empty object; canonical height/hash checks follow.
-                assert self.rpc("mining.submit", {"job_id": job["job_id"], "nonce": nonce}) == {}
-                assert self.rpc("getblockcount") == before + 1
-                assert self.rpc("getbestblockhash") == digest.hex()
-                return digest.hex()
+                return before + 1, {"job_id": job["job_id"], "nonce": nonce}, digest.hex()
         raise RuntimeError("No regtest nonce in explicit fixture bound")
+
+    def mine(self, address):
+        height, found, block = self.solve(address)
+        # The HTTP adapter normalizes this handler's successful null
+        # to an empty object; canonical height/hash checks follow.
+        assert self.rpc("mining.submit", found) == {}
+        assert self.rpc("getblockcount") == height
+        assert self.rpc("getbestblockhash") == block
+        return block
 
     def operation(self, account, request_id, payments, outputs=None):
         request = {"account": account, "request_id": request_id,

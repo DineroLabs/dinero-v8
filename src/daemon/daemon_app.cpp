@@ -6340,6 +6340,10 @@ bool DaemonApp::Init(int argc, char** argv) {
                             throw std::runtime_error("empty compact block payload");
                         }
                         record_block_header(peer_addr, compact.header);
+                        // The short form of a block with payments lacks the spend proof
+                        // it needs here. The inv asks for the whole block.
+                        if (compact.GetTxCount()>1 &&
+                            ClassifyNetworkBlock(msg.payload).family==NetworkBlockFamily::Orchard) return;
                         block_relay->HandleCompactBlock(peer_addr, compact);
                     } catch (const std::exception& e) {
                         g_logger.error("[BlockRelay] Error processing cmpctblock from " + peer_addr +

@@ -13356,9 +13356,11 @@ bool ChainstateService::PumpActivationParentRetry(std::chrono::steady_clock::tim
     std::optional<SelectedReadUse> use;
     try { use.emplace(weak_from_this().lock()); } catch (...) { return false; }
     std::string work_before;
+    uint64_t discarded_before=0;
     {
         std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
         if(!activation_parent_retry_candidate_ || now<activation_parent_retry_after_) return false;
+        discarded_before=discarded_orchard_copies_;
         if(active_tip_) work_before=active_tip_->chainwork;
         std::lock_guard<std::recursive_mutex> graph(dinero::g_block_index_mutex);
         const auto wanted=*activation_parent_retry_candidate_;
@@ -13384,10 +13386,11 @@ bool ChainstateService::PumpActivationParentRetry(std::chrono::steady_clock::tim
     const bool tried=ActivateBestChain();
     // The wait is for attempts that lead nowhere. One that brought more work
     // must not hold back the next switch, which can come within seconds. Nor
-    // must one that could not even start because another thread was at it.
+    // must one that could not even start because another thread was at it, or
+    // one that threw a damaged copy away: a good one is on its way.
     std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
     const bool advanced=active_tip_ && chainwork::CompareWork(active_tip_->chainwork,work_before)>0;
-    if(advanced || !tried) activation_parent_retry_after_={};
+    if(advanced || !tried || discarded_orchard_copies_!=discarded_before) activation_parent_retry_after_={};
     return advanced;
 }
 
@@ -19618,6 +19621,7 @@ bool ChainstateService::DiscardDamagedOrchardCopyUnderLock(
     }
     WithdrawCandidateUnderLock(index);
     pending_orchard_refetches_.insert(hash);
+    ++discarded_orchard_copies_;
     if (logger_)
         logger_->warning("[Orchard] Discarded a damaged copy of block " + hash.GetHex() + " at height " +
                          std::to_string(height) + "; requesting another one");

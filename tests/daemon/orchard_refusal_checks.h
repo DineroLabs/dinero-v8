@@ -298,6 +298,20 @@ TEST(OrchardRefusal, DamagedCopyInAStoredBranchIsFetchedAgain) {
     EXPECT_EQ(f.f.service->GetActiveTip()->hash,branch.hash);
     EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
 }
+// The maintenance step throws the damaged copy away. As soon as the good one is
+// there the next step switches: that attempt was no reason to wait.
+TEST(OrchardRefusal, AGoodCopyIsTriedAtTheNextMaintenanceStep) {
+    CanonicalPoolFixture f;RefusalSwitch branch;ASSERT_NO_FATAL_FAILURE(branch.Build(f));
+    (void)f.Submit(branch.damaged);f.f.service->PumpReplayMetadataRecovery();
+    EXPECT_EQ(f.f.service->GetActiveTip()->hash,branch.sibling.GetHash());
+    const auto row=f.f.db.getHeaderMetadata(branch.hash);ASSERT_TRUE(row.ok());
+    ASSERT_EQ(row->status_flags&BLOCK_HAVE_DATA,0u)<<"the damaged copy is still there";
+    (void)f.Submit(branch.second->WireBytes());
+    ASSERT_EQ(f.f.service->GetActiveTip()->hash,branch.sibling.GetHash())<<"submitting may not switch, or this shows nothing";
+    f.f.service->PumpReplayMetadataRecovery();
+    EXPECT_EQ(f.f.service->GetActiveTip()->hash,branch.hash);
+    EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
+}
 // The same through the download queue. A block of another branch is stored first
 // and checked later, so the queue has handed it over once already.
 TEST(OrchardRefusal, ReplacementForADownloadedBranchBlockIsHandedOver) {

@@ -2594,6 +2594,7 @@ private:
     void WithdrawCandidateUnderLock(class CBlockIndex* index);
     // Damaged copies thrown away whose block should be requested again.
     std::set<uint256> pending_orchard_refetches_;
+    uint64_t discarded_orchard_copies_{0};  // Under activation_mutex_.
     // The candidate whose preparation failed last without blaming a block.
     std::optional<uint256> last_undecided_activation_;
     std::unordered_map<uint256, std::vector<class CBlockIndex*>> orphan_pool_;
