@@ -3095,6 +3095,25 @@ TEST(WalletV3RecoveryRoute, RealSyncSignalsPeerAboveTheTipKeepsWaiting) {
     EXPECT_TRUE(LegacyBalanceReply(f)["retryable"].asBool());
     EXPECT_EQ(rows(),1) << "a peer above the tip keeps the wallet waiting";
 }
+// Reported heights count until the headers are known, and never after that.
+TEST(WalletV3RecoveryRoute, NetworkHeightFollowsTheHeadersOnceTheyAreKnown) {
+    CanonicalRecoveryFixture f(false,true);
+    auto& chain=*f.f.service;
+    const auto tip=chain.GetActiveTip()->height;
+    const auto headers=chain.GetSyncSnapshot();
+    ASSERT_TRUE(headers.has_best_header);
+    ASSERT_EQ(headers.best_header_height,tip);
+    chain.UpdateNetworkHeight(tip+48);
+    EXPECT_TRUE(chain.IsInIBD());
+    EXPECT_EQ(chain.GetIBDProgress().network_height,tip+48);
+    chain.NoteHeadersComplete();
+    for(const uint32_t reported:{tip+48,tip+5000}) {
+        chain.UpdateNetworkHeight(reported);
+        EXPECT_FALSE(chain.IsInIBD());
+        EXPECT_EQ(chain.GetNetworkHeight(),tip);
+        EXPECT_EQ(chain.GetIBDProgress().network_height,tip);
+    }
+}
 TEST(WalletV3RecoveryRoute, RealSyncSignalsAtTheTipCancel) {
     CanonicalRecoveryFixture f(false,true);
     (void)f.PrepareFundedHistoricalWallet();

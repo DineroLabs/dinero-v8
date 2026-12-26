@@ -15,6 +15,7 @@ before the switch and is updated in place only when MINER's chain is past it.
   long     The same as branch with more blocks than one undo step can hold.
   deep     The same as branch, and the open wallet followed that branch for longer
            than the 256 blocks it can take back one by one.
+  ahead    The same as branch, and the miner starts again while LATE is further on.
   reindex  LATE builds its data again (--reindex) from the blocks on its disk:
            at the update, still on the old-rule branch, and after it has left.
 
@@ -391,6 +392,40 @@ def deep(late, miner):
     everything_is_there(late, miner, mine)
 
 
+def ahead(late, miner):
+    """The updated miner works on while the late node follows a longer branch of its own."""
+    mine, public, old = prepare(late, miner)
+    to_the_switch(late, miner, mine)
+    paid = late.ready("spend", request(late, 3, 2, [(old[17], 150000)], []), check_restart=False)
+    assert paid in late.rpc("getblock", [late.mine(public), 1])["tx"]
+    cross(miner, mine, FORK + 3)
+    while late.rpc("getblockcount") < FORK + 40:
+        late.generate(4, public)
+        late.synced(3)
+    # The checks before mining as they are on mainnet.
+    with miner.config.open("a") as config:
+        config.write("".join(f"mining.readiness.{line}\n" for line in (
+            "allow_isolated=false", "require_fresh_tip=true", "require_header_convergence=true",
+            "require_recent_peer_activity=true", "min_peers=1", "max_tip_lag=10")))
+    for _ in range(2):  # Also when that node is the only one it hears from after a start.
+        miner.stop()
+        miner.start()
+        late.stop()
+        late.start()
+        miner.wait(lambda: peers(miner) == 1, "the node with the longer branch")
+        time.sleep(5)
+        height = miner.rpc("getblockcount")
+        for _ in range(3):
+            miner.mine(mine)
+        assert miner.rpc("getblockcount") == height + 3
+        assert not miner.rpc("getblockchaininfo")["initialblockdownload"]
+        assert late.rpc("getblockcount") == FORK + 40
+    print("PASS the miner goes on while a peer is 40 blocks ahead on a branch it refused", flush=True)
+    late.update()
+    same_chain(late, miner)
+    everything_is_there(late, miner, mine)
+
+
 def reindex(late, miner):
     mine, public, old = prepare(late, miner)
     to_the_switch(late, miner, mine)
@@ -416,7 +451,7 @@ def reindex(late, miner):
 
 
 CASES = {"before": before, "refused": refused, "branch": branch, "pending": pending, "snapshot": snapshot,
-         "light": light, "long": long, "deep": deep, "reindex": reindex}
+         "light": light, "long": long, "deep": deep, "ahead": ahead, "reindex": reindex}
 
 
 def main():

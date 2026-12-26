@@ -1524,7 +1524,7 @@ if(BUILD_TESTING AND DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod AND TARGET 
       LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
   endforeach()
   # A node that is updated after the switch. The old side is this build with the old rules.
-  foreach(case before refused branch pending snapshot light long deep reindex)
+  foreach(case before refused branch pending snapshot light long deep ahead reindex)
     add_test(NAME DineroLateUpdate_${case} COMMAND python3 -B
       "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_late_update.py"
       $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> --case ${case})

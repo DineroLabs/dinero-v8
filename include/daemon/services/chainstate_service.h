@@ -902,6 +902,13 @@ public:
                !ibd_network_height_.compare_exchange_weak(
                    observed, peer_height, std::memory_order_relaxed)) {}
     }
+    // A peer has shown every header it has, and the headers carry the minimum
+    // work of this network. From then on they say how high the network is.
+    void NoteHeadersComplete() { network_headers_known_.store(true, std::memory_order_relaxed); }
+    bool NetworkHeadersKnown() const { return network_headers_known_.load(std::memory_order_relaxed); }
+    // The best valid header, or before that the height that peers reported.
+    // 0 if nothing is known.
+    uint32_t GetNetworkHeight() const;
     // Attempt to bootstrap from snapshot during IBD
     bool TrySnapshotBootstrap(const std::filesystem::path& snapshot_path);
 
@@ -2729,7 +2736,8 @@ private:
 
     // Phase 45: IBD state (snapshot-accelerated initial block download)
     std::atomic<IBDStatus> ibd_status_{IBDStatus::NotInIBD};  // Current IBD status
-    std::atomic<uint32_t> ibd_network_height_{0};             // Estimated network height
+    std::atomic<uint32_t> ibd_network_height_{0};             // Highest height that a peer reported
+    std::atomic<bool> network_headers_known_{false};          // See NoteHeadersComplete
     std::chrono::steady_clock::time_point ibd_last_update_; // Last time we checked IBD status
     std::atomic<bool> services_ready_{false};       // True if services can be used
     // IBD_THRESHOLD_BLOCKS: how many blocks behind the estimated network tip
@@ -2741,8 +2749,8 @@ private:
     // flipped false, the BlockDownloadScheduler stopped aggressive fetching
     // and those nodes wedged mid-catchup.
     //
-    // 24 keeps the node in IBD until it's within ~24 blocks of the highest
-    // height any peer has ever advertised, which at 5-min block targets is
+    // 24 keeps the node in IBD until it's within ~24 blocks of the network
+    // height (GetNetworkHeight), which at 5-min block targets is
     // about 2 hours — short enough that normal operation never re-enters
     // IBD from a brief disconnect, but long enough that a node recovering
     // from an outage will stay in aggressive-fetch mode until it's effectively

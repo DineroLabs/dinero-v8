@@ -7869,15 +7869,15 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
             if(!native) {
                 // The reconcile drops a never-confirmed row as cancelled only
                 // with positive evidence that no later block can hold it: a
-                // best header at the checked tip AND a peer-reported network
-                // height no higher. An offline or just-restarted node has no
-                // peer height yet (or only its own stored headers), so it
-                // keeps the retryable catch-up instead.
+                // best header at the checked tip AND a network height no
+                // higher. An offline or just-restarted node has none yet (or
+                // only its own stored headers), so it keeps the retryable
+                // catch-up instead.
                 const auto sync=GetSyncSnapshot();
                 const bool known_at_tip=test_best_header_height_
                     ? *test_best_header_height_<=source.TipHeight()
                     : sync.has_best_header && uint32_t(sync.best_header_height)<=source.TipHeight() &&
-                      ibd_network_height_>0 && ibd_network_height_<=source.TipHeight();
+                      GetNetworkHeight()>0 && GetNetworkHeight()<=source.TipHeight();
                 source_behind_headers=!known_at_tip;
             }
             // The expensive source replay above owns no selected or wallet
@@ -31657,7 +31657,7 @@ void ChainstateService::OnBackgroundValidationComplete(bool success, const std::
         }
 
         const uint32_t local_height = getBlockHeight();
-        const uint32_t network_height = ibd_network_height_.load(std::memory_order_relaxed);
+        const uint32_t network_height = GetNetworkHeight();
         const bool caught_up_to_network = network_height == 0 || local_height >= network_height;
         if (caught_up_to_network) {
             ibd_status_ = IBDStatus::IBDComplete;
@@ -31784,6 +31784,13 @@ ChainstateService::SyncSnapshot ChainstateService::GetSyncSnapshot() const {
     return snap;
 }
 
+uint32_t ChainstateService::GetNetworkHeight() const {
+    if (NetworkHeadersKnown()) {
+        if (const auto headers = GetSyncSnapshot(); headers.has_best_header) return headers.best_header_height;
+    }
+    return ibd_network_height_.load(std::memory_order_relaxed);
+}
+
 bool ChainstateService::IsInIBD() const {
     if (!chain_db_) {
         return false;  // Can't determine without chain DB
@@ -31803,7 +31810,7 @@ bool ChainstateService::IsInIBD() const {
     uint32_t local_height = tip_result.value().height;
 
     // If we have an estimated network height, compare against it
-    const uint32_t network_height = ibd_network_height_.load(std::memory_order_relaxed);
+    const uint32_t network_height = GetNetworkHeight();
     if (network_height > 0) {
         uint32_t blocks_behind = network_height > local_height ?
                                  network_height - local_height : 0;
@@ -31840,8 +31847,7 @@ ChainstateService::IBDProgress ChainstateService::GetIBDProgress() const {
 
     // Get network height estimate. Never report a network height below our
     // authoritative local active tip or callers will see impossible progress.
-    progress.network_height = std::max(
-        ibd_network_height_.load(std::memory_order_relaxed), progress.local_height);
+    progress.network_height = std::max(GetNetworkHeight(), progress.local_height);
 
     // Calculate progress
     if (progress.network_height > 0 && progress.network_height > progress.local_height) {

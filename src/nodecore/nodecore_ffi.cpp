@@ -1157,7 +1157,8 @@ char* nodecore_get_status_json(void) {
         bool is_ibd = cs->IsInIBD();
         uint32_t header_tip = sync.best_header_height;
         uint64_t validated = status.isMember("height") ? status["height"].asUInt64() : 0;
-        uint64_t network_target = std::max<uint64_t>(header_tip, max_peer_height);
+        // What peers report counts only until their headers are known.
+        uint64_t network_target = std::max<uint64_t>(header_tip, cs->NetworkHeadersKnown() ? 0 : max_peer_height);
         bool peer_ahead = network_target > validated;
         bool syncing = is_ibd || peer_ahead;
 
