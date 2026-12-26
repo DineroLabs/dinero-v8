@@ -8897,10 +8897,16 @@ din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Jso
         const auto selected = source->GetSyncSnapshot();
         auto* database = source->GetChainDB();
         const auto durable = database ? database->getTip() : dinero::StatusOr<dinero::TipInfo>(dinero::Status::Invalid);
-        if (source->GetSnapshotWalletRecoveryBaseHeight() != 0 || !durable.ok() ||
+        const bool from_snapshot = source->GetSnapshotWalletRecoveryBaseHeight() != 0 ||
+                                   source->FullNodeStartedFromOrchardSnapshot();
+        if (from_snapshot || !durable.ok() ||
             durable->height < 0 || uint32_t(durable->height) != selected.active_tip_height ||
             durable->hash != selected.active_tip_hash) {
-            result["error"] = "Snapshot-aware wallet recovery is required; existing wallet was not changed";
+            std::string refusal = "Snapshot-aware wallet recovery is required; existing wallet was not changed";
+            if (from_snapshot)
+                refusal += ". This node was started from a snapshot and does not have the older blocks that show this "
+                           "wallet's coins. The coins are safe. Restore the words on a node that was synced from the first block.";
+            result["error"] = refusal;
             result["recovery_required"] = true;
             return result;
         }

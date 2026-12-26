@@ -137,6 +137,17 @@ def restored(node, owner, words, index_upgrade):
         upgrade_index(node, index_upgrade)
         node.start()
     ask = {"name": node.wallet, "mnemonic": words, "rescan": not node.snapshot}
+    if node.snapshot:  # It cannot read the older blocks, so the public coins could not be found.
+        def checking():
+            return node.rpc("blockchain.getbackgroundvalidationprogress", [])["assumeutxo_active"]
+        if node.name == "after":  # The refusal does not end with the check of the older blocks.
+            node.wait(lambda: not checking(), "the end of the check of the older blocks", 180)
+        try:
+            raise AssertionError(node.rpc("wallet.restore", {**ask, "rescan": True}))
+        except RpcError as refused:
+            assert refused.rpc_message.startswith("Snapshot-aware wallet recovery is required"), refused.rpc_message
+            assert "synced from the first block" in refused.rpc_message, refused.rpc_message
+        assert not list((node.datadir / "wallets").glob("*.db")), "the refused restore left a wallet"
     assert node.rpc("wallet.restore", ask)["success"]
     assert node.rpc("wallet.encrypt", [node.password])["success"]
     assert node.rpc("wallet.unlock", [node.password, 3600])["success"]
