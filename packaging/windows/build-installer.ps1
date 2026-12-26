@@ -76,11 +76,11 @@ param(
     [string]$SnapshotLegacyFallbackFileName = '',
     [string]$SnapshotLegacyFallbackPath = '',
     [string]$SnapshotLegacyFallbackManifestPath = '',
-    [string]$SnapshotLegacyFallbackReleaseTag = 'v8.1.11',
+    [string]$SnapshotLegacyFallbackReleaseTag = 'v8.2.2',
     [string]$SnapshotOldestFallbackFileName = '',
     [string]$SnapshotOldestFallbackPath = '',
     [string]$SnapshotOldestFallbackManifestPath = '',
-    [string]$SnapshotOldestFallbackReleaseTag = 'v8.0.17',
+    [string]$SnapshotOldestFallbackReleaseTag = 'v8.2.2',
     [switch]$NoSnapshot
 )
 

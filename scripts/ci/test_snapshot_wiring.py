@@ -272,6 +272,9 @@ class SnapshotWiring(unittest.TestCase):
                     tags = [tag for tag, arguments in commands
                             if '--pattern ' + name + ' \\\n' in arguments]
                     self.assertEqual(tags, [recovery] * steps)
+        builder = (ROOT / 'packaging/windows/build-installer.ps1').read_text(encoding='utf-8')
+        for role in ('Fallback', 'LegacyFallback', 'OldestFallback'):
+            self.assertIn(f"[string]$Snapshot{role}ReleaseTag = '{recovery}',", builder)
 
     def test_full_v6_fallbacks_precede_older_bases_in_every_runtime(self):
         for path in ('qt/src/main.cpp', 'docker-entrypoint.sh'):
