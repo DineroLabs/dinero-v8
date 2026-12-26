@@ -4346,6 +4346,10 @@ Voer het bestemmingsadres in:</translation>
         <source>Refresh Wallet</source>
         <translation>Wallet vernieuwen</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Mogelijk ontbreken er openbare munten in dit saldo.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7322,6 +7326,10 @@ Probeer het opnieuw.</translation>
         <source>Expired — nothing was sent</source>
         <translation>Verlopen — er is niets verzonden</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>%1 DIN hiervan kan niet worden gebruikt: deze munten zijn zo klein dat de netwerkkosten hoger zouden zijn.</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7530,6 +7538,42 @@ Controleer of je een geldige BIP-39-herstelzin van 12/15/18/21/24 woorden hebt i
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Er bestaat al een wallet met die naam. Er is niets gewijzigd. Kies een nieuwe naam voor de herstelde wallet.</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>De hele keten lezen</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero kan een nieuwe gegevensmap klaarzetten die de hele keten leest, en nu opnieuw starten.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Daarna leest het elk blok vanaf het eerste. Dat duurt vele uren en vraagt ongeveer 32 GB vrije ruimte. De map die je nu gebruikt, blijft zoals hij is.
+
+Houd je herstelwoorden bij de hand: Dinero bewaart ze niet. Herstel ze opnieuw direct na de herstart. Je munten verschijnen terwijl de blokken worden gelezen.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Klaarzetten en opnieuw starten</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Niet nu</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Er is niet genoeg vrije ruimte op deze schijf: ongeveer 32 GB is nodig. Er is niets gewijzigd.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero kon de nieuwe gegevensmap niet klaarzetten. Er is niets gewijzigd.
+
+Code: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7702,6 +7746,10 @@ Je Taproot-adressen zijn hersteld. Om P2MR-tegoeden te herstellen, open je Walle
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Niet alles is hersteld%1. Ontgrendel de wallet als deze vergrendeld is en klik op Wallet opnieuw scannen.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Er is niets gewijzigd en je munten zijn veilig. Deze Dinero is ingesteld vanuit een momentopname, zodat hij snel kon starten. Hij heeft de oudere blokken niet die laten zien welke munten bij je herstelwoorden horen. De woorden moeten worden hersteld in een gegevensmap die de hele keten vanaf het eerste blok leest. Dat duurt vele uren en vraagt ongeveer 32 GB vrije ruimte.</translation>
     </message>
 </context>
 <context>

@@ -6967,6 +6967,10 @@ Zieladresse eingeben:</translation>
         <source>Refresh Wallet</source>
         <translation>Wallet aktualisieren</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>In diesem Guthaben fehlen möglicherweise öffentliche Münzen.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -8197,6 +8201,42 @@ Prüfen Sie, ob Sie eine gültige BIP-39-Seed-Phrase mit 12/15/18/21/24 Wörtern
     <message>
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Eine Wallet mit diesem Namen ist vorhanden. Nichts wurde geändert. Wählen Sie einen anderen Namen für die wiederhergestellte Wallet.</translation>
+    </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Die ganze Blockchain lesen</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero kann einen neuen Datenordner einrichten, der die ganze Blockchain liest, und jetzt neu starten.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Danach wird jeder Block ab dem ersten gelesen. Das dauert viele Stunden und benötigt etwa 32 GB freien Speicherplatz. Der Ordner, den Sie jetzt verwenden, bleibt unverändert.
+
+Halten Sie Ihre Wiederherstellungswörter bereit: Dinero speichert sie nicht. Stellen Sie sie direkt nach dem Neustart erneut wieder her. Ihre Münzen erscheinen, während die Blöcke gelesen werden.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Einrichten und neu starten</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Nicht jetzt</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Auf diesem Datenträger ist nicht genug Speicherplatz frei: Etwa 32 GB werden benötigt. Es wurde nichts geändert.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero konnte den neuen Datenordner nicht einrichten. Es wurde nichts geändert.
+
+Code: %1</translation>
     </message>
 </context>
 <context>
@@ -12460,6 +12500,10 @@ Code: %1</translation>
         <source>Expired — nothing was sent</source>
         <translation>Abgelaufen — es wurde nichts gesendet</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>%1 DIN davon können nicht verwendet werden: Diese Münzen sind so klein, dass die Netzwerkgebühr mehr kosten würde.</translation>
+    </message>
 </context>
 <context>
     <name>SwapWidget</name>
@@ -12553,6 +12597,10 @@ Die Taproot-Adressen sind wiederhergestellt. Öffnen Sie für P2MR-Guthaben „W
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Wiederherstellung unvollständig%1. Entsperren Sie die Wallet bei Bedarf und klicken Sie auf „Wallet erneut scannen“.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Es wurde nichts geändert, und Ihre Münzen sind sicher. Dieses Dinero wurde aus einem Snapshot eingerichtet, damit es schnell starten kann. Ihm fehlen die älteren Blöcke, die zeigen, welche Münzen zu Ihren Wiederherstellungswörtern gehören. Die Wörter müssen in einem Datenordner wiederhergestellt werden, der die ganze Blockchain ab dem ersten Block liest. Das dauert viele Stunden und benötigt etwa 32 GB freien Speicherplatz.</translation>
     </message>
 </context>
 <context>

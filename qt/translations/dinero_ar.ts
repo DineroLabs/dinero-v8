@@ -4346,6 +4346,10 @@ Enter destination address:</source>
         <source>Refresh Wallet</source>
         <translation>تحديث المحفظة</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>قد تكون بعض العملات العامة ناقصة من هذا الرصيد.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7322,6 +7326,10 @@ Please try again.</source>
         <source>Expired — nothing was sent</source>
         <translation>انتهت صلاحيتها — لم يُرسَل أي شيء</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>لا يمكن استخدام ⁦%1 DIN⁩ منه: هذه العملات صغيرة جدًا بحيث تكون رسوم الشبكة أعلى منها.</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7530,6 +7538,42 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>توجد محفظة بهذا الاسم بالفعل. لم يتغير شيء. اختر اسمًا جديدًا للمحفظة المستردّة.</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>قراءة السلسلة كاملة</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>يمكن لبرنامج Dinero إعداد مجلد بيانات جديد يقرأ السلسلة كاملة، ثم إعادة التشغيل الآن.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>بعد ذلك يقرأ كل كتلة بدءًا من الأولى. يستغرق ذلك ساعات طويلة ويحتاج إلى نحو ⁦32 GB⁩ من المساحة الخالية. يبقى المجلد الذي تستخدمه الآن كما هو.
+
+احتفظ بكلمات الاسترداد في متناول يدك: لا يخزّنها Dinero. استعدها مرة أخرى فور إعادة التشغيل. تظهر عملاتك أثناء قراءة الكتل.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>إعداد وإعادة التشغيل</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>ليس الآن</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>لا توجد مساحة خالية كافية على هذا القرص: يلزم نحو ⁦32 GB⁩. لم يتغير أي شيء.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>تعذّر على Dinero إعداد مجلد البيانات الجديد. لم يتغير أي شيء.
+
+الرمز: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7702,6 +7746,10 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ لم يُستردّ كل شيء%1. افتح قفل المحفظة إن كانت مقفلة، ثم انقر على «إعادة فحص المحفظة».</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>لم يتغير أي شيء، وعملاتك في أمان. تم إعداد Dinero هذا من لقطة كي يبدأ بسرعة. لا يحتوي على الكتل الأقدم التي تبيّن العملات التابعة لكلمات الاسترداد الخاصة بك. يجب استعادة الكلمات في مجلد بيانات يقرأ السلسلة كاملة من الكتلة الأولى. يستغرق ذلك ساعات طويلة ويحتاج إلى نحو ⁦32 GB⁩ من المساحة الخالية.</translation>
     </message>
 </context>
 <context>

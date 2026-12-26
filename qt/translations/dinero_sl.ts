@@ -5761,6 +5761,10 @@ Vnesite ciljni naslov:</translation>
         <source>Refresh Wallet</source>
         <translation>Osveži denarnico</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>V tem stanju morda manjkajo javni kovanci.</translation>
+    </message>
 </context>
 
 
@@ -6393,6 +6397,42 @@ Preverite, ali ste vnesli veljavno frazo BIP-39 z 12, 15, 18, 21 ali 24 besedami
         <message>
             <source>Restore Not Complete</source>
             <translation>Obnovitev ni končana</translation>
+        </message>
+        <message>
+            <source>Read the Whole Chain</source>
+            <translation>Preberi celotno verigo</translation>
+        </message>
+        <message>
+            <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+            <translation>Dinero lahko pripravi novo podatkovno mapo, ki prebere celotno verigo, in se zdaj znova zažene.</translation>
+        </message>
+        <message>
+            <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+            <translation>Nato prebere vsak blok od prvega naprej. To traja več ur in potrebuje približno 32 GB prostega prostora. Mapa, ki jo uporabljate zdaj, ostane takšna, kot je.
+
+Obnovitvene besede imejte pri roki: Dinero jih ne shranjuje. Takoj po vnovičnem zagonu jih znova obnovite. Vaši kovanci se prikazujejo, ko se bloki berejo.</translation>
+        </message>
+        <message>
+            <source>Set Up and Restart</source>
+            <translation>Pripravi in znova zaženi</translation>
+        </message>
+        <message>
+            <source>Not Now</source>
+            <translation>Ne zdaj</translation>
+        </message>
+        <message>
+            <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+            <translation>Na tem disku ni dovolj prostega prostora: potrebnih je približno 32 GB. Nič ni bilo spremenjeno.</translation>
+        </message>
+        <message>
+            <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+            <translation>Dinero ni mogel pripraviti nove podatkovne mape. Nič ni bilo spremenjeno.
+
+Koda: %1</translation>
         </message>
     </context>
     <context>
@@ -10157,6 +10197,10 @@ Koda: %1</translation>
         <source>Expired — nothing was sent</source>
         <translation>Poteklo — nič ni bilo poslano</translation>
     </message>
+        <message>
+            <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+            <translation>%1 DIN od tega ni mogoče uporabiti: ti kovanci so tako majhni, da bi omrežna provizija stala več.</translation>
+        </message>
     </context>
     <context>
         <name>SwapWidget</name>
@@ -10250,6 +10294,10 @@ Naslovi Taproot so obnovljeni. Za sredstva P2MR odprite Denarnica, jo odklenite 
         <message>
             <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
             <translation>⚠️ Obnovitev ni bila popolna%1. Če je denarnica zaklenjena, jo odklenite in kliknite »Ponovno preglej denarnico«.</translation>
+        </message>
+        <message>
+            <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+            <translation>Nič ni bilo spremenjeno in vaši kovanci so varni. Ta Dinero je bil nastavljen iz snapshota, da se je lahko hitro zagnal. Nima starejših blokov, ki pokažejo, kateri kovanci pripadajo vašim obnovitvenim besedam. Besede je treba obnoviti v podatkovni mapi, ki prebere celotno verigo od prvega bloka. To traja več ur in potrebuje približno 32 GB prostega prostora.</translation>
         </message>
     </context>
     <context>

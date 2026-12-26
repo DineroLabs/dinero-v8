@@ -4346,6 +4346,10 @@ Indtast destinationsadresse:</translation>
         <source>Refresh Wallet</source>
         <translation>Opdater tegnebog</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Der mangler muligvis offentlige mønter i denne saldo.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7322,6 +7326,10 @@ Prøv igen.</translation>
         <source>Expired — nothing was sent</source>
         <translation>Udløbet — intet blev sendt</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>%1 DIN af den kan ikke bruges: Disse mønter er så små, at netværksgebyret ville koste mere.</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7530,6 +7538,42 @@ Kontrollér, at du har indtastet en gyldig BIP-39-gendannelsesfrase på 12/15/18
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Der findes allerede en tegnebog med det navn. Intet blev ændret. Vælg et nyt navn til den gendannede tegnebog.</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Læs hele kæden</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero kan oprette en ny datamappe, der læser hele kæden, og genstarte nu.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Derefter læses hver blok fra den første. Det tager mange timer og kræver omkring 32 GB ledig plads. Den mappe, du bruger nu, forbliver, som den er.
+
+Hav dine gendannelsesord klar: Dinero gemmer dem ikke. Gendan dem igen lige efter genstarten. Dine mønter vises, efterhånden som blokkene læses.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Opret og genstart</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Ikke nu</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Der er ikke nok ledig plads på denne disk: Der kræves omkring 32 GB. Intet blev ændret.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero kunne ikke oprette den nye datamappe. Intet blev ændret.
+
+Kode: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7702,6 +7746,10 @@ Dine Taproot-adresser er gendannet. For at gendanne P2MR-midler skal du åbne Te
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Ikke alt blev gendannet%1. Lås tegnebogen op, hvis den er låst, og klik derefter på Scan tegnebogen igen.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Intet blev ændret, og dine mønter er i sikkerhed. Denne Dinero blev sat op fra et øjebliksbillede, så den kunne starte hurtigt. Den har ikke de ældre blokke, der viser, hvilke mønter der hører til dine gendannelsesord. Ordene skal gendannes i en datamappe, der læser hele kæden fra den første blok. Det tager mange timer og kræver omkring 32 GB ledig plads.</translation>
     </message>
 </context>
 <context>

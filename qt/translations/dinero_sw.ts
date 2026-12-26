@@ -4346,6 +4346,10 @@ Weka anwani lengwa:</translation>
         <source>Refresh Wallet</source>
         <translation>Onyesha pochi upya</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Huenda sarafu za umma hazimo kwenye salio hili.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7322,6 +7326,10 @@ Jaribu tena.</translation>
         <source>Expired — nothing was sent</source>
         <translation>Muda umeisha — hakuna kilichotumwa</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>DIN %1 kati ya hizo haziwezi kutumika: sarafu hizi ni ndogo sana hivi kwamba ada ya mtandao ingegharimu zaidi.</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7530,6 +7538,42 @@ Hakikisha umeweka maneno halali 12/15/18/21/24 ya urejeshaji ya BIP-39.</transla
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Pochi yenye jina hilo ipo tayari. Hakuna kilichobadilishwa. Chagua jina jipya la pochi inayorejeshwa.</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Soma mnyororo wote</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero inaweza kuandaa folda mpya ya data inayosoma mnyororo wote, na kuanza upya sasa.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Kisha inasoma kila bloku kuanzia ya kwanza. Hilo huchukua saa nyingi na huhitaji takriban GB 32 za nafasi iliyo wazi. Folda unayotumia sasa inabaki kama ilivyo.
+
+Weka maneno yako ya urejeshaji karibu: Dinero haiyahifadhi. Yarejeshe tena mara tu baada ya kuanza upya. Sarafu zako zinaonekana kadiri bloku zinavyosomwa.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Andaa na uanzishe upya</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Si sasa</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Hakuna nafasi ya kutosha iliyo wazi kwenye diski hii: takriban GB 32 zinahitajika. Hakuna kilichobadilishwa.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero imeshindwa kuandaa folda mpya ya data. Hakuna kilichobadilishwa.
+
+Msimbo: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7702,6 +7746,10 @@ Anwani zako za Taproot zimerejeshwa. Ili kurejesha fedha za P2MR, nenda kwenye P
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Urejeshaji haukurejesha kila kitu%1. Fungua pochi ikiwa imefungwa, kisha bofya Kagua pochi upya.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Hakuna kilichobadilishwa, na sarafu zako ziko salama. Dinero hii iliandaliwa kutoka kwa picha ya hali ili iweze kuanza haraka. Haina bloku za zamani zinazoonyesha ni sarafu zipi ni za maneno yako ya urejeshaji. Maneno hayo lazima yarejeshwe katika folda ya data inayosoma mnyororo wote kuanzia bloku ya kwanza. Hilo huchukua saa nyingi na huhitaji takriban GB 32 za nafasi iliyo wazi.</translation>
     </message>
 </context>
 <context>

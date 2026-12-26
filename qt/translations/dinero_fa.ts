@@ -4346,6 +4346,10 @@ Enter destination address:</source>
         <source>Refresh Wallet</source>
         <translation>تازه‌سازی کیف پول</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>ممکن است برخی سکه‌های عمومی در این موجودی نباشند.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7322,6 +7326,10 @@ Please try again.</source>
         <source>Expired — nothing was sent</source>
         <translation>منقضی شد — چیزی ارسال نشد</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>⁦%1 DIN⁩ از آن قابل استفاده نیست: این سکه‌ها آن‌قدر کوچک‌اند که کارمزد شبکه بیشتر از آن‌ها می‌شود.</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7530,6 +7538,42 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>کیف پولی با این نام از قبل وجود دارد. چیزی تغییر نکرد. نام تازه‌ای برای کیف پول بازیابی‌شده انتخاب کنید.</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>خواندن کل زنجیره</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>برنامهٔ Dinero می‌تواند یک پوشهٔ دادهٔ جدید بسازد که کل زنجیره را می‌خواند و اکنون دوباره اجرا شود.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>سپس همهٔ بلوک‌ها را از اولین بلوک می‌خواند. این کار ساعت‌های زیادی طول می‌کشد و به حدود ⁦32 GB⁩ فضای خالی نیاز دارد. پوشه‌ای که اکنون استفاده می‌کنید همان‌طور که هست می‌ماند.
+
+کلمات بازیابی خود را در دسترس داشته باشید: Dinero آن‌ها را ذخیره نمی‌کند. بلافاصله پس از اجرای دوباره، آن‌ها را دوباره بازیابی کنید. سکه‌هایتان با خوانده شدن بلوک‌ها نمایش داده می‌شوند.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>ساختن و اجرای دوباره</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>اکنون نه</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>فضای خالی کافی روی این دیسک نیست: حدود ⁦32 GB⁩ لازم است. هیچ چیزی تغییر نکرد.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>برنامهٔ Dinero نتوانست پوشهٔ دادهٔ جدید را بسازد. هیچ چیزی تغییر نکرد.
+
+کد: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7702,6 +7746,10 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ همهٔ موارد بازیابی نشدند%1. اگر کیف پول قفل است، قفل را باز کنید و سپس روی «پویش دوبارهٔ کیف پول» کلیک کنید.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>هیچ چیزی تغییر نکرد و سکه‌هایتان در امان هستند. این Dinero از یک تصویر وضعیت راه‌اندازی شده است تا سریع شروع به کار کند. بلوک‌های قدیمی‌تری را که نشان می‌دهند کدام سکه‌ها به کلمات بازیابی شما تعلق دارند، ندارد. کلمات باید در پوشهٔ داده‌ای بازیابی شوند که کل زنجیره را از اولین بلوک می‌خواند. این کار ساعت‌های زیادی طول می‌کشد و به حدود ⁦32 GB⁩ فضای خالی نیاز دارد.</translation>
     </message>
 </context>
 <context>

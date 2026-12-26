@@ -4346,6 +4346,10 @@ Introduza o endereço de destino:</translation>
         <source>Refresh Wallet</source>
         <translation>Atualizar carteira</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Podem faltar moedas públicas neste saldo.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7322,6 +7326,10 @@ Tente novamente.</translation>
         <source>Expired — nothing was sent</source>
         <translation>Expirado — nada foi enviado</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>%1 DIN deste saldo não podem ser usados: estas moedas são tão pequenas que a taxa de rede custaria mais.</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7530,6 +7538,42 @@ Confirme que introduziu uma frase BIP-39 válida com 12/15/18/21/24 palavras.</t
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Já existe uma carteira com esse nome. Nada foi alterado. Escolha outro nome para a carteira restaurada.</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Ler toda a cadeia</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>O Dinero pode preparar uma nova pasta de dados que lê toda a cadeia e reiniciar agora.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Depois lê todos os blocos desde o primeiro. Isso demora muitas horas e precisa de cerca de 32 GB de espaço livre. A pasta que usa agora fica como está.
+
+Tenha as suas palavras de recuperação à mão: o Dinero não as guarda. Restaure-as novamente logo após o reinício. As suas moedas aparecem à medida que os blocos são lidos.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Preparar e reiniciar</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Agora não</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Não há espaço livre suficiente neste disco: são necessários cerca de 32 GB. Nada foi alterado.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>O Dinero não conseguiu preparar a nova pasta de dados. Nada foi alterado.
+
+Código: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7702,6 +7746,10 @@ Os endereços Taproot foram restaurados. Para recuperar fundos P2MR, abra Cartei
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ O restauro não recuperou tudo%1. Se estiver bloqueada, desbloqueie a carteira e clique em Reanalisar a carteira.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Nada foi alterado e as suas moedas estão seguras. Este Dinero foi configurado a partir de um instantâneo para poder arrancar rapidamente. Não tem os blocos mais antigos que mostram que moedas pertencem às suas palavras de recuperação. As palavras têm de ser restauradas numa pasta de dados que lê toda a cadeia desde o primeiro bloco. Isso demora muitas horas e precisa de cerca de 32 GB de espaço livre.</translation>
     </message>
 </context>
 <context>

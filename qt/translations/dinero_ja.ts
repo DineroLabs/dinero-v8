@@ -4346,6 +4346,10 @@ Enter destination address:</source>
         <source>Refresh Wallet</source>
         <translation>ウォレットを更新</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>この残高には公開コインが含まれていない可能性があります。</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7322,6 +7326,10 @@ Please try again.</source>
         <source>Expired — nothing was sent</source>
         <translation>期限切れ — 何も送信されていません</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>このうち %1 DIN は使用できません。コインが小さすぎて、ネットワーク手数料の方が高くなります。</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7530,6 +7538,42 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>同名のウォレットがすでにあります。変更はありません。復元するウォレットに新しい名前を付けてください。</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>チェーン全体を読み込む</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero は、チェーン全体を読み込む新しいデータフォルダーを用意して、今すぐ再起動できます。</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>その後、最初のブロックからすべてのブロックを読み込みます。これには何時間もかかり、約 32 GB の空き容量が必要です。現在お使いのフォルダーはそのまま残ります。
+
+復元用の単語を手元に用意してください。Dinero は単語を保存しません。再起動後すぐに、もう一度復元してください。ブロックの読み込みが進むにつれて、コインが表示されます。</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>用意して再起動</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>今はしない</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>このディスクの空き容量が足りません。約 32 GB が必要です。何も変更されていません。</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero は新しいデータフォルダーを用意できませんでした。何も変更されていません。
+
+コード: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7702,6 +7746,10 @@ Taproot アドレスは復元済みです。P2MR 資金を復元するには「�
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ 一部を復元できませんでした%1。ウォレットがロック中の場合は解除し、「ウォレットを再スキャン」をクリックしてください。</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>何も変更されていません。コインは安全です。この Dinero は、すばやく起動できるようにスナップショットから設定されました。そのため、どのコインが復元用の単語のものかを示す古いブロックがありません。単語は、最初のブロックからチェーン全体を読み込むデータフォルダーで復元する必要があります。これには何時間もかかり、約 32 GB の空き容量が必要です。</translation>
     </message>
 </context>
 <context>

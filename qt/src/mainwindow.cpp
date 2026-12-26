@@ -7847,6 +7847,23 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
            lblErrorMessage_->text().startsWith("Wallet history is incomplete."))) {
         lblErrorMessage_->setVisible(false);
       }
+      if (lblErrorMessage_) {
+        // An error that is shown keeps the line; the next balance asks again.
+        const QString notice = "⚠️ " + tr("Public coins may be missing from this balance.");
+        const bool shown = lblErrorMessage_->text() == notice;
+        if (!obj.value("public_coins_incomplete").toBool()) {
+          if (shown) {
+            lblErrorMessage_->clear();
+            lblErrorMessage_->setToolTip(QString());
+            lblErrorMessage_->setVisible(false);
+          }
+        } else if (shown || lblErrorMessage_->isHidden()) {
+          errorMessageMethod_.clear();
+          lblErrorMessage_->setText(notice);
+          lblErrorMessage_->setToolTip(restoreNeedsFullHistoryText());
+          lblErrorMessage_->setVisible(true);
+        }
+      }
       if (recoveringFromLockedWallet && lblConnectionStatus_ &&
           lblConnectionStatus_->text().startsWith("Wallet selected;"))
         lblConnectionStatus_->setText(tr("Wallet selected; balance current"));

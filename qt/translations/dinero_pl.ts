@@ -6967,6 +6967,10 @@ Wpisz adres docelowy:</translation>
         <source>Refresh Wallet</source>
         <translation>Odśwież portfel</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>W tym saldzie może brakować publicznych monet.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -8197,6 +8201,42 @@ Sprawdź, czy wprowadziłeś prawidłową 12/15/18/21/24-wyrazową frazę seed B
     <message>
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Portfel o tej nazwie już istnieje. Nic nie zmieniono. Wybierz nową nazwę dla przywracanego portfela.</translation>
+    </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Odczytaj cały łańcuch</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero może przygotować nowy folder danych, który odczyta cały łańcuch, i uruchomić się teraz ponownie.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Następnie odczyta każdy blok od pierwszego. Trwa to wiele godzin i wymaga około 32 GB wolnego miejsca. Folder, którego teraz używasz, pozostanie bez zmian.
+
+Miej pod ręką słowa odzyskiwania: Dinero ich nie przechowuje. Przywróć je ponownie zaraz po ponownym uruchomieniu. Twoje monety pojawią się w miarę odczytywania bloków.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Przygotuj i uruchom ponownie</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Nie teraz</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Na tym dysku nie ma wystarczająco dużo wolnego miejsca: potrzeba około 32 GB. Niczego nie zmieniono.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero nie mogło przygotować nowego folderu danych. Niczego nie zmieniono.
+
+Kod: %1</translation>
     </message>
 </context>
 <context>
@@ -12451,6 +12491,10 @@ Kod: %1</translation>
         <source>Expired — nothing was sent</source>
         <translation>Wygasła — nic nie wysłano</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>%1 DIN z tej kwoty nie można użyć: te monety są tak małe, że opłata sieciowa kosztowałaby więcej.</translation>
+    </message>
 </context>
 <context>
     <name>SwapWidget</name>
@@ -12544,6 +12588,10 @@ Adresy Taproot przywrócono. Aby odzyskać środki P2MR, otwórz Portfel, odblok
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Nie odzyskano wszystkiego%1. Jeśli portfel jest zablokowany, odblokuj go i kliknij „Przeskanuj portfel ponownie”.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Niczego nie zmieniono, a Twoje monety są bezpieczne. To Dinero skonfigurowano z migawki, aby mogło szybko się uruchomić. Nie ma ono starszych bloków, które pokazują, które monety należą do Twoich słów odzyskiwania. Słowa trzeba przywrócić w folderze danych, który odczytuje cały łańcuch od pierwszego bloku. Trwa to wiele godzin i wymaga około 32 GB wolnego miejsca.</translation>
     </message>
 </context>
 <context>

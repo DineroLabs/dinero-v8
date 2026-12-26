@@ -4346,6 +4346,10 @@ Anna kohdeosoite:</translation>
         <source>Refresh Wallet</source>
         <translation>Päivitä lompakko</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Tästä saldosta saattaa puuttua julkisia kolikoita.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7322,6 +7326,10 @@ Yritä uudelleen.</translation>
         <source>Expired — nothing was sent</source>
         <translation>Vanhentunut — mitään ei lähetetty</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>%1 DIN siitä ei ole käytettävissä: nämä kolikot ovat niin pieniä, että verkkokulu olisi suurempi.</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7530,6 +7538,42 @@ Tarkista, että annoit kelvollisen 12/15/18/21/24 sanan BIP-39-palautuslauseen.<
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Tämänniminen lompakko on jo olemassa. Mitään ei muutettu. Valitse palautettavalle lompakolle uusi nimi.</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Lue koko ketju</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero voi luoda uuden datakansion, joka lukee koko ketjun, ja käynnistyä nyt uudelleen.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Sen jälkeen se lukee kaikki lohkot ensimmäisestä alkaen. Siihen kuluu monta tuntia ja tarvitaan noin 32 Gt vapaata tilaa. Nyt käyttämäsi kansio pysyy ennallaan.
+
+Pidä palautussanasi saatavilla: Dinero ei tallenna niitä. Palauta ne uudelleen heti uudelleenkäynnistyksen jälkeen. Kolikkosi ilmestyvät sitä mukaa kuin lohkoja luetaan.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Luo ja käynnistä uudelleen</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Ei nyt</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Tällä levyllä ei ole tarpeeksi vapaata tilaa: tarvitaan noin 32 Gt. Mitään ei muutettu.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero ei voinut luoda uutta datakansiota. Mitään ei muutettu.
+
+Koodi: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7702,6 +7746,10 @@ Taproot-osoitteesi on palautettu. Palauta P2MR-varat avaamalla Lompakko, avaamal
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Kaikkea ei saatu palautettua%1. Avaa tarvittaessa lompakon lukitus ja napsauta Skannaa lompakko uudelleen.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Mitään ei muutettu, ja kolikkosi ovat turvassa. Tämä Dinero otettiin käyttöön tilannekuvasta, jotta se käynnistyisi nopeasti. Siltä puuttuvat vanhemmat lohkot, jotka osoittavat, mitkä kolikot kuuluvat palautussanoihisi. Sanat on palautettava datakansiossa, joka lukee koko ketjun ensimmäisestä lohkosta alkaen. Siihen kuluu monta tuntia ja tarvitaan noin 32 Gt vapaata tilaa.</translation>
     </message>
 </context>
 <context>

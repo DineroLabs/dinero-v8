@@ -4346,6 +4346,10 @@ Enter destination address:</source>
         <source>Refresh Wallet</source>
         <translation>والٹ تازہ کریں</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>ممکن ہے کہ اس بیلنس میں کچھ عوامی کوائن شامل نہ ہوں۔</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7322,6 +7326,10 @@ Please try again.</source>
         <source>Expired — nothing was sent</source>
         <translation>میعاد ختم — کچھ نہیں بھیجا گیا</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>اس میں سے ⁦%1 DIN⁩ استعمال نہیں ہو سکتے: یہ کوائن اتنے چھوٹے ہیں کہ نیٹ ورک فیس ان سے زیادہ ہوگی۔</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7530,6 +7538,42 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>اس نام کا والیٹ پہلے سے موجود ہے۔ کچھ نہیں بدلا۔ بحال شدہ والیٹ کے لیے نیا نام منتخب کریں۔</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>پوری چین پڑھیں</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero ایک نیا ڈیٹا فولڈر تیار کر سکتا ہے جو پوری چین پڑھتا ہے، اور ابھی دوبارہ شروع ہو سکتا ہے۔</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>پھر یہ پہلے بلاک سے ہر بلاک پڑھتا ہے۔ اس میں کئی گھنٹے لگتے ہیں اور تقریباً ⁦32 GB⁩ خالی جگہ درکار ہوتی ہے۔ جو فولڈر آپ ابھی استعمال کر رہے ہیں وہ ویسا ہی رہتا ہے۔
+
+اپنے بحالی کے الفاظ پاس رکھیں: Dinero انہیں محفوظ نہیں کرتا۔ دوبارہ شروع ہونے کے فوراً بعد انہیں پھر سے بحال کریں۔ بلاک پڑھے جانے کے ساتھ آپ کے کوائن ظاہر ہوتے ہیں۔</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>تیار کریں اور دوبارہ شروع کریں</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>ابھی نہیں</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>اس ڈسک پر کافی خالی جگہ نہیں ہے: تقریباً ⁦32 GB⁩ درکار ہے۔ کچھ بھی تبدیل نہیں کیا گیا۔</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero نیا ڈیٹا فولڈر تیار نہیں کر سکا۔ کچھ بھی تبدیل نہیں کیا گیا۔
+
+کوڈ: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7702,6 +7746,10 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ بحالی میں سب کچھ واپس نہیں آیا%1۔ والیٹ لاک ہو تو ان لاک کریں، پھر ’والیٹ دوبارہ اسکین کریں‘ پر کلک کریں۔</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>کچھ بھی تبدیل نہیں کیا گیا، اور آپ کے کوائن محفوظ ہیں۔ یہ Dinero ایک اسنیپ شاٹ سے تیار کیا گیا تھا تاکہ جلدی شروع ہو سکے۔ اس کے پاس وہ پرانے بلاک نہیں ہیں جو بتاتے ہیں کہ کون سے کوائن آپ کے بحالی کے الفاظ کے ہیں۔ الفاظ کو ایسے ڈیٹا فولڈر میں بحال کرنا ہوگا جو پہلے بلاک سے پوری چین پڑھتا ہے۔ اس میں کئی گھنٹے لگتے ہیں اور تقریباً ⁦32 GB⁩ خالی جگہ درکار ہوتی ہے۔</translation>
     </message>
 </context>
 <context>

@@ -6967,6 +6967,10 @@ Hedef adresi girin:</translation>
         <source>Refresh Wallet</source>
         <translation>Cüzdanı yenile</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Bu bakiyede herkese açık coinler eksik olabilir.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -8197,6 +8201,42 @@ Geçerli bir 12/15/18/21/24 sözcüklü BIP-39 tohum ifadesi girdiğinizi denetl
     <message>
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Bu adda bir cüzdan zaten var. Değişiklik yapılmadı. Kurtarılan cüzdan için yeni bir ad seçin.</translation>
+    </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Zincirin tamamını oku</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero, zincirin tamamını okuyan yeni bir veri klasörü hazırlayıp şimdi yeniden başlayabilir.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Ardından ilk bloktan başlayarak her bloğu okur. Bu işlem saatler sürer ve yaklaşık 32 GB boş alan gerektirir. Şu anda kullandığınız klasör olduğu gibi kalır.
+
+Kurtarma kelimelerinizi hazır bulundurun: Dinero bunları saklamaz. Yeniden başlatmanın hemen ardından kelimeleri tekrar geri yükleyin. Bloklar okundukça coinleriniz görünür.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Hazırla ve yeniden başlat</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Şimdi değil</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Bu diskte yeterli boş alan yok: yaklaşık 32 GB gerekiyor. Hiçbir şey değiştirilmedi.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero yeni veri klasörünü hazırlayamadı. Hiçbir şey değiştirilmedi.
+
+Kod: %1</translation>
     </message>
 </context>
 <context>
@@ -12451,6 +12491,10 @@ Kod: %1</translation>
         <source>Expired — nothing was sent</source>
         <translation>Süresi doldu — hiçbir şey gönderilmedi</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>Bunun %1 DIN kadarı kullanılamaz: bu coinler o kadar küçük ki ağ ücreti daha pahalıya gelir.</translation>
+    </message>
 </context>
 <context>
     <name>SwapWidget</name>
@@ -12544,6 +12588,10 @@ Taproot adresleri geri yüklendi. P2MR fonları için Cüzdan bölümünü açı
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Her şey kurtarılamadı%1. Cüzdan kilitliyse kilidi açın ve Cüzdanı yeniden tara’ya tıklayın.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Hiçbir şey değiştirilmedi ve coinleriniz güvende. Bu Dinero, hızlı başlayabilmesi için bir anlık görüntüden kuruldu. Hangi coinlerin kurtarma kelimelerinize ait olduğunu gösteren eski bloklar burada yok. Kelimeler, zincirin tamamını ilk bloktan itibaren okuyan bir veri klasöründe geri yüklenmelidir. Bu işlem saatler sürer ve yaklaşık 32 GB boş alan gerektirir.</translation>
     </message>
 </context>
 <context>

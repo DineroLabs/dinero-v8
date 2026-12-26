@@ -326,6 +326,33 @@ private Q_SLOTS:
         window->desktop_->notify("Test event");
         QVERIFY(QSettings().value("desktop/notices").toStringList().first().endsWith("Test event"));
     }
+    void anOlderWalletOnASnapshotNodeIsExplained(){
+        auto* line=window->lblErrorMessage_;
+        const auto balance=[&](bool incomplete){
+            QJsonObject reply{{"walletname",window->currentWalletName_},{"confirmed",0.0},{"unconfirmed",0.0},
+                              {"immature",0.0},{"total",0.0},{"spendable",0.0}};
+            if(incomplete)reply["public_coins_incomplete"]=true;
+            window->onRpcResult("wallet.getbalance",reply);
+        };
+        const auto shown=[&]{
+            return !line->isHidden()&&line->text().endsWith("Public coins may be missing from this balance.")&&
+                line->toolTip().contains("reads the whole chain from the first block");
+        };
+        line->clear();line->setVisible(false);
+        balance(false);QVERIFY(line->isHidden());
+        balance(true);QVERIFY(shown());
+        balance(true);QVERIFY(shown());
+        // Another wallet, or the whole chain is there now: the notice goes.
+        balance(false);QVERIFY(line->isHidden());QVERIFY(line->text().isEmpty());QVERIFY(line->toolTip().isEmpty());
+        // An error keeps the line until its own call succeeds.
+        window->onRpcError("wallet.listtransactions",-1,"Test error");
+        const auto error=line->text();QVERIFY(!line->isHidden());QVERIFY(error.contains("Test error"));
+        balance(true);QCOMPARE(line->text(),error);
+        window->onRpcResult("wallet.listtransactions",QJsonArray());
+        QVERIFY(line->isHidden());
+        balance(true);QVERIFY(shown());
+        balance(false);QVERIFY(line->isHidden());
+    }
     void diagnosticsAreLocal(){
         click("desktopNav_Settings");
         click("desktopDiagnostics");

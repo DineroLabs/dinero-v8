@@ -4346,6 +4346,10 @@ Faka ikheli lalapho iya khona:</translation>
         <source>Refresh Wallet</source>
         <translation>Vuselela isikhwama</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Kungenzeka ukuthi izinhlamvu zomphakathi azikho kule bhalansi.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7322,6 +7326,10 @@ Sicela uzame futhi.</translation>
         <source>Expired — nothing was sent</source>
         <translation>Isikhathi siphelile — akukho okuthunyelwe</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>U-%1 DIN walokhu awukwazi ukusetshenziswa: lezi zinhlamvu zincane kangangokuthi imali yenethiwekhi ingabiza ngaphezulu.</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7530,6 +7538,42 @@ Hlola ukuthi ufake ibinzana lokubuyisela le-BIP-39 elivumelekile lamagama angu-1
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Isikhwama esinalelo gama sesikhona. Akukho okushintshiwe. Khetha igama elisha lesikhwama esibuyiselwayo.</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Funda lonke iketango</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>I-Dinero ingalungisa ifolda entsha yedatha efunda lonke iketango, bese iqala kabusha manje.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Ngemva kwalokho ifunda wonke amabhlokhi kusukela kwelokuqala. Lokho kuthatha amahora amaningi futhi kudinga isikhala esingaba ngu-32 GB. Ifolda oyisebenzisa manje ihlala injalo.
+
+Gcina amagama akho okubuyisela eduze: i-Dinero ayiwagcini. Wabuyisele futhi ngokushesha ngemva kokuqala kabusha. Izinhlamvu zakho zivela njengoba amabhlokhi efundwa.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Lungisa bese uqala kabusha</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Hhayi manje</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Asikho isikhala esanele kule diski: kudingeka cishe u-32 GB. Akukho okushintshiwe.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>I-Dinero ayikwazanga ukulungisa ifolda entsha yedatha. Akukho okushintshiwe.
+
+Ikhodi: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7702,6 +7746,10 @@ Amakheli akho e-Taproot abuyiselwe. Ukuze ubuyise imali ye-P2MR, vula ikhasi les
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Akubuyiswanga konke%1. Vula isikhwama uma sikhiyiwe bese uchofoza okuthi Skena isikhwama kabusha.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Akukho okushintshiwe, futhi izinhlamvu zakho ziphephile. Le Dinero yalungiswa ngekhophi yesimo ukuze iqale ngokushesha. Ayinawo amabhlokhi amadala abonisa ukuthi yiziphi izinhlamvu ezingezamagama akho okubuyisela. Amagama kufanele abuyiselwe kufolda yedatha efunda lonke iketango kusukela kubhlokhi yokuqala. Lokho kuthatha amahora amaningi futhi kudinga isikhala esingaba ngu-32 GB.</translation>
     </message>
 </context>
 <context>

@@ -4346,6 +4346,10 @@ Enter destination address:</source>
         <source>Refresh Wallet</source>
         <translation>የኪስ ቦርሳውን አድስ</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>በዚህ ቀሪ ሂሳብ ውስጥ ይፋዊ ሳንቲሞች ሊጎድሉ ይችላሉ።</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7322,6 +7326,10 @@ Please try again.</source>
         <source>Expired — nothing was sent</source>
         <translation>ጊዜው አልፏል — ምንም አልተላከም</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>ከዚህ ውስጥ %1 DIN መጠቀም አይቻልም፦ እነዚህ ሳንቲሞች በጣም ትንሽ ስለሆኑ የመረብ ክፍያው ይበልጣል።</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7530,6 +7538,42 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>በዚያ ስም ቦርሳ አስቀድሞ አለ። ምንም አልተቀየረም። ለሚመለሰው ቦርሳ አዲስ ስም ይምረጡ።</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>ሙሉውን ሰንሰለት አንብብ</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero ሙሉውን ሰንሰለት የሚያነብ አዲስ የውሂብ አቃፊ አዘጋጅቶ አሁን ዳግም መነሳት ይችላል።</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>ከዚያ ከመጀመሪያው ጀምሮ እያንዳንዱን ብሎክ ያነባል። ይህ ብዙ ሰዓታት ይወስዳል፣ ወደ 32 GB የሚጠጋ ነጻ ቦታም ይፈልጋል። አሁን የሚጠቀሙበት አቃፊ እንዳለ ይቆያል።
+
+የመልሶ ማግኛ ቃላትዎን በቅርብ ያስቀምጡ፦ Dinero አያስቀምጣቸውም። ዳግም ከተነሳ በኋላ ወዲያውኑ እንደገና ይመልሷቸው። ብሎኮቹ ሲነበቡ ሳንቲሞችዎ ይታያሉ።</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>አዘጋጅና ዳግም አስነሳ</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>አሁን አይደለም</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>በዚህ ዲስክ ላይ በቂ ነጻ ቦታ የለም፦ ወደ 32 GB ያስፈልጋል። ምንም አልተቀየረም።</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero አዲሱን የውሂብ አቃፊ ማዘጋጀት አልቻለም። ምንም አልተቀየረም።
+
+ኮድ፦ %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7702,6 +7746,10 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ መመለሱ ሁሉንም አልመለሰም%1። ቦርሳው ከተቆለፈ ይክፈቱትና ቦርሳ ዳግም ቃኝን ይጫኑ።</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>ምንም አልተቀየረም፣ ሳንቲሞችዎም ደህና ናቸው። ይህ Dinero በፍጥነት እንዲነሳ ከቅጽበታዊ ቅጂ ተዘጋጅቷል። የትኞቹ ሳንቲሞች የመልሶ ማግኛ ቃላትዎ እንደሆኑ የሚያሳዩት የቆዩ ብሎኮች የሉትም። ቃላቱ ሙሉውን ሰንሰለት ከመጀመሪያው ብሎክ ጀምሮ በሚያነብ የውሂብ አቃፊ ውስጥ መመለስ አለባቸው። ይህ ብዙ ሰዓታት ይወስዳል፣ ወደ 32 GB የሚጠጋ ነጻ ቦታም ይፈልጋል።</translation>
     </message>
 </context>
 <context>

@@ -6967,6 +6967,10 @@ Enter destination address:</source>
         <source>Refresh Wallet</source>
         <translation>刷新钱包</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>此余额中可能缺少公开币。</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -8197,6 +8201,42 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
     <message>
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>已有同名钱包。未作任何更改。请为恢复的钱包另选一个名称。</translation>
+    </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>读取整条链</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero 可以创建一个读取整条链的新数据文件夹，并立即重启。</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>之后它会从第一个区块开始读取每个区块。这需要许多小时，并需要约 32 GB 的可用空间。您现在使用的文件夹保持不变。
+
+请准备好恢复词：Dinero 不会保存它们。重启后请立即再次恢复。随着区块的读取，您的币会陆续显示。</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>创建并重启</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>暂不</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>此磁盘的可用空间不足：需要约 32 GB。未做任何更改。</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero 无法创建新的数据文件夹。未做任何更改。
+
+代码：%1</translation>
     </message>
 </context>
 <context>
@@ -12451,6 +12491,10 @@ Code: %1</source>
         <source>Expired — nothing was sent</source>
         <translation>已过期 — 未发送任何内容</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>其中 %1 DIN 无法使用：这些币的金额太小，网络手续费会更高。</translation>
+    </message>
 </context>
 <context>
     <name>SwapWidget</name>
@@ -12544,6 +12588,10 @@ Taproot 地址已恢复。如需恢复 P2MR 资金，请打开“钱包”，解
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ 部分内容未能恢复%1。 如钱包已锁定，请先解锁，再点击“重新扫描钱包”。</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>未做任何更改，您的币是安全的。此 Dinero 是通过快照设置的，以便快速启动。它没有能显示哪些币属于您的恢复词的较早区块。必须在从第一个区块开始读取整条链的数据文件夹中恢复这些词。这需要许多小时，并需要约 32 GB 的可用空间。</translation>
     </message>
 </context>
 <context>

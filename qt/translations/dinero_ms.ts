@@ -4346,6 +4346,10 @@ Masukkan alamat destinasi:</translation>
         <source>Refresh Wallet</source>
         <translation>Muat semula dompet</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Syiling awam mungkin tiada dalam baki ini.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7322,6 +7326,10 @@ Sila cuba lagi.</translation>
         <source>Expired — nothing was sent</source>
         <translation>Tamat tempoh — tiada apa-apa dihantar</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>%1 DIN daripadanya tidak boleh digunakan: syiling ini terlalu kecil sehingga fi rangkaian akan lebih mahal.</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7530,6 +7538,42 @@ Pastikan anda memasukkan frasa benih BIP-39 yang sah dengan 12/15/18/21/24 perka
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Dompet dengan nama itu sudah wujud. Tiada apa-apa diubah. Pilih nama baharu untuk dompet yang dipulihkan.</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Baca seluruh rantaian</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero boleh menyediakan folder data baharu yang membaca seluruh rantaian, dan bermula semula sekarang.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Selepas itu, setiap blok dibaca dari yang pertama. Ini mengambil masa berjam-jam dan memerlukan kira-kira 32 GB ruang kosong. Folder yang anda gunakan sekarang kekal seperti sedia ada.
+
+Sediakan perkataan pemulihan anda: Dinero tidak menyimpannya. Pulihkannya sekali lagi sebaik sahaja aplikasi bermula semula. Syiling anda muncul apabila blok dibaca.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Sediakan dan mulakan semula</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Bukan sekarang</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Ruang kosong pada cakera ini tidak mencukupi: kira-kira 32 GB diperlukan. Tiada apa-apa yang diubah.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero tidak dapat menyediakan folder data baharu. Tiada apa-apa yang diubah.
+
+Kod: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7702,6 +7746,10 @@ Alamat Taproot anda dipulihkan. Untuk memulihkan dana P2MR, buka Dompet, buka ku
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Tidak semuanya berjaya dipulihkan%1. Buka kunci dompet jika dikunci, kemudian klik Imbas semula dompet.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Tiada apa-apa yang diubah, dan syiling anda selamat. Dinero ini disediakan daripada petikan supaya boleh bermula dengan cepat. Ia tidak mempunyai blok lama yang menunjukkan syiling mana milik perkataan pemulihan anda. Perkataan itu perlu dipulihkan dalam folder data yang membaca seluruh rantaian dari blok pertama. Ini mengambil masa berjam-jam dan memerlukan kira-kira 32 GB ruang kosong.</translation>
     </message>
 </context>
 <context>

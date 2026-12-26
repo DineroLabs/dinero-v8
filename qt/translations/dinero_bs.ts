@@ -6967,6 +6967,10 @@ Unesite odredišnu adresu:</translation>
         <source>Refresh Wallet</source>
         <translation>Osvježi novčanik</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>U ovom saldu možda nedostaju javni novčići.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -8197,6 +8201,42 @@ Provjerite jeste li unijeli ispravnu BIP-39 seed frazu od 12/15/18/21/24 riječi
     <message>
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Novčanik s tim imenom već postoji. Ništa nije promijenjeno. Odaberite novo ime za oporavljeni novčanik.</translation>
+    </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Pročitaj cijeli lanac</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero može pripremiti novi folder s podacima koji čita cijeli lanac i odmah se ponovo pokrenuti.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Zatim čita svaki blok od prvog. To traje mnogo sati i zahtijeva oko 32 GB slobodnog prostora. Folder koji sada koristite ostaje kakav jeste.
+
+Imajte svoje riječi za oporavak pri ruci: Dinero ih ne čuva. Vratite ih ponovo odmah nakon ponovnog pokretanja. Vaši novčići se pojavljuju kako se blokovi čitaju.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Pripremi i ponovo pokreni</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Ne sada</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Na ovom disku nema dovoljno slobodnog prostora: potrebno je oko 32 GB. Ništa nije promijenjeno.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero nije mogao pripremiti novi folder s podacima. Ništa nije promijenjeno.
+
+Kod: %1</translation>
     </message>
 </context>
 <context>
@@ -12460,6 +12500,10 @@ Kod: %1</translation>
         <source>Expired — nothing was sent</source>
         <translation>Isteklo — ništa nije poslano</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>%1 DIN od toga ne može se koristiti: ovi novčići su toliko mali da bi mrežna naknada koštala više.</translation>
+    </message>
 </context>
 <context>
     <name>SwapWidget</name>
@@ -12553,6 +12597,10 @@ Taproot adrese su vraćene. Za oporavak P2MR sredstava otvorite Novčanik, otklj
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Oporavak je nepotpun%1. Ako je novčanik zaključan, otključajte ga i kliknite „Ponovo skeniraj novčanik“.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Ništa nije promijenjeno i vaši novčići su sigurni. Ovaj Dinero je postavljen iz snimka kako bi se mogao brzo pokrenuti. Nema starije blokove koji pokazuju koji novčići pripadaju vašim riječima za oporavak. Riječi se moraju vratiti u folderu s podacima koji čita cijeli lanac od prvog bloka. To traje mnogo sati i zahtijeva oko 32 GB slobodnog prostora.</translation>
     </message>
 </context>
 <context>

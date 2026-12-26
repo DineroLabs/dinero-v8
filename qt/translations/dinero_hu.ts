@@ -4346,6 +4346,10 @@ Add meg a célcímet:</translation>
         <source>Refresh Wallet</source>
         <translation>Tárca frissítése</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Ebből az egyenlegből hiányozhatnak nyilvános érmék.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7322,6 +7326,10 @@ Próbáld újra.</translation>
         <source>Expired — nothing was sent</source>
         <translation>Lejárt — semmi sem lett elküldve</translation>
     </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>Ebből %1 DIN nem használható: ezek az érmék olyan kicsik, hogy a hálózati díj többe kerülne.</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7530,6 +7538,42 @@ Ellenőrizd, hogy érvényes, 12/15/18/21/24 szavas BIP-39 helyreállító kifej
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Már van ilyen nevű tárca. Semmi sem változott. Válassz új nevet a visszaállított tárcának.</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>A teljes lánc beolvasása</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>A Dinero létre tud hozni egy új adatmappát, amely a teljes láncot beolvassa, és most újraindul.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Ezután az elsőtől kezdve minden blokkot beolvas. Ez sok órát vesz igénybe, és körülbelül 32 GB szabad helyet igényel. A most használt mappa változatlan marad.
+
+Tartsd kéznél a helyreállító szavaidat: a Dinero nem tárolja őket. Az újraindítás után azonnal állítsd vissza őket újra. Az érméid a blokkok beolvasása közben jelennek meg.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Létrehozás és újraindítás</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Most nem</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Nincs elég szabad hely ezen a lemezen: körülbelül 32 GB szükséges. Semmi sem változott.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>A Dinero nem tudta létrehozni az új adatmappát. Semmi sem változott.
+
+Kód: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7702,6 +7746,10 @@ A Taproot-címeid visszaálltak. A P2MR-összegek helyreállításához nyisd me
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ A visszaállítás nem volt teljes%1. Ha a tárca zárolva van, oldd fel, majd kattints a Tárca újraellenőrzése gombra.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Semmi sem változott, és az érméid biztonságban vannak. Ez a Dinero egy pillanatképből lett beállítva, hogy gyorsan elindulhasson. Nincsenek meg benne azok a régebbi blokkok, amelyek megmutatják, mely érmék tartoznak a helyreállító szavaidhoz. A szavakat olyan adatmappában kell visszaállítani, amely a teljes láncot az első blokktól beolvassa. Ez sok órát vesz igénybe, és körülbelül 32 GB szabad helyet igényel.</translation>
     </message>
 </context>
 <context>
