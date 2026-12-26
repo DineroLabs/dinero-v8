@@ -68,6 +68,7 @@ class MempoolChainstateReadGuard;
 class MiningChainstateReadGuard;
 class OrchardMiningTemplate;
 class OrchardBlockCandidate;
+struct RecoveryTailBlock;
 class OrchardBoundaryReplay;
 class PreparedOrchardParent;
 class PreparedHistoricalCatalogRange;
@@ -1101,6 +1102,11 @@ public:
     // Verifies the compiled genesis body, every durable/live coin and forest.
     // Does not create validation markers or certify any later historical tip.
     StatusOr<uint256> getVerifiedGenesisBlockHash() const;
+    // One stored block from the Orchard activation on, as its transparent
+    // effects, for the wallet's rescan (storage::ChainDbWalletView). Like the
+    // reader for older blocks it takes no chain lock: the rescan holds the
+    // wallet, which comes after the chain in the lock order.
+    std::function<bool(const uint256&, int32_t, RecoveryTailBlock&)> typedWalletBlockReader() const;
     StatusOr<CanonicalOutputInclusion> getCanonicalOutputInclusion(
         const uint256& txid, uint32_t output, uint32_t height) const;
 

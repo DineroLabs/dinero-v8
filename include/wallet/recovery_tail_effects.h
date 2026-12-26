@@ -14,4 +14,8 @@ namespace dinero {
 // their flag, never resolved here; the writer refuses owned confidential
 // outputs exactly as it does for raw bodies.
 RecoveryTailEffects ReadRecoveryTailEffects(const RuntimeAccountReplay& replay);
+// The same for one stored block, whatever its transactions are. Throws
+// std::runtime_error when the body has no such form.
+class OrchardBlockCandidate;
+RecoveryTailBlock ReadTailBlockEffects(uint32_t height, const OrchardBlockCandidate& body);
 }  // namespace dinero

@@ -4,6 +4,7 @@
 #include "storage/chain_db_wallet_view.h"
 
 #include "consensus/asert_params.h"
+#include "consensus/orchard_profile.h"
 #include "din_json.h"
 #include "storage/archival_block_reader.h"
 #include "storage/chain_db.h"
@@ -42,6 +43,14 @@ std::optional<Block> ChainDbWalletView::ReadBlock(const uint256& hash) const {
     auto block = ReadArchivalBlock(db_, block_storage_, hash);
     if (!block.ok()) return std::nullopt;
     return std::move(block).value();
+}
+
+bool ChainDbWalletView::IsTypedHeight(int32_t height) const {
+    return typed_ && height >= 0 && consensus::OrchardActiveForHeight(Params(), static_cast<uint32_t>(height));
+}
+
+bool ChainDbWalletView::ReadTypedBlock(const uint256& hash, int32_t height, RecoveryTailBlock& block) const {
+    return typed_ && typed_(hash, height, block);
 }
 
 uint32_t ChainDbWalletView::GetBestHeight() const {

@@ -7874,7 +7874,8 @@ din::Json rpc_context_wallet_rescanblockchain(const ExecutionContext& ctx, const
         std::optional<dinero::storage::ChainDbWalletView> chain_view;
         if (chain_db)
             chain_view.emplace(*chain_db,
-                               ctx.daemon ? ctx.daemon->block_storage.get() : nullptr);
+                               ctx.daemon ? ctx.daemon->block_storage.get() : nullptr,
+                               chainstate->typedWalletBlockReader());
         bool rescan_ok = wallet.rescanBlockchain(
             start_height,
             kRescanGapLimit,

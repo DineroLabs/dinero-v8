@@ -10365,9 +10365,9 @@ bool WalletManager::RescanBlockchainImpl(int start_height, int gap_limit,
         // independently of the scan and must not be rolled back with effects.
         if (scripts.size() < uint64_t(gap_limit) * 2 && !master_seed_.empty()) {
             for (int i = getNextAddressIndex(0, 0); i < gap_limit; ++i)
-                if (getNewAddress("", "taproot").empty()) return false;
+                if (getNewAddress("", "taproot").empty()) throw std::runtime_error("Block rescan address unavailable");
             for (int i = getNextAddressIndex(0, 1); i < gap_limit; ++i)
-                if (getNewChangeAddress("", "taproot").empty()) return false;
+                if (getNewChangeAddress("", "taproot").empty()) throw std::runtime_error("Block rescan address unavailable");
             scripts = watch_scripts();
         }
         if (scripts.empty()) return true;
@@ -10430,16 +10430,24 @@ bool WalletManager::RescanBlockchainImpl(int start_height, int gap_limit,
             // C), owned prepared bodies, or mutable archival reads.
             const RecoveryTailBlock* delta = prepared && !prepared->typed_tail_.empty()
                 ? &prepared->typed_tail_[height-prepared->first_height_] : nullptr;
+            RecoveryTailBlock typed_body;
             std::optional<Block> legacy_body;
             const Block* block = nullptr;
             if (!delta) {
                 if (!prepared) {
                     const auto hash = view->GetBlockHashAtHeight(static_cast<int32_t>(height));
-                    if (!hash) throw std::runtime_error("Block rescan source height unavailable");
-                    auto source = view->ReadBlock(*hash);
-                    if (!source) throw std::runtime_error("Block rescan source body unavailable");
-                    legacy_body = std::move(*source);
-                    block = &*legacy_body;
+                    const auto at = " at height " + std::to_string(height);
+                    if (!hash) throw std::runtime_error("Block rescan source height unavailable" + at);
+                    if (view->IsTypedHeight(static_cast<int32_t>(height))) {
+                        if (!view->ReadTypedBlock(*hash, static_cast<int32_t>(height), typed_body))
+                            throw std::runtime_error("Block rescan source body unavailable" + at);
+                        delta = &typed_body;
+                    } else {
+                        auto source = view->ReadBlock(*hash);
+                        if (!source) throw std::runtime_error("Block rescan source body unavailable" + at);
+                        legacy_body = std::move(*source);
+                        block = &*legacy_body;
+                    }
                 } else {
                     block = &prepared->blocks_[height-prepared->first_height_];
                 }
@@ -10635,7 +10643,8 @@ bool WalletManager::RescanBlockchainImpl(int start_height, int gap_limit,
             std::string error;
             // A transparent snapshot baseline does not qualify legacy shielded
             // discovery. Keep that consumer on the existing archival path only.
-            if (!(prepared&&prepared->snapshot_) && !wallet::shielded_ops::RescanConfirmedBlock(*this, height, block->vtx, &error))
+            // A typed block cannot hold a transaction of the old shielded pool.
+            if (block && !(prepared&&prepared->snapshot_) && !wallet::shielded_ops::RescanConfirmedBlock(*this, height, block->vtx, &error))
                 throw std::runtime_error("Block rescan shielded consumer failed: " + error);
             if ((cursor - start_height + 1) % 100 == 0 || height == tip_height) {
                 auto progress = prepare(R"(
@@ -10713,6 +10722,9 @@ bool WalletManager::RescanBlockchainImpl(int start_height, int gap_limit,
         if (owned_transaction && !sqlite3_get_autocommit(db_) &&
             sqlite3_exec(db_, "ROLLBACK", nullptr, nullptr, nullptr) != SQLITE_OK &&
             !sqlite3_get_autocommit(db_)) std::terminate();
+        try { throw; }
+        catch (const std::exception& e) { WLOG_ERR("Block rescan failed: " + std::string(e.what())); }
+        catch (...) { WLOG_ERR("Block rescan failed"); }
         return false;
     }
     current_blockchain_height_ = tip_height;

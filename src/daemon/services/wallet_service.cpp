@@ -750,7 +750,7 @@ bool WalletService::RecoverActiveWalletFromSnapshotIfNeeded(std::string* error, 
         if (base_height < tip_height) {
             auto* chain_db = chainstate_->GetChainDB();
             std::optional<dinero::storage::ChainDbWalletView> chain_view;
-            if (chain_db) chain_view.emplace(*chain_db, block_storage_);
+            if (chain_db) chain_view.emplace(*chain_db, block_storage_, chainstate_->typedWalletBlockReader());
             if (!chain_view || !wallet_mgr_->rescanBlockchain(
                     static_cast<int>(base_height + 1),
                     /*gap_limit=*/20,

@@ -20,6 +20,8 @@
 #include <utility>
 #include <vector>
 
+namespace dinero { struct RecoveryTailBlock; }  // wallet/recovery_tail_types.h
+
 namespace dinero::wallet {
 
 struct WalletChainTip {
@@ -33,6 +35,10 @@ public:
     virtual std::optional<WalletChainTip> GetTip() const = 0;
     virtual std::optional<uint256> GetBlockHashAtHeight(int32_t height) const = 0;
     virtual std::optional<Block> ReadBlock(const uint256& hash) const = 0;
+    // From the Orchard activation on a block can hold transactions that Block
+    // has no form for. ReadBlock fails for it; its transparent effects do not.
+    virtual bool IsTypedHeight(int32_t) const { return false; }
+    virtual bool ReadTypedBlock(const uint256&, int32_t, RecoveryTailBlock&) const { return false; }
 };
 
 // Mempool entry as the wallet sees it. Field types mirror

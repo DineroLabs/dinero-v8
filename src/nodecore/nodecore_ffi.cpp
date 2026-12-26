@@ -1375,14 +1375,16 @@ int32_t nodecore_rescan(uint64_t from_height) {
         auto ws = std::dynamic_pointer_cast<dinero::WalletService>(ctx.wallet);
         if (ws) {
             dinero::ChainDB* chain_db = nullptr;
+            dinero::storage::ChainDbWalletView::TypedReader typed;
             if (ctx.chainstate) {
                 auto cs = std::dynamic_pointer_cast<dinero::ChainstateService>(ctx.chainstate);
                 if (cs) {
                     chain_db = cs->GetChainDB();
+                    typed = cs->typedWalletBlockReader();
                 }
             }
             std::optional<dinero::storage::ChainDbWalletView> chain_view;
-            if (chain_db) chain_view.emplace(*chain_db, ctx.block_storage.get());
+            if (chain_db) chain_view.emplace(*chain_db, ctx.block_storage.get(), typed);
             ws->get().rescanBlockchain(
                 static_cast<int>(from_height),
                 20,

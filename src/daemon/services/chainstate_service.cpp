@@ -6943,6 +6943,20 @@ StatusOr<ChainstateService::BlockRpcSnapshot> ChainstateService::getBlockRpcSnap
     return result;
 }
 
+std::function<bool(const uint256&, int32_t, RecoveryTailBlock&)> ChainstateService::typedWalletBlockReader() const {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    return [db = chain_db_, files = block_storage_](const uint256& hash, int32_t height, RecoveryTailBlock& block) {
+        if (!db || height < 0) return false;
+        const auto body = ReadRuntimeBlockUnderLock(*db, files.get(), hash, uint32_t(height));
+        if (!body.ok() || !body->IsOrchardProfile()) return false;
+        block = ReadTailBlockEffects(uint32_t(height), body->Orchard());
+        return true;
+    };
+#else
+    return {};
+#endif
+}
+
 StatusOr<uint256> ChainstateService::getVerifiedGenesisBlockHash() const {
     std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
     if (safe_mode_active_ || !chain_db_ || !block_storage_ || !active_tip_ ||
