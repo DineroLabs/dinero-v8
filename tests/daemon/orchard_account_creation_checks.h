@@ -601,9 +601,9 @@ TEST(OrchardAccount0Recovery, AFarScanMayEndAtBlocksThatWereTakenBack){
         ASSERT_EQ(f.f.service->GetActiveTip()->hash,tip);
         for(size_t i=2;i<later;++i)f.MineEmpty();f.RestoreLate();
         const auto view=f.f.service->getRuntimeAccountReplay();ASSERT_TRUE(view.ok());
-        const auto far=(*view)->Head().sequence-256;
-        EXPECT_EQ((*view)->Event(far+1)->direction==RuntimeBlockDirection::Disconnect,later<=255u);
-        EXPECT_EQ((*view)->Event(far)->direction==RuntimeBlockDirection::Disconnect,later>=255u);
+        const auto kept=(*view)->Head().sequence-256;
+        EXPECT_EQ((*view)->Event(kept+1)->direction==RuntimeBlockDirection::Disconnect,later<=255u);
+        EXPECT_EQ((*view)->Event(kept)->direction==RuntimeBlockDirection::Disconnect,later>=255u);
         bool complete=false;
         for(int calls=0;calls<8&&!complete;++calls){
             const auto progress=f.Recover();ASSERT_FALSE(progress.isMember("error"))<<progress.toStyledString();
@@ -641,11 +641,11 @@ TEST(OrchardAccount0Recovery, AStopRequestEndsAPassAndKeepsWhatItSaved){
         EXPECT_EQ(use->Wallet().getSetting(WalletManager::kOrchardAccount0RestorePendingSetting),"1");
         EXPECT_EQ(use->Wallet().getSetting(WalletManager::kOrchardAccount0RestoreStatusSetting),"");
     };
-    stopped(5);const auto far=revision();EXPECT_EQ(far,1) << "in the scan of the far blocks: nothing of it is saved";
-    stopped(45);const auto near=revision();EXPECT_GT(near,far+5) << "in the single blocks: all before the request";
-    stopped(1);EXPECT_EQ(revision(),near+1);
+    stopped(5);const auto at_start=revision();EXPECT_EQ(at_start,1) << "in the scan of the far blocks: nothing of it is saved";
+    stopped(45);const auto in_blocks=revision();EXPECT_GT(in_blocks,at_start+5) << "in the single blocks: all before the request";
+    stopped(1);EXPECT_EQ(revision(),in_blocks+1);
     // Among the saved states, after all blocks of the pass.
-    stopped(64+30);const auto late=revision();EXPECT_GT(late,near+30);
+    stopped(64+30);const auto late=revision();EXPECT_GT(late,in_blocks+30);
     bool complete=false;int calls=0;
     for(;calls<8&&!complete;++calls){
         const auto progress=f.Recover();ASSERT_FALSE(progress.isMember("error"))<<progress.toStyledString();
