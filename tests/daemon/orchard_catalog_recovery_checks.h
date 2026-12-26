@@ -115,7 +115,8 @@ TEST(OrchardCatalogRecovery, MissingOtherOwnerAndUnknownCatalogRefuseBeforeEffec
 TEST(OrchardCatalogRecovery, PartialAccountCommitAndCatalogGrowthRequireOwnedRetry){
     OrchardCatalogRecoveryFixture f;ASSERT_FALSE(f.Call(3).isMember("error"));ASSERT_FALSE(f.Call(17).isMember("error"));f.Adopt();f.MineEmpty();const auto catalog=f.Catalog();
     f.Sql("CREATE TRIGGER refuse_catalog_recovery BEFORE UPDATE ON orchard_wallet_snapshots WHEN NEW.account=17 BEGIN SELECT RAISE(ABORT,'required account refusal'); END");
-    EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),Recovery::Deferred);EXPECT_EQ(f.Account(3).account.Delivery().sequence,1u);EXPECT_EQ(f.Account(17).account.Delivery().sequence,0u);EXPECT_EQ(std::get<0>(f.Progress()).sequence,1u);EXPECT_EQ(std::get<5>(f.Progress()).sequence,1u);EXPECT_EQ(f.Catalog(),catalog);
+    // One plan covers both blocks. The accounts before the refused one keep theirs.
+    EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),Recovery::Deferred);EXPECT_EQ(f.Account(3).account.Delivery().sequence,2u);EXPECT_EQ(f.Account(17).account.Delivery().sequence,0u);EXPECT_EQ(std::get<0>(f.Progress()).sequence,2u);EXPECT_EQ(std::get<5>(f.Progress()).sequence,2u);EXPECT_EQ(f.Catalog(),catalog);
     f.Sql("DROP TRIGGER refuse_catalog_recovery");EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),Recovery::AppliedPrefix);EXPECT_EQ(f.Account(3).account.Delivery().sequence,2u);EXPECT_EQ(f.Account(17).account.Delivery().sequence,2u);
     f.MineEmpty();const auto progress=f.Progress();const auto first=f.Account(3);const auto other=f.Account(17);const auto view=f.f.service->getRuntimeAccountReplay();ASSERT_TRUE(view.ok());
     auto use=WalletService::AcquireWalletUse(f.wallet);auto index=ChainstateService::AcquireWalletIndexUse(f.f.service);const auto session=f.Session();bool changed=false;

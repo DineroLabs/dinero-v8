@@ -969,6 +969,85 @@ TEST(WalletV3NativeOrchardSpend, ACancelledSignedPaymentThatConfirmsAnywayIsSeen
     EXPECT_EQ(t.Reserved(),450000u-fee);
 }
 
+// A node that is updated late takes back more blocks than the account keeps
+// states for, its own payment among them. The account scans the chain that is
+// selected now, keeps what it signed, and can pay from what it finds. However
+// many blocks there are, they cost a fixed number of catalog readings.
+TEST(WalletV3NativeOrchardSpend, ADeepRewindFindsTheCoinsAndPaymentsOfTheSelectedChain) {
+    SignedSpendCancel t("v3-native-orchard-deep-rewind-index");auto& f=t.f;
+    VerifyCatalogReuse verify_reuse;
+    const auto tip=[&]{return f.f.service->GetActiveTip();};
+    const auto cost=[&]{
+        const auto before=wallet::OrchardAccountDelivery::CatalogCaptures();t.Deliver();
+        return wallet::OrchardAccountDelivery::CatalogCaptures()-before;
+    };
+    const auto at_the_tip=[&]{
+        const auto account=f.Account();EXPECT_EQ(account.account.Delivery().sequence,NativeOrchardHead(f));
+        EXPECT_EQ(account.account.Scan().Checkpoint().block_hash,tip()->hash);
+        EXPECT_LE(RetainedRows(f,3),kWindow+kSlack);return account.account.Scan().BalanceUna();
+    };
+    const auto pay=[&](uint8_t tag){
+        const auto queued=t.Queue(tag,20000);ASSERT_FALSE(queued.isMember("error"))<<queued.toStyledString();
+        const auto sent=t.Finish(tag);ASSERT_TRUE(sent["admitted"].asBool())<<sent.toStyledString();
+        const auto pooled=f.f.ingress->mempool().getMempoolEntry(uint256::FromHexUnsafe(sent["txid"].asString()));
+        ASSERT_TRUE(bool(pooled));ASSERT_TRUE(f.Mine(pooled->tx));t.Deliver();
+    };
+    pay(0xc1);
+    const auto height=tip()->height;const auto confirmed=t.Listed();ASSERT_EQ(confirmed.size(),1u);
+    ASSERT_FALSE(confirmed[0]["chain_observation"].isNull())<<confirmed.toStyledString();
+    for(int i=0;i<kWindow+kSlack+10;++i)(void)f.MineEmpty();
+    EXPECT_LE(cost(),24u)<<"catalog readings for new blocks";
+    EXPECT_EQ(at_the_tip(),430000u);
+    const auto top=tip()->height;
+    std::vector<std::vector<uint8_t>> undone_blocks;
+    {
+        const auto view=f.f.service->getRuntimeAccountReplay();ASSERT_TRUE(view.ok());
+        const auto head=(*view)->Head().sequence;
+        for(auto sequence=head-uint64_t(top-height);sequence<=head;++sequence)
+            undone_blocks.push_back((*view)->Block(sequence)->WireBytes());
+    }
+
+    while(tip()->height>=height)ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,tip()));
+    // Interrupted at its second write, the rewind leaves the account as it was.
+    const auto revision=f.Account().revision;const auto rows=RetainedRows(f,3);
+    f.Sql("CREATE TRIGGER refuse_deep_rewind BEFORE UPDATE ON orchard_wallet_snapshots WHEN NEW.revision="+
+        std::to_string(revision+2)+" BEGIN SELECT RAISE(ABORT,'required refusal'); END");
+    EXPECT_NE(f.wallet->RecoverActiveWalletFromCanonicalSource(&t.error),WalletService::CanonicalRecovery::AppliedPrefix);
+    EXPECT_EQ(f.Account().revision,revision);EXPECT_EQ(RetainedRows(f,3),rows);
+    f.Sql("DROP TRIGGER refuse_deep_rewind");
+    EXPECT_LE(cost(),24u)<<"catalog readings for undone blocks";
+    EXPECT_EQ(at_the_tip(),450000u)<<"the undone payment's notes are not back";
+    // The payment is kept as signed, holds its notes again and is not confirmed.
+    const auto undone=t.Listed();ASSERT_EQ(undone.size(),1u)<<undone.toStyledString();
+    EXPECT_EQ(undone[0]["txid"],confirmed[0]["txid"]);EXPECT_TRUE(undone[0]["chain_observation"].isNull())<<undone.toStyledString();
+    EXPECT_EQ(t.Reserved(),450000u);
+
+    // The blocks come back, and the payment with them.
+    for(const auto& bytes:undone_blocks)ASSERT_TRUE(f.Submit(bytes).accepted());
+    ASSERT_EQ(tip()->height,top);
+    EXPECT_LE(cost(),24u)<<"catalog readings for blocks that came back";
+    EXPECT_EQ(at_the_tip(),430000u);EXPECT_EQ(t.Reserved(),0u);
+    ASSERT_EQ(t.Listed().size(),1u);EXPECT_EQ(t.Listed()[0]["chain_observation"],confirmed[0]["chain_observation"]);
+    // What it found again can be spent: its places in the note tree are right.
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    // The switch has passed: the coins move into the Dinero pool, all at once.
+    RegisterOrchardAccountRpc();
+    const auto call=[&](const char* name,din::Json params){
+        params["account"]=Json::UInt64(3);
+        return (*g_rpcRegistry.lookup(name))(t.ctx,OrchardBoundParamsForTest(t.ctx,params));
+    };
+    const auto offer=call("wallet.orchard.migrationinfo",din::obj());ASSERT_TRUE(offer.isMember("quote"))<<offer.toStyledString();
+    EXPECT_EQ(offer["orchard_balance_una"].asUInt64(),430000u)<<offer.toStyledString();
+    din::Json accept;accept["quote"]=offer["quote"];const auto moved=call("wallet.orchard.migrate",accept);
+    ASSERT_TRUE(moved["admitted"].asBool())<<moved.toStyledString();
+    const auto pooled=f.f.ingress->mempool().getMempoolEntry(uint256::FromHexUnsafe(moved["txid"].asString()));
+    ASSERT_TRUE(bool(pooled));ASSERT_TRUE(f.Mine(pooled->tx));t.Deliver();
+    EXPECT_EQ(at_the_tip(),0u);
+#else
+    pay(0xc2);EXPECT_EQ(at_the_tip(),410000u);
+#endif
+}
+
 // Undoing a block restores the account's notes from an older snapshot. The
 // list of operations is not taken from that snapshot, so a cancelled entry
 // must stay gone and its notes stay free.

@@ -572,7 +572,8 @@ public:
     // oldest kept parent link to zero (the shape recovery adoption already
     // installs). Its own transaction; call only after every account of a
     // delivery step has committed, never inside a catalog plan. Returns rows
-    // deleted. A later rewind past the window refuses (kRewindBeyondWindow).
+    // deleted. A later rewind past the window scans the account again up to
+    // the end of that rewind.
     // Retained rows share OrchardOwnershipInventory::kMaxRows (65,536) across
     // ALL accounts. kRetainedBudget (75%) is split evenly over the catalog's
     // accounts: each gets share=budget/accounts rows = window + slack, with
@@ -582,8 +583,7 @@ public:
     // New accounts stop at kMaxRetainedAccounts (128) so every wallet created
     // by this release keeps the full documented 256-parent rewind window:
     // 128*(256+64) = 40,960 <= 49,152. Only pre-cap catalogs (129-1,024
-    // accounts) get a smaller window, and a deeper rewind refuses with
-    // kRewindBeyondWindow. Archive identities never retain rows
+    // accounts) get a smaller window. Archive identities never retain rows
     // (OrchardOperationArchive uses non-retaining StageReplace only).
     static constexpr size_t kRetainedWindow=256,kRetainedSlack=64;
     static constexpr size_t kRetainedBudget=49152,kMaxRetainedAccounts=128;

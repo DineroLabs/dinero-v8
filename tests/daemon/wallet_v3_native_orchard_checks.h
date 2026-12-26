@@ -324,7 +324,8 @@ TEST(WalletV3NativeOrchard, WorkerRevisitsPartialReplayBeforeNormalRetry) {
     ASSERT_FALSE(f.Call(0).isMember("error"));
     for(int i=0;i<3;++i)(void)f.MineEmpty();
     RuntimeDeliveryWorker worker(f.f.service,f.wallet,
-        RuntimeDeliveryWorker::Limits{1,std::chrono::seconds(30)});
+        RuntimeDeliveryWorker::Limits{1,std::chrono::seconds(30),
+            kWalletRecoveryMaterialLimitBytes,1});
     worker.Start();
     const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(12);
     RuntimeDeliveryWorker::Report report;
@@ -520,7 +521,7 @@ constexpr int kSlack=int(wallet::OrchardAccountDelivery::kRetainedSlack); // 1-2
 // Active retained history stays within the 256-parent window plus slack (the
 // global 65,536-row inventory cap would otherwise freeze the wallet). The
 // pruned wallet keeps delivering, survives a restart, rewinds a shallow reorg
-// inside the window, and refuses a rewind deeper than the window.
+// inside the window, and follows a rewind deeper than the window.
 TEST(WalletV3NativeOrchard, ActiveRetainedHistoryIsBoundedAndStillRewinds) {
     OrchardCreationFixture f;
     VerifyCatalogReuse verify_reuse;
@@ -551,31 +552,15 @@ TEST(WalletV3NativeOrchard, ActiveRetainedHistoryIsBoundedAndStillRewinds) {
     EXPECT_EQ(f.Account(0).account.Delivery().sequence,NativeOrchardHead(f));
     EXPECT_LE(RetainedRows(f,0),kWindow+kSlack);
 
-    // A reorg deeper than every retained parent refuses instead of inventing
-    // a missing parent; the account receipt is unchanged by the refusal.
+    // A reorg deeper than every retained parent is followed too: the account
+    // scans the chain that is selected now again and arrives at the head.
     const int kept=RetainedRows(f,0);
-    const auto before=f.Account(0).account.Delivery().sequence;
     for(int i=0;i<kept+2;++i)
         ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,f.f.service->GetActiveTip()));
-    EXPECT_FALSE(DeliverAllOrchard(f,kept*2+8)) << "rewind past the retained window must refuse";
-    // Disconnects are outbox events, so the receipt advances while rewinding
-    // inside the window, then stops at the cut: it never reaches the head.
-    EXPECT_GT(f.Account(0).account.Delivery().sequence,before);
-    EXPECT_LT(f.Account(0).account.Delivery().sequence,NativeOrchardHead(f));
-    // The refusal is the typed window reason, not an arbitrary failure.
-    {
-        auto use=WalletService::AcquireWalletUse(f.wallet);
-        const auto session=use->Wallet().AcquireDatabaseLease()->Session();
-        const auto view=f.f.service->getRuntimeAccountReplay();ASSERT_TRUE(view.ok());
-        const auto next=f.Account(0).account.Delivery().sequence+1;
-        try {
-            (void)wallet::OrchardAccountDelivery::PrepareCatalogRecovery(use->Wallet(),session,**view,
-                wallet::OrchardAccountDelivery::CatalogRecoveryAction::Apply,next);
-            ADD_FAILURE() << "rewind beyond the window was not refused";
-        } catch(const std::exception& e) {
-            EXPECT_STREQ(e.what(),wallet::OrchardAccountDelivery::kRewindBeyondWindow);
-        }
-    }
+    ASSERT_TRUE(DeliverAllOrchard(f,kept*2+8)) << "rewind past the retained window";
+    EXPECT_EQ(f.Account(0).account.Delivery().sequence,NativeOrchardHead(f));
+    EXPECT_EQ(f.Account(0).account.Scan().Checkpoint().block_hash,f.f.service->GetActiveTip()->hash);
+    EXPECT_LE(RetainedRows(f,0),kWindow+kSlack);
 }
 
 // The prune transaction itself authenticates every retained row of the owner

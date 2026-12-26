@@ -31,6 +31,10 @@ public:
     std::function<StatusOr<uint256>(uint32_t)> SelectedHashes(RuntimeOutboxCursor) const;
     uint32_t ForkHeight(RuntimeOutboxCursor,const uint256& block,uint32_t height) const;
     bool IsAncestorOf(RuntimeOutboxCursor,const uint256& block,uint32_t height) const;
+    // The blocks above this one up to the tip at a place of the record, lowest
+    // first, each as the event that first connected it. Nothing if that tip is
+    // not above this block, or if a block between them is older than the pool.
+    std::optional<std::vector<uint64_t>> BranchAbove(RuntimeOutboxCursor,const uint256& block,uint32_t height) const;
     BlockHandle Block(uint64_t sequence) const;
     StateHandle State(uint64_t sequence) const;
     AuthorizationHandle Authorizations(uint64_t sequence) const;

@@ -57,6 +57,7 @@ public:
         size_t intents_per_slice = 32;
         std::chrono::milliseconds retry_interval{1000};
         size_t legacy_material_limit_bytes = kWalletRecoveryMaterialLimitBytes;
+        size_t orchard_events_per_pass = 8192;
     };
     explicit RuntimeDeliveryWorker(std::shared_ptr<ChainstateService>,
                                    std::shared_ptr<WalletService>);

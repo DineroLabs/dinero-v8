@@ -8,6 +8,7 @@
 #include "consensus/orchard_validated_block.h"
 #include "consensus/orchard_header.h"
 #include "storage/orchard_catalog_state.h"
+#include <algorithm>
 #include <atomic>
 #include "primitives/block.h"
 #include <set>
@@ -554,6 +555,15 @@ bool RuntimeAccountReplay::IsAncestorOf(RuntimeOutboxCursor cursor,const uint256
         if(height==point.height)return hash==point.block_hash;
         hash=node->parent;--height;
     }
+}
+std::optional<std::vector<uint64_t>> RuntimeAccountReplay::BranchAbove(RuntimeOutboxCursor cursor,const uint256& block,uint32_t height) const {
+    auto hash=Point(cursor).checkpoint.block_hash;std::vector<uint64_t> events;
+    while(hash!=block){
+        const auto node=data_->At(hash);
+        if(node.height<=height||!node.state||!node.event_sequence)return std::nullopt;
+        events.push_back(node.event_sequence);hash=node.parent;
+    }
+    std::reverse(events.begin(),events.end());return events;
 }
 RuntimeAccountReplay::BlockHandle RuntimeAccountReplay::Block(uint64_t sequence) const{
     const auto& n=data_->At(Event(sequence)->context.block_hash);Require(bool(n.state));return data_->ReadBody(n).orchard;

@@ -1524,7 +1524,7 @@ if(BUILD_TESTING AND DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod AND TARGET 
       LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
   endforeach()
   # A node that is updated after the switch. The old side is this build with the old rules.
-  foreach(case before refused branch pending snapshot light long reindex)
+  foreach(case before refused branch pending snapshot light long deep reindex)
     add_test(NAME DineroLateUpdate_${case} COMMAND python3 -B
       "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_late_update.py"
       $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> --case ${case})
@@ -1532,6 +1532,7 @@ if(BUILD_TESTING AND DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod AND TARGET 
       LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
   endforeach()
   set_tests_properties(DineroLateUpdate_long PROPERTIES TIMEOUT 3600)  # 2,100 blocks.
+  set_tests_properties(DineroLateUpdate_deep PROPERTIES TIMEOUT 3600)  # A long branch is undone.
   # Two connected nodes change to a longer chain that a third one built apart from them.
   add_test(NAME DineroNetworkSplit COMMAND python3 -B
     "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_network_split.py"

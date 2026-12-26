@@ -13,6 +13,8 @@ before the switch and is updated in place only when MINER's chain is past it.
   light    The same on a node without a coin set, like the phone apps. Its
            wallet has the words of an old full node, whose branch it follows.
   long     The same as branch with more blocks than one undo step can hold.
+  deep     The same as branch, and the open wallet followed that branch for longer
+           than the 256 blocks it can take back one by one.
   reindex  LATE builds its data again (--reindex) from the blocks on its disk:
            at the update, still on the old-rule branch, and after it has left.
 
@@ -375,6 +377,20 @@ def long(late, miner):
     everything_is_there(late, miner, mine)
 
 
+def deep(late, miner):
+    mine, public, old = prepare(late, miner)
+    to_the_switch(late, miner, mine)
+    paid = late.ready("spend", request(late, 3, 2, [(old[17], 150000)], []), check_restart=False)
+    assert paid in late.rpc("getblock", [late.mine(public), 1])["tx"]
+    cross(miner, mine, FORK + 3)
+    while late.rpc("getblockcount") < FORK + 339:
+        late.generate(20, public)
+        late.synced(3)
+    late.update()
+    same_chain(late, miner)
+    everything_is_there(late, miner, mine)
+
+
 def reindex(late, miner):
     mine, public, old = prepare(late, miner)
     to_the_switch(late, miner, mine)
@@ -400,7 +416,7 @@ def reindex(late, miner):
 
 
 CASES = {"before": before, "refused": refused, "branch": branch, "pending": pending, "snapshot": snapshot,
-         "light": light, "long": long, "reindex": reindex}
+         "light": light, "long": long, "deep": deep, "reindex": reindex}
 
 
 def main():

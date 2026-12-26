@@ -258,6 +258,12 @@ OrchardAccountState OrchardAccountState::WithParentSnapshotRevision(uint64_t rev
   next->parent_snapshot_revision = revision;
   return OrchardAccountState(std::move(next));
 }
+OrchardAccountState OrchardAccountState::WithDelivery(DeliveryCheckpoint later) const {
+  Check(later.sequence > data_->delivery.sequence && !later.digest.IsNull());
+  auto next = std::make_shared<Data>(*data_);
+  next->delivery = later;
+  return OrchardAccountState(std::move(next));
+}
 void OrchardAccountState::CheckDelivery(
     const RuntimeOutboxEvent &event, const OrchardBlockCandidate &block,
     bool connecting) const {

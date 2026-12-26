@@ -113,6 +113,8 @@ private:
   static std::pair<uint32_t,uint256> ReadScanLocator(const orchard::WalletStateBytes&,
       orchard::SigningDomain,const orchard::FullViewingKeyBytes&,uint32_t);
   [[nodiscard]] OrchardAccountState WithParentSnapshotRevision(uint64_t) const;
+  // The same state at a later place of the record that has the same tip.
+  [[nodiscard]] OrchardAccountState WithDelivery(DeliveryCheckpoint) const;
   void CheckDelivery(const RuntimeOutboxEvent &, const OrchardBlockCandidate &,
                      bool connecting) const;
   [[nodiscard]] OrchardAccountState

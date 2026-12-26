@@ -15,6 +15,9 @@
 
 namespace dinero {
 namespace {
+// How many events one plan takes the accounts through. Every plan is one
+// durable step forward: a stop loses no more than one of them.
+constexpr uint64_t kEventsPerPlan=8192;
 bool Same(const RuntimeIndexProgress& a, const RuntimeIndexProgress& b) {
     return a.cursor==b.cursor && a.origin_hash==b.origin_hash &&
         a.origin_height==b.origin_height && a.tip_hash==b.tip_hash && a.tip_height==b.tip_height;
@@ -219,7 +222,8 @@ RuntimeEnrolledWalletRecoveryResult RuntimeWalletRecovery::ResumeAccounts(
             const Account::Profile profile{first.context.domain,first.context.activation_height,entry.number};
             auto& account=entry.state;
             account=Account::ApplyForReplay(wallet,session,profile,account.revision,view,sequence);
-            Require(account_cursor(entry)==event.cursor&&account.account.Scan().Checkpoint()==view.Point(event.cursor).checkpoint,
+            Require(account_cursor(entry).sequence>=sequence&&
+                account.account.Scan().Checkpoint()==view.Point(account_cursor(entry)).checkpoint,
                 "Wallet recovery account applied position mismatch");
         }
         // Every account committed this event: bound retained history (v8.2.4).
@@ -291,31 +295,49 @@ RuntimeEnrolledWalletRecoveryResult RuntimeWalletRecovery::ResumePreparedCatalog
         Require(progress->tip_hash==point.block_hash&&progress->tip_height==point.height,"Wallet recovery source position mismatch");
         CheckPosition(*progress,source(progress->cursor,1));
     }
-    auto sequence=std::min(current.indexed.cursor.sequence,current.ordinary.cursor.sequence);
+    auto sequence=target.sequence;
     for(const auto& entry:current.catalog.accounts){
         const auto position=cursor(entry);const auto page=source(position,1);const auto& scan=entry.state.account.Scan().Checkpoint();
         if(position.sequence)Require(page.after_tip&&page.after_tip->first==scan.block_hash&&page.after_tip->second==scan.height,"Wallet recovery account source position mismatch");
         else Require(position.digest.IsNull()&&scan==origin&&!page.events.empty()&&page.events.front().cursor==first->cursor,"Wallet recovery account source origin mismatch");
         sequence=std::min(sequence,position.sequence);
     }
-    for(++sequence;sequence<=target.sequence;++sequence){
+    // The transparent stores take every event by itself. Nobody has to wait
+    // for the wallet longer than one of them takes.
+    const auto transparent=[&](uint64_t last){
+        for(auto next=std::min(current.indexed.cursor.sequence,current.ordinary.cursor.sequence)+1;next<=last;++next){
+            RuntimeReplayCancellationScope::ThrowIfCancelled();
+            const auto event=view.Event(next);
+            const auto lease=wallet.AcquireDatabaseLease();Require(lease->Session()==session,"Wallet recovery selection changed");
+            if(current.indexed.cursor.sequence<next)current.indexed=RuntimeIndexDelivery::ApplyForWallet(wallet,index,session,*event);
+            if(current.ordinary.cursor.sequence<next)current.ordinary=RuntimeOrdinaryDelivery::ApplyForWallet(wallet,session,*event);
+        }
+    };
+    while(sequence<target.sequence){
         RuntimeReplayCancellationScope::ThrowIfCancelled();
-        const auto event=view.Event(sequence);auto prepared=prepare(Action::Apply,sequence);
+        const auto last=std::min(target.sequence,sequence+kEventsPerPlan);
+        auto prepared=prepare(Action::Apply,last);
         Require(equal(current,prepared.first),"Wallet recovery catalog changed during source read");
+        transparent(last);
         const auto lease=wallet.AcquireDatabaseLease();recheck(current,*prepared.second);
-        if(current.indexed.cursor.sequence<sequence)current.indexed=RuntimeIndexDelivery::ApplyForWallet(wallet,index,session,*event);
-        if(current.ordinary.cursor.sequence<sequence)current.ordinary=RuntimeOrdinaryDelivery::ApplyForWallet(wallet,session,*event);
         // Preserve independent ascending commits. Complete-catalog byte checks
         // advance only by this plan's exact retained/non-retained snapshot steps.
-        for(size_t i=0;i<current.catalog.accounts.size();++i)if(cursor(current.catalog.accounts[i]).sequence<sequence)
-            current.catalog.accounts[i].state=Account::CommitCatalogRecoveryAccount(wallet,session,*prepared.second,i);
-        // After this event's plan fully committed, never inside it (v8.2.4).
+        sequence=target.sequence;
+        for(size_t i=0;i<current.catalog.accounts.size();++i){
+            auto& entry=current.catalog.accounts[i];
+            if(cursor(entry).sequence<last)entry.state=Account::CommitCatalogRecoveryAccount(wallet,session,*prepared.second,i);
+            // The end of a rewind can lie past the last event of the plan.
+            Require(cursor(entry).sequence>=last,"Wallet recovery account applied position mismatch");
+            sequence=std::min(sequence,cursor(entry).sequence);
+        }
+        // After this plan fully committed, never inside it (v8.2.4).
         (void)Account::BoundRetainedHistory(wallet,session,view);
-        // As in ResumePreparedOrchardCatalog: without this, every event restores
+        // As in ResumePreparedOrchardCatalog: without this, every plan restores
         // the wallet's whole retained history again.
         try{Account::RememberCatalogRecovery(wallet,session,view,current.catalog);}
         catch(const std::exception&){Account::ForgetCatalogRecovery();}
     }
+    transparent(target.sequence);
     Require(current.indexed.cursor==target&&current.ordinary.cursor==target&&Same(current.indexed,current.ordinary),"Wallet recovery captured head mismatch");
     for(const auto& entry:current.catalog.accounts)Require(cursor(entry)==target,"Wallet recovery captured head mismatch");
     auto reconciled=prepare(Action::Reconcile,0);Require(equal(current,reconciled.first),"Wallet recovery catalog changed before reconciliation");
@@ -425,33 +447,37 @@ std::optional<RuntimeOrchardCatalogRecoveryResult> RuntimeWalletRecovery::Resume
         Require(position.sequence<=target.sequence,"Orchard recovery account exceeds captured head");
         sequence=std::min(sequence,position.sequence);
     }
-    size_t advanced=0;
-    while(sequence<target.sequence && advanced<max_events){
+    const auto end=max_events<target.sequence-sequence?sequence+max_events:target.sequence;
+    while(sequence<end){
         RuntimeReplayCancellationScope::ThrowIfCancelled();
-        ++sequence;const auto event=view.Event(sequence);auto prepared=prepare(Action::Apply,sequence);
+        const auto last=std::min(end,sequence+kEventsPerPlan);auto prepared=prepare(Action::Apply,last);
         Require(equal(current,prepared.first),"Orchard recovery catalog changed during preparation");
         bind([&](const auto& fence){
             // Keep the same wallet selection across independent ascending FULL
             // account commits. A refusal retains every already-earned prefix.
             const auto lease=wallet.AcquireDatabaseLease();recheck(*prepared.second,fence);
-            for(size_t i=0;i<current.accounts.size();++i)if(cursor(current.accounts[i]).sequence<sequence){
-                current.accounts[i].state=Account::CommitCatalogRecoveryAccount(wallet,session,*prepared.second,i,fence);
-                Require(cursor(current.accounts[i])==event->cursor&&
-                    current.accounts[i].state.account.Scan().Checkpoint()==view.Point(event->cursor).checkpoint,
+            sequence=target.sequence;
+            for(size_t i=0;i<current.accounts.size();++i){
+                auto& entry=current.accounts[i];
+                if(cursor(entry).sequence<last)
+                    entry.state=Account::CommitCatalogRecoveryAccount(wallet,session,*prepared.second,i,fence);
+                // The end of a rewind can lie past the last event of the plan.
+                Require(cursor(entry).sequence>=last&&
+                    entry.state.account.Scan().Checkpoint()==view.Point(cursor(entry)).checkpoint,
                     "Orchard recovery applied position mismatch");
+                sequence=std::min(sequence,cursor(entry).sequence);
             }
         });
-        // After this event's plan fully committed, under the same selected
+        // After this plan fully committed, under the same selected
         // fence, bound retained history (v8.2.4). Never inside the plan.
         bind([&](const auto& fence){(void)Account::BoundRetainedHistory(wallet,session,view);fence();});
-        // Carry the committed catalog into the next event instead of restoring
+        // Carry the committed catalog into the next plan instead of restoring
         // the wallet's whole inventory again (~12 s per event on mainnet).
         // Remembered only if the stored bytes are exactly this catalog.
         try{Account::RememberCatalogRecovery(wallet,session,view,current);}
         catch(const std::exception&){Account::ForgetCatalogRecovery();}
-        ++advanced;
     }
-    // Each applied event is a real, independently fenced durable account
+    // Each applied plan is a real, independently fenced durable account
     // commit. Preserve its receipt for the next pass, but never reconcile or
     // report the captured head until every account actually reaches it.
     if(sequence<target.sequence)return std::nullopt;

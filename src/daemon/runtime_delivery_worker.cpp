@@ -26,7 +26,7 @@ RuntimeDeliveryWorker::RuntimeDeliveryWorker(std::shared_ptr<ChainstateService> 
     if (!source_ || !limits_.intents_per_slice || limits_.intents_per_slice>1024 ||
         limits_.retry_interval<std::chrono::milliseconds(1) ||
         limits_.retry_interval>std::chrono::minutes(1) ||
-        !limits_.legacy_material_limit_bytes ||
+        !limits_.legacy_material_limit_bytes || !limits_.orchard_events_per_pass ||
         limits_.legacy_material_limit_bytes>kWalletRecoveryMaterialLimitBytes)
         throw std::invalid_argument("Invalid runtime delivery worker owner or limits");
 }
@@ -197,7 +197,7 @@ void RuntimeDeliveryWorker::RecoverWallet(Report& report,
         stage_.store(Stage::WalletRecovery);
         const auto recovered=full_archive_v3 ?
             source_->resumeRuntimeWalletRecoveryV3IfNeeded(use->Wallet(),index->Index(),session,
-                limits_.legacy_material_limit_bytes,1,&advanced_partial) :
+                limits_.legacy_material_limit_bytes,limits_.orchard_events_per_pass,&advanced_partial) :
             source_->resumeRuntimeWalletRecoveryIfNeeded(use->Wallet(),index->Index(),session,
                 limits_.legacy_material_limit_bytes);
         if (!recovered.ok()){refuse_resource_limit(recovered.status());return;}
