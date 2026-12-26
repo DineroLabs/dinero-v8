@@ -1470,8 +1470,10 @@ static din::Json RestoreRecoveryJson(dinero::WalletManager& mgr) {
     if (restored->route == "native_v3") {
         try {
             auto lease = mgr.AcquireDatabaseLease();
+            // Coins can be on addresses that the wallet has yet to look for.
             v3_complete = lease->TypedTransparentState() ==
-                          dinero::WalletManager::LegacyTransparentState::Complete;
+                              dinero::WalletManager::LegacyTransparentState::Complete &&
+                          !lease->NativeV3PoolNeedsExtension();
         } catch (const std::exception& e) {
             // Unknown is reported as not yet complete, never as an error.
             dinero::g_logger.warning(std::string("Restore status: v3 state unavailable: ") + e.what());

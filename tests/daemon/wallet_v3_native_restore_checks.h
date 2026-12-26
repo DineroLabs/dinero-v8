@@ -4,6 +4,10 @@
 // only): uses CanonicalRecoveryFixture, NativeV3IndexScope and NativeTestCount.
 
 #include "wallet/bip39.h"
+#include "wallet/taproot_keys.h"
+#include "external/bech32/bech32.hpp"
+#include "consensus/coin_type.h"
+#include "crypto/hd_keychain.h"
 
 namespace dinero {
 
@@ -57,6 +61,177 @@ TEST(WalletV3NativeRestore, RestoredSeedRecoversTransparentHistoryOnV3) {
     // predate the restore and are found only by the full replay.
     EXPECT_NEAR(balance["breakdown"]["spendable"].asDouble(),0.01,1e-9) << balance.toStyledString();
     EXPECT_NEAR(balance["breakdown"]["unspendable"].asDouble(),100.0,1e-9) << balance.toStyledString();
+}
+
+namespace {
+// The Taproot address at m/86'/coin'/0'/chain/index of the restored words.
+std::string RestoreSeedAddress(int chain,int index) {
+    std::vector<uint8_t> seed;
+    OrchardAdmissionFixture::Require(bip39::MnemonicToSeed(kV3RestoreMnemonic,"",seed));
+    const auto key=crypto::HDKeychain::fromSeed(seed).derive(86|0x80000000)
+        .derive(consensus::DINERO_COIN_TYPE|0x80000000).derive(0x80000000).derive(uint32_t(chain)).derive(uint32_t(index));
+    const auto pubkey=key.getPublicKey();
+    OrchardAdmissionFixture::Require(pubkey.size()==33);
+    std::array<uint8_t,32> internal{},output{};
+    std::copy(pubkey.begin()+1,pubkey.end(),internal.begin());
+    OrchardAdmissionFixture::Require(TaprootKeys::ComputeTweakedPubkey(internal,output));
+    return bech32::Encode("rdin",1,std::vector<uint8_t>(output.begin(),output.end()),bech32::Encoding::BECH32M);
+}
+std::string RestoreState(CanonicalRecoveryFixture& f,const char* name) {
+    ExecutionContext ctx;ctx.daemon=&f.context;ctx.walletName=name;
+    return rpc_context_wallet_getwalletinfo(ctx,din::obj())["restore_recovery"]["state"].asString();
+}
+// Worker passes until the restore is reported complete; returns how many.
+int FinishRestore(CanonicalRecoveryFixture& f,const char* name) {
+    std::string error;
+    for(int pass=1;pass<=12;++pass) {
+        OrchardAdmissionFixture::Require(f.wallet->RecoverActiveWalletFromCanonicalSource(&error)==
+            WalletService::CanonicalRecovery::AppliedPrefix);
+        if(RestoreState(f,name)=="complete")return pass;
+    }
+    throw std::runtime_error("The restore never completed: "+error);
+}
+double RestoredTotal(CanonicalRecoveryFixture& f,const char* name) {
+    ExecutionContext ctx;ctx.daemon=&f.context;ctx.walletName=name;
+    const auto balance=rpc_context_wallet_getbalance(ctx,din::obj());
+    if(balance.isMember("error"))throw std::runtime_error(balance.toStyledString());
+    return balance["breakdown"]["spendable"].asDouble()+balance["breakdown"]["unspendable"].asDouble();
+}
+} // namespace
+
+// The words do not say how many addresses the wallet had used. Coins far past
+// the first ones are found, receive and change: the restore looks further until
+// 100 addresses in a row are unused, and is not called complete before that.
+TEST(WalletV3NativeRestore, CoinsFarPastTheFirstAddressesAreFound) {
+    CanonicalRecoveryFixture f(true,true);
+    ASSERT_EQ(RestoreSeedAddress(0,0),f.receive_address);
+    uint64_t mined=0;
+    const std::vector<std::pair<int,int>> paid{{0,90},{0,180},{0,270},{0,360},{0,450},{1,95},{1,190}};
+    for(const auto& [chain,index]:paid) {
+        f.receive_address=RestoreSeedAddress(chain,index);
+        mined+=f.MineToWallet();
+    }
+    NativeV3IndexScope v3(f,"v3-native-restore-far-index");
+    const char* name="restored-far";
+    ExpectRestoredOnV3(f,RestoreOnV3(f,name,kV3RestoreMnemonic),name);
+    WalletService::AcquireWalletUse(f.wallet)->Wallet().unlockWallet("restore-pass",0);
+    EXPECT_NE(RestoreState(f,name),"complete");
+    std::string error;
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    EXPECT_EQ(RestoreState(f,name),"in_progress") << "addresses are left to look for";
+    EXPECT_LE(FinishRestore(f,name),3) << "each look covers twice the used part";
+    EXPECT_NEAR(RestoredTotal(f,name),0.01+double(mined)/1e8,1e-8);
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        EXPECT_FALSE(use->Wallet().AcquireDatabaseLease()->NativeV3PoolNeedsExtension());
+    }
+    // A new address is one that was never paid, nor handed out before it.
+    ExecutionContext request;request.daemon=&f.context;request.walletName=name;
+    const auto next=NativeIssue(request);
+    ASSERT_TRUE(next.isMember("address")) << next.toStyledString();
+    EXPECT_EQ(next["address"].asString(),RestoreSeedAddress(0,451));
+    f.wallet->Stop();
+}
+
+// A wallet with an ordinary history is found with one look at the chain, and
+// its next addresses do not cost a new one each.
+TEST(WalletV3NativeRestore, OrdinaryHistoryNeedsOneLook) {
+    CanonicalRecoveryFixture f(true,true);
+    uint64_t mined=0;
+    for(const int index:{25,70,100}) {
+        f.receive_address=RestoreSeedAddress(0,index);
+        mined+=f.MineToWallet();
+    }
+    NativeV3IndexScope v3(f,"v3-native-restore-one-look-index");
+    const char* name="restored-one-look";
+    ExpectRestoredOnV3(f,RestoreOnV3(f,name,kV3RestoreMnemonic),name);
+    WalletService::AcquireWalletUse(f.wallet)->Wallet().unlockWallet("restore-pass",0);
+    EXPECT_EQ(FinishRestore(f,name),1);
+    EXPECT_NEAR(RestoredTotal(f,name),0.01+double(mined)/1e8,1e-8);
+    ExecutionContext request;request.daemon=&f.context;request.walletName=name;
+    for(int index=101;index<=115;++index) {
+        const auto next=NativeIssue(request);
+        ASSERT_TRUE(next.isMember("address")) << next.toStyledString();
+        EXPECT_EQ(next["address"].asString(),RestoreSeedAddress(0,index));
+    }
+    EXPECT_EQ(RestoreState(f,name),"complete");
+    f.wallet->Stop();
+}
+
+// The same for P2MR addresses, 20 unused ones in a row.
+TEST(WalletV3NativeRestore, P2MRCoinsPastTheFirstAddressesAreFound) {
+    CanonicalRecoveryFixture f(true,true);
+    f.MineEmpty();
+    NativeV3IndexScope v3(f,"v3-native-restore-p2mr-index");
+    const auto address=[&](int index) {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        auto lease=use->Wallet().AcquireDatabaseLease();sqlite3_stmt* q=nullptr;
+        OrchardAdmissionFixture::Require(sqlite3_prepare_v2(lease->Database(),
+            "SELECT address FROM native_v3_p2mr_pool WHERE idx=?",-1,&q,nullptr)==SQLITE_OK);
+        sqlite3_bind_int(q,1,index);
+        OrchardAdmissionFixture::Require(sqlite3_step(q)==SQLITE_ROW);
+        std::string text(reinterpret_cast<const char*>(sqlite3_column_text(q,0)));
+        sqlite3_finalize(q);return text;
+    };
+    // The words give the same addresses each time: the first restore shows them.
+    ExpectRestoredOnV3(f,RestoreOnV3(f,"p2mr-first",kV3RestoreMnemonic),"p2mr-first");
+    WalletService::AcquireWalletUse(f.wallet)->Wallet().unlockWallet("restore-pass",0);
+    (void)FinishRestore(f,"p2mr-first");
+    uint64_t mined=0;
+    for(const int index:{18,36}){f.receive_address=address(index);mined+=f.MineToWallet();}
+    const char* name="p2mr-second";
+    ExpectRestoredOnV3(f,RestoreOnV3(f,name,kV3RestoreMnemonic),name);
+    WalletService::AcquireWalletUse(f.wallet)->Wallet().unlockWallet("restore-pass",0);
+    EXPECT_EQ(FinishRestore(f,name),2) << "20 unused ones past the last coin were looked for too";
+    EXPECT_NEAR(RestoredTotal(f,name),0.01+double(mined)/1e8,1e-8);
+    // An address that only the second look added is watched, and is passed over
+    // when it is paid.
+    f.receive_address=address(54);mined+=f.MineToWallet();
+    EXPECT_EQ(FinishRestore(f,name),1);
+    EXPECT_NEAR(RestoredTotal(f,name),0.01+double(mined)/1e8,1e-8);
+    ExecutionContext request;request.daemon=&f.context;request.walletName=name;
+    const auto next=NativeIssue(request,"p2mr");
+    ASSERT_TRUE(next.isMember("address")) << next.toStyledString();
+    EXPECT_EQ(next["address"].asString(),address(55));
+    f.wallet->Stop();
+}
+
+// The same words are used on two computers. Addresses that the other one was
+// paid on are passed over here, and the pool grows although this wallet handed
+// out none of them.
+TEST(WalletV3NativeRestore, AddressesPaidByAnotherCopyArePassedOver) {
+    CanonicalRecoveryFixture f(true,true);
+    (void)f.MineToWallet();
+    NativeV3IndexScope v3(f,"v3-native-restore-copy-index");
+    std::string error;
+    const auto deliver=[&]{return f.wallet->RecoverActiveWalletFromCanonicalSource(&error)==
+        WalletService::CanonicalRecovery::AppliedPrefix;};
+    ASSERT_TRUE(deliver()) << error;
+    const int rows=NativeReceiveRows(WalletService::AcquireWalletUse(f.wallet)->Wallet());
+    std::string p2mr;
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        auto lease=use->Wallet().AcquireDatabaseLease();sqlite3_stmt* q=nullptr;
+        OrchardAdmissionFixture::Require(sqlite3_prepare_v2(lease->Database(),
+            "SELECT address FROM native_v3_p2mr_pool ORDER BY idx DESC LIMIT 1",-1,&q,nullptr)==SQLITE_OK);
+        OrchardAdmissionFixture::Require(sqlite3_step(q)==SQLITE_ROW);
+        p2mr=reinterpret_cast<const char*>(sqlite3_column_text(q,0));sqlite3_finalize(q);
+    }
+    f.receive_address=RestoreSeedAddress(0,rows-1);(void)f.MineToWallet();
+    f.receive_address=p2mr;(void)f.MineToWallet();
+    ExecutionContext request;request.daemon=&f.context;request.walletName="canonical-recovery";
+    din::Json taproot,quantum;
+    for(int pass=0;pass<4;++pass) {
+        ASSERT_TRUE(deliver()) << error;
+        taproot=NativeIssue(request);quantum=NativeIssue(request,"p2mr");
+        if(taproot.isMember("address")&&quantum.isMember("address"))break;
+    }
+    ASSERT_TRUE(taproot.isMember("address")) << taproot.toStyledString();
+    EXPECT_EQ(taproot["address"].asString(),RestoreSeedAddress(0,rows));
+    ASSERT_TRUE(quantum.isMember("address")) << quantum.toStyledString();
+    EXPECT_NE(quantum["address"].asString(),p2mr);
+    f.wallet->Stop();
 }
 
 // Checking a wallet reads its addresses a fixed number of times, however many

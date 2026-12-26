@@ -1,5 +1,6 @@
 #include "wallet/orchard_account_catalog.h"
 #include "wallet/selected_history.h"
+#include "wallet/restore_recovery.h"
 #include "wallet/unsigned_tx_builder.h"
 #include <climits>
 #include <cstring>
@@ -2953,10 +2954,23 @@ int64_t NativePoolCount(sqlite3* db,const char* sql) {
     if(!q.Row())throw std::runtime_error("Native address pool count unavailable");
     return q.ColumnInt(0);
 }
-// Unissued receive scripts, and change scripts no coin has used yet (the
-// same "unused" rule the native send applies when it picks change).
+// The pooled scripts of a chain up to and including the last one that has a
+// coin, spent ones included. A restored wallet finds coins on scripts that it
+// never handed out itself: the ones below may have been handed out as well.
+int64_t NativeTaprootUsed(sqlite3* db,int chain) {
+    PoolStatement q(db,"SELECT COALESCE(MAX(p.idx)+1,0) FROM native_v3_address_pool p WHERE p.chain=? "
+        "AND EXISTS (SELECT 1 FROM utxos u WHERE u.address=p.address)");
+    q.Int(1,chain);
+    if(!q.Row())throw std::runtime_error("Native address pool use unavailable");
+    return q.ColumnInt(0);
+}
+// Receive scripts that can still be handed out, and change scripts no coin has
+// used yet (the same "unused" rule the native send applies when it picks change).
 int64_t NativePoolUnissuedReceive(sqlite3* db) {
-    return NativePoolCount(db,"SELECT count(*) FROM native_v3_address_pool WHERE chain=0 AND issued=0");
+    PoolStatement q(db,"SELECT count(*) FROM native_v3_address_pool WHERE chain=0 AND issued=0 AND idx>=?");
+    q.Int(1,NativeTaprootUsed(db,0));
+    if(!q.Row())throw std::runtime_error("Native address pool count unavailable");
+    return q.ColumnInt(0);
 }
 int64_t NativePoolUnusedChange(sqlite3* db) {
     return NativePoolCount(db,"SELECT count(*) FROM native_v3_address_pool p WHERE p.chain=1 "
@@ -3002,6 +3016,39 @@ bool NativeOrdinaryReceiptSealed(sqlite3* db) {
 bool NativeTablePresent(sqlite3* db,const char* name) {
     PoolStatement q(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");
     q.Text(1,name);return q.Row();
+}
+// A wallet restored from its words does not know how many addresses it had
+// used. It has found all its coins once `gap` scripts in a row after the last
+// used one are unused; until then its pool grows. Each time, the replay reads
+// the whole chain again: so the pool then covers twice the used part, and at
+// least `gap` scripts more than are needed now.
+bool NativeWalletRestored(sqlite3* db) {
+    if(!NativeTablePresent(db,"settings"))return false;
+    PoolStatement q(db,"SELECT value FROM settings WHERE key=?");
+    q.Text(1,wallet::kRestoreRecoverySetting);
+    return q.Row() && wallet::DecodeRestoreRecovery(q.ColumnText(0)).has_value();
+}
+struct NativeRestoreWindow {
+    int64_t rows=0;  // Pooled scripts, from index 0.
+    int64_t used=0;  // Up to and including the last used one.
+    int64_t gap=0;
+    bool Open() const { return rows<used+gap; }
+    int64_t Target() const { return used+gap+std::max(gap,used); }
+};
+NativeRestoreWindow NativeTaprootWindow(sqlite3* db,int chain) {
+    PoolStatement rows(db,"SELECT COALESCE(MAX(idx)+1,0) FROM native_v3_address_pool WHERE chain=?");
+    rows.Int(1,chain);
+    if(!rows.Row())throw std::runtime_error("Native address pool size unavailable");
+    return {rows.ColumnInt(0),NativeTaprootUsed(db,chain),wallet::kRestoreTaprootGap};
+}
+// As NativeTaprootUsed. A P2MR coin (5320…) is known by its script only.
+int64_t NativeP2MRUsed(sqlite3* db) {
+    return NativePoolCount(db,"SELECT COALESCE(MAX(idx)+1,0) FROM native_v3_p2mr_pool "
+        "WHERE script_pubkey IN (SELECT lower(script_pubkey) FROM utxos WHERE script_pubkey LIKE '5320%')");
+}
+NativeRestoreWindow NativeP2MRWindow(sqlite3* db) {
+    return {NativePoolCount(db,"SELECT COALESCE(MAX(idx)+1,0) FROM native_v3_p2mr_pool"),
+            NativeP2MRUsed(db),wallet::kRestoreP2mrGap};
 }
 // Newest generation across both pool tables (one shared sequence).
 int64_t NativePoolNewestGeneration(sqlite3* db) {
@@ -3052,7 +3099,10 @@ std::vector<int64_t> NativeP2MRMissing(sqlite3* db) {
 }
 int64_t NativeP2MRUnissued(sqlite3* db) {
     if(!NativeTablePresent(db,"native_v3_p2mr_pool"))return 0;
-    return NativePoolCount(db,"SELECT count(*) FROM native_v3_p2mr_pool WHERE issued=0");
+    PoolStatement q(db,"SELECT count(*) FROM native_v3_p2mr_pool WHERE issued=0 AND idx>=?");
+    q.Int(1,NativeP2MRUsed(db));
+    if(!q.Row())throw std::runtime_error("Native P2MR pool count unavailable");
+    return q.ColumnInt(0);
 }
 // Pools an adopted owed index in the caller's wallet transaction, and closes
 // its target once every index of that target is pooled.
@@ -3089,7 +3139,8 @@ bool NativeP2MRLow(sqlite3* db) {
     if (NativeTablePresent(db, "native_v3_p2mr_target") &&
         NativePoolCount(db, "SELECT count(*) FROM native_v3_p2mr_target") != 0) return false;
     return !NativeTablePresent(db, "native_v3_p2mr_pool") ||
-        NativeP2MRUnissued(db) < WalletManager::kNativeV3PoolLowWater;
+        NativeP2MRUnissued(db) < WalletManager::kNativeV3PoolLowWater ||
+        (NativeWalletRestored(db) && NativeP2MRWindow(db).Open());
 }
 // In the caller's enrollment/extension transaction: records the P2MR fill of
 // `generation`. The first time, every authenticated P2MR key already issued
@@ -3130,7 +3181,9 @@ void NativeP2MROpenTarget(sqlite3* db, int64_t generation, const std::string& st
         insert.Done(1);
     }
     PoolStatement target(db, "INSERT INTO native_v3_p2mr_target(generation,first_idx,count) VALUES(?,?,?)");
-    target.Int(1, generation); target.Int(2, next); target.Int(3, WalletManager::kNativeV3ReceivePool);
+    int64_t count = WalletManager::kNativeV3ReceivePool;
+    if (NativeWalletRestored(db)) count = std::max(count, NativeP2MRWindow(db).Target() - next);
+    target.Int(1, generation); target.Int(2, next); target.Int(3, count);
     target.Done(1);
 }
 } // namespace
@@ -3947,8 +4000,9 @@ WalletManager::NativePoolIssue WalletManager::issueNativePoolAddress(const std::
     int64_t idx = 0;
     {
         PoolStatement next(db, "SELECT script_pubkey,address,idx FROM native_v3_address_pool "
-            "WHERE chain=0 AND issued=0 AND generation<? ORDER BY idx LIMIT 1");
+            "WHERE chain=0 AND issued=0 AND generation<? AND idx>=? ORDER BY idx LIMIT 1");
         next.Int(1, below);
+        next.Int(2, NativeTaprootUsed(db, 0));
         if (!next.Row()) return exhausted();
         script = next.ColumnText(0);
         address = next.ColumnText(1);
@@ -4023,8 +4077,9 @@ WalletManager::NativePoolIssue WalletManager::issueNativeP2MRPoolAddress(const s
         }
         {
             PoolStatement next(db, "SELECT script_pubkey,address,idx FROM native_v3_p2mr_pool "
-                "WHERE issued=0 AND generation<? ORDER BY idx LIMIT 1");
+                "WHERE issued=0 AND generation<? AND idx>=? ORDER BY idx LIMIT 1");
             next.Int(1, below);
+            next.Int(2, NativeP2MRUsed(db));
             if (!next.Row()) return exhausted();
             script = next.ColumnText(0);
             address = next.ColumnText(1);
@@ -5495,6 +5550,7 @@ std::string WalletManager::DatabaseLease::BeginNativeTransparentMigrationV3(
         // Taproot external and internal (change) 0..N-1. One coverage replay
         // then proves every pooled script, so a send never derives change.
         int64_t receive_first = 0;
+        const bool restored = NativeWalletRestored(db_);
         for (const int chain : {0, 1}) {
             LegacyMigrationStatement next(db_,
                 "SELECT COALESCE(MAX(idx),-1)+1 FROM addresses WHERE account=0 AND change=?");
@@ -5512,6 +5568,7 @@ std::string WalletManager::DatabaseLease::BeginNativeTransparentMigrationV3(
             int end = WalletManager::kNativeV3ReceivePool;
             if (chain == 0 && end - first < WalletManager::kNativeV3PoolLowWater)
                 end = int(first) + WalletManager::kNativeV3ReceivePool;
+            if (restored) end = std::max(end, int(first) + 2 * int(wallet::kRestoreTaprootGap));
             for (int index = int(first); index < end; ++index) {
                 const auto row = DeriveBip86Row(owner_.master_seed_, chain, index, owner_.logger_);
                 PersistIssuedAddress(db_, chain, index, row.address, "", "p2tr", row.script_hex,
@@ -5557,8 +5614,11 @@ namespace {
 struct NativePoolLowChains { bool receive = false, change = false; };
 NativePoolLowChains NativePoolLow(sqlite3* db) {
     if (!NativePoolPresent(db)) return {true, false};  // adopt; every shown receive row is issued
-    return {NativePoolUnissuedReceive(db) < WalletManager::kNativeV3PoolLowWater,
-            NativePoolUnusedChange(db) < WalletManager::kNativeV3PoolLowWater};
+    const bool restored = NativeWalletRestored(db);
+    return {NativePoolUnissuedReceive(db) < WalletManager::kNativeV3PoolLowWater ||
+                (restored && NativeTaprootWindow(db, 0).Open()),
+            NativePoolUnusedChange(db) < WalletManager::kNativeV3PoolLowWater ||
+                (restored && NativeTaprootWindow(db, 1).Open())};
 }
 } // namespace
 
@@ -5664,7 +5724,10 @@ bool WalletManager::DatabaseLease::BeginNativePoolExtensionV3(
             if (first < 0 || first > INT_MAX - WalletManager::kNativeV3ReceivePool ||
                 sqlite3_step(next.stmt) != SQLITE_DONE)
                 throw std::runtime_error("V3 native pool extension index invalid");
-            for (int index = int(first); index < int(first) + WalletManager::kNativeV3ReceivePool; ++index) {
+            int64_t end = first + WalletManager::kNativeV3ReceivePool;
+            if (NativeWalletRestored(db_)) end = std::max(end, NativeTaprootWindow(db_, chain).Target());
+            if (end > INT_MAX) throw std::runtime_error("V3 native pool extension index invalid");
+            for (int index = int(first); index < int(end); ++index) {
                 const auto row = DeriveBip86Row(owner_.master_seed_, chain, index, owner_.logger_);
                 // Guarded write: the ordinary receipt is nulled here, in this
                 // transaction, together with the return to Pending below.
