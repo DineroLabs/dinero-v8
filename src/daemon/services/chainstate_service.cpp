@@ -7350,6 +7350,9 @@ StatusOr<std::shared_ptr<const RuntimeReorgReadmission>> ChainstateService::read
                 charged+=bytes.size();
             }
             report->planned_disconnects=plan.disconnect.size();
+            // The delivery page above checked that a tip is selected.
+            if (active_tip_->height>plan.disconnect.front().height)
+                report->blocks_above_plan=active_tip_->height-plan.disconnect.front().height;
             auto cursor=intent->outbox_origin;
             bool end=false;
             // Only the actual contiguous disconnect prefix immediately after

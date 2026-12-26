@@ -129,11 +129,15 @@ RuntimeReorgIntent Record(const ChainDB& db,uint64_t sequence) {
     try {return Decode(*raw,sequence);} catch(const std::bad_alloc&){throw;}
     catch(const OrchardStateLookupError&){throw;} catch(...){Fail();}
 }
-RuntimeOutboxCursor Head(const ChainDB& db) {
+// The head as its marker names it, without reading the record itself.
+RuntimeOutboxCursor MarkedHead(const ChainDB& db) {
     const auto raw=Get(db,head_key);if(!raw){if(Get(db,Key(1)))Fail();return {};}
     auto r=Open(*raw,78);if(r.Take(6)!="DNRH01")Fail();auto c=r.Cursor();
-    if(!c.sequence || c.digest.IsNull() || !r.s.empty() || Record(db,c.sequence).cursor!=c)Fail();
+    if(!c.sequence || c.digest.IsNull() || !r.s.empty())Fail();
     if(c.sequence!=UINT64_MAX && Get(db,Key(c.sequence+1)))Fail();return c;
+}
+RuntimeOutboxCursor Head(const ChainDB& db) {
+    const auto c=MarkedHead(db);if(c.sequence && Record(db,c.sequence).cursor!=c)Fail();return c;
 }
 } // namespace
 RuntimeOutboxCursor PersistRuntimeReorgIntentUnderLock(ChainDB& db,const ChainWriteToken& token,const RuntimeReorgPlan& plan) {
@@ -179,9 +183,10 @@ RuntimeOutboxCursor PersistRuntimeReorgIntentUnderLock(ChainDB& db,const ChainWr
     return intent.cursor;
 }
 std::optional<RuntimeReorgIntent> ReadRuntimeReorgIntentUnderLock(const ChainDB& db,RuntimeOutboxCursor after) {
-    const auto head=Head(db);
+    // A record can hold thousands of blocks, so only the one asked for is read.
+    // It names the digest of the record before it, which checks the cursor.
+    const auto head=MarkedHead(db);
     if(after.sequence>head.sequence || (!after.sequence && !after.digest.IsNull()))Fail();
-    if(after.sequence && Record(db,after.sequence).cursor!=after)Fail();
     if(after==head)return {};
     auto result=Record(db,after.sequence+1);if(result.previous_digest!=after.digest)Fail();
     if(result.cursor.sequence==head.sequence && result.cursor!=head)Fail();

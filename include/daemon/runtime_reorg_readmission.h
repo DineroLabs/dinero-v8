@@ -14,6 +14,8 @@ struct RuntimeReorgReadmission {
     RuntimeOutboxCursor observed_head;
     size_t planned_disconnects = 0;
     size_t matched_disconnects = 0;
+    // Selected tip above the highest block of the plan that was to be undone.
+    uint32_t blocks_above_plan = 0;
     struct Entry {
         MempoolTransaction body;
         TxAcceptResult result;

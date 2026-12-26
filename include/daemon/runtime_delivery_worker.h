@@ -46,6 +46,8 @@ public:
         // Only checked EOF of this pass at reorg_head. Not a durable cursor,
         // admission guarantee, all-consumer acknowledgment or readiness.
         bool reorg_eof = false;
+        // Time spent on retained plans since the start of the worker.
+        std::chrono::steady_clock::duration reorg_work{};
         // Attached authenticated vault's known tracked state only. NoAttached
         // is an instantaneous runtime observation, not configured absence.
         // Unchanged is a process-local cache hint, never fresh authentication.
@@ -58,6 +60,10 @@ public:
         std::chrono::milliseconds retry_interval{1000};
         size_t legacy_material_limit_bytes = kWalletRecoveryMaterialLimitBytes;
         size_t orchard_events_per_pass = 8192;
+        // A retained plan is read again on every pass until the chain is this
+        // far above the blocks it undid. By then every payment that can wait
+        // again has been accepted: coinbases are mature, heights are reached.
+        uint32_t settled_after_blocks = 100;
     };
     explicit RuntimeDeliveryWorker(std::shared_ptr<ChainstateService>,
                                    std::shared_ptr<WalletService>);
@@ -105,7 +111,7 @@ private:
     void RecoverWallet(Report&,std::optional<uint64_t>& resource_blocked_session,
         uint64_t& recovery_attempts) const;
     void RestoreRetiredLegacyPendingNotes() const;
-    bool ReconcileSlice(Report&) const;
+    bool ReconcileSlice(Report&,RuntimeOutboxCursor& settled) const;
     void SignalStop() noexcept;
     std::shared_ptr<ChainstateService> source_;
     // Null is an explicit absence supplied by the composition owner.
