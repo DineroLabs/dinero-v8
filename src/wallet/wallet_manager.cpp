@@ -3441,6 +3441,20 @@ bool AdoptP2MRIssuanceIntent(sqlite3* db,const wallet::P2MRStoredAddress& row,
     NativeP2MRPoolAdopted(db,expected,uint32_t(leaf),row.address,script);
     return true;
 }
+// The key store is a file of its own: a wallet file put back from an older
+// copy does not know the keys made since. The caller has opened this one with
+// the wallet's own master and checked its address, so it is watched again.
+void WatchStoredP2MRKey(sqlite3* db,const wallet::P2MRStoredAddress& row,const std::vector<uint8_t>& script) {
+    {
+        IssuedStatement watched(db,"SELECT 1 FROM watch_scripts WHERE script_pubkey=?");
+        watched.Blob(1,script.data(),int(script.size()));
+        const int found=sqlite3_step(watched.value.get());
+        if(found!=SQLITE_DONE){IssuanceCheck(db,found,SQLITE_ROW);return;}
+    }
+    IssuedStatement add(db,"INSERT INTO watch_scripts(script_pubkey,path,is_change,last_seen_height,created_at) "
+        "VALUES(?,?,0,0,strftime('%s','now'))");
+    add.Blob(1,script.data(),int(script.size()));add.Text(2,row.derivation_path);add.Done(true);
+}
 bool IssuanceWalletColumn(sqlite3* db,const char* table) {
     const std::string sql="PRAGMA table_info("+std::string(table)+")";
     IssuedStatement query(db,sql.c_str());bool found=false;int rc;size_t rows=0;
@@ -6527,8 +6541,10 @@ void WalletManager::DatabaseLease::ValidateRecoveryInventoryInTransaction(
             if(pair.pubkey()!=row.pubkey||root!=row.merkle_root||!decoded||decoded->merkle_root!=root||
                !pq_scripts.emplace(wallet::BuildP2MRScriptPubKey(root),row.derivation_path).second)
                 throw std::runtime_error("Recovery PQ key binding invalid");
-            if(authenticated_pq_scripts)
+            if(authenticated_pq_scripts) {
                 (void)AdoptP2MRIssuanceIntent(db_,row,wallet::BuildP2MRScriptPubKey(root));
+                WatchStoredP2MRKey(db_,row,wallet::BuildP2MRScriptPubKey(root));
+            }
         }
     }
     IssuedStatement watched(db_,"SELECT script_pubkey,path,is_change FROM watch_scripts ORDER BY script_pubkey");
@@ -8107,6 +8123,7 @@ void WalletManager::unlockWallet(const std::string& passphrase, int timeoutSecon
                     throw std::runtime_error("PQ inventory key binding mismatch");
                 const auto script=wallet::BuildP2MRScriptPubKey(root);
                 (void)AdoptP2MRIssuanceIntent(db_,row,script);
+                WatchStoredP2MRKey(db_,row,script);
                 IssuedStatement watched(db_,"SELECT path,is_change FROM watch_scripts WHERE script_pubkey=?");
                 watched.Blob(1,script.data(),int(script.size()));
                 IssuanceCheck(db_,sqlite3_step(watched.value.get()),SQLITE_ROW);
