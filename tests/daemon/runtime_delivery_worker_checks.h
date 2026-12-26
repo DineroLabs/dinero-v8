@@ -186,5 +186,22 @@ TEST(RuntimeDeliveryWorker, UnsettledPlansTakeASmallPartOfTheTime) {
     const auto elapsed=std::chrono::steady_clock::now()-began;worker.Stop();
     EXPECT_EQ(report.intents,10u);EXPECT_GT(report.reorg_work.count(),0);EXPECT_LT(report.reorg_work*5,elapsed);
 }
+// After a block, a payment may be able to return, so the plans are read again
+// without that long wait.
+TEST(RuntimeDeliveryWorker, UnsettledPlansAreReadSoonAfterABlock) {
+    ReorgReadmissionFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    auto* tip=f.f.service->GetActiveTip();for(int i=0;i<20;++i)f.Prepare({tip});
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,tip));
+    DeliveryWorker worker(f.f.service,{},DeliveryWorkerFixtureLimits(32));const auto began=std::chrono::steady_clock::now();worker.Start();
+    auto report=WaitDeliveryWorker(worker,[](const auto& r){return r.reorg_eof;});
+    for(int i=0;i<5;++i) {
+        const auto before=report.slices;worker.RequestReplay();
+        report=WaitDeliveryWorker(worker,[&](const auto& r){return r.reorg_eof&&r.slices>before;});
+        EXPECT_EQ(report.intents,20u);
+    }
+    const auto elapsed=std::chrono::steady_clock::now()-began;worker.Stop();
+    EXPECT_LT(elapsed,report.reorg_work*8)<<std::chrono::duration<double>(report.reorg_work).count()<<" s of work";
+    std::cout<<std::chrono::duration<double>(elapsed).count()<<" s for "<<std::chrono::duration<double>(report.reorg_work).count()<<" s of work\n";
+}
 #endif
 } // namespace dinero

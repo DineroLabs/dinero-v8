@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <iostream>
+#include <utility>
 
 namespace dinero {
 RuntimeDeliveryWorker::RuntimeDeliveryWorker(std::shared_ptr<ChainstateService> source,
@@ -266,8 +267,11 @@ void RuntimeDeliveryWorker::Run() noexcept {
     RuntimeOutboxCursor settled; // Plans up to here need no other pass in this run.
     // A plan can hold thousands of blocks. The next pass waits 20 times as long
     // as the last one took, so they never take more than a small part of the time.
+    // After a change of the chain it waits only as long: a payment may be able to return.
     using Clock=std::chrono::steady_clock;
-    Clock::time_point reorg_due{};Clock::duration reorg_pass{},reorg_work{};bool postponed=false;
+    Clock::time_point reorg_ended{};Clock::duration reorg_pass{},reorg_took{},reorg_work{};
+    bool postponed=false,changed=false;
+    const auto reorg_due=[&]{return reorg_ended+(changed?1:20)*reorg_took;};
     try {
         for(;;) {
             bool restart=false;
@@ -280,9 +284,10 @@ void RuntimeDeliveryWorker::Run() noexcept {
                     std::min(limits_.retry_interval,std::chrono::milliseconds(10)):
                     limits_.retry_interval;
                 if (postponed) retry=std::min(retry,std::max(std::chrono::milliseconds(0),
-                    std::chrono::ceil<std::chrono::milliseconds>(reorg_due-Clock::now())));
+                    std::chrono::ceil<std::chrono::milliseconds>(reorg_due()-Clock::now())));
                 if (!continue_pass) state_->wake.wait_for(lock,retry,[&]{return state_->stopping||state_->requested;});
                 if (state_->stopping) break;
+                changed|=state_->requested;
                 restart=state_->requested||!continue_pass;state_->requested=false;
             }
             if (restart) {
@@ -298,14 +303,15 @@ void RuntimeDeliveryWorker::Run() noexcept {
             }
             stage_.store(Stage::Reorg);
             const auto began=Clock::now();
-            postponed=!continue_pass && began<reorg_due;
+            postponed=!continue_pass && began<reorg_due();
             if (postponed) {
                 try {source_->reviewPendingOrchard();} catch(...) {}
             } else {
+                if (restart) changed=false;
                 try {continue_pass=ReconcileSlice(pass,settled);}
                 catch (...) {pass.source_deferred=true;pass.reorg_eof=false;continue_pass=false;}
                 const auto ended=Clock::now();reorg_pass+=ended-began;reorg_work+=ended-began;
-                if (!continue_pass) {reorg_due=ended+20*reorg_pass;reorg_pass={};}
+                if (!continue_pass) {reorg_ended=ended;reorg_took=std::exchange(reorg_pass,{});}
                 if (slices!=std::numeric_limits<uint64_t>::max())++slices;
             }
             pass.reorg_work=reorg_work;
