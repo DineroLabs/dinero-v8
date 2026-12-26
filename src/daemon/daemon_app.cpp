@@ -8391,8 +8391,11 @@ void DaemonApp::Stop() {
                 }
             }
 
-            // Best effort save - never blocks shutdown
-            if (mempool.saveToDisk(mempool_path)) {
+            // Best effort save - never blocks shutdown. A start that failed
+            // before the file was read must not replace it with an empty pool.
+            if (!mempool.keepsSaved()) {
+                std::cout << "[DaemonApp] The saved mempool was not read in this run; it stays as it is" << std::endl;
+            } else if (mempool.saveToDisk(mempool_path)) {
                 std::cout << "[DaemonApp] ✅ Mempool saved to " << mempool_path << std::endl;
             } else {
                 std::cout << "[DaemonApp] ⚠️  Mempool save failed (non-fatal)" << std::endl;

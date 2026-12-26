@@ -629,6 +629,8 @@ public:
     // From this call on, a payment that this node sends is saved at once: a crash
     // must not forget it. Call it after loadFromDisk, when nothing is lost by it.
     void keepSavedAt(const std::string& filepath);
+    // False until then: the file may hold payments that this pool has not read.
+    bool keepsSaved() const;
     // The slow repeat of the owner: tries again what the chain refused when the
     // file was read, and saves the payments of others too.
     bool refreshSaved();

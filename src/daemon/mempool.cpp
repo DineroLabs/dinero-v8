@@ -4346,6 +4346,11 @@ void Mempool::keepSavedAt(const std::string& filepath) {
     m_persistence_kept_path = filepath;
 }
 
+bool Mempool::keepsSaved() const {
+    std::lock_guard<std::recursive_mutex> operation(m_persistence_mutex);
+    return !m_persistence_kept_path.empty();
+}
+
 TxAcceptResult Mempool::savedIfOwn(TxAcceptResult result, bool own) {
     if (!own || !result.accepted()) return result;
     try {
