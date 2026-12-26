@@ -35,11 +35,13 @@ OrchardFrontier OrchardFrontier::Empty() {
     return OrchardFrontier(result);
 }
 OrchardFrontier OrchardFrontier::Decode(std::span<const uint8_t> bytes) {
+    if (bytes.size()>=8 && std::equal(bytes.begin(),bytes.begin()+8,"DNFORK01")) return DecodeNative(bytes);
     DineroOrchardFrontier result{};
     Check(dinero_orchard_frontier_append_v1(bytes.data(), bytes.size(), nullptr, 0, &result));
     return OrchardFrontier(result);
 }
 OrchardFrontier OrchardFrontier::Append(std::span<const Hash> commitments) const {
+    if (IsNative()) throw BackendError(DINERO_ORCHARD_FORMAT);
     if (commitments.size() > DINERO_ORCHARD_V1_MAX_ACTIONS)
         throw BackendError(DINERO_ORCHARD_LIMIT);
     // Flatten explicitly rather than depending on array-of-std::array layout.

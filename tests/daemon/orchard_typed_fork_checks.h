@@ -990,24 +990,28 @@ struct CatalogCommitmentFromActivation {
 // A107,A108 has more work. Fork F=A106. Activation parent is height 101.
 struct OneBlockOrphanSwitch {
     CBlockIndex* b107=nullptr;CBlockIndex* a108=nullptr;
-    void Build(CanonicalPoolFixture& f) {
+    // Blocks of the network branch above A108, when it is longer.
+    std::vector<uint256> later;
+    void Build(CanonicalPoolFixture& f,uint32_t top=108) {
         ASSERT_NO_FATAL_FAILURE(BranchReplayHistory(f));
         const auto first=f.Build();ASSERT_TRUE(first);ASSERT_TRUE(f.Submit(first->WireBytes()).connected);
         BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
         std::vector<std::shared_ptr<const OrchardMiningTemplate>> built;
-        for(uint32_t height=103;height<=108;++height) {
+        for(uint32_t height=103;height<=top;++height) {
             const auto next=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(next);
             ASSERT_EQ(next->Height(),height);ASSERT_TRUE(f.Submit(next->WireBytes()).connected);
             built.push_back(next);
+            if(height==108)a108=f.f.service->GetActiveTip();
+            else if(height>108)later.push_back(f.f.service->GetActiveTip()->hash);
         }
-        a108=f.f.service->GetActiveTip();ASSERT_EQ(a108->height,108u);
+        ASSERT_NE(a108,nullptr);ASSERT_EQ(a108->height,108u);
         auto* a107=a108->pprev;auto* a106=a107->pprev;
         std::string error;ASSERT_TRUE(f.f.service->InvalidateBlock(a107->hash,error))<<error;
         ASSERT_EQ(f.f.service->GetActiveTip(),a106);
         const auto [header,bytes]=ForkSibling(*built[4]);ASSERT_TRUE(f.Submit(bytes).connected);
         b107=f.f.service->GetActiveTip();ASSERT_EQ(b107->hash,header.GetHash());
         ASSERT_TRUE(f.f.service->ReconsiderBlock(a107->hash,error))<<error;
-        ASSERT_TRUE(f.Submit(built[5]->WireBytes()).retained());
+        ASSERT_TRUE(f.Submit(built.back()->WireBytes()).retained());
         ASSERT_EQ(f.f.service->GetActiveTip(),b107);
     }
 };
@@ -1051,6 +1055,15 @@ struct OrchardForkBranchCorruptionTestAccess {
     // path reads stored headers back to genesis; the tip audit does not.
     static void CorruptHeader(ChainDB& db,const uint256& block) {
         ASSERT_TRUE(db.db_->Put(rocksdb::WriteOptions(),db.cf_[db.idx_headers_].get(),db.makeHeaderKey(block),"damaged").ok());
+    }
+    // Takes the stored header row of one block away and returns it.
+    static void TakeHeader(ChainDB& db,const uint256& block,std::string& row) {
+        auto* const headers=db.cf_[db.idx_headers_].get();const auto key=db.makeHeaderKey(block);
+        ASSERT_TRUE(db.db_->Get(rocksdb::ReadOptions(),headers,key,&row).ok());
+        ASSERT_TRUE(db.db_->Delete(rocksdb::WriteOptions(),headers,key).ok());
+    }
+    static void PutHeader(ChainDB& db,const uint256& block,const std::string& row) {
+        ASSERT_TRUE(db.db_->Put(rocksdb::WriteOptions(),db.cf_[db.idx_headers_].get(),db.makeHeaderKey(block),row).ok());
     }
     static void PutCatalogState(ChainDB& db,const uint256& block,const std::string& bytes) {
         std::string key(1,ChainDB::PREFIX_UTREEXO_META);key+="orchard_catalog_v1/state/";
@@ -1156,6 +1169,39 @@ TEST(OrchardBranchReplay, ForkBranchLocalRefusalFallsBackToActivationParentPath)
     EXPECT_FALSE(first.Complete(*f.f.service));
     OrchardActivationParentTestAccess second;ASSERT_TRUE(second.Capture(*f.f.service))<<"no plan captured at all";
     EXPECT_FALSE(second.UsesForkBase())<<"refused fork plan was rebuilt for the same switch";
+}
+// A node was off after its last block lost, and the better branch is long. The
+// switch takes only the blocks that beat the tip. Their successors, which are
+// stored but have no record yet, cannot hold it up; they follow one by one.
+TEST(OrchardBranchReplay, ALongBetterBranchIsEnteredWithItsFirstBlocks) {
+    CatalogCommitmentFromActivation catalog;CanonicalPoolFixture f;f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+    OneBlockOrphanSwitch s;ASSERT_NO_FATAL_FAILURE(s.Build(f,113));ASSERT_EQ(s.later.size(),5u);
+    std::vector<std::string> rows(s.later.size());
+    for(size_t i=0;i<rows.size();++i)
+        ASSERT_NO_FATAL_FAILURE(OrchardForkBranchCorruptionTestAccess::TakeHeader(f.f.db,s.later[i],rows[i]));
+    OrchardBranchReplay::appended_bodies_for_test=0;
+    auto plan=ShieldedStateStartupTestAccess::CaptureActivationPlan(*f.f.service);
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::CompleteActivationPlan(*f.f.service,plan))<<"the whole branch was asked for";
+    ShieldedStateStartupTestAccess::ApplyActivationPlan(*f.f.service,plan);
+    ASSERT_EQ(f.f.service->GetActiveTip(),s.a108);
+    EXPECT_EQ(OrchardBranchReplay::appended_bodies_for_test.load(),2u);
+    EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
+    for(size_t i=0;i<rows.size();++i)
+        ASSERT_NO_FATAL_FAILURE(OrchardForkBranchCorruptionTestAccess::PutHeader(f.f.db,s.later[i],rows[i]));
+    for(size_t i=0;i<rows.size();++i)f.f.service->ActivateBestChain();
+    EXPECT_EQ(f.f.service->GetActiveTip()->hash,s.later.back())<<"stopped at "<<f.f.service->GetActiveTip()->height;
+    EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
+}
+// A record that is only still to come is not damage of the node's own data.
+TEST(OrchardBranchReplay, ForkBranchWaitsForARecordThatIsStillToCome) {
+    CatalogCommitmentFromActivation catalog;CanonicalPoolFixture f;f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+    OneBlockOrphanSwitch s;ASSERT_NO_FATAL_FAILURE(s.Build(f));
+    std::string row;ASSERT_NO_FATAL_FAILURE(OrchardForkBranchCorruptionTestAccess::TakeHeader(f.f.db,s.a108->hash,row));
+    OrchardActivationParentTestAccess first;ASSERT_TRUE(first.Capture(*f.f.service));ASSERT_TRUE(first.UsesForkBase());
+    EXPECT_FALSE(first.Complete(*f.f.service));
+    ASSERT_NO_FATAL_FAILURE(OrchardForkBranchCorruptionTestAccess::PutHeader(f.f.db,s.a108->hash,row));
+    OrchardActivationParentTestAccess second;ASSERT_TRUE(second.Capture(*f.f.service))<<"no plan captured at all";
+    EXPECT_TRUE(second.UsesForkBase())<<"a missing record sent this switch to the activation-parent path";
 }
 // A refusal because the chain moved is not damage of the node's own data: it
 // must not pin the switch to the activation-parent path if the chain returns.

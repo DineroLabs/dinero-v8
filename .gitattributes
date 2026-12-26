@@ -74,3 +74,7 @@ rust/orchard_backend/Cargo.lock          text eol=lf
 rust/zcash_swap/Cargo.lock               text eol=lf
 third_party/bulletproofs_ffi/Cargo.lock  text eol=lf
 rust/owned_sources/*.tar                 binary
+
+# Option B pins these by checksum, so a checkout must not change their bytes.
+/rust/shielded_fork/*.txt       text eol=lf
+/rust/shielded_fork/params/**   text eol=lf

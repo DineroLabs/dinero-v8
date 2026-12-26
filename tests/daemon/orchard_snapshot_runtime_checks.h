@@ -740,7 +740,7 @@ void GenerateCompletedActivationFixtures(){
         if(phase==1||phase==2){f.Undo(f.full.second);if(phase==2)f.Undo(f.full.first);}
         Json::Value row;row["datadir"]=f.root.string();row["original"]=f.original_path.string();
         row["tip"]=f.live.database->getTip()->hash.GetHex();row["height"]=f.live.database->getTip()->height;
-        row["profile"]=ConsensusChecksum(Params());row["phase"]=phase;
+        row["profile"]=consensus::StoredDataChecksum(Params());row["phase"]=phase;
         row["refuse"]=phase>=3;
         const auto archives=f.full.files->getBlockFilePath(0).parent_path();
         if(std::filesystem::exists(f.root/"blocks"))std::filesystem::rename(f.root/"blocks",f.root/"genesis-archives-preserved");
@@ -1738,11 +1738,11 @@ TEST(OrchardActivationHandoff, H1OriginRefusesDormantProfileWithoutChangingCandi
     MutableParams().coinbase_structure_activation_height=1;
     ActivationHandoffFixture fixture;
     auto prepared=fixture.Prepare();ASSERT_TRUE(prepared);
-    const auto scheduled_profile=ConsensusChecksum(Params());
+    const auto scheduled_profile=consensus::StoredDataChecksum(Params());
     const auto origin=storage::ReadOrchardActivationOrigin(prepared->CandidateForInspection());
     ASSERT_TRUE(origin);EXPECT_EQ(origin->profile,scheduled_profile);
     MutableParams().coinbase_structure_activation_height=UINT32_MAX;
-    ASSERT_NE(ConsensusChecksum(Params()),scheduled_profile);
+    ASSERT_NE(consensus::StoredDataChecksum(Params()),scheduled_profile);
     EXPECT_ANY_THROW(OrchardSnapshotStoreTestAccess::CheckHandoff(fixture.guard,*prepared));
     const auto after=storage::ReadOrchardActivationOrigin(prepared->CandidateForInspection());
     ASSERT_TRUE(after);EXPECT_EQ(after->Encode(),origin->Encode());
@@ -1754,17 +1754,28 @@ TEST(OrchardActivationHandoff, DormantOriginRefusesH1ProfileWithoutChangingCandi
     MutableParams().coinbase_structure_activation_height=UINT32_MAX;
     ActivationHandoffFixture fixture;
     auto prepared=fixture.Prepare();ASSERT_TRUE(prepared);
-    const auto dormant_profile=ConsensusChecksum(Params());
+    const auto dormant_profile=consensus::StoredDataChecksum(Params());
     const auto origin=storage::ReadOrchardActivationOrigin(prepared->CandidateForInspection());
     ASSERT_TRUE(origin);EXPECT_EQ(origin->profile,dormant_profile);
     const auto rows=ChainDBTransactionReadTestPeer::HandoffRows(prepared->CandidateForInspection());
     MutableParams().coinbase_structure_activation_height=1;
-    ASSERT_NE(ConsensusChecksum(Params()),dormant_profile);
+    ASSERT_NE(consensus::StoredDataChecksum(Params()),dormant_profile);
     EXPECT_ANY_THROW(OrchardSnapshotStoreTestAccess::CheckHandoff(fixture.guard,*prepared));
     const auto after=storage::ReadOrchardActivationOrigin(prepared->CandidateForInspection());
     ASSERT_TRUE(after);EXPECT_EQ(after->Encode(),origin->Encode());
     EXPECT_EQ(ChainDBTransactionReadTestPeer::HandoffRows(prepared->CandidateForInspection()),rows);
     MutableParams().coinbase_structure_activation_height=UINT32_MAX;
+    EXPECT_NO_THROW(OrchardSnapshotStoreTestAccess::CheckHandoff(fixture.guard,*prepared));
+}
+// A wallet folder made before the Dinero pool had a height must open after it
+// has one, so the pool may change what a node reports but not what it saves.
+TEST(OrchardActivationHandoff, SavedOriginDoesNotNameTheDineroPool){
+    ActivationHandoffFixture fixture;
+    auto prepared=fixture.Prepare();ASSERT_TRUE(prepared);
+    const auto origin=storage::ReadOrchardActivationOrigin(prepared->CandidateForInspection());ASSERT_TRUE(origin);
+    EXPECT_EQ(origin->profile,consensus::StoredDataChecksum(Params()));
+    const bool pool=consensus::DineroShieldedHeight(Params())!=consensus::kDineroUnscheduled;
+    EXPECT_EQ(origin->profile!=ConsensusChecksum(Params()),pool);
     EXPECT_NO_THROW(OrchardSnapshotStoreTestAccess::CheckHandoff(fixture.guard,*prepared));
 }
 TEST(OrchardActivationHandoff, MissingCorruptOriginOrSelectionCannotBecomeFreshParentAuthority){
@@ -2209,10 +2220,32 @@ TEST(OrchardActivationOrigin, FirstBlockIsVerifiedFromEmptyAndStreamingStateMatc
     EXPECT_EQ(a->ParentMembership().nullifier_count,0u);EXPECT_EQ(a->ParentMembership().anchor_references,0u);
     for(const auto& body:suffix){const auto step=owner->Append(body,uint64_t(body.Header().timestamp)+7200);
         ASSERT_TRUE(step);EXPECT_TRUE(step->State().Parent());EXPECT_TRUE(step->MatchesWire(body));}
+    // A block must not read back what the blocks before it wrote: on a long
+    // chain the wallet then waits for its private coins after every start.
+    EXPECT_EQ(owner->SpoolPagesRead(),0u);
     EXPECT_EQ(owner->State(),source.f.db.getOrchardState().value());
     const auto catalog=source.f.db.getOrchardCatalogState(suffix.back().Header().GetHash());ASSERT_TRUE(catalog.ok());
     EXPECT_EQ(owner->Catalog().Encode(),*catalog);EXPECT_NO_THROW(owner->Finish());
     EXPECT_EQ(source.f.service->GetActiveTip()->hash,suffix.back().Header().GetHash());
+}
+TEST(OrchardActivationOrigin, HistorySetsMatchTheSnapshotCalculationInAnyOrderOfArrival){
+    using namespace consensus;std::mt19937_64 random(7);
+    const auto hash=[&]{uint256 h;for(auto& byte:h)byte=uint8_t(random());return h;};
+    OrchardHistorySets history;OrchardSnapshotSection section;EXPECT_EQ(history.Sets(),ComputeOrchardSnapshotSets(section));
+    uint256 anchor=hash();
+    for(unsigned block=0;block<300;++block){
+        std::vector<uint256> spent;for(auto n=random()%4;n;--n)spent.push_back(hash());
+        if(!spent.empty())anchor=hash();else if(block%7==0&&!section.anchors.empty())anchor=section.anchors[random()%section.anchors.size()].anchor;
+        history.AddBlock(spent,anchor);
+        section.nullifiers.insert(section.nullifiers.end(),spent.begin(),spent.end());
+        std::sort(section.nullifiers.begin(),section.nullifiers.end(),OrchardSnapshotRawLess{});
+        const auto known=std::find_if(section.anchors.begin(),section.anchors.end(),[&](const auto& a){return a.anchor==anchor;});
+        if(known!=section.anchors.end())++known->references;else section.anchors.push_back({anchor,1});
+        std::sort(section.anchors.begin(),section.anchors.end(),[](const auto& a,const auto& b){return OrchardSnapshotRawLess{}(a.anchor,b.anchor);});
+        ASSERT_EQ(history.Sets(),ComputeOrchardSnapshotSets(section))<<block;
+    }
+    EXPECT_GT(section.nullifiers.size(),300u);EXPECT_GT(section.anchors.size(),150u);EXPECT_EQ(history.Sets().anchor_references,300u);
+    EXPECT_ANY_THROW(history.AddBlock({section.nullifiers[5]},anchor));
 }
 TEST(OrchardActivationOrigin, MissingFirstBlockForeignTargetAndIncompleteFinishFailClosed){
     using namespace consensus;using Access=OrchardSnapshotStoreTestAccess;

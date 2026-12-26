@@ -2266,11 +2266,8 @@ void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverage(WalletManager& 
     // explicit recovery path that can authenticate those operations.
     if(!lease->ReadPendingPaymentsInTransaction(*pin).empty())
         Fail("Legacy transparent migration has pending payments");
-    {
-        Statement pending(db,"SELECT 1 FROM transactions WHERE height=0 AND category IN ('send','shield','unshield') LIMIT 1");
-        if(sqlite3_step(pending.value)!=SQLITE_DONE)
-            Fail("Legacy transparent migration has unresolved local history");
-    }
+    if(WalletManager::HasUnminedOutgoing(db))
+        Fail("Legacy transparent migration has unresolved local history");
     if(!source.replay_ || source.Head()!=source.replay_->Head())
         Fail("Legacy transparent coverage is not the complete checked source");
     std::map<std::vector<uint8_t>,std::string> watched;

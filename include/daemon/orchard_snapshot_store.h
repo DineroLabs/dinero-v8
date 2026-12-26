@@ -199,7 +199,8 @@ private:
         const consensus::OrchardSnapshotSection&);
     static consensus::OrchardBlockContext Authenticate(const consensus::OrchardSnapshotSection&,
         const consensus::HeaderChainSelector&,uint32_t burial,bool require_best_ancestry=true,
-        consensus::OrchardSnapshotStop stop = {});
+        consensus::OrchardSnapshotStop stop = {},
+        consensus::ShieldedFormatRule = consensus::ShieldedFormatRule::Block);
     static Publication Install(AnnotatedRecursiveMutex&,ChainDB&,const ChainWriteToken&,
         BlockStorage&,const consensus::HeaderChainSelector&,const consensus::OrchardSnapshotFile&,
         consensus::OrchardSnapshotStop stop = {});

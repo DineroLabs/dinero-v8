@@ -5,9 +5,11 @@
 #include "wallet/runtime_replay_authorization_retention.h"
 #include "wallet/runtime_replay_index.h"
 #include "consensus/undo.h"
+#include "daemon/runtime_replay_cancellation.h"
 #include "consensus/orchard_validated_block.h"
 #include "consensus/orchard_header.h"
 #include "storage/orchard_catalog_state.h"
+#include <algorithm>
 #include <atomic>
 #include "primitives/block.h"
 #include <set>
@@ -44,6 +46,10 @@ public:
     bool hasCoin(const OutPoint& p) const override{return coins.contains(p);}
     uint32_t getHeight() const override{return height;}
 };
+bool HasDinero(const OrchardBlockCandidate& block) {
+    return std::any_of(block.Transactions().begin(),block.Transactions().end(),
+        [](const auto& tx){return tx.IsOrchard()&&tx.Orchard().IsDinero();});
+}
 std::vector<VerifiedOrchardAuthorizations> Authorize(const RuntimeOutboxEvent& e,const OrchardBlockCandidate& block) {
     const auto& frame=*e.orchard_replay;
     const auto undo=UndoRecord::Deserialize(frame.coin_undo);
@@ -68,7 +74,7 @@ std::vector<VerifiedOrchardAuthorizations> Authorize(const RuntimeOutboxEvent& e
                     const auto it=frame.branch_mtp.find(height);
                     if(it==frame.branch_mtp.end())return std::nullopt;
                     return it->second;
-                }));
+                },ShieldedFormatRule::Recorded));
             for(const auto& out:tx.Orchard().Outputs())
                 outputs.emplace_back(AmountUna::Una(out.amount_una),out.script_pub_key,e.context.height,false);
         } else {
@@ -109,6 +115,7 @@ struct RuntimeAccountReplay::Data {
     };
     RuntimeOutboxCursor head;uint32_t activation=0;orchard::SigningDomain domain;
     uint256 origin;uint32_t prefix_height=0;
+    std::vector<DineroBlock> dinero;
     // Lookups (Point/State/Authorizations through the index) run thousands of
     // times per wallet read. Keep their three statements prepared rather than
     // re-parsing SQL on every Get: on the owner's Mac sqlite3Prepare was about
@@ -268,6 +275,7 @@ std::shared_ptr<RuntimeAccountReplay::Data> RuntimeAccountReplay::ReadSource(con
     // and EOF is accepted only at the original captured, source-checked head.
     auto data=std::make_shared<Data>();RuntimeOutboxCursor after;
     for(;;){
+        RuntimeReplayCancellationScope::ThrowIfCancelled();
         auto page=source(after,128);
         if(!after.sequence){data->head=page.head;Require(data->head.sequence&&data->head.sequence<UINT64_MAX);}
         Require(page.head==data->head&&!page.events.empty()&&page.events.size()<=128);
@@ -348,6 +356,7 @@ std::shared_ptr<const RuntimeAccountReplay> RuntimeAccountReplay::BuildWithActiv
             node.anchors=data->membership.With(parent.anchors,Data::MembershipKey(node.checkpoint.anchor));batch.Commit();
         }
         data->Put(c.block_hash,node);data->index.Set(Data::PrefixHeightKey(height),{c.block_hash.data,32});
+        if(HasDinero(*step.block))data->dinero.push_back({0,height,true});
     }
     Require(data->PrefixHash(data->prefix_height)==e.context.parent_hash&&
         data->At(e.context.parent_hash).checkpoint==*e.orchard_replay->parent);
@@ -357,6 +366,7 @@ std::shared_ptr<const RuntimeAccountReplay> RuntimeAccountReplay::BuildWithActiv
 std::shared_ptr<const RuntimeAccountReplay> RuntimeAccountReplay::BuildTail(std::shared_ptr<Data> data,uint64_t first){
     Require(first>=1&&first<=data->head.sequence+1);
     for(uint64_t sequence=first;sequence<=data->head.sequence;++sequence){
+        RuntimeReplayCancellationScope::ThrowIfCancelled(); // Minutes on a long chain.
         const auto event=data->ReadEvent(sequence);const auto& e=*event;
         Require(e.context.height>0&&e.context.activation_height==data->activation&&Domain(e.context.domain,data->domain)&&
             (e.direction==RuntimeBlockDirection::Connect||e.direction==RuntimeBlockDirection::Disconnect));
@@ -376,7 +386,8 @@ std::shared_ptr<const RuntimeAccountReplay> RuntimeAccountReplay::BuildTail(std:
                 OrchardStateLookups lookups{
                     [&data,before](const uint256& a)->StatusOr<bool>{return data->Anchor(before,a);},
                     [&data,before](const uint256& n)->StatusOr<bool>{return data->Nullifier(before,n);}};
-                auto state=std::make_shared<const PreparedOrchardState>(PrepareOrchardStateTransition(e.context,frame.parent,auths,lookups));
+                auto state=std::make_shared<const PreparedOrchardState>(PrepareOrchardStateTransition(e.context,frame.parent,auths,lookups,
+                    ShieldedFormatRule::Recorded)); // Also blocks an older version took, undone since.
                 Require(state->Next()==frame.next);
                 Data::Node node;node.height=e.context.height;node.parent=e.context.parent_hash;node.event_sequence=sequence;
                 node.state=data->states.Capture(*state);node.auths=data->authorizations.Capture(auths);node.checkpoint=frame.next;
@@ -404,11 +415,15 @@ std::shared_ptr<const RuntimeAccountReplay> RuntimeAccountReplay::BuildTail(std:
                         previous->orchard_replay&&previous->orchard_replay->coin_undo==frame.coin_undo&&
                         previous->orchard_replay->branch_mtp==frame.branch_mtp);
                 } else data->Put(e.context.block_hash,node);
+                if(HasDinero(*block))data->dinero.push_back({sequence,e.context.height,true});
             }else{
                 const auto& node=data->At(before);const auto previous=data->ReadEvent(node.event_sequence);
                 Require(node.state&&previous->body==e.body&&node.checkpoint==frame.next&&data->states.Load(*node.state)->Parent()==frame.parent&&
                     previous->orchard_replay&&previous->orchard_replay->coin_undo==frame.coin_undo&&
                     previous->orchard_replay->branch_mtp==frame.branch_mtp);
+                if(std::any_of(data->dinero.begin(),data->dinero.end(),[&](const auto& known){
+                        return known.connect&&known.sequence==node.event_sequence;}))
+                    data->dinero.push_back({sequence,e.context.height,false});
             }
         }else{
             auto decoded=dinero::Block::Deserialize(e.body);Require(decoded.has_value());
@@ -509,20 +524,24 @@ RuntimeAccountReplay::ActivationPrefixStep RuntimeAccountReplay::PrefixStep(uint
 std::function<StatusOr<uint256>(uint32_t)> RuntimeAccountReplay::SelectedHashes(RuntimeOutboxCursor cursor) const {
     (void)Point(cursor); // Validate cursor/digest before publishing a callback.
     const auto tip=data_->Position(cursor.sequence);const auto data=data_;
-    return [data,tip](uint32_t height)->StatusOr<uint256>{
-        auto hash=tip;auto expected=data->At(tip).height;
-        if(height>expected)return Status::NotFound;
+    // A caller with many heights asks downwards: go on from the last one.
+    return [data,tip,last=std::pair(tip,data_->At(tip).height)](uint32_t height) mutable->StatusOr<uint256>{
+        const auto top=data->At(tip).height;
+        if(height>top)return Status::NotFound;
+        auto [hash,expected]=height<=last.second?last:std::pair(tip,top);
         for(;;){
             const auto node=data->Find(hash);
             if(!node)return Status::NotFound;
             if(node->height!=expected)return Status::Corruption;
-            if(expected==height)return hash;
+            if(expected==height){last={hash,height};return hash;}
             hash=node->parent;--expected;
         }
     };
 }
 uint32_t RuntimeAccountReplay::ForkHeight(RuntimeOutboxCursor cursor,const uint256& block,uint32_t height) const {
     const auto checkpoint=Point(cursor).checkpoint;
+    // A log that was made again later knows only the chain of today.
+    if(!data_->Find(block))return Point({}).checkpoint.height;
     auto left=checkpoint.block_hash,right=block;auto lh=checkpoint.height,rh=height;
     const auto parent=[&](uint256& hash,uint32_t& h){
         const auto& node=data_->At(hash);Require(h>0&&node.height==h);
@@ -544,8 +563,21 @@ bool RuntimeAccountReplay::IsAncestorOf(RuntimeOutboxCursor cursor,const uint256
         hash=node->parent;--height;
     }
 }
+std::optional<std::vector<uint64_t>> RuntimeAccountReplay::BranchAbove(RuntimeOutboxCursor cursor,const uint256& block,uint32_t height) const {
+    auto hash=Point(cursor).checkpoint.block_hash;std::vector<uint64_t> events;
+    while(hash!=block){
+        const auto node=data_->At(hash);
+        if(node.height<=height||!node.state||!node.event_sequence)return std::nullopt;
+        events.push_back(node.event_sequence);hash=node.parent;
+    }
+    std::reverse(events.begin(),events.end());return events;
+}
 RuntimeAccountReplay::BlockHandle RuntimeAccountReplay::Block(uint64_t sequence) const{
     const auto& n=data_->At(Event(sequence)->context.block_hash);Require(bool(n.state));return data_->ReadBody(n).orchard;
+}
+std::span<const RuntimeAccountReplay::DineroBlock> RuntimeAccountReplay::DineroBlocks() const{return data_->dinero;}
+RuntimeAccountReplay::BlockHandle RuntimeAccountReplay::Block(const DineroBlock& block) const{
+    return block.sequence?Block(block.sequence):PrefixStep(block.height).block;
 }
 RuntimeAccountReplay::StateHandle RuntimeAccountReplay::State(uint64_t sequence) const{
     const auto& n=data_->At(Event(sequence)->context.block_hash);Require(bool(n.state));return data_->states.Load(*n.state);

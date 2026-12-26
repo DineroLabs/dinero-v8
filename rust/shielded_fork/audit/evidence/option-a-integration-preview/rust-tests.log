@@ -1,0 +1,43 @@
+   Compiling hex v0.4.3
+   Compiling uint v0.9.5
+   Compiling reddsa v0.6.1
+   Compiling dinero-exit-reddsa v0.6.1 (/Users/haydarevich/src/dinero-option-b/integration-a-preview/rust/shielded_fork/build/deps/exit-reddsa)
+   Compiling dinero-v2-reddsa v0.6.1 (/Users/haydarevich/src/dinero-option-b/integration-a-preview/rust/shielded_fork/build/deps/reddsa)
+   Compiling halo2_gadgets v0.6.0
+   Compiling dinero-v2-halo2_gadgets v0.6.0 (/Users/haydarevich/src/dinero-option-b/integration-a-preview/rust/shielded_fork/build/deps/halo2_gadgets)
+   Compiling dinero-exit-halo2_gadgets v0.6.0 (/Users/haydarevich/src/dinero-option-b/integration-a-preview/rust/shielded_fork/build/deps/exit-gadgets)
+   Compiling orchard v0.16.0
+   Compiling dinero-exit-orchard v0.16.0 (/Users/haydarevich/src/dinero-option-b/integration-a-preview/rust/shielded_fork/build/deps/exit-orchard)
+   Compiling dinero-v2-orchard v0.16.0 (/Users/haydarevich/src/dinero-option-b/integration-a-preview/rust/shielded_fork/build/deps/orchard)
+   Compiling dinero-orchard-backend v0.1.0 (/Users/haydarevich/src/dinero-option-b/integration-a-preview/rust/orchard_backend)
+   Compiling dinero-shielded-fork v0.1.0 (/Users/haydarevich/src/dinero-option-b/integration-a-preview/rust/shielded_fork)
+    Finished `release` profile [optimized] target(s) in 17.57s
+     Running unittests src/lib.rs (/Users/haydarevich/src/dinero-option-b/integration-a-preview-build/rust/orchard_backend/cargo/release/deps/dinero_shielded_fork-c1f91046d9d81d3b)
+
+running 18 tests
+test tests::activation_and_historical_state_are_required ... ok
+test wallet::tests::paired_migrations_from_live_regtest_funding ... ignored, uses the isolated regtest daemon's first historical funding transaction
+test wallet::tests::verify_archived_migration_pair ... ignored, reads the public regtest fixtures supplied with the audit
+test tests::migration_value_bases_agree_across_roles ... ok
+test tests::migration_requires_unspent_historical_notes_and_a_funded_parent ... ok
+test tests::each_migration_leg_requires_its_own_circuit_and_role ... ok
+test tests::frozen_transactions_require_exact_framing_amounts_and_domains ... ok
+test tests::fingerprints_and_receivers ... ok
+test tests::corrupt_authorization_in_either_leg_rejects_the_complete_migration ... ok
+test tests::migration_fee_equation_with_fixed_message ... ok
+test tests::genuine_native_spend_proof_cannot_claim_credit_only_role ... ok
+test tests::entire_note_withdrawal_binds_the_destination_and_debits_the_reserve ... ok
+test tests::funded_blocks_reject_replays_and_disconnect_atomically ... ok
+test wallet::tests::individually_authorized_legs_cannot_create_one_extra_unit ... ok
+test tests::different_migration_amounts_have_the_same_public_fields_and_reserve_delta ... ok
+test wallet::tests::genuine_exit_output_proof_cannot_claim_exit_only_role ... ok
+test tests::migrate_existing_note_and_spend_restored_credit ... ok
+test tests::migration_verifier_fingerprints ... ok
+
+test result: ok. 16 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 4.91s
+
+   Doc-tests dinero_shielded_fork
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

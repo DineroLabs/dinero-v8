@@ -4295,6 +4295,10 @@ void P2PManager::test_set_orchard_capability(const std::string& key, bool capabl
     std::lock_guard<std::mutex> lock(peers_mutex_);
     connected_peers_.at(key)->orchard_capable.store(capable);
 }
+void P2PManager::test_set_dinero_shielded_capability(const std::string& key, bool capable) {
+    std::lock_guard<std::mutex> lock(peers_mutex_);
+    connected_peers_.at(key)->dinero_shielded_capable.store(capable);
+}
 void P2PManager::test_cleanup_peer(const std::string& peer_address) {
     cleanup_peer(peer_address);
 }
@@ -6873,6 +6877,9 @@ static void parse_version_payload(const std::vector<uint8_t>& payload, PeerInfo*
     peer->orchard_capable.store(
         (peer->service_flags & ServiceFlags::NODE_ORCHARD_V1) != 0,
         std::memory_order_release);
+    peer->dinero_shielded_capable.store(
+        (peer->service_flags & ServiceFlags::NODE_DINERO_SHIELDED_V1) != 0,
+        std::memory_order_release);
 
     // NAT traversal Phase 1A: capture the remote nonce so we can sign it
     // back in our `dineroid` message. Layout is fixed by the Bitcoin version
@@ -6965,9 +6972,14 @@ bool SupportsReleaseServices(const PeerInfo& peer, uint64_t required) {
         supported |= ServiceFlags::NODE_COMPACT_TIMING_V1;
     if (peer.orchard_capable.load(std::memory_order_acquire))
         supported |= ServiceFlags::NODE_ORCHARD_V1;
+    if (peer.dinero_shielded_capable.load(std::memory_order_acquire))
+        supported |= ServiceFlags::NODE_DINERO_SHIELDED_V1;
     return (supported & required) == required;
 }
 const char* ReleaseUpgradeReason(uint64_t required) {
+    // The newest rule names the release that a refused peer needs.
+    if (required & ServiceFlags::NODE_DINERO_SHIELDED_V1)
+        return "upgrade-required: dinero-shielded-v1";
     if (required & ServiceFlags::NODE_ORCHARD_V1)
         return (required & ServiceFlags::NODE_COMPACT_TIMING_V1)
             ? "upgrade-required: compact-v1-60s-v1 orchard-v1"

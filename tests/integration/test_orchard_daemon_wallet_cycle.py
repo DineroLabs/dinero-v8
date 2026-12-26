@@ -99,6 +99,8 @@ def proof_is_pending(detail):
 
 
 class Node:
+    rpc_timeout = 60
+
     def __init__(self, binary, migrator, *, coupled_release=False):
         self.binary = str(Path(binary).resolve())
         self.migrator = str(Path(migrator).resolve())
@@ -154,7 +156,7 @@ class Node:
                   {"Content-Type": "application/json",
                    "Authorization": "Basic " + base64.b64encode(cookie).decode()})
         self.pace_rpc()
-        with urllib.request.urlopen(request, timeout=60) as response:
+        with urllib.request.urlopen(request, timeout=self.rpc_timeout) as response:
             reply = json.load(response)
         # Retain only explicit non-secret outcome fields. Never serialize
         # request parameters, credentials, mnemonics or signed transaction bytes.
@@ -251,9 +253,12 @@ class Node:
         self.check_profile()
 
     def check_profile(self):
-        height = self.rpc("getblockcount")
-        assert type(height) is int and height >= 0
-        profile = self.rpc("getconsensusinfo")
+        while True:  # A connected node may take blocks between the answers.
+            height = self.rpc("getblockcount")
+            assert type(height) is int and height >= 0
+            profile = self.rpc("getconsensusinfo")
+            if self.rpc("getblockcount") == height:
+                break
         assert profile["regtest_pow_enforced"] is True
         activation = 102 if self.coupled_release else 1
         next_height = height + 1
@@ -360,10 +365,13 @@ class Node:
                 view = self.rpc("wallet.orchard.listoperations", {"account": account})
             except RpcError as error:
                 # Provider delivery may change the two authenticated catalog
-                # snapshots through all four RPC-side attempts. Only that
-                # exact read race belongs in this bounded catch-up wait.
+                # snapshots through all four RPC-side attempts. While delivery
+                # still holds the replay for longer than a read waits, the node
+                # refuses the read, to be asked again. Only these two exact read
+                # races belong in this bounded catch-up wait.
                 if (error.method == "wallet.orchard.listoperations" and error.code == -32603 and
-                        error.rpc_message == "Authenticated Orchard catalog changed during read"):
+                        error.rpc_message in ("Authenticated Orchard catalog changed during read",
+                                              "Authenticated Orchard replay source unavailable")):
                     return False
                 raise
             if (view["account_sequence"] == view["captured_source_sequence"] and

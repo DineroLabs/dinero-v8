@@ -86,8 +86,8 @@ void AccumulateOrchardTransactionResources(const ParsedTransaction &parsed,
   };
   if (parsed.IsOrchard()) {
     const auto &tx = parsed.Orchard();
-    Charge(next.bundles, 1, kOrchardMaxBlockBundles, Error::Bundles);
-    Charge(next.actions, tx.UnverifiedFacts().action_count,
+    Charge(next.bundles, tx.ExitCount() ? 2 : 1, kOrchardMaxBlockBundles, Error::Bundles);
+    Charge(next.actions, tx.UnverifiedFacts().action_count + tx.ExitCount(),
            kOrchardMaxBlockActions, Error::Actions);
     for (const auto &out : tx.Outputs())
       script(out.script_pub_key, true);

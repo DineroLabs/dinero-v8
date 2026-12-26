@@ -33,6 +33,7 @@
 #include <mutex>
 #include <chrono>
 #include <memory>
+#include <span>
 #include <utility>
 
 namespace dinero {
@@ -205,6 +206,25 @@ public:
      */
     void AnnounceTx(const uint256& txid);
 
+    // The ids of all payments that wait in the mempool.
+    using WaitingTxsCallback = std::function<std::vector<uint256>()>;
+    void SetWaitingTxsCallback(WaitingTxsCallback callback) {
+        { std::lock_guard<std::mutex> lock(callback_mutex_); waiting_txs_callback_.swap(callback); }
+    }
+
+    /**
+     * Offer the waiting payments again, to one peer or to all ("").
+     *
+     * AnnounceTx reaches only the peers of that moment. A peer that connects
+     * later, or that lacked the blocks to check the payment, learns of it here.
+     * Peers ignore ids that they know.
+     *
+     * @return Number of ids offered
+     */
+    size_t OfferWaitingTxs(const std::string& peer_address);
+    static constexpr size_t OFFERED_PER_INV = 250;   // The count is one byte.
+    static constexpr size_t MAX_OFFERED_TXS = 1000;  // With more, each repeat goes on where the last ended.
+
     // ========================================================================
     // Transaction Request Handling (Inbound)
     // ========================================================================
@@ -321,6 +341,8 @@ private:
     ValidateTxCallback validate_tx_callback_;
     SubmitBodyCallback submit_tx_callback_;
     RetrieveBodyCallback retrieve_tx_callback_;
+    WaitingTxsCallback waiting_txs_callback_;
+    std::atomic<size_t> next_offer_{0};
 
     // Transaction orphan pool (non-owning — lifetime managed by DaemonApp)
     TxOrphanPool* orphan_pool_ = nullptr;
@@ -354,7 +376,7 @@ private:
     void MarkTxAsSeen(const uint256& txid);
 
     // Helper: Serialize inv message
-    std::vector<uint8_t> SerializeInv(const uint256& txid) const;
+    std::vector<uint8_t> SerializeInv(std::span<const uint256> txids) const;
 
     // Helper: Serialize getdata message
     std::vector<uint8_t> SerializeGetData(const uint256& txid, bool csn) const;

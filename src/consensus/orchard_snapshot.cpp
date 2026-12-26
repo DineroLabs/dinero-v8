@@ -266,7 +266,8 @@ void VerifyOrchardSnapshotSection(const OrchardSnapshotSection& s,OrchardSnapsho
     const OrchardBlockContext& context,const BlockHeader& parent,const BlockHeader& base,
     const arith_uint256& parent_work,const arith_uint256& base_work,
     const std::optional<uint256>& selected_ancestor_at_base,uint32_t best_header_height,
-    uint32_t burial_depth,const OrchardBranchMtpLookup& mtp,bool witness,OrchardSnapshotStop stop) {
+    uint32_t burial_depth,const OrchardBranchMtpLookup& mtp,bool witness,OrchardSnapshotStop stop,
+    ShieldedFormatRule rule) {
     Check(s.profile==expected_profile);
     Check(context.height==s.state.height&&context.block_hash==s.state.block_hash&&
         context.parent_hash==s.retirement.parent_hash&&parent.GetHash()==context.parent_hash&&
@@ -299,7 +300,7 @@ void VerifyOrchardSnapshotSection(const OrchardSnapshotSection& s,OrchardSnapsho
         pending.Insert(id,bytes);
     };
     const auto view=CaptureOrchardCatalogCoins(block,context,parent,s.parent_catalog,read);
-    const auto coins=PrepareOrchardBlockCoinsUnderChainstateLock(block,context,view,mtp,witness);
+    const auto coins=PrepareOrchardBlockCoinsUnderChainstateLock(block,context,view,mtp,witness,rule);
     (void)CheckOrchardBlockFilter(block,coins);
     const auto stump=DeriveOrchardCompactBlockStump(block,coins,parent,UtreexoStump::deserialize(s.parent_catalog.stump));
     const auto derived=AdvanceOrchardCatalog(s.parent_catalog,coins,stump,base_work,

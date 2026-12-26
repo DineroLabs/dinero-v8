@@ -46,6 +46,31 @@ if(NOT ORCHARD_RUST_TOOLCHAIN)
 endif()
 include("${CMAKE_CURRENT_SOURCE_DIR}/OrchardRustInputs.cmake")
 set(ORCHARD_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/cargo")
+set(ORCHARD_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml")
+set(FORK_CARGO_ENV "")
+if(DINERO_SHIELDED_POOL)
+  set(FORK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../shielded_fork")
+  # The published registry inside the bundle that the release commits.
+  # prepare.py checks its hash before it reads anything from it.
+  set(FORK_BUNDLE "${CMAKE_CURRENT_SOURCE_DIR}/../owned_sources/dinero-shielded-stack.tar")
+  set(FORK_ARCHIVE "${CMAKE_CURRENT_BINARY_DIR}/shielded-sources/dinero-rust-sources.tar.gz")
+  file(ARCHIVE_EXTRACT INPUT "${FORK_BUNDLE}" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/shielded-sources"
+    PATTERNS dinero-rust-sources.tar.gz)
+  set(ORCHARD_MANIFEST "${FORK_ROOT}/Cargo.toml")
+  string(REPLACE "dinero_orchard_backend" "dinero_shielded_fork" ORCHARD_ARCHIVE_NAME "${ORCHARD_ARCHIVE_NAME}")
+  set(FORK_CARGO_ENV "CARGO_HOME=${FORK_ROOT}/build/cargo-home" "CARGO_NET_OFFLINE=true")
+  find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter)
+  set(FORK_PREPARE "${Python3_EXECUTABLE}" "${FORK_ROOT}/prepare.py" "${FORK_ARCHIVE}" --if-current)
+  set(FORK_STAMP "${CMAKE_CURRENT_BINARY_DIR}/private-domains.ready")
+  add_custom_command(OUTPUT "${FORK_STAMP}"
+    COMMAND ${FORK_PREPARE}
+    COMMAND "${CMAKE_COMMAND}" -E touch "${FORK_STAMP}"
+    DEPENDS "${FORK_BUNDLE}" "${FORK_ROOT}/prepare.py" "${FORK_ROOT}/modifications.json" "${FORK_ROOT}/domains.txt"
+      "${FORK_ROOT}/window-hints.txt" "${FORK_ROOT}/params/src/main.rs" "${FORK_ROOT}/params/Cargo.toml" "${FORK_ROOT}/params/Cargo.lock"
+    VERBATIM)
+  file(GLOB FORK_SOURCES CONFIGURE_DEPENDS "${FORK_ROOT}/src/*.rs")
+  list(APPEND ORCHARD_RUST_INPUTS "${FORK_STAMP}" "${FORK_ROOT}/Cargo.lock" "${ORCHARD_MANIFEST}" ${FORK_SOURCES})
+endif()
 if(WIN32)
   find_program(ORCHARD_RUSTC rustc HINTS "$ENV{USERPROFILE}/.cargo/bin" REQUIRED)
   execute_process(COMMAND "${ORCHARD_RUSTC}" "+${ORCHARD_RUST_TOOLCHAIN}" -vV
@@ -57,12 +82,19 @@ if(WIN32)
   set(ORCHARD_CARGO_TEST_TARGET --target "${ORCHARD_RUST_TARGET}")
   set(ORCHARD_ARCHIVE "${ORCHARD_TARGET_DIR}/${ORCHARD_RUST_TARGET}/release/${ORCHARD_ARCHIVE_NAME}")
   set(ORCHARD_NATIVE_LINK_RESPONSE "${CMAKE_CURRENT_BINARY_DIR}/orchard-native-libraries.rsp")
+  if(DINERO_SHIELDED_POOL)
+    # The library report below compiles the crate while configuring.
+    execute_process(COMMAND ${FORK_PREPARE} RESULT_VARIABLE FORK_PREPARE_RESULT)
+    if(NOT FORK_PREPARE_RESULT EQUAL 0)
+      message(FATAL_ERROR "Option B sources could not be prepared")
+    endif()
+  endif()
   # Visual Studio does not expand an @response file supplied through a target's
   # linker properties. Obtain rustc's checked native-library report while
   # configuring, then give the actual libraries to CMake's link graph.
-  execute_process(COMMAND ${CMAKE_COMMAND}
+  execute_process(COMMAND ${CMAKE_COMMAND} -E env ${FORK_CARGO_ENV} ${CMAKE_COMMAND}
       "-DCARGO=${ORCHARD_CARGO}" "-DRUST_TOOLCHAIN=${ORCHARD_RUST_TOOLCHAIN}"
-      "-DMANIFEST=${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml" "-DTARGET_DIR=${ORCHARD_TARGET_DIR}"
+      "-DMANIFEST=${ORCHARD_MANIFEST}" "-DTARGET_DIR=${ORCHARD_TARGET_DIR}"
       "-DARCHIVE=${ORCHARD_ARCHIVE}" "-DLINK_RESPONSE=${ORCHARD_NATIVE_LINK_RESPONSE}"
       "-DBUILD_CONFIG=Release" -P "${CMAKE_CURRENT_SOURCE_DIR}/BuildMsvcRust.cmake"
     RESULT_VARIABLE ORCHARD_NATIVE_REPORT_RESULT)
@@ -75,9 +107,9 @@ if(WIN32)
     message(FATAL_ERROR "Orchard MSVC native-library report is empty")
   endif()
   add_custom_command(OUTPUT "${ORCHARD_ARCHIVE}" "${ORCHARD_NATIVE_LINK_RESPONSE}"
-    COMMAND ${CMAKE_COMMAND}
+    COMMAND ${CMAKE_COMMAND} -E env ${FORK_CARGO_ENV} ${CMAKE_COMMAND}
       "-DCARGO=${ORCHARD_CARGO}" "-DRUST_TOOLCHAIN=${ORCHARD_RUST_TOOLCHAIN}"
-      "-DMANIFEST=${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml" "-DTARGET_DIR=${ORCHARD_TARGET_DIR}"
+      "-DMANIFEST=${ORCHARD_MANIFEST}" "-DTARGET_DIR=${ORCHARD_TARGET_DIR}"
       "-DARCHIVE=${ORCHARD_ARCHIVE}" "-DLINK_RESPONSE=${ORCHARD_NATIVE_LINK_RESPONSE}"
       "-DBUILD_CONFIG=$<CONFIG>" -P "${CMAKE_CURRENT_SOURCE_DIR}/BuildMsvcRust.cmake"
     DEPENDS ${ORCHARD_RUST_INPUTS} Cargo.toml Cargo.lock rust-toolchain.toml src/lib.rs src/frontier.rs src/wallet.rs
@@ -119,11 +151,14 @@ else()
   else()
     set(ORCHARD_ARCHIVE "${ORCHARD_TARGET_DIR}/release/${ORCHARD_ARCHIVE_NAME}")
   endif()
+  if(DINERO_SHIELDED_POOL)
+    list(APPEND ORCHARD_CARGO_ENV ${FORK_CARGO_ENV})
+  endif()
 add_custom_command(OUTPUT "${ORCHARD_ARCHIVE}"
   COMMAND ${CMAKE_COMMAND} -E env ${ORCHARD_CARGO_ENV}
     ${ORCHARD_CARGO} +${ORCHARD_RUST_TOOLCHAIN} build --locked --release --jobs 2
     ${ORCHARD_CARGO_TARGET_ARGS}
-    --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
+    --manifest-path "${ORCHARD_MANIFEST}"
     --target-dir "${ORCHARD_TARGET_DIR}"
   DEPENDS ${ORCHARD_RUST_INPUTS} Cargo.toml Cargo.lock rust-toolchain.toml src/lib.rs src/frontier.rs src/wallet.rs src/wallet_prover.rs src/wallet_note.rs src/wallet_witness.rs
     include/orchard_backend_ffi.h tests/fixtures/candidate-spend.bundle
@@ -150,7 +185,8 @@ if(TARGET dinerod)
   target_include_directories(dinerod PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
   target_link_libraries(dinerod PRIVATE dinero_orchard_rust)
 endif()
-add_library(dinero_orchard_backend STATIC orchard_backend.cpp orchard_signing.cpp orchard_transaction.cpp orchard_wallet.cpp orchard_wallet_bytes.cpp)
+add_library(dinero_orchard_backend STATIC orchard_backend.cpp orchard_fork.cpp orchard_signing.cpp orchard_transaction.cpp orchard_wallet.cpp orchard_wallet_bytes.cpp)
+target_include_directories(dinero_orchard_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../shielded_fork/include")
 target_compile_features(dinero_orchard_backend PUBLIC cxx_std_20)
 target_include_directories(dinero_orchard_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
   PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../include")
@@ -391,6 +427,9 @@ if(TARGET dinero_chainstate)
     "${ORCHARD_HOST_ROOT}/src/wallet/runtime_wallet_index_delivery.cpp"
     "${ORCHARD_HOST_ROOT}/src/wallet/runtime_wallet_recovery.cpp"
     "${ORCHARD_HOST_ROOT}/src/wallet/orchard_account_delivery.cpp")
+  if(DINERO_SHIELDED_POOL)
+    target_sources(dinero_orchard_index_delivery PRIVATE "${ORCHARD_HOST_ROOT}/src/wallet/dinero_private_wallet.cpp")
+  endif()
   target_include_directories(dinero_orchard_index_delivery PRIVATE "${ORCHARD_HOST_ROOT}/src")
   # WalletManager references ChainDB/BlockStorage even in the account-only
   # executable. Keep its archive before the chainstate provider for GNU ld.
@@ -555,6 +594,12 @@ if(DINERO_ORCHARD_BUILD_TESTS)
   add_executable(test_orchard_state_transition "${ORCHARD_HOST_ROOT}/tests/consensus/test_orchard_state_transition.cpp")
   target_link_libraries(test_orchard_state_transition PRIVATE dinero_orchard_transparent)
   add_test(NAME OrchardStateTransition COMMAND test_orchard_state_transition "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  if(DINERO_SHIELDED_REGTEST_FORK)
+    add_executable(test_dinero_funding "${ORCHARD_HOST_ROOT}/tests/consensus/test_dinero_funding.cpp")
+    target_link_libraries(test_dinero_funding PRIVATE dinero_orchard_transparent)
+    add_test(NAME DineroFunding COMMAND test_dinero_funding "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures" "${FORK_ROOT}/tests/vectors")
+    set_tests_properties(DineroFunding PROPERTIES TIMEOUT 120 LABELS "orchard")
+  endif()
   add_executable(test_orchard_transaction_context "${ORCHARD_HOST_ROOT}/tests/consensus/test_orchard_transaction_context.cpp")
   target_link_libraries(test_orchard_transaction_context PRIVATE dinero_orchard_transparent)
   add_test(NAME OrchardTransactionContext COMMAND test_orchard_transaction_context "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
@@ -806,9 +851,21 @@ target_link_libraries(test_orchard_header PRIVATE dinero_orchard_header)
     -- --test-threads=1)
   set_tests_properties(OrchardBackendCpp OrchardBackendRust OrchardWalletKeys OrchardWalletShield OrchardWalletSpend OrchardWalletStorage OrchardTransactionReader OrchardCoinSnapshot OrchardTransparent OrchardAuthorization OrchardStateTransition PROPERTIES
     TIMEOUT 600 RUN_SERIAL TRUE ENVIRONMENT "RAYON_NUM_THREADS=2" LABELS "orchard;integration-staging")
+  if(DINERO_SHIELDED_POOL)
+    # The library that this build ships, from the same prepared sources.
+    add_test(NAME DineroPoolRust COMMAND ${CMAKE_COMMAND} -E env ${FORK_CARGO_ENV}
+      ${ORCHARD_CARGO} +${ORCHARD_RUST_TOOLCHAIN} test --frozen --release --lib --jobs 2 ${ORCHARD_CARGO_TEST_TARGET}
+      --manifest-path "${ORCHARD_MANIFEST}" --target-dir "${ORCHARD_TARGET_DIR}")
+    set_tests_properties(DineroPoolRust PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
+      ENVIRONMENT "RAYON_NUM_THREADS=2" LABELS "orchard")
+  endif()
   if(WIN32)
     set_property(TEST OrchardBackendRust APPEND PROPERTY ENVIRONMENT
       "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=-crt-static")
+    if(DINERO_SHIELDED_POOL)
+      set_property(TEST DineroPoolRust APPEND PROPERTY ENVIRONMENT
+        "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=-crt-static")
+    endif()
   endif()
 
 endif()

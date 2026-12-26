@@ -90,7 +90,7 @@ struct ActivationHeadersDescriptor {
         const auto& p=Params();const auto end=uint64_t(p.orchard_activation_height)+p.state_commitment_burial_depth;
         Require(p.orchard_activation_height&&p.orchard_activation_height!=UINT32_MAX&&end<=INT32_MAX&&
             height==end&&!first.IsNull()&&!target.IsNull());
-        std::string out="DNOHC01";storage::catalog::Number(out,p.magic,4);out+=ConsensusChecksum(p);
+        std::string out="DNOHC01";storage::catalog::Number(out,p.magic,4);out+=consensus::StoredDataChecksum(p);
         storage::catalog::Number(out,height,4);
         for(const auto& hash:{first,target})out.append(reinterpret_cast<const char*>(hash.data),32);
         const auto digest=storage::catalog::Hash(out);out.append(reinterpret_cast<const char*>(digest.data),32);return out;
@@ -162,8 +162,8 @@ struct ActivationProofDescriptor {
     std::string Encode()const {
         Require(!first.IsNull()&&!parent.IsNull()&&!digest.IsNull()&&bytes&&bytes<=ORCHARD_SNAPSHOT_MAX_SECTION_BYTES);
         std::string out="DNOAP01";storage::catalog::Number(out,Params().magic,4);
-        // The consensus checksum intentionally does not cover wire magic.
-        const auto profile=ConsensusChecksum(Params());Require(profile.size()==64);out+=profile;
+        // This checksum intentionally does not cover wire magic.
+        const auto profile=consensus::StoredDataChecksum(Params());Require(profile.size()==64);out+=profile;
         for(const auto& h:{first,parent,digest})out.append(reinterpret_cast<const char*>(h.data),32);
         storage::catalog::Number(out,bytes,8);return out;
     }
@@ -581,7 +581,7 @@ void OrchardSnapshotStore::CheckCompletedActivationBinding(const daemon::Datadir
         HandoffSame(HandoffNamed(d.blockchain.value,"chaindb"),selected)&&HandoffAbsent(d.blockchain.value,r.Candidate())&&
         r.root_dev==uint64_t(top.st_dev)&&r.root_ino==uint64_t(top.st_ino)&&r.chain_dev==uint64_t(chain.st_dev)&&r.chain_ino==uint64_t(chain.st_ino)&&
         r.source_dev==uint64_t(original.st_dev)&&r.source_ino==uint64_t(original.st_ino)&&r.copy_dev==uint64_t(selected.st_dev)&&r.copy_ino==uint64_t(selected.st_ino)&&
-        r.origin.magic==Params().magic&&r.origin.profile==ConsensusChecksum(Params())&&
+        r.origin.magic==Params().magic&&r.origin.profile==consensus::StoredDataChecksum(Params())&&
         chain.st_uid==::geteuid()&&!(chain.st_mode&0022)&&original.st_uid==::geteuid()&&!(original.st_mode&0022)&&
         selected.st_uid==::geteuid()&&!(selected.st_mode&0022));
     HandoffMaintenanceClear(d.root_path,d.candidate_path);
@@ -711,7 +711,7 @@ storage::catalog::State OrchardSnapshotStore::AuditActivationSuffix(AnnotatedRec
     const auto origin=storage::ReadOrchardActivationOrigin(db);Require(origin.has_value());
     const auto tip=Need(db.getTip()),anchor=Need(db.getValidatedTip());
     HeaderIndexEntry selected,original_anchor;
-    Require(origin->magic==Params().magic&&origin->profile==ConsensusChecksum(Params())&&
+    Require(origin->magic==Params().magic&&origin->profile==consensus::StoredDataChecksum(Params())&&
         origin->first==proof->state.block_hash&&origin->parent==proof->parent_catalog.block&&
         origin->parent_height==proof->parent_catalog.height&&origin->proof==HashOrchardSnapshotSection(*proof)&&
         origin->parent_catalog==storage::catalog::Hash(proof->parent_catalog.Encode())&&
@@ -1114,7 +1114,7 @@ OrchardSnapshotStore::ActivationParentCopy OrchardSnapshotStore::CopyActivationP
         Require(reader.eof());Need(candidate.deleteCoin(token,id,output,&batch));
         if(++rows==1024)flush();
     }Require(coins->status().ok());coins.reset();flush();
-    storage::OrchardActivationOrigin origin;origin.magic=Params().magic;origin.profile=ConsensusChecksum(Params());
+    storage::OrchardActivationOrigin origin;origin.magic=Params().magic;origin.profile=consensus::StoredDataChecksum(Params());
     origin.parent_height=parent.height;origin.validated_height=uint32_t(validated.height);
     origin.first=proof.state.block_hash;origin.parent=parent.block;origin.parent_catalog=storage::catalog::Hash(parent.Encode());
     origin.proof=HashOrchardSnapshotSection(proof);origin.retirement=storage::OrchardSnapshotRetirementFingerprint(proof.retirement.record);
@@ -1223,7 +1223,7 @@ void OrchardSnapshotStore::CheckActivationHandoff(const daemon::DatadirGuard& gu
     const auto tip=Need(d.candidate->getTip()),validated=Need(d.candidate->getValidatedTip());
     Require(tip.height==int32_t(d.origin.parent_height)&&tip.hash==d.origin.parent&&
         validated.height==int32_t(d.origin.validated_height)&&validated.hash==d.origin.validated&&
-        d.origin.magic==Params().magic&&d.origin.profile==ConsensusChecksum(Params())&&
+        d.origin.magic==Params().magic&&d.origin.profile==consensus::StoredDataChecksum(Params())&&
         !storage::ReadOrchardSnapshotBase(*d.candidate)&&
         storage::ReadOrchardCompactStorageBinding(*d.candidate)==storage::EncodeOrchardCompactStorageBinding(d.proof->parent_catalog)&&
         Need(d.candidate->getOrchardCatalogState(tip.hash))==d.proof->parent_catalog.Encode());
@@ -1353,7 +1353,7 @@ std::unique_ptr<PreparedOrchardActivationHandoff> OrchardSnapshotStore::RecoverA
     const auto done=HandoffControl(d->blockchain.value,HandoffDone);
     Require(!bytes.empty()||done.empty());if(bytes.empty())return {};
     const auto record=HandoffSelection::Decode(bytes);const auto root=HandoffStat(d->root.value),chain=HandoffStat(d->blockchain.value);
-    Require(record.origin.magic==Params().magic&&record.origin.profile==ConsensusChecksum(Params())&&
+    Require(record.origin.magic==Params().magic&&record.origin.profile==consensus::StoredDataChecksum(Params())&&
         record.root_dev==uint64_t(root.st_dev)&&record.root_ino==uint64_t(root.st_ino)&&
         record.chain_dev==uint64_t(chain.st_dev)&&record.chain_ino==uint64_t(chain.st_ino)&&
         chain.st_uid==::geteuid()&&!(chain.st_mode&0022)&&
@@ -1879,7 +1879,7 @@ std::unique_ptr<OrchardCompactChainstate> OrchardSnapshotStore::RestoreActivatio
 }
 consensus::OrchardBlockContext OrchardSnapshotStore::Authenticate(const consensus::OrchardSnapshotSection& s,
     const consensus::HeaderChainSelector& headers,uint32_t burial,bool require_best_ancestry,
-    consensus::OrchardSnapshotStop stop) {
+    consensus::OrchardSnapshotStop stop,consensus::ShieldedFormatRule rule) {
     stop.Check();
     using namespace consensus;
     Require(OrchardCatalogCommitmentActive(Params(),s.state.height)&&
@@ -1905,7 +1905,7 @@ consensus::OrchardBlockContext OrchardSnapshotStore::Authenticate(const consensu
     };
     VerifyOrchardSnapshotSection(s,s.profile,*context,parent->header,base.header,parent->chainwork,base.chainwork,
         base.hash,std::max(best->height,base.height),burial,mtp,Params().enforce_witness_commitment&&
-        base.height>=Params().witness_commitment_enforcement_height,stop);
+        base.height>=Params().witness_commitment_enforcement_height,stop,rule);
     return *context;
 }
 void OrchardSnapshotStore::VerifyCatalogTransferProof(const consensus::OrchardSnapshotSection& proof,
@@ -2184,7 +2184,8 @@ OrchardSnapshotStore::Publication OrchardSnapshotStore::Restore(AnnotatedRecursi
     }
     const auto current=Capture(db,base.profile,accumulator,
         retained.selected_nodes?retained.selected_nodes:base.disk_nodes,!retained.selected_nodes);
-    (void)Authenticate(current,headers,0,false);
+    // An older version may have taken the tip. A daemon leaves such a branch after this.
+    (void)Authenticate(current,headers,0,false,{},ShieldedFormatRule::Recorded);
     uint256 base_ancestor;uint32_t selected_height=0;
     Require(headers.GetAncestorHashByHash(tip.hash,base.state.height,base_ancestor,selected_height)&&
         selected_height==uint32_t(tip.height)&&base_ancestor==base.state.block_hash);

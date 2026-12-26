@@ -3,6 +3,7 @@
 #include "daemon/services/mempool_service.h"
 #include "daemon/utreexo_tx_reader.h"
 #include "consensus/chainparams.h"
+#include "consensus/dinero_shielded_release.h"
 #include "crypto/sha256.h"
 #include "util/rename_no_replace.h"
 #include <algorithm>
@@ -69,7 +70,7 @@ void Space(int fd,uint64_t next){
     Require(uint64_t(space.f_bavail)>=(needed+space.f_frsize-1)/space.f_frsize);
 }
 std::array<uint8_t,32> Profile(const ChainParams& params){
-    crypto::CSHA256 hash;hash.Write("DNRPCDOMAIN1").Write(ConsensusChecksum(params)).Write(params.name);
+    crypto::CSHA256 hash;hash.Write("DNRPCDOMAIN1").Write(consensus::StoredDataChecksum(params)).Write(params.name);
     uint8_t magic[4];for(unsigned i=0;i<4;++i)magic[i]=uint8_t(params.magic>>(8*i));
     hash.Write(magic,4);std::array<uint8_t,32> out;hash.Finalize(out.data());return out;
 }

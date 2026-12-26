@@ -73,6 +73,15 @@ void WalletNameUtilsTest::restoreErrorClassify() {
            RestoreErrorKind::NameExists);
   QCOMPARE(classifyRestoreError(QStringLiteral("Invalid BIP39 mnemonic (checksum failed)")), RestoreErrorKind::Other);
   QCOMPARE(classifyRestoreError(QString()), RestoreErrorKind::None);
+  // The node's own words (methods_wallet_context.cpp). Without the snapshot
+  // reason the same refusal can come from a busy node that has every block.
+  const QString refused = QStringLiteral("Snapshot-aware wallet recovery is required; existing wallet was not changed");
+  QCOMPARE(classifyRestoreError(refused + QStringLiteral(". This node was started from a snapshot and does not have the older "
+               "blocks that show this wallet's coins. The coins are safe. Restore the words on a node that was synced from "
+               "the first block.")), RestoreErrorKind::NeedsFullHistory);
+  QCOMPARE(classifyRestoreError(refused), RestoreErrorKind::Other);
+  QVERIFY(restoreNeedsFullHistoryText().contains(QStringLiteral("Nothing was changed")));
+  QVERIFY(restoreNeedsFullHistoryText().contains(QStringLiteral("coins are safe")));
   // Recorded from a PR #813 daemon: same name with different capitals collides on
   // case-insensitive disks and surfaces as a file error.
   QCOMPARE(classifyRestoreError(QStringLiteral("Wallet restoration failed: Wallet database file already exists: /data/wallets/wallet_PROBE.db")),

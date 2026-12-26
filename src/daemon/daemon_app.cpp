@@ -5865,9 +5865,18 @@ bool DaemonApp::Init(int argc, char** argv) {
                 try {
                     // Parse headers from P2P message
                     std::vector<BlockHeader> headers = daemon::ParseHeadersPayload(msg.payload);
+                    const auto has_min_work = [&] {
+                        const auto& min_work_hex = dinero::Params().nMinimumChainWork;
+                        if (!header_chain_ptr || min_work_hex.empty()) return true;
+                        // #441: copy under the selector's lock.
+                        consensus::HeaderIndexEntry best{};
+                        return header_chain_ptr->GetBestHeaderCopy(best) &&
+                               dinero::CompareChainwork(best.chainwork.GetHex(), min_work_hex) >= 0;
+                    };
 
                     if (headers.empty()) {
                         header_sync->ProcessHeaders(GetPeerID(peer_addr), headers);
+                        if (chainstate_ptr && has_min_work()) chainstate_ptr->NoteHeadersComplete();
                         g_logger.info("[Phase N] Empty headers from " + peer_addr + " — peer at same tip, headers sync complete");
                         // Empty headers means peer has nothing new — we ARE synchronized.
                         // Signal OnHeadersProcessed so the IBD guard in OnInv unblocks
@@ -5944,20 +5953,14 @@ bool DaemonApp::Init(int argc, char** argv) {
                         // stored above to BUILD the chain. Restart-safe: a synced node's best
                         // header == active tip, so the activation trigger below doesn't fire, and
                         // startup activation goes through ActivateBestChain directly (ungated).
-                        bool header_chain_has_min_work = true;
-                        if (header_chain_ptr) {
-                            const auto& min_work_hex = dinero::Params().nMinimumChainWork;
-                            if (!min_work_hex.empty()) {
-                                // #441: copy under the selector's lock.
-                                consensus::HeaderIndexEntry best_hdr_copy{};
-                                header_chain_has_min_work =
-                                    (header_chain_ptr->GetBestHeaderCopy(best_hdr_copy) &&
-                                     dinero::CompareChainwork(best_hdr_copy.chainwork.GetHex(), min_work_hex) >= 0);
-                                if (!header_chain_has_min_work) {
-                                    g_logger.info("[4d-1] best header chainwork below nMinimumChainWork "
-                                                  "— deferring block download/activation (IBD anti-DoS)");
-                                }
-                            }
+                        const bool header_chain_has_min_work = has_min_work();
+                        if (!header_chain_has_min_work) {
+                            g_logger.info("[4d-1] best header chainwork below nMinimumChainWork "
+                                          "— deferring block download/activation (IBD anti-DoS)");
+                        }
+                        if (chainstate_ptr && header_chain_has_min_work && !process_result.request_more &&
+                            headers.size() < MAX_HEADERS_PER_MSG) {
+                            chainstate_ptr->NoteHeadersComplete();
                         }
 
                         // FIX 2 (issue #186): if a snapshot bootstrap is pending,
@@ -6725,6 +6728,9 @@ bool DaemonApp::Init(int argc, char** argv) {
                             g_logger.error("[TxRelay] Transaction retrieval failed: " + std::string(e.what()));
                             return std::nullopt;
                         }
+                    });
+                    tx_relay->SetWaitingTxsCallback([mempool] {
+                        return MempoolService::AcquirePoolUse(mempool)->Pool().getTransactionIds();
                     });
                 }
 
@@ -7541,6 +7547,17 @@ bool DaemonApp::Start() {
                       << " listener start until startup recovery completes" << std::endl;
             continue;
         }
+        if (service == ctx_.p2p) {
+            auto chainstate = std::dynamic_pointer_cast<ChainstateService>(ctx_.chainstate);
+            std::string reason;
+            if (chainstate && !chainstate->LeaveOldShieldedRulesBranch(reason)) {
+                std::cerr << "[DaemonApp] This node followed blocks that are no longer valid and could not undo them: "
+                          << reason << ". Start once with --reindex, or import a new snapshot if this node was "
+                             "started from one. Your wallet is not affected." << std::endl;
+                Stop();
+                return false;
+            }
+        }
         std::cout << "[DaemonApp] Starting " << service->Name() << "..." << std::endl;
         if (!service->Start()) {
             std::cerr << "[DaemonApp] ❌ Failed to start " << service->Name() << std::endl;
@@ -7825,8 +7842,11 @@ bool DaemonApp::Start() {
             if (mempool.loadFromDisk(mempool_path)) {
                 std::cout << "[DaemonApp] ✅ Mempool loaded from " << mempool_path << std::endl;
             } else {
-                std::cout << "[DaemonApp] ℹ️  Mempool recovery incomplete; original file retained and overwrite disabled" << std::endl;
+                std::cout << "[DaemonApp] ℹ️  Some saved payments were refused for now; they stay saved and are tried again" << std::endl;
             }
+            mempool.keepSavedAt(mempool_path);
+            // Peers that connected before the load were offered an empty list.
+            if (ctx_.tx_relay) ctx_.tx_relay->OfferWaitingTxs("");
         }
     }
 

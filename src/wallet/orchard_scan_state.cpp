@@ -207,9 +207,8 @@ OrchardWalletScanState OrchardWalletScanState::Advance(
           auth.Orchard().Orchard().SigningDigest());
     const auto &facts = auth.Orchard().Orchard().Facts();
     Check(facts.action_count > 0 && facts.action_count <= kMaxActionsV1);
-    for (uint32_t i = 0; i < facts.action_count; ++i) {
+    for (const auto& nf : auth.Transaction().Nullifiers()) {
       Check(nf_index < prepared.Nullifiers().size());
-      auto nf = HashBytes(facts.nullifiers[i]);
       Check(nf == HashBytes(prepared.Nullifiers()[nf_index++]) &&
             spent.insert(nf).second);
     }
@@ -232,6 +231,11 @@ OrchardWalletScanState OrchardWalletScanState::Advance(
     std::vector<Hash> commitments;
     for (uint32_t i = 0; i < facts.action_count; ++i)
       commitments.push_back(HashBytes(facts.commitments[i]));
+    if (auth.Transaction().IsDinero()) {
+      frontier=std::make_unique<OrchardFrontier>(
+          frontier->AppendNative(commitments,auth.Transaction().ExitCount()));
+      continue;
+    }
     auto after =
         std::make_unique<OrchardFrontier>(frontier->Append(commitments));
     for (auto &owned : next->notes)
@@ -271,14 +275,15 @@ OrchardWalletScanState OrchardWalletScanState::Advance(
         frontier->Root() == HashBytes(prepared.Next().anchor));
   std::set<Hash> notes;
   std::set<uint32_t> positions;
+  const auto historical=frontier->HistoricalTree();
   next->balance = 0;
   for (const auto &owned : next->notes) {
     const auto &nf = owned.note->Facts();
     const auto &witness = owned.witness->Facts();
     Check(notes.insert(HashBytes(nf.nullifier)).second &&
           positions.insert(witness.position).second);
-    Check(HashBytes(witness.root) == frontier->Root() &&
-          witness.leaf_count == frontier->Size() &&
+    Check(HashBytes(witness.root) == historical.Root() &&
+          witness.leaf_count == historical.Size() &&
           HashBytes(witness.commitment) == HashBytes(nf.commitment));
     Check(nf.amount <= kMaxMoneyUna &&
           next->balance <= kMaxMoneyUna - nf.amount);
@@ -511,6 +516,7 @@ OrchardWalletScanState OrchardWalletScanState::Restore(
   state->legacy_encoding = legacy;
   std::set<Hash> nullifiers;
   std::set<uint32_t> positions;
+  const auto historical=frontier.HistoricalTree();
   for (const auto &item : records) {
     auto origin = lookups.origin(item.height, item.block, item.txid);
     Check(bool(origin));
@@ -526,7 +532,7 @@ OrchardWalletScanState OrchardWalletScanState::Restore(
     Check(facts.amount > 0 && facts.amount <= kMaxMoneyUna);
     auto witness =
         WalletWitness::Decode(item.witness, HashBytes(facts.commitment),
-                              frontier.Root(), frontier.Size());
+                              historical.Root(), historical.Size());
     Check(nullifiers.insert(HashBytes(facts.nullifier)).second &&
           positions.insert(witness.Facts().position).second);
     uint256 nf;

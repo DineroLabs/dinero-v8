@@ -86,6 +86,38 @@ TEST(OrchardReorgReadmission, LaterCanonicalRefusalRetainsOriginalIntent) {
     const auto retry=f.f.service->readmitRuntimeReorg({});ASSERT_TRUE(retry.ok());ASSERT_EQ((*retry)->entries.size(),1u);
     EXPECT_TRUE((*retry)->entries[0].present_after_attempt);EXPECT_EQ(f.f.ingress->mempool().size(),1u);EXPECT_EQ(f.IntentHead(),saved);
 }
+// The wallet asks for these payments, so that their coins stay in use.
+TEST(OrchardReorgReadmission, UndonePaymentIsExpectedUntilItReturns) {
+    ReorgReadmissionFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    auto* tip=f.f.service->GetActiveTip();f.Prepare({tip});auto& pool=f.f.ingress->mempool();EXPECT_TRUE(pool.expectedToReturn().empty());
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,tip));
+    // From the disconnect itself on, before anything tried to bring it back.
+    const auto expected=pool.expectedToReturn();ASSERT_EQ(expected.size(),1u);
+    EXPECT_EQ(expected[0].Serialize(),block->Transactions()[1].Serialize());EXPECT_EQ(pool.size(),0u);
+    const auto back=f.f.service->readmitRuntimeReorg({});ASSERT_TRUE(back.ok());ASSERT_EQ((*back)->entries.size(),1u);
+    EXPECT_TRUE((*back)->entries[0].present_after_attempt);EXPECT_TRUE(pool.expectedToReturn().empty());
+}
+TEST(OrchardReorgReadmission, UndonePaymentIsLetGoSixBlocksAfterItsFirstRefusal) {
+    ReorgReadmissionFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    auto* tip=f.f.service->GetActiveTip();f.Prepare({tip});auto& pool=f.f.ingress->mempool();
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,tip));
+    // Otherwise the undone block competes with the next one, which has the same work.
+    std::string error;ASSERT_TRUE(f.f.service->InvalidateBlock(tip->hash,error,false))<<error;
+    BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+    const auto mine=[&]{const auto next=assembler.CreateOrchardBlock(OrchardMiningPayout);return next&&next->Transactions().size()==1&&f.Submit(next->WireBytes()).accepted();};
+    // Nobody tried yet: these two blocks do not count.
+    ASSERT_TRUE(mine());ASSERT_TRUE(mine());EXPECT_EQ(pool.expectedToReturn().size(),1u);
+    const auto rate=pool.getMinFeeRate();pool.setMinFeeRate(1e6);
+    const auto refused=[&]{const auto r=f.f.service->readmitRuntimeReorg({});return r.ok()&&(*r)->entries.size()==1&&!(*r)->entries[0].present_after_attempt;};
+    ASSERT_TRUE(refused());
+    for(uint32_t blocks=1;blocks<=Mempool::UNUSABLE_ORCHARD_BLOCKS;++blocks) {
+        EXPECT_EQ(pool.expectedToReturn().size(),1u)<<blocks;ASSERT_TRUE(mine());ASSERT_TRUE(refused());
+    }
+    EXPECT_TRUE(pool.expectedToReturn().empty());
+    // It is tried on, and still accepted when that becomes possible.
+    pool.setMinFeeRate(rate);const auto back=f.f.service->readmitRuntimeReorg({});ASSERT_TRUE(back.ok());
+    EXPECT_TRUE((*back)->entries[0].present_after_attempt);EXPECT_TRUE(pool.expectedToReturn().empty());
+}
 TEST(OrchardReorgReadmission, InterruptedTwoBlockPlanUsesOnlyCommittedPrefix) {
     ReorgReadmissionFixture f;const auto first=f.Build();ASSERT_TRUE(first);ASSERT_TRUE(f.Submit(first->WireBytes()).accepted());
     auto* lower=f.f.service->GetActiveTip();BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);

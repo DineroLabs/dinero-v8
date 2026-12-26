@@ -141,5 +141,67 @@ TEST(RuntimeDeliveryWorker, LaterCommittedPrefixIsRevisitedAfterWake) {
     EXPECT_EQ(report.after_intent,retained);EXPECT_EQ(report.admission_attempts,1u);EXPECT_EQ(report.present_after_attempt,1u);
     EXPECT_EQ(f.f.ingress->mempool().size(),1u);EXPECT_EQ(f.IntentHead(),saved);
 }
+// Two plans, the first of which undid the higher block. Every pass reads both
+// again until the chain is above that block; then neither record is touched.
+TEST(RuntimeDeliveryWorker, SettledPlansAreNotReadAgain) {
+    ReorgReadmissionFixture f;const auto first=f.Build();ASSERT_TRUE(first);ASSERT_TRUE(f.Submit(first->WireBytes()).accepted());
+    auto* lower=f.f.service->GetActiveTip();BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+    const auto second=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(second);ASSERT_TRUE(f.Submit(second->WireBytes()).accepted());
+    auto* upper=f.f.service->GetActiveTip();f.Prepare({upper,lower});
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,upper));const auto last=f.Prepare({lower});
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,lower));
+    auto limits=DeliveryWorkerFixtureLimits();limits.settled_after_blocks=1;
+    DeliveryWorker worker(f.f.service,{},limits);worker.Start();
+    auto report=WaitDeliveryWorker(worker,[](const auto& r){return r.reorg_eof;});EXPECT_EQ(report.intents,2u);
+    const auto pass=[&]{
+        const auto before=worker.Snapshot().slices;worker.RequestReplay();
+        report=WaitDeliveryWorker(worker,[&](const auto& r){return r.reorg_eof&&r.slices>before;});
+        EXPECT_FALSE(report.source_deferred);EXPECT_EQ(report.after_intent,last);return report.intents;
+    };
+    EXPECT_EQ(pass(),2u);
+    ASSERT_TRUE(f.Submit(first->WireBytes()).accepted());EXPECT_EQ(pass(),2u);
+    ASSERT_TRUE(f.Submit(second->WireBytes()).accepted());EXPECT_EQ(pass(),2u);EXPECT_EQ(pass(),2u);
+    const auto third=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(third);ASSERT_TRUE(f.Submit(third->WireBytes()).accepted());
+    EXPECT_EQ(pass(),2u);
+    // Damaged records show that they are not read: a read of either would defer the pass.
+    for(const char* number:{"0000000000000001","0000000000000002"}) {
+        const std::string key=std::string("runtime_reorg_intent:v1:record:")+number;std::string bytes;
+        ASSERT_EQ(f.f.db.getRaw(key,bytes),Status::Ok);bytes.back()^=1;
+        auto selected=f.f.service->AcquireBlockIngressActivationLock();const auto token=ChainWriteToken::CreateForTesting();
+        rocksdb::WriteBatch batch;batch.Put(key,bytes);ASSERT_EQ(f.f.db.writeBatch(token,std::move(batch),true),Status::Ok);
+    }
+    EXPECT_EQ(pass(),0u);
+    // No request and no retry is due, so nothing runs.
+    const auto slices=worker.Snapshot().slices;std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    EXPECT_EQ(worker.Snapshot().slices,slices);worker.Stop();
+}
+// A plan that is not settled is read again, but never for most of the time.
+TEST(RuntimeDeliveryWorker, UnsettledPlansTakeASmallPartOfTheTime) {
+    ReorgReadmissionFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    auto* tip=f.f.service->GetActiveTip();for(int i=0;i<10;++i)f.Prepare({tip});
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,tip));
+    auto limits=DeliveryWorkerFixtureLimits(32);limits.retry_interval=std::chrono::milliseconds(1);
+    DeliveryWorker worker(f.f.service,{},limits);const auto began=std::chrono::steady_clock::now();worker.Start();
+    const auto report=WaitDeliveryWorker(worker,[](const auto& r){return r.reorg_eof&&r.slices>=5;});
+    const auto elapsed=std::chrono::steady_clock::now()-began;worker.Stop();
+    EXPECT_EQ(report.intents,10u);EXPECT_GT(report.reorg_work.count(),0);EXPECT_LT(report.reorg_work*5,elapsed);
+}
+// After a block, a payment may be able to return, so the plans are read again
+// without that long wait.
+TEST(RuntimeDeliveryWorker, UnsettledPlansAreReadSoonAfterABlock) {
+    ReorgReadmissionFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    auto* tip=f.f.service->GetActiveTip();for(int i=0;i<20;++i)f.Prepare({tip});
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,tip));
+    DeliveryWorker worker(f.f.service,{},DeliveryWorkerFixtureLimits(32));const auto began=std::chrono::steady_clock::now();worker.Start();
+    auto report=WaitDeliveryWorker(worker,[](const auto& r){return r.reorg_eof;});
+    for(int i=0;i<5;++i) {
+        const auto before=report.slices;worker.RequestReplay();
+        report=WaitDeliveryWorker(worker,[&](const auto& r){return r.reorg_eof&&r.slices>before;});
+        EXPECT_EQ(report.intents,20u);
+    }
+    const auto elapsed=std::chrono::steady_clock::now()-began;worker.Stop();
+    EXPECT_LT(elapsed,report.reorg_work*8)<<std::chrono::duration<double>(report.reorg_work).count()<<" s of work";
+    std::cout<<std::chrono::duration<double>(elapsed).count()<<" s for "<<std::chrono::duration<double>(report.reorg_work).count()<<" s of work\n";
+}
 #endif
 } // namespace dinero

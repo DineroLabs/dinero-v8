@@ -18,6 +18,7 @@
 #include <cassert>
 #include <stdexcept>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 using namespace dinero;
@@ -481,8 +482,62 @@ void test_auth_orphan_byte_budget() {
     if (!(pool.size() == 0)) throw std::runtime_error("resource boundary: pool.size() == 0");
 }
 
+// A peer that connects later is offered what is waiting, and a long list is
+// offered in turns. Checks throw: this program is also built with NDEBUG.
+void test_waiting_offers() {
+    const auto check = [](bool ok, const char* what) { if (!ok) throw std::runtime_error(what); };
+    MockLogger logger;
+    MockP2PMessageSink sent;
+    TxRelayManager relay(&logger);
+    std::vector<uint256> waiting;
+    const auto add = [&](size_t count) {
+        for (size_t i = 0; i < count; ++i) {
+            uint256 id;
+            id.SetNull();
+            id.data[0] = uint8_t(waiting.size()); id.data[1] = uint8_t(waiting.size() >> 8); id.data[31] = 1;
+            waiting.push_back(id);
+        }
+    };
+    const auto offered = [&](const std::string& peer) {
+        std::vector<uint256> ids;
+        for (const auto& m : sent.messages) {
+            check(m.command == "inv" && m.peer_address == peer, "offer: only an inv to the asked peer");
+            check(m.payload.size() == 1 + size_t(m.payload[0]) * 36 && m.payload[0] > 0, "offer: count and length");
+            for (size_t at = 1; at < m.payload.size(); at += 36) {
+                check(m.payload[at] == 1 && !m.payload[at + 1] && !m.payload[at + 2] && !m.payload[at + 3], "offer: type");
+                uint256 id;
+                std::copy(m.payload.begin() + at + 4, m.payload.begin() + at + 36, id.data);
+                ids.push_back(id);
+            }
+        }
+        sent.messages.clear();
+        return ids;
+    };
+    check(relay.OfferWaitingTxs("bob") == 0, "offer: nothing without callbacks");
+    relay.SetSendMessageCallback([&](const std::string& p, const std::string& c, const std::vector<uint8_t>& d) { sent.SendMessage(p, c, d); });
+    relay.SetWaitingTxsCallback([&] { return waiting; });
+    check(relay.OfferWaitingTxs("bob") == 0 && sent.messages.empty(), "offer: nothing waits");
+    add(3);
+    check(relay.OfferWaitingTxs("bob") == 3 && offered("bob").size() == 3, "offer: three to the new peer");
+    for (const auto& id : waiting) check(relay.IsTxSeen(id), "offer: own ids are known");
+    relay.HandleInv("bob", waiting[0]);
+    check(sent.messages.empty(), "offer: it is not asked for in return");
+
+    add(2297);
+    std::unordered_set<uint256> all;
+    for (int turn = 0; turn < 3; ++turn) {
+        check(relay.OfferWaitingTxs("") == TxRelayManager::MAX_OFFERED_TXS, "offer: a part of a long list");
+        check(sent.messages.size() == 4, "offer: 250 ids in one message");
+        for (const auto& id : offered("")) all.insert(id);
+        check(relay.OfferWaitingTxs("carol") == TxRelayManager::MAX_OFFERED_TXS, "offer: one peer takes no turn");
+        sent.messages.clear();
+    }
+    check(all.size() == waiting.size(), "offer: every id had its turn");
+}
+
 int main() {
     test_auth_orphan_byte_budget();
+    test_waiting_offers();
     std::cout << "\n╔════════════════════════════════════════╗" << std::endl;
     std::cout << "║  Phase G.3: Mempool Relay Tests      ║" << std::endl;
     std::cout << "╚════════════════════════════════════════╝\n" << std::endl;

@@ -1,0 +1,37 @@
+Start testing: Dec 12 19:00 EST
+----------------------------------------------------------
+850/1298 Testing: DineroPrivateMigration
+850/1298 Test: DineroPrivateMigration
+Command: "/opt/homebrew/bin/python3" "-B" "/Users/haydarevich/src/dinero-option-b/integration-a-preview/tests/integration/test_dinero_private_migration.py" "/Users/haydarevich/src/dinero-option-b/integration-a-preview-build/dinerod" "/Users/haydarevich/src/dinero-option-b/integration-a-preview-build/migrate_shielded_datadir" "--qt-widget" "/Users/haydarevich/src/dinero-option-b/integration-a-preview-build/bin/qt_private_migration_regtest"
+Directory: /Users/haydarevich/src/dinero-option-b/integration-a-preview-build
+"DineroPrivateMigration" start time: Dec 12 19:00 EST
+Output:
+----------------------------------------------------------
+Isolated regtest /private/var/folders/3l/gsbkhztx1cxf3ghrft786ttc0000gn/T/dinero-orchard-wallet-cycle-kn0m1wuq
+Qt reviewed the private amount and fee and submitted account 3
+Confirmed both private migrations at height 120 [18252, 18252] bytes; public fee 18252
+Independent node verified all 120 blocks from genesis and decoded both transactions without the owners' keys
+Spent migrated funds at height 121 and recovered the recipient payment and sender change
+Restart, rollback and resubmission passed
+PASS one-unit overclaim: 60001 rejected for balance mismatch, original 60000 accepted
+PASS recipient independently signed and spent withdrawal 9f95e3abe7e31117100d10aa41b3b4fe1a5728fda9eee6c2560c6d28fa4e6c4b:0 (60000 una) in block 123
+PASS rollback: restored shielded balance 302685 una, removed payout and descendant; fee 9232 una
+<end of output>
+Test time = 184.02 sec
+----------------------------------------------------------
+Test Passed.
+"DineroPrivateMigration" end time: Dec 12 19:03 EST
+"DineroPrivateMigration" time elapsed: 00:03:04
+----------------------------------------------------------
+
+End testing: Dec 12 19:03 EST
+
+e2e-daemon = 184.02 sec*proc
+
+integration = 184.02 sec*proc
+
+orchard = 184.02 sec*proc
+
+reorg = 184.02 sec*proc
+
+wallet = 184.02 sec*proc

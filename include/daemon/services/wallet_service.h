@@ -94,12 +94,15 @@ public:
     // implicit wallet has no screen on which to explain a refusal, so on a
     // node that never could (ChainstateService::NativeWalletServable) none is
     // made and the user creates a wallet deliberately, where they are told.
-    enum class ImplicitDefaultWallet { Create, NoneOnV3Index, NoneWhileSnapshotLoads, NoneNeverCredited };
+    // Nor on a node started from a snapshot: it serves one wallet, and that
+    // place is for the one the user makes.
+    enum class ImplicitDefaultWallet { Create, NoneOnV3Index, NoneWhileSnapshotLoads, NoneNeverCredited, NoneOnSnapshotNode };
     static constexpr ImplicitDefaultWallet DecideImplicitDefaultWallet(bool full_archive_v3,
-        bool birth_precedes_snapshot, bool native_wallet_servable) {
+        bool birth_precedes_snapshot, bool native_wallet_servable, bool started_from_snapshot) {
         if (full_archive_v3) return ImplicitDefaultWallet::NoneOnV3Index;
         if (birth_precedes_snapshot) return ImplicitDefaultWallet::NoneWhileSnapshotLoads;
         if (!native_wallet_servable) return ImplicitDefaultWallet::NoneNeverCredited;
+        if (started_from_snapshot) return ImplicitDefaultWallet::NoneOnSnapshotNode;
         return ImplicitDefaultWallet::Create;
     }
     [[nodiscard]] static std::unique_ptr<WalletUse> AcquireWalletUse(

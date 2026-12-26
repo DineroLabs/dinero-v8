@@ -312,8 +312,10 @@ inline MiningReadiness EvaluateMiningReadiness(const ChainstateService* chainsta
         }
     }
 
-    const int64_t best_known_network_height =
-        std::max(readiness.network_height_estimate, readiness.peer_best_height);
+    // What peers report counts only until their headers are known.
+    const int64_t best_known_network_height = chainstate->NetworkHeadersKnown()
+        ? readiness.network_height_estimate
+        : std::max(readiness.network_height_estimate, readiness.peer_best_height);
 
     if (policy.require_fresh_tip && readiness.serving_active_tip_continuity) {
         // Continuity work on the validated tip only wins a one-block header

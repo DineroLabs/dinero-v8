@@ -132,6 +132,7 @@ private:
   QCheckBox* chkSkipChecksum_;
   QLabel* lblStatus_;
   bool validateBIP39Seed(const QString& seed);
+  void offerFullHistoryFolder(RpcClient* rpc);
 };
 
 // ============================================================================

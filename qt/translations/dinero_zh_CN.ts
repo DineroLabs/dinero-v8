@@ -12331,6 +12331,126 @@ Code: %1</source>
         <source>wait for the current payment to finish</source>
         <translation>等待当前付款完成</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>隐私余额</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>更新我的隐私币</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>转移切换前的币，以便您可以使用。它们仍归您所有，并保持隐私。</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>其中 %1 DIN 需要更新一次才能使用。这些币仍归您所有，并保持隐私。</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>其中 %1 DIN 正在更新。下一个区块之后即可使用。</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>由钱包设定。发送前您会看到。</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>等待您的隐私币更新完成</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>向收款人索取新的隐私地址（%1…），此地址是切换前的</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>等待切换，这个新的隐私地址从那时起才能使用</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>输入隐私地址（%1…）</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>等待几个区块，目前尚不能从隐私余额进行公开付款</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>无法识别节点的回复。未发送任何内容。</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>目前单笔付款最多可发送 %1 DIN。</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>此账户目前没有可用的币。</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>更新您的隐私币即可使用其余部分。</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>下一个区块之后可以使用更多。</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>请解锁钱包，然后再次点击按钮继续。</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>无法识别节点的回复。</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>您的隐私币已更新。下一个区块之后即可使用。</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>没有需要更新的内容。</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>更新 %1 DIN 的隐私币？</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>它们仍留在此钱包中并保持隐私。您将保留 %1 DIN，并支付 %2 DIN 的网络手续费。这可能需要一分钟。</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>更新</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>正在更新您的隐私币 — 第 %1 步，共 %2 步…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>正在更新您的隐私币…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>未发送</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Dinero 自有的屏蔽资金池，基于开源的 Orchard 和 Halo 2 技术构建。</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>隐私币将在区块 %1 升级（还有 %2 个区块，%3）。现在无需任何操作。该区块之后，请点击一次“更新我的隐私币”，并开始使用您的新隐私地址收款。在此之前不久发送的隐私付款可能无法完成，届时这些币仍归您所有。</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>错过切换 — 未发送</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>已过期 — 未发送任何内容</translation>
+    </message>
 </context>
 <context>
     <name>SwapWidget</name>

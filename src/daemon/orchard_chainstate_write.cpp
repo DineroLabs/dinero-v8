@@ -849,7 +849,8 @@ std::unique_ptr<PreparedOrchardChainstateWrite> PreparedOrchardChainstateWrite::
     const UtreexoForest& forest, const OrchardBranchMtpLookup& mtp,
     bool witness, bool checkpoint,
     const std::optional<storage::LegacyRetirementRecord>& boundary,
-    const ValidatedOrchardBlock* detached,const PreparedOrchardCatalog* initial_catalog,bool require_catalog) {
+    const ValidatedOrchardBlock* detached,const PreparedOrchardCatalog* initial_catalog,bool require_catalog,
+    ShieldedFormatRule rule) {
     auto result = std::unique_ptr<PreparedOrchardChainstateWrite>(
         new PreparedOrchardChainstateWrite(mutex, db, token));
     auto& owner = *result->impl_;
@@ -870,7 +871,7 @@ std::unique_ptr<PreparedOrchardChainstateWrite> PreparedOrchardChainstateWrite::
     }
     auto staged = StageOrchardChainstateConnectUnderLock(db, token, context, block,
         parent, forest, capture_mtp, witness, checkpoint, owner.batch, boundary, detached,
-        root_parent?&*root_parent:nullptr);
+        root_parent?&*root_parent:nullptr,rule);
     owner.undo_bytes=staged.block.undo.Serialize();
     owner.ConnectCatalog(initial_catalog,require_catalog,boundary,context,block,parent,
         UtreexoStump::fromForest(forest),staged.block.coins,UtreexoStump::fromForest(staged.forest.After()));
@@ -921,10 +922,11 @@ std::unique_ptr<PreparedOrchardChainstateWrite> PreparedOrchardChainstateWrite::
     const OrchardBlockContext& context, const OrchardBlockCandidate& block,
     const BlockHeader& parent, const UtreexoForest& forest, const OrchardBranchMtpLookup& mtp,
     bool witness, bool checkpoint, const std::optional<storage::LegacyRetirementRecord>& boundary, bool contextual_header_validated,
-    const ValidatedOrchardBlock* detached,const PreparedOrchardCatalog* initial_catalog,bool require_catalog) {
+    const ValidatedOrchardBlock* detached,const PreparedOrchardCatalog* initial_catalog,bool require_catalog,
+    ShieldedFormatRule rule) {
     const char* operation="indexed/coins-and-state";
     try {
-    auto result=Connect(mutex,db,token,live,context,block,parent,forest,mtp,witness,checkpoint,boundary,detached,initial_catalog,require_catalog);
+    auto result=Connect(mutex,db,token,live,context,block,parent,forest,mtp,witness,checkpoint,boundary,detached,initial_catalog,require_catalog,rule);
     operation="indexed/body-and-undo-locators";
     result->impl_->PrepareIndex(files,index,context,block,true,contextual_header_validated);
     operation="indexed/delivery-append";

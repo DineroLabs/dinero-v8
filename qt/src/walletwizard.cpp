@@ -4,11 +4,16 @@
 #include "rpcclient.h"
 #include "connection_manager.h"
 #include "walletnameutils.h"
+#include "walletstartup.h"
+#include "apprestart.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QRadioButton>
 #include <QGroupBox>
 #include <QMessageBox>
+#include <QDir>
+#include <QSettings>
+#include <QStorageInfo>
 #include <QClipboard>
 #include <QApplication>
 #include <QRandomGenerator>
@@ -1539,10 +1544,11 @@ bool RestoreSeedPage::validatePage() {
     bool success = false;
     bool responded = false;
     bool nameExists = false;
+    bool needsFullHistory = false;
     QString p2mrWarning;
     
     connect(walletWizard->rpcClient(), &RpcClient::rpcResult, &loop,
-      [this, walletWizard, walletName, &loop, &success, &responded, &nameExists, &p2mrWarning](const QString& method, const QJsonValue& result) {
+      [this, walletWizard, walletName, &loop, &success, &responded, &nameExists, &needsFullHistory, &p2mrWarning](const QString& method, const QJsonValue& result) {
         if (method != "wallet.restore") return;
         responded = true;
         
@@ -1570,7 +1576,9 @@ bool RestoreSeedPage::validatePage() {
                 : QString("⚠️ Wallet '%1' restored, but not everything was recovered").arg(walletName));
           } else {
             const QString error = obj["error"].toString();
-            nameExists = classifyRestoreError(error) == RestoreErrorKind::NameExists;
+            const auto kind = classifyRestoreError(error);
+            nameExists = kind == RestoreErrorKind::NameExists;
+            needsFullHistory = kind == RestoreErrorKind::NeedsFullHistory;
             lblStatus_->setText(obj["error_code"].toString() == "snapshot_bootstrap_pending"
                 ? QStringLiteral("⏳ Your node is still loading its starting snapshot. Nothing was changed. "
                                  "Try the restore again in a few minutes.")
@@ -1581,11 +1589,13 @@ bool RestoreSeedPage::validatePage() {
       });
 
     connect(walletWizard->rpcClient(), &RpcClient::rpcError, &loop,
-      [this, &loop, &responded, &nameExists](const QString& method, int code, const QString& message) {
+      [this, &loop, &responded, &nameExists, &needsFullHistory](const QString& method, int code, const QString& message) {
         if (method != "wallet.restore") return;
         Q_UNUSED(code);
         responded = true;
-        nameExists = classifyRestoreError(message) == RestoreErrorKind::NameExists;
+        const auto kind = classifyRestoreError(message);
+        nameExists = kind == RestoreErrorKind::NameExists;
+        needsFullHistory = kind == RestoreErrorKind::NeedsFullHistory;
         lblStatus_->setText(message.contains("still loading its starting snapshot", Qt::CaseInsensitive)
             ? QStringLiteral("⏳ Your node is still loading its starting snapshot. Nothing was changed. "
                              "Try the restore again in a few minutes.")
@@ -1624,12 +1634,54 @@ bool RestoreSeedPage::validatePage() {
                && w->visitedIds().first() != w->currentId())
           w->back();
       });
+    } else if (needsFullHistory) {
+      lblStatus_->setText("⚠️ " + restoreNeedsFullHistoryText());
+      offerFullHistoryFolder(walletWizard->rpcClient());
     }
     
     return success;
   }
   
   return true;
+}
+
+void RestoreSeedPage::offerFullHistoryFolder(RpcClient* rpc) {
+  // Only for the app's own data folder, and only while it holds no wallet:
+  // the next start opens the new folder instead of this one.
+  const QString original = qApp->property("desktopDataDir").toString();
+  QStringList wallets;
+  if (original.isEmpty() || dinero::qt::ReadWalletRecoveryMarker(rpc->datadir()) ||
+      !fetchExistingWalletNames(rpc, &wallets, nullptr) || !wallets.isEmpty()) return;
+
+  QMessageBox ask(this);
+  ask.setIcon(QMessageBox::Question);
+  ask.setWindowTitle(tr("Read the Whole Chain"));
+  ask.setText(tr("Dinero can set up a new data folder that reads the whole chain, and restart now."));
+  ask.setInformativeText(tr("It then reads every block from the first one. That takes many hours and needs about "
+                            "32 GB of free space. The folder you use now stays as it is.\n\n"
+                            "Keep your recovery words at hand: Dinero does not store them. Restore them again "
+                            "right after the restart. Your coins appear as the blocks are read."));
+  auto* restart = ask.addButton(tr("Set Up and Restart"), QMessageBox::AcceptRole);
+  ask.setDefaultButton(ask.addButton(tr("Not Now"), QMessageBox::RejectRole));
+  ask.exec();
+  if (ask.clickedButton() != restart) return;
+
+  QSettings settings;
+  const QStorageInfo disk(QFileInfo(original).absolutePath());
+  const QString problem = dinero::qt::SelectNewFullHistoryFolder(settings, original,
+      static_cast<quint64>(std::max<qint64>(disk.bytesAvailable(), 0)));
+  if (!problem.isEmpty()) {
+    QMessageBox::warning(this, tr("Read the Whole Chain"), problem == QStringLiteral("target_insufficient_space")
+        ? tr("There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.")
+        : tr("Dinero could not set up the new data folder. Nothing was changed.\n\nCode: %1").arg(problem));
+    return;
+  }
+  // Close the wizard first: an open modal window can hold up the quit.
+  QPointer<QWizard> w(wizard());
+  QTimer::singleShot(0, qApp, [w] {
+    if (w) w->reject();
+    dinero::qt::apprestart::RequestRestart();
+  });
 }
 
 int RestoreSeedPage::nextId() const {

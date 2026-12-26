@@ -249,6 +249,7 @@ for bin in dinerod dinero-cli dinero-seeder dinero-swap-tower; do
 done
 python3 "$PROJECT_ROOT/scripts/verify-swap-tower-binary.py" "$OPERATOR_ROOT/bin/dinero-swap-tower"
 cp "$PROJECT_ROOT/LICENSE" "$OPERATOR_ROOT/LICENSE" 2>/dev/null || true
+cp "$PROJECT_ROOT/THIRD_PARTY_NOTICES.txt" "$OPERATOR_ROOT/" || echo "WARNING: third-party notices are missing from this download" >&2
 cat > "$OPERATOR_ROOT/README.txt" <<EOF
 Dinero macOS operator archive ${VERSION}
 

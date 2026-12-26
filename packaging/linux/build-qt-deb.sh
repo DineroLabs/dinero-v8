@@ -125,6 +125,7 @@ EOF
 
 # Copyright.
 cp "${PROJECT_ROOT}/LICENSE" "${STAGE}/usr/share/doc/dinero-qt-desktop/copyright"
+cp "${PROJECT_ROOT}/THIRD_PARTY_NOTICES.txt" "${STAGE}/usr/share/doc/dinero-qt-desktop/" || echo "WARNING: third-party notices are missing from this download" >&2
 
 # DEBIAN/control. Section: x11 (desktop GUI), depends on Qt6 system libs.
 # The exact Qt6 .so names on Ubuntu 22.04 are libqt6widgets6, libqt6gui6,

@@ -38,6 +38,7 @@
 // separate SelectParamsFreshProcess executable.
 
 #include "consensus/chainparams.h"
+#include "consensus/dinero_shielded_release.h"
 #include "consensus/orchard_profile.h"
 #include "consensus/shielded/wallet_activation.h"
 #include "consensus/utreexo_maturity_leaf_activation.h"
@@ -215,7 +216,7 @@ TEST(ChainParamsSelection, CatalogScheduleFingerprintsAndSnapshotBoundary) {
             // Existing Orchard origins and reopen journals carry this old
             // checksum. A mainnet H1 rule changes it immediately, so startup
             // migration or a separate profile identity is a release gate.
-            EXPECT_EQ(dinero::ConsensusChecksum(previous),
+            EXPECT_EQ(dinero::consensus::StoredDataChecksum(previous),
                       "d81a7474229102455fb552224c63c8b0e13947f16cb59e86d9b5d02630057ad2");
             EXPECT_NE(dinero::ConsensusChecksum(previous),
                       dinero::ConsensusChecksum(profile));
@@ -224,12 +225,22 @@ TEST(ChainParamsSelection, CatalogScheduleFingerprintsAndSnapshotBoundary) {
         // Mainnet adds the height-1 canonical first-transaction rule. Do not
         // update this fingerprint blindly.
         EXPECT_EQ(dinero::ConsensusChecksum(profile),mainnet?
-            "cfe4657542c39613f70aff6bd3989f7300fee6ec184e5c24e9a980e87373a229":chain==Chain::TESTNET?
+            "875ad6a0688a23c8ac5c9136ba22f7602fbd516fc0bc80cdde5d15dbd2f43ffc":chain==Chain::TESTNET?
             "d999b0b59cc9f9575e85f424e763a15a53e50c8e24b50c5a96268cb11d93cbf8":
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+            "9c50a482707b0d5aa3077b993742d88bcd00fd414783d43ac73a1fd3890b56ac");
+#else
             "521b2ce10c314a26c76d35d9359425e160b95f9e4730ca17e09759ca13309a25");
+#endif
+        // Every v8.2.11 data folder carries this value. It must never change
+        // when the Dinero pool gets a height, or those folders stop opening.
+        const bool pool=dinero::consensus::DineroShieldedHeight(profile)!=dinero::consensus::kDineroUnscheduled;
+        EXPECT_EQ(dinero::consensus::StoredDataChecksum(profile)!=dinero::ConsensusChecksum(profile),pool);
+        if(mainnet)EXPECT_EQ(dinero::consensus::StoredDataChecksum(profile),
+            "cfe4657542c39613f70aff6bd3989f7300fee6ec184e5c24e9a980e87373a229");
         if(!mainnet)continue;
         auto predecessor=profile;predecessor.orchard_catalog_commitment_activation_height=UINT32_MAX;
-        EXPECT_EQ(dinero::ConsensusChecksum(predecessor),
+        EXPECT_EQ(dinero::consensus::StoredDataChecksum(predecessor),
             "1e18b8f9b73d30edc5277e3f8c824789bcf1162e97da9c0425268cb18c78403a");
         const auto format=[&](uint32_t version,uint32_t height) {
             return dinero::consensus::EvaluateSnapshotFormat(version,height,profile.shielded_activation_height,

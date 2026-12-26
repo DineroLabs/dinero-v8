@@ -39,6 +39,17 @@ using CopyWallets = std::function<WalletStartup(const QString& source, const QSt
 WalletStartup SelectDesktopWallet(QSettings& settings, const QString& original,
                                   const InspectFolder& inspect, const CopyWallets& copy);
 
+// The free space dinerod asks for before a folder reads the whole chain
+// (kFullHistoryBytes in daemon/wallet_adoption.h).
+inline constexpr quint64 kFullHistoryFolderBytes = 32ull << 30;
+
+// Wallets restored from their words need every block, which a node started
+// from a snapshot does not have. Makes a new empty folder next to `original`,
+// marked so that its node reads the chain from the first block, and selects it
+// for the next start. No existing folder is changed. Returns a problem code,
+// empty on success; after a problem the selection is what it was.
+QString SelectNewFullHistoryFolder(QSettings& settings, const QString& original, quint64 freeBytes);
+
 // Run a checked adoption and remember the destination before starting it.
 // A pending path alone is never permission to overwrite a directory.
 using AdoptWalletsCommand = std::function<std::optional<AdoptWalletsStatus>(bool copy)>;

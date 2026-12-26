@@ -25,7 +25,24 @@ endif()
 # retain a local fallback in their own CMakeLists.txt.
 set(DINERO_MONOREPO_VERSION "${PROJECT_VERSION}")
 
-# Isolated format experiment. Ordinary builds do not recognize its wire version.
+# Every build with the Orchard backend contains the Dinero shielded pool. This is
+# no option: a program without it could not follow the chain past the first block
+# of the pool, which include/consensus/dinero_shielded_profile.h sets.
+option(DINERO_SHIELDED_REGTEST_FORK "Test builds only: start both shielded pools early on regtest" OFF)
+if(DINERO_SHIELDED_REGTEST_FORK)
+  set(DINERO_BUILD_ORCHARD_BACKEND ON)
+  set(DINERO_SHIELDED_POOL ON)
+  add_compile_definitions(DINERO_SHIELDED_REGTEST_FORK=1)
+elseif(NOT DINERO_BUILD_ORCHARD_BACKEND OR "$ENV{DINERO_SHIELDED_QUALIFICATION}" STREQUAL "1")
+  # The qualification variants replace the Orchard sources that the pool needs.
+  set(DINERO_SHIELDED_POOL OFF)
+else()
+  set(DINERO_SHIELDED_POOL ON)
+endif()
+if(DINERO_SHIELDED_POOL)
+  add_compile_definitions(DINERO_SHIELDED_POOL=1)
+endif()
+
 option(DINERO_ENABLE_COMPACT_REGTEST "Enable regtest-only compact activation overrides and qualification tools" OFF)
 if(DINERO_ENABLE_COMPACT_REGTEST)
   add_compile_definitions(DINERO_ENABLE_COMPACT_REGTEST=1)
@@ -1473,3 +1490,91 @@ if(DINERO_MEMPOOL_SEPARATION_GATES)
 endif()
 
 include(cmake/MempoolConsumers.cmake)
+
+
+if(BUILD_TESTING AND DINERO_SHIELDED_POOL)
+  add_test(NAME DineroPinnedSources COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_SOURCE_DIR}/rust/shielded_fork/tests/check_record.py")
+  set_tests_properties(DineroPinnedSources PROPERTIES TIMEOUT 120 LABELS "orchard")
+endif()
+if(BUILD_TESTING AND DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod AND TARGET migrate_shielded_datadir)
+  add_executable(dinero_migration_block_fixture
+    rust/shielded_fork/audit/migration_block_fixture.cpp)
+  target_link_libraries(dinero_migration_block_fixture PRIVATE dinero_orchard_snapshot dinero_orchard_block_context)
+  if(TARGET qt_private_migration_regtest)
+    set(DINERO_PRIVATE_MIGRATION_TEST_ARGS --qt-widget $<TARGET_FILE:qt_private_migration_regtest>)
+  endif()
+  add_test(NAME DineroPrivateMigration COMMAND python3 -B
+    "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_private_migration.py"
+    $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> ${DINERO_PRIVATE_MIGRATION_TEST_ARGS})
+  set_tests_properties(DineroPrivateMigration PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
+    LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
+  foreach(case funding pending)
+    add_test(NAME DineroPrivateFunding_${case} COMMAND python3 -B
+      "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_private_funding.py"
+      $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> --case ${case})
+    set_tests_properties(DineroPrivateFunding_${case} PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
+      LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
+  endforeach()
+  foreach(case wallet floor lost undone)
+    add_test(NAME DineroPrivateWallet_${case} COMMAND python3 -B
+      "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_private_wallet.py"
+      $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> --case ${case})
+    set_tests_properties(DineroPrivateWallet_${case} PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
+      LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
+  endforeach()
+  # A sent payment stays sent: after a crash, next to a refused one, and for later peers.
+  foreach(case crash mined offer)
+    add_test(NAME DineroWaitingPayments_${case} COMMAND python3 -B
+      "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_waiting_payments.py"
+      $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> --case ${case})
+    set_tests_properties(DineroWaitingPayments_${case} PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
+      LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
+  endforeach()
+  # A node that is updated after the switch. The old side is this build with the old rules.
+  foreach(case before refused branch pending snapshot light long deep ahead reindex)
+    add_test(NAME DineroLateUpdate_${case} COMMAND python3 -B
+      "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_late_update.py"
+      $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> --case ${case})
+    set_tests_properties(DineroLateUpdate_${case} PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
+      LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
+  endforeach()
+  set_tests_properties(DineroLateUpdate_long PROPERTIES TIMEOUT 3600)  # 2,100 blocks.
+  set_tests_properties(DineroLateUpdate_deep PROPERTIES TIMEOUT 3600)  # A long branch is undone.
+  # Two connected nodes change to a longer chain that a third one built apart from them.
+  add_test(NAME DineroNetworkSplit COMMAND python3 -B
+    "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_network_split.py"
+    $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir>)
+  set_tests_properties(DineroNetworkSplit PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
+    LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
+  # What a dishonest or outdated peer could try. Name, script and extra arguments.
+  set(saved_pair "${CMAKE_SOURCE_DIR}/rust/shielded_fork/audit/evidence/one-extra-una")
+  foreach(row IN ITEMS
+      "MigrationConservation|migration_conservation"
+      "StaleMigrationMempool|stale_migration_mempool"
+      "ForkPendingOrchard|fork_pending_orchard"
+      "UnupgradedMiner|unupgraded_miner"
+      "FirstBoundaryRace|first_boundary_race|${CMAKE_BINARY_DIR}/first-boundary-race"
+      "MinerOverclaim|miner_overclaim|$<TARGET_FILE:dinero_migration_block_fixture>|${saved_pair}"
+      "SnapshotBlockAdmission|snapshot_block_admission|$<TARGET_FILE:dinero_migration_block_fixture>|${saved_pair}"
+      "OneExtraUnaBlock|one_extra_una_block|$<TARGET_FILE:dinero_migration_block_fixture>|${saved_pair}|--check-evidence|${saved_pair}/block")
+    string(REPLACE "|" ";" row "${row}")
+    list(POP_FRONT row name script)
+    add_test(NAME Dinero${name} COMMAND python3 -B
+      "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_${script}.py"
+      $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> ${row})
+    set_tests_properties(Dinero${name} PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
+      LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
+  endforeach()
+  # A wallet restored from its words still finds and updates its old private coins.
+  if(TARGET test_orchard_wallet_cycle_daemon)
+    foreach(case full before after)
+      add_test(NAME DineroRestoredWallet_${case} COMMAND python3 -B
+        "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_restored_wallet.py"
+        $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir>
+        $<TARGET_FILE:test_orchard_wallet_cycle_daemon> --case ${case})
+      set_tests_properties(DineroRestoredWallet_${case} PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
+        LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
+    endforeach()
+  endif()
+endif()

@@ -17,6 +17,7 @@
 #include <iterator>
 #endif
 #include <filesystem>
+#include <set>
 #include "mempool/mempool_persistence.h"
 #include <fstream>
 #include <iterator>
@@ -50,6 +51,11 @@ protected:
         f.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
         f.close();
         if (!f.good()) throw std::runtime_error("fixture file write failed");
+    }
+    std::set<std::vector<uint8_t>> Saved(const std::filesystem::path& path) {
+        std::set<std::vector<uint8_t>> bodies;
+        for (auto& entry : MempoolPersistence::load(path.string())) bodies.insert(std::move(entry.tx_bytes));
+        return bodies;
     }
     MempoolEntry Admit(const Transaction& tx) {
         const auto result = pool->submitTransaction(tx, "retained-load-fixture", false);
@@ -109,21 +115,23 @@ TEST_F(MempoolRetainedLoad, UnavailableCoinsRetainFileUntilRetry) {
     ASSERT_FALSE(pool->loadFromDisk(path.string()));
     EXPECT_EQ(pool->size(), 1U);
     EXPECT_TRUE(pool->hasTransaction(first.GetTxid().AsUint256()));
-    EXPECT_FALSE(pool->saveToDisk(path.string()));
     EXPECT_EQ(Read(path), original);
     EXPECT_FALSE(pool->loadFromDisk((root / "other.dat").string()));
-    EXPECT_FALSE(pool->saveToDisk(path.string()));
-    EXPECT_EQ(Read(path), original);
     ASSERT_TRUE(std::filesystem::remove(path));
     EXPECT_FALSE(pool->loadFromDisk(path.string()));
-    EXPECT_FALSE(pool->saveToDisk(path.string()));
     EXPECT_FALSE(std::filesystem::exists(path));
     ASSERT_TRUE(MempoolPersistence::save({}, path.string()));
     const auto empty_replacement = Read(path);
     EXPECT_FALSE(pool->loadFromDisk(path.string()));
-    EXPECT_FALSE(pool->saveToDisk(path.string()));
     EXPECT_EQ(Read(path), empty_replacement);
-    Write(path, original);
+    // A save works at any time, and the refused payment is in it.
+    const std::set<std::vector<uint8_t>> both{first.Serialize(true), second.Serialize(true)};
+    for (int i = 0; i < 2; ++i) {
+        ASSERT_TRUE(pool->saveToDisk(path.string()));
+        EXPECT_EQ(Saved(path), both);
+        EXPECT_FALSE(pool->loadFromDisk(path.string()));
+        EXPECT_EQ(pool->size(), 1U);
+    }
     ASSERT_TRUE(coins.AddCoin(second_coin, *removed));
     ASSERT_TRUE(pool->loadFromDisk(path.string()));
     EXPECT_EQ(pool->size(), 2U);
@@ -139,16 +147,25 @@ TEST_F(MempoolRetainedLoad, WholeFileFailureHasNoAdmission) {
     auto trailing = original; trailing.push_back(0);
     auto truncated = original; truncated.pop_back();
     for (const auto& malformed : {trailing, truncated}) {
-        pool->clear(); Write(path, malformed);
-        EXPECT_THROW((void)MempoolPersistence::load(path.string()), std::runtime_error);
-        EXPECT_FALSE(pool->loadFromDisk(path.string()));
-        EXPECT_EQ(pool->size(), 0U);
-        EXPECT_FALSE(pool->saveToDisk(path.string()));
-        EXPECT_EQ(Read(path), malformed);
-        Write(path, original);
-        ASSERT_TRUE(pool->loadFromDisk(path.string()));
-        EXPECT_EQ(pool->size(), 1U);
-        EXPECT_TRUE(pool->saveToDisk(path.string()));
+        const auto aside = path.string() + ".unreadable";
+        for (const bool saved_between : {false, true}) {
+            pool->clear(); Write(path, malformed); std::filesystem::remove(aside);
+            EXPECT_THROW((void)MempoolPersistence::load(path.string()), std::runtime_error);
+            EXPECT_FALSE(pool->loadFromDisk(path.string()));
+            EXPECT_EQ(pool->size(), 0U);
+            EXPECT_EQ(Read(path), malformed);
+            if (saved_between) {
+                // The save does not write over what nobody could read.
+                ASSERT_TRUE(pool->saveToDisk(path.string()));
+                EXPECT_EQ(Read(aside), malformed);
+                EXPECT_TRUE(Saved(path).empty());
+            }
+            Write(path, original);
+            ASSERT_TRUE(pool->loadFromDisk(path.string()));
+            EXPECT_EQ(pool->size(), 1U);
+            EXPECT_TRUE(pool->saveToDisk(path.string()));
+            EXPECT_EQ(std::filesystem::exists(aside), saved_between);
+        }
     }
     pool->clear();
     ASSERT_TRUE(MempoolPersistence::save({}, path.string()));
@@ -177,12 +194,14 @@ TEST_F(MempoolRetainedLoad, UnavailableOrchardFileRetainsCanonicalBody) {
     EXPECT_EQ(pool->size(), 1U);
     EXPECT_TRUE(pool->hasTransaction(historical.GetTxid().AsUint256()));
     EXPECT_FALSE(pool->hasTransaction(body.GetTxid().AsUint256()));
-    EXPECT_FALSE(pool->saveToDisk(path.string()));
     EXPECT_EQ(Read(path), original);
-    EXPECT_FALSE(pool->loadFromDisk(path.string()));
-    EXPECT_EQ(pool->size(), 1U);
-    EXPECT_FALSE(pool->saveToDisk(path.string()));
-    EXPECT_EQ(Read(path), original);
+    const std::set<std::vector<uint8_t>> both{historical.Serialize(true), wire};
+    for (int i = 0; i < 2; ++i) {
+        ASSERT_TRUE(pool->saveToDisk(path.string()));
+        EXPECT_EQ(Saved(path), both);
+        EXPECT_FALSE(pool->loadFromDisk(path.string()));
+        EXPECT_EQ(pool->size(), 1U);
+    }
 }
 #endif
 }

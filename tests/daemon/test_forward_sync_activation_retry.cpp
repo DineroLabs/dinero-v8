@@ -112,6 +112,8 @@ struct ActivationRetryTestAccess {
         svc.logger_ = std::make_shared<LoggerService>("");
     }
     static uint64_t FullBranchWalks(const ChainstateService& svc) { return svc.branch_data_full_walks_; }
+    static uint64_t ImportedEntries(const ChainstateService& svc) { return svc.branch_entries_imported_; }
+    static OrchardRefusedBlocks& Refused(ChainstateService& svc) { return svc.refused_orchard_blocks_; }
     static bool ImportMemoIsClear(const ChainstateService& svc) {
         return svc.import_pass_branch_data_proven_ == nullptr;
     }
@@ -341,10 +343,12 @@ void RunHeaderGapBound(const std::filesystem::path& root, bool competing) {
 // The pass must cost one such walk, not one per stored block, and must leave
 // exactly the same candidates. `gap_at` leaves one body out of a competing
 // branch: nothing above the gap may become a candidate.
+// Passes after the first look only at the next few blocks and at new ones, and
+// again at all of them after anything else than growth.
 void RunForwardImportCost(const std::filesystem::path& root, bool competing, uint32_t gap_at) {
     using namespace dinero;
     using namespace dinero::consensus;
-    constexpr uint32_t kStored = 300;
+    constexpr uint32_t kStored = 300, kLookAgain = 32;
     ChainDB db;
     Require(db.init(root / "chaindb") == Status::Ok, "import-cost ChainDB opens");
     auto files = std::make_shared<BlockStorage>();
@@ -394,9 +398,15 @@ void RunForwardImportCost(const std::filesystem::path& root, bool competing, uin
         // The branch: headers known, bodies stored as the download scheduler
         // stores them, statuses as persisted for a block not yet connected.
         std::vector<uint256> branch;
+        std::vector<Block> blocks;
         uint256 parent = competing ? genesis.GetHash() : tip.GetHash();
         const uint32_t first = competing ? 1 : 2;
-        for (uint32_t height = first; height < first + kStored; ++height) {
+        const auto store_body = [&](const Block& block) {
+            const auto pos = files->writeBlock(block.GetHash(), block);
+            Require(pos.status() == Status::Ok, "import-cost body written");
+            svc.PersistStoredBodyPosition(block.GetHash(), pos.value());
+        };
+        const auto add_block = [&](uint32_t height) {
             const Block block = make_block(parent, height, competing ? 7777 : 0);
             Require(selector->AddHeader(block.header), "import-cost branch header admitted");
             const uint256 hash = block.GetHash();
@@ -409,28 +419,45 @@ void RunForwardImportCost(const std::filesystem::path& root, bool competing, uin
             metadata.chainwork = arith_uint256(height + 2);
             metadata.status_flags = BLOCK_VALID_HEADER | (stored ? uint32_t(BLOCK_HAVE_DATA) : 0u);
             Require(db.putHeaderMetadata(token, hash, metadata) == Status::Ok, "import-cost metadata staged");
-            if (stored) {
-                const auto pos = files->writeBlock(hash, block);
-                Require(pos.status() == Status::Ok, "import-cost body written");
-                svc.PersistStoredBodyPosition(hash, pos.value());
-            }
+            if (stored) store_body(block);
             parent = hash;
             branch.push_back(hash);
-        }
+            blocks.push_back(block);
+        };
+        for (uint32_t height = first; height < first + kStored; ++height) add_block(height);
+        const auto entries_in_a_pass = [&] {
+            const uint64_t before = ActivationRetryTestAccess::ImportedEntries(svc);
+            svc.ActivateBestChain();
+            return ActivationRetryTestAccess::ImportedEntries(svc) - before;
+        };
         const uint64_t walks_before = ActivationRetryTestAccess::FullBranchWalks(svc);
-        svc.ActivateBestChain();
+        const uint64_t entries = entries_in_a_pass();
         const uint64_t walks = ActivationRetryTestAccess::FullBranchWalks(svc) - walks_before;
         std::cout << "import-cost: " << walks << " full branch walks for " << kStored << " stored blocks\n";
         Require(ActivationRetryTestAccess::ImportMemoIsClear(svc),
                 "nothing remembered from the import outlives the pass");
         auto* top = FindBlockIndex(branch.back());
-        Require(top != nullptr, "import-cost branch tip indexed");
+        if (!competing && gap_at) {
+            const size_t below = gap_at - first - 1;
+            Require(entries == below + 2, "a forward pass ends at the first missing body");
+            Require(ActivationRetryTestAccess::Contains(svc, FindBlockIndex(branch[below])),
+                    "the block below the missing body is the candidate of a forward pass");
+            Require(entries_in_a_pass() == kLookAgain + 1, "only the next few blocks and the missing one are looked at again");
+            store_body(blocks[below + 1]);
+            Require(entries_in_a_pass() == kLookAgain + kStored - below - 1, "the blocks above the filled gap are looked at once");
+            Require(ActivationRetryTestAccess::Contains(svc, FindBlockIndex(branch.back())),
+                    "with the gap filled the stored branch tip is the candidate");
+            Require(entries_in_a_pass() == kLookAgain, "and then only the next few again");
+        } else {
+            Require(top != nullptr, "import-cost branch tip indexed");
+            Require(entries == kStored, "the first pass looks at every stored block");
+        }
         if (!gap_at) {
             Require(walks <= 16, "one pass over stored blocks costs a handful of branch walks, not one per block");
             Require(ActivationRetryTestAccess::Contains(svc, top),
                     "the stored branch tip is still offered as the candidate");
             Require(svc.IsReorgCandidateEligible(top), "the stored branch tip is eligible by the full check");
-        } else {
+        } else if (competing) {
             const size_t gap_index = gap_at - first;
             auto* below = FindBlockIndex(branch[gap_index - 1]);
             Require(below != nullptr, "import-cost block below the gap indexed");
@@ -451,6 +478,62 @@ void RunForwardImportCost(const std::filesystem::path& root, bool competing, uin
             // Above a gap nothing is remembered, so each entry there costs one
             // full walk, as before this change, and not two.
             Require(walks <= above_count + 16, "entries above a missing body cost one full walk each, not two");
+        }
+        if (competing) Require(entries_in_a_pass() == kStored, "a competing branch is looked at in full by every pass");
+        if (!gap_at && !competing) {
+            const auto offered = [&](const uint256& hash) {
+                auto* index = FindBlockIndex(hash);
+                return index && ActivationRetryTestAccess::Contains(svc, index) && svc.IsReorgCandidateEligible(index);
+            };
+            Require(entries_in_a_pass() == kLookAgain && offered(branch.back()),
+                    "a pass without news looks at the next few blocks and keeps the candidate");
+            Require(ActivationRetryTestAccess::Quarantine(svc, FindBlockIndex(branch[4])), "a near body is given up");
+            Require(entries_in_a_pass() == 5 && ActivationRetryTestAccess::TracksMissing(svc, branch[4]),
+                    "a near body that is gone is noticed by the next pass");
+            store_body(blocks[4]);
+            Require(entries_in_a_pass() == kStored && offered(branch.back()),
+                    "when it is back every block is looked at again");
+            add_block(first + kStored);
+            Require(entries_in_a_pass() == kStored + 1 && offered(branch.back()),
+                    "after a new best header every block is looked at again");
+            ActivationRetryTestAccess::Prepare(svc, FindBlockIndex(branch[99]), db);
+            Require(db.setTip(token, branch[99], int(first) + 99, arith_uint256()) == Status::Ok, "the tip moves up");
+            Require(entries_in_a_pass() == kLookAgain && offered(branch.back()),
+                    "a higher tip needs only the next few blocks");
+            ActivationRetryTestAccess::Prepare(svc, FindBlockIndex(branch[49]), db);
+            Require(db.setTip(token, branch[49], int(first) + 49, arith_uint256()) == Status::Ok, "the tip moves back");
+            Require(entries_in_a_pass() == kStored + 1 - 50 && offered(branch.back()),
+                    "after a step back every block is looked at again");
+            // A block that is refused takes the ones above it from the queue.
+            Require(ActivationRetryTestAccess::Refused(svc).Refuse(branch[200]) &&
+                        !FindBlockIndex(branch[200])->children.empty(), "a waiting block is refused");
+            selector->MarkFailedHeader(branch[200]);
+            const auto before = entries_in_a_pass();
+            Require(before == 200 - 50 && offered(branch[199]) && !offered(branch.back()),
+                    "then the chain below it is looked at again and queued");
+            Require(ActivationRetryTestAccess::Refused(svc).Forget(branch[200]), "the refusal is taken back");
+            selector->ClearFailedHeaderHashes({&branch[200], 1});
+            Require(entries_in_a_pass() == kStored + 1 - 50 && offered(branch.back()),
+                    "and every block is looked at and queued again");
+            // One that just leaves the queue is noticed too.
+            svc.RemoveCandidate(FindBlockIndex(branch.back()));
+            Require(entries_in_a_pass() == kStored + 1 - 50 && offered(branch.back()),
+                    "a block that left the queue comes back");
+            FindBlockIndex(branch.back())->status |= BLOCK_FAILED_VALID;
+            Require(entries_in_a_pass() == kLookAgain && !offered(branch.back()), "a block found bad leaves the queue");
+            FindBlockIndex(branch.back())->status &= ~BLOCK_FAILED_VALID;
+            Require(entries_in_a_pass() == kStored + 1 - 50 && offered(branch.back()),
+                    "a block that was thrown out comes back when it is good");
+            // A block that cannot be queued yet is looked at until it can.
+            Require(ActivationRetryTestAccess::Refused(svc).Refuse(branch[210]), "a block may not be queued for now");
+            svc.RemoveCandidate(FindBlockIndex(branch.back()));
+            Require(entries_in_a_pass() == kStored + 1 - 50, "every block is looked at");
+            Require(entries_in_a_pass() == kLookAgain + (kStored + 1 - 210),
+                    "the next pass looks at that block again, and at those above it");
+            Require(ActivationRetryTestAccess::Refused(svc).Forget(branch[210]), "it may be queued now");
+            Require(entries_in_a_pass() == kLookAgain + (kStored + 1 - 210) && offered(branch.back()),
+                    "it is looked at once more");
+            Require(entries_in_a_pass() == kLookAgain && offered(branch.back()), "and then only the next few again");
         }
     }
     db.close();
@@ -1709,6 +1792,7 @@ int main(int argc, char** argv) {
         }
         if (argc == 2 && std::string(argv[1]) == "--forward-import-cost") {
             RunForwardImportCost(root / "forward", false, 0);
+            RunForwardImportCost(root / "forward-gap", false, 200);
             RunForwardImportCost(root / "competing", true, 0);
             RunForwardImportCost(root / "competing-gap", true, 3);
             std::filesystem::remove_all(root);

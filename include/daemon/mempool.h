@@ -114,6 +114,7 @@ struct MempoolEntry {
     // Utreexo proof staleness tracking (CSN mode)
     std::vector<uint8_t> validated_at_root;                     // Accumulator root when TX was validated
     uint32_t validated_at_height = 0;                           // Block height when TX was validated
+    std::optional<uint32_t> unusable_since;                      // First tip that could not take this private body
     bool is_proof_stale = false;                                // True after a block connects post-validation
     std::vector<uint8_t> cached_utxotx_payload;                  // CSN-to-CSN: raw utxotx wire bytes
     uint32_t proof_refresh_attempts = 0;                        // Refresh attempts since last fresh proof
@@ -362,6 +363,20 @@ public:
     // Mempool management (Phase M.0: Changed to uint256)
     void removeConfirmedTransactions(const std::vector<uint256>& confirmed_txids);
     void removeExpiredTransactions();
+
+    // Call once per tip. After a chain switch a private body may lack its coin
+    // or tree root. Both can come back when the undone transactions are mined
+    // again, so it leaves only after UNUSABLE_ORCHARD_BLOCKS such blocks.
+    static constexpr uint32_t UNUSABLE_ORCHARD_BLOCKS = 6;
+    size_t removeUnusableOrchard();
+
+    // Private payments that a chain switch undid, or that the chain refused
+    // after a start, until the pool takes them again. The wallet counts their
+    // coins as used: otherwise a new payment could take them, and only one of
+    // the two could be mined. The rule for letting go is the one above.
+    void expectReturn(const std::vector<MempoolTransaction>& undone);
+    void didNotReturn(const MempoolTransaction& body);
+    std::vector<MempoolTransaction> expectedToReturn() const;
     void limitMempoolSize();
     void clear();
 
@@ -611,6 +626,12 @@ public:
     bool saveToDisk(const std::string& filepath);
     bool loadFromDisk(const std::string& filepath);
     std::string getDefaultMempoolPath() const;
+    // From this call on, a payment that this node sends is saved at once: a crash
+    // must not forget it. Call it after loadFromDisk, when nothing is lost by it.
+    void keepSavedAt(const std::string& filepath);
+    // The slow repeat of the owner: tries again what the chain refused when the
+    // file was read, and saves the payments of others too.
+    bool refreshSaved();
 
     // Fee estimation (v0.13.0.3 - Bitcoin Core conservative approach)
     // Access to fee estimator for RPC queries
@@ -737,14 +758,35 @@ private:
     uint32_t current_block_height_ = 0;              // Updated on each block connect
 
     // Thread safety
-    // Serializes disk recovery and overwrite permission. Reentrant/concurrent
-    // load/save refuses via try_lock; canonical admission takes its own locks.
+    // Serializes disk recovery and overwrite permission. A reentrant load/save
+    // refuses, a concurrent save waits; canonical admission takes its own locks.
     mutable std::recursive_mutex m_persistence_mutex;
     bool m_persistence_operation_active = false;
     bool m_persistence_recovery_incomplete = false;
+    bool m_persistence_unreadable = false;  // The file could not be decoded.
     std::string m_persistence_recovery_path;
     std::vector<MempoolTransaction> m_persistence_recovery_bodies;
+    // Saved payments that the chain refused when they were read, for example
+    // because they were mined meanwhile. Every save writes them again, so they
+    // are not lost and do not keep others out. They leave once they are accepted,
+    // or when the chain is this much longer than it was when they were sent.
+    static constexpr uint32_t KEEP_REFUSED_BLOCKS = 100;
+    // A larger pool is not written with every payment, only by refreshSaved().
+    static constexpr size_t MAX_SAVED_AT_ONCE_BYTES = size_t{8} * 1024 * 1024;
+    std::vector<MempoolEntry> m_persistence_refused;
+    std::string m_persistence_kept_path;
+    void keepRefused(std::vector<MempoolEntry> refused);
+    TxAcceptResult savedIfOwn(TxAcceptResult result, bool own);
     mutable std::shared_mutex m_mutex;
+    // Taken last, and never while anything else is called.
+    mutable std::mutex m_expected_mutex;
+    struct ExpectedReturn {
+        MempoolTransaction body;
+        std::optional<uint64_t> refused_at; // Height of the first tip that did not take it.
+    };
+    static constexpr size_t MAX_EXPECTED_RETURNS = 1000;
+    std::unordered_map<uint256, ExpectedReturn> m_expected;
+    std::optional<uint64_t> tipHeight() const;
     
     // Configuration
     size_t m_max_size;                    // Maximum mempool size (bytes)

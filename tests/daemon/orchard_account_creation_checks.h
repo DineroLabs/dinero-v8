@@ -1,4 +1,5 @@
 #pragma once
+#include "daemon/runtime_replay_cancellation.h"
 #include "wallet/orchard_account_catalog.h"
 #include "rpc/orchard_account_rpc.h"
 namespace dinero {
@@ -438,6 +439,11 @@ TEST(OrchardAccountCreation, ViewingKeyIsExportedOnlyWhenAskedPlainlyAndWritesNo
     EXPECT_THROW((void)orchard::DecodeViewingKey(key,orchard::WalletNetwork::Mainnet),std::exception);
     EXPECT_THROW((void)orchard::WalletReceiver::DecodeAddress(key,orchard::WalletNetwork::Regtest),std::exception);
     EXPECT_EQ(ask(request)["viewing_key"].asString(),key);
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    EXPECT_EQ(out["dinero_viewing_key"].asString().rfind("rdinshview1",0),0u)<<out.toStyledString();
+#else
+    EXPECT_FALSE(out.isMember("dinero_viewing_key"));
+#endif
     // Each account has its own key; an account the wallet does not have has none.
     auto other=request;other["account"]=Json::UInt64(17);const auto second=ask(other);
     ASSERT_FALSE(second.isMember("error"))<<second.toStyledString();EXPECT_NE(second["viewing_key"].asString(),key);
@@ -553,9 +559,13 @@ TEST(OrchardAccount0Recovery, DdlAdoptionAndCommitRefusalRollBackCatalogAndActiv
     const auto done=f.Recover();ASSERT_FALSE(done.isMember("error"))<<done.toStyledString();EXPECT_TRUE(done["complete"].asBool());
 }
 TEST(OrchardAccount0Recovery, StagingRetentionIsBoundedBeforeFinalPublication){
-    Account0RecoveryFixture f;for(size_t i=0;i<321;++i)f.MineEmpty();f.RestoreLate();
+    Account0RecoveryFixture f;const auto [body,bundle]=f.Shield(f.AccountKeys(0));(void)f.Mine(body);
+    for(size_t i=0;i<320;++i)f.MineEmpty();f.RestoreLate();
     const auto catalog=f.Catalog();bool complete=false;size_t calls=0;
+    const auto proved=wallet::OrchardAccountDelivery::OldStatesRestored();
     while(!complete&&calls<7){
+        // Blocks that come meanwhile push older states out of the window.
+        if(calls==3)for(size_t i=0;i<10;++i)f.MineEmpty();
         const auto progress=f.Recover();ASSERT_FALSE(progress.isMember("error"))<<progress.toStyledString();
         complete=progress["complete"].asBool();++calls;
         if(!complete){
@@ -567,8 +577,81 @@ TEST(OrchardAccount0Recovery, StagingRetentionIsBoundedBeforeFinalPublication){
             EXPECT_LE(count,256); // Fails on the original complete-only pruning.
         }
     }
-    ASSERT_TRUE(complete);EXPECT_EQ(calls,6u);EXPECT_TRUE(f.Catalog()->recovered.has_value());
-    EXPECT_EQ(f.Account(0).account.Scan().BalanceUna(),0u);
+    // Far blocks take one scan, and only the last 256 a state each.
+    ASSERT_TRUE(complete);EXPECT_EQ(calls,5u);EXPECT_TRUE(f.Catalog()->recovered.has_value());
+    EXPECT_EQ(f.Account(0).account.Scan().BalanceUna(),500000u);
+    // Each pass goes through all saved states, but proves only the new ones:
+    // 266 of them and the one that is cut from those before it.
+    EXPECT_GE(wallet::OrchardAccountDelivery::OldStatesRestored()-proved,256u);
+    EXPECT_LE(wallet::OrchardAccountDelivery::OldStatesRestored()-proved,275u);
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,f.f.service->GetActiveTip()));
+    const auto after=f.Recover();ASSERT_FALSE(after.isMember("error"))<<after.toStyledString();
+    EXPECT_EQ(after["applied_sequence"].asUInt64(),after["target_sequence"].asUInt64()) << "the saved states reach over it";
+    EXPECT_EQ(f.Account(0).account.Scan().BalanceUna(),500000u);
+}
+// The scan over the far blocks can end anywhere, also right before blocks that
+// are taken back, or among them. What they pay counts once, as they come back.
+TEST(OrchardAccount0Recovery, AFarScanMayEndAtBlocksThatWereTakenBack){
+    for(const size_t later:{254u,255u,256u}){ // It ends before, among and after them.
+        SCOPED_TRACE(later);Account0RecoveryFixture f;const auto keys=f.AccountKeys(0);
+        f.MineEmpty();const auto [paid,bundle]=f.Shield(keys);(void)f.Mine(paid);f.MineEmpty();
+        const auto tip=f.f.service->GetActiveTip()->hash;
+        for(int i=0;i<2;++i)ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,f.f.service->GetActiveTip()));
+        for(int i=0;i<2;++i)f.f.service->ActivateBestChain(); // One block a pass.
+        ASSERT_EQ(f.f.service->GetActiveTip()->hash,tip);
+        for(size_t i=2;i<later;++i)f.MineEmpty();f.RestoreLate();
+        const auto view=f.f.service->getRuntimeAccountReplay();ASSERT_TRUE(view.ok());
+        const auto far=(*view)->Head().sequence-256;
+        EXPECT_EQ((*view)->Event(far+1)->direction==RuntimeBlockDirection::Disconnect,later<=255u);
+        EXPECT_EQ((*view)->Event(far)->direction==RuntimeBlockDirection::Disconnect,later>=255u);
+        bool complete=false;
+        for(int calls=0;calls<8&&!complete;++calls){
+            const auto progress=f.Recover();ASSERT_FALSE(progress.isMember("error"))<<progress.toStyledString();
+            complete=progress["complete"].asBool();
+        }
+        ASSERT_TRUE(complete);const auto account=f.Account(0);
+        EXPECT_EQ(account.account.Scan().BalanceUna(),500000u);
+        EXPECT_EQ(account.account.Scan().Checkpoint().block_hash,f.f.service->GetActiveTip()->hash);
+    }
+}
+// The end of the daemon does not wait for a pass. What it saved is taken up
+// again, and the wallet does not call it a refusal.
+TEST(OrchardAccount0Recovery, AStopRequestEndsAPassAndKeepsWhatItSaved){
+    Account0RecoveryFixture f;const auto [body,bundle]=f.Shield(f.AccountKeys(0));(void)f.Mine(body);
+    for(size_t i=0;i<290;++i)f.MineEmpty();f.RestoreLate();
+    { // Already the reading of the chain asks at every block, not only at its end.
+        unsigned checks=0;const RuntimeReplayCancellationScope cancel([&]{return ++checks>200;});
+        EXPECT_FALSE(f.f.service->getRuntimeAccountReplay().ok());EXPECT_EQ(checks,201u);
+    }
+    {const auto view=f.f.service->getRuntimeAccountReplay();ASSERT_TRUE(view.ok());ASSERT_GT((*view)->Head().sequence,256u+20u);}
+    const auto session=[&]{return WalletService::AcquireWalletUse(f.wallet)->Wallet().AcquireDatabaseLease()->Session();}();
+    WalletService::AcquireWalletUse(f.wallet)->Wallet().setSetting(WalletManager::kOrchardAccount0RestorePendingSetting,"1");
+    const auto revision=[&]{
+        auto use=WalletService::AcquireWalletUse(f.wallet);auto lease=use->Wallet().AcquireDatabaseLease();
+        sqlite3_stmt* row=nullptr;int64_t value=0;
+        if(sqlite3_prepare_v2(lease->Database(),"SELECT revision FROM orchard_recovery_snapshots",-1,&row,nullptr)==SQLITE_OK&&
+           sqlite3_step(row)==SQLITE_ROW)value=sqlite3_column_int64(row,0);
+        sqlite3_finalize(row);return value;
+    };
+    const auto stopped=[&](unsigned after){
+        auto use=WalletService::AcquireWalletUse(f.wallet);auto index=ChainstateService::AcquireWalletIndexUse(f.f.service);
+        unsigned checks=0;const RuntimeReplayCancellationScope cancel([&]{return ++checks>after;});
+        EXPECT_FALSE(f.f.service->continueRestoredOrchardAccount0(use->Wallet(),session));
+        EXPECT_EQ(checks,after+1)<<"it went on after the request";
+        EXPECT_EQ(use->Wallet().getSetting(WalletManager::kOrchardAccount0RestorePendingSetting),"1");
+        EXPECT_EQ(use->Wallet().getSetting(WalletManager::kOrchardAccount0RestoreStatusSetting),"");
+    };
+    stopped(5);const auto far=revision();EXPECT_EQ(far,1) << "in the scan of the far blocks: nothing of it is saved";
+    stopped(45);const auto near=revision();EXPECT_GT(near,far+5) << "in the single blocks: all before the request";
+    stopped(1);EXPECT_EQ(revision(),near+1);
+    // Among the saved states, after all blocks of the pass.
+    stopped(64+30);const auto late=revision();EXPECT_GT(late,near+30);
+    bool complete=false;int calls=0;
+    for(;calls<8&&!complete;++calls){
+        const auto progress=f.Recover();ASSERT_FALSE(progress.isMember("error"))<<progress.toStyledString();
+        complete=progress["complete"].asBool();
+    }
+    EXPECT_TRUE(complete);EXPECT_EQ(f.Account(0).account.Scan().BalanceUna(),500000u);
 }
 #endif
 } // namespace dinero

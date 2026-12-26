@@ -19,12 +19,20 @@ static_assert(offsetof(DineroOrchardAddressText,text)==4);
 void WalletKeys::Deleter::operator()(DineroOrchardWalletKeys* handle)const noexcept {
     if(dinero_orchard_wallet_free_v1(handle)!=DINERO_ORCHARD_OK)std::terminate();
 }
+void WalletKeys::WipeKey::operator()(FullViewingKeyBytes* key)const noexcept {
+    OPENSSL_cleanse(key->data(),key->size());delete key;
+}
 WalletKeys WalletKeys::FromSeed(std::span<const uint8_t> seed,uint32_t account) {
     if(dinero_orchard_wallet_coin_type_v1()!=consensus::DINERO_COIN_TYPE)
         throw BackendError(DINERO_ORCHARD_FORMAT);
     DineroOrchardWalletKeys* handle=nullptr;
     Check(dinero_orchard_wallet_keys_v1(seed.data(),seed.size(),account,&handle));
-    return WalletKeys(handle);
+    WalletKeys keys(handle);
+#ifdef DINERO_SHIELDED_POOL
+    keys.dinero_.reset(new FullViewingKeyBytes{});
+    Check(dinero_shielded_v2_viewing_key(seed.data(),seed.size(),account,keys.dinero_->data()));
+#endif
+    return keys;
 }
 FullViewingKeyBytes WalletKeys::ExportFullViewingKey()const {
     FullViewingKeyBytes bytes{};Check(dinero_orchard_wallet_fvk_v1(handle_.get(),bytes.data()));return bytes;
@@ -41,10 +49,25 @@ WalletReceiver WalletReceiver::FromViewingKey(const FullViewingKeyBytes& fvk,
 }
 WalletReceiver WalletReceiver::DecodeAddress(std::string_view text,WalletNetwork network) {
     std::array<uint8_t,43> raw{};
+#ifdef DINERO_SHIELDED_POOL
+    // Bech32 separates the human-readable part at the last "1".
+    std::string prefix(text.substr(0,std::min(text.rfind('1'),std::size_t{8})));
+    for(auto& c:prefix)if(c>='A'&&c<='Z')c=static_cast<char>(c-'A'+'a');
+    if(prefix=="dinsh"||prefix=="tdinsh"||prefix=="rdinsh"){
+        Check(dinero_shielded_v2_receiver_decode(reinterpret_cast<const uint8_t*>(text.data()),text.size(),uint8_t(network),raw.data()));
+        return WalletReceiver(raw,true);
+    }
+#endif
     Check(dinero_orchard_address_decode_v1(reinterpret_cast<const uint8_t*>(text.data()),text.size(),uint8_t(network),raw.data()));
     return WalletReceiver(raw);
 }
 std::string WalletReceiver::EncodeAddress(WalletNetwork network)const {
+#ifdef DINERO_SHIELDED_POOL
+    if(dinero_){
+        std::array<char,91> encoded{};Check(dinero_shielded_v2_receiver_encode(raw_.data(),uint8_t(network),encoded.data()));
+        return encoded.data();
+    }
+#endif
     DineroOrchardAddressText text{};Check(dinero_orchard_address_encode_v1(raw_.data(),uint8_t(network),&text));
     if(text.length>90)throw BackendError(DINERO_ORCHARD_FORMAT);
     return {reinterpret_cast<const char*>(text.text),text.length};
@@ -111,6 +134,8 @@ std::vector<DineroOrchardPayment> Payments(std::span<const WalletPayment> paymen
     if(payments.size()>kMaxActionsV1)throw BackendError(DINERO_ORCHARD_LIMIT);
     std::vector<DineroOrchardPayment> wire(payments.size());
     for(size_t i=0;i<payments.size();++i) {
+        // An Orchard note to a Dinero receiver could never be spent.
+        if(payments[i].recipient.IsDinero())throw BackendError(DINERO_ORCHARD_FORMAT);
         wire[i].amount=payments[i].amount_una;
         std::copy(payments[i].recipient.Raw().begin(),payments[i].recipient.Raw().end(),wire[i].recipient);
         std::copy(payments[i].memo.begin(),payments[i].memo.end(),wire[i].memo);
@@ -128,8 +153,54 @@ void WalletBundlePlan::Deleter::operator()(DineroOrchardWalletPlan* handle)const
 WalletBundlePlan::WalletBundlePlan(DineroOrchardWalletPlan* handle):handle_(handle) {
     Check(dinero_orchard_wallet_plan_facts_v1(handle_.get(),&facts_));
 }
+static_assert(sizeof(dinero_shielded_v2_effects)==816);
+static_assert(sizeof(dinero_shielded_v2_funding_facts)==856);
+static_assert(sizeof(dinero_shielded_v2_coin)==64);
+static_assert(sizeof(dinero_shielded_v2_funding_context)==120);
+static_assert(sizeof(dinero_shielded_v2_funding_payment)==568);
+static_assert(offsetof(dinero_shielded_v2_funding_payment,memo)==51);
+void WalletBundlePlan::DineroDeleter::operator()([[maybe_unused]] dinero_shielded_v2_plan* plan)const noexcept {
+#ifdef DINERO_SHIELDED_POOL
+    if(dinero_shielded_v2_funding_free(plan)!=DINERO_ORCHARD_OK)std::terminate();
+#endif
+}
+WalletBundlePlan::WalletBundlePlan(DineroPlan plan):dinero_(std::move(plan)) {
+#ifdef DINERO_SHIELDED_POOL
+    dinero_shielded_v2_funding_facts facts{};Check(dinero_shielded_v2_funding_plan_facts(dinero_.get(),&facts));
+    facts_=FundingFacts(facts);
+#endif
+}
+const FullViewingKeyBytes& WalletBundlePlan::DineroKey(const WalletKeys& keys) {
+    if(!keys.dinero_)throw BackendError(DINERO_ORCHARD_FORMAT);
+    return *keys.dinero_;
+}
+Hash WalletBundlePlan::Message(const SigningContext& context)const {
+#ifdef DINERO_SHIELDED_POOL
+    if(dinero_){
+        dinero_shielded_v2_funding_facts facts{};Check(dinero_shielded_v2_funding_plan_facts(dinero_.get(),&facts));
+        std::vector<dinero_shielded_v2_coin> coins;const auto funding=context.Funding(coins);
+        Hash digest{};Check(dinero_shielded_v2_funding_digest(&funding,&facts,digest.data()));
+        return digest;
+    }
+#endif
+    return context.Digest(facts_);
+}
 WalletBundlePlan WalletBundlePlan::PrepareShield(const WalletKeys& keys,std::span<const WalletPayment> payments) {
     if(payments.empty()||payments.size()>kMaxActionsV1)throw BackendError(DINERO_ORCHARD_LIMIT);
+#ifdef DINERO_SHIELDED_POOL
+    // Payments() below refuses a mixture.
+    if(std::all_of(payments.begin(),payments.end(),[](const auto& payment){return payment.recipient.IsDinero();})) {
+        std::vector<dinero_shielded_v2_funding_payment> wire(payments.size());
+        for(size_t i=0;i<payments.size();++i) {
+            wire[i].amount=payments[i].amount_una;
+            std::copy(payments[i].recipient.Raw().begin(),payments[i].recipient.Raw().end(),wire[i].receiver);
+            std::copy(payments[i].memo.begin(),payments[i].memo.end(),wire[i].memo);
+        }
+        dinero_shielded_v2_plan* plan=nullptr;
+        Check(dinero_shielded_v2_funding_plan(DineroKey(keys).data(),wire.data(),wire.size(),&plan));
+        return WalletBundlePlan(DineroPlan(plan));
+    }
+#endif
     const auto wire=Payments(payments);
     DineroOrchardWalletPlan* handle=nullptr;
     Check(dinero_orchard_prepare_shield_v1(keys.handle_.get(),wire.data(),wire.size(),&handle));
@@ -152,6 +223,15 @@ WalletBundlePlan WalletBundlePlan::PrepareSpend(const WalletKeys& keys,std::span
         outputs.data(),outputs.size(),&handle));return WalletBundlePlan(handle);
 }
 WalletStateBytes WalletBundlePlan::ExportRecovery() const {
+#ifdef DINERO_SHIELDED_POOL
+    if(dinero_){
+        dinero_shielded_v2_capsule capsule{};
+        const auto status=dinero_shielded_v2_funding_capsule(dinero_.get(),&capsule);
+        WalletStateBytes saved(std::span<const uint8_t>(capsule.bytes,std::min<size_t>(capsule.len,sizeof(capsule.bytes))));
+        OPENSSL_cleanse(&capsule,sizeof(capsule));
+        Check(status);return saved;
+    }
+#endif
     size_t length=0;
     Check(dinero_orchard_wallet_plan_recovery_size_v1(handle_.get(),&length));
     if(length==0||length>kMaxRecoveryBytes)throw BackendError(DINERO_ORCHARD_LIMIT);
@@ -161,17 +241,36 @@ WalletStateBytes WalletBundlePlan::ExportRecovery() const {
 }
 WalletBundlePlan WalletBundlePlan::Restore(const WalletKeys& keys,const WalletStateBytes& bytes) {
     if(bytes.Bytes().empty()||bytes.Bytes().size()>kMaxRecoveryBytes)throw BackendError(DINERO_ORCHARD_LIMIT);
+#ifdef DINERO_SHIELDED_POOL
+    constexpr std::string_view dinero="DNOPLN03";
+    if(bytes.Bytes().size()>=dinero.size()&&std::equal(dinero.begin(),dinero.end(),bytes.Bytes().begin())) {
+        dinero_shielded_v2_plan* plan=nullptr;
+        Check(dinero_shielded_v2_funding_restore(DineroKey(keys).data(),bytes.Bytes().data(),bytes.Bytes().size(),&plan));
+        return WalletBundlePlan(DineroPlan(plan));
+    }
+#endif
     DineroOrchardWalletPlan* handle=nullptr;
     Check(dinero_orchard_wallet_plan_restore_v1(keys.handle_.get(),bytes.Bytes().data(),bytes.Bytes().size(),&handle));
     return WalletBundlePlan(handle);
 }
 WalletProvingIntent WalletBundlePlan::Intent(const SigningContext& context)const {
-    if(!handle_)throw BackendError(DINERO_ORCHARD_FORMAT);
+    if(!handle_&&!dinero_)throw BackendError(DINERO_ORCHARD_FORMAT);
     std::vector<Hash> nullifiers;
     for(uint32_t i=0;i<facts_.action_count;++i){Hash h;std::copy(std::begin(facts_.nullifiers[i]),std::end(facts_.nullifiers[i]),h.begin());nullifiers.push_back(h);}
-    return WalletProvingIntent(context.domain_,context.Digest(facts_),context.inputs_,std::move(nullifiers));
+    return WalletProvingIntent(context.domain_,Message(context),context.inputs_,std::move(nullifiers));
 }
 ProvedWalletBundle WalletBundlePlan::Prove(const SigningContext& context)&& {
+#ifdef DINERO_SHIELDED_POOL
+    if(dinero_){
+        const auto message=Message(context);const auto plan=std::move(dinero_);
+        std::vector<dinero_shielded_v2_coin> coins;const auto funding=context.Funding(coins);
+        auto bundle=std::make_unique<dinero_shielded_v2_bundle>();
+        // Rust checks the plan's effect, the proof and every signature before it returns.
+        Check(dinero_shielded_v2_funding_prove(plan.get(),&funding,bundle.get()));
+        if(bundle->len>sizeof(bundle->bytes))throw BackendError(DINERO_ORCHARD_FORMAT);
+        return ProvedWalletBundle({bundle->bytes,bundle->bytes+bundle->len},VerifiedAuthorization(nullptr,facts_,message));
+    }
+#endif
     auto consumed=std::move(handle_);
     if(!consumed)throw BackendError(DINERO_ORCHARD_FORMAT);
     const auto digest=context.Digest(facts_);

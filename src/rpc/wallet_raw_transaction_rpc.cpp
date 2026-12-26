@@ -28,7 +28,8 @@ void PopulateWalletOutputDisplay(din::Json& output_obj, const OutputLike& output
 din::Json DescribeOrchard(const dinero::MempoolTransaction& body) {
 #if DINERO_WALLET_RAW_ORCHARD
     const auto& tx=body.Orchard();din::Json result;
-    result["format"]="orchard";result["txid"]=body.GetTxid().AsUint256().GetHex();
+    result["format"]=tx.IsDinero() ? (tx.IsDineroFunding() ? "dinero_private_funding" : tx.IsDineroWithdrawal() ? "dinero_private_withdrawal" : tx.ExitCount() ? "dinero_private_migration" : "dinero_private_payment") : "orchard";
+    result["txid"]=body.GetTxid().AsUint256().GetHex();
     result["wtxid"]=body.GetWtxid().AsUint256().GetHex();result["hex"]=::util::hex(body.Serialize());
     result["locktime"]=Json::UInt64(tx.LockTime());result["size"]=Json::UInt64(body.GetSize());
     result["vsize"]=Json::UInt64(body.GetVirtualSize());result["weight"]=Json::UInt64(body.GetWeight());

@@ -149,6 +149,16 @@ bool WalletFileEncryptedInPlace(const fs::path& file) {
     return WalletFileEncrypted(db.raw);
 }
 
+// Private accounts in the wallet file itself. Rows that only its write-ahead
+// log holds (a node that was killed) are not seen here.
+bool WalletFileHasPrivateAccountsInPlace(const fs::path& file) {
+    Db db;
+    Statement rows;
+    return sqlite3_open_v2(ImmutableUri(file).c_str(), &db.raw, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nullptr) == SQLITE_OK &&
+        sqlite3_prepare_v2(db.raw, "SELECT 1 FROM orchard_wallet_snapshots LIMIT 1", -1, &rows.raw, nullptr) == SQLITE_OK &&
+        sqlite3_step(rows.raw) == SQLITE_ROW;
+}
+
 struct RegistryRow {
     int64_t id = 0;
     std::string name, path;
@@ -552,6 +562,7 @@ void Prepare(Plan& plan, const fs::path& source_in, const fs::path& target_in, u
         wallet.encrypted = row.encrypted || WalletFileEncryptedInPlace(file);
         wallet.has_p2mr_store = Exists(p2mr);
         wallet.has_notes_store = Exists(notes);
+        wallet.has_private_accounts = WalletFileHasPrivateAccountsInPlace(file);
         wallet.bytes = FamilyBytes(file) + FamilyBytes(p2mr) + FamilyBytes(notes);
         report.wallets.push_back(std::move(wallet));
     }

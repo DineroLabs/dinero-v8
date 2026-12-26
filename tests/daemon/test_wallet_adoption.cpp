@@ -402,6 +402,20 @@ void RefusalsHappenBeforeAnythingIsWritten() {
     { Folder s("src"), t("dst2"); MakeSource(s.path); fs::create_directories(t.path / "hd_wallet");
       std::ofstream(t.path / "hd_wallet" / "wallet_state.db") << "another seed";
       refused(s.path, t.path, "target_has_wallets"); }
+    // Which wallets have private accounts is read from the wallet file.
+    { Folder s("src"); MakeSource(s.path);
+      const auto private_accounts = [&] {
+          std::string out;
+          for (const auto& wallet : InspectWalletAdoption(s.path, target, kSmallChain).wallets)
+              out += wallet.name + (wallet.has_private_accounts ? "=1 " : "=0 ");
+          return out; };
+      CHECK_EQ(private_accounts(), std::string("Savings=0 mining wallet=0 "));
+      Sql(s.path / "wallets" / "wallet_Savings.db", "CREATE TABLE orchard_wallet_snapshots(account INTEGER);");
+      CHECK_EQ(private_accounts(), std::string("Savings=0 mining wallet=0 "));
+      Sql(s.path / "wallets" / "wallet_Savings.db", "INSERT INTO orchard_wallet_snapshots VALUES(0);");
+      const auto before = Snapshot(s.path);
+      CHECK_EQ(private_accounts(), std::string("Savings=1 mining wallet=0 "));
+      CHECK(Snapshot(s.path) == before); }
     // Swap files hold secrets that cannot be re-derived: such a folder is not moved.
     { Folder s("src"); MakeSource(s.path); fs::create_directories(s.path / "swaps");
       std::ofstream(s.path / "swaps" / "offer-1.json") << "{}";

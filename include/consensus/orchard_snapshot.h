@@ -99,7 +99,8 @@ void VerifyOrchardSnapshotSection(const OrchardSnapshotSection&,OrchardSnapshotP
     const arith_uint256& parent_work,const arith_uint256& base_work,
     const std::optional<uint256>& selected_ancestor_at_base,uint32_t best_header_height,
     uint32_t burial_depth,const OrchardBranchMtpLookup&,bool require_witness_commitment,
-    OrchardSnapshotStop stop = {});
+    OrchardSnapshotStop stop = {},
+    ShieldedFormatRule = ShieldedFormatRule::Block);  // Recorded only for this node's own tip.
 
 using OrchardSnapshotCoins=std::unordered_map<OutPoint,UTXOEntry>;
 struct OrchardSnapshotFile {

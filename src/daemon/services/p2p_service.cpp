@@ -1,4 +1,5 @@
 #include "consensus/release_profile.h"
+#include "consensus/dinero_shielded_release.h"
 #include "consensus/orchard_profile.h"
 #include "daemon/services/p2p_service.h"
 #include "p2p/start_once_due.h"
@@ -8,6 +9,7 @@
 #include "daemon/services/config_service.h"
 #include "daemon/services/chainstate_service.h"
 #include "daemon/services/mempool_service.h"
+#include "daemon/tx_relay_manager.h"
 #include "daemon/services/address_manager_service.h"
 #include "daemon/services/peer_scoring_service.h"
 #include "daemon/daemon_context.h"
@@ -1309,6 +1311,8 @@ void P2PService::StartSchedulerTickLoop() {
                 // stale connections) and recover in-daemon (re-getheaders /
                 // rotate stalest peer) instead of relying on an external restart.
                 MaybeRecoverStaleTip(now);
+
+                MaybeRepeatWaitingPayments(now);
             }
             std::this_thread::sleep_for(scheduler_tick_interval_);
         }
@@ -1410,7 +1414,40 @@ void P2PService::NoteBlockAnnouncement(const std::string& peer_addr,
         }
         return;
     }
+    const uint32_t known_height = sync->PeerBestHeight(peer_id);
     sync->NotePeerAnnouncedUnknownBlock(peer_id);
+    const uint32_t height = sync->PeerBestHeight(peer_id);
+    std::lock_guard<std::mutex> lock(header_refresh_mutex_);
+    auto& announced = announced_blocks_[peer_addr];
+    // A height that was known before is no guess and is never taken back.
+    if (height > known_height) announced.guessed_height = height;
+    announced.hash = block_hash;
+}
+
+void P2PService::SettleAnnouncedHeights() {
+    auto* ctx = DaemonContext::instance();
+    auto* sync = ctx && ctx->header_chain && ctx->header_sync
+        ? ctx->header_sync->GetSyncManager() : nullptr;
+    if (!sync) return;
+    std::vector<std::pair<std::string, AnnouncedBlock>> waiting;
+    {
+        std::lock_guard<std::mutex> lock(header_refresh_mutex_);
+        waiting.assign(announced_blocks_.begin(), announced_blocks_.end());
+    }
+    for (const auto& [peer_addr, block] : waiting) {
+        consensus::HeaderIndexEntry entry{};
+        if (!ctx->header_chain->GetHeaderCopy(block.hash, entry)) continue;
+        const uint64_t peer_id = daemon::HeaderPeerId(peer_addr);
+        // Left at the guess, a peer whose block is only beside ours looks as
+        // if it withheld a header, and is not asked for the next one for 30 s.
+        if (entry.height < block.guessed_height &&
+            sync->PeerBestHeight(peer_id) == block.guessed_height) {
+            sync->UpdatePeerBest(peer_id, entry.height, block.hash);
+        }
+        std::lock_guard<std::mutex> lock(header_refresh_mutex_);
+        const auto it = announced_blocks_.find(peer_addr);
+        if (it != announced_blocks_.end() && it->second.hash == block.hash) announced_blocks_.erase(it);
+    }
 }
 
 void P2PService::RequestHeadersRefreshForBlockAnnouncement(
@@ -1464,6 +1501,22 @@ void P2PService::FlushTrailingHeaderRefreshes(
 
         std::lock_guard<std::mutex> lock(header_refresh_mutex_);
         header_refresh_states_[peer_addr].trailing_request_pending = true;
+    }
+}
+
+void P2PService::MaybeRepeatWaitingPayments(std::chrono::steady_clock::time_point now) {
+    // Slow on a real network: every peer answers for every payment it lacks.
+    const std::chrono::seconds every(Params().name == "regtest" ? 60 : 600);
+    if (now - last_payment_repeat_ < every) return;
+    last_payment_repeat_ = now;
+    try {
+        auto* ctx = DaemonContext::instance();
+        if (!ctx || !ctx->mempool) return;
+        MempoolService::AcquirePoolUse(ctx->mempool)->Pool().refreshSaved();
+        if (ctx->tx_relay) ctx->tx_relay->OfferWaitingTxs("");
+    } catch (const std::exception& error) { // For example while the node stops.
+        if (logger_interface_)
+            logger_interface_->warning(std::string("[P2PService] Waiting payments not repeated: ") + error.what());
     }
 }
 
@@ -2587,6 +2640,14 @@ bool P2PService::Start() {
         p2p_mgr_->set_peer_connected_handler([this](const std::string& peer_addr) {
             logger_interface_->info("[P2PService] Peer connected: " + peer_addr);
 
+            // It was not there when the waiting payments were announced.
+            if (auto* ctx = DaemonContext::instance(); ctx && ctx->tx_relay) {
+                try { ctx->tx_relay->OfferWaitingTxs(peer_addr); }
+                catch (const std::exception& error) {
+                    logger_interface_->warning(std::string("[P2PService] Waiting payments not offered: ") + error.what());
+                }
+            }
+
             if (auto* ctx = DaemonContext::instance(); ctx && ctx->parallel_block_download) {
                 ctx->parallel_block_download->registerPeers({peer_addr});
             }
@@ -2670,6 +2731,7 @@ bool P2PService::Start() {
             {
                 std::lock_guard<std::mutex> lock(header_refresh_mutex_);
                 header_refresh_states_.erase(peer_addr);
+                announced_blocks_.erase(peer_addr);
             }
             if (auto* ctx = DaemonContext::instance(); ctx && ctx->parallel_block_download) {
                 ctx->parallel_block_download->notifyPeerDisconnected(peer_addr);
@@ -2707,6 +2769,8 @@ bool P2PService::Start() {
             const bool compact_scheduled = params.release_v8113_activation_height != UINT32_MAX;
             const bool orchard_scheduled = params.orchard_activation_height != UINT32_MAX;
             if (!compact_scheduled && !orchard_scheduled) return 0;
+            // The Dinero pool is left out here: a node that does not know its
+            // own height yet must not refuse peers that are fine until the switch.
             uint64_t scheduled = (compact_scheduled ? ServiceFlags::NODE_COMPACT_TIMING_V1 : 0) |
                                  (orchard_scheduled ? ServiceFlags::NODE_ORCHARD_V1 : 0);
             if (!consensus::ReleaseProfileConfigurationValid(params) ||
@@ -2718,7 +2782,9 @@ bool P2PService::Start() {
             return (consensus::ReleaseServiceCutoffActive(params, *height)
                         ? ServiceFlags::NODE_COMPACT_TIMING_V1 : 0) |
                    (consensus::OrchardServiceCutoffActive(params, *height)
-                        ? ServiceFlags::NODE_ORCHARD_V1 : 0);
+                        ? ServiceFlags::NODE_ORCHARD_V1 : 0) |
+                   (consensus::DineroServiceCutoffActive(params, *height)
+                        ? ServiceFlags::NODE_DINERO_SHIELDED_V1 : 0);
         });
 
         // Wire service flags provider (prune-aware: NODE_NETWORK_LIMITED after snapshot)
@@ -2736,6 +2802,9 @@ bool P2PService::Start() {
                 uint64_t flags = ServiceFlags::NODE_UTREEXO | ServiceFlags::NODE_COMPACT_TIMING_V1;
 #ifdef DINERO_HAS_ORCHARD_P2P
                 flags |= ServiceFlags::NODE_ORCHARD_V1;
+                // Only a build that knows the height for this network may claim it.
+                if (consensus::DineroShieldedHeight(Params()) != consensus::kDineroUnscheduled)
+                    flags |= ServiceFlags::NODE_DINERO_SHIELDED_V1;
                 if(orchard_catalog_server_)flags |= ServiceFlags::NODE_ORCHARD_CATALOG_V1;
 #endif
                 if (bridge_enabled) {
@@ -3066,7 +3135,9 @@ void P2PService::HandleP2PMessage(const std::string& peer_addr, const ::P2PMessa
         // (60 s). The OnHeaders handler calls NotePeerHeadersLearned() only
         // when the message inserted headers (headersMessageResetsStaleClock);
         // block/cmpctblock/utxoblk below still count as unsolicited evidence.
+        SettleAnnouncedHeights();  // another peer may have sent the header already
         OnHeaders(peer_addr, msg);
+        SettleAnnouncedHeights();
     }
     else if (msg.command == "cmpctblock" && OnCompactBlock) {
         // #738: compact-block announcements are how healthy peers deliver new

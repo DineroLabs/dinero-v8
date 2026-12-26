@@ -11,7 +11,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from package_nodecore_archive import digest, package
-from sdk_consensus_manifest import source_receipt
+from sdk_consensus_manifest import build_source_receipt
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -23,6 +23,7 @@ def main():
     parser.add_argument('--build', type=Path, required=True)
     parser.add_argument('--openssl', type=Path, required=True, help='platform prefix with include/ and libcrypto.a or lib/libcrypto.a')
     parser.add_argument('--ndk', type=Path)
+    parser.add_argument('--dinero-shielded-regtest', action='store_true', help='test SDK: start both shielded pools early on regtest')
     parser.add_argument('--jobs', type=int, default=4)
     parser.add_argument('--memory-benchmark', action='store_true')
     args = parser.parse_args()
@@ -39,6 +40,7 @@ def main():
                '-DBUILD_LIGHTNINGD=OFF', '-DDINERO_ENABLE_PORTMAPPING=OFF',
                '-DDINERO_VENDORED_OPENSSL_DIR='+str(libs),
                '-DDINERO_VENDORED_OPENSSL_SOURCE_DIR='+str(crypto)]
+    options.append('-DDINERO_SHIELDED_REGTEST_FORK='+('ON' if args.dinero_shielded_regtest else 'OFF'))
     targets = ['nodecore_link_smoke']
     if args.memory_benchmark:
         options.append('-DDINERO_ORCHARD_MEMORY_BENCHMARK=ON')
@@ -58,7 +60,7 @@ def main():
                     '-DCMAKE_OSX_DEPLOYMENT_TARGET='+(ROOT/'.macos-deployment-target').read_text().strip()]
     subprocess.run(['cmake', '-S', str(ROOT), '-B', str(build), '-G', 'Ninja', *options], check=True)
     subprocess.run(['cmake', '--build', str(build), '--target', *targets, '-j', str(args.jobs)], check=True)
-    provenance = dict(platform=args.platform, qualification_only=True, **source_receipt(ROOT))
+    provenance = dict(platform=args.platform, qualification_only=True, **build_source_receipt(build))
     if args.platform.startswith('android-'):
         library=build/'lib/libnodecore_ffi.so'
         provenance.update(library=str(library), sha256=digest(library))

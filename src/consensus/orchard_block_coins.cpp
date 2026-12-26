@@ -92,7 +92,8 @@ struct CheckedSequence {
 };
 CheckedSequence CheckSequence(std::span<const ParsedTransaction> transactions,
     const OrchardTransactionContext& context, const ChainStateView& parent,
-    const OrchardBranchMtpLookup& mtp, bool with_coinbase) {
+    const OrchardBranchMtpLookup& mtp, bool with_coinbase,
+    ShieldedFormatRule rule = ShieldedFormatRule::Block) {
     if (context.activation_height == UINT32_MAX || context.activation_height == 0 ||
         context.height < context.activation_height || context.height == 0 ||
         context.height > INT32_MAX || parent.getHeight() != context.height - 1)
@@ -114,7 +115,7 @@ CheckedSequence CheckSequence(std::span<const ParsedTransaction> transactions,
             try {
                 const auto snapshot = OrchardCoinSnapshot::ResolveUnderChainstateLock(parsed.Orchard(), view);
                 AccumulateOrchardInputResources(parsed, snapshot.Coins(), resources);
-                authorizations.push_back(VerifyOrchardAuthorizations(snapshot, context.domain, context.height, mtp));
+                authorizations.push_back(VerifyOrchardAuthorizations(snapshot, context.domain, context.height, mtp, rule));
             } catch (const OrchardCoinLookupError& e) {
                 if (e.SourceStatus() == Status::NotFound) Reject(Error::MissingCoin);
                 throw;
@@ -186,7 +187,8 @@ CheckedOrchardTransactionCoins CheckOrchardTransactionCoinsUnderChainstateLock(
 
 PreparedOrchardBlockCoins PrepareOrchardBlockCoinsUnderChainstateLock(
     const OrchardBlockCandidate& block, const OrchardBlockContext& context,
-    const ChainStateView& parent, const OrchardBranchMtpLookup& mtp, bool require_witness_commitment) {
+    const ChainStateView& parent, const OrchardBranchMtpLookup& mtp, bool require_witness_commitment,
+    ShieldedFormatRule rule) {
     if (context.activation_height == UINT32_MAX || context.activation_height == 0 ||
         context.height < context.activation_height || context.height == 0 ||
         context.height > INT32_MAX || parent.getHeight() != context.height - 1 ||
@@ -199,7 +201,7 @@ PreparedOrchardBlockCoins PrepareOrchardBlockCoinsUnderChainstateLock(
         Reject(Error::Body);
     const OrchardTransactionContext transaction_context{
         context.height, context.parent_hash, context.activation_height, context.domain};
-    auto checked = CheckSequence(block.Transactions(), transaction_context, parent, mtp, true);
+    auto checked = CheckSequence(block.Transactions(), transaction_context, parent, mtp, true, rule);
     if (!reward_detail::CheckCoinbaseReward(block.Transactions().front().Historical(),
                                             context.height,
                                             dinero::Params().sixty_second_activation_height,

@@ -4,6 +4,9 @@
 #include "consensus/block_index.h"
 #include "consensus/shielded/resource_limits.h"
 #include "daemon/mempool.h"
+#ifdef DINERO_SHIELDED_POOL
+#include "orchard_transaction.h"  // absent in builds without the Orchard backend
+#endif
 #include "daemon/relay_transaction_reader.h"
 #include "dinero/compat/int128.hpp"
 #include "primitives/block.h"  // Block type for onBlockConnected/onBlockDisconnected
@@ -24,6 +27,7 @@
 #include "consensus/pq/p2mr_consensus.h"   // Phase 8 Commit 2: ComputeVWU for fee/eviction/RBF ordering
 #include "consensus/chainparams.h"
 #include "consensus/orchard_profile.h"
+#include "consensus/dinero_shielded_release.h"
 #include "consensus/interfaces/iconsensus_utxo_set.h"
 #include "consensus/shielded/binding_sig.h"
 #include "consensus/shielded/shielded_serialization.h"
@@ -31,6 +35,7 @@
 #include "consensus/shielded/shielded_epoch.h"
 #include <algorithm>
 #include <chrono>
+#include <filesystem>
 #include <numeric>
 #include <map>
 #include <set>
@@ -499,13 +504,13 @@ Mempool::~Mempool() {
 
 TxAcceptResult Mempool::submitTransaction(const Transaction& tx, const std::string& source, bool relay) {
     // Public API - delegates to internal implementation
-    return submitTransactionInternal(tx, source, relay);
+    return savedIfOwn(submitTransactionInternal(tx, source, relay), relay);
 }
 
 bool Mempool::addTransaction(const Transaction& tx, bool relay) {
     // Legacy adapter - delegates to internal and returns bool only
     // WARNING: This discards rejection reason. Use submitTransaction() for new code.
-    auto result = submitTransactionInternal(tx, "legacy", relay);
+    auto result = savedIfOwn(submitTransactionInternal(tx, "legacy", relay), relay);
     return result.accepted();
 }
 
@@ -755,14 +760,14 @@ TxAcceptResult Mempool::submitBody(const MempoolTransaction& incoming,
     const std::string& source,bool relay,bool test_only) {
     if(!incoming.HasBody())return TxAcceptResult::Rejected(TxRejectCode::UNAVAILABLE,"Transaction body unavailable");
     const MempoolTransaction body=incoming;
-    if(!body.IsOrchard())return submitTransactionInternal(body.Historical(),source,relay,test_only);
-    return submitOrchardBody(body,{},source,relay,test_only);
+    return savedIfOwn(body.IsOrchard()?submitOrchardBody(body,{},source,relay,test_only):
+        submitTransactionInternal(body.Historical(),source,relay,test_only),relay&&!test_only);
 }
 TxAcceptResult Mempool::submitProofBody(const UtreexoTransactionPayload& payload,
     const std::string& source,bool relay,bool test_only) {
     if(!payload.Body().IsOrchard())return TxAcceptResult::Rejected(
         TxRejectCode::UNAVAILABLE,"Proof-bearing admission requires Orchard body");
-    return submitOrchardBody(payload.Body(),payload.Wire(),source,relay,test_only);
+    return savedIfOwn(submitOrchardBody(payload.Body(),payload.Wire(),source,relay,test_only),relay&&!test_only);
 }
 TxAcceptResult Mempool::submitOrchardBody(const MempoolTransaction& body,
     std::span<const uint8_t> proof,const std::string& source,bool relay,bool test_only) {
@@ -800,13 +805,14 @@ TxAcceptResult Mempool::submitOrchardBody(const MempoolTransaction& body,
             if(nullifiers.contains(nf))return fail(TxRejectCode::DOUBLE_SPEND_NO_RBF,"Conflicting Orchard nullifier");
         pending.push_back({entry.tx,entry.cached_utxotx_payload});
     }
+    const auto vsize=body.GetVirtualSize();const auto claimed_fee=body.ExplicitFee();
+    if(!vsize || !claimed_fee)return fail(TxRejectCode::UNAVAILABLE,"Orchard checked fee unavailable");
+    const double rate=static_cast<double>(*claimed_fee)/vsize;
+    if(rate<m_min_fee_rate)return fail(TxRejectCode::INSUFFICIENT_FEE,"Orchard fee rate below minimum");
     const auto checked=chain->ValidateOrchardWithProofs({body,proof},pending);
     if(!checked.result.accepted())return checked.result;
-    const auto vsize=body.GetVirtualSize();
-    if(!vsize || body.ExplicitFee()!=std::optional<uint64_t>(checked.fee))
+    if(claimed_fee!=std::optional<uint64_t>(checked.fee))
         return fail(TxRejectCode::UNAVAILABLE,"Orchard checked fee unavailable");
-    const double rate=static_cast<double>(checked.fee)/vsize;
-    if(rate<m_min_fee_rate)return fail(TxRejectCode::INSUFFICIENT_FEE,"Orchard fee rate below minimum");
     if(!proof.empty() && checked.proof_root.size()!=32)
         return fail(TxRejectCode::UNAVAILABLE,"Selected input proof unavailable");
     if(test_only)return TxAcceptResult::Accepted(id);
@@ -832,6 +838,7 @@ TxAcceptResult Mempool::submitOrchardBody(const MempoolTransaction& body,
     entry.vwu=std::max<uint64_t>(body.GetSize(),1);
     entry.adjusted_fee_rate=static_cast<double>(entry.fee)/entry.vwu;
     insertAdmittedEntryLocked(std::move(entry),ancestors);
+    { std::lock_guard<std::mutex> returned(m_expected_mutex); m_expected.erase(id); }
     MPLOG_INFO("["+source+"] Added Orchard transaction to mempool: "+id.GetHex());
     m_total_tx_added.fetch_add(1);
     if(getTotalSizeLocked()>m_max_size)evictTransactionsLocked();
@@ -2212,11 +2219,13 @@ MempoolTypedBlockSelection Mempool::CaptureBlockSelectionImpl(
         const bool retired_legacy = !entry.tx.IsOrchard() &&
             UsesShieldedValueSemantics(entry.tx.Historical()) &&
             consensus::OrchardActiveForHeight(Params(), next_block_height);
-        const bool selectable = !retired_legacy && (typed ? entry.tx.HasBody() :
+        const bool selectable = !retired_legacy && (typed ? entry.tx.HasBody() && !entry.unusable_since :
             (!entry.tx.IsOrchard() &&
              isSelectableAtHeightLocked(entry, next_block_height, &local_reason)));
         if (retired_legacy)
             local_reason = "legacy shielded pool retired at target block height";
+        if (typed && entry.unusable_since)
+            local_reason = "its coin, note or tree root is not in this chain";
         if (!typed && entry.tx.IsOrchard())
             local_reason = "Orchard body requires typed block selection";
         selectable_cache.emplace(txid, selectable);
@@ -2484,8 +2493,28 @@ MempoolTypedBlockSelection Mempool::CaptureBlockSelectionImpl(
     size_t current_size = 0;
     uint64_t current_weight = 0;
     consensus::shielded::AuthBlockResourceUsage current_auth_resources;
+    MempoolBlockUse current_block_use;
     bool considered_selection_candidate = false;
 
+    // Proofs and signatures of the whole ordered list, and its exact fees.
+    const auto validated = [&](const std::vector<MempoolTransaction>& proposed) {
+        std::vector<MempoolProofView> proof_entries;
+        proof_entries.reserve(proposed.size());
+        for(const auto& body:proposed)proof_entries.push_back(
+            {body,m_transactions.at(body.GetTxid().AsUint256()).cached_utxotx_payload});
+        const auto checked = chainstate_guard->ValidateBlockSelectionWithProofs(proof_entries, next_block_height);
+        if (!checked.result.accepted() || checked.parent_hash != parent.parent_hash ||
+            checked.parent_height != parent.parent_height || checked.fees.size() != proposed.size())
+            return false;
+        for (const auto& body : proposed) {
+            const auto id = body.GetTxid().AsUint256();
+            const auto fee = checked.fees.find(id);
+            if (fee == checked.fees.end() || fee->second != m_transactions.at(id).fee) return false;
+        }
+        return true;
+    };
+
+    const auto select = [&](bool validate_each) {
     for (const auto& score : scored_txs) {
         // Complete at most one validated package even if its proof check
         // exhausted the budget during scoring. All validity/size/weight
@@ -2535,8 +2564,8 @@ MempoolTypedBlockSelection Mempool::CaptureBlockSelectionImpl(
         }
 
         // Historical selection retains its incremental Auth budget. The
-        // active Orchard profile checks each proposed ordered mixed prefix
-        // below, including resolved input work and exact validated fees.
+        // active Orchard profile counts bodies below; the validated list
+        // includes resolved input work and exact fees.
         auto candidate_auth_resources = current_auth_resources;
         bool auth_resources_ok = true;
         auto add_auth_resources = [&](const Transaction& candidate) {
@@ -2574,30 +2603,20 @@ MempoolTypedBlockSelection Mempool::CaptureBlockSelectionImpl(
             continue;  // Skip this package - doesn't fit
         }
 
+        auto candidate_block_use = current_block_use;
         if (typed) {
-            auto proposed = selected;
+            std::vector<MempoolTransaction> added;
             for (const auto& ancestor : score.ancestors) {
-                if (!included.count(ancestor)) proposed.push_back(m_transactions.at(ancestor).tx);
+                if (!included.count(ancestor)) added.push_back(m_transactions.at(ancestor).tx);
             }
-            proposed.push_back(score.entry->tx);
-            std::vector<MempoolProofView> proof_entries;
-            proof_entries.reserve(proposed.size());
-            for(const auto& body:proposed)proof_entries.push_back(
-                {body,m_transactions.at(body.GetTxid().AsUint256()).cached_utxotx_payload});
-            const auto checked = chainstate_guard->ValidateBlockSelectionWithProofs(proof_entries, next_block_height);
-            if (!checked.result.accepted() || checked.parent_hash != parent.parent_hash ||
-                checked.parent_height != parent.parent_height || checked.fees.size() != proposed.size())
-                continue;
-            bool exact_fees = true;
-            for (const auto& body : proposed) {
-                const auto id = body.GetTxid().AsUint256();
-                const auto fee = checked.fees.find(id);
-                if (fee == checked.fees.end() || fee->second != m_transactions.at(id).fee) {
-                    exact_fees = false;
-                    break;
-                }
+            added.push_back(score.entry->tx);
+            if (!std::all_of(added.begin(), added.end(), [&](const auto& body) {
+                    return chainstate_guard->AddToBlock(body, candidate_block_use); })) continue;
+            if (validate_each) {
+                auto proposed = selected;
+                proposed.insert(proposed.end(), added.begin(), added.end());
+                if (!validated(proposed)) continue;
             }
-            if (!exact_fees) continue;
         }
 
         // Include all ancestors first (in correct order)
@@ -2618,10 +2637,24 @@ MempoolTypedBlockSelection Mempool::CaptureBlockSelectionImpl(
         current_size += score.entry->tx_size;
         current_weight += score.entry->tx.GetWeight();
         current_auth_resources = candidate_auth_resources;
+        current_block_use = candidate_block_use;
 
         MPLOG_DEBUG("CPFP: Selected " + score.txid.GetHex() + " with " +
                      std::to_string(score.ancestors.size()) + " ancestors, " +
                      "ancestor fee rate: " + std::to_string(score.ancestor_fee_rate) + " sat/vB-effective");
+    }
+    };
+    select(false);
+    // Checking the finished list once is enough. Only a list with something
+    // that the block cannot take is built again, with a check at every step.
+    if (typed && !selected.empty() && !validated(selected)) {
+        selected.clear();
+        included.clear();
+        current_size = 0;
+        current_weight = 0;
+        current_block_use = {};
+        considered_selection_candidate = false;
+        select(true);
     }
 
     MPLOG_INFO("CPFP block template: Selected " + std::to_string(selected.size()) +
@@ -2979,6 +3012,85 @@ void Mempool::removeExpiredTransactions() {
     }
 }
 
+size_t Mempool::removeUnusableOrchard() {
+    {
+        std::shared_lock<std::shared_mutex> lock(m_mutex);
+        if (std::none_of(m_transactions.begin(), m_transactions.end(),
+                [](const auto& item) { return item.second.tx.IsOrchard(); })) return 0;
+    }
+    auto chain = chainstate_read_guard_factory_ ? chainstate_read_guard_factory_() : nullptr;
+    if (!chain) return 0;
+    std::unique_lock<std::shared_mutex> lock(m_mutex);
+    std::vector<MempoolProofView> pending;
+    for (const auto& [txid, entry] : m_transactions)
+        if (entry.tx.IsOrchard()) pending.push_back({entry.tx, entry.cached_utxotx_payload});
+    const auto review = chain->ReviewOrchardWithProofs(pending);
+    if (!review.complete) return 0;
+    std::vector<uint256> roots;
+    for (auto& [txid, entry] : m_transactions) {
+        if (!entry.tx.IsOrchard()) continue;
+        if (!review.unusable.count(txid)) {
+            entry.unusable_since.reset();
+        } else if (!entry.unusable_since || *entry.unusable_since > review.parent_height) {
+            entry.unusable_since = review.parent_height;
+        } else if (review.parent_height - *entry.unusable_since >= UNUSABLE_ORCHARD_BLOCKS) {
+            roots.push_back(txid);
+        }
+    }
+    const auto branch = GatherRemovalBranch(m_transactions, roots);
+    for (auto it = branch.rbegin(); it != branch.rend(); ++it) removeTransactionLocked(*it);
+    if (!branch.empty()) {
+        rebuildCoinsViewLocked();
+        MPLOG_INFO("Removed " + std::to_string(branch.size()) +
+                   " transactions that a chain switch left without a coin or note to spend");
+    }
+    return branch.size();
+}
+
+std::optional<uint64_t> Mempool::tipHeight() const {
+    if (chain_view_)
+        if (const auto tip = chain_view_->GetTip(); tip.status() == Status::Ok) return tip.value().height;
+    return std::nullopt;
+}
+
+void Mempool::expectReturn(const std::vector<MempoolTransaction>& undone) {
+    std::lock_guard<std::mutex> lock(m_expected_mutex);
+    for (const auto& body : undone)
+        if (body.IsOrchard() && m_expected.size() < MAX_EXPECTED_RETURNS)
+            m_expected.insert_or_assign(body.GetTxid().AsUint256(), ExpectedReturn{body, std::nullopt});
+}
+
+void Mempool::didNotReturn(const MempoolTransaction& body) {
+    if (!body.IsOrchard()) return;
+    const auto height = tipHeight();
+    if (!height) return;
+    std::lock_guard<std::mutex> lock(m_expected_mutex);
+    // By then nothing tries to bring them back any more.
+    std::erase_if(m_expected, [&](const auto& item) {
+        return item.second.refused_at && *height > *item.second.refused_at + 2 * KEEP_REFUSED_BLOCKS;
+    });
+    const auto id = body.GetTxid().AsUint256();
+    if (!m_expected.contains(id) && m_expected.size() >= MAX_EXPECTED_RETURNS) return;
+    auto& expected = m_expected.try_emplace(id, ExpectedReturn{body, height}).first->second;
+    if (!expected.refused_at || *expected.refused_at > *height) expected.refused_at = height;
+}
+
+std::vector<MempoolTransaction> Mempool::expectedToReturn() const {
+    const auto height = tipHeight();
+    std::vector<MempoolTransaction> result;
+    std::lock_guard<std::mutex> lock(m_expected_mutex);
+    for (const auto& [txid, expected] : m_expected) {
+#ifdef DINERO_SHIELDED_POOL
+        // No block takes an old one any more: it holds nothing (see onBlockConnected).
+        if (height && !expected.body.Orchard().IsDinero() &&
+            consensus::DineroShieldedActive(consensus::ShieldedNetworkCode(Params()), *height + 1)) continue;
+#endif
+        if (!expected.refused_at || !height || *height < *expected.refused_at + UNUSABLE_ORCHARD_BLOCKS)
+            result.push_back(expected.body);
+    }
+    return result;
+}
+
 void Mempool::limitMempoolSize() {
     std::unique_lock<std::shared_mutex> lock(m_mutex);
     
@@ -3237,19 +3349,27 @@ size_t Mempool::applyBlockConnectedLocked(const ConnectedBlockEffects& effects, 
     std::vector<uint256> conflict_queue;
     std::vector<uint256> to_remove;
     const bool legacy_retired = consensus::OrchardActiveForHeight(Params(), height);
+#ifdef DINERO_SHIELDED_POOL
+    // The next block is the first that these bodies must fit into.
+    const bool orchard_v2_retired =
+        consensus::DineroShieldedActive(consensus::ShieldedNetworkCode(Params()),height+1);
+#endif
     to_remove.reserve(m_transactions.size());
     for (const auto& [txid, entry] : m_transactions) {
         if (confirmed_txids.count(txid)) {
             to_remove.push_back(txid);
             continue;
         }
-        // A spend admitted for the last historical block cannot remain
-        // pending after the legacy pool retires. Remove it and its descendants
-        // in the same block-connected update as ordinary conflicts; template
-        // exclusion alone would leave an unmineable payment in the mempool.
-        bool conflict = legacy_retired && entry.tx.HasBody() &&
-            !entry.tx.IsOrchard() &&
+        // Both profile transitions retire pending bodies that can no longer
+        // be mined. Remove them and their descendants with block conflicts;
+        // template exclusion alone leaves an unmineable private transaction
+        // reserving the mempool until its ordinary expiry.
+        bool conflict = legacy_retired && entry.tx.HasBody() && !entry.tx.IsOrchard() &&
             UsesShieldedValueSemantics(entry.tx.Historical());
+#ifdef DINERO_SHIELDED_POOL
+        conflict = conflict || (orchard_v2_retired && entry.tx.HasBody() &&
+            entry.tx.IsOrchard() && !entry.tx.Orchard().IsDinero());
+#endif
         for (const auto& spent : entry.tx.Inputs()) {
             if (block_spends.count(spent)) { conflict = true; break; }
         }
@@ -4177,30 +4297,86 @@ bool Mempool::saveToDisk(const std::string& filepath) {
     // - Atomic write (.tmp → rename)
 
     try {
-        std::unique_lock<std::recursive_mutex> operation(m_persistence_mutex, std::try_to_lock);
-        if (!operation.owns_lock() || m_persistence_operation_active || m_persistence_recovery_incomplete) return false;
+        // Another save is waited for: it may have copied the pool before the
+        // payment came in that this one is about.
+        std::lock_guard<std::recursive_mutex> operation(m_persistence_mutex);
+        if (m_persistence_operation_active) return false;
         m_persistence_operation_active = true;
         struct ReleaseOperation { bool& active; ~ReleaseOperation() { active = false; } } release{m_persistence_operation_active};
-        std::lock_guard<std::shared_mutex> lock(m_mutex);
+        const bool recovering = m_persistence_recovery_incomplete && filepath == m_persistence_recovery_path;
+        if (recovering && m_persistence_unreadable) {
+            // Nothing in it can be kept by writing it again: it is put aside whole.
+            std::error_code error;
+            std::filesystem::rename(filepath, filepath + ".unreadable", error);
+            if (error && std::filesystem::exists(filepath)) return false;
+            MPLOG_WARN("The saved mempool could not be read and was put aside as " + filepath + ".unreadable");
+        }
 
-        // Convert m_transactions map to vector for MempoolPersistence
         std::vector<MempoolEntry> entries;
-        entries.reserve(m_transactions.size());
-
-        for (const auto& pair : m_transactions) {
-            entries.push_back(pair.second);
+        {
+            // Copied under the lock, written without it: the disk may be slow.
+            std::shared_lock<std::shared_mutex> lock(m_mutex);
+            entries.reserve(m_transactions.size() + m_persistence_refused.size());
+            for (const auto& pair : m_transactions) entries.push_back(pair.second);
+            for (const auto& refused : m_persistence_refused)
+                if (!m_transactions.contains(refused.tx.GetTxid().AsUint256())) entries.push_back(refused);
         }
 
         MPLOG_INFO("Saving mempool with " + std::to_string(entries.size()) + " transactions");
 
         // Delegate to MempoolPersistence (defined in Step A)
-        return MempoolPersistence::save(entries, filepath);
+        if (!MempoolPersistence::save(entries, filepath)) return false;
+        if (recovering) {
+            // The file holds everything that is known again.
+            m_persistence_recovery_bodies.clear();
+            m_persistence_recovery_path.clear();
+            m_persistence_recovery_incomplete = m_persistence_unreadable = false;
+        }
+        return true;
 
     } catch (const std::exception& e) {
         // Never throw - best effort only
         MPLOG_ERR("Exception saving mempool: " + std::string(e.what()));
         return false;
     }
+}
+
+void Mempool::keepSavedAt(const std::string& filepath) {
+    std::lock_guard<std::recursive_mutex> operation(m_persistence_mutex);
+    m_persistence_kept_path = filepath;
+}
+
+TxAcceptResult Mempool::savedIfOwn(TxAcceptResult result, bool own) {
+    if (!own || !result.accepted()) return result;
+    try {
+        std::lock_guard<std::recursive_mutex> operation(m_persistence_mutex);
+        // It is sent already, whatever happens to the file.
+        if (!m_persistence_kept_path.empty() && getTotalSize() <= MAX_SAVED_AT_ONCE_BYTES &&
+            !saveToDisk(m_persistence_kept_path))
+            MPLOG_WARN("A sent payment was not saved to " + m_persistence_kept_path);
+    } catch (...) {}
+    return result;
+}
+
+void Mempool::keepRefused(std::vector<MempoolEntry> refused) {
+    const uint64_t height = tipHeight().value_or(0);
+    std::erase_if(refused, [&](const MempoolEntry& entry) {
+        return height > uint64_t(entry.height) + KEEP_REFUSED_BLOCKS;
+    });
+    for (const auto& entry : refused) didNotReturn(entry.tx);
+    m_persistence_refused.swap(refused);
+}
+
+bool Mempool::refreshSaved() {
+    std::lock_guard<std::recursive_mutex> operation(m_persistence_mutex);
+    if (m_persistence_kept_path.empty() || m_persistence_operation_active) return false;
+    std::vector<MempoolEntry> refused;
+    for (const auto& entry : m_persistence_refused) {
+        if (hasTransaction(entry.tx.GetTxid().AsUint256())) continue;
+        if (!submitBody(entry.tx, "disk-retry", false).accepted()) refused.push_back(entry);
+    }
+    keepRefused(std::move(refused));
+    return saveToDisk(m_persistence_kept_path);
 }
 
 bool Mempool::loadFromDisk(const std::string& filepath) {
@@ -4211,21 +4387,22 @@ bool Mempool::loadFromDisk(const std::string& filepath) {
     if (m_persistence_recovery_incomplete && m_persistence_recovery_path != filepath)
         return false; // Another file cannot discharge this retained recovery.
     const bool retrying = m_persistence_recovery_incomplete;
-    m_persistence_recovery_incomplete = true; // Before reads, allocations or admission.
+    m_persistence_recovery_incomplete = m_persistence_unreadable = true; // Before reads, allocations or admission.
     try {
         m_persistence_recovery_path = filepath;
         const auto persisted = MempoolPersistence::load(filepath);
         std::vector<MempoolTransaction> pending;
         pending.reserve(persisted.size());
-        std::unordered_set<uint256> identities;
+        std::unordered_map<uint256, uint32_t> identities; // and the height each was sent at
         // Decode the complete file before any admission. Stored metadata is
         // never authority for fee, height, expiry or transaction validity.
         for (const auto& entry : persisted) {
             auto body = DecodeRelayTransaction(entry.tx_bytes, RelayTransactionReadMode::AvailableFamilies);
-            if (!identities.insert(body.GetTxid().AsUint256()).second)
+            if (!identities.emplace(body.GetTxid().AsUint256(), entry.height).second)
                 throw std::runtime_error("Duplicate mempool file transaction");
             pending.push_back(std::move(body));
         }
+        m_persistence_unreadable = false;
         if (!m_persistence_recovery_bodies.empty()) {
             if (pending.size() != m_persistence_recovery_bodies.size()) return false;
             for (size_t i = 0; i < pending.size(); ++i)
@@ -4235,6 +4412,15 @@ bool Mempool::loadFromDisk(const std::string& filepath) {
             // changed retry file cannot erase a known unresolved inventory.
             m_persistence_recovery_bodies = pending;
         }
+        const auto keep = [&](const std::vector<MempoolTransaction>& bodies) {
+            std::vector<MempoolEntry> refused;
+            refused.reserve(bodies.size());
+            for (const auto& body : bodies)
+                refused.emplace_back(body, body.IsOrchard() ? body.ExplicitFee().value_or(0) : 0,
+                    identities.at(body.GetTxid().AsUint256()));
+            keepRefused(std::move(refused));
+        };
+        keep(pending); // Until it is known which of them come back.
         while (!pending.empty()) {
             size_t resolved = 0;
             std::vector<MempoolTransaction> retry;
@@ -4265,9 +4451,14 @@ bool Mempool::loadFromDisk(const std::string& filepath) {
                 }
             }
             if (retry.empty()) break;
-            if (resolved == 0) return false; // Original file retained for retry.
+            if (resolved == 0) {
+                keep(retry);
+                if (!m_persistence_refused.empty()) return false; // Original file retained for retry.
+                break; // All of them are too old to come back.
+            }
             pending = std::move(retry);
         }
+        m_persistence_refused.clear();
         m_persistence_recovery_bodies.clear();
         m_persistence_recovery_path.clear();
         m_persistence_recovery_incomplete = false;
@@ -4276,7 +4467,7 @@ bool Mempool::loadFromDisk(const std::string& filepath) {
         if (retrying) return false;
         m_persistence_recovery_bodies.clear();
         m_persistence_recovery_path.clear();
-        m_persistence_recovery_incomplete = false;
+        m_persistence_recovery_incomplete = m_persistence_unreadable = false;
         return true; // Initial absent file only; no pending owner to discharge.
     } catch (const std::exception& e) {
         try { MPLOG_ERR("Mempool recovery incomplete; original file retained: " + std::string(e.what())); }

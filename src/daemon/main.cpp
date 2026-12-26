@@ -24,8 +24,12 @@
 #include "build/build_identity.h"
 #include "consensus/chain_identity.h"
 #include "consensus/chainparams.h"
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+#include "consensus/dinero_shielded_profile.h"
+#endif
 #include "consensus/shielded/pedersen_generators.h"
 #include "version_config.h"
+#include <algorithm>
 #include <iostream>
 #include <csignal>
 #include <atomic>
@@ -348,6 +352,33 @@ int RunLegacySnapshotStatus(const dinero::daemon::DatadirGuard& guard, int argc,
     }
 }
 
+// A node started from an Orchard snapshot keeps its own event history, and the
+// private accounts of its wallets follow that history. Copied elsewhere they
+// cannot be read, so such a copy is refused; the recovery words bring all coins
+// back in the new folder. A folder whose chain cannot be examined is not held
+// up: this command is how wallets are rescued from damaged folders.
+dinero::daemon::AdoptionReport InspectAdoption(const std::string& from, const std::string& target) {
+    auto report = dinero::daemon::InspectWalletAdoption(from, target);
+    if (report.already_adopted || (!report.Ok() && report.reason != "target_insufficient_space")) return report;
+    const auto wallet = std::find_if(report.wallets.begin(), report.wallets.end(),
+        [](const auto& candidate) { return candidate.has_private_accounts; });
+    const auto chain_path = std::filesystem::path(from) / "blockchain" / "chaindb";
+    std::error_code error;
+    if (wallet == report.wallets.end() || !std::filesystem::exists(chain_path / "CURRENT", error)) return report;
+    try {
+        dinero::ChainDB chain;
+        if (chain.initReadOnlyForWalletIndexMaintenance(chain_path) != dinero::Status::Ok ||
+            !dinero::storage::ReadOrchardSnapshotBase(chain)) return report;
+    } catch (const std::exception&) {
+        return report;
+    }
+    report.reason = "source_private_accounts";
+    report.detail = wallet->name;
+    std::cerr << "The old folder was started from a snapshot, and its private accounts cannot be read in another "
+                 "folder. Nothing was copied. Restore the wallet from its recovery words in the new folder instead.\n";
+    return report;
+}
+
 // --adopt-wallets-status / --adopt-wallets: carry the wallets of an older data
 // folder (--from) into a full-history folder (--datadir). See
 // daemon/wallet_adoption.h. Both folders are locked for the whole command, so
@@ -427,12 +458,12 @@ int RunWalletAdoption(int argc, char* argv[]) {
         if (status) {
             if (std::filesystem::is_directory(target, error) && !target_guard.Acquire(target, lock_error))
                 return refuse("target_in_use", lock_error);
-            const auto report = dinero::daemon::InspectWalletAdoption(from, target);
+            const auto report = InspectAdoption(from, target);
             dinero::daemon::PrintAdoptionReport(std::cout, report, false);
             return report.Ok() ? 0 : 1;
         }
         // Decide everything that can be decided before the new folder exists.
-        const auto preview = dinero::daemon::InspectWalletAdoption(from, target);
+        const auto preview = InspectAdoption(from, target);
         if (!preview.Ok()) { dinero::daemon::PrintAdoptionReport(std::cout, preview, false); return 1; }
         std::filesystem::create_directories(target, error);
         if (error) return refuse("target_not_writable");
@@ -772,6 +803,11 @@ void print_usage(const char* program_name) {
     std::cout << "  --externalip=<host[:port]> Advertise a reachable clearnet or onion endpoint\n";
     std::cout << "  --wallet-socket-port=<port> Wallet socket server port (default: 50051)\n";
     std::cout << "  --regtest                  Use regression test network\n";
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    std::cout << "  --dinero-light-regtest     Commit the Orchard catalog for private mobile regtest peers\n";
+    std::cout << "  --regtest-without-orchard  Keep Orchard dormant, for legacy shielded pool tests\n";
+    std::cout << "  --regtest-old-shielded-rules  Act as a node that never upgraded past the old Orchard rules\n";
+#endif
     std::cout << "  --regtest-enforce-pow      Enforce PoW/ASERT in an isolated fresh regtest datadir\n";
     std::cout << "  --testnet           Use test network\n";
     std::cout << "  -daemon             Run in background (Unix only)\n";
@@ -850,6 +886,9 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
     bool use_testnet = false;
     bool use_regtest = false;
     bool regtest_enforce_pow = false;
+    bool private_light_regtest = false;
+    bool regtest_without_orchard = false;
+    bool regtest_old_shielded_rules = false;
     bool explicit_datadir = false;
     bool run_as_daemon = false;
     bool do_reindex = false;
@@ -878,7 +917,25 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
         std::string arg = argv[i];
         if (arg.rfind("--datadir=", 0) == 0 || arg.rfind("-datadir=", 0) == 0 ||
             arg == "--datadir" || arg == "-datadir") explicit_datadir = true;
-        if (arg == "--regtest-enforce-pow") {
+        if (arg == "--dinero-light-regtest") {
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+            private_light_regtest = true;
+#else
+            std::cerr << "Dinero light regtest profile is not compiled\n"; return 1;
+#endif
+        } else if (arg == "--regtest-without-orchard") {
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+            regtest_without_orchard = true;
+#else
+            std::cerr << "Orchard is already dormant on this build's regtest\n"; return 1;
+#endif
+        } else if (arg == "--regtest-old-shielded-rules") {
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+            regtest_old_shielded_rules = true;
+#else
+            std::cerr << "This build has no Dinero shielded pool to keep off\n"; return 1;
+#endif
+        } else if (arg == "--regtest-enforce-pow") {
             regtest_enforce_pow = true;
         } else if (arg.rfind("--regtest-enforce-pow=", 0) == 0) {
             std::cerr << "Use --regtest-enforce-pow without a value\n"; return 1;
@@ -1233,6 +1290,9 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
     }
 #endif
 
+    if (private_light_regtest && !regtest_enforce_pow) {
+        std::cerr << "--dinero-light-regtest requires --regtest-enforce-pow\n"; return 1;
+    }
     if (regtest_enforce_pow && (!use_regtest || use_testnet)) {
         std::cerr << "--regtest-enforce-pow is REGTEST-only\n"; return 1;
     }
@@ -1414,6 +1474,33 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
     dinero::SelectParams(chain);
     std::cout << "[Network] Chain parameters initialized: " << dinero::ChainToString(chain) << "\n";
 
+    // REGTEST test-only: this build retires the legacy shielded pool at h102,
+    // two blocks after the first coinbase matures. Suites for that pool need a
+    // chain where it stays open.
+    if (regtest_without_orchard) {
+        if (chain != dinero::Chain::REGTEST || private_light_regtest) {
+            std::cerr << "[FATAL] --regtest-without-orchard is REGTEST-only and excludes --dinero-light-regtest\n";
+            return 1;
+        }
+        auto& mp = dinero::MutableParams();
+        mp.orchard_activation_height = UINT32_MAX;
+        mp.orchard_branch_id = 0;
+        std::cout << "[Network] REGTEST: Orchard kept dormant (test-only)\n";
+    }
+
+    // REGTEST test-only: stands in for a node or miner that did not upgrade,
+    // so a test can put both sides of the fork on one peer network.
+    if (regtest_old_shielded_rules) {
+        if (chain != dinero::Chain::REGTEST) {
+            std::cerr << "[FATAL] --regtest-old-shielded-rules is REGTEST-only\n";
+            return 1;
+        }
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+        dinero::consensus::g_old_format_fixtures_only = true;
+#endif
+        std::cout << "[Network] REGTEST: Dinero shielded pool kept off (test-only)\n";
+    }
+
     // REGTEST test-only override: force the shielded epoch reset + cv-binding
     // activation to a low height so the boundary/reorg regtest can exercise the
     // hard-fork cutover. Both are set to the SAME height to satisfy the
@@ -1553,23 +1640,13 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
     }
 
     if (regtest_enforce_pow) {
-        auto& params = dinero::MutableParams();
-        params.regtest_enforce_pow = true;
-        const auto profile = dinero::ConsensusChecksum(params);
-        // Separate profile-specific P2P framing from normal regtest and other
-        // profiles. The persisted identity retains the complete SHA256.
-        params.magic = static_cast<uint32_t>(std::stoul(profile.substr(0, 8), nullptr, 16));
-        if (params.magic == 0 || params.magic == 0xFABFB5DAu ||
-            params.magic == 0xD1A0C0DEu || params.magic == 0xDAB5BFFAu) {
-            std::cerr << "PoW profile network magic collision; choose different test parameters\n";
+        try {
+            const auto profile = dinero::daemon::SelectRegtestPowProfile(startup_datadir, dinero::MutableParams(), private_light_regtest);
+            std::cout << "[Network] REGTEST PoW/ASERT enforced; profile " << profile << "\n";
+        } catch (const std::exception& error) {
+            std::cerr << error.what() << "\n";
             return 1;
         }
-        try {
-            dinero::daemon::BindRegtestPowProfile(startup_datadir, profile);
-        } catch (const std::exception& error) {
-            std::cerr << error.what() << "\n"; return 1;
-        }
-        std::cout << "[Network] REGTEST PoW/ASERT enforced; profile " << profile << "\n";
     }
 
     // Consensus crypto precondition. Shielded validation fails closed when the

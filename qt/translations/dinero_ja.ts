@@ -7202,6 +7202,126 @@ Please try again.</source>
         <source>wait for the current payment to finish</source>
         <translation>現在の支払いが完了するまでお待ちください</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>プライベート残高</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>プライベートコインを更新</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>切り替え前のコインを移動し、使えるようにします。コインは引き続きあなたのもので、プライベートのままです。</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>このうち %1 DIN は、使う前に一度更新が必要です。コインは引き続きあなたのもので、プライベートのままです。</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>このうち %1 DIN を更新中です。次のブロックの後に使えます。</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>ウォレットが決めます。送信前に確認できます。</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>プライベートコインの更新が終わるまでお待ちください</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>受取人に新しいプライベートアドレス（%1…）を確認してください。このアドレスは切り替え前のものです</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>切り替えまでお待ちください。この新しいプライベートアドレスはそれ以降に使えます</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>プライベートアドレス（%1…）を入力してください</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>数ブロックお待ちください。プライベート残高からの公開支払いはまだ利用できません</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>ノードの応答を理解できませんでした。何も送信されていません。</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>現在、1 回の支払いで送れるのは最大 %1 DIN です。</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>現在、このアカウントに使えるコインはありません。</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>残りを使うにはプライベートコインを更新してください。</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>次のブロックの後に、さらに多く使えます。</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>続行するには、ウォレットのロックを解除してもう一度ボタンを押してください。</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>ノードの応答を理解できませんでした。</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>プライベートコインを更新しました。次のブロックの後に使えます。</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>更新するものはありません。</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>%1 DIN のプライベートコインを更新しますか？</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>コインはこのウォレットに残り、プライベートのままです。手元に %1 DIN が残り、ネットワーク手数料として %2 DIN を支払います。1 分ほどかかる場合があります。</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>更新</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>プライベートコインを更新中 — ステップ %1/%2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>プライベートコインを更新中…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>未送信</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>オープンソースの Orchard と Halo 2 の技術を基に構築された、Dinero 独自のシールドプールです。</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>プライベートコインはブロック %1 でアップグレードされます（あと %2 ブロック、%3）。今は何もする必要はありません。そのブロックの後に「プライベートコインを更新」を一度押し、新しいプライベートアドレスを相手に伝えてください。直前に送ったプライベートな支払いは完了しないことがあります。その場合、コインはあなたのもののままです。</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>切り替えに間に合わず — 未送信</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>期限切れ — 何も送信されていません</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>

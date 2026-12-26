@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <atomic>
 #include <deque>
+#include <memory>
 #include <mutex>
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
@@ -36,12 +37,36 @@ Hash Bytes(const uint8_t (&v)[32]) {
 // the previous outputs it spends and the expected digest; the key below covers
 // every one of them. Only a successful check is remembered, so this changes
 // speed, never an outcome.
-std::atomic<uint64_t> g_proof_verifications{0};
+//
+// The checks around the proof are remembered the same way, one level higher, by
+// the exact saved bytes of an entry: a reading of a wallet restores the queue of
+// hundreds of old states, and each of them holds the same waiting entries.
+std::atomic<uint64_t> g_proof_verifications{0}, g_entry_checks{0};
 class VerifiedProofCache {
 public:
   static VerifiedProofCache &Instance() {
     static VerifiedProofCache cache;
     return cache;
+  }
+  static VerifiedProofCache &Entries() {
+    static VerifiedProofCache cache;
+    return cache;
+  }
+  static Hash EntryKey(const SigningDomain &domain, std::span<const uint8_t> format,
+                       std::span<const uint8_t> entry) {
+    std::vector<uint8_t> in{'D', 'N', 'O', 'P', 'E', 'C', '0', '1', uint8_t(domain.network_code)};
+    in.insert(in.end(), domain.genesis_wire.begin(), domain.genesis_wire.end());
+    for (size_t i = 0; i < 4; ++i) in.push_back(uint8_t(domain.branch_id >> (8 * i)));
+    in.insert(in.end(), format.begin(), format.end());
+    // Streamed: the entry can hold private request data, which is not copied.
+    const std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> hash(EVP_MD_CTX_new(), EVP_MD_CTX_free);
+    Hash out{};
+    unsigned int len = 0;
+    Check(hash && EVP_DigestInit_ex(hash.get(), EVP_sha256(), nullptr) == 1 &&
+          EVP_DigestUpdate(hash.get(), in.data(), in.size()) == 1 &&
+          EVP_DigestUpdate(hash.get(), entry.data(), entry.size()) == 1 &&
+          EVP_DigestFinal_ex(hash.get(), out.data(), &len) == 1 && len == out.size());
+    return out;
   }
   static Hash Key(const SigningDomain &domain, std::span<const uint8_t> tx,
                   const std::vector<PreviousOutput> &coins, const Hash &message) {
@@ -77,7 +102,9 @@ public:
     if (order_.size() > kCapacity) { keys_.erase(order_.front()); order_.pop_front(); }
   }
 private:
-  static constexpr size_t kCapacity = 4096;
+  // More than a wallet can archive (OrchardArchiveReader::kMaxCapturedRecords):
+  // with less, every reading of a larger one would check all its proofs again.
+  static constexpr size_t kCapacity = 131072;
   std::mutex mutex_;
   std::set<Hash> keys_;
   std::deque<Hash> order_;
@@ -247,6 +274,9 @@ void OrchardOperationQueue::CheckEntry(const Entry &e, bool verify) const {
 uint64_t OrchardOperationQueue::ProofVerificationsRun() noexcept {
   return g_proof_verifications.load(std::memory_order_relaxed);
 }
+uint64_t OrchardOperationQueue::EntryChecksRun() noexcept {
+  return g_entry_checks.load(std::memory_order_relaxed);
+}
 void OrchardOperationQueue::CheckUniqueReservations() const {
   Check(entries_.size() <= kMaxPending);
   std::set<std::pair<Hash, uint32_t>> inputs;
@@ -292,7 +322,7 @@ std::optional<unsigned> OrchardOperationQueue::SavedPlanVersion(const Entry &ent
   const auto bytes = entry.recovery->Bytes();
   if (bytes.size() < 8 || !std::equal(plan.begin(), plan.end(), bytes.begin())) return 0u;
   if (bytes[7] == '2' && g_report_current_plans_as_version_1.load()) return 1u;
-  return bytes[7] == '1' ? 1u : bytes[7] == '2' ? 2u : 0u;
+  return bytes[7] >= '1' && bytes[7] <= '3' ? static_cast<unsigned>(bytes[7] - '0') : 0u;
 }
 OrchardOperationQueue OrchardOperationQueue::ReserveSpendRequest(
     const Hash &id, const WalletProvingIntent &intent, const Hash &request,
@@ -356,6 +386,20 @@ OrchardOperationQueue::CancelUnsentSpend(const Hash &id) const {
   auto it = entries_.find(id);
   Check(it != entries_.end() && it->second.phase == Phase::Ready &&
         !it->second.shield_request && !it->second.shield_ready_time);
+  auto next = *this;
+  next.entries_.erase(id);
+  return next;
+}
+bool OrchardOperationQueue::IsOldFormat(const Entry &entry) {
+  if (entry.phase == Phase::Ready)
+    return !TransactionEnvelope::DecodeExact(entry.transaction).IsDinero();
+  const auto plan = SavedPlanVersion(entry);
+  return !plan || *plan == 1 || *plan == 2; // Not a plan this build cannot name.
+}
+OrchardOperationQueue
+OrchardOperationQueue::ReleaseOldFormat(const Hash &id) const {
+  auto it = entries_.find(id);
+  Check(it != entries_.end() && IsOldFormat(it->second));
   auto next = *this;
   next.entries_.erase(id);
   return next;
@@ -465,7 +509,9 @@ OrchardOperationQueue::Restore(const WalletStateBytes &bytes,
   const auto count = r.Number(4);
   Check(count <= kMaxPending && count <= r.bytes.size() / 74);
   Hash previous{};
+  std::vector<std::pair<Hash, Hash>> unchecked; // id, key of the exact bytes
   for (size_t n = 0; n < count; ++n) {
+    const auto saved = r.bytes;
     auto id = r.Hash32();
     Check(id > previous);
     previous = id;
@@ -556,7 +602,11 @@ OrchardOperationQueue::Restore(const WalletStateBytes &bytes,
         found_recovery = true;
       }
     }
-    queue.CheckEntry(e, false);
+    const auto key = VerifiedProofCache::EntryKey(domain, m, saved.first(saved.size() - r.bytes.size()));
+    if (!VerifiedProofCache::Entries().Contains(key)) {
+      queue.CheckEntry(e, false);
+      unchecked.emplace_back(id, key);
+    }
     queue.entries_.emplace(id, std::move(e));
   }
   Check(r.bytes.empty() && (!requests || found_request) &&
@@ -566,8 +616,11 @@ OrchardOperationQueue::Restore(const WalletStateBytes &bytes,
   // Only after bounded structural validation of the entire snapshot do any
   // expensive proof checks. Persisted coin values are authenticated wallet
   // data, not fresh chain eligibility; broadcasting still requires admission.
-  for (const auto &[id, e] : queue.entries_)
-    queue.CheckEntry(e, true);
+  for (const auto &[id, key] : unchecked) {
+    queue.CheckEntry(queue.entries_.at(id), true);
+    g_entry_checks.fetch_add(1, std::memory_order_relaxed);
+    VerifiedProofCache::Entries().Insert(key);
+  }
   return queue;
 }
 bool OrchardOperationQueue::ContinuesArchived(

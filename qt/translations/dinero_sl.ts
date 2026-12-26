@@ -10037,6 +10037,126 @@ Koda: %1</translation>
             <source>wait for the current payment to finish</source>
             <translation>počakajte na zaključek trenutnega plačila</translation>
         </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Zasebno stanje</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Posodobi moje zasebne kovance</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Prenese kovance izpred prehoda, da jih lahko porabite. Ostanejo vaši in zasebni.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>%1 DIN od tega je treba enkrat posodobiti, preden jih lahko porabite. Kovanci ostanejo vaši in zasebni.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>%1 DIN od tega se pravkar posodablja. Porabite jih lahko po naslednjem bloku.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>Določi jo denarnica. Videli jo boste, preden se karkoli pošlje.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>počakajte, da se vaši zasebni kovanci posodobijo</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>prosite prejemnika za nov zasebni naslov (%1…), ker je ta izpred prehoda</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>počakajte na prehod, ker ta novi zasebni naslov deluje šele od takrat</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>vnesite zasebni naslov (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>počakajte nekaj blokov, ker javna plačila iz zasebnega stanja še niso na voljo</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Odgovor vozlišča ni razumljiv. Nič ni bilo poslano.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>Zdaj lahko v enem plačilu pošljete največ %1 DIN.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>Na tem računu trenutno ni ničesar za porabo.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Posodobite svoje zasebne kovance, da uporabite preostanek.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>Več lahko porabite po naslednjem bloku.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Odklenite denarnico in za nadaljevanje znova pritisnite gumb.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Odgovor vozlišča ni razumljiv.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>Vaši zasebni kovanci so posodobljeni. Porabite jih lahko po naslednjem bloku.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Ničesar ni treba posodobiti.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>Posodobim %1 DIN zasebnih kovancev?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>Ostanejo v tej denarnici in ostanejo zasebni. Obdržite %1 DIN in plačate omrežno provizijo %2 DIN. To lahko traja minuto.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Posodobi</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Posodabljanje zasebnih kovancev — korak %1 od %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Posodabljanje zasebnih kovancev…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Ni poslano</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Dinerov lastni zaščiteni sklad, zgrajen na odprtokodni tehnologiji Orchard in Halo 2.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>Zasebni kovanci bodo nadgrajeni v bloku %1 (čez %2 blokov, %3). Zdaj vam ni treba storiti ničesar. Po tem bloku enkrat pritisnite »Posodobi moje zasebne kovance« in delite svoj novi zasebni naslov. Zasebno plačilo, poslano tik pred tem, morda ne bo uspelo. Kovanci v tem primeru ostanejo vaši.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Zamujen prehod — ni poslano</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Poteklo — nič ni bilo poslano</translation>
+    </message>
     </context>
     <context>
         <name>SwapWidget</name>

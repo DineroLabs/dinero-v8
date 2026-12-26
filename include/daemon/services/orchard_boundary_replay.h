@@ -8,6 +8,7 @@
 #include "consensus/orchard_header.h"
 #include "consensus/header_chain.h"
 #include "consensus/orchard_state_root.h"
+#include "daemon/services/orchard_fork_baseline.h"
 #include "wallet/runtime_replay_spool.h"
 #include "wallet/runtime_replay_index.h"
 #include "wallet/runtime_replay_spool_codec.h"
@@ -15,6 +16,31 @@
 
 namespace dinero {
 class OrchardSnapshotStore;
+// What a block's state root commits to, for a history that only grows: every
+// nullifier, and every tree root with the number of blocks that ended on it.
+// In memory, 32 and 40 bytes each. Reading one row per block back from the
+// spool made each block slower than the one before.
+class OrchardHistorySets final {
+public:
+    void AddBlock(const std::vector<uint256>& nullifiers,const uint256& anchor) {
+        const consensus::OrchardSnapshotRawLess less;
+        for(const auto& nullifier:nullifiers) {
+            const auto at=std::lower_bound(nullifiers_.begin(),nullifiers_.end(),nullifier,less);
+            if(at!=nullifiers_.end()&&*at==nullifier)throw std::runtime_error("Orchard activation-origin replay refused");
+            nullifiers_.insert(at,nullifier);
+        }
+        const auto at=std::lower_bound(anchors_.begin(),anchors_.end(),anchor,
+            [&](const auto& known,const uint256& value){return less(known.first,value);});
+        if(at!=anchors_.end()&&at->first==anchor)++at->second;
+        else anchors_.insert(at,{anchor,1});
+        sets_=ComputeOrchardCommitmentSets(nullifiers_,anchors_);
+    }
+    const storage::OrchardCommitmentSets& Sets() const {return sets_;}
+private:
+    std::vector<uint256> nullifiers_;
+    std::vector<std::pair<uint256,uint64_t>> anchors_;
+    storage::OrchardCommitmentSets sets_=ComputeOrchardCommitmentSets({},{});
+};
 // Streaming private validation from an authenticated activation PARENT.
 // Unlike a snapshot-floor suffix, Append validates the first Orchard block.
 // Only the sealed store may seed this owner after DNORST02/burial checks.
@@ -60,24 +86,24 @@ private:
             const auto [it,inserted]=times.emplace(h,time);Require(inserted||it->second==time);return time;
         };
         const bool witness=Params().enforce_witness_commitment&&height>=Params().witness_commitment_enforcement_height;
-        const auto coins=PrepareOrchardBlockCoinsUnderChainstateLock(block,*context,view,mtp,witness);
+        // Event mode repeats this node's own history, also blocks that an older version took.
+        const auto rule=events_?ShieldedFormatRule::Recorded:ShieldedFormatRule::Block;
+        const auto coins=PrepareOrchardBlockCoinsUnderChainstateLock(block,*context,view,mtp,witness,rule);
         (void)CheckOrchardBlockFilter(block,coins);
         const OrchardStateLookups lookups{
             [&](const uint256& a)->StatusOr<bool>{if(events_)return ActiveContains(2,a);const auto prefix=Key(2,a);const auto row=spool_.Next(2,prefix);
                 return row&&row->first.size()==37&&std::equal(prefix.begin(),prefix.end(),row->first.begin());},
             [&](const uint256& n)->StatusOr<bool>{return events_?ActiveContains(1,n):spool_.Get(Key(1,n)).has_value();}};
         // History mode is append-only. Its previous block's fully checked
-        // commitment sets are exactly this block's "before" sets. Reuse them
-        // instead of walking the growing disk spool twice per block. Event
-        // mode can rewind and follows its existing full-read path.
-        const auto before=!events_&&history_sets_?*history_sets_:Commitments();
+        // commitment sets are exactly this block's "before" sets. Event mode
+        // can rewind and reads them from the spool.
+        const auto before=events_?Commitments():history_.Sets();
         if(events_&&state_)Require(LoadCheckpoint(header_.GetHash()).after_sets==before);
-        const auto state=PrepareOrchardStateTransition(*context,state_,coins.Authorizations(),lookups);
+        const auto state=PrepareOrchardStateTransition(*context,state_,coins.Authorizations(),lookups,rule);
         Require(state.Next().pool_balance<=orchard::kMaxMoneyUna-retirement_.retired_value);
         const auto stump=DeriveOrchardCompactBlockStump(block,coins,header_,UtreexoStump::deserialize(catalog_.stump));
         std::unique_ptr<const ValidatedOrchardBlock> verified;
         storage::catalog::State next;
-        std::optional<storage::OrchardCommitmentSets> next_history_sets;
         const auto old_checkpoint=events_?checkpoints_.Get(CheckpointKey(expected)):std::nullopt;
         const uint64_t checkpoint_id=old_checkpoint?DecodeCheckpoint(*old_checkpoint).id:next_checkpoint_;
         if(events_)Require(checkpoint_id&&checkpoint_id<UINT64_MAX);
@@ -88,12 +114,12 @@ private:
                 else spool_.Insert(Key(1,nf),{});
             }
             // Append-only anchor occurrences preserve the spool's immutable
-            // MAC record contract. Grouped disk iteration derives exact refs;
-            // no history-sized anchor/nullifier map or mutable MAC row exists.
+            // MAC record contract. Event mode derives exact refs by grouped
+            // disk iteration; no mutable MAC row exists.
             if(events_)RecordOccurrence(2,state.Next().anchor,checkpoint_id,height,expected);
             else {auto anchor=Key(2,state.Next().anchor);for(unsigned i=4;i;--i)anchor.push_back(uint8_t(height>>(8*(i-1))));spool_.Insert(anchor,{});}
-            const auto sets=events_?Commitments(expected,height):Commitments();
-            if(!events_)next_history_sets=sets;
+            if(!events_)history_.AddBlock(state.Nullifiers(),state.Next().anchor);
+            const auto sets=events_?Commitments(expected,height):history_.Sets();
             Require(sets.nullifier_count==state.Next().tree_size&&sets.anchor_references==uint64_t(height)+1-context->activation_height);
             const auto root=ComputeOrchardSelectedStateRoot(
                 {context->domain,context->activation_height,height,context->parent_hash},retirement_,state.Next(),sets,
@@ -120,7 +146,6 @@ private:
             if(old_checkpoint)Require(*old_checkpoint==encoded);
             else {checkpoints_.Set(CheckpointKey(expected),encoded);++next_checkpoint_;}
         }
-        if(!events_)history_sets_=std::move(next_history_sets);
         state_=state.Next();catalog_=std::move(next);header_=block.Header();height_=height;poisoned_=false;return verified;
     }
 public:
@@ -160,6 +185,7 @@ public:
         profile_==consensus::ValidatedOrchardBlock::CaptureProfile();}
     const storage::OrchardStoredState& State()const{Check();Require(state_.has_value());return *state_;}
     const storage::catalog::State& Catalog()const{Check();return catalog_;}
+    uint64_t SpoolPagesRead()const{Check();return spool_.PagesRead();}
 private:
     friend class OrchardSnapshotStore;
     using Bytes=std::vector<uint8_t>;
@@ -237,6 +263,7 @@ private:
         return consensus::ReadOrchardSnapshotNode(*baseline_,id);
     };}
     storage::OrchardCommitmentSets Commitments(const uint256& event_tip={},uint32_t event_height=0)const{
+        Require(events_);
         wallet::detail::RuntimeReplaySpool::ReadSpan view(spool_);
         storage::OrchardCommitmentSets sets;crypto::CSHA256 nf,anchor;
         nf.Write(std::string("ONF1\x01",5));anchor.Write(std::string("OAN1\x01",5));
@@ -249,11 +276,10 @@ private:
                 const auto rows=spool_.NextBatch(space,after);if(rows.empty())break;
                 for(const auto& row:rows){
                 after=row.first;
-                if(events_){Require(row.first.size()==41);if(!ActiveOwner(row.second,event_tip.IsNull()?header_.GetHash():event_tip,event_tip.IsNull()?height_:event_height))continue;}
-                else Require(row.second.empty());
-                if(space==1){Require(row.first.size()==(events_?41u:33u));uint256 hash;std::copy_n(row.first.begin()+1,32,hash.begin());
+                Require(row.first.size()==41);if(!ActiveOwner(row.second,event_tip.IsNull()?header_.GetHash():event_tip,event_tip.IsNull()?height_:event_height))continue;
+                if(space==1){uint256 hash;std::copy_n(row.first.begin()+1,32,hash.begin());
                     Require(!group||*group!=hash);group=hash;nf.Write(hash.data,32);++sets.nullifier_count;}
-                else{Require(row.first.size()==(events_?41u:37u));uint256 hash;std::copy_n(row.first.begin()+1,32,hash.begin());
+                else{uint256 hash;std::copy_n(row.first.begin()+1,32,hash.begin());
                     if(!group||*group!=hash){flush();group=hash;refs=0;}Require(refs<UINT64_MAX);++refs;}
                 }
             }
@@ -270,8 +296,6 @@ private:
     wallet::detail::RuntimeReplayIndex checkpoints_;const bool events_;uint64_t next_checkpoint_=1;
     uint32_t height_;storage::LegacyRetirementRecord retirement_;storage::catalog::State catalog_;
     BlockHeader header_;std::optional<storage::OrchardStoredState> state_;bool poisoned_=false,finished_=false;
-    // Only the already-validated digest/count tuple is retained. The spool
-    // remains the source for the next post-append full commitment scan.
-    std::optional<storage::OrchardCommitmentSets> history_sets_;
+    OrchardHistorySets history_; // Empty in event mode.
 };
 } // namespace dinero

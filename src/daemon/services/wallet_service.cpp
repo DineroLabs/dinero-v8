@@ -221,6 +221,8 @@ bool WalletService::Start() {
             if (chainstate_ && chainstate_->FullArchiveV2LegacySourceClass(*utxo_index)) {
                 wallet_mgr_->MarkFullArchiveV2LegacySource();
                 logger_interface_->info("[WalletService] Full-archive v2 source: incomplete legacy wallets require the offline v3 upgrade");
+            } else if (chainstate_ && chainstate_->FullNodeStartedFromOrchardSnapshot()) {
+                wallet_mgr_->MarkSnapshotV2Source();
             }
             logger_interface_->info("[WalletService] ✅ UTXOIndex set in WalletManager");
         } else {
@@ -247,7 +249,8 @@ bool WalletService::Start() {
         const auto implicit_wallet = !wallets.empty() ? ImplicitDefaultWallet::Create
             : DecideImplicitDefaultWallet(full_archive_v3,
                   chainstate_ && chainstate_->WalletBirthPrecedesSnapshot(actual_blockchain_height),
-                  !chainstate_ || full_archive_v3 || chainstate_->NativeWalletServable(&never_credited));
+                  !chainstate_ || full_archive_v3 || chainstate_->NativeWalletServable(&never_credited),
+                  chainstate_ && chainstate_->FullNodeStartedFromOrchardSnapshot());
         if (wallets.empty() && implicit_wallet == ImplicitDefaultWallet::NoneOnV3Index) {
             // #939: no implicit default wallet on a v3 node; the user creates
             // one explicitly (wallet.createhd), which the native route enrolls.
@@ -260,6 +263,11 @@ bool WalletService::Start() {
             // with wallet.createhd once the node is at its snapshot base.
             logger_interface_->info("[WalletService] No wallets found; the node is still loading its starting "
                                     "snapshot. Create a wallet with wallet.createhd once it has loaded");
+        } else if (wallets.empty() && implicit_wallet == ImplicitDefaultWallet::NoneOnSnapshotNode) {
+            // The first wallet takes this node's only delivery receipt, so an
+            // implicit one would lock out the wallet the user makes next.
+            logger_interface_->info("[WalletService] No wallets found; this node was started from a snapshot and "
+                                    "serves one wallet. Create it with wallet.createhd");
         } else if (wallets.empty() && implicit_wallet == ImplicitDefaultWallet::NoneNeverCredited) {
             logger_interface_->warning("[WalletService] No wallets found and no default wallet was created. " +
                                        never_credited);
@@ -613,6 +621,8 @@ WalletService::CanonicalRecovery WalletService::RecoverActiveWalletFromCanonical
             chainstate_->resumeRuntimeWalletRecoveryIfNeeded(use->Wallet(),index->Index(),expected_session);
         if (!recovered.ok() && use->Wallet().AcquireDatabaseLease()->LegacyV3UpgradeRequired())
             throw std::runtime_error(WalletManager::kLegacyWalletV3UpgradeRequired);
+        if (!recovered.ok() && use->Wallet().AcquireDatabaseLease()->SecondWalletOnSnapshotNode())
+            throw std::runtime_error(WalletManager::kSecondWalletOnSnapshotNode);
         if (!recovered.ok())
             throw std::runtime_error("canonical wallet recovery deferred: checked source, unlocked keys and authenticated store baselines are required");
         return *recovered ? CanonicalRecovery::AppliedPrefix : CanonicalRecovery::NotRequired;

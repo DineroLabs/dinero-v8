@@ -1017,12 +1017,14 @@ TEST(WalletV3NativeInterim, TheSnapshotLifecycleBaseAloneRefusesWalletCreation) 
 // credited. WalletService::Start acts only on this decision.
 TEST(WalletV3NativeInterim, NoImplicitDefaultWalletOnANodeThatCouldNeverCreditIt) {
     using W=WalletService::ImplicitDefaultWallet;
-    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,false,false),W::NoneNeverCredited);
-    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,false,true),W::Create);      // plain archive: as before
-    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(true,false,true),W::NoneOnV3Index);
-    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,true,true),W::NoneWhileSnapshotLoads);
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,false,false,false),W::NoneNeverCredited);
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,false,true,false),W::Create);      // plain archive: as before
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(true,false,true,false),W::NoneOnV3Index);
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,true,true,true),W::NoneWhileSnapshotLoads);
     // A snapshot still loading says "wait", not "never": it may become servable.
-    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,true,false),W::NoneWhileSnapshotLoads);
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,true,false,true),W::NoneWhileSnapshotLoads);
+    // It would take the only place of a node started from a snapshot.
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,false,true,true),W::NoneOnSnapshotNode);
 }
 // A node synced from the first block (v3 index) is where a new wallet belongs.
 TEST(WalletV3NativeInterim, V3CreatesGeneratedWalletsWithThreeAddresses) {
@@ -3092,6 +3094,25 @@ TEST(WalletV3RecoveryRoute, RealSyncSignalsPeerAboveTheTipKeepsWaiting) {
         WalletService::CanonicalRecovery::Deferred);
     EXPECT_TRUE(LegacyBalanceReply(f)["retryable"].asBool());
     EXPECT_EQ(rows(),1) << "a peer above the tip keeps the wallet waiting";
+}
+// Reported heights count until the headers are known, and never after that.
+TEST(WalletV3RecoveryRoute, NetworkHeightFollowsTheHeadersOnceTheyAreKnown) {
+    CanonicalRecoveryFixture f(false,true);
+    auto& chain=*f.f.service;
+    const auto tip=chain.GetActiveTip()->height;
+    const auto headers=chain.GetSyncSnapshot();
+    ASSERT_TRUE(headers.has_best_header);
+    ASSERT_EQ(headers.best_header_height,tip);
+    chain.UpdateNetworkHeight(tip+48);
+    EXPECT_TRUE(chain.IsInIBD());
+    EXPECT_EQ(chain.GetIBDProgress().network_height,tip+48);
+    chain.NoteHeadersComplete();
+    for(const uint32_t reported:{tip+48,tip+5000}) {
+        chain.UpdateNetworkHeight(reported);
+        EXPECT_FALSE(chain.IsInIBD());
+        EXPECT_EQ(chain.GetNetworkHeight(),tip);
+        EXPECT_EQ(chain.GetIBDProgress().network_height,tip);
+    }
 }
 TEST(WalletV3RecoveryRoute, RealSyncSignalsAtTheTipCancel) {
     CanonicalRecoveryFixture f(false,true);

@@ -235,6 +235,10 @@ struct ShieldedStateStartupTestAccess {
     static void SetRetainedSnapshotBaseForPayment(ChainstateService& service, uint32_t height) {
         service.promoted_base_height_ = height;
     }
+    static uint64_t PoolProofChecks(ChainstateService& service) {
+        std::lock_guard<AnnotatedRecursiveMutex> lock(service.activation_mutex_);
+        return service.orchard_pool_proof_checks_;
+    }
     static bool HasBoundaryCache(ChainstateService& service) {
         std::lock_guard lock(service.boundary_parent_cache_mutex_);
         return bool(service.boundary_parent_cache_);

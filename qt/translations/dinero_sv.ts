@@ -12331,6 +12331,126 @@ Kod: %1</translation>
         <source>wait for the current payment to finish</source>
         <translation>vänta tills den pågående betalningen är klar</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Privat saldo</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Uppdatera mina privata mynt</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Flyttar mynten från tiden före bytet så att du kan använda dem. De är fortfarande dina och förblir privata.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>%1 DIN av saldot behöver uppdateras en gång innan du kan använda dem. Mynten är fortfarande dina och förblir privata.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>%1 DIN av saldot uppdateras. Du kan använda dem efter nästa block.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>Plånboken bestämmer den. Du ser den innan något skickas.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>vänta tills dina privata mynt har uppdaterats</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>be mottagaren om en ny privat adress (%1…) eftersom den här är från tiden före bytet</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>vänta på bytet eftersom den här nya privata adressen fungerar först därefter</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>ange en privat adress (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>vänta några block eftersom offentliga betalningar från det privata saldot inte är öppna än</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Nodens svar kunde inte tolkas. Inget skickades.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>Du kan skicka högst %1 DIN i en betalning just nu.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>Det finns inget att använda på det här kontot just nu.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Uppdatera dina privata mynt för att använda resten.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>Du kan använda mer efter nästa block.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Lås upp plånboken och klicka på knappen igen för att fortsätta.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Nodens svar kunde inte tolkas.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>Dina privata mynt är uppdaterade. Du kan använda dem efter nästa block.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Det finns inget att uppdatera.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>Uppdatera %1 DIN i privata mynt?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>De stannar i den här plånboken och förblir privata. Du behåller %1 DIN och betalar %2 DIN i nätverksavgift. Det kan ta en minut.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Uppdatera</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Uppdaterar dina privata mynt — steg %1 av %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Uppdaterar dina privata mynt…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Inte skickad</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Dineros egen skyddade pool, byggd på öppen källkodsteknik från Orchard och Halo 2.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>Privata mynt uppgraderas vid block %1 (om %2 block, %3). Du behöver inte göra något nu. Klicka en gång på ”Uppdatera mina privata mynt” efter det blocket och dela din nya privata adress. En privat betalning som skickas precis innan kanske inte går igenom. Då är mynten fortfarande dina.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Missade bytet — inte skickad</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Utgången — inget skickades</translation>
+    </message>
 </context>
 <context>
     <name>SwapWidget</name>

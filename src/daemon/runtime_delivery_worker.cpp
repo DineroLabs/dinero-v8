@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <iostream>
+#include <utility>
 
 namespace dinero {
 RuntimeDeliveryWorker::RuntimeDeliveryWorker(std::shared_ptr<ChainstateService> source,
@@ -26,7 +27,7 @@ RuntimeDeliveryWorker::RuntimeDeliveryWorker(std::shared_ptr<ChainstateService> 
     if (!source_ || !limits_.intents_per_slice || limits_.intents_per_slice>1024 ||
         limits_.retry_interval<std::chrono::milliseconds(1) ||
         limits_.retry_interval>std::chrono::minutes(1) ||
-        !limits_.legacy_material_limit_bytes ||
+        !limits_.legacy_material_limit_bytes || !limits_.orchard_events_per_pass || !limits_.settled_after_blocks ||
         limits_.legacy_material_limit_bytes>kWalletRecoveryMaterialLimitBytes)
         throw std::invalid_argument("Invalid runtime delivery worker owner or limits");
 }
@@ -197,7 +198,7 @@ void RuntimeDeliveryWorker::RecoverWallet(Report& report,
         stage_.store(Stage::WalletRecovery);
         const auto recovered=full_archive_v3 ?
             source_->resumeRuntimeWalletRecoveryV3IfNeeded(use->Wallet(),index->Index(),session,
-                limits_.legacy_material_limit_bytes,1,&advanced_partial) :
+                limits_.legacy_material_limit_bytes,limits_.orchard_events_per_pass,&advanced_partial) :
             source_->resumeRuntimeWalletRecoveryIfNeeded(use->Wallet(),index->Index(),session,
                 limits_.legacy_material_limit_bytes);
         if (!recovered.ok()){refuse_resource_limit(recovered.status());return;}
@@ -234,7 +235,7 @@ void RuntimeDeliveryWorker::RestoreRetiredLegacyPendingNotes() const {
     if (!wallet::shielded_ops::RestorePendingSpentAfterRetirement(use->Wallet(), &error))
         throw std::runtime_error(error.empty() ? "shielded retirement restore failed" : error);
 }
-bool RuntimeDeliveryWorker::ReconcileSlice(Report& report) const {
+bool RuntimeDeliveryWorker::ReconcileSlice(Report& report,RuntimeOutboxCursor& settled) const {
     report.source_deferred=true;
     for(size_t i=0;i<limits_.intents_per_slice;++i) {
         if (Stopping()) return false;
@@ -244,13 +245,16 @@ bool RuntimeDeliveryWorker::ReconcileSlice(Report& report) const {
         if (report.reorg_head && *report.reorg_head!=read.observed_head) return false;
         report.reorg_head=read.observed_head;
         if (!read.intent) {
-            report.source_deferred=false;report.reorg_eof=true;return false;
+            report.source_deferred=false;report.reorg_eof=true;
+            try {source_->reviewPendingOrchard();} catch(...) {} // Again after the next block.
+            return false;
         }
         if (read.intent->sequence<=report.after_intent.sequence) return false;
         if (report.intents==std::numeric_limits<size_t>::max() ||
             read.entries.size()>std::numeric_limits<size_t>::max()-report.admission_attempts) return false;
         ++report.intents;report.admission_attempts+=read.entries.size();
         for(const auto& entry:read.entries) if(entry.present_after_attempt) ++report.present_after_attempt;
+        if (report.after_intent==settled && read.blocks_above_plan>=limits_.settled_after_blocks) settled=*read.intent;
         report.after_intent=*read.intent;
     }
     report.source_deferred=false;
@@ -260,6 +264,14 @@ void RuntimeDeliveryWorker::Run() noexcept {
     Report pass;VaultObservationCache vault_observation;bool continue_pass=false;uint64_t slices=0;
     std::optional<uint64_t> resource_blocked_session;
     uint64_t recovery_attempts=0;
+    RuntimeOutboxCursor settled; // Plans up to here need no other pass in this run.
+    // A plan can hold thousands of blocks. The next pass waits 20 times as long
+    // as the last one took, so they never take more than a small part of the time.
+    // After a change of the chain it waits only as long: a payment may be able to return.
+    using Clock=std::chrono::steady_clock;
+    Clock::time_point reorg_ended{};Clock::duration reorg_pass{},reorg_took{},reorg_work{};
+    bool postponed=false,changed=false;
+    const auto reorg_due=[&]{return reorg_ended+(changed?1:20)*reorg_took;};
     try {
         for(;;) {
             bool restart=false;
@@ -268,15 +280,18 @@ void RuntimeDeliveryWorker::Run() noexcept {
                 // A bounded v3 prefix just committed and more work is known.
                 // Revisit it promptly while yielding between durable writes;
                 // ordinary no-work and locked-wallet retries keep their normal interval.
-                const auto retry=pass.wallet==WalletOutcome::AdvancedPending?
+                auto retry=pass.wallet==WalletOutcome::AdvancedPending?
                     std::min(limits_.retry_interval,std::chrono::milliseconds(10)):
                     limits_.retry_interval;
+                if (postponed) retry=std::min(retry,std::max(std::chrono::milliseconds(0),
+                    std::chrono::ceil<std::chrono::milliseconds>(reorg_due()-Clock::now())));
                 if (!continue_pass) state_->wake.wait_for(lock,retry,[&]{return state_->stopping||state_->requested;});
                 if (state_->stopping) break;
+                changed|=state_->requested;
                 restart=state_->requested||!continue_pass;state_->requested=false;
             }
             if (restart) {
-                pass=Report{};
+                pass=Report{};pass.after_intent=settled;
                 stage_.store(Stage::WalletPreflight);
                 RecoverWallet(pass,resource_blocked_session,recovery_attempts);
                 if (Stopping()) break;
@@ -287,9 +302,19 @@ void RuntimeDeliveryWorker::Run() noexcept {
                 ObserveVault(pass,vault_observation);
             }
             stage_.store(Stage::Reorg);
-            try {continue_pass=ReconcileSlice(pass);}
-            catch (...) {pass.source_deferred=true;pass.reorg_eof=false;continue_pass=false;}
-            if (slices!=std::numeric_limits<uint64_t>::max())++slices;
+            const auto began=Clock::now();
+            postponed=!continue_pass && began<reorg_due();
+            if (postponed) {
+                try {source_->reviewPendingOrchard();} catch(...) {}
+            } else {
+                if (restart) changed=false;
+                try {continue_pass=ReconcileSlice(pass,settled);}
+                catch (...) {pass.source_deferred=true;pass.reorg_eof=false;continue_pass=false;}
+                const auto ended=Clock::now();reorg_pass+=ended-began;reorg_work+=ended-began;
+                if (!continue_pass) {reorg_ended=ended;reorg_took=std::exchange(reorg_pass,{});}
+                if (slices!=std::numeric_limits<uint64_t>::max())++slices;
+            }
+            pass.reorg_work=reorg_work;
             pass.slices=slices;pass.running=true;
             {std::lock_guard lock(state_->mutex);state_->report=pass;}
             stage_.store(Stage::Idle);

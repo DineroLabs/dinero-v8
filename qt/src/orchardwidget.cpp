@@ -1,5 +1,6 @@
 #include "orchardwidget.h"
 
+#include "chaintiming.h"
 #include "chromestyle.h"
 #include "paycollectpolicy.h"
 #include "rpcclient.h"
@@ -30,6 +31,7 @@ namespace OF = OrchardFlow;
 namespace {
 constexpr int kFormStretch = 3, kCardStretch = 2, kGutter = 12;
 constexpr int kPollMs = 3000;
+constexpr int kPoolBlockSeconds = 60;  // the pool always follows the 60-second release
 constexpr int kAccountDiscoveryReadyMs = 60000;
 // The page ticks every kPollMs, but it only reads the account when a block
 // has arrived since the last read. Every wallet.orchard.* read takes the
@@ -46,6 +48,9 @@ constexpr int kRefusedRetryMs = 2500;
 // when no answer has come for this long is the balance shown as old.
 constexpr int kRefusedShownMs = 10000;
 constexpr int kAccountDiscoveryRetryMs = 15000;
+// How often one step of an update is asked for again while the node is busy
+// with a new block (one attempt every kRefusedRetryMs).
+constexpr int kUpdateAttempts = 24;
 const QString kDash = QString::fromUtf8("—");
 const QString kUnknown = QStringLiteral("Unknown");
 
@@ -145,13 +150,23 @@ void OrchardWidget::setupUi() {
     accountGrid->addWidget(createAccount_, 2, 0, Qt::AlignLeft);
     connect(accountSelector_,&QComboBox::currentIndexChanged,this,&OrchardWidget::onAccountChanged);
 
-    auto* balanceCard = new QGroupBox(tr("Orchard balance"), this);
+    auto* balanceCard = new QGroupBox(tr("Private balance"), this);
     balanceCard->setObjectName("orchardBalanceCard");
     auto* balanceLayout = new QVBoxLayout(balanceCard);
     balance_ = Plain(kUnknown, balanceCard);
     balance_->setObjectName("orchardBalance");
     balance_->setToolTip(tr("Shown as Unknown until the node can report it; never assumed to be zero"));
     balanceLayout->addWidget(balance_);
+    updateHint_ = Muted(QString(), balanceCard);
+    updateHint_->setObjectName("privateUpdateHint");
+    updateHint_->hide();
+    balanceLayout->addWidget(updateHint_);
+    update_ = ChromeButton(tr("Update my private coins"),
+                           tr("Moves the coins from before the switch, so that you can spend them. They stay yours and stay private."),
+                           "privateUpdate", balanceCard);
+    update_->hide();
+    balanceLayout->addWidget(update_, 0, Qt::AlignLeft);
+    connect(update_, &QPushButton::clicked, this, &OrchardWidget::onUpdateCoins);
     auto* row1 = new QHBoxLayout;
     ShareRow(row1, account, balanceCard);
     root->addLayout(row1);
@@ -370,7 +385,8 @@ void OrchardWidget::setupUi() {
 void OrchardWidget::setWalletScope(const QString& walletName) {
     // A request already accepted under the previous binding may still finish
     // for that wallet. New requests must obtain the new selection's binding.
-    const bool unfinished = payment_ && !OF::IsFinal(payment_->state()) && payment_->state() != OF::State::Draft;
+    const bool unfinished = (payment_ && !OF::IsFinal(payment_->state()) && payment_->state() != OF::State::Draft) ||
+        (quoted_ && quoted_->open());
     const QString previous = wallet_;
     ++generation_;  // replies for the previous wallet no longer match
     hideViewingKey();
@@ -381,6 +397,9 @@ void OrchardWidget::setWalletScope(const QString& walletName) {
     accountDiscoveryElapsed_.invalidate();
     {QSignalBlocker blocked(accountSelector_);accountSelector_->clear();}
     activationObserved_ = false;
+    poolOpen_ = withdrawalOpen_ = false;
+    poolHeight_ = 0;
+    forgetPoolActions();
     chain_.clear();
     revision_ = 0;
     balanceRevision_ = 0;
@@ -439,7 +458,7 @@ void OrchardWidget::setWalletUnlocked(bool unlocked) {
 void OrchardWidget::setChain(const QString& chain) {
     if(chain_!=chain)activationObserved_=false;
     chain_ = chain;
-    recipient_->setPlaceholderText(OF::OrchardHrp(chain_) + "1… or " + OF::TransparentHrp(chain_) + "1…");
+    recipient_->setPlaceholderText(OF::PrivateHrp(chain_, poolOpen_) + "1… or " + OF::TransparentHrp(chain_) + "1…");
     updateForm();
 }
 
@@ -457,6 +476,7 @@ void OrchardWidget::send(const QString& shortName, const QString& method, const 
     }
     const auto requestId=shortName=="history" ? historyRequestTag_ : shortName=="cancel" ? cancelOperationId_ :
         shortName=="estimate" ? estimateToken_ :
+        shortName=="payOffer" && offer_ ? offer_->token : shortName=="pay" && quoted_ ? quoted_->quote() :
         (shortName=="queue" || shortName=="finish") && payment_ ? payment_->requestId() : QString();
     const QString tag = OF::ReplyTag::Make(shortName, wallet_, generation_,requestId);
     const auto sendingGeneration=generation_;const auto sendingWallet=wallet_;const auto sendingBinding=walletBinding_;
@@ -473,9 +493,18 @@ bool OrchardWidget::accountKnown() const {
     return false;
 }
 bool OrchardWidget::canChooseAccount() const {
-    return !callInFlight_ && !creatingAccount_ && (!payment_ || OF::IsFinal(payment_->state()));
+    return !callInFlight_ && !creatingAccount_ && !paymentOpen() && !coinUpdate_;
+}
+// One payment at a time: a review that waits for the node, or a payment whose
+// outcome is still open.
+bool OrchardWidget::paymentOpen() const {
+    return (payment_ && !OF::IsFinal(payment_->state())) || (quoted_ && quoted_->open()) || offer_;
+}
+void OrchardWidget::forgetPoolActions() {
+    coinUpdate_.reset();offer_.reset();quoted_.reset();needsUpdate_=updating_=tooSmall_=0;
 }
 void OrchardWidget::clearAccountView() {
+    forgetPoolActions();
     clearHistory("History unknown");
     revision_=balanceRevision_=0;operationsSnapshot_.reset();
     operationsInFlight_=balanceInFlight_=false;forgetBalance();
@@ -503,7 +532,7 @@ void OrchardWidget::onAccountChanged(int index) {
     hideViewingKey();
     account_=next.account;accountSelected_=true;accountsInFlight_=false;activationInFlight_=false;
     payment_.reset();clearAccountView();revision_=next.revision;
-    if(OF::LooksLikeOrchardAddress(next.firstReceiveAddress,chain_)) {
+    if(OF::LooksLikePrivateAddress(next.firstReceiveAddress,chain_,poolOpen_)) {
         receiveAddress_->setText(next.firstReceiveAddress);
         receiveAddress_->setVisible(true);copyAddress_->setVisible(true);
     }
@@ -603,7 +632,7 @@ bool OrchardWidget::discoveryReady() const {
 bool OrchardWidget::hasOtherPendingOperation() const {
     if(!discoveryReady())return true;
     for(const auto& op:operationsSnapshot_->operations)
-        if(op.outcome!="confirmed" && (!payment_ || op.operationId!=payment_->requestId()))return true;
+        if(op.outcome!="confirmed" && !op.missedSwitch && (!payment_ || op.operationId!=payment_->requestId()))return true;
     return false;
 }
 const OC::Operation* OrchardWidget::selectedResumableOperation() const {
@@ -682,7 +711,7 @@ QString OrchardWidget::estimateIntentKey() const {
     const QString mode = mode_->currentData().toString();
     const QString to = recipient_->text().trimmed();
     const auto amount = OF::ParseDin(amount_->text());
-    if (mode == "shield" || !amount || wallet_.isEmpty() || !OC::ValidBinding(walletBinding_) || !unlocked_ ||
+    if (mode == "shield" || poolOpen_ || !amount || wallet_.isEmpty() || !OC::ValidBinding(walletBinding_) || !unlocked_ ||
         !activationObserved_ || !accountKnown() || revision_ == 0) return {};
     if (mode == "unshield" ? !OF::LooksLikeTransparentAddress(to, chain_) : !OF::LooksLikeOrchardAddress(to, chain_)) return {};
     // The note is not part of the key on purpose: every Orchard output carries
@@ -703,8 +732,24 @@ void OrchardWidget::onEstimateDue() {
     send("estimate", OC::kEstimateFee, OC::EstimateParams(r));
 }
 void OrchardWidget::updateForm() {
+    const bool walletReady = unlocked_ && accountKnown() && OC::ValidBinding(walletBinding_);
+    update_->setVisible(poolOpen_ && (needsUpdate_ || coinUpdate_));
+    update_->setEnabled(walletReady && !coinUpdate_ && !paymentOpen());
+    QStringList hints;
+    if (needsUpdate_)
+        hints << tr("%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.").arg(OF::FormatDin(needsUpdate_));
+    else if (updating_)
+        hints << tr("%1 DIN of it is being updated. You can spend it after the next block.").arg(OF::FormatDin(updating_));
+    if (tooSmall_)
+        hints << tr("%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.").arg(OF::FormatDin(tooSmall_));
+    updateHint_->setText(hints.join(" "));
+    updateHint_->setVisible(poolOpen_ && !hints.isEmpty());
     const QString mode = mode_->currentData().toString();
     const QString to = recipient_->text().trimmed();
+    // From the switch on the wallet picks the fee of what it sends privately.
+    const bool quotes = poolOpen_ && mode != "shield";
+    fee_->setEnabled(!quotes);
+    fee_->setToolTip(quotes ? tr("The wallet sets it. You see it before anything is sent.") : tr("Network fee in DIN"));
     // A different payment: what the node said about the previous one no
     // longer applies. Ask again once the fields have settled.
     if (const QString key = estimateIntentKey(); key != estimateKey_) {
@@ -718,16 +763,24 @@ void OrchardWidget::updateForm() {
     else if (!unlocked_) blocker = tr("unlock the wallet");
     else if (!accountKnown()) blocker = tr("discover and select an Orchard account");
     else if (revision_ == 0) blocker = tr("wait for the account state");
-    else if (payment_ && !OF::IsFinal(payment_->state())) blocker = tr("wait for the current payment to finish");
+    else if (paymentOpen()) blocker = tr("wait for the current payment to finish");
+    else if (coinUpdate_) blocker = tr("wait until your private coins are updated");
     else if (!discoveryReady()) blocker = tr("wait for saved-payment discovery");
-    else if (hasOtherPendingOperation()) blocker = tr("check the saved payments before starting another");
+    else if (!quotes && hasOtherPendingOperation()) blocker = tr("check the saved payments before starting another");
     else if (to.isEmpty()) blocker = tr("enter who receives it");
-    else if (mode != "unshield" && !OF::LooksLikeOrchardAddress(to, chain_))
-        blocker = tr("enter an Orchard address (%1…)").arg(OF::OrchardHrp(chain_) + "1");
+    else if (mode != "unshield" && poolOpen_ && OF::LooksLikeOrchardAddress(to, chain_))
+        blocker = tr("ask the recipient for a new private address (%1…): this one is from before the switch")
+                      .arg(OF::PrivateHrp(chain_, true) + "1");
+    else if (mode != "unshield" && !poolOpen_ && OF::LooksLikePrivateAddress(to, chain_, true))
+        blocker = tr("wait for the switch: this new private address works from then on");
+    else if (mode != "unshield" && !OF::LooksLikePrivateAddress(to, chain_, poolOpen_))
+        blocker = tr("enter a private address (%1…)").arg(OF::PrivateHrp(chain_, poolOpen_) + "1");
     else if (mode == "unshield" && !OF::LooksLikeTransparentAddress(to, chain_))
         blocker = tr("enter a public address (%1…)").arg(OF::TransparentHrp(chain_) + "1");
     else if (!OF::ParseDin(amount_->text())) blocker = tr("enter an amount in DIN (up to 8 decimals)");
-    else if (!ParseFee(fee_->text())) blocker = tr("enter the fee in DIN");
+    else if (quotes && mode == "unshield" && !withdrawalOpen_)
+        blocker = tr("wait a few blocks: public payments from the private balance are not open yet");
+    else if (!quotes && !ParseFee(fee_->text())) blocker = tr("enter the fee in DIN");
     else if (estimateInsufficient_) blocker = tr("lower the amount: this account cannot cover it plus the network fee");
     else if (estimatedFeeUna_ && *ParseFee(fee_->text()) < *estimatedFeeUna_)
         blocker = tr("raise the fee to at least %1 DIN (the network minimum for this payment)").arg(OF::FormatDin(*estimatedFeeUna_));
@@ -773,8 +826,18 @@ void OrchardWidget::onReview() {
     const QString mode = mode_->currentData().toString();
     const auto amount = OF::ParseDin(amount_->text());
     const auto fee = ParseFee(fee_->text());
-    if (!amount || !fee || revision_ == 0 || !unlocked_ || !activationObserved_ ||
-        !OC::ValidBinding(walletBinding_) || !discoveryReady() || hasOtherPendingOperation() || (payment_ && !OF::IsFinal(payment_->state()))) return;
+    if (!amount || revision_ == 0 || !unlocked_ || !activationObserved_ ||
+        !OC::ValidBinding(walletBinding_) || !discoveryReady() || paymentOpen() || coinUpdate_) return;
+    if (poolOpen_ && mode != "shield") {
+        // The node names the fee first; the review follows its answer.
+        offer_ = PendingOffer{mode, OC::NewRequestId(), {recipient_->text().trimmed(), *amount, memo_->text().toUtf8()}};
+        QJsonObject wanted{{"account", qint64(account_)}, {"address", offer_->to.address}, {"amount_una", qint64(*amount)}};
+        if (mode == "send" && !offer_->to.memo.isEmpty()) wanted["memo_hex"] = QString::fromLatin1(offer_->to.memo.toHex());
+        updateForm();
+        send("payOffer", mode == "send" ? OC::kPaymentOffer : OC::kWithdrawalOffer, wanted);
+        return;
+    }
+    if (!fee || hasOtherPendingOperation()) return;
     const auto reviewedGeneration=generation_;
     const auto reviewedBinding=walletBinding_;
     OC::Request r;
@@ -787,35 +850,151 @@ void OrchardWidget::onReview() {
     if (mode == "unshield") r.outputs = {to};
     else r.payments = {to};
 
-    QMessageBox box(this);
-    box.setWindowTitle(tr("Review payment"));
-    box.setIcon(QMessageBox::Information);
-    box.setText("<b>" + (mode == "shield" ? tr("Shield %1 DIN") : mode == "send" ? tr("Send %1 DIN privately")
-                                                                                    : tr("Unshield %1 DIN"))
-                            .arg(OF::FormatDin(*amount)) + "</b>");
-    box.setInformativeText(
-        QStringLiteral("<table style='border-spacing: 6px;'><tr><td><b>%1</b></td><td dir='ltr'>%2</td></tr>"
-                       "<tr><td><b>%3</b></td><td dir='ltr'>%4 DIN</td></tr></table><br>%5")
-            .arg(tr("To:").toHtmlEscaped(), to.address.toHtmlEscaped(), tr("Fee:").toHtmlEscaped(),
-                 OF::FormatDin(*fee), tr("Building the private proof can take a while. The payment counts "
-                                         "only once it is submitted and confirmed.").toHtmlEscaped()));
-    QPushButton* go = box.addButton(tr("Send payment"), QMessageBox::AcceptRole);
-    auto* cancel = box.addButton(QMessageBox::Cancel);
-    cancel->setText(tr("Cancel"));
-    box.setDefaultButton(cancel);
-    box.exec();
-    if (box.clickedButton() != go) return;
+    if (!confirmPayment(mode, to, *fee)) return;
     // A modal dialog processes wallet-switch events. Approval is for the
     // captured selection only; never retarget its payment after the dialog.
     if (reviewedGeneration!=generation_ || reviewedBinding!=walletBinding_ ||
-        !unlocked_ || !activationObserved_ || !discoveryReady() || hasOtherPendingOperation() ||
-        (payment_ && !OF::IsFinal(payment_->state()))) {
+        !unlocked_ || !activationObserved_ || !discoveryReady() || hasOtherPendingOperation() || paymentOpen()) {
         showStatus(tr("Wallet selection changed; review the payment again."),true);return;
     }
     startPayment(std::move(r));
 }
 
+bool OrchardWidget::confirmPayment(const QString& mode, const OC::Recipient& to, quint64 fee) {
+    QMessageBox box(this);
+    box.setWindowTitle(tr("Review payment"));
+    box.setIcon(QMessageBox::Information);
+    box.setText("<b>" + (mode == "shield" ? tr("Shield %1 DIN") : mode == "send" ? tr("Send %1 DIN privately")
+                                                                                    : tr("Unshield %1 DIN"))
+                            .arg(OF::FormatDin(to.amountUna)) + "</b>");
+    box.setInformativeText(
+        QStringLiteral("<table style='border-spacing: 6px;'><tr><td><b>%1</b></td><td dir='ltr'>%2</td></tr>"
+                       "<tr><td><b>%3</b></td><td dir='ltr'>%4 DIN</td></tr></table><br>%5")
+            .arg(tr("To:").toHtmlEscaped(), to.address.toHtmlEscaped(), tr("Fee:").toHtmlEscaped(),
+                 OF::FormatDin(fee), tr("Building the private proof can take a while. The payment counts "
+                                        "only once it is submitted and confirmed.").toHtmlEscaped()));
+    QPushButton* go = box.addButton(tr("Send payment"), QMessageBox::AcceptRole);
+    auto* cancel = box.addButton(QMessageBox::Cancel);
+    cancel->setText(tr("Cancel"));
+    box.setDefaultButton(cancel);
+    box.exec();
+    return box.clickedButton() == go;
+}
+
+void OrchardWidget::onPaymentOffer(const QJsonValue& result) {
+    const auto asked = *offer_;
+    offer_.reset();
+    updateForm();
+    const auto offer = OC::ParsePaymentOffer(result, asked.to.address, asked.to.amountUna);
+    if (!offer) {
+        showStatus(FriendlyError(OC::InBandError(result).value_or(tr("The node's answer was not understood. Nothing was sent."))), true);
+        return;
+    }
+    if (offer->quote.isEmpty()) {
+        QString text = offer->largest ? tr("You can send at most %1 DIN in one payment now.").arg(OF::FormatDin(offer->largest))
+                                      : tr("There is nothing to spend in this account now.");
+        if (needsUpdate_) text += " " + tr("Update your private coins to use the rest.");
+        if (offer->waiting || updating_) text += " " + tr("More can be spent after the next block.");
+        showStatus(text, true);
+        return;
+    }
+    const auto generation = generation_;
+    const auto binding = walletBinding_;
+    if (!confirmPayment(asked.mode, asked.to, offer->fee)) return;
+    // The dialog processes events: act only on the same wallet and account.
+    if (generation != generation_ || binding != walletBinding_ || !unlocked_ || !accountKnown() || paymentOpen() || coinUpdate_) {
+        showStatus(tr("Wallet selection changed; review the payment again."), true);
+        return;
+    }
+    QJsonObject reviewed{{"account", qint64(account_)}, {"address", asked.to.address},
+                         {"amount_una", qint64(asked.to.amountUna)}, {"quote", offer->quote}};
+    if (asked.mode == "send" && !asked.to.memo.isEmpty()) reviewed["memo_hex"] = QString::fromLatin1(asked.to.memo.toHex());
+    payment_.reset();
+    quoted_.emplace(asked.mode == "send" ? OC::kPay : OC::kWithdraw, reviewed);
+    sendQuoted();
+}
+void OrchardWidget::sendQuoted() {
+    showStatus({}, false);
+    showPayment();
+    updateForm();
+    send("pay", quoted_->method(), quoted_->params());
+}
+
+// --- One press moves every coin from before the switch -----------------------
+void OrchardWidget::onUpdateCoins() {
+    if (!poolOpen_ || coinUpdate_ || paymentOpen() || !unlocked_ || !accountKnown()) return;
+    coinUpdate_.emplace();
+    updateForm();
+    askForUpdate();
+}
+void OrchardWidget::askForUpdate() { send("updateOffer", OC::kUpdateOffer, OC::AccountParams(account_)); }
+void OrchardWidget::stopUpdate(const QString& text, bool error) {
+    coinUpdate_.reset();
+    showStatus(text, error);
+    refreshOperations();
+    refreshBalance();
+    updateForm();
+}
+// Asking again is always safe: coins that are on their way are not offered twice.
+void OrchardWidget::updateTryAgain(const QString& problem) {
+    if (++coinUpdate_->attempts > kUpdateAttempts) return stopUpdate(FriendlyError(problem), true);
+    const auto generation = generation_;
+    QTimer::singleShot(kRefusedRetryMs, this, [this, generation] {
+        if (generation == generation_ && coinUpdate_ && unlocked_ && accountKnown()) askForUpdate();
+        else if (generation == generation_ && coinUpdate_) stopUpdate(tr("Unlock the wallet and press the button again to go on."), true);
+    });
+}
+void OrchardWidget::onUpdateOffer(const QJsonValue& result) {
+    const auto offer = OC::ParseUpdateOffer(result);
+    if (!offer) {
+        const auto error = OC::InBandError(result).value_or(tr("The node's answer was not understood."));
+        return OrchardDisplay::stillCatchingUp(error) ? updateTryAgain(error) : stopUpdate(FriendlyError(error), true);
+    }
+    if (offer->quote.isEmpty())
+        return stopUpdate(coinUpdate_->done ? tr("Your private coins are updated. You can spend them after the next block.")
+                                            : tr("There is nothing to update."), false);
+    if (!coinUpdate_->approved || offer->fee > coinUpdate_->feeLeft) {
+        QMessageBox box(this);
+        box.setWindowTitle(tr("Update my private coins"));
+        box.setIcon(QMessageBox::Information);
+        box.setText(tr("Update %1 DIN of private coins?").arg(OF::FormatDin(offer->totalReceiving + offer->totalFee)));
+        box.setInformativeText(tr("They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. "
+                                  "This can take a minute.")
+                                   .arg(OF::FormatDin(offer->totalReceiving), OF::FormatDin(offer->totalFee)));
+        auto* go = box.addButton(tr("Update"), QMessageBox::AcceptRole);
+        auto* cancel = box.addButton(QMessageBox::Cancel);
+        cancel->setText(tr("Cancel"));
+        box.setDefaultButton(cancel);
+        const auto generation = generation_;
+        box.exec();
+        // The dialog processes events: another wallet or account ends this update.
+        if (generation != generation_ || !coinUpdate_) return;
+        if (box.clickedButton() != go) return stopUpdate({}, false);
+        if (!unlocked_ || !accountKnown()) return stopUpdate(tr("Unlock the wallet and press the button again to go on."), true);
+        coinUpdate_->approved = true;
+        coinUpdate_->feeLeft = offer->totalFee;
+        coinUpdate_->steps = coinUpdate_->done + offer->count;
+    }
+    coinUpdate_->fee = offer->fee;
+    showStatus(coinUpdate_->steps > 1 ? tr("Updating your private coins — step %1 of %2…").arg(coinUpdate_->done + 1).arg(coinUpdate_->steps)
+                                      : tr("Updating your private coins…"), false);
+    send("update", OC::kUpdate, {{"account", qint64(account_)}, {"quote", offer->quote}});
+}
+void OrchardWidget::onUpdateSent(const QJsonValue& result) {
+    if (OC::ParseSent(result)) {
+        coinUpdate_->feeLeft -= coinUpdate_->fee;
+        ++coinUpdate_->done;
+        coinUpdate_->attempts = 0;
+        return askForUpdate();
+    }
+    const auto error = OC::InBandError(result).value_or(tr("The node's answer was not understood."));
+    if (OrchardDisplay::stillCatchingUp(error) || result.toObject().value("error_code").toString() == "quote_changed")
+        return updateTryAgain(error);
+    stopUpdate(FriendlyError(error), true);
+}
+
 void OrchardWidget::startPayment(OC::Request request) {
+    quoted_.reset();
     payment_ = std::make_unique<OF::OrchardPayment>(std::move(request));
     callInFlight_ = false;
     advance();
@@ -907,6 +1086,11 @@ void OrchardWidget::onPoll() {
 }
 
 void OrchardWidget::onRetry() {
+    if (quoted_) {
+        if (!quoted_->canRetry() || !accountKnown() || !unlocked_ || !OC::ValidBinding(walletBinding_)) return;
+        quoted_->onRetry();
+        return sendQuoted();
+    }
     if (!payment_ || !payment_->canRetry() || callInFlight_ || !accountKnown() || !unlocked_ || !activationObserved_ || !OC::ValidBinding(walletBinding_)) return;
     payment_->adoptRevision(revision_);
     if(!payment_->authorizeRetry())return;
@@ -919,6 +1103,17 @@ void OrchardWidget::onRetry() {
 }
 
 void OrchardWidget::showPayment() {
+    if (quoted_) {
+        const auto s = quoted_->state();
+        paymentState_->setText(s == OF::State::Archived ? tr("Not sent") : OF::Label(s));
+        paymentState_->setStyleSheet(PayCollectPolicy::pillStyle(ToneOf(s)));
+        QStringList lines;
+        if (!quoted_->detail().isEmpty()) lines << FriendlyError(quoted_->detail());
+        if (!quoted_->txid().isEmpty()) lines << "Transaction: " + quoted_->txid();
+        paymentDetail_->setText(lines.join("\n"));
+        retry_->setVisible(quoted_->canRetry());
+        return;
+    }
     if (!payment_) {
         paymentState_->setText(tr("No payment in progress"));
         paymentState_->setStyleSheet(PayCollectPolicy::pillStyle(Tone::Neutral));
@@ -946,6 +1141,8 @@ void OrchardWidget::onRpcResult(const QString& method, const QJsonValue& result)
     if(tag->method=="txdetail" && tag->requestId!=detailTxid_)return;
     if(tag->method=="cancel" && (cancelOperationId_.isEmpty() || tag->requestId!=cancelOperationId_))return;
     if(tag->method=="estimate" && (estimateToken_.isEmpty() || tag->requestId!=estimateToken_))return;
+    if(tag->method=="payOffer" && (!offer_ || tag->requestId!=offer_->token))return;
+    if(tag->method=="pay" && (!quoted_ || tag->requestId!=quoted_->quote()))return;
     handle(tag->method, result);
 }
 
@@ -962,6 +1159,8 @@ void OrchardWidget::onRpcErrorDetailed(const QString& method, int, const QString
     if(tag->method=="txdetail" && tag->requestId!=detailTxid_)return;
     if(tag->method=="cancel" && (cancelOperationId_.isEmpty() || tag->requestId!=cancelOperationId_))return;
     if(tag->method=="estimate" && (estimateToken_.isEmpty() || tag->requestId!=estimateToken_))return;
+    if(tag->method=="payOffer" && (!offer_ || tag->requestId!=offer_->token))return;
+    if(tag->method=="pay" && (!quoted_ || tag->requestId!=quoted_->quote()))return;
     QJsonObject failure{{"error", message}};
     const auto detail = data.toObject().value("orchard").toObject();
     auto token = [](const QJsonValue& value, int limit) {
@@ -991,12 +1190,29 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
     if(shortName=="activation")activationInFlight_=false;
     const auto object=result.toObject();
     if (object.value("error_code").toString().startsWith("wallet_binding_")) {
-        walletBinding_.clear();accountsSnapshot_.reset();callInFlight_=false;poll_->stop();forgetBalance();
+        walletBinding_.clear();accountsSnapshot_.reset();coinUpdate_.reset();offer_.reset();callInFlight_=false;poll_->stop();forgetBalance();
         clearHistory("History unavailable — wallet binding changed");
         showStatus("Wallet selection changed; reopen this wallet before retrying.",true);
         updateForm();return;
     }
 
+    if (shortName == "payOffer") return onPaymentOffer(result);
+    if (shortName == "pay") {
+        quoted_->onReply(result);
+        if (quoted_->state() == OF::State::Submitted) {
+            amount_->clear();
+            memo_->clear();
+            refreshOperations();
+            refreshBalance();
+        }
+        showPayment();
+        updateForm();
+        return;
+    }
+    if (shortName == "updateOffer" || shortName == "update") {
+        if (!coinUpdate_) return;
+        return shortName == "update" ? onUpdateSent(result) : onUpdateOffer(result);
+    }
     if(shortName=="estimate") {
         // Only for the payment that is still on the form (the reply guard
         // dropped anything older). A node that does not know the request, or
@@ -1123,7 +1339,7 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
             accountStatus_->setText(tr("Selected account is missing — reopen the wallet"));
             showStatus("The selected account is no longer reported. Earlier payments may still complete; check them before paying again.",true);
         } else if(selected>=0 && receiveAddress_->text().isEmpty() &&
-                  OF::LooksLikeOrchardAddress(catalog->accounts[selected].firstReceiveAddress,chain_)) {
+                  OF::LooksLikePrivateAddress(catalog->accounts[selected].firstReceiveAddress,chain_,poolOpen_)) {
             // Account creation and first receiver issuance can be observed in
             // separate catalog reads. Fill the receiver on a later refresh
             // without replacing a newer address the user has requested.
@@ -1135,11 +1351,28 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
         updateForm();return;
     }
     if (shortName=="activation") {
+        withdrawalOpen_=object.value("dinero_withdrawal_active").toBool();
+        if(const bool open=object.value("dinero_migration_active").toBool();open!=poolOpen_) {
+            // Private addresses change with the switch: show the account's address anew.
+            poolOpen_=open;
+            receiveAddress_->clear();receiveAddress_->setVisible(false);copyAddress_->setVisible(false);
+            recipient_->setPlaceholderText(OF::PrivateHrp(chain_, poolOpen_) + "1… or " + OF::TransparentHrp(chain_) + "1…");
+            refreshAccounts();refreshBalance();
+        }
         const auto observed=OC::ParseActivation(result,chain_);
         const auto state=observed?observed->state:QString();
         activationObserved_=observed && observed->activeAtTip && observed->walletBackend && observed->nodeSupported;
         auto* intro=findChild<QLabel*>("orchardIntro");
-        if (intro) intro->setText(activationObserved_ ? tr("Orchard rules are active.")
+        poolHeight_=OC::ReadUna(object.value("dinero_migration_height")).value_or(0);
+        const auto left=observed && poolHeight_>observed->tipHeight ? qint64(poolHeight_-observed->tipHeight) : 0;
+        if (intro) intro->setText(activationObserved_ && poolOpen_
+                ? tr("Dinero's own shielded pool, built on the open-source Orchard and Halo 2 technology.")
+            : activationObserved_ && left
+                ? tr("Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. "
+                     "After that block, press “Update my private coins” once and give out your new private address. "
+                     "A private payment sent just before it may not go through; its coins then stay yours.")
+                      .arg(poolHeight_).arg(left).arg(formatApproxSeconds(left * kPoolBlockSeconds))
+            : activationObserved_ ? tr("Orchard rules are active.")
             : observed && !observed->nodeSupported ? observed->nodeNotice
             : state=="unscheduled" ? "Orchard activation is not scheduled on this node."
             : state=="scheduled" ? "Orchard is scheduled but not active on this node."
@@ -1152,7 +1385,7 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
         if(shortName=="create")creatingAccount_=false;
         const auto r = OC::ParseAccount(result,shortName=="create");
         if (!r || (creating ? r->account!=0 : !accountKnown() || r->account!=account_) || r->revision<revision_ || r->revision<balanceRevision_ ||
-            !OF::LooksLikeOrchardAddress(r->address,chain_))
+            !(OF::LooksLikePrivateAddress(r->address,chain_,false) || OF::LooksLikePrivateAddress(r->address,chain_,true)))
             return showStatus(FriendlyError(OC::InBandError(result).value_or("Unexpected account reply")), true);
         if(r->revision>balanceRevision_)balanceNoLongerCurrent();
         if(creating){account_=r->account;accountSelected_=true;accountsSnapshot_.reset();refreshAccounts();}
@@ -1193,24 +1426,41 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
         revision_ = r->accountRevision;
         operationsSnapshot_=*r;
         accountStatus_->setText(r->syncing() ? QString("Ready — synchronizing") : QString("Ready"));
-        operations_->setRowCount(r->operations.size());
+        const int saved=r->operations.size(), made=r->transactions.size();
+        operations_->setRowCount(saved+made+r->expired.size());
+        const auto row=[this](int i,const QString& what,const QString& state,const QString& txid) {
+            operations_->setItem(i, 0, new QTableWidgetItem(what));
+            operations_->setItem(i, 1, new QTableWidgetItem(state));
+            operations_->setItem(i, 2, new QTableWidgetItem(txid.isEmpty() ? kDash : txid.left(16) + QString::fromUtf8("…")));
+        };
         for (int i = 0; i < r->operations.size(); ++i) {
             const auto& op = r->operations[i];
-            const QString state = op.outcome == "confirmed" ? QString("Confirmed (block %1)").arg(op.height)
+            const QString state = op.missedSwitch ? tr("Missed the switch — not sent")
+                                  : op.outcome == "confirmed" ? QString("Confirmed (block %1)").arg(op.height)
                                   : op.outcome == "conflicted" ? QString("Conflicted")
                                   : op.durableState == "signed" ? QString("Signed — not confirmed")
                                                                 : QString("Queued");
-            operations_->setItem(i, 0, new QTableWidgetItem(op.operationId.left(12) + QString::fromUtf8("…")));
-            operations_->setItem(i, 1, new QTableWidgetItem(state));
-            operations_->setItem(i, 2, new QTableWidgetItem(op.txid.isEmpty() ? kDash : op.txid.left(16) + QString::fromUtf8("…")));
+            row(i, op.operationId.left(12) + QString::fromUtf8("…"), state, op.txid);
         }
-        operations_->setVisible(!r->operations.isEmpty());
-        operationsEmpty_->setVisible(r->operations.isEmpty());
-        operationDetail_->setVisible(!r->operations.isEmpty());
+        for (int i = 0; i < made; ++i) {
+            const auto& t = r->transactions[i];
+            row(saved + i, OrchardDisplay::transactionKind(t), OrchardDisplay::transactionState(t), t.txid);
+        }
+        for (int i = 0; i < r->expired.size(); ++i)
+            row(saved + made + i, r->expired[i].operationId.left(12) + QString::fromUtf8("…"),
+                tr("Expired — nothing was sent"), r->expired[i].txid);
+        const bool any = operations_->rowCount() > 0;
+        operations_->setVisible(any);
+        operationsEmpty_->setVisible(!any);
+        operationDetail_->setVisible(any);
         showOperationDetail();
         if (payment_) {
             payment_->onOperations(*r);
             advance();
+        }
+        if (quoted_) {
+            quoted_->onOperations(*r);
+            showPayment();
         }
         updateForm();
     } else if (shortName == "balance") {
@@ -1224,6 +1474,7 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
         }
         if(b) {
             refusedSince_.invalidate();
+            needsUpdate_=b->needsUpdate;updating_=b->updating;tooSmall_=b->tooSmall;updateForm();
             lastBalance_=OrchardDisplay::KnownBalance{b->confirmed,b->height,b->caughtUp,true};
             showBalance();
             balance_->setToolTip(QString("At the wallet checkpoint: %1 DIN reserved; %2 DIN unreserved. This is not a spendability guarantee.")
@@ -1285,6 +1536,14 @@ const OC::Operation* OrchardWidget::selectedOperation() const {
 // and, once it has a transaction, what the chain says about that transaction.
 void OrchardWidget::showOperationDetail() {
     const auto* op=selectedOperation();
+    const int row=operations_->currentRow()-(operationsSnapshot_?int(operationsSnapshot_->operations.size()):0);
+    if(!op && operationsSnapshot_ && row>=0 && row<operationsSnapshot_->transactions.size() &&
+       operations_->selectionModel()->isRowSelected(operations_->currentRow(),QModelIndex())) {
+        const auto lines=OrchardDisplay::transactionDetail(operationsSnapshot_->transactions[row]);
+        operationDetail_->setText(lines.join("\n"));
+        operationDetail_->setMinimumHeight(operationDetail_->fontMetrics().lineSpacing()*int(lines.size())+24);
+        return;
+    }
     if(!op) {
         operationDetail_->setText(tr("Select an operation above to see its details."));
         operationDetail_->setMinimumHeight(0);

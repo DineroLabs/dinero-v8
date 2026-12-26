@@ -3,6 +3,7 @@
 #include "daemon/interfaces/ingress_types.h"
 #include <span>
 #include <map>
+#include <set>
 
 namespace dinero {
 // Borrowed only during a selected-chain/pool-owned validation call. The wire
@@ -18,6 +19,13 @@ struct MempoolOrchardValidation {
     uint64_t fee = 0;
     std::vector<uint8_t> proof_root; // Nonempty only after exact selected proof validation.
 };
+// Waiting private bodies that the block after this parent could not take.
+struct MempoolOrchardReview {
+    bool complete = false; // Without it nothing below may be used.
+    uint32_t parent_height = 0;
+    std::set<uint256> unusable; // Its coin, note or tree root is not in this chain.
+};
+struct MempoolBlockUse { uint32_t bundles = 0, actions = 0, sigops = 0; };
 struct MempoolSelectionValidation {
     TxAcceptResult result = TxAcceptResult::Rejected(TxRejectCode::UNAVAILABLE,
         "Selected mixed-family validator unavailable");
@@ -49,6 +57,10 @@ public:
         }
         return ValidateOrchard(incoming.body, bodies);
     }
+    // A first, cheap look at a block's limits; false if they have no room for
+    // this body. ValidateBlockSelection decides.
+    virtual bool AddToBlock(const MempoolTransaction&, MempoolBlockUse&) { return true; }
+    virtual MempoolOrchardReview ReviewOrchardWithProofs(std::span<const MempoolProofView>) { return {}; }
 
     virtual MempoolSelectionValidation ValidateBlockSelection(
         std::span<const MempoolTransaction>, uint32_t) { return {}; }

@@ -492,6 +492,11 @@ private:
 
     std::mutex header_refresh_mutex_;
     std::unordered_map<std::string, daemon::HeaderRefreshState> header_refresh_states_;
+    // The last block a peer announced before we had its header. The peer was
+    // credited with a guessed height; the header tells the real one.
+    struct AnnouncedBlock { uint256 hash; uint32_t guessed_height = 0; };
+    std::unordered_map<std::string, AnnouncedBlock> announced_blocks_;
+    void SettleAnnouncedHeights();
     std::chrono::milliseconds header_refresh_minimum_interval_{std::chrono::seconds(1)};
     bool SendHeadersRefreshNow(const std::string& peer_addr);
 
@@ -539,6 +544,9 @@ private:
     std::chrono::seconds staleness_threshold_{std::chrono::seconds(600)};
     std::chrono::seconds staleness_getheaders_interval_{std::chrono::seconds(60)};
     void MaybeRecoverStaleTip(std::chrono::steady_clock::time_point now);
+    // Offers the waiting payments to all peers again, and saves them.
+    void MaybeRepeatWaitingPayments(std::chrono::steady_clock::time_point now);
+    std::chrono::steady_clock::time_point last_payment_repeat_{std::chrono::steady_clock::now()};
 
     // Event-driven catch-up: if a peer later advertises or validates to a
     // height above our current header view, ask that peer immediately instead

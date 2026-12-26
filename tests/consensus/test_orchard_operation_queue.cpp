@@ -95,6 +95,7 @@ int main(int argc, char **argv) {
     QueueReject([&] { (void)wrong.SetReady(id, auth); });
     const auto encoded = ready.Encode();
     const auto verified_before = OrchardOperationQueue::ProofVerificationsRun();
+    const auto checked_before = OrchardOperationQueue::EntryChecksRun();
     auto restored = OrchardOperationQueue::Restore(encoded, f.domain);
     Require(restored.Entries().at(id).transaction ==
             ready.Entries().at(id).transaction);
@@ -107,6 +108,21 @@ int main(int argc, char **argv) {
       Require(OrchardOperationQueue::Restore(encoded, f.domain).Entries().at(id).transaction ==
               ready.Entries().at(id).transaction);
     Require(OrchardOperationQueue::ProofVerificationsRun() == verified_before + 1);
+    // Nor any other check of the entry: a wallet restores hundreds of old
+    // states for one request, and every one holds the same waiting entries.
+    Require(OrchardOperationQueue::EntryChecksRun() == checked_before + 1);
+    // What was remembered covers these exact bytes in this domain, nothing else.
+    {
+      auto moved = std::vector<uint8_t>(encoded.Bytes().begin(), encoded.Bytes().end());
+      auto elsewhere = f.domain;
+      elsewhere.branch_id ^= 1;
+      for (size_t i = 0; i < 4; ++i) moved[8 + 1 + 32 + i] = uint8_t(elsewhere.branch_id >> (8 * i));
+      QueueReject([&] { (void)OrchardOperationQueue::Restore(WalletStateBytes(moved), elsewhere); });
+      auto message = std::vector<uint8_t>(encoded.Bytes().begin(), encoded.Bytes().end());
+      message[8 + 1 + 32 + 4 + 4 + 32 + 1] ^= 1; // the first byte of the signed message
+      QueueReject([&] { (void)OrchardOperationQueue::Restore(WalletStateBytes(message), f.domain); });
+      Require(OrchardOperationQueue::EntryChecksRun() == checked_before + 1);
+    }
     auto wrongDomain = f.domain;
     wrongDomain.network_code = 1;
     QueueReject(

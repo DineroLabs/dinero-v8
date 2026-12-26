@@ -18,6 +18,10 @@
 #include "util/hex.h"
 #if DINERO_WALLET_RAW_ORCHARD
 #include "wallet/orchard_account_delivery.h"
+#ifdef DINERO_SHIELDED_POOL
+#include "wallet/dinero_private_wallet.h"
+#include "consensus/dinero_shielded_release.h"
+#endif
 #include "wallet/authenticated_shield_inputs.h"
 #include "rpc/orchard_issuance_retry.h"
 #include "daemon/services/mempool_service.h"
@@ -53,7 +57,7 @@ constexpr const char* OrchardBindingContextKey="orchard.request_wallet_binding";
 class OrchardBindingError final:public std::runtime_error {
 public:
     const std::string code;
-    OrchardBindingError(const char* c,const char* message):std::runtime_error(message),code(c){}
+    OrchardBindingError(const char* c,const std::string& message):std::runtime_error(message),code(c){}
 };
 class OrchardHistoryIncomplete final:public std::runtime_error {
 public:
@@ -78,6 +82,21 @@ void OrchardRpcFailure(din::Json& result,const std::exception& error) {
     if(dynamic_cast<const dinero::wallet::OrchardSavedPlanRetired*>(&error)) {
         // The operation is gone. Asking again cannot bring it back.
         result["error_code"]="saved_plan_retired";result["retryable"]=false;result["cancelled"]=true;
+    }
+#ifdef DINERO_SHIELDED_POOL
+    if(dynamic_cast<const dinero::wallet::DineroQuoteChanged*>(&error)) {
+        // Nothing was signed for it: ask for a new quote.
+        result["error_code"]="quote_changed";result["retryable"]=false;
+    }
+#endif
+    if(const auto* refusal=dynamic_cast<const dinero::wallet::OrchardSwitchRefusal*>(&error)) {
+        using Kind=dinero::wallet::OrchardSwitchRefusal::Kind;
+        result["error_code"]=refusal->Reason()==Kind::OldAddress?"old_private_address":
+            refusal->Reason()==Kind::NewAddress?"new_private_address_early":"private_coins_need_update";
+        result["retryable"]=false;
+    }
+    if(dynamic_cast<const dinero::wallet::OrchardTooManyPending*>(&error)) {
+        result["error_code"]="too_many_pending";result["retryable"]=true;
     }
     if(dynamic_cast<const dinero::wallet::OrchardAccountNotFound*>(&error)) {
         result["error_code"]="account_not_found";result["retryable"]=false;
@@ -300,6 +319,41 @@ din::Json rpc_context_wallet_orchard_recoveraccount0(const ExecutionContext& ctx
 }
 
 namespace {
+#if DINERO_WALLET_RAW_ORCHARD && defined(DINERO_SHIELDED_POOL)
+// The private transactions that wait for a block and the notes that they spend.
+// Read it before the replay is captured: a block that arrives in between then
+// shows the notes as spent instead of making them look free.
+struct WaitingShielded {
+    std::vector<dinero::orchard::TransactionEnvelope> transactions;
+    std::set<dinero::orchard::Hash> nullifiers;
+    double relay_rate=0;
+    void Add(const dinero::orchard::TransactionEnvelope& tx) {
+        const auto id=tx.Txid();
+        if(std::any_of(transactions.begin(),transactions.end(),[&](const auto& known){return known.Txid()==id;}))return;
+        transactions.push_back(tx);
+        for(const auto& nullifier:tx.Nullifiers())nullifiers.insert(nullifier);
+    }
+};
+WaitingShielded ReadWaitingShielded(const ExecutionContext& ctx) {
+    WaitingShielded result;
+    const auto pool=std::dynamic_pointer_cast<dinero::MempoolService>(ctx.daemon->mempool);
+    if(!pool)throw std::runtime_error("Mempool unavailable");
+    result.relay_rate=pool->mempool().getMinFeeRate();
+    // Payments on their way back into the pool first: one that returns
+    // meanwhile is then in at least one of the two.
+    for(const auto& body:pool->mempool().expectedToReturn())result.Add(body.Orchard());
+    pool->mempool().forEachEntry([&](const dinero::MempoolEntry& entry) {
+        if(entry.tx.HasBody()&&entry.tx.IsOrchard())result.Add(entry.tx.Orchard());
+    });
+    return result;
+}
+std::unique_ptr<dinero::wallet::DineroViewingKey> ReadDineroViewingKey(const ExecutionContext& ctx,
+        dinero::WalletManager& wallet,uint64_t session,uint32_t account) {
+    auto lease=wallet.AcquireDatabaseLease();CheckOrchardRequestWallet(ctx,*lease);
+    auto seed=lease->CopyRecoverySeed(session);
+    return std::make_unique<dinero::wallet::DineroViewingKey>(seed->Bytes(),account);
+}
+#endif
 din::Json OrchardAccountRequest(const ExecutionContext& ctx,const din::Json& params,bool creating){
     din::Json result;
     try {
@@ -322,6 +376,7 @@ din::Json OrchardAccountRequest(const ExecutionContext& ctx,const din::Json& par
             session=lease->Session();
         }
         const auto account=static_cast<uint32_t>(number.asUInt64());
+        uint32_t network=0,next_height=0;
         const auto issued=dinero::rpc::detail::RetryOrchardIssuance([&] {
             if(source->IsInSafeMode())throw std::runtime_error("Orchard wallet issuance unavailable in safe mode");
             // Recapture outside wallet ownership on every typed catalog retry.
@@ -329,6 +384,7 @@ din::Json OrchardAccountRequest(const ExecutionContext& ctx,const din::Json& par
             const auto view=source->getRuntimeAccountReplayForWallet(wallet_use->Wallet(),session);
             if(!view.ok())throw std::runtime_error("Authenticated Orchard replay source unavailable");
             const auto context=(*view)->Profile();
+            network=context.domain.network_code;next_height=(*view)->Point((*view)->Head()).checkpoint.height+1;
             const dinero::wallet::OrchardAccountDelivery::Profile profile{
                 context.domain,context.activation_height,account};
             return creating?
@@ -337,8 +393,17 @@ din::Json OrchardAccountRequest(const ExecutionContext& ctx,const din::Json& par
                     wallet_use->Wallet(),session,profile,**view,dinero::orchard::WalletScope::External);
         });
         result["address"]=issued.address;result["account"]=Json::UInt64(account);
+#ifdef DINERO_SHIELDED_POOL
+        // Once the next block belongs to the Dinero pool, only its own addresses can be paid.
+        if(dinero::consensus::DineroShieldedActive(network,next_height))
+            result["address"]=ReadDineroViewingKey(ctx,wallet_use->Wallet(),session,account)
+                ->ReceiveAddress(network,issued.index);
+#endif
         result["revision"]=Json::UInt64(issued.revision);
         if(creating)result["requires_sync"]=true;
+#ifndef DINERO_SHIELDED_POOL
+        (void)network;(void)next_height;
+#endif
 #else
         (void)ctx;throw std::runtime_error("Orchard wallet backend unavailable");
 #endif
@@ -377,6 +442,13 @@ din::Json rpc_context_wallet_orchard_exportviewingkey(const ExecutionContext& ct
         }
         const auto account=static_cast<uint32_t>(number.asUInt64());
         result["viewing_key"]=dinero::wallet::OrchardAccountDelivery::ExportViewingKeyText(wallet_use->Wallet(),session,account);
+#ifdef DINERO_SHIELDED_POOL
+        // Payments after the switch need their own key; it is given as soon as
+        // this version knows the height, because the text says "past and future".
+        if(dinero::consensus::DineroShieldedHeight(dinero::Params())!=dinero::consensus::kDineroUnscheduled)
+            result["dinero_viewing_key"]=ReadDineroViewingKey(ctx,wallet_use->Wallet(),session,account)
+                ->Text(dinero::consensus::ShieldedNetworkCode(dinero::Params()));
+#endif
         result["account"]=Json::UInt64(account);
         result["can_spend"]=false;
 #else
@@ -440,6 +512,9 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
             CheckOrchardRequestWallet(ctx,*lease);
             session=lease->Session();
         }
+#ifdef DINERO_SHIELDED_POOL
+        const auto waiting=ReadWaitingShielded(ctx);
+#endif
         // A detached read can overlap ordinary provider delivery. Retry only
         // the typed comparison of two authenticated snapshots, at most four
         // attempts. Each attempt recaptures the immutable source before wallet
@@ -492,6 +567,13 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
                 if(const auto receiver=entry.state.account.FirstIssuedExternalReceiver())
                     account["first_receive_address"]=receiver->EncodeAddress(
                         static_cast<dinero::orchard::WalletNetwork>(view->Profile().domain.network_code));
+#ifdef DINERO_SHIELDED_POOL
+                const auto network=view->Profile().domain.network_code;
+                if(account.isMember("first_receive_address")&&dinero::consensus::DineroShieldedActive(
+                        network,view->Point(view->Head()).checkpoint.height+1))
+                    account["first_receive_address"]=ReadDineroViewingKey(ctx,wallet_use->Wallet(),session,entry.number)
+                        ->ReceiveAddress(network);
+#endif
                 accounts.append(std::move(account));
             }
             result["captured_source_sequence"]=Json::UInt64(view->Head().sequence);
@@ -503,16 +585,42 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
         const auto found=std::find_if(inventory.accounts.begin(),inventory.accounts.end(),
             [&](const auto& entry){return entry.number==*requested;});
         if (found==inventory.accounts.end()) throw std::runtime_error("Orchard account is not declared in this wallet");
+#ifdef DINERO_SHIELDED_POOL
+        // The account's part in the Dinero pool, at the same point as the rest.
+        const auto position=found->state.account.Delivery();
+        const auto key=ReadDineroViewingKey(ctx,wallet_use->Wallet(),session,found->number);
+        const auto pool=dinero::wallet::ScanDineroPool(wallet_use->Wallet(),session,found->number,key->bytes,
+            *view,{position.sequence,position.digest});
+        const auto network=view->Profile().domain.network_code;
+        const auto next_height=found->state.account.Scan().Checkpoint().height+1;
+        const bool pool_open=dinero::consensus::DineroShieldedActive(network,next_height);
+#endif
         if(received) {
             const auto& account=found->state.account;
             if(expected_revision && *expected_revision!=found->state.revision)
                 throw dinero::wallet::OrchardRequestError(dinero::wallet::OrchardRequestError::Code::StaleAccountRevision);
             if(!account.Scan().HasCompleteReceiptHistory())throw OrchardHistoryIncomplete();
             const auto& receipts=account.Scan().CompleteReceipts();
-            if(offset>receipts.size())throw std::runtime_error("Orchard history offset exceeds the captured history");
-            const auto end=offset+std::min<uint64_t>(limit,receipts.size()-offset);
+            uint64_t total=receipts.size();
+#ifdef DINERO_SHIELDED_POOL
+            total+=pool->notes.size(); // All of them are in later blocks.
+#endif
+            if(offset>total)throw std::runtime_error("Orchard history offset exceeds the captured history");
+            const auto end=offset+std::min<uint64_t>(limit,total-offset);
             din::Json rows=din::arr();
             for(uint64_t i=offset;i<end;++i) {
+#ifdef DINERO_SHIELDED_POOL
+                if(i>=receipts.size()) {
+                    const auto& note=pool->notes[i-receipts.size()];
+                    din::Json row;dinero::uint256 txid;std::copy(note.txid.begin(),note.txid.end(),txid.begin());
+                    row["txid"]=txid.GetHex();row["action_index"]=Json::UInt(note.index);
+                    row["scope"]=note.external?"external":"internal";row["amount_una"]=Json::UInt64(note.amount);
+                    row["recipient_hex"]=util::hex(std::vector<unsigned char>(note.recipient.begin(),note.recipient.end()));
+                    row["memo_hex"]=util::hex(std::vector<unsigned char>(note.memo.begin(),note.memo.end()));
+                    row["height"]=Json::UInt(note.height);row["block_hash"]=note.block.GetHex();
+                    rows.append(std::move(row));continue;
+                }
+#endif
                 const auto& receipt=receipts[i];
                 const auto note=account.Scan().DecryptReceipt(i);const auto& facts=note.Facts();
                 din::Json row;dinero::uint256 txid;const auto id=receipt.origin->Orchard().Txid();
@@ -531,9 +639,9 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
             result["captured_source_sequence"]=Json::UInt64(view->Head().sequence);result["captured_source_digest"]=view->Head().digest.GetHex();
             result["checkpoint_height"]=Json::UInt(account.Scan().Checkpoint().height);result["checkpoint_hash"]=account.Scan().Checkpoint().block_hash.GetHex();
             result["account_caught_up_to_captured_source"]=(checkpoint.sequence==view->Head().sequence && checkpoint.digest==view->Head().digest);
-            result["history_complete"]=true;result["total_count"]=Json::UInt64(receipts.size());
+            result["history_complete"]=true;result["total_count"]=Json::UInt64(total);
             result["offset"]=Json::UInt64(offset);result["limit"]=Json::UInt64(limit);result["next_offset"]=din::Json();
-            if(end<receipts.size())result["next_offset"]=Json::UInt64(end);
+            if(end<total)result["next_offset"]=Json::UInt64(end);
             result["received"]=std::move(rows);return result;
         }
         if (balance) {
@@ -542,8 +650,16 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
             // padding, and completed/conflicted intents may remain reserved.
             const auto& account=found->state.account;
             std::set<dinero::orchard::Hash> reserved;
-            for (const auto& [id,entry]:account.Operations().Entries())
+            for (const auto& [id,entry]:account.Operations().Entries()) {
+#ifdef DINERO_SHIELDED_POOL
+                // An old payment that the next block cannot take holds nothing.
+                if(pool_open&&dinero::wallet::OrchardOperationQueue::IsOldFormat(entry))continue;
+#endif
                 reserved.insert(entry.nullifiers.begin(),entry.nullifiers.end());
+            }
+#ifdef DINERO_SHIELDED_POOL
+            reserved.insert(waiting.nullifiers.begin(),waiting.nullifiers.end());
+#endif
             uint64_t confirmed=0,reserved_confirmed=0;
             for (const auto& owned:account.Scan().Notes()) {
                 if (!owned.note) throw std::runtime_error("Authenticated Orchard note unavailable");
@@ -557,6 +673,26 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
             }
             if (confirmed!=account.Scan().BalanceUna() || reserved_confirmed>confirmed)
                 throw std::runtime_error("Authenticated Orchard balance differs from notes");
+#ifdef DINERO_SHIELDED_POOL
+            // One balance over both pools. What is still in the old one counts, and
+            // from the switch on it must be moved before it can be spent.
+            const auto old_total=confirmed,old_free=confirmed-reserved_confirmed;
+            for(const auto& note:pool->notes) {
+                if(note.spent_height)continue;
+                if(note.amount>dinero::orchard::kMaxMoneyUna-confirmed)
+                    throw std::runtime_error("Orchard balance exceeds money range");
+                confirmed+=note.amount;
+                if(waiting.nullifiers.contains(note.nullifier))reserved_confirmed+=note.amount;
+            }
+            uint64_t to_move=0,too_small=0;
+            if(pool_open) {
+                const auto plan=dinero::wallet::PlanDineroUpdates(account,network,next_height,waiting.relay_rate,waiting.nullifiers);
+                to_move=plan.receiving+plan.fees;too_small=plan.too_small;
+            }
+            result["needs_update_una"]=Json::UInt64(to_move);
+            result["too_small_una"]=Json::UInt64(too_small);
+            result["updating_una"]=Json::UInt64(pool_open?old_total-old_free:0);
+#endif
             const auto checkpoint=account.Delivery();
             result["account"]=Json::UInt64(found->number);
             result["account_revision"]=Json::UInt64(found->state.revision);
@@ -615,6 +751,11 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
                     break;
                 default: throw std::runtime_error("Unsupported Orchard operation state");
             }
+#ifdef DINERO_SHIELDED_POOL
+            // The next block cannot take it any more. It is dropped a few blocks later.
+            if(pool_open&&dinero::wallet::OrchardOperationQueue::IsOldFormat(entry)&&
+                    !found->state.account.Observations().contains(id))operation["missed_switch"]=true;
+#endif
             // This observation belongs to the authenticated account checkpoint
             // reported below. A lagging checkpoint is not current chain status.
             operation["chain_observation"]=din::Json();
@@ -636,6 +777,24 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
             }
             operations.append(std::move(operation));
         }
+        // Payments that were confirmed long ago, newest first. They are kept
+        // apart from the ones above, which can still change.
+        constexpr size_t kFinishedRows=1000;
+        const auto& finished=found->finished;
+        for(size_t i=0;i<finished.size()&&i<kFinishedRows;++i) {
+            const auto& entry=finished[i];
+            if(found->state.account.Operations().Entries().contains(entry.id))continue; // It is back among them.
+            din::Json operation,observation;dinero::uint256 txid;
+            std::copy(entry.observation.transaction_id.begin(),entry.observation.transaction_id.end(),txid.begin());
+            operation["operation_id"]=util::hex(std::vector<unsigned char>(entry.id.begin(),entry.id.end()));
+            if(entry.saved_plan_version)operation["saved_plan_version"]=Json::UInt(*entry.saved_plan_version);
+            if(entry.shield_request||entry.spend_request)operation["completion_method"]=entry.shield_request
+                ? "wallet.orchard.finishshield" : "wallet.orchard.finishspend";
+            operation["durable_state"]="signed";operation["may_have_left"]=true;operation["txid"]=txid.GetHex();
+            observation["outcome"]="confirmed";observation["height"]=Json::UInt(entry.observation.height);
+            observation["block_hash"]=entry.observation.block_hash.GetHex();observation["transaction_id"]=txid.GetHex();
+            operation["chain_observation"]=std::move(observation);operations.append(std::move(operation));
+        }
         const auto checkpoint=found->state.account.Delivery();
         result["account"]=Json::UInt64(found->number);
         result["account_revision"]=Json::UInt64(found->state.revision);
@@ -644,6 +803,31 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
         result["captured_source_sequence"]=Json::UInt64(view->Head().sequence);
         result["captured_source_digest"]=view->Head().digest.GetHex();
         result["operations"]=std::move(operations);
+        result["older_operations_not_listed"]=Json::UInt64(finished.size()>kFinishedRows?finished.size()-kFinishedRows:0);
+        // Payments that missed the switch to the Dinero pool. Nothing was sent
+        // and nothing is reserved for them; the owner only needs to know.
+        result["expired"]=din::arr();
+        for(const auto& entry:dinero::wallet::OrchardAccountDelivery::ReadExpired(wallet_use->Wallet(),session,found->number)) {
+            din::Json row;row["operation_id"]=util::hex(std::vector<unsigned char>(entry.id.begin(),entry.id.end()));
+            row["kind"]=entry.shield?"shield":"spend";
+            row["txid"]=entry.txid.empty()?din::Json():din::Json(entry.txid);
+            result["expired"].append(std::move(row));
+        }
+#ifdef DINERO_SHIELDED_POOL
+        // What this account did in the Dinero pool, except for the deposits above.
+        // A null height is a transaction that waits for a block.
+        result["dinero_transactions"]=din::arr();
+        auto made=pool->transactions;
+        for(auto& own:pool->Pending(key->bytes,waiting.transactions))made.push_back(std::move(own));
+        for(const auto& own:made) {
+            using Kind=dinero::wallet::DineroOwnTransaction::Kind;
+            din::Json row;dinero::uint256 txid;std::copy(own.txid.begin(),own.txid.end(),txid.begin());
+            row["txid"]=txid.GetHex();row["height"]=own.height?din::Json(Json::UInt(own.height)):din::Json();
+            row["kind"]=own.kind==Kind::Update?"update":own.kind==Kind::Withdrawal?"withdrawal":"payment";
+            row["amount_una"]=Json::UInt64(own.amount);row["fee_una"]=Json::UInt64(own.fee);
+            result["dinero_transactions"].append(std::move(row));
+        }
+#endif
         result["unsigned_version_1_plans"]=Json::UInt64(unsigned_version_1_plans);
 #else
         (void)ctx;
@@ -1317,9 +1501,18 @@ din::Json rpc_context_orchard_getactivationstatus(const ExecutionContext& ctx,co
         result["tip_hash"]=(captured.ok()?captured->block_hash:light_tip->hash).GetHex();
         result["next_block_height"]=Json::UInt64(next);
         result["rule_active_at_tip"]=active;
+#if DINERO_WALLET_RAW_ORCHARD && defined(DINERO_SHIELDED_POOL)
+        const uint8_t network=dinero::consensus::ShieldedNetworkCode(profile);
+        if(const auto start=dinero::consensus::DineroShieldedHeight(profile);start!=dinero::consensus::kDineroUnscheduled){
+            result["dinero_migration_height"]=Json::UInt(start);
+            result["dinero_withdrawal_height"]=Json::UInt(dinero::consensus::DineroWithdrawalHeight(network));
+            result["dinero_withdrawal_active"]=dinero::consensus::DineroWithdrawalActive(network,next);
+            result["dinero_migration_active"]=dinero::consensus::DineroShieldedActive(network,next);
+        }
+#endif
         result["rule_active_for_next_block"]=configured && next>=profile.orchard_activation_height;
         result["storage_mode"]=!captured.ok()?"stateless":captured->compact?"compact":"full";
-        const auto notice=dinero::daemon::OrchardLightNodeNotice(profile,stateless,tip_height);
+        const auto notice=dinero::daemon::OrchardLightNodeNotice(profile,stateless,tip_height,captured.ok() && captured->compact);
         const auto upgrade_issue=ctx.daemon->orchard_storage_upgrade_issue->load();
         const bool upgrade_refused=upgrade_issue!=dinero::daemon::StorageUpgradeIssue::None;
         const auto upgrade_notice=dinero::daemon::OrchardStorageUpgradeNotice(profile,upgrade_issue);
@@ -1337,7 +1530,195 @@ din::Json rpc_context_orchard_getactivationstatus(const ExecutionContext& ctx,co
     return result;
 }
 
+#if DINERO_WALLET_RAW_ORCHARD && defined(DINERO_SHIELDED_POOL)
+namespace {
+enum class DineroOperation { Migration, Payment, Withdrawal };
+// Says what to do when the address is one of the old kind, or came too early.
+void CheckDineroRecipient(const std::string& address,uint8_t network,uint32_t next_height) {
+    using Refusal=dinero::wallet::OrchardSwitchRefusal;
+    std::optional<dinero::orchard::WalletReceiver> receiver;
+    try {
+        receiver.emplace(dinero::orchard::WalletReceiver::DecodeAddress(address,static_cast<dinero::orchard::WalletNetwork>(network)));
+    } catch(const std::exception&) {
+        throw std::runtime_error("Invalid private DIN address");
+    }
+    const bool open=dinero::consensus::DineroShieldedActive(network,next_height);
+    if(receiver->IsDinero()!=open)
+        throw Refusal(open?Refusal::Kind::OldAddress:Refusal::Kind::NewAddress,network,dinero::consensus::DineroShieldedHeight(network));
+}
+din::Json DineroWalletRpc(const ExecutionContext& ctx,const din::Json& params,bool submit,DineroOperation operation=DineroOperation::Migration) {
+    const bool payment = operation != DineroOperation::Migration;
+    const bool withdraw = operation == DineroOperation::Withdrawal;
+    using namespace dinero;
+    din::Json result;
+    try {
+        const bool memo = payment && !withdraw && params.isObject() && params.isMember("memo_hex");
+        if (!params.isObject() ||
+            params.size() != 1U + static_cast<unsigned>(submit) + (payment ? 2U : 0U) + static_cast<unsigned>(memo) ||
+            !params.isMember("account"))
+            throw std::invalid_argument("Expected account and, for submission, the reviewed quote");
+        const auto account = SpendInteger(params["account"], "account");
+        if (account >= 0x80000000ULL)
+            throw std::invalid_argument("Invalid shielded account");
+        std::optional<wallet::DineroPayment> destination;
+        if (payment) {
+            destination = wallet::DineroPayment{SpendText(params["address"], "address", 256),
+                                                SpendInteger(params["amount_una"], "amount_una", true)};
+            if (memo) {
+                const auto bytes = SpendHex(SpendText(params["memo_hex"], "memo_hex", 1024, true));
+                std::copy(bytes.begin(), bytes.end(), destination->memo.begin());
+            }
+            if (withdraw)
+                destination->payout_script = SpendOutputScript(destination->address, consensus::ShieldedNetworkCode(Params()));
+        }
+        orchard::Hash requested{};
+        if (submit) {
+            if (!params.isMember("quote") || !OrchardBindingShape(params["quote"]))
+                throw std::invalid_argument("Invalid migration quote");
+            const auto bytes = SpendHex(params["quote"].asString());
+            std::copy(bytes.begin(), bytes.end(), requested.begin());
+        }
+        const uint8_t network = consensus::ShieldedNetworkCode(Params());
+        if (!ctx.daemon || consensus::DineroShieldedHeight(Params()) == consensus::kDineroUnscheduled)
+            throw std::runtime_error("The Dinero shielded pool has no start height on this network");
+        auto source = std::dynamic_pointer_cast<ChainstateService>(ctx.daemon->chainstate);
+        auto service = std::dynamic_pointer_cast<WalletService>(ctx.daemon->wallet);
+        auto pool = std::dynamic_pointer_cast<MempoolService>(ctx.daemon->mempool);
+        if (!source || !pool || source->IsInSafeMode())
+            throw std::runtime_error("Shielded chainstate unavailable");
+        auto use = WalletService::AcquireWalletUse(service);
+        auto source_use = ChainstateService::AcquireWalletIndexUse(source);
+        uint64_t session;
+        {
+            auto lease = use->Wallet().AcquireDatabaseLease();
+            CheckOrchardRequestWallet(ctx, *lease);
+            session = lease->Session();
+        }
+        auto waiting = ReadWaitingShielded(ctx);
+        auto captured = source->getRuntimeAccountReplayForWallet(use->Wallet(), session);
+        if (!captured.ok())
+            throw std::runtime_error("Authenticated Orchard history unavailable");
+        // Once more: a block that was undone meanwhile left its payments waiting.
+        for (const auto &tx : ReadWaitingShielded(ctx).transactions)
+            waiting.Add(tx);
+        const auto &replay = **captured;
+        auto catalog = wallet::OrchardAccountDelivery::ObserveCatalogForReplay(use->Wallet(), session, replay);
+        if (GetConfig().utreexo_stateless) {
+            const auto state = source->getUtreexoRpcSnapshot();
+            const auto checkpoint = replay.Point(replay.Head()).checkpoint;
+            if (!state.ok() || !state->compact || state->block_hash != checkpoint.block_hash ||
+                state->height != checkpoint.height)
+                throw std::runtime_error("Waiting for authenticated compact wallet history");
+            // Snapshot-restored account 0 owns a separately authenticated history prefix.
+            // Advance its existing receipt as new blocks arrive, including disconnects.
+            if (account == 0 && catalog->catalog.recovered && catalog->accounts.size() == 1 &&
+                catalog->accounts.front().state.account.Scan().Checkpoint() != checkpoint) {
+                const auto progress = source->recoverOrchardAccount0(use->Wallet(), session, false);
+                if (!progress.ok() || !progress->complete)
+                    throw std::runtime_error("Wallet is still synchronizing");
+                catalog = wallet::OrchardAccountDelivery::ObserveCatalogForReplay(use->Wallet(), session, replay);
+            }
+        }
+        const auto it = std::find_if(catalog->accounts.begin(), catalog->accounts.end(),
+                                     [&](const auto &a) { return a.number == account; });
+        if (it == catalog->accounts.end())
+            throw std::runtime_error("Shielded account is not enrolled");
+        const auto domain = replay.Profile().domain;
+        const uint32_t next = replay.Point(replay.Head()).checkpoint.height + 1;
+        if (payment && !withdraw)
+            CheckDineroRecipient(destination->address, domain.network_code, next);
+        const auto key = ReadDineroViewingKey(ctx, use->Wallet(), session, uint32_t(account));
+        const auto inventory = wallet::ReadDineroWallet(
+            replay, it->state.account,
+            wallet::ScanDineroPool(use->Wallet(), session, uint32_t(account), key->bytes, replay, replay.Head()),
+            *key, waiting.relay_rate, waiting.nullifiers, destination);
+        std::vector<uint8_t> raw;
+        if (submit) {
+            auto lease = use->Wallet().AcquireDatabaseLease();
+            CheckOrchardRequestWallet(ctx, *lease);
+            auto seed = lease->CopyRecoverySeed(session);
+            raw = wallet::SignDineroWalletTransaction(*lease, seed->Bytes(), domain, account, requested, inventory);
+        }
+        if (!submit) {
+            result["active"] = withdraw ? consensus::DineroWithdrawalActive(network, inventory.height + 1)
+                                        : consensus::DineroShieldedActive(network, inventory.height + 1);
+            result["height"] = Json::UInt(inventory.height);
+            result["address"] = inventory.address;
+            result["dinero_balance_una"] = Json::UInt64(inventory.pool->BalanceUna());
+            result["orchard_balance_una"] = Json::UInt64(it->state.account.Scan().BalanceUna());
+            result["available_una"] = Json::UInt64(inventory.available);
+            result["waiting_una"] = Json::UInt64(inventory.pending);
+            if (payment)
+                result["largest_payment_una"] = Json::UInt64(inventory.largest_payment);
+            else {
+                result["updates"] = Json::UInt(inventory.updates.count);
+                result["total_receiving_una"] = Json::UInt64(inventory.updates.receiving);
+                result["total_fee_una"] = Json::UInt64(inventory.updates.fees);
+                result["too_small_una"] = Json::UInt64(inventory.updates.too_small);
+            }
+            if (result["active"].asBool() && inventory.quote != orchard::Hash{} &&
+                inventory.selected > inventory.fee) {
+                result["quote"] = util::hex({inventory.quote.begin(), inventory.quote.end()});
+                result["fee_una"] = Json::UInt64(inventory.fee);
+                if (payment) {
+                    result["amount_una"] = Json::UInt64(destination->amount);
+                    result["receiver"] = destination->address;
+                    result["change_una"] =
+                        Json::UInt64(inventory.selected - inventory.fee - destination->amount);
+                } else
+                    result["receiving_una"] = Json::UInt64(inventory.selected - inventory.fee);
+            }
+            return result;
+        }
+        const auto envelope = orchard::TransactionEnvelope::DecodeExact(raw);
+        const auto body = MempoolTransaction::FromOrchard(envelope);
+        result["txid"] = body.GetTxid().AsUint256().GetHex();
+        const auto &made = inventory.pool->transactions;
+        result["confirmed"] = std::any_of(made.begin(), made.end(),
+                                          [&](const auto &own) { return own.txid == envelope.Txid(); });
+        if (result["confirmed"].asBool())
+            return result;
+        const auto disposition = pool->SubmitBody(body, TxOrigin::WALLET);
+        const bool accepted =
+            disposition.accepted() || disposition.code == TxRejectCode::ALREADY_IN_MEMPOOL;
+        if (!accepted)
+            throw OrchardBindingError("admission_refused", "Shielded transaction admission: " + disposition.message);
+        result["admitted"] = true;
+    } catch (const std::exception &error) {
+        OrchardRpcFailure(result, error);
+    }
+    return result;
+}
+}
+#endif
+
 void RegisterOrchardAccountRpc(){
+#if DINERO_WALLET_RAW_ORCHARD && defined(DINERO_SHIELDED_POOL)
+    RegisterBoundOrchard({"wallet.orchard.migrationinfo","wallet","View this wallet's private migration offer.",
+        {{"account","integer","Shielded account number.",true}},{"object","Wallet balances, receiver and reviewed fee."},
+        "Selects up to eight eligible Orchard notes for the account's own Dinero receiver."},
+        [](const ExecutionContext& ctx,const din::Json& p){return DineroWalletRpc(ctx,p,false);});
+    RegisterBoundOrchard({"wallet.orchard.migrate","wallet","Sign and submit the reviewed private migration.",
+        {{"account","integer","Shielded account number.",true},{"quote","string","Wallet migration quote.",true}},
+        {"object","Transaction identity and admission or confirmation."},"Repeating the quote uses its original signed bytes."},
+        [](const ExecutionContext& ctx,const din::Json& p){return DineroWalletRpc(ctx,p,true);});
+    RegisterBoundOrchard({"wallet.orchard.dineropaymentinfo","wallet","Review a payment from migrated Dinero notes.",
+        {{"account","integer","Shielded account number.",true},{"address","string","Dinero shielded receiver.",true},{"amount_una","integer","Amount in base units.",true},{"memo_hex","string","Optional message for the recipient (up to 512 bytes).",false}},
+        {"object","Wallet-private receiver, amount, change, public fee and reviewed quote."},"Uses confirmed notes and returns change to this account."},
+        [](const ExecutionContext& ctx,const din::Json& p){return DineroWalletRpc(ctx,p,false,DineroOperation::Payment);});
+    RegisterBoundOrchard({"wallet.orchard.senddinero","wallet","Sign and submit a reviewed Dinero shielded payment.",
+        {{"account","integer","Shielded account number.",true},{"address","string","Reviewed receiver.",true},{"amount_una","integer","Reviewed amount.",true},{"quote","string","Reviewed payment quote.",true},{"memo_hex","string","Optional message for the recipient (up to 512 bytes).",false}},
+        {"object","Transaction identity and admission or confirmation."},"Retries use the original signed bytes."},
+        [](const ExecutionContext& ctx,const din::Json& p){return DineroWalletRpc(ctx,p,true,DineroOperation::Payment);});
+    RegisterBoundOrchard({"wallet.orchard.withdrawalinfo","wallet","Review a transparent withdrawal from Dinero shielded notes.",
+        {{"account","integer","Shielded account number.",true},{"address","string","Transparent DIN destination.",true},{"amount_una","integer","Payout in base units.",true}},
+        {"object","Wallet-bound quote, public destination, payout, fee and private change."},"Change goes to the same shielded account."},
+        [](const ExecutionContext& ctx,const din::Json& p){return DineroWalletRpc(ctx,p,false,DineroOperation::Withdrawal);});
+    RegisterBoundOrchard({"wallet.orchard.withdraw","wallet","Sign and submit a reviewed transparent withdrawal.",
+        {{"account","integer","Shielded account number.",true},{"address","string","Reviewed transparent address.",true},{"amount_una","integer","Reviewed payout.",true},{"quote","string","Withdrawal quote.",true}},
+        {"object","Transaction identity and admission or confirmation."},"Exact retries return the original signed transaction."},
+        [](const ExecutionContext& ctx,const din::Json& p){return DineroWalletRpc(ctx,p,true,DineroOperation::Withdrawal);});
+#endif
     const RpcMethodMeta activation{
         "orchard.getactivationstatus","blockchain",
         "Read the configured Orchard rule at one verified selected-chain observation.",
@@ -1459,7 +1840,7 @@ void RegisterOrchardAccountRpc(){
         "Return the full viewing key of an existing Orchard account as text, for an auditor or accountant.",
         {{"account","integer","Existing account number (0 through 2147483647).",true},
          {"reveals_all_payments","boolean","Must be true: the caller accepts that the key shows every private payment of the account.",true}},
-        {"object","viewing_key (text), account, can_spend (always false)."},
+        {"object","viewing_key (text), dinero_viewing_key (text, for the payments from the start of the Dinero pool on, once that height is set), account, can_spend (always false)."},
         "Requires an unlocked wallet. Whoever holds the key sees every payment the account received and made, past and future; it cannot spend and cannot be revoked. Without reveals_all_payments: true the request refuses with error_code confirmation_required. An account the wallet does not have refuses with account_not_found. Writes nothing. There is no import of a viewing key in this release."};
     RegisterBoundOrchard(viewing,rpc_context_wallet_orchard_exportviewingkey);
     const RpcMethodMeta balance{

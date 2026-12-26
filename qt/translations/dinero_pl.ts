@@ -12331,6 +12331,126 @@ Kod: %1</translation>
         <source>wait for the current payment to finish</source>
         <translation>poczekaj na zakończenie bieżącej płatności</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Saldo prywatne</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Zaktualizuj moje prywatne monety</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Przenosi monety sprzed zmiany, aby można było je wydać. Nadal należą do Ciebie i pozostają prywatne.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>%1 DIN z tego salda wymaga jednej aktualizacji przed wydaniem. Monety nadal należą do Ciebie i pozostają prywatne.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>%1 DIN z tego salda jest właśnie aktualizowane. Możesz je wydać po następnym bloku.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>Ustala ją portfel. Zobaczysz ją przed wysłaniem czegokolwiek.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>poczekaj na aktualizację swoich prywatnych monet</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>poproś odbiorcę o nowy adres prywatny (%1…), ponieważ ten pochodzi sprzed zmiany</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>poczekaj na zmianę, ponieważ ten nowy adres prywatny zacznie działać dopiero wtedy</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>wpisz adres prywatny (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>poczekaj kilka bloków, ponieważ płatności publiczne z salda prywatnego nie są jeszcze dostępne</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Nie zrozumiano odpowiedzi węzła. Nic nie wysłano.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>W jednej płatności możesz teraz wysłać maksymalnie %1 DIN.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>Na tym koncie nie ma teraz nic do wydania.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Zaktualizuj swoje prywatne monety, aby użyć reszty.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>Po następnym bloku będzie można wydać więcej.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Odblokuj portfel i ponownie naciśnij przycisk, aby kontynuować.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Nie zrozumiano odpowiedzi węzła.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>Twoje prywatne monety są zaktualizowane. Możesz je wydać po następnym bloku.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Nie ma nic do zaktualizowania.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>Zaktualizować %1 DIN w prywatnych monetach?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>Pozostają w tym portfelu i pozostają prywatne. Zachowujesz %1 DIN i płacisz %2 DIN opłaty sieciowej. Może to potrwać minutę.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Zaktualizuj</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Aktualizowanie prywatnych monet — krok %1 z %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Aktualizowanie prywatnych monet…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Nie wysłano</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Własna chroniona pula Dinero, zbudowana na otwartej technologii Orchard i Halo 2.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>Prywatne monety przejdą uaktualnienie w bloku %1 (za %2 bloków, %3). Teraz nie musisz nic robić. Po tym bloku naciśnij raz „Zaktualizuj moje prywatne monety” i podawaj swój nowy adres prywatny. Płatność prywatna wysłana tuż przed nim może nie dojść do skutku. Monety nadal będą wtedy Twoje.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Nie zdążyła przed zmianą — nie wysłano</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Wygasła — nic nie wysłano</translation>
+    </message>
 </context>
 <context>
     <name>SwapWidget</name>

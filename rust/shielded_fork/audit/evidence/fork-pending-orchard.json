@@ -1,0 +1,10 @@
+{
+  "network": "regtest",
+  "pending_old_txid": "03fca18822c9d12c99d031bd9a7744e5818b23ac08a4c9d6545c2d66e67d5b1c",
+  "first_old_height": 119,
+  "fork_height": 120,
+  "fork_block": "74b3ab152730e9e18adbd1fea2fadb291616dd6c70d3519703e9aa5b10907a17",
+  "mempool_after_fork": [],
+  "fresh_migration_txid": "e8d35738eb771417ac3d8d3bbb2031dffbc8c7112b2461db29f6d8ef908e9ecc",
+  "fresh_migration_block": "2df0e8c6741d884d0efb2334c6ac67880d88bdfa7ec3cf31fc6dc03762e54c30"
+}

@@ -1,4 +1,5 @@
 #include "consensus/orchard_profile.h"
+#include "consensus/dinero_shielded_release.h"
 #include "consensus/release_profile.h"
 // Canonical ChainParams implementation
 // This is the ONLY file that defines g_chainParams and implements Params()
@@ -481,7 +482,11 @@ static ChainParams g_regtest = {
     // PROVISIONAL test value — small enough for integration tests to mine past.
     .state_commitment_burial_depth = 8,
 
-    .genesis = CreateRegtestGenesis()
+    .genesis = CreateRegtestGenesis(),
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    .orchard_activation_height = 102,
+    .orchard_branch_id = 1,
+#endif
 };
 
 // ============================================================================
@@ -497,7 +502,7 @@ static ChainParams g_regtest = {
 // Compute a deterministic hash of critical consensus parameters
 // ============================================================================
 
-std::string ConsensusChecksum(const ChainParams& params) {
+static std::string Checksum(const ChainParams& params, bool with_dinero_pool) {
     std::ostringstream ss;
     // Field names and separators prevent ambiguous concatenation. This checksum
     // is an operator drift detector, so newly-authoritative activation heights
@@ -564,6 +569,11 @@ std::string ConsensusChecksum(const ChainParams& params) {
     // Orchard's signing domain is consensus-authoritative at a scheduled
     // boundary. Include both values in fleet drift detection while retaining
     // the exact historical checksum of dormant profiles.
+    if (const auto network = consensus::ShieldedNetworkCode(params);
+        with_dinero_pool && consensus::DineroShieldedHeight(network) != consensus::kDineroUnscheduled)
+        ss << "dinero_shielded_private_height=" << consensus::DineroShieldedHeight(network) << '\n'
+           << "dinero_shielded_withdrawal_height=" << consensus::DineroWithdrawalHeight(network) << '\n'
+           << "dinero_shielded_private_upgrade=" << consensus::kDineroShieldedUpgrade << '\n';
     if (params.orchard_activation_height != UINT32_MAX) {
         ss << "orchard_profile=v1\n"
            << "orchard_activation_height=" << params.orchard_activation_height << '\n'
@@ -597,6 +607,9 @@ std::string ConsensusChecksum(const ChainParams& params) {
     }
     return hexStream.str();
 }
+
+std::string ConsensusChecksum(const ChainParams& params) { return Checksum(params, true); }
+std::string consensus::StoredDataChecksum(const ChainParams& params) { return Checksum(params, false); }
 
 // ============================================================================
 // ACTIVE CHAIN STATE

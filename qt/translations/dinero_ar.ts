@@ -7202,6 +7202,126 @@ Please try again.</source>
         <source>wait for the current payment to finish</source>
         <translation>انتظر حتى تكتمل الدفعة الحالية</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>الرصيد الخاص</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>تحديث عملاتي الخاصة</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>ينقل العملات التي تعود إلى ما قبل التحوّل كي تتمكن من إنفاقها. تبقى ملكًا لك وتبقى خاصة.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>يحتاج %1 DIN منه إلى تحديث واحد قبل أن تتمكن من إنفاقه. تبقى العملات ملكًا لك وتبقى خاصة.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>يجري تحديث %1 DIN منه. يمكنك إنفاقه بعد الكتلة التالية.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>تحددها المحفظة، وستراها قبل إرسال أي شيء.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>انتظر حتى يكتمل تحديث عملاتك الخاصة</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>اطلب من المستلم عنوانًا خاصًا جديدًا (%1…)، فهذا العنوان يعود إلى ما قبل التحوّل</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>انتظر التحوّل، فهذا العنوان الخاص الجديد يعمل ابتداءً منه</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>أدخل عنوانًا خاصًا (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>انتظر بضع كتل، فالدفعات العلنية من الرصيد الخاص لم تُفتح بعد</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>تعذّر فهم رد العقدة. لم يُرسَل أي شيء.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>يمكنك الآن إرسال %1 DIN كحد أقصى في دفعة واحدة.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>لا يوجد ما يمكن إنفاقه في هذا الحساب الآن.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>حدّث عملاتك الخاصة لاستخدام الباقي.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>يمكن إنفاق المزيد بعد الكتلة التالية.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>افتح قفل المحفظة ثم اضغط الزر مجددًا للمتابعة.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>تعذّر فهم رد العقدة.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>تم تحديث عملاتك الخاصة. يمكنك إنفاقها بعد الكتلة التالية.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>لا يوجد ما يحتاج إلى تحديث.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>هل تريد تحديث %1 DIN من العملات الخاصة؟</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>تبقى في هذه المحفظة وتبقى خاصة. تحتفظ بمبلغ %1 DIN وتدفع رسوم شبكة قدرها %2 DIN. قد يستغرق ذلك دقيقة.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>تحديث</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>جارٍ تحديث عملاتك الخاصة — الخطوة %1 من %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>جارٍ تحديث عملاتك الخاصة…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>لم تُرسَل</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>المجمّع المحمي الخاص بـ Dinero، والمبني على تقنية Orchard وHalo 2 مفتوحة المصدر.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>ستحصل العملات الخاصة على ترقية عند الكتلة %1 (بعد %2 كتلة، %3). لا يلزمك فعل أي شيء الآن. بعد تلك الكتلة، اضغط «تحديث عملاتي الخاصة» مرة واحدة وأعطِ الآخرين عنوانك الخاص الجديد. قد لا تكتمل دفعة خاصة أُرسلت قبلها مباشرة، وفي هذه الحالة تبقى عملاتها ملكًا لك.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>فاتها التحوّل — لم تُرسَل</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>انتهت صلاحيتها — لم يُرسَل أي شيء</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
