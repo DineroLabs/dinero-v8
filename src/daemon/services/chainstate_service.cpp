@@ -13683,8 +13683,21 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
             // This handles both:
             //  - headers missing from block index, and
             //  - headers that already have index entries but still need body import/request.
+            const auto queued_before = std::exchange(forward_import_, std::nullopt);
+            const uint32_t tip_height = static_cast<uint32_t>(active_tip_->height);
+            const auto best_header_at = [&](uint32_t height, uint256& hash) {
+                uint32_t best_height = 0;
+                return header_chain_selector_->GetAncestorHashByHash(
+                    best_header->hash, height, hash, best_height);
+            };
+            uint256 at_tip_height;
+            const bool extends_full_tip = consensus_utxo_set_ && !compact_startup_ &&
+                !GetConfig().utreexo_stateless &&
+                best_header_at(tip_height, at_tip_height) && at_tip_height == active_tip_->hash;
             std::unordered_set<uint256> active_chain_hashes;
-            {
+            if (extends_full_tip) {
+                active_chain_hashes.insert(active_tip_->hash);
+            } else {
                 // #360 lock order: activation_mutex_ (held by caller) then the
                 // block-index graph lock. Copy only identities before entering
                 // the header selector; no cross-subsystem callback occurs while
@@ -13698,12 +13711,36 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
 
             std::vector<consensus::HeaderIndexEntry> branch_path;
             uint256 common_ancestor_hash;
-            const bool branch_snapshot_ok =
-                header_chain_selector_->CollectBranchCopiesByHash(
-                    best_header->hash,
-                    active_chain_hashes,
-                    branch_path,
-                    common_ancestor_hash);
+            // Blocks after the first private one connect one at a time. With many
+            // stored blocks waiting, looking at each of them again for every block
+            // connected took longer than the block itself. They stay queued, so
+            // look only at the next few, whose bodies are needed now, and at the
+            // ones that are new.
+            constexpr uint32_t kLookAgain = 32;
+            bool branch_snapshot_ok = false;
+            uint256 last_near, last_queued;
+            if (extends_full_tip && queued_before &&
+                queued_before->best_header == best_header->hash &&
+                queued_before->tip_height <= tip_height &&
+                queued_before->next > tip_height + kLookAgain + 1 &&
+                best_header_at(tip_height + kLookAgain, last_near) &&
+                best_header_at(queued_before->next - 1, last_queued)) {
+                std::vector<consensus::HeaderIndexEntry> added;
+                uint256 queued_end;
+                branch_snapshot_ok =
+                    header_chain_selector_->CollectBranchCopiesByHash(
+                        last_near, active_chain_hashes, branch_path, common_ancestor_hash) &&
+                    header_chain_selector_->CollectBranchCopiesByHash(
+                        best_header->hash, {last_queued}, added, queued_end);
+                branch_path.insert(branch_path.end(), added.begin(), added.end());
+            } else {
+                branch_snapshot_ok =
+                    header_chain_selector_->CollectBranchCopiesByHash(
+                        best_header->hash,
+                        active_chain_hashes,
+                        branch_path,
+                        common_ancestor_hash);
+            }
 
             // If we never reach an active-chain ancestor, this header branch is
             // incompatible with our current chain graph (e.g., stale foreign headers).
@@ -13741,8 +13778,11 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                     ~ProvenReset() { proven = nullptr; }
                 } proven_reset{import_pass_branch_data_proven_};
                 import_pass_branch_data_proven_ = nullptr;
+                std::optional<uint32_t> first_not_queued;
 
                 for (const auto& entry : branch_path) {
+                    ++branch_entries_imported_;
+                    if (!first_not_queued) first_not_queued = entry.height;
                     const CBlockIndex* const proven_parent = import_pass_branch_data_proven_;
                     import_pass_branch_data_proven_ = nullptr;
                     CBlockIndex* idx = FindBlockIndex(entry.hash);
@@ -13862,6 +13902,8 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                     // again here would repeat the whole walk for every entry
                     // that is NOT eligible (a branch above a missing body).
                     import_pass_branch_data_proven_ = AddCandidate(idx) ? idx : nullptr;
+                    if (import_pass_branch_data_proven_ && first_not_queued == entry.height)
+                        first_not_queued.reset();
                     if (!IsEligibleForCandidacy(idx->status) && logger_) {
                         logger_->debug("[ActivateBestChain] Block at height " +
                                       std::to_string(idx->height) +
@@ -13872,6 +13914,9 @@ void ChainstateService::ActivateBestChainPass(const ActivationParentPlan* prepar
                 }
                 // The loop is over: nothing below may see what it remembered.
                 import_pass_branch_data_proven_ = nullptr;
+                if (extends_full_tip)
+                    forward_import_ = ForwardImport{best_header->hash, tip_height,
+                        first_not_queued.value_or(best_header->height + 1)};
 
                 if (!missing_block_bodies.empty()) {
                     if (logger_) {
@@ -19238,6 +19283,7 @@ void ChainstateService::RemoveCandidate(CBlockIndex* block_index) {
     std::lock_guard<AnnotatedRecursiveMutex> lock(activation_mutex_);
     if (!block_index) return;
     candidates_.erase(block_index);
+    forward_import_.reset();
 }
 
 void ChainstateService::WithdrawCandidateUnderLock(CBlockIndex* index) {
@@ -19400,6 +19446,7 @@ CBlockIndex* ChainstateService::GetBestCandidate(const uint256* except) {
         }
         candidates_.erase(candidate);
     }
+    if (!invalid.empty() || !incompatible.empty()) forward_import_.reset();
 
     return best;
 }

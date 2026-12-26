@@ -2521,6 +2521,16 @@ private:
     const class CBlockIndex* import_pass_branch_data_proven_ = nullptr;
     // How many times HasBranchDataToConnectedBase walked a whole branch.
     uint64_t branch_data_full_walks_ = 0;
+    // How far the best header chain above the tip has been queued already. While
+    // that chain and the tip only grow, the next import starts there. Forgotten
+    // when a block leaves the queue for another reason than its child's arrival.
+    struct ForwardImport {
+        uint256 best_header;
+        uint32_t tip_height = 0;
+        uint32_t next = 0;  // The first block that is not queued yet.
+    };
+    std::optional<ForwardImport> forward_import_;
+    uint64_t branch_entries_imported_ = 0;  // Looked at by all imports so far.
     consensus::ActivationRetryTracker activation_retries_;
     OrchardRefusedBlocks refused_orchard_blocks_;
     // Stops offering an invalid block and everything built on it, and offers
