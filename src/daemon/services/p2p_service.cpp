@@ -1215,6 +1215,7 @@ void P2PService::StartSchedulerTickLoop() {
                         }
                     }
                 }
+                if (ctx->chainstate) ctx->chainstate->AnnounceNewTip();
             }
 
             if (p2p_mgr_) {

@@ -1,4 +1,5 @@
 #include "daemon/services/retained_replay_policy.h"
+#include "daemon/block_announce_policy.h"
 #include "storage/validated_tip_transition.h"
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
 #include "daemon/services/chainstate_recovery_source.h"  // R1 adapter (Task 6.3)
@@ -12667,7 +12668,21 @@ void ChainstateService::HandleNotFoundFromPeer(const std::string& peer_addr,
             // Pass the peer so the scheduler can mark it body-incapable for this
             // height and stop re-requesting from it (issue #241). peer_addr must
             // match PeerInfo::to_string() used in the send_getdata callback.
+            const bool requested = ctx->block_download->IsBlockInFlight(h);
             ctx->block_download->OnBlockNotFound(h, peer_addr);
+            if (!requested) continue;
+            // Ask the next node now instead of when the request expires, but only
+            // once for each node: perhaps none of them has the block.
+            const auto now = std::chrono::steady_clock::now();
+            bool first = false;
+            {
+                std::lock_guard<std::mutex> lock(block_request_state_mutex_);
+                std::erase_if(blocks_not_found_, [&](const auto& entry) {
+                    return now - entry.second >= std::chrono::seconds(BLOCK_REQUEST_TIMEOUT_SECONDS);
+                });
+                first = blocks_not_found_.try_emplace({h, peer_addr}, now).second;
+            }
+            if (first) (void)ctx->block_download->ReRequestBlock(h);
         }
     }
 }
@@ -16121,6 +16136,22 @@ void ChainstateService::AnnounceTip() {
     } else {
         logger_->warning("[ChainstateService] Cannot announce tip - BlockRelayManager not wired");
     }
+}
+
+void ChainstateService::AnnounceNewTip() {
+    const auto now = GetSyncSnapshot();
+    if (!block_relay_manager_ || !now.has_active_tip) return;
+    std::optional<uint32_t> best_height;
+    bool best_descends = false;
+    if (now.has_best_header) {
+        best_height = now.best_header_height;
+        uint256 ancestor;
+        uint32_t anchor_height = 0;
+        best_descends = header_chain_selector_->GetAncestorHashByHash(
+            now.best_header_hash, now.active_tip_height, ancestor, anchor_height) && ancestor == now.active_tip_hash;
+    }
+    if (daemon::ShouldAnnounceConnectedBlock(now.active_tip_height, best_height, best_descends))
+        block_relay_manager_->AnnounceNewTip(now.active_tip_hash);
 }
 
 // ============================================================================

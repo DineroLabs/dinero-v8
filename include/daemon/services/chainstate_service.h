@@ -1063,6 +1063,9 @@ public:
      */
     void AnnounceTip();
 
+    // Tells the peers about a tip that no accepted block announced.
+    void AnnounceNewTip();
+
     // Block query methods (ChainDB-backed legacy compatibility helpers)
     bool hasBlock(uint32_t height) const;
     std::string getBlock(uint32_t height) const;
@@ -2894,6 +2897,8 @@ private:
     std::set<std::string> completed_blocks_;  // hashes of blocks we already have
     size_t next_peer_index_ = 0;  // Round-robin peer selection counter
     static constexpr int BLOCK_REQUEST_TIMEOUT_SECONDS = 30;
+    // Nodes that lack a block we asked them for, and since when we know.
+    std::map<std::pair<uint256, std::string>, std::chrono::steady_clock::time_point> blocks_not_found_;
 
     // Missing-parent diagnostic rate limiting (per-peer + global)
     struct MissingParentDiagRateLimitState {
