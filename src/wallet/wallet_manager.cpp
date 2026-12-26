@@ -72,6 +72,7 @@
 #include <sstream>
 #include <fstream>
 #include <algorithm>
+#include <charconv>
 #include <cctype>
 #include <chrono>
 #include <set>                    // For rescanBlockchain watch_scripts matching
@@ -3679,6 +3680,35 @@ std::optional<std::array<uint32_t,5>> AuthenticateHdInventory(
 }
 } // namespace
 
+std::optional<uint32_t> WalletManager::PathIndex(const std::string& path, const std::string& chain) {
+    if (!path.starts_with(chain)) return std::nullopt;
+    uint32_t index = 0;
+    const char* const end = path.data() + path.size();
+    const auto [last, error] = std::from_chars(path.data() + chain.size(), end, index);
+    if (error != std::errc{} || last != end || index >= 65536) return std::nullopt;
+    return index;
+}
+
+size_t WalletManager::ReissueTaprootAddresses(const std::map<std::vector<uint8_t>, std::string>& known) {
+    std::lock_guard<std::recursive_mutex> ownership(database_lifecycle_mutex_);
+    if (wallet_locked_ || master_seed_.empty()) return 0;
+    size_t issued = 0;
+    for (int change : {0, 1}) {
+        const std::string chain = "m/86'/" + std::to_string(dinero::consensus::DINERO_COIN_TYPE) + "'/0'/" +
+            std::to_string(change) + "/";
+        int last = -1;
+        for (const auto& [script, path] : known)
+            if (const auto index = PathIndex(path, chain);
+                index && DeriveBip86Row(master_seed_, change, int(*index), logger_).script == script)
+                last = std::max(last, int(*index));
+        // The gap of a rescan: some of them may have been given out without a coin so far.
+        for (int index = getNextAddressIndex(0, change); last >= 0 && index <= last + 20; ++index, ++issued)
+            if ((change ? getNewChangeAddress("", "taproot") : getNewAddress("", "taproot")).empty())
+                throw std::runtime_error("Known address unavailable");
+    }
+    return issued;
+}
+
 int WalletManager::getNextAddressIndex(int account, int change) const {
     std::lock_guard<std::recursive_mutex> ownership(database_lifecycle_mutex_);
     if(!db_ || current_wallet_id_==-1)throw std::runtime_error("No wallet is currently open");
@@ -5268,6 +5298,8 @@ bool WalletManager::DatabaseLease::LegacyV3UpgradeRequired() const {
     }
     const auto state = LegacyTransparentState();
     if (state == WalletManager::LegacyTransparentState::Pending) return true;
+    // Its folder was upgraded once, and has new chain data now.
+    if (NativeV3TransparentState() != WalletManager::NativeV3State::Absent) return true;
     if (state == WalletManager::LegacyTransparentState::Absent &&
         UnenrolledLegacyTransparentScanHeight().has_value()) return true;
     // Only the v3 index gives each wallet a receipt of its own, and only an
@@ -5784,6 +5816,38 @@ bool WalletManager::DatabaseLease::BeginNativePoolExtensionV3(
             throw std::runtime_error("V3 native pool extension left a receipt over the old domain");
         LegacyMigrationExec(db_, "COMMIT");
         return true;
+    } catch (...) {
+        if (!sqlite3_get_autocommit(db_) &&
+            sqlite3_exec(db_, "ROLLBACK", nullptr, nullptr, nullptr) != SQLITE_OK &&
+            !sqlite3_get_autocommit(db_)) std::terminate();
+        throw;
+    }
+}
+
+void WalletManager::DatabaseLease::RequireNewIndexCoverageV3(
+    const dinero::UTXOIndex& metadata_index, uint64_t expected_session) {
+    if (thread_ != std::this_thread::get_id())
+        throw std::logic_error("V3 wallet coverage return used on another thread");
+    if (!metadata_index.IsFullArchiveV3MetadataOnly() || owner_.utxo_index_ != nullptr ||
+        !db_ || name_.empty() || owner_.db_ != db_ || owner_.database_session_ != session_ ||
+        owner_.database_leases_ != 1 || !sqlite3_get_autocommit(db_) ||
+        !expected_session || expected_session != session_)
+        throw std::runtime_error("V3 wallet coverage return ownership unavailable");
+    LegacyMigrationExec(db_, "BEGIN IMMEDIATE");
+    try {
+        if (TypedTransparentState() != WalletManager::LegacyTransparentState::Complete)
+            throw std::runtime_error("V3 wallet coverage return requires a complete wallet");
+        const std::string column = LegacyMigrationColumn(db_, "runtime_native_v3_state_v1")
+            && NativeV3TransparentState() != WalletManager::NativeV3State::Absent
+            ? "runtime_native_v3_state_v1" : "runtime_legacy_transparent_state_v1";
+        if (LegacyMigrationColumn(db_, "runtime_ordinary_receipt"))
+            LegacyMigrationExec(db_, "UPDATE wallet_meta SET runtime_ordinary_invalid=1,"
+                "runtime_ordinary_receipt=NULL WHERE id=1");
+        LegacyMigrationStatement write(db_, ("UPDATE wallet_meta SET " + column +
+            "='pending' WHERE id=1 AND " + column + "='complete'").c_str());
+        if (sqlite3_step(write.stmt) != SQLITE_DONE || sqlite3_changes(db_) != 1)
+            throw std::runtime_error("V3 wallet coverage return failed");
+        LegacyMigrationExec(db_, "COMMIT");
     } catch (...) {
         if (!sqlite3_get_autocommit(db_) &&
             sqlite3_exec(db_, "ROLLBACK", nullptr, nullptr, nullptr) != SQLITE_OK &&

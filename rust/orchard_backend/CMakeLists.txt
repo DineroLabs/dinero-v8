@@ -222,6 +222,17 @@ add_library(dinero_transaction_reader STATIC
   "${ORCHARD_HOST_ROOT}/src/consensus/orchard_coin_snapshot.cpp")
 target_include_directories(dinero_transaction_reader PUBLIC "${ORCHARD_HOST_ROOT}/include")
 target_link_libraries(dinero_transaction_reader PUBLIC dinero_orchard_backend)
+# The swap watcher reads whole blocks, also those with private payments.
+if(TARGET dinero_wallet)
+  set_property(SOURCE "${ORCHARD_HOST_ROOT}/src/wallet/swap/din_watcher.cpp"
+    DIRECTORY "${ORCHARD_HOST_ROOT}/src/wallet" APPEND PROPERTY COMPILE_DEFINITIONS DINERO_HAS_ORCHARD_SWAP_READER=1)
+  target_link_libraries(dinero_wallet PUBLIC dinero_transaction_reader)
+endif()
+if(TARGET test_swap_din_watcher)
+  target_compile_definitions(test_swap_din_watcher PRIVATE DINERO_HAS_ORCHARD_SWAP_READER=1
+    ORCHARD_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  target_link_libraries(test_swap_din_watcher PRIVATE dinero_transaction_reader)
+endif()
 add_library(dinero_orchard_mempool_body STATIC
   "${ORCHARD_HOST_ROOT}/src/daemon/orchard_mempool_transaction.cpp")
 target_link_libraries(dinero_orchard_mempool_body PUBLIC dinero_transaction_reader)

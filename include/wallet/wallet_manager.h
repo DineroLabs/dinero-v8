@@ -186,6 +186,12 @@ public:
     // Address generation (Taproot-only; non-taproot requests are ignored/rejected by callers).
     std::string getNewAddress(const std::string& label = "", const std::string& address_type = "taproot");
     std::string getNewChangeAddress(const std::string& label = "", const std::string& address_type = "taproot");
+    // For an older copy of the wallet file: gives out again every Taproot
+    // address up to the last one of these (script, path) that the seed proves,
+    // and a few after it. Returns how many.
+    size_t ReissueTaprootAddresses(const std::map<std::vector<uint8_t>, std::string>& known);
+    // The index at the end of a path of this chain ("m/86'/1448'/0'/0/").
+    static std::optional<uint32_t> PathIndex(const std::string& path, const std::string& chain);
     // #939 phase 2: hand out the next unissued Taproot receive script of a
     // native v3 wallet's sealed pool. Writes only the unguarded pool table
     // (issued flag and label), never the guarded script domain, so both v3
@@ -573,6 +579,12 @@ public:
         // both receipts. Pending payments are not touched. Returns false
         // (writing nothing) if no chain is low.
         [[nodiscard]] bool BeginNativePoolExtensionV3(
+            const dinero::UTXOIndex& metadata_index, uint64_t expected_session);
+        // A complete wallet whose folder has a new wallet index (its chain data
+        // was deleted and downloaded again) returns to Pending, so the normal
+        // coverage replay certifies both stores again. Its ordinary receipt
+        // goes; addresses, payments and accounts stay.
+        void RequireNewIndexCoverageV3(
             const dinero::UTXOIndex& metadata_index, uint64_t expected_session);
         // Financial reads/sends refuse pending migration, and refuse the
         // brief complete-before-height-publication window.

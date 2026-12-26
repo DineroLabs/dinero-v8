@@ -18,6 +18,9 @@
 #include "wallet/wallet_transaction_signer.h"
 #include "address/addr_codec.h"
 #include "wallet/p2mr_address.h"
+#include "wallet/pq_derivation.h"
+#include "wallet/restore_recovery.h"
+#include "consensus/pq/scheme_registry.h"
 #include "mining/orchard_mining_template.h"
 #include "wallet/selected_history.h"
 #include "wallet/recovery_limits.h"
@@ -7518,6 +7521,7 @@ bool ChainstateService::continueRestoredOrchardAccount0(WalletManager& wallet,ui
     return false;
 }
 
+void ReissueKnownAddresses(WalletManager&,UTXOIndex&,uint64_t session);
 StatusOr<std::shared_ptr<const RuntimeEnrolledWalletRecoveryResult>>
 ChainstateService::resumeRuntimeWalletRecoveryIfNeededImpl(WalletManager& wallet, UTXOIndex& index,
         uint64_t expected_session,size_t legacy_material_limit_bytes) {
@@ -7633,6 +7637,23 @@ ChainstateService::resumeRuntimeWalletRecoveryIfNeededImpl(WalletManager& wallet
         // Account/source capture and proof verification run after every outer
         // selected lock and the short session lease above have been released.
         // The caller's material limit bounds enrolled-wallet coverage too.
+        if(!wallet.isWalletLocked()) {
+            // When an older copy of the chain data was put back, the wallet can
+            // stand at a place that this node's record does not have. It would
+            // never go on from there: its public coins are proved again.
+            const auto place=RuntimeOrdinaryDelivery::ReadPlace(wallet,session);
+            if(place && RecordEndsAtSyncedTip()) {
+                const auto page=getRuntimeDeliveryPage(place->cursor,1);
+                if(page.ok() ? (*page)->after_tip!=std::make_pair(place->tip_hash,place->tip_height)
+                             : page.status()==Status::Corruption) {
+                    RuntimeOrdinaryDelivery::ForgetPlace(wallet,session);
+                    std::cerr << "[ChainstateService] The wallet comes from another copy of the chain data: "
+                                 "reading its public coins again\n";
+                }
+            }
+            if(RuntimeOrdinaryDelivery::CoverageRequiredForWallet(wallet,index,session))
+                ReissueKnownAddresses(wallet,index,session);
+        }
         const ChainstateRuntimeRecoverySource recovery_source(*this,legacy_material_limit_bytes);
         return std::make_shared<const RuntimeEnrolledWalletRecoveryResult>(
             RuntimeWalletRecovery::ResumeCatalogWalletStores(
@@ -7729,11 +7750,98 @@ StatusOr<bool> ChainstateService::resumeRuntimeOrchardDeliveryV3(WalletManager& 
 #endif
 }
 
+// Issues the P2MR address with this index. One #945 cross-store issuance:
+// durable intent -> key-store row -> adoption.
+void IssueP2MRAddress(WalletManager& wallet,WalletManager::DatabaseLease& lease,
+        const WalletManager::RecoverySeed& seed,int64_t idx) {
+    if(idx<0 || idx>INT32_MAX)throw std::runtime_error("Native P2MR pool index out of range");
+    const std::string path="m/88'/1448'/0'/0/"+std::to_string(idx);
+    lease.BeginP2MRIssuance(seed,path,0);
+    namespace v7rpc=dinero::rpc::v7;
+    v7rpc::GetNewP2MRAddressParams params{};
+    params.wallet_id=1;  // as wallet.getnewp2mraddress: single-wallet store
+    params.hrp=HrpForActiveNetworkRef();
+    params.account=0;params.change=0;params.address_index=int(idx);params.leaf_index=0;
+    params.now_unix=std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    auto bip32=wallet.DeriveV7Bip32Material(0,0,uint32_t(idx));
+    auto master=wallet.GetV7PqMasterKey();
+    if(!bip32||!master) {
+        if(bip32){OPENSSL_cleanse(bip32->private_key.data(),32);OPENSSL_cleanse(bip32->chain_code.data(),32);}
+        if(master)OPENSSL_cleanse(master->data(),master->size());
+        throw std::runtime_error("Native P2MR pool key material unavailable");
+    }
+    params.bip32_priv=bip32->private_key;params.bip32_chain=bip32->chain_code;
+    std::memcpy(params.master_key.data(),master->data(),params.master_key.size());
+    OPENSSL_cleanse(bip32->private_key.data(),32);OPENSSL_cleanse(bip32->chain_code.data(),32);
+    OPENSSL_cleanse(master->data(),master->size());
+    wallet::V7P2MRStore store;
+    if(store.Open(wallet.GetV7P2MRStorePath())!=wallet::V7P2MRStore::OpenResult::Ok) {
+        OPENSSL_cleanse(params.master_key.data(),params.master_key.size());
+        OPENSSL_cleanse(params.bip32_priv.data(),params.bip32_priv.size());
+        OPENSSL_cleanse(params.bip32_chain.data(),params.bip32_chain.size());
+        throw std::runtime_error("Native P2MR pool key store unavailable");
+    }
+    const auto issued=v7rpc::GetNewP2MRAddress(store,params);  // scrubs its own copy
+    OPENSSL_cleanse(params.master_key.data(),params.master_key.size());
+    OPENSSL_cleanse(params.bip32_priv.data(),params.bip32_priv.size());
+    OPENSSL_cleanse(params.bip32_chain.data(),params.bip32_chain.size());
+    if(issued.status!=v7rpc::HandlerStatus::Ok && issued.status!=v7rpc::HandlerStatus::UniqueConflict)
+        throw std::runtime_error("Native P2MR pool key issuance failed: "+issued.error_message);
+    if(issued.derivation_path!=path || issued.leaf_index!=0)
+        throw std::runtime_error("Native P2MR pool derivation changed");
+    lease.CompleteP2MRIssuance(seed,path,0,wallet::BuildP2MRScriptPubKey(issued.merkle_root));
+}
+
+// An older copy of the wallet file lacks the addresses that were given out after
+// it was made. The wallet index of the folder still has their coins and names
+// their paths: the ones that the wallet's own seed proves are issued again.
+// Every other unknown row stays refused.
+void ReissueKnownAddresses(WalletManager& wallet,UTXOIndex& index,uint64_t session) {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    const auto known=RuntimeIndexDelivery::UnknownScripts(index);
+    if(known.empty())return;
+    size_t issued=wallet.ReissueTaprootAddresses(known);
+    const std::string chain="m/88'/1448'/0'/0/";
+    int64_t last=-1;
+    for(const auto& [script,path]:known) {
+        const auto idx=WalletManager::PathIndex(path,chain);
+        if(!idx)continue;
+        auto bip32=wallet.DeriveV7Bip32Material(0,0,uint32_t(*idx));
+        if(!bip32)continue;
+        const auto key=wallet::pq::DerivePQKeypair(bip32->private_key,bip32->chain_code,0);
+        OPENSSL_cleanse(bip32->private_key.data(),32);OPENSSL_cleanse(bip32->chain_code.data(),32);
+        if(wallet::BuildP2MRScriptPubKey(wallet::pq::ComputeSingleLeafMerkleRoot(
+               consensus::pq::SCHEME_ID_ML_DSA_65,key.pubkey()))==script)last=std::max<int64_t>(last,*idx);
+    }
+    if(last>=0) {
+        size_t next=0;
+        {
+            wallet::V7P2MRStore store;
+            if(store.Open(wallet.GetV7P2MRStorePath())!=wallet::V7P2MRStore::OpenResult::Ok)
+                throw std::runtime_error("P2MR key store unavailable");
+            next=store.ListByWallet(WalletManager::kOpenWalletId).size();
+        }
+        for(auto idx=int64_t(next);idx<=last+wallet::kRestoreP2mrGap;++idx,++issued) {
+            RuntimeReplayCancellationScope::ThrowIfCancelled();
+            auto lease=wallet.AcquireDatabaseLease();
+            if(lease->Session()!=session)throw std::runtime_error("P2MR address wallet changed");
+            const auto seed=lease->CopyRecoverySeed(session);
+            lease->AuthenticateP2MRInventory(*seed);
+            IssueP2MRAddress(wallet,*lease,*seed,idx);
+        }
+    }
+    std::cerr << "[ChainstateService] The wallet file is older than its coins: "
+              << known.size() << " unknown scripts, " << issued << " addresses given out again\n";
+#else
+    (void)wallet;(void)index;(void)session;
+#endif
+}
+
 // v8.2.4 (#939): issue every P2MR pool index an open native v3 target owes,
-// before the Pending wallet's coverage runs. Each index is one #945
-// cross-store issuance: durable intent -> key-store row -> adoption, which
-// also inserts the pool row in that same wallet transaction. An interrupted
-// issuance is repaired first (AuthenticateP2MRInventory adopts its row).
+// before the Pending wallet's coverage runs. The adoption also inserts the
+// pool row in that same wallet transaction. An interrupted issuance is
+// repaired first (AuthenticateP2MRInventory adopts its row).
 void FillNativeP2MRTargetsV3(WalletManager& wallet,uint64_t session) {
     for(int guard=0;guard<4*WalletManager::kNativeV3ReceivePool+8;++guard) {
         RuntimeReplayCancellationScope::ThrowIfCancelled();
@@ -7744,44 +7852,7 @@ void FillNativeP2MRTargetsV3(WalletManager& wallet,uint64_t session) {
         lease->AuthenticateP2MRInventory(*seed);
         const auto missing=lease->NativeP2MRTargetMissing();
         if(missing.empty())return;
-        const auto idx=missing.front();
-        if(idx<0 || idx>INT32_MAX)throw std::runtime_error("Native P2MR pool index out of range");
-        const std::string path="m/88'/1448'/0'/0/"+std::to_string(idx);
-        lease->BeginP2MRIssuance(*seed,path,0);
-        namespace v7rpc=dinero::rpc::v7;
-        v7rpc::GetNewP2MRAddressParams params{};
-        params.wallet_id=1;  // as wallet.getnewp2mraddress: single-wallet store
-        params.hrp=HrpForActiveNetworkRef();
-        params.account=0;params.change=0;params.address_index=int(idx);params.leaf_index=0;
-        params.now_unix=std::chrono::duration_cast<std::chrono::seconds>(
-            std::chrono::system_clock::now().time_since_epoch()).count();
-        auto bip32=wallet.DeriveV7Bip32Material(0,0,uint32_t(idx));
-        auto master=wallet.GetV7PqMasterKey();
-        if(!bip32||!master) {
-            if(bip32){OPENSSL_cleanse(bip32->private_key.data(),32);OPENSSL_cleanse(bip32->chain_code.data(),32);}
-            if(master)OPENSSL_cleanse(master->data(),master->size());
-            throw std::runtime_error("Native P2MR pool key material unavailable");
-        }
-        params.bip32_priv=bip32->private_key;params.bip32_chain=bip32->chain_code;
-        std::memcpy(params.master_key.data(),master->data(),params.master_key.size());
-        OPENSSL_cleanse(bip32->private_key.data(),32);OPENSSL_cleanse(bip32->chain_code.data(),32);
-        OPENSSL_cleanse(master->data(),master->size());
-        wallet::V7P2MRStore store;
-        if(store.Open(wallet.GetV7P2MRStorePath())!=wallet::V7P2MRStore::OpenResult::Ok) {
-            OPENSSL_cleanse(params.master_key.data(),params.master_key.size());
-            OPENSSL_cleanse(params.bip32_priv.data(),params.bip32_priv.size());
-            OPENSSL_cleanse(params.bip32_chain.data(),params.bip32_chain.size());
-            throw std::runtime_error("Native P2MR pool key store unavailable");
-        }
-        const auto issued=v7rpc::GetNewP2MRAddress(store,params);  // scrubs its own copy
-        OPENSSL_cleanse(params.master_key.data(),params.master_key.size());
-        OPENSSL_cleanse(params.bip32_priv.data(),params.bip32_priv.size());
-        OPENSSL_cleanse(params.bip32_chain.data(),params.bip32_chain.size());
-        if(issued.status!=v7rpc::HandlerStatus::Ok && issued.status!=v7rpc::HandlerStatus::UniqueConflict)
-            throw std::runtime_error("Native P2MR pool key issuance failed: "+issued.error_message);
-        if(issued.derivation_path!=path || issued.leaf_index!=0)
-            throw std::runtime_error("Native P2MR pool derivation changed");
-        lease->CompleteP2MRIssuance(*seed,path,0,wallet::BuildP2MRScriptPubKey(issued.merkle_root));
+        IssueP2MRAddress(wallet,*lease,*seed,missing.front());
     }
     throw std::runtime_error("Native P2MR pool fill did not converge");
 }
@@ -7867,6 +7938,49 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
             } catch(const std::exception& e) {
                 std::cerr << "[ChainstateService] Native v3 address pool extension deferred: " << e.what() << "\n";
             }
+        }
+        // The two stores can differ by one event after an interrupted
+        // index-first commit. Everything else means that one of them is older.
+        const auto fit=[](const RuntimeIndexProgress& index,const RuntimeIndexProgress& wallet_rows) {
+            return index.origin_hash==wallet_rows.origin_hash && index.origin_height==wallet_rows.origin_height &&
+                (index.cursor.sequence==wallet_rows.cursor.sequence
+                    ? index.cursor==wallet_rows.cursor && index.tip_hash==wallet_rows.tip_hash &&
+                        index.tip_height==wallet_rows.tip_height
+                    : index.cursor.sequence>wallet_rows.cursor.sequence &&
+                        index.cursor.sequence-wallet_rows.cursor.sequence==1);
+        };
+        // Complete covers this wallet and the wallet index of its folder. When
+        // the chain data was deleted, the new index has never seen the wallet;
+        // when an older copy of the wallet file or of the chain data was put
+        // back, the two do not fit. The wallet is certified again, once, when
+        // the record has reached the tip.
+        std::optional<RuntimeIndexProgress> index_before,ordinary_before;
+        if(state==WalletManager::LegacyTransparentState::Complete) {
+            bool other_scripts=false;
+            index_before=RuntimeIndexDelivery::ReadForWalletV3(wallet,metadata_index,session,&other_scripts);
+            // Opened on a chain that is still shorter, the wallet was set back
+            // and lost its receipt. It then has none, and is certified again.
+            if(RuntimeOrdinaryDelivery::ReadPlace(wallet,session))
+                ordinary_before=RuntimeOrdinaryDelivery::ReadForWallet(wallet,session);
+            const bool apart=index_before && (other_scripts || !ordinary_before || !fit(*index_before,*ordinary_before));
+            if((!index_before || apart) && !wallet.isWalletLocked() && RecordEndsAtSyncedTip() &&
+               (!apart || v3_renewed_session_.exchange(session)!=session)) {
+                if(apart) {
+                    // An older wallet file does not know which of its addresses
+                    // were used since: it looks for them as a restored one does.
+                    if(native && (!ordinary_before || index_before->cursor.sequence>ordinary_before->cursor.sequence) &&
+                       !wallet::DecodeRestoreRecovery(wallet.getSetting(wallet::kRestoreRecoverySetting)))
+                        wallet.setSetting(wallet::kRestoreRecoverySetting,
+                            wallet::EncodeRestoreRecovery({"native_v3","in_progress","",false}));
+                    RuntimeIndexDelivery::ForgetWalletV3(wallet,metadata_index,session);
+                }
+                auto lease=wallet.AcquireDatabaseLease();
+                if(!wallet.SoleDatabaseLeaseHeld() || lease->Session()!=session)return Status::Invalid;
+                lease->RequireNewIndexCoverageV3(metadata_index,session);
+                state=WalletManager::LegacyTransparentState::Pending;
+                std::cerr << "[ChainstateService] " << (apart?"The wallet file and the wallet index do not fit"
+                    :"The wallet index of this folder is new") << ": reading the wallet's history again\n";
+            } else if(apart)return Status::Invalid;
         }
         if(state==WalletManager::LegacyTransparentState::Absent) {
             auto lease=wallet.AcquireDatabaseLease();
@@ -7988,18 +8102,8 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
                 RuntimeEnrolledWalletRecoveryResult{applied,{},*observed_head,std::nullopt});
         }
         if(state!=WalletManager::LegacyTransparentState::Complete)return Status::Invalid;
-        const auto index_before=RuntimeIndexDelivery::ReadForWalletV3(wallet,metadata_index,session);
-        const auto ordinary_before=RuntimeOrdinaryDelivery::ReadForWallet(wallet,session);
-        if(!index_before || !ordinary_before ||
-           index_before->origin_hash!=ordinary_before->origin_hash ||
-           index_before->origin_height!=ordinary_before->origin_height ||
-           index_before->cursor.sequence<ordinary_before->cursor.sequence ||
-           ordinary_before->cursor.sequence==UINT64_MAX ||
-           index_before->cursor.sequence>ordinary_before->cursor.sequence+1 ||
-           (index_before->cursor.sequence==ordinary_before->cursor.sequence &&
-               (index_before->cursor!=ordinary_before->cursor ||
-                index_before->tip_hash!=ordinary_before->tip_hash ||
-                index_before->tip_height!=ordinary_before->tip_height)))
+        if(!index_before || !ordinary_before || ordinary_before->cursor.sequence==UINT64_MAX ||
+           !fit(*index_before,*ordinary_before))
             return Status::Invalid;
         // The two stores can differ by one event after an interrupted
         // index-first commit. Replaying that event is idempotent for the
