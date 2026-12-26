@@ -24637,14 +24637,16 @@ ChainstateService::resumeRuntimeSnapshotOrchardDelivery(WalletManager& wallet,UT
         // Selection by facts, NEVER by a failed public recovery.
         const auto base=FullSnapshotLogBase();
         if(!base)return other_composition;
+        bool has_accounts=false;
         {
             const auto lease=wallet.AcquireDatabaseLease();
             if(!wallet.SoleDatabaseLeaseHeld()||!lease->Database()||lease->Session()!=session||
                wallet.getUTXOIndex()!=&index||!sqlite3_get_autocommit(lease->Database()))return Status::Invalid;
             const auto stored=StoresOrchardAccounts(lease->Database());
             if(!stored.ok())return stored.status();
+            has_accounts=*stored;
             // A locked wallet waits, and a restore from words has its own steps.
-            if(!*stored||wallet.isWalletLocked()||
+            if(wallet.isWalletLocked()||
                wallet.getSetting(WalletManager::kOrchardAccount0RestorePendingSetting)=="1")return other_composition;
         }
         if(!RuntimeOrdinaryDelivery::CoverageRequiredForWallet(wallet,index,session))return other_composition;
@@ -24655,6 +24657,7 @@ ChainstateService::resumeRuntimeSnapshotOrchardDelivery(WalletManager& wallet,UT
             if(birth&&*birth>=base->first)return other_composition; // Its public coins can be proved.
         }
         wallet.NotePublicCoinsNeedFullHistory(session);
+        if(!has_accounts)return other_composition; // Nothing private to deliver.
         const auto captured=getRuntimeAccountReplayForWallet(wallet,session);
         if(!captured.ok())return captured.status();
         auto result=deliverOrchardCatalog(wallet,session,**captured,std::numeric_limits<size_t>::max(),[&]{

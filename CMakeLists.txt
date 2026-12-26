@@ -1566,8 +1566,8 @@ if(BUILD_TESTING AND DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod AND TARGET 
     set_tests_properties(Dinero${name} PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
       LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
   endforeach()
-  # A wallet with private coins keeps them when its node downloads the chain anew.
-  foreach(case download copy)
+  # A wallet keeps its coins when its node downloads the chain anew.
+  foreach(case download copy public)
     add_test(NAME DineroNewChainData_${case} COMMAND python3 -B
       "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_new_chain_data.py"
       $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> --case ${case})

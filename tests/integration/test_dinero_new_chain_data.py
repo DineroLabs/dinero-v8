@@ -10,6 +10,9 @@ settled payments, one that waits for a block, and coins that wait for an update.
   copy      It is deleted and the node starts from a snapshot, where the wallet
             also follows a new block. Then the wallet is copied into a new folder
             with every block, and the chain data of that folder is deleted too.
+  public    A wallet without private coins. After a start from a snapshot the
+            node cannot prove its older coins, and says so. With every block they
+            are back.
 """
 import argparse
 from contextlib import ExitStack
@@ -17,7 +20,7 @@ import shutil
 import subprocess
 import time
 
-from test_dinero_restored_wallet import ACCOUNT, Node, history, pay, view
+from test_dinero_restored_wallet import ACCOUNT, Node, dump, history, pay, public_coins_missing, view
 from test_orchard_daemon_wallet_cycle import RpcError
 
 if not __debug__:
@@ -56,11 +59,7 @@ def shown(node):
     return {**view(node), "public": node.rpc("wallet.getbalance")["total"]}
 
 
-def comes_back(node, miner, had, what, public=True):
-    """All coins and the whole history are there, without a word from the user but the password."""
-    began, seen = time.monotonic(), []
-    together(node, miner)
-
+def open_wallet(node):
     def opened():
         try:
             return bool(node.rpc("wallet.open", [node.wallet]))
@@ -69,6 +68,13 @@ def comes_back(node, miner, had, what, public=True):
     node.wait(opened, f"{node.name}: the wallet", 60)
     assert node.rpc("wallet.unlock", [node.password, 3600])["success"]
     node.refresh_wallet_binding()
+
+
+def comes_back(node, miner, had, what, public=True):
+    """All coins and the whole history are there, without a word from the user but the password."""
+    began, seen = time.monotonic(), []
+    together(node, miner)
+    open_wallet(node)
 
     def same():
         try:
@@ -133,6 +139,50 @@ def saved_payment_returns(node, miner):
     print("PASS a saved public payment comes back after a new download", flush=True)
 
 
+def only_public_coins(owner, begin):
+    assert owner.rpc("wallet.createhd", [owner.wallet, 12, "", owner.password])["success"]
+    assert owner.rpc("wallet.unlock", [owner.password, 3600])["success"]
+    owner.refresh_wallet_binding()
+    public = owner.rpc("wallet.getnewaddress", ["taproot", "regtest"])["address"]
+    owner.generate(110, public)
+    snapshot = dump(owner, "public.snapshot")
+    owner.generate(12, public)
+    assert not owner.rpc("wallet.orchard.listaccounts", {})["accounts"]
+    miner = begin("miner", [owner])
+    together(miner, owner)
+
+    def coins():
+        try:
+            return {k: v for k, v in owner.rpc("wallet.getbalance").items() if k in ("spendable", "immature", "total")}
+        except RpcError as error:  # Busy with a block.
+            return error.rpc_message
+    owner.wait(lambda: isinstance(coins(), dict) and coins()["spendable"] > 0, "its coins", 60)
+    had = coins()
+    assert not public_coins_missing(owner)
+    snapshot = shutil.copy(snapshot, miner.root / "public.snapshot")
+    miner.stop()  # It connected to the owner until now.
+    miner.peers, owner.peers = [], [miner]
+    miner.start()
+
+    delete_chain_data(owner)
+    shutil.copytree(miner.datadir / "headers", owner.datadir / "headers")
+    owner.snapshot = snapshot
+    owner.start()
+    together(owner, miner)
+    open_wallet(owner)
+    owner.wait(lambda: coins() != had and public_coins_missing(owner), "the reason why older coins are missing", 90)
+    print("PASS a node without the older blocks says that public coins may be missing", flush=True)
+
+    delete_chain_data(owner)
+    owner.snapshot = None
+    owner.start()
+    together(owner, miner)
+    open_wallet(owner)
+    owner.wait(lambda: coins() == had, "its coins with every block", 90)
+    assert not public_coins_missing(owner)
+    print("PASS with every block all of them are there", flush=True)
+
+
 def run(args, stack):
     def begin(node, start=True):
         print(node.name, node.root, flush=True)
@@ -144,6 +194,9 @@ def run(args, stack):
         return node
 
     owner = begin(Node(args, "owner"))
+    if args.case == "public":
+        only_public_coins(owner, lambda name, peers: begin(Node(args, name, peers)))
+        return
     _, public, _, snapshot = history(owner)
     miner = begin(Node(args, "miner", [owner]))
     owner.generate(100, public)  # Its payments settle: they leave the account for the archive.
@@ -203,7 +256,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("daemon")
     parser.add_argument("storage_migrator")
-    parser.add_argument("--case", choices=("download", "copy"), required=True)
+    parser.add_argument("--case", choices=("download", "copy", "public"), required=True)
     parser.add_argument("--keep", action="store_true", help="keep the node folders")
     args = parser.parse_args()
     with ExitStack() as stack:
