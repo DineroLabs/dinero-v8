@@ -18687,6 +18687,12 @@ if(NOT WIN32)
   add_test(NAME SwapTowerInstalls
     COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_tower_install_check.sh ${CMAKE_COMMAND} ${CMAKE_BINARY_DIR})
   set_tests_properties(SwapTowerInstalls PROPERTIES LABELS "wallet;swap" TIMEOUT 120)
+  if(DINERO_BUILD_ORCHARD_BACKEND)
+    add_test(NAME SwapTowerReadsPrivatePayments
+      COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/wallet/test_swap_tower_private_payments.py
+              $<TARGET_FILE:dinero-swap-tower>)
+    set_tests_properties(SwapTowerReadsPrivatePayments PROPERTIES LABELS "wallet;swap" TIMEOUT 60)
+  endif()
 endif()
 
 # DIN<->ZEC swap transactions (rust/zcash_swap over librustzcash): ZIP 244
