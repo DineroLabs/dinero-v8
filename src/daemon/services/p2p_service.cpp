@@ -3155,18 +3155,13 @@ bool P2PService::checkHeadersRate(const std::string& peer_addr) {
     auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
 
-    auto& state = headers_rate_tracker_[peer_addr];
+    return daemon::admitHeadersMessage(now_ms, MAX_HEADERS_PER_SECOND,
+                                       headers_rate_tracker_[peer_addr]);
+}
 
-    // Reset window if more than 1 second has passed
-    if (now_ms - state.window_start > 1000) {
-        state.window_start = now_ms;
-        state.headers_count = 0;
-    }
-
-    state.headers_count++;
-    state.last_headers_time = now_ms;
-
-    return state.headers_count <= MAX_HEADERS_PER_SECOND;
+void P2PService::NoteHeadersRequested(const std::string& peer_addr) {
+    std::lock_guard<std::mutex> lock(rate_tracker_mutex_);
+    daemon::noteHeadersRequested(headers_rate_tracker_[peer_addr]);
 }
 
 } // namespace dinero

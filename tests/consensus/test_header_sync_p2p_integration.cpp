@@ -695,8 +695,12 @@ void Test12_FailedBranchPeerCannotStarveHonestPeer() {
                mocks.getheaders_calls.back().peer_id == 1);
         assert(mocks.getheaders_calls.back().locator.front() == genesis.GetHash());
 
+        // A reply starts right after the locator hash (genesis here), so the
+        // peer that has one more header on the failed branch sends all six.
+        auto failed_and_fresh = failed;
+        failed_and_fresh.push_back(fresh_failed);
         const auto response = response_kind == 0 ? std::vector<BlockHeader>{} :
-            response_kind == 1 ? failed : std::vector<BlockHeader>{fresh_failed};
+            response_kind == 1 ? failed : failed_and_fresh;
         const auto no_progress = sync.ProcessHeaders(1, response);
         assert(no_progress.accepted && no_progress.inserted == (response_kind == 2 ? 1u : 0u));
         sync.Tick();
