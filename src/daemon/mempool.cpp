@@ -3079,9 +3079,15 @@ std::vector<MempoolTransaction> Mempool::expectedToReturn() const {
     const auto height = tipHeight();
     std::vector<MempoolTransaction> result;
     std::lock_guard<std::mutex> lock(m_expected_mutex);
-    for (const auto& [txid, expected] : m_expected)
+    for (const auto& [txid, expected] : m_expected) {
+#ifdef DINERO_SHIELDED_POOL
+        // No block takes an old one any more: it holds nothing (see onBlockConnected).
+        if (height && !expected.body.Orchard().IsDinero() &&
+            consensus::DineroShieldedActive(consensus::ShieldedNetworkCode(Params()), *height + 1)) continue;
+#endif
         if (!expected.refused_at || !height || *height < *expected.refused_at + UNUSABLE_ORCHARD_BLOCKS)
             result.push_back(expected.body);
+    }
     return result;
 }
 
