@@ -1,6 +1,12 @@
 #include "daemon/services/p2p_service.h"
 #include "common/test_logger.h"
+#include "consensus/chainparams.h"
+#include "consensus/header_chain.h"
 #include "consensus/header_consensus.h"
+#include "consensus/header_sync_p2p.h"
+#include "daemon/daemon_context.h"
+#include "daemon/header_peer_id.h"
+#include "mining/block_assembler.h"
 
 #include <gtest/gtest.h>
 
@@ -98,6 +104,125 @@ TEST(P2PServiceBlockIngress, CallbackExceptionAllowsRetry) {
     EXPECT_THROW(Access::Receive(service, "first", block), std::runtime_error);
     Access::Receive(service, "second", block);
     EXPECT_EQ(calls, 2u);
+}
+
+// The height of an announced block is only a guess until its header arrives.
+struct AnnouncementFixture : ::testing::Test {
+    NullLogger logger;
+    P2PService service;
+    DaemonContext context;
+    std::vector<BlockHeader> reply;
+    unsigned asked = 0;
+
+    static BlockHeader Child(const uint256& parent, uint32_t time) {
+        BlockHeader header;
+        header.version = 1;
+        header.prev_block_hash = parent;
+        header.merkle_root = uint256();
+        header.timestamp = time;
+        header.difficulty = 0x1d00ffff;
+        header.nonce = 1;
+        header.utreexo_root = uint256();
+        return header;
+    }
+    void SetUp() override {
+        SelectParams(Chain::REGTEST);
+        P2PServiceRateTestAccess::InstallLogger(service, logger);
+        context.header_chain = std::make_shared<consensus::HeaderChainSelector>();
+        context.header_sync = std::make_shared<consensus::HeaderSyncP2P>(context.header_chain.get());
+        context.header_sync->SetSendGetheadersCallback(
+            [this](uint64_t, const auto&, const uint256&) { ++asked; return true; });
+        DaemonContext::setInstance(&context);
+        for (const char* peer : {"a", "b"})
+            context.header_sync->OnPeerConnected(daemon::HeaderPeerId(peer), 0, uint256{}, true);
+        service.OnHeaders = [this](const std::string& peer, const ::P2PMessage&) {
+            context.header_sync->ProcessHeaders(daemon::HeaderPeerId(peer), reply);
+        };
+    }
+    void TearDown() override { DaemonContext::setInstance(nullptr); }
+    bool Ask(const std::string& peer) {
+        return context.header_sync->RequestHeadersFromPeer(
+            daemon::HeaderPeerId(peer), consensus::HeaderRequestMode::REFRESH);
+    }
+    void Answer(const std::string& peer, std::vector<BlockHeader> headers) {
+        reply = std::move(headers);
+        ::P2PMessage message{};
+        message.command = "headers";
+        P2PServiceRateTestAccess::Receive(service, peer, message);
+    }
+    uint32_t HeightOf(const std::string& peer) {
+        return context.header_sync->GetSyncManager()->PeerBestHeight(daemon::HeaderPeerId(peer));
+    }
+};
+
+TEST_F(AnnouncementFixture, PeerWithABlockBesideOursIsAskedAgain) {
+    const auto genesis = Child(uint256{}, 1000000);
+    const auto ours = Child(genesis.GetHash(), 1000001), beside = Child(genesis.GetHash(), 1000002);
+    ASSERT_TRUE(context.header_chain->AddHeader(genesis));
+    ASSERT_TRUE(context.header_chain->AddHeader(ours));
+
+    service.NoteBlockAnnouncement("a", beside.GetHash());
+    ASSERT_TRUE(Ask("a"));
+    Answer("a", {beside});
+    EXPECT_EQ(HeightOf("a"), 1u);
+    Answer("a", {});  // the end of its chain, when it was asked for more
+
+    const auto next = Child(beside.GetHash(), 1000003);
+    service.NoteBlockAnnouncement("a", next.GetHash());
+    ASSERT_TRUE(Ask("a")) << "an honest peer must not wait out a penalty";
+    Answer("a", {next});
+    EXPECT_EQ(HeightOf("a"), 2u);
+}
+
+// Two peers announce the same block; the second one answers with what the
+// first one already sent.
+TEST_F(AnnouncementFixture, SecondPeerWithTheSameBlockIsAskedAgain) {
+    const auto genesis = Child(uint256{}, 1000000);
+    const auto ours = Child(genesis.GetHash(), 1000001), beside = Child(genesis.GetHash(), 1000002);
+    ASSERT_TRUE(context.header_chain->AddHeader(genesis));
+    ASSERT_TRUE(context.header_chain->AddHeader(ours));
+
+    for (const char* peer : {"a", "b"}) service.NoteBlockAnnouncement(peer, beside.GetHash());
+    ASSERT_TRUE(Ask("a"));
+    Answer("a", {beside});
+    Answer("a", {});
+    ASSERT_TRUE(Ask("b"));
+    Answer("b", {beside});
+    EXPECT_TRUE(Ask("b")) << "an honest peer must not wait out a penalty";
+
+    // The header can also come in another way, for example with a block.
+    const auto third = Child(genesis.GetHash(), 1000003);
+    service.NoteBlockAnnouncement("b", third.GetHash());
+    ASSERT_TRUE(context.header_chain->AddHeader(third));
+    Answer("b", {third});
+    EXPECT_TRUE(Ask("b")) << "an honest peer must not wait out a penalty";
+}
+
+// A peer that never shows the block it announced keeps its short penalty, and
+// the height another message proved is not lowered.
+TEST_F(AnnouncementFixture, UnprovenAnnouncementAndProvenHeightStay) {
+    const auto genesis = Child(uint256{}, 1000000);
+    const auto ours = Child(genesis.GetHash(), 1000001), beside = Child(genesis.GetHash(), 1000002);
+    ASSERT_TRUE(context.header_chain->AddHeader(genesis));
+    ASSERT_TRUE(context.header_chain->AddHeader(ours));
+
+    service.NoteBlockAnnouncement("a", Child(ours.GetHash(), 1000009).GetHash());
+    ASSERT_TRUE(Ask("a"));
+    Answer("a", {});
+    EXPECT_FALSE(Ask("a"));
+
+    service.NoteBlockAnnouncement("b", beside.GetHash());
+    context.header_sync->GetSyncManager()->NotePeerHasHeader(
+        daemon::HeaderPeerId("b"), 7, uint256{});
+    ASSERT_TRUE(Ask("b"));
+    Answer("b", {beside});
+    EXPECT_EQ(HeightOf("b"), 7u);
+
+    // The same when the height was proven before the announcement.
+    const auto third = Child(genesis.GetHash(), 1000004);
+    service.NoteBlockAnnouncement("b", third.GetHash());
+    Answer("b", {third});
+    EXPECT_EQ(HeightOf("b"), 7u);
 }
 
 TEST(P2PServiceRateLimits, IndependentPeerAndMessageBudgetsReset) {

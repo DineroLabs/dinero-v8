@@ -1414,7 +1414,40 @@ void P2PService::NoteBlockAnnouncement(const std::string& peer_addr,
         }
         return;
     }
+    const uint32_t known_height = sync->PeerBestHeight(peer_id);
     sync->NotePeerAnnouncedUnknownBlock(peer_id);
+    const uint32_t height = sync->PeerBestHeight(peer_id);
+    std::lock_guard<std::mutex> lock(header_refresh_mutex_);
+    auto& announced = announced_blocks_[peer_addr];
+    // A height that was known before is no guess and is never taken back.
+    if (height > known_height) announced.guessed_height = height;
+    announced.hash = block_hash;
+}
+
+void P2PService::SettleAnnouncedHeights() {
+    auto* ctx = DaemonContext::instance();
+    auto* sync = ctx && ctx->header_chain && ctx->header_sync
+        ? ctx->header_sync->GetSyncManager() : nullptr;
+    if (!sync) return;
+    std::vector<std::pair<std::string, AnnouncedBlock>> waiting;
+    {
+        std::lock_guard<std::mutex> lock(header_refresh_mutex_);
+        waiting.assign(announced_blocks_.begin(), announced_blocks_.end());
+    }
+    for (const auto& [peer_addr, block] : waiting) {
+        consensus::HeaderIndexEntry entry{};
+        if (!ctx->header_chain->GetHeaderCopy(block.hash, entry)) continue;
+        const uint64_t peer_id = daemon::HeaderPeerId(peer_addr);
+        // Left at the guess, a peer whose block is only beside ours looks as
+        // if it withheld a header, and is not asked for the next one for 30 s.
+        if (entry.height < block.guessed_height &&
+            sync->PeerBestHeight(peer_id) == block.guessed_height) {
+            sync->UpdatePeerBest(peer_id, entry.height, block.hash);
+        }
+        std::lock_guard<std::mutex> lock(header_refresh_mutex_);
+        const auto it = announced_blocks_.find(peer_addr);
+        if (it != announced_blocks_.end() && it->second.hash == block.hash) announced_blocks_.erase(it);
+    }
 }
 
 void P2PService::RequestHeadersRefreshForBlockAnnouncement(
@@ -2698,6 +2731,7 @@ bool P2PService::Start() {
             {
                 std::lock_guard<std::mutex> lock(header_refresh_mutex_);
                 header_refresh_states_.erase(peer_addr);
+                announced_blocks_.erase(peer_addr);
             }
             if (auto* ctx = DaemonContext::instance(); ctx && ctx->parallel_block_download) {
                 ctx->parallel_block_download->notifyPeerDisconnected(peer_addr);
@@ -3101,7 +3135,9 @@ void P2PService::HandleP2PMessage(const std::string& peer_addr, const ::P2PMessa
         // (60 s). The OnHeaders handler calls NotePeerHeadersLearned() only
         // when the message inserted headers (headersMessageResetsStaleClock);
         // block/cmpctblock/utxoblk below still count as unsolicited evidence.
+        SettleAnnouncedHeights();  // another peer may have sent the header already
         OnHeaders(peer_addr, msg);
+        SettleAnnouncedHeights();
     }
     else if (msg.command == "cmpctblock" && OnCompactBlock) {
         // #738: compact-block announcements are how healthy peers deliver new

@@ -492,6 +492,11 @@ private:
 
     std::mutex header_refresh_mutex_;
     std::unordered_map<std::string, daemon::HeaderRefreshState> header_refresh_states_;
+    // The last block a peer announced before we had its header. The peer was
+    // credited with a guessed height; the header tells the real one.
+    struct AnnouncedBlock { uint256 hash; uint32_t guessed_height = 0; };
+    std::unordered_map<std::string, AnnouncedBlock> announced_blocks_;
+    void SettleAnnouncedHeights();
     std::chrono::milliseconds header_refresh_minimum_interval_{std::chrono::seconds(1)};
     bool SendHeadersRefreshNow(const std::string& peer_addr);
 
