@@ -357,6 +357,8 @@ class Node:
         assert self.rpc("getblockcount") == height and self.rpc("getbestblockhash") == tip
         print("PASS JSON-RPC explicit copied storage migration preserved original and selected tip", flush=True)
 
+    catch_up_seconds = 90
+
     def synced(self, account):
         settled = None
         def caught_up():
@@ -379,7 +381,7 @@ class Node:
                 settled = view
                 return True
             return False
-        self.wait(caught_up, f"account {account} actual provider delivery")
+        self.wait(caught_up, f"account {account} actual provider delivery", self.catch_up_seconds)
         return settled
 
     def status(self, account, request_id):

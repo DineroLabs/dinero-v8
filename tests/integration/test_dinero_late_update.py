@@ -382,6 +382,8 @@ def long(late, miner):
 
 def deep(late, miner, settled=False):
     late.rpc_timeout = 300  # A call right after the update waits until 340 blocks are undone.
+    # Now and then the wallet proves all of its saved states again, here 160 at once.
+    late.catch_up_seconds = 300
     mine, public, old = prepare(late, miner)
     to_the_switch(late, miner, mine)
     # The wallet puts finished payments away eight or more at a time.
