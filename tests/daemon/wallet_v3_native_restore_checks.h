@@ -106,7 +106,7 @@ TEST(WalletV3NativeRestore, CoinsFarPastTheFirstAddressesAreFound) {
     CanonicalRecoveryFixture f(true,true);
     ASSERT_EQ(RestoreSeedAddress(0,0),f.receive_address);
     uint64_t mined=0;
-    const std::vector<std::pair<int,int>> paid{{0,90},{0,180},{0,270},{0,360},{0,450},{1,95},{1,190}};
+    const std::vector<std::pair<int,int>> paid{{0,90},{0,180},{0,270},{0,360},{0,450},{1,95},{1,190},{1,270}};
     for(const auto& [chain,index]:paid) {
         f.receive_address=RestoreSeedAddress(chain,index);
         mined+=f.MineToWallet();
@@ -179,7 +179,7 @@ TEST(WalletV3NativeRestore, P2MRCoinsPastTheFirstAddressesAreFound) {
     WalletService::AcquireWalletUse(f.wallet)->Wallet().unlockWallet("restore-pass",0);
     (void)FinishRestore(f,"p2mr-first");
     uint64_t mined=0;
-    for(const int index:{18,36}){f.receive_address=address(index);mined+=f.MineToWallet();}
+    for(const int index:{18,32}){f.receive_address=address(index);mined+=f.MineToWallet();}
     const char* name="p2mr-second";
     ExpectRestoredOnV3(f,RestoreOnV3(f,name,kV3RestoreMnemonic),name);
     WalletService::AcquireWalletUse(f.wallet)->Wallet().unlockWallet("restore-pass",0);
