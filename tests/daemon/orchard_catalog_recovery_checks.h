@@ -201,6 +201,16 @@ TEST(OrchardCatalogRecovery, AnAccountOfAnotherRecordIsReadAgainOnceInSync){
     f.MineEmpty();EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),Recovery::AppliedPrefix);
     EXPECT_EQ(f.Account(17).account.Scan().BalanceUna(),500000u);EXPECT_EQ(f.Account(3).account.Delivery(),f.Account(17).account.Delivery());
 }
+// A wallet without a private account is not a reason to read the whole private
+// history of the chain, which takes minutes on a long one.
+TEST(OrchardCatalogRecovery, AWalletWithoutPrivateAccountsReadsNoHistory){
+    CanonicalRecoveryFixture f(false,true);(void)f.PrepareFundedHistoricalWallet();f.DowngradeToPreIdentityTransparentWallet();
+    f.MineEmpty();KnowOwnHeaders(f,true);const auto session=f.Session();
+    const auto counts=f.f.service->FullReplayCaptureCounts();
+    auto use=WalletService::AcquireWalletUse(f.wallet);auto index=ChainstateService::AcquireWalletIndexUse(f.f.service);
+    EXPECT_EQ(f.f.service->rescanOtherRecordOrchardAccounts(use->Wallet(),session),0u);
+    EXPECT_EQ(f.f.service->FullReplayCaptureCounts(),counts);
+}
 // The unfinished recovery of a restored account begins again in a new record.
 TEST(OrchardAccount0Recovery, WhatAnotherRecordBeganIsStartedAgain){
     Account0RecoveryFixture f;const auto [body,bundle]=f.Shield(f.AccountKeys(0));(void)f.Mine(body);

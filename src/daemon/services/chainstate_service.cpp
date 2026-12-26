@@ -8450,6 +8450,13 @@ std::optional<size_t> ChainstateService::rescanOtherRecordOrchardAccounts(Wallet
     using Account=wallet::OrchardAccountDelivery;
     if(std::exchange(t_replay_was_held,false))return std::nullopt; // The next pass asks: it waited once already.
     if(activation_mutex_.HeldByCurrentThread()||!wallet.hasActiveWallet()||wallet.isWalletLocked())return std::nullopt;
+    {   // Without a private account the whole history is not read for nothing.
+        const auto lease=wallet.AcquireDatabaseLease();
+        if(lease->Session()!=session||!lease->Database())return std::nullopt;
+        const auto stored=StoresOrchardAccounts(lease->Database());
+        if(!stored.ok())return std::nullopt;
+        if(!*stored)return 0;
+    }
     const auto captured=[&]{
         struct OnlyIfFree{OnlyIfFree(){t_replay_only_if_free=true;}~OnlyIfFree(){t_replay_only_if_free=false;}} scope;
         return getRuntimeAccountReplayForWallet(wallet,session);
