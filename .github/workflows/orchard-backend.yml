@@ -1561,7 +1561,7 @@ jobs:
           import re
           from pathlib import Path
           log=Path('wallet-shared-reservations-execution.log').read_text()
-          expected=['GeneratedEmptyAndNonconsecutiveOwnersCommitAndReopen', 'OrchardFundingReservationRefusesOrdinaryDoubleSpend', 'RequiredHistoryAndCommitRefusalRollBackEntirePayment', 'DeniedInventoryAndBorrowedTransactionPreserveOwners', 'LaggingMissingAndUnknownCatalogRefuseWithoutSigning', 'ActualSendManyCommitsBeforeCanonicalAdmission', 'ActualSendManyRefusesOtherAccountReservationBeforeSubmission', 'ActualSendToAddressRetainsSameCanonicalAcceptedBody', 'TipCoinHasOneConfirmationBeforeOrdinarySelection']
+          expected=['GeneratedEmptyAndNonconsecutiveOwnersCommitAndReopen', 'OrchardFundingReservationRefusesOrdinaryDoubleSpend', 'RequiredHistoryAndCommitRefusalRollBackEntirePayment', 'DeniedInventoryAndBorrowedTransactionPreserveOwners', 'LaggingMissingAndUnknownCatalogRefuseWithoutSigning', 'ActualSendManyCommitsBeforeCanonicalAdmission', 'ActualSendManyRefusesOtherAccountReservationBeforeSubmission', 'ActualSendToAddressRetainsSameCanonicalAcceptedBody', 'TipCoinHasOneConfirmationBeforeOrdinarySelection', 'SendManyWithoutEnoughCoinsTakesNoChangeAddress', 'SendsWaitForPrivateAccountsBeforeTakingAChangeAddress']
           actual=re.findall(r'\[       OK \] WalletSharedReservations\.(\w+) \(',log)
           assert sorted(actual)==sorted(expected)
           assert '100% tests passed, 0 tests failed out of 1' in log

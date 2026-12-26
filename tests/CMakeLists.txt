@@ -6398,6 +6398,10 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
     add_test(NAME WalletV3HeightPublication COMMAND test_assumeutxo_replay
       --gtest_filter=WalletV3RecoveryRoute.HeightPublicationPendingReportsCatchingUp)
     set_tests_properties(WalletV3HeightPublication PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    # The network height comes from the headers once they are known.
+    add_test(NAME WalletV3NetworkHeight COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3RecoveryRoute.NetworkHeightFollowsTheHeadersOnceTheyAreKnown)
+    set_tests_properties(WalletV3NetworkHeight PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
     # Typed reconcile refusal: history not on this chain / unconfirmed shields,
     # rows above the checked tip keep catching up, never-mined sends cancel only
     # at a known tip, sends confirmed after the copy record their height, a
@@ -9051,6 +9055,9 @@ if(NOT WIN32)
   add_test(NAME RestoreRecovery
     COMMAND test_wallet_database_lease --gtest_filter=RestoreRecovery.*)
   set_tests_properties(RestoreRecovery PROPERTIES TIMEOUT 30 LABELS "wallet;regression")
+  add_test(NAME WalletOutgoingHistory
+    COMMAND test_wallet_database_lease --gtest_filter=WalletOutgoingHistory.*)
+  set_tests_properties(WalletOutgoingHistory PROPERTIES TIMEOUT 30 LABELS "wallet;regression")
   add_test(NAME WalletSeedWrite
     COMMAND test_wallet_database_lease --gtest_filter=WalletSeedWriteTest.*)
   set_tests_properties(WalletSeedWrite PROPERTIES TIMEOUT 90 LABELS "wallet;persistence;recovery")
