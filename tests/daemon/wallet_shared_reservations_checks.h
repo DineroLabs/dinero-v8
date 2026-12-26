@@ -39,7 +39,9 @@ struct SharedPaymentFixture : CanonicalVaultWithdrawalFixture {
     void Create(uint32_t number,bool catch_up=true){
         const auto created=rpc_context_wallet_orchard_createaccount(execution,OrchardCreationRequest(number));
         if(created.isMember("error"))throw std::runtime_error(created["error"].asString());
-        if(!catch_up)return;
+        if(catch_up)CatchUp(number);
+    }
+    void CatchUp(uint32_t number){
         const auto view=View();auto current=Account(number);auto use=WalletService::AcquireWalletUse(wallet);
         for(uint64_t sequence=current.account.Delivery().sequence+1;sequence<=view->Head().sequence;++sequence)
             current=wallet::OrchardAccountDelivery::ApplyForReplay(use->Wallet(),Selected().session,
@@ -213,6 +215,43 @@ TEST(WalletSharedReservations, ActualSendToAddressRetainsSameCanonicalAcceptedBo
     EXPECT_EQ(pending[0].txid,result["txid"].asString());const auto txid=uint256::FromHexUnsafe(pending[0].txid);
     ASSERT_TRUE(f.f.ingress->HasTransaction(txid));const auto admitted=f.f.ingress->GetTransaction(txid);ASSERT_TRUE(admitted);
     EXPECT_EQ(admitted->Serialize(TxSerializationMode::WithWitness),pending[0].signed_body);
+}
+// A payment that has to wait for the private accounts must not leave a new
+// change address behind: each one makes the wallet's whole history be checked
+// again, so repeated attempts would keep the accounts from ever catching up.
+TEST(WalletSharedReservations, SendsWaitForPrivateAccountsBeforeTakingAChangeAddress){
+    SharedPaymentFixture f;f.Create(3);f.Create(17,false);f.PrepareRpc();
+    const auto ready=[&]{auto use=WalletService::AcquireWalletUse(f.wallet);return f.f.service->PrivateAccountsHaveReadTip(use->Wallet());};
+    const auto payment=[&]{din::Json request;request["address"]=f.address;request["amount"]="0.00020000";request["fee_rate"]=2.0;request["broadcast"]=true;
+        return ::rpc_context_wallet_sendtoaddress(f.execution,request);};
+    EXPECT_FALSE(ready());const auto before=f.Snapshot();
+    // Two at a time, because each waits its full time for account 17.
+    din::Json one,many;
+    {std::thread other([&]{many=::rpc_context_wallet_sendmany(f.execution,f.BatchRequest());});one=payment();other.join();}
+    for(const auto& refused:{one,many}){
+        EXPECT_EQ(refused["error_code"].asString(),"wallet_balance_not_current")<<refused.toStyledString();
+        EXPECT_TRUE(refused["retryable"].asBool());
+        EXPECT_NE(refused["error"].asString().find("Nothing was sent"),std::string::npos);
+    }
+    EXPECT_EQ(f.Snapshot(),before);
+    // The account catches up while the payment waits.
+    const auto addresses=f.wallet->get().listAddresses(false).size();
+    din::Json sent;
+    {std::thread waiting([&]{sent=payment();});
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));f.CatchUp(17);waiting.join();}
+    ASSERT_FALSE(sent.isMember("error"))<<sent.toStyledString();EXPECT_TRUE(ready());
+    EXPECT_EQ(f.wallet->get().getPendingPayments().size(),1u);
+    EXPECT_EQ(f.wallet->get().listAddresses(false).size(),addresses+1);
+    // A payment that cannot be made takes no change address either.
+    const auto after=f.Snapshot();const auto refused=::rpc_context_wallet_sendmany(f.execution,f.BatchRequest());
+    EXPECT_TRUE(refused.isMember("error"));EXPECT_EQ(f.Snapshot(),after)<<refused.toStyledString();
+}
+TEST(WalletSharedReservations, SendManyWithoutEnoughCoinsTakesNoChangeAddress){
+    SharedPaymentFixture f;f.Create(3);f.PrepareRpc();const auto before=f.Snapshot();
+    din::Json request(Json::arrayValue),recipients;recipients[f.address]="5.00000000";request.append(recipients);request.append(2.0);
+    const auto refused=::rpc_context_wallet_sendmany(f.execution,request);
+    EXPECT_NE(refused["error"].asString().find("Transaction build failed"),std::string::npos)<<refused.toStyledString();
+    EXPECT_EQ(f.Snapshot(),before);
 }
 } // namespace dinero
 #endif

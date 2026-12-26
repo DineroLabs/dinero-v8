@@ -617,6 +617,9 @@ public:
     }
     static constexpr const char* kRewindBeyondWindow=
         "Orchard rewind is deeper than the retained history window";
+    // Whether every account of the wallet has read the node's record up to this
+    // point. Reads the accounts' stored positions only and restores nothing.
+    static bool AccountsHaveRead(WalletManager&,const Profile&,const uint256& origin,const RuntimeOutboxCursor&);
     // window_for_test!=0 (tests only) prunes every account to that window
     // with no slack, so a test can drive the prune transaction directly.
     static size_t BoundRetainedHistory(WalletManager&,uint64_t session,const RuntimeAccountReplay&,

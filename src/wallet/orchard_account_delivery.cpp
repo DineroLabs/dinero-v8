@@ -3451,6 +3451,23 @@ bool OrchardAccountDelivery::ArchiveFinished(WalletManager& w,uint64_t session,c
     if(fence)fence();
     tx.Commit();return true;
 }
+bool OrchardAccountDelivery::AccountsHaveRead(WalletManager& w,const Profile& source,const uint256& origin,
+        const RuntimeOutboxCursor& head){
+    auto lease=w.AcquireDatabaseLease();auto* db=lease->Database();Check(db);
+    RequireShieldFullSync(db);Transaction tx(db);
+    auto seed=lease->CopyRecoverySeed(lease->Session());
+    const auto catalog=OrchardAccountCatalog::Read(db,seed->Bytes());
+    if(!catalog||!catalog->KnownInventory())return true; // No private account.
+    for(const auto& entry:catalog->accounts){
+        const Profile p{source.domain,source.activation,entry.account};
+        const Owner::ViewingKey fvk(orchard::WalletKeys::FromSeed(seed->Bytes(),entry.account));
+        const auto saved=orchard::WalletSnapshotStore(db,ExistingIdentity(db,p),seed->Bytes()).Read();Check(saved.has_value());
+        const auto receipt=OrchardAccountState::ReadDeliveryMetadata(saved->state,p.domain,fvk.bytes,p.activation,origin);
+        if(receipt.sequence!=head.sequence||receipt.digest!=head.digest)return false;
+    }
+    return true;
+}
+
 size_t OrchardAccountDelivery::BoundRetainedHistory(WalletManager& w,uint64_t session,const RuntimeAccountReplay& view,
         size_t window_for_test){
     Check(window_for_test<=kRetainedWindow);

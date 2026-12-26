@@ -8463,6 +8463,25 @@ SignResult ChainstateService::signAndStageWalletPayment(WalletManager& wallet,
     }catch(const std::exception& e){refused.error=e.what();return refused;}
 }
 
+bool ChainstateService::PrivateAccountsHaveReadTip(WalletManager& wallet) const {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    try {
+        RuntimeOutboxCursor head;std::optional<consensus::OrchardBlockContext> first;
+        {
+            std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+            const auto page=getRuntimeDeliveryPage({},1);
+            if(!page.ok()||(*page)->events.empty())return true;
+            head=(*page)->head;first=(*page)->events.front().context;
+        }
+        return wallet::OrchardAccountDelivery::AccountsHaveRead(wallet,
+            {first->domain,uint32_t(first->activation_height),0},first->parent_hash,head);
+    } catch(const std::exception&) {}
+#else
+    (void)wallet;
+#endif
+    return true;
+}
+
 SignResult ChainstateService::signAndStageRuntimeWalletPayment(WalletManager& wallet,
         const WalletSigningIdentity& identity,const UnsignedTransaction& input,
         const PendingPaymentIntent& intent) {

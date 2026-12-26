@@ -111,6 +111,7 @@ using dinero::OutPoint;                   // Phase M.0: Make OutPoint available 
 #include <fstream>
 #include <filesystem>
 #include <chrono>
+#include <thread>
 #include <ctime>
 #include <random>
 
@@ -1125,6 +1126,26 @@ bool RefuseIfLegacyTransparentSpendUnavailable(
         return RefuseLegacyTransparentWalletOwnership(result, "wallet_ownership_unavailable");
     }
 }
+
+// Before a public payment picks coins and takes a change address: give the
+// private accounts of the wallet a moment to read the newest block, because the
+// payment is refused without that. Holds no lock and no database meanwhile.
+static bool RefuseWhilePrivateAccountsAreBehind(
+    dinero::WalletManager& wallet, const dinero::ChainstateService& source,
+    std::chrono::milliseconds limit, din::Json& result) {
+    const auto until = std::chrono::steady_clock::now() + limit;
+    while (!source.PrivateAccountsHaveReadTip(wallet)) {
+        if (std::chrono::steady_clock::now() >= until) {
+            result["error"] = "The wallet is still reading the newest block. Nothing was sent. Try again in a few seconds.";
+            result["error_code"] = "wallet_balance_not_current";
+            result["retryable"] = true;
+            return true;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    return false;
+}
+constexpr std::chrono::milliseconds kPrivateAccountsWait{10000};
 
 bool RefuseIfLegacyTransparentAddressMutation(
     const ExecutionContext& ctx, const std::shared_ptr<dinero::WalletService>& service,
@@ -3692,6 +3713,9 @@ din::Json rpc_context_wallet_sendtoaddress(const ExecutionContext& ctx, const di
                 wallet_service->get().WaitForHeight(chain_tip, std::chrono::milliseconds(5000));
             }
         }
+        if (broadcast && !recovered_v3_send &&
+            RefuseWhilePrivateAccountsAreBehind(wallet_use->Wallet(), *chainstate_service, kPrivateAccountsWait, result))
+            return result;
 
         // Get wallet UTXOs
         auto utxos = wallet_service->get().listUnspentUTXOs(1, 9999999);
@@ -3991,6 +4015,8 @@ din::Json rpc_context_wallet_sendtoaddress(const ExecutionContext& ctx, const di
                 ctx.logger->debug("[wallet.sendtoaddress] Using client-specified change address: " + change_address.substr(0, 20) + "...");
             }
         } else {
+            if (broadcast && RefuseWhilePrivateAccountsAreBehind(wallet_use->Wallet(), *chainstate_service, {}, result))
+                return result;
             change_address = wallet_service->get().getNewAddress("change", "taproot");
         }
         if (!recovered_v3_send && change_address.empty()) {
@@ -4431,6 +4457,10 @@ static din::Json SendManyWithWalletOwner(const ExecutionContext& ctx, const din:
                            std::to_string(recipients.size()) + " recipients");
         }
 
+        if (!recovered_v3_send &&
+            RefuseWhilePrivateAccountsAreBehind(wallet_use->Wallet(), *chainstate_service, kPrivateAccountsWait, result))
+            return result;
+
         // Get wallet UTXOs — same path as sendtoaddress.
         // listUnspentUTXOs now excludes immature coinbase outputs (Bug Fix 1) and
         // stale/spent UTXOs not present in the chain UTXO index (Bug Fix 2).
@@ -4556,6 +4586,10 @@ static din::Json SendManyWithWalletOwner(const ExecutionContext& ctx, const din:
         // Build transaction using only our pre-filtered candidate UTXOs so that
         // the builder never selects stale/CT/immature inputs we have no key for.
         dinero::TransactionBuilder builder(chainstate_service->utxoIndex());
+        // The builder's vsize estimator can undercount the final serialized size
+        // on some wallet states. Start conservatively, then rebuild with a higher
+        // fee rate if mempool policy still rejects the transaction as too cheap.
+        double effective_fee_rate = std::max(fee_rate * 6.0, fee_rate + 1.0);
         // A v3 wallet owns only scripts its sealed receipts proved: change goes
         // to a pooled change address (native), else to an owned candidate
         // address whose key this seed resolves (legacy class). Deriving a new
@@ -4581,13 +4615,30 @@ static din::Json SendManyWithWalletOwner(const ExecutionContext& ctx, const din:
                 return result;
             }
         } else {
+            // A payment that cannot be made must not use up a change address:
+            // someone who keeps asking would use up one after the other. Build
+            // it once with the recipient's address in that place.
+            dinero::TransactionBuilder::BuildOptions trial;
+            trial.fee_rate = effective_fee_rate;
+            trial.change_address = recipients.front().address;
+            trial.candidate_utxos = candidate_utxos;
+            if (!std::isfinite(effective_fee_rate) || effective_fee_rate > max_safe_rate) {
+                result["error"] = "Required fee rate exceeds safe transaction fee range";
+                return result;
+            }
+            const auto possible = builder.PreviewTransaction(recipients, trial);
+            if (!possible.success) {
+                result["error"] = "Transaction build failed: " + possible.error;
+                return result;
+            }
+            if (intent.request && static_cast<uint64_t>(possible.fee) > intent.request->maximum_fee_una) {
+                result["error"] = "Payment exceeds explicit request fee limit";
+                return result;
+            }
+            if (RefuseWhilePrivateAccountsAreBehind(wallet_use->Wallet(), *chainstate_service, {}, result)) return result;
             change_address = wallet_service->get().getNewAddress("change", "taproot");
         }
 
-        // The builder's vsize estimator can undercount the final serialized size
-        // on some wallet states. Start conservatively, then rebuild with a higher
-        // fee rate if mempool policy still rejects the transaction as too cheap.
-        double effective_fee_rate = std::max(fee_rate * 6.0, fee_rate + 1.0);
         dinero::TransactionBuilder::BuildResult build_result;
         dinero::TxRejectCode last_reject_code = dinero::TxRejectCode::OK;
         std::string last_reject_reason;

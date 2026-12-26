@@ -1294,6 +1294,13 @@ public:
     // exact canonical head under the selected lock and hold it through the
     // shared ordinary/Orchard reservation commit. No admission or relay here.
     // Missing source or unknown wallet catalog refuses; no empty fallback.
+    // A payment is refused while the wallet's private accounts have not read
+    // the newest block. Ask here first, before the payment takes a new change
+    // address: the wallet's whole history is checked again after each new
+    // address, so refused attempts that each make one keep the accounts from
+    // ever catching up. True when there is no private account or its position
+    // cannot be read here: the payment itself decides then.
+    bool PrivateAccountsHaveReadTip(WalletManager&) const;
     SignResult signAndStageRuntimeWalletPayment(WalletManager&,
         const WalletSigningIdentity&,const UnsignedTransaction&,const PendingPaymentIntent&);
     // Ordinary RPC routing. A checked pre-activation state with no retained
