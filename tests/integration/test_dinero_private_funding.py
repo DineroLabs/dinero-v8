@@ -131,6 +131,7 @@ def funding(owner, miner):
         assert "rdinorch1" in text and "rdinsh1" in text, text
     text = refused(owner, "wallet.orchard.queuespend", request(owner, 3, 8, [], [(public, 60000)]),
                    "private_coins_need_update")
+    assert "wallet.orchard.migrate" in text and "wallet.orchard.senddinero" in text, text
     assert not {request_id(n) for n in (6, 7, 8)} & operations(owner, 3).keys()
     print("PASS an old private address is refused from the switch on, with what to ask for instead", flush=True)
 

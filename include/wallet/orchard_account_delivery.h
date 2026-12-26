@@ -45,7 +45,7 @@ private:
     static std::string Text(Kind kind,unsigned network,uint32_t start) {
         const std::string prefix=network==0?"":network==1?"t":"r";
         const auto before=prefix+"dinorch1",after=prefix+"dinsh1";
-        if(kind==Kind::OldCoins)return "Update your private coins first, then make the payment.";
+        if(kind==Kind::OldCoins)return "This request spends old private coins, which have to be updated first (wallet.orchard.migrate). Updated private coins are sent with wallet.orchard.senddinero.";
         return kind==Kind::OldAddress
             ?"This is an old private address (it starts with "+before+"). It can no longer receive DIN. Ask for the new private address, which starts with "+after+"."
             :start==UINT32_MAX?"Private addresses that start with "+after+" are not in use on this network yet. Use the one that starts with "+before+"."
