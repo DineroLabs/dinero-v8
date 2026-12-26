@@ -1366,6 +1366,11 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
             return script==coin.output.scriptPubKey&&amount==int64_t(coin.output.value.GetUna())&&
                 (height==coin.height||(findings&&height<=0))&&coinbase==coin.coinbase;
         };
+        // The id of a transaction fixes what it pays and to whom. A row that
+        // differs there is damaged, not from another copy of the chain.
+        if(chain_decides&&std::none_of(found->second.begin(),found->second.end(),[&](const auto& coin) {
+               return script==coin.output.scriptPubKey&&amount==int64_t(coin.output.value.GetUna())&&coinbase==coin.coinbase;}))
+            Fail("Coverage ordinary row lacks a proved version");
         if(legacy_spenderless) {
             // The old spendUTXO writer only set is_spent. Accept that exact
             // NULL/NULL form on the full-archive v3 recovery path when the

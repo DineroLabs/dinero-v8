@@ -246,23 +246,34 @@ TEST(WalletScriptReconciliation, UnrecordedPaymentIsRecordedFromTheChain) {
     ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),Recovery::AppliedPrefix);
     EXPECT_EQ(f.Snapshot(),recorded);
 }
-TEST(WalletScriptReconciliation, CurrentOrchardReservationRequiresProvedSourceCoin) {
-    for(bool unknown:{false,true}) {
+// The record can lack an input that a deposit reserved: the wallet then comes from
+// another copy of the chain data. The input stays reserved and never becomes a coin.
+// An input that the record knows must match it.
+TEST(WalletScriptReconciliation, CurrentOrchardReservationMatchesTheRecordOrStaysReserved) {
+    enum class Input {Recorded,Unknown,Different};
+    for(const auto input:{Input::Recorded,Input::Unknown,Input::Different}) {
+        SCOPED_TRACE(int(input));
         SharedPaymentFixture f;f.Create(3);f.Create(17);
-        if(unknown)f.funding.txid=uint256::FromHexUnsafe(std::string(64,'e'));
+        if(input==Input::Unknown)f.funding.txid=uint256::FromHexUnsafe(std::string(64,'e'));
+        if(input==Input::Different)f.funding.spk.back()^=1;
         // An authenticated component-level reservation is not itself proof
         // that this selected source ever contained its claimed input.
         f.ReserveFunding(17);const auto account=OrchardCreationBytes(f.Account(17).account);
         (void)f.wallet->get().getNewChangeAddress("","taproot");
         const auto source=CaptureScriptCoverage(f);ASSERT_TRUE(source.ok());
         const auto point=TxOutPoint{TxId(f.funding.txid),f.funding.vout};
-        EXPECT_EQ((*source)->ObservedCoins().contains(point),!unknown);
+        const auto recorded=(*source)->ObservedCoins().find(point);
+        ASSERT_EQ(recorded!=(*source)->ObservedCoins().end(),input!=Input::Unknown);
+        if(input!=Input::Unknown)
+            ASSERT_EQ(recorded->second.front().output.scriptPubKey==f.funding.spk,input==Input::Recorded);
         const auto before=f.Snapshot(),indexed=CoverageIndexSnapshot(f);
         auto use=WalletService::AcquireWalletUse(f.wallet);auto index=ChainstateService::AcquireWalletIndexUse(f.f.service);
         const auto status=f.f.service->reconcileRuntimeWalletCoverage(use->Wallet(),index->Index(),**source);
-        if(unknown){EXPECT_NE(status,Status::Ok);EXPECT_EQ(f.Snapshot(),before);EXPECT_EQ(CoverageIndexSnapshot(f),indexed);}
+        if(input==Input::Different){EXPECT_NE(status,Status::Ok);EXPECT_EQ(f.Snapshot(),before);EXPECT_EQ(CoverageIndexSnapshot(f),indexed);}
         else EXPECT_EQ(status,Status::Ok);
         EXPECT_EQ(OrchardCreationBytes(f.Account(17).account),account);
+        EXPECT_EQ(f.Snapshot().find(f.funding.txid.GetHex())!=std::string::npos,input!=Input::Unknown);
+        if(input==Input::Unknown)EXPECT_FALSE(index->Index().GetUTXO(point.txid,point.vout));
     }
 }
 TEST(WalletScriptCoverage, CatalogInventoryUsesCallerSnapshotWithoutCommit) {
