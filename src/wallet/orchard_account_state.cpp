@@ -567,20 +567,19 @@ OrchardAccountState OrchardAccountState::RestoreArchivedOperation(
   next->operations.CheckUniqueReservations();
   return OrchardAccountState(std::move(next));
 }
-OrchardAccountState OrchardAccountState::ObserveReactivatedOperation(
-    const Hash& id,uint32_t fork_height,const OrchardWalletRestoreLookups& lookups,
+std::optional<OrchardAccountState::OperationObservation> OrchardAccountState::FindOnBranch(
+    const OrchardOperationQueue::Entry& entry,uint32_t fork_height,uint32_t last_height,
+    const OrchardWalletRestoreLookups& lookups,
     const std::function<StatusOr<uint256>(uint32_t)>& selected_hash) const {
   const auto& checkpoint=data_->scan.Checkpoint();
-  Check(bool(selected_hash)&&fork_height<=checkpoint.height&&
-        data_->operations.Entries().contains(id)&&!data_->observations.contains(id));
+  Check(bool(selected_hash)&&fork_height<=last_height&&last_height<=checkpoint.height);
   const auto selected=[&](uint32_t height){
     const auto hash=selected_hash(height);
     if(!hash.ok())throw OrchardStateLookupError(hash.status());
     Check(!hash->IsNull());return *hash;
   };
-  auto previous=selected(fork_height);auto next=std::make_shared<Data>(*data_);
-  const auto& entry=next->operations.Entries().at(id);
-  for(uint64_t height=uint64_t(fork_height)+1;height<=checkpoint.height;++height){
+  auto previous=selected(fork_height);std::optional<OperationObservation> found;
+  for(uint64_t height=uint64_t(fork_height)+1;height<=last_height;++height){
     const auto hash=selected(uint32_t(height));
     const auto observed=[&]{
       if(height<data_->activation){
@@ -595,11 +594,20 @@ OrchardAccountState OrchardAccountState::ObserveReactivatedOperation(
             block->CheckSizeLimits(error)&&block->CheckIdentityCommitments(true,error));
       return BlockObservations(*block);
     }();
-    if(!next->observations.contains(id))
-      if(auto observation=observed.Find(entry,uint32_t(height)))next->observations.emplace(id,*observation);
+    if(!found)found=observed.Find(entry,uint32_t(height));
     previous=hash;
   }
-  Check(previous==checkpoint.block_hash);
+  Check(last_height<checkpoint.height||previous==checkpoint.block_hash);
+  return found;
+}
+OrchardAccountState OrchardAccountState::ObserveReactivatedOperation(
+    const Hash& id,uint32_t fork_height,const OrchardWalletRestoreLookups& lookups,
+    const std::function<StatusOr<uint256>(uint32_t)>& selected_hash) const {
+  Check(data_->operations.Entries().contains(id)&&!data_->observations.contains(id));
+  auto next=std::make_shared<Data>(*data_);
+  if(auto observation=FindOnBranch(next->operations.Entries().at(id),fork_height,data_->scan.Checkpoint().height,
+                                   lookups,selected_hash))
+    next->observations.emplace(id,*observation);
   return OrchardAccountState(std::move(next));
 }
 OrchardAccountState OrchardAccountState::RestoreForRescan(

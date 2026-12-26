@@ -108,8 +108,14 @@ private:
         std::array<uint8_t,32> tip{};
     };
     void ObserveVault(Report&,VaultObservationCache&) const;
+    // Whether the opened wallet has private accounts from another copy of the
+    // chain. The answer cannot change while it stays open, so it is asked once.
+    struct OtherRecordCheck {
+        std::optional<uint64_t> done_session;
+        std::chrono::steady_clock::time_point next{};
+    };
     void RecoverWallet(Report&,std::optional<uint64_t>& resource_blocked_session,
-        uint64_t& recovery_attempts) const;
+        uint64_t& recovery_attempts,OtherRecordCheck&) const;
     void RestoreRetiredLegacyPendingNotes() const;
     bool ReconcileSlice(Report&,RuntimeOutboxCursor& settled) const;
     void SignalStop() noexcept;

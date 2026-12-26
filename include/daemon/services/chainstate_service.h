@@ -1380,6 +1380,11 @@ public:
     // on the next pass. Caller holds the wallet-index use and no lease/lock.
     // True if blocks are left that the next pass can take at once.
     bool continueRestoredOrchardAccount0(WalletManager&, uint64_t expected_session);
+    // Private accounts that come from another copy of the chain (a new
+    // download, a copied wallet) are read again, once this node is in sync and
+    // the wallet is unlocked. Returns how many; nothing means "not now". Same
+    // caller as above, after a refused pass. Throws if the reading failed.
+    std::optional<size_t> rescanOtherRecordOrchardAccounts(WalletManager&, uint64_t expected_session);
     // The v2 worker body; the public entry adds the restored-wallet step.
     StatusOr<std::shared_ptr<const RuntimeEnrolledWalletRecoveryResult>>
         resumeRuntimeWalletRecoveryIfNeededImpl(WalletManager&, UTXOIndex&, uint64_t expected_session,
@@ -1399,6 +1404,12 @@ public:
     // never falls back to mixed replay or earns missing transparent baselines.
     StatusOr<std::shared_ptr<const RuntimeOrchardCatalogRecoveryResult>>
         resumeRuntimeImportedOrchardRecovery(WalletManager&,UTXOIndex&,uint64_t expected_session);
+    // The private accounts of a wallet whose public coins this node can never
+    // prove: it started from a snapshot, and the wallet is older or came from
+    // its words. They follow the blocks on their own. Null means NOT this
+    // composition; the public side stays refused.
+    StatusOr<std::shared_ptr<const RuntimeOrchardCatalogRecoveryResult>>
+        resumeRuntimeSnapshotOrchardDelivery(WalletManager&,UTXOIndex&,uint64_t expected_session);
     // Null ONLY for another source composition or BOTH absent baselines.
     // Every failed/partial/invalid mixed attempt remains closed, never fallback.
     StatusOr<std::shared_ptr<const RuntimeImportedMixedRecoveryResult>>
@@ -2099,6 +2110,15 @@ private:
         const std::optional<RuntimeOutboxCursor>& captured_head = std::nullopt,
         bool fresh_empty_prefix = false,
         const std::optional<std::pair<uint32_t,uint256>>& snapshot_base_origin = std::nullopt) const;
+    // The record ends at the tip, and as far as this node knows that is the
+    // tip of the network. Caller holds snapshot_load_mutex_ and activation_mutex_.
+    bool RecordEndsAtSyncedTipUnderLock(const RuntimeOutboxCursor& head,const uint256& tip,uint32_t height);
+    bool RecordEndsAtSyncedTip();
+    // The block of the full snapshot this node started from, if its runtime
+    // log begins right above it.
+    std::optional<std::pair<uint32_t,uint256>> FullSnapshotLogBase() const;
+    std::optional<RuntimeOrchardCatalogRecoveryResult> deliverOrchardCatalog(WalletManager&,uint64_t session,
+        const RuntimeAccountReplay&,size_t max_events,const std::function<bool()>& same_source);
     // #939 phase 3: Orchard account delivery for a native-complete wallet on a
     // full-archive v3 source. Writes Orchard account state only.
     // False success means a bounded, durable Orchard prefix was applied and

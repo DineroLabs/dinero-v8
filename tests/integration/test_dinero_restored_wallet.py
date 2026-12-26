@@ -171,13 +171,11 @@ def recover(node):
     node.wait(complete, f"{node.name}: the private coins from the words", 180)
 
 
-def copy_status(node):
-    """What the node says about copying this wallet folder into a new one."""
-    done = subprocess.run([node.binary, "--adopt-wallets-status", f"--from={node.datadir}",
-                           f"--datadir={node.root / 'copied'}"], capture_output=True, text=True, timeout=60)
-    assert done.stdout.startswith("adopt_wallets_status_version=1\n"), done
-    assert not (node.root / "copied").exists()
-    return "reason=source_private_accounts\n" in done.stdout
+def public_coins_missing(node):
+    """Whether the balance says that this node cannot show all public coins of the wallet."""
+    shown = node.rpc("wallet.getbalance")
+    assert ("does not have the older blocks" in shown.get("warning", "")) == shown.get("public_coins_incomplete", False)
+    return shown.get("public_coins_incomplete", False)
 
 
 def rescan_is_refused(node, owner, public):
@@ -199,6 +197,7 @@ def rescan_is_refused(node, owner, public):
         return node.rpc("wallet.getbalance")["total"], node.rpc("wallet.listunspent")
     node.wait(lambda: coins()[0] == 1.0, "its public coin")
     had = coins()
+    assert not public_coins_missing(node), "the node has every block of this new wallet"
     for start in ([], [node.tip()[0] // 2]):
         try:
             raise AssertionError(node.rpc("wallet.rescanblockchain", start))
@@ -235,14 +234,12 @@ def run(args, stack):
         owner.wait(lambda: set(sent) <= set(owner.rpc("getrawmempool")), "its transactions at the owner")
         owner.mine(public)
         node.wait(lambda: node.tip() == owner.tip(), "the next block")
-        if node.snapshot:
-            recover(node)
+        node.synced(ACCOUNT)  # It follows the new block by itself, also without the older ones.
+        assert public_coins_missing(node) == bool(node.snapshot)
         assert view(node) == view(owner) and {row["txid"] for row in received(owner, ACCOUNT)} >= set(sent)
         assert balance(owner, ACCOUNT)[1:] == (0, 0, 0)
         print(f"PASS {case}: it spends, and both wallets agree ({time.monotonic() - began:.0f} s)", flush=True)
         node.stop()
-        # Its private accounts can be read in another folder only if this node has every block.
-        assert copy_status(node) == bool(node.snapshot)
         if case == "after":
             node = begin(Node(args, "scan", [owner], after, owner))
             rescan_is_refused(node, owner, public)

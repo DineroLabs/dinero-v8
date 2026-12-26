@@ -781,9 +781,17 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
         // apart from the ones above, which can still change.
         constexpr size_t kFinishedRows=1000;
         const auto& finished=found->finished;
+        const auto expired=dinero::wallet::OrchardAccountDelivery::ReadExpired(wallet_use->Wallet(),session,found->number);
+        const auto checkpoint=found->state.account.Delivery();
+        const auto tip=found->state.account.Scan().Checkpoint().height;
+        const auto selected=view->SelectedHashes({checkpoint.sequence,checkpoint.digest});
         for(size_t i=0;i<finished.size()&&i<kFinishedRows;++i) {
             const auto& entry=finished[i];
             if(found->state.account.Operations().Entries().contains(entry.id))continue; // It is back among them.
+            // Its block was undone, and it cannot come back: it is listed below.
+            const auto block=selected(std::min(entry.observation.height,tip));
+            const bool undone=entry.observation.height>tip || (block.ok() && *block!=entry.observation.block_hash);
+            if(undone && std::any_of(expired.begin(),expired.end(),[&](const auto& gone){return gone.id==entry.id;}))continue;
             din::Json operation,observation;dinero::uint256 txid;
             std::copy(entry.observation.transaction_id.begin(),entry.observation.transaction_id.end(),txid.begin());
             operation["operation_id"]=util::hex(std::vector<unsigned char>(entry.id.begin(),entry.id.end()));
@@ -793,9 +801,8 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
             operation["durable_state"]="signed";operation["may_have_left"]=true;operation["txid"]=txid.GetHex();
             observation["outcome"]="confirmed";observation["height"]=Json::UInt(entry.observation.height);
             observation["block_hash"]=entry.observation.block_hash.GetHex();observation["transaction_id"]=txid.GetHex();
-            operation["chain_observation"]=std::move(observation);operations.append(std::move(operation));
+            operation["chain_observation"]=undone?din::Json():std::move(observation);operations.append(std::move(operation));
         }
-        const auto checkpoint=found->state.account.Delivery();
         result["account"]=Json::UInt64(found->number);
         result["account_revision"]=Json::UInt64(found->state.revision);
         result["account_sequence"]=Json::UInt64(checkpoint.sequence);
@@ -807,7 +814,7 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
         // Payments that missed the switch to the Dinero pool. Nothing was sent
         // and nothing is reserved for them; the owner only needs to know.
         result["expired"]=din::arr();
-        for(const auto& entry:dinero::wallet::OrchardAccountDelivery::ReadExpired(wallet_use->Wallet(),session,found->number)) {
+        for(const auto& entry:expired) {
             din::Json row;row["operation_id"]=util::hex(std::vector<unsigned char>(entry.id.begin(),entry.id.end()));
             row["kind"]=entry.shield?"shield":"spend";
             row["txid"]=entry.txid.empty()?din::Json():din::Json(entry.txid);

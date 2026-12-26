@@ -93,6 +93,11 @@ public:
                    const orchard::FullViewingKeyBytes &, uint32_t activation,
                    const uint256 &authenticated_activation_parent);
 
+  // The first block after the fork, up to the last height, that took this
+  // operation or a rival of it.
+  [[nodiscard]] std::optional<OperationObservation> FindOnBranch(
+      const OrchardOperationQueue::Entry&,uint32_t fork_height,uint32_t last_height,const OrchardWalletRestoreLookups&,
+      const std::function<StatusOr<uint256>(uint32_t)>& selected_hash) const;
 private:
   friend class OrchardOperationArchive;
   friend class OrchardAccountDelivery;

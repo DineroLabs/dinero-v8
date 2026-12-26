@@ -492,8 +492,11 @@ RuntimeAccountReplay::ProfileFacts RuntimeAccountReplay::Profile()const{return {
 RuntimeAccountReplay::EventHandle RuntimeAccountReplay::Event(uint64_t sequence) const{
     return data_->ReadEvent(sequence);
 }
+bool RuntimeAccountReplay::Holds(RuntimeOutboxCursor cursor) const {
+    return cursor.sequence?cursor.sequence<=data_->head.sequence&&Event(cursor.sequence)->cursor==cursor:cursor.digest.IsNull();
+}
 wallet::OrchardAccountDelivery::RestorePoint RuntimeAccountReplay::Point(RuntimeOutboxCursor cursor) const {
-    Require(cursor.sequence<=data_->head.sequence&&(cursor.sequence?Event(cursor.sequence)->cursor==cursor:cursor.digest.IsNull()));
+    if(!Holds(cursor))throw OtherRecordError();
     return PointAt(data_->Position(cursor.sequence));
 }
 wallet::OrchardAccountDelivery::RestorePoint RuntimeAccountReplay::PointAt(const uint256& tip) const {
@@ -511,9 +514,12 @@ wallet::OrchardAccountDelivery::RestorePoint RuntimeAccountReplay::PointAt(const
 }
 uint32_t RuntimeAccountReplay::ActivationPrefixHeight()const{return data_->prefix_height?data_->prefix_height:data_->activation-1;}
 wallet::OrchardAccountDelivery::RestorePoint RuntimeAccountReplay::ActivationOrigin()const{return PointAt(data_->origin);}
+bool RuntimeAccountReplay::HoldsUnapplied(uint32_t height,const uint256& hash)const{
+    if(!data_->prefix_height){const auto origin=Point({}).checkpoint;return origin.height==height&&origin.block_hash==hash;}
+    return height>=data_->activation-1&&height<=data_->prefix_height&&data_->PrefixHash(height)==hash;
+}
 wallet::OrchardAccountDelivery::RestorePoint RuntimeAccountReplay::UnappliedPrefixPoint(uint32_t height,const uint256& hash)const{
-    if(!data_->prefix_height){const auto point=Point({});Require(point.checkpoint.height==height&&point.checkpoint.block_hash==hash);return point;}
-    Require(height>=data_->activation-1&&height<=data_->prefix_height&&data_->PrefixHash(height)==hash);return PointAt(hash);
+    Require(HoldsUnapplied(height,hash));return data_->prefix_height?PointAt(hash):Point({});
 }
 RuntimeAccountReplay::ActivationPrefixStep RuntimeAccountReplay::PrefixStep(uint32_t height)const{
     Require(data_->prefix_height&&height>=data_->activation&&height<=data_->prefix_height);

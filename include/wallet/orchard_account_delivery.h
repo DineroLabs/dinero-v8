@@ -620,6 +620,16 @@ public:
     // Whether every account of the wallet has read the node's record up to this
     // point. Reads the accounts' stored positions only and restores nothing.
     static bool AccountsHaveRead(WalletManager&,const Profile&,const uint256& origin,const RuntimeOutboxCursor&);
+    // A wallet file can come to a node whose record of the chain is another one:
+    // the chain was downloaded again, or the file was copied to another folder.
+    // Nothing above can read such an account. RescanOtherRecordAccounts scans it
+    // from the first private block of this record up to its head and stores it
+    // once, at that place: on the way, payments of long ago would hold their
+    // coins again. Signed payments, the archive and issued addresses stay.
+    // Only for a record that ends at the tip of a synced node. A shorter one may
+    // still grow to the account's place.
+    static bool HasOtherRecordAccounts(WalletManager&,uint64_t session,const RuntimeAccountReplay&);
+    static size_t RescanOtherRecordAccounts(WalletManager&,uint64_t session,const RuntimeAccountReplay&);
     // window_for_test!=0 (tests only) prunes every account to that window
     // with no slack, so a test can drive the prune transaction directly.
     static size_t BoundRetainedHistory(WalletManager&,uint64_t session,const RuntimeAccountReplay&,

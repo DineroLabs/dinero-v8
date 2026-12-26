@@ -1339,6 +1339,10 @@ din::Json rpc_context_wallet_getbalance(const ExecutionContext& ctx, const din::
         result["spendable"] = (transparent_only && !transparent_send) || native_no_send
             ? din::Json(Json::nullValue) : ReservationAmount(summary.available_confirmed);
         result["utxo_count"] = balance.utxo_count;
+        if (mgr.PublicCoinsNeedFullHistory(mgr.AcquireDatabaseLease()->Session())) {
+            result["public_coins_incomplete"] = true;
+            result["warning"] = dinero::WalletManager::kPublicCoinsNeedFullHistory;
+        }
 
         // Same wallet snapshot as the balance and recorded reservations.
         result["pq_ratio"] = balance.confirmed > 0

@@ -238,6 +238,15 @@ public:
     // when another database session (wallet switch or reopen) is active.
     bool NoteLegacyRecoveryRequiresFullArchive(uint64_t session);
     [[nodiscard]] bool LegacyRecoveryRequiresFullArchive(uint64_t session) const;
+    // Recorded by chainstate for this database session: the node was started
+    // from a snapshot that is newer than the wallet. It follows the private
+    // accounts, but cannot prove which public coins the wallet has.
+    void NotePublicCoinsNeedFullHistory(uint64_t session);
+    [[nodiscard]] bool PublicCoinsNeedFullHistory(uint64_t session) const;
+    static constexpr const char* kPublicCoinsNeedFullHistory =
+        "This node was started from a snapshot and does not have the older blocks, so the public "
+        "coins of this wallet may be missing here. The coins are safe. To see all of them, use the "
+        "wallet in a data folder that was synced from the first block.";
     // Recorded by chainstate when a legacy wallet's full-archive v3
     // reconcile finds rows that this tip proves can never reconcile: history
     // the chain does not contain, or sends that never confirmed. Kept for this
@@ -1546,6 +1555,7 @@ private:
     mutable std::recursive_mutex database_lifecycle_mutex_;
     bool full_archive_v3_legacy_rescans_disabled_ = false; // same lock; one-way per manager
     bool full_archive_v2_legacy_source_ = false; // same lock; one-way per manager
+    uint64_t public_coins_need_history_session_ = 0; // same lock
     bool snapshot_v2_source_ = false; // same lock; one-way per manager
     std::optional<uint64_t> legacy_full_archive_refused_session_; // same lock
     std::optional<std::pair<uint64_t, LegacyReconcileRefusal>> legacy_reconcile_refusal_; // same lock

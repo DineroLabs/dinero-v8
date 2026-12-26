@@ -113,7 +113,8 @@ void RuntimeDeliveryWorker::ObserveVault(Report& report,VaultObservationCache& l
     } catch(...) {last={};/* Existing durable state remains owned; retry later. */}
 }
 void RuntimeDeliveryWorker::RecoverWallet(Report& report,
-        std::optional<uint64_t>& resource_blocked_session,uint64_t& recovery_attempts) const {
+        std::optional<uint64_t>& resource_blocked_session,uint64_t& recovery_attempts,
+        OtherRecordCheck& other_record) const {
     report.wallet=WalletOutcome::Deferred;report.wallet_head.reset();
     report.wallet_recovery_attempts=recovery_attempts;
     if (!wallet_) {report.wallet=WalletOutcome::ExplicitlyAbsent;return;}
@@ -167,7 +168,23 @@ void RuntimeDeliveryWorker::RecoverWallet(Report& report,
                 if(const auto refused=use->Wallet().LegacyReconcileRefusalFor(session);
                    refused && source_->getBestBlockHash()==refused->tip_hash)return;
         }
-        const auto refuse_resource_limit=[&](Status status){
+        const auto refused=[&](Status status){
+            // Whatever it was refused for: the public coins of such a wallet
+            // can be refused first, before a private account is read at all.
+            if(other_record.done_session!=session && std::chrono::steady_clock::now()>=other_record.next) {
+                try {
+                    if(const auto read_again=source_->rescanOtherRecordOrchardAccounts(use->Wallet(),session)) {
+                        other_record.done_session=session;
+                        if(*read_again)report.wallet=WalletOutcome::AdvancedPending;
+                    }
+                } catch(const RuntimeReplayCancelled&) {
+                    throw;
+                } catch(const std::exception& e) {
+                    // It can take minutes: not with every pass.
+                    other_record.next=std::chrono::steady_clock::now()+std::chrono::minutes(10);
+                    std::cerr << "[RuntimeDeliveryWorker] Reading private accounts again failed: " << e.what() << "\n";
+                }
+            }
             if(status!=Status::ResourceLimit)return;
             resource_blocked_session=session;report.wallet=WalletOutcome::ResourceLimited;
             std::cerr << "[RuntimeDeliveryWorker] Wallet recovery material limit reached; automatic recovery paused for this wallet session\n";
@@ -181,16 +198,21 @@ void RuntimeDeliveryWorker::RecoverWallet(Report& report,
             stage_.store(Stage::WalletMixed);
             const auto mixed=source_->resumeRuntimeImportedMixedRecovery(use->Wallet(),index->Index(),session,
                 limits_.legacy_material_limit_bytes);
-            if(!mixed.ok()){refuse_resource_limit(mixed.status());return;}
+            if(!mixed.ok()){refused(mixed.status());return;}
             if(*mixed){report.wallet=WalletOutcome::AppliedImportedMixedPrefix;
                 report.wallet_head=(*mixed)->observed_head;return;}
             // Explicit source-composition routing, NEVER a catch/fallback
             // after a mixed recovery failure. Imported failure stays deferred.
             stage_.store(Stage::WalletOrchard);
             const auto orchard=source_->resumeRuntimeImportedOrchardRecovery(use->Wallet(),index->Index(),session);
-            if(!orchard.ok()){refuse_resource_limit(orchard.status());return;}
+            if(!orchard.ok()){refused(orchard.status());return;}
             if(*orchard){
                 report.wallet=WalletOutcome::AppliedOrchardPrefix;report.wallet_head=(*orchard)->observed_head;return;
+            }
+            const auto from_snapshot=source_->resumeRuntimeSnapshotOrchardDelivery(use->Wallet(),index->Index(),session);
+            if(!from_snapshot.ok()){refused(from_snapshot.status());return;}
+            if(*from_snapshot){
+                report.wallet=WalletOutcome::AppliedOrchardPrefix;report.wallet_head=(*from_snapshot)->observed_head;return;
             }
         }
 #endif
@@ -201,7 +223,7 @@ void RuntimeDeliveryWorker::RecoverWallet(Report& report,
                 limits_.legacy_material_limit_bytes,limits_.orchard_events_per_pass,&advanced_partial) :
             source_->resumeRuntimeWalletRecoveryIfNeeded(use->Wallet(),index->Index(),session,
                 limits_.legacy_material_limit_bytes);
-        if (!recovered.ok()){refuse_resource_limit(recovered.status());return;}
+        if (!recovered.ok()){refused(recovered.status());return;}
         if (!*recovered) {
             report.wallet=advanced_partial?WalletOutcome::AdvancedPending:WalletOutcome::NoLog;
             return;
@@ -264,6 +286,7 @@ void RuntimeDeliveryWorker::Run() noexcept {
     Report pass;VaultObservationCache vault_observation;bool continue_pass=false;uint64_t slices=0;
     std::optional<uint64_t> resource_blocked_session;
     uint64_t recovery_attempts=0;
+    OtherRecordCheck other_record;
     RuntimeOutboxCursor settled; // Plans up to here need no other pass in this run.
     // A plan can hold thousands of blocks. The next pass waits 20 times as long
     // as the last one took, so they never take more than a small part of the time.
@@ -293,7 +316,7 @@ void RuntimeDeliveryWorker::Run() noexcept {
             if (restart) {
                 pass=Report{};pass.after_intent=settled;
                 stage_.store(Stage::WalletPreflight);
-                RecoverWallet(pass,resource_blocked_session,recovery_attempts);
+                RecoverWallet(pass,resource_blocked_session,recovery_attempts,other_record);
                 if (Stopping()) break;
                 stage_.store(Stage::RetiredNotes);
                 try { RestoreRetiredLegacyPendingNotes(); }

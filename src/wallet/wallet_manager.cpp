@@ -424,6 +424,16 @@ bool WalletManager::LegacyRecoveryRequiresFullArchive(uint64_t session) const {
     return legacy_full_archive_refused_session_ == session;
 }
 
+void WalletManager::NotePublicCoinsNeedFullHistory(uint64_t session) {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    public_coins_need_history_session_ = session;
+}
+
+bool WalletManager::PublicCoinsNeedFullHistory(uint64_t session) const {
+    std::lock_guard<std::recursive_mutex> lock(database_lifecycle_mutex_);
+    return session && public_coins_need_history_session_ == session;
+}
+
 std::string WalletManager::LegacyReconcileRefusal::Message() const {
     const std::string entries = std::to_string(count) + (count == 1 ? " entry" : " entries");
     std::string text = kind == Kind::HistoryNotOnChain

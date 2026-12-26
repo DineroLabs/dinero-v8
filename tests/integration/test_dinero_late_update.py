@@ -15,6 +15,8 @@ before the switch and is updated in place only when MINER's chain is past it.
   long     The same as branch with more blocks than one undo step can hold.
   deep     The same as branch, and the open wallet followed that branch for longer
            than the 256 blocks it can take back one by one.
+  settled  The same as deep, and the real chain is so far ahead that no block can
+           take the old payments again by the time the wallet looks at them.
   ahead    The same as branch, and the miner starts again while LATE is further on.
   reindex  LATE builds its data again (--reindex) from the blocks on its disk:
            at the update, still on the old-rule branch, and after it has left.
@@ -378,18 +380,54 @@ def long(late, miner):
     everything_is_there(late, miner, mine)
 
 
-def deep(late, miner):
+def deep(late, miner, settled=False):
+    late.rpc_timeout = 300  # A call right after the update waits until 340 blocks are undone.
     mine, public, old = prepare(late, miner)
     to_the_switch(late, miner, mine)
-    paid = late.ready("spend", request(late, 3, 2, [(old[17], 150000)], []), check_restart=False)
-    assert paid in late.rpc("getblock", [late.mine(public), 1])["tx"]
-    cross(miner, mine, FORK + 3)
+    # The wallet puts finished payments away eight or more at a time.
+    numbers = range(2, 10 if settled else 4)
+    gone = []
+    for n in numbers:
+        gone.append(late.ready("spend", request(late, 3, n, [(old[17], 150000)], []), check_restart=False) if n == 2 else
+                    late.ready("shield", request(late, 3, n, [(old[3], 50000)]), check_restart=False))
+        if settled or n == numbers[-1]:
+            block = late.rpc("getblock", [late.mine(public), 1])
+            assert set(gone[-1:] if settled else gone) <= set(block["tx"])
+            late.synced(3)
+    cross(miner, mine, FORK + (99 if settled else 3))
     while late.rpc("getblockcount") < FORK + 339:
         late.generate(20, public)
         late.synced(3)
-    late.update()
+    late.update(unlock=not settled)
     same_chain(late, miner)
-    everything_is_there(late, miner, mine)
+    if settled:  # The wallet reads the whole switch at once, not block by block.
+        late.open_wallet()
+    # Both payments were settled long ago on that branch, and no block can take
+    # them again. They must not come back with every block and hold coins.
+    if not settled:  # The update of the coins uses the ones of the first, which ends it.
+        everything_is_there(late, miner, mine)
+        while miner.rpc("getblockcount") < FORK + 12:
+            miner.mine(mine)
+        same_chain(late, miner)
+    for _ in range(2):
+        shown = late.synced(3)
+        expired = [(entry["operation_id"], entry["txid"]) for entry in shown["expired"]]
+        assert expired == [(request_id(n), txid) for n, txid in zip(numbers, gone) if settled or n == 3], shown
+        ends = {entry["operation_id"]: (entry["chain_observation"] or {}).get("outcome") for entry in shown["operations"]}
+        assert ends == {request_id(1): "confirmed", **({} if settled else {request_id(2): "conflicted"})}, shown
+        miner.mine(mine)
+        same_chain(late, miner)
+    if settled:
+        everything_is_there(late, miner, mine)
+    print("PASS old payments that lost their block hold no coins, and are shown as expired", flush=True)
+
+
+def mines(node, address):
+    try:
+        node.mine(address)
+    except RpcError:
+        return False
+    return True
 
 
 def ahead(late, miner):
@@ -415,7 +453,9 @@ def ahead(late, miner):
         miner.wait(lambda: peers(miner) == 1, "the node with the longer branch")
         time.sleep(5)
         height = miner.rpc("getblockcount")
-        for _ in range(3):
+        # The peer has a minute to show the blocks it reports.
+        miner.wait(lambda: mines(miner, mine), "a block while a peer reports more")
+        for _ in range(2):
             miner.mine(mine)
         assert miner.rpc("getblockcount") == height + 3
         assert not miner.rpc("getblockchaininfo")["initialblockdownload"]
@@ -451,7 +491,8 @@ def reindex(late, miner):
 
 
 CASES = {"before": before, "refused": refused, "branch": branch, "pending": pending, "snapshot": snapshot,
-         "light": light, "long": long, "deep": deep, "ahead": ahead, "reindex": reindex}
+         "light": light, "long": long, "deep": deep,
+         "settled": lambda late, miner: deep(late, miner, settled=True), "ahead": ahead, "reindex": reindex}
 
 
 def main():

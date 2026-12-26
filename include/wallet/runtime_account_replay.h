@@ -1,9 +1,19 @@
 #pragma once
 #include "wallet/orchard_account_delivery.h"
 #include "daemon/runtime_block_outbox.h"
+#include "consensus/orchard_state_error.h"
 
 namespace dinero {
 namespace consensus {class ValidatedOrchardBlock;}
+// A wallet file stands at a place that this node's record does not have.
+class OtherRecordError final : public consensus::OrchardStateLookupError {
+public:
+    OtherRecordError() : OrchardStateLookupError(Status::Corruption) {}
+    const char* what() const noexcept override {
+        return "The private history of this wallet comes from another copy of the block chain. "
+               "It is read again once this node is in sync and the wallet is unlocked";
+    }
+};
 // Immutable branch views assembled by the selected service before wallet
 // ownership. Revalidates Orchard authorizations/state from retained canonical
 // replay material; does not independently certify historical consensus/baseline.
@@ -27,6 +37,10 @@ public:
     ProfileFacts Profile() const;
     EventHandle Event(uint64_t sequence) const;
     wallet::OrchardAccountDelivery::RestorePoint Point(RuntimeOutboxCursor) const;
+    // Whether this record has this place. A record keeps every change of the
+    // chain its node went through, so the one of a new download, or of another
+    // folder, differs even when the chain is the same. Point() refuses then.
+    bool Holds(RuntimeOutboxCursor) const;
     // Immutable branch identity at a covered height; missing ancestry refuses.
     std::function<StatusOr<uint256>(uint32_t)> SelectedHashes(RuntimeOutboxCursor) const;
     uint32_t ForkHeight(RuntimeOutboxCursor,const uint256& block,uint32_t height) const;
@@ -55,6 +69,7 @@ public:
     };
     uint32_t ActivationPrefixHeight() const;
     wallet::OrchardAccountDelivery::RestorePoint ActivationOrigin() const;
+    bool HoldsUnapplied(uint32_t height,const uint256&) const;
     wallet::OrchardAccountDelivery::RestorePoint UnappliedPrefixPoint(uint32_t,const uint256&) const;
     ActivationPrefixStep PrefixStep(uint32_t) const;
     // Factories. Restriction is by evidence, not caller identity: ReadSource

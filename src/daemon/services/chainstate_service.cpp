@@ -7647,36 +7647,67 @@ ChainstateService::resumeRuntimeWalletRecoveryIfNeededImpl(WalletManager& wallet
       catch (...) { return Status::Internal; }
 }
 
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+namespace {
+StatusOr<bool> StoresOrchardAccounts(sqlite3* db) {
+    for(const char* sql:{"SELECT 1 FROM sqlite_master WHERE type='table' AND name='orchard_wallet_snapshots'",
+                         "SELECT 1 FROM orchard_wallet_snapshots LIMIT 1"}) {
+        sqlite3_stmt* raw=nullptr;
+        if(sqlite3_prepare_v2(db,sql,-1,&raw,nullptr)!=SQLITE_OK)return Status::Invalid;
+        const std::unique_ptr<sqlite3_stmt,decltype(&sqlite3_finalize)> row(raw,sqlite3_finalize);
+        const int rc=sqlite3_step(raw);
+        if(rc==SQLITE_DONE)return false;
+        if(rc!=SQLITE_ROW)return Status::Invalid;
+    }
+    return true;
+}
+}
+// Each account commit runs under the selected lock (selected -> wallet) behind
+// a fence proving the captured replay is still a prefix of the selected chain;
+// the account revision and complete catalog are rechecked inside every commit
+// transaction. Nothing if more than max_events are left.
+std::optional<RuntimeOrchardCatalogRecoveryResult> ChainstateService::deliverOrchardCatalog(WalletManager& wallet,
+        uint64_t session,const RuntimeAccountReplay& replay,size_t max_events,const std::function<bool()>& same_source) {
+    const auto head=replay.Head();
+    const auto point=replay.Point(head).checkpoint;
+    const RuntimeWalletRecovery::OrchardSourceOwner bind=[&](const auto& write){
+        std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+        const std::function<void()> fence=[&]{
+            if(safe_mode_active_||!same_source())
+                throw std::runtime_error("Orchard delivery source changed");
+            const auto page=getRuntimeDeliveryPageAtPrefix(head,head,1,16*1024*1024);
+            if(!page.ok()||(*page)->head!=head||(*page)->next!=head||!(*page)->events.empty()||
+               !(*page)->after_tip||(*page)->after_tip->first!=point.block_hash||
+               (*page)->after_tip->second!=point.height)
+                throw std::runtime_error("Orchard delivery source prefix changed");
+            auto* ancestor=active_tip_;
+            while(ancestor&&ancestor->height>point.height)ancestor=ancestor->pprev;
+            if(!ancestor||ancestor->height!=point.height||ancestor->hash!=point.block_hash)
+                throw std::runtime_error("Selected chain no longer extends Orchard delivery prefix");
+        };
+        fence();write(fence);
+    };
+    const ChainstateRuntimeRecoverySource recovery_source(*this);
+    return RuntimeWalletRecovery::AdvancePreparedOrchardCatalogStores(
+        replay,recovery_source,wallet,session,bind,max_events);
+}
+#endif
+
 StatusOr<bool> ChainstateService::resumeRuntimeOrchardDeliveryV3(WalletManager& wallet,UTXOIndex& metadata_index,
         uint64_t session,size_t max_events) {
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     // #939 phase 3: deliver a native-complete wallet's Orchard accounts on a
     // full-archive v3 source. Orchard account state only: no transparent,
-    // ordinary-guarded or index write. Each account commit runs under the
-    // selected lock (selected -> wallet) behind a fence proving the captured
-    // replay is still a prefix of the selected chain; the account revision
-    // and complete catalog are rechecked inside every commit transaction.
+    // ordinary-guarded or index write.
     if(activation_mutex_.HeldByCurrentThread())return Status::Invalid;
     {
         auto lease=wallet.AcquireDatabaseLease();
         if(!wallet.SoleDatabaseLeaseHeld()||lease->Session()!=session||!lease->Database()||
            wallet.getUTXOIndex()!=nullptr||
            lease->NativeV3TransparentState()!=WalletManager::NativeV3State::Complete)return Status::Invalid;
-        sqlite3_stmt* raw=nullptr;
-        if(sqlite3_prepare_v2(lease->Database(),
-               "SELECT 1 FROM sqlite_master WHERE type='table' AND name='orchard_wallet_snapshots'",-1,&raw,nullptr)!=SQLITE_OK)
-            return Status::Invalid;
-        std::unique_ptr<sqlite3_stmt,decltype(&sqlite3_finalize)> table(raw,sqlite3_finalize);
-        int rc=sqlite3_step(raw);
-        if(rc==SQLITE_DONE)return true; // No Orchard account: nothing to deliver.
-        if(rc!=SQLITE_ROW)return Status::Invalid;
-        raw=nullptr;
-        if(sqlite3_prepare_v2(lease->Database(),"SELECT 1 FROM orchard_wallet_snapshots LIMIT 1",-1,&raw,nullptr)!=SQLITE_OK)
-            return Status::Invalid;
-        std::unique_ptr<sqlite3_stmt,decltype(&sqlite3_finalize)> rows(raw,sqlite3_finalize);
-        rc=sqlite3_step(raw);
-        if(rc==SQLITE_DONE)return true;
-        if(rc!=SQLITE_ROW)return Status::Invalid;
+        const auto stored=StoresOrchardAccounts(lease->Database());
+        if(!stored.ok())return stored.status();
+        if(!*stored)return true; // No Orchard account: nothing to deliver.
     }
     // Orchard catalog/account restoration needs the seed. A locked wallet
     // keeps its transparent delivery; its Orchard accounts catch up on unlock.
@@ -7685,33 +7716,11 @@ StatusOr<bool> ChainstateService::resumeRuntimeOrchardDeliveryV3(WalletManager& 
         const auto captured=getRuntimeAccountReplayForWallet(wallet,session);
         if(!captured.ok())return captured.status();
         const auto& replay=**captured;
-        const auto head=replay.Head();
-        if(!head.sequence)return true;
-        const auto point=replay.Point(head).checkpoint;
-        const RuntimeWalletRecovery::OrchardSourceOwner bind=[&](const auto& write){
-            std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
-            const std::function<void()> fence=[&]{
-                if(safe_mode_active_||utxo_index_.get()!=&metadata_index||
-                   !metadata_index.IsFullArchiveV3MetadataOnly()||wallet.getUTXOIndex()!=nullptr)
-                    throw std::runtime_error("V3 Orchard delivery source changed");
-                const auto page=getRuntimeDeliveryPageAtPrefix(head,head,1,16*1024*1024);
-                if(!page.ok()||(*page)->head!=head||(*page)->next!=head||!(*page)->events.empty()||
-                   !(*page)->after_tip||(*page)->after_tip->first!=point.block_hash||
-                   (*page)->after_tip->second!=point.height)
-                    throw std::runtime_error("V3 Orchard delivery source prefix changed");
-                auto* ancestor=active_tip_;
-                while(ancestor&&ancestor->height>point.height)ancestor=ancestor->pprev;
-                if(!ancestor||ancestor->height!=point.height||ancestor->hash!=point.block_hash)
-                    throw std::runtime_error("V3 selected chain no longer extends Orchard delivery prefix");
-            };
-            fence();write(fence);
-        };
-        const ChainstateRuntimeRecoverySource recovery_source(*this);
-        if(max_events) return RuntimeWalletRecovery::AdvancePreparedOrchardCatalogStores(
-            replay,recovery_source,wallet,session,bind,max_events).has_value();
-        (void)RuntimeWalletRecovery::ResumePreparedOrchardCatalogStores(
-            replay,recovery_source,wallet,session,bind);
-        return true;
+        if(!replay.Head().sequence)return true;
+        return deliverOrchardCatalog(wallet,session,replay,max_events?max_events:std::numeric_limits<size_t>::max(),[&]{
+            return utxo_index_.get()==&metadata_index&&metadata_index.IsFullArchiveV3MetadataOnly()&&
+                wallet.getUTXOIndex()==nullptr;
+        }).has_value();
     } catch(const consensus::OrchardStateLookupError& e) { return e.SourceStatus(); }
       catch(...) { return Status::Internal; }
 #else
@@ -8255,14 +8264,8 @@ StatusOr<wallet::OrchardAccount0RecoveryProgress> ChainstateService::recoverOrch
         if(!result.complete)return result; // Only encrypted staging, never active ownership/readiness.
         std::lock_guard<std::mutex> snapshot(snapshot_load_mutex_);
         std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
-        const auto capture=UtreexoRpcSnapshotUnderLock();const auto page=getRuntimeDeliveryPage(head,1);
-        const auto sync=GetSyncSnapshot();
-        if(!capture.ok()||capture->block_hash!=target.block_hash||capture->height!=target.height||
-            !page.ok()||(*page)->head!=head||!(*page)->events.empty()||(*page)->next!=head||!(*page)->after_tip||
-            (*page)->after_tip->first!=target.block_hash||(*page)->after_tip->second!=target.height||
-            !sync.IsConverged()||sync.active_tip_hash!=target.block_hash||sync.active_tip_height!=target.height||
-            IsInIBD()||(assumeutxo_active_&&!compact_startup_&&!IsBackgroundValidationComplete())||
-            (Params().name!="regtest"&&uint64_t(std::time(nullptr))>uint64_t(active_tip_->timestamp)+7200)){
+        if(!RecordEndsAtSyncedTipUnderLock(head,target.block_hash,target.height)||
+            (assumeutxo_active_&&!compact_startup_&&!IsBackgroundValidationComplete())){
             result.complete=false;return result; // Preserve verified prefix for the next bounded call.
         }
         wallet::OrchardAccountDelivery::CommitRecoveredAccount0(wallet,expected_session,std::move(prepared));
@@ -8272,6 +8275,64 @@ StatusOr<wallet::OrchardAccount0RecoveryProgress> ChainstateService::recoverOrch
     }catch(...){return Status::Invalid;}
 #else
     (void)wallet;(void)expected_session;(void)restart;return Status::Internal;
+#endif
+}
+
+bool ChainstateService::RecordEndsAtSyncedTipUnderLock(const RuntimeOutboxCursor& head,const uint256& tip,uint32_t height){
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    const auto capture=UtreexoRpcSnapshotUnderLock();const auto page=getRuntimeDeliveryPage(head,1);
+    const auto sync=GetSyncSnapshot();
+    return capture.ok()&&capture->block_hash==tip&&capture->height==height&&
+        page.ok()&&(*page)->head==head&&(*page)->events.empty()&&(*page)->next==head&&(*page)->after_tip&&
+        (*page)->after_tip->first==tip&&(*page)->after_tip->second==height&&
+        sync.IsConverged()&&sync.active_tip_hash==tip&&sync.active_tip_height==int(height)&&!IsInIBD()&&
+        (Params().name=="regtest"||uint64_t(std::time(nullptr))<=uint64_t(active_tip_->timestamp)+7200);
+#else
+    (void)head;(void)tip;(void)height;return false;
+#endif
+}
+
+bool ChainstateService::RecordEndsAtSyncedTip(){
+    std::lock_guard<std::mutex> snapshot(snapshot_load_mutex_);
+    std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+    const auto page=getRuntimeDeliveryPage({},1);
+    return !safe_mode_active_ && active_tip_ && page.ok() &&
+        RecordEndsAtSyncedTipUnderLock((*page)->head,active_tip_->hash,active_tip_->height);
+}
+
+namespace {
+// A replay that another reader still holds after the usual short wait is not
+// built again. While it is at the head, that reader's view serves as well.
+thread_local bool t_replay_only_if_free=false;
+// This delivery pass was refused only because another reader had the replay.
+thread_local bool t_replay_was_held=false;
+}
+std::optional<size_t> ChainstateService::rescanOtherRecordOrchardAccounts(WalletManager& wallet,uint64_t session){
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    using Account=wallet::OrchardAccountDelivery;
+    if(std::exchange(t_replay_was_held,false))return std::nullopt; // The next pass asks: it waited once already.
+    if(activation_mutex_.HeldByCurrentThread()||!wallet.hasActiveWallet()||wallet.isWalletLocked())return std::nullopt;
+    const auto captured=[&]{
+        struct OnlyIfFree{OnlyIfFree(){t_replay_only_if_free=true;}~OnlyIfFree(){t_replay_only_if_free=false;}} scope;
+        return getRuntimeAccountReplayForWallet(wallet,session);
+    }();
+    if(!captured.ok()||!(*captured)->Head().sequence)return std::nullopt;
+    const auto& view=**captured;
+    if(!Account::HasOtherRecordAccounts(wallet,session,view))return 0;
+    {
+        const auto tip=view.Point(view.Head()).checkpoint;
+        std::lock_guard<std::mutex> snapshot(snapshot_load_mutex_);
+        std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+        if(safe_mode_active_||!RecordEndsAtSyncedTipUnderLock(view.Head(),tip.block_hash,tip.height))return std::nullopt;
+    }
+    // Blocks that arrive meanwhile follow this place of the record. The
+    // ordinary passes take them from there.
+    std::cerr << "[ChainstateService] Private accounts from another copy of the chain: reading their history again\n";
+    const auto count=Account::RescanOtherRecordAccounts(wallet,session,view);
+    std::cerr << "[ChainstateService] Private accounts read again: " << count << "\n";
+    return count;
+#else
+    (void)wallet;(void)session;return std::nullopt;
 #endif
 }
 
@@ -8638,13 +8699,15 @@ StatusOr<std::shared_ptr<const RuntimeAccountReplay>> ChainstateService::getRunt
                     std::cerr<<"[RuntimeReplay] "<<replay_stamp()<<" waited "<<ms<<" ms for a reader of the retained full account replay ("
                              <<(RuntimeAccountReplay::SoleOwner(full_replay_)?"it let go":"still held")<<"; wait "<<n<<")"<<std::endl;
             }
+            if(t_replay_only_if_free&&!RuntimeAccountReplay::SoleOwner(full_replay_))return Status::Invalid;
             // The delivery worker comes back every second anyway: for it a
             // view that is still held means "not this pass", not a capture.
             // After a bounded number of passes a holder that never lets go
             // still ends in a capture, which the log line below names.
             if(!RuntimeAccountReplay::SoleOwner(full_replay_)&&t_prefer_replay_retry>0&&
-               full_replay_worker_refusals_.fetch_add(1)<kFullReplayWorkerRefusals)
-                return Status::Invalid;
+               full_replay_worker_refusals_.fetch_add(1)<kFullReplayWorkerRefusals) {
+                t_replay_was_held=true;return Status::Invalid;
+            }
             // A wallet read is asked again too (ReaderReplayRetryScope), on
             // its own allowance: it is told "not now" rather than rebuilding
             // the replay under this lock while delivery waits behind it.
@@ -8791,7 +8854,9 @@ StatusOr<std::shared_ptr<const RuntimeAccountReplay>> ChainstateService::getRunt
                 // that arrived while a reader held it.
                 if(phone_replay_){
                     auto current=adopt(phone_replay_,source,target,download);
-                    switch(WhenRetainedReplayIsHeld(current.ok(),phone_replay_held_refusals_.load())){
+                    const auto action=WhenRetainedReplayIsHeld(current.ok(),phone_replay_held_refusals_.load());
+                    if(t_replay_only_if_free&&action!=RetainedReplayAction::ReturnCurrent)return Status::Invalid;
+                    switch(action){
                     case RetainedReplayAction::ReturnCurrent:
                         phone_replay_held_refusals_.store(0);return current;
                     case RetainedReplayAction::KeepAndRetry:
@@ -9114,6 +9179,18 @@ StatusOr<std::shared_ptr<const RuntimeWalletCoverageProjection>> ChainstateServi
     return Status::Internal;
 #endif
 }
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+std::optional<std::pair<uint32_t,uint256>> ChainstateService::FullSnapshotLogBase() const {
+    std::lock_guard<AnnotatedRecursiveMutex> lock(activation_mutex_);
+    if(!orchard_snapshot_startup_ || compact_startup_ ||
+       orchard_snapshot_startup_->base.profile!=uint8_t(consensus::OrchardSnapshotProfile::Full) ||
+       orchard_snapshot_startup_->base.height<Params().orchard_activation_height)return std::nullopt;
+    const auto first=getRuntimeDeliveryPage({},1);
+    if(!first.ok() || (*first)->events.size()!=1 ||
+       (*first)->events.front().context.height!=uint64_t(orchard_snapshot_startup_->base.height)+1)return std::nullopt;
+    return std::pair{orchard_snapshot_startup_->base.height,orchard_snapshot_startup_->base.block};
+}
+#endif
 StatusOr<std::shared_ptr<const RuntimeWalletCoverageProjection>> ChainstateService::captureRuntimeWalletCoverage(
         WalletManager& wallet,uint64_t session,UTXOIndex& index,bool public_history,bool& body_data_pending,
         bool retained_history,size_t material_limit_bytes) const {
@@ -9143,17 +9220,7 @@ StatusOr<std::shared_ptr<const RuntimeWalletCoverageProjection>> ChainstateServi
         // sources and history acquisition keep the activation requirement.
         std::optional<std::pair<uint32_t,uint256>> snapshot_base;
         if(!public_history && !retained_history) {
-            {
-                std::lock_guard<AnnotatedRecursiveMutex> lock(activation_mutex_);
-                if(orchard_snapshot_startup_ && !compact_startup_ &&
-                   orchard_snapshot_startup_->base.profile==uint8_t(consensus::OrchardSnapshotProfile::Full) &&
-                   orchard_snapshot_startup_->base.height>=Params().orchard_activation_height) {
-                    const auto first=getRuntimeDeliveryPage({},1);
-                    if(first.ok() && (*first)->events.size()==1 &&
-                       (*first)->events.front().context.height==uint64_t(orchard_snapshot_startup_->base.height)+1)
-                        snapshot_base=std::pair{orchard_snapshot_startup_->base.height,orchard_snapshot_startup_->base.block};
-                }
-            }
+            snapshot_base=FullSnapshotLogBase();
             if(snapshot_base) {
                 std::optional<uint32_t> birth;
                 {
@@ -24448,6 +24515,47 @@ ChainstateService::resumeRuntimeImportedOrchardRecovery(WalletManager& wallet,UT
             replay,recovery_source,wallet,session,bind);
         return std::make_shared<const RuntimeOrchardCatalogRecoveryResult>(std::move(result));
     }catch(...){return Status::Internal;}
+#else
+    (void)wallet;(void)index;(void)session;return Status::Internal;
+#endif
+}
+
+StatusOr<std::shared_ptr<const RuntimeOrchardCatalogRecoveryResult>>
+ChainstateService::resumeRuntimeSnapshotOrchardDelivery(WalletManager& wallet,UTXOIndex& index,uint64_t session){
+    if(activation_mutex_.HeldByCurrentThread())return Status::Invalid;
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    const std::shared_ptr<const RuntimeOrchardCatalogRecoveryResult> other_composition;
+    try{
+        // Selection by facts, NEVER by a failed public recovery.
+        const auto base=FullSnapshotLogBase();
+        if(!base)return other_composition;
+        {
+            const auto lease=wallet.AcquireDatabaseLease();
+            if(!wallet.SoleDatabaseLeaseHeld()||!lease->Database()||lease->Session()!=session||
+               wallet.getUTXOIndex()!=&index||!sqlite3_get_autocommit(lease->Database()))return Status::Invalid;
+            const auto stored=StoresOrchardAccounts(lease->Database());
+            if(!stored.ok())return stored.status();
+            // A locked wallet waits, and a restore from words has its own steps.
+            if(!*stored||wallet.isWalletLocked()||
+               wallet.getSetting(WalletManager::kOrchardAccount0RestorePendingSetting)=="1")return other_composition;
+        }
+        if(!RuntimeOrdinaryDelivery::CoverageRequiredForWallet(wallet,index,session))return other_composition;
+        {
+            const auto lease=wallet.AcquireDatabaseLease();
+            if(lease->Session()!=session)return Status::Invalid;
+            const auto birth=lease->SealedFreshOrdinaryBirthHeight(session);
+            if(birth&&*birth>=base->first)return other_composition; // Its public coins can be proved.
+        }
+        wallet.NotePublicCoinsNeedFullHistory(session);
+        const auto captured=getRuntimeAccountReplayForWallet(wallet,session);
+        if(!captured.ok())return captured.status();
+        auto result=deliverOrchardCatalog(wallet,session,**captured,std::numeric_limits<size_t>::max(),[&]{
+            return orchard_snapshot_startup_&&!compact_startup_&&utxo_index_.get()==&index&&wallet.getUTXOIndex()==&index;
+        });
+        if(!result)return Status::Internal;
+        return std::make_shared<const RuntimeOrchardCatalogRecoveryResult>(std::move(*result));
+    }catch(const consensus::OrchardStateLookupError& e){return e.SourceStatus();}
+     catch(...){return Status::Internal;}
 #else
     (void)wallet;(void)index;(void)session;return Status::Internal;
 #endif

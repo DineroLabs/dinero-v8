@@ -1298,7 +1298,7 @@ jobs:
           python3 - <<'PYCODE'
           from pathlib import Path
           log=Path('orchard-catalog-recovery-execution.log').read_text()
-          for case in ['GeneratedEmptyReplaysWithoutSchemaOrAccountCreation', 'NonconsecutiveCatalogOwnersRecoverShieldUndoAndReopen', 'MissingOtherOwnerAndUnknownCatalogRefuseBeforeEffects', 'PartialAccountCommitAndCatalogGrowthRequireOwnedRetry']:
+          for case in ['GeneratedEmptyReplaysWithoutSchemaOrAccountCreation', 'NonconsecutiveCatalogOwnersRecoverShieldUndoAndReopen', 'MissingOtherOwnerAndUnknownCatalogRefuseBeforeEffects', 'PartialAccountCommitAndCatalogGrowthRequireOwnedRetry', 'AnAccountOfAnotherRecordIsReadAgainOnceInSync']:
               assert log.count('[       OK ] OrchardCatalogRecovery.'+case+' (')==1,case
           assert '100% tests passed, 0 tests failed out of 1' in log
           PYCODE
