@@ -93,6 +93,8 @@ public:
   // process (cache misses). Tests use it to prove a repeated Restore of the
   // same entry does not verify its proof again.
   [[nodiscard]] static uint64_t ProofVerificationsRun() noexcept;
+  // The same for all other checks of an entry: how many Restore has run.
+  [[nodiscard]] static uint64_t EntryChecksRun() noexcept;
 
 private:
   friend class OrchardAccountState;
