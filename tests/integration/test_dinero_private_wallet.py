@@ -284,6 +284,8 @@ def lost(owner, miner):
 
     deposit, payment, fee = switch(2, 100000)
     assert owner.rpc("getblock", [owner.mine(public), 1])["tx"][1:] == [deposit]
+    # The node looks at it again within about a second of the block.
+    owner.wait(lambda: owner.rpc("mining.getjob", {"address": public})["total_fees_una"] > 0, "the payment can be mined")
     assert owner.rpc("getblock", [owner.mine(public), 1])["tx"][1:] == [payment]
     have -= 100000 + fee
     assert balance(owner, 3) == (have, 0, 0, 0) and owner.rpc("getrawmempool") == []
