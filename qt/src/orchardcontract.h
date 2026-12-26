@@ -533,8 +533,8 @@ struct BalanceReply {
     quint64 account=0, accountRevision=0, accountSequence=0, sourceSequence=0;
     quint64 height=0;  // the wallet checkpoint this balance was read at
     // Parts of `confirmed` after the switch to the Dinero pool: what one press of the
-    // update button moves, and what is on its way.
-    quint64 needsUpdate=0, updating=0;
+    // update button moves, what is on its way, and what costs more to move than it is worth.
+    quint64 needsUpdate=0, updating=0, tooSmall=0;
 };
 inline std::optional<BalanceReply> ParseBalance(const QJsonValue& v) {
     if (InBandError(v) || !v.isObject()) return {};
@@ -559,8 +559,10 @@ inline std::optional<BalanceReply> ParseBalance(const QJsonValue& v) {
         if (!part || *part>(i?*reserved:*unreserved)) return {};
         parts[i]=*part;
     }
+    const auto small=o.contains("too_small_una")?ReadUna(o.value("too_small_una")):std::optional<quint64>(0);
+    if (!small || *small>*confirmed) return {};
     return BalanceReply{*confirmed,*reserved,*unreserved,o.value("account_caught_up_to_captured_source").toBool(),
-        *account,*revision,*sequence,*source,*height,parts[0],parts[1]};
+        *account,*revision,*sequence,*source,*height,parts[0],parts[1],*small};
 }
 
 // --- After the switch to the Dinero pool -----------------------------------
@@ -590,17 +592,19 @@ inline std::optional<UpdateOffer> ParseUpdateOffer(const QJsonValue& v) {
 struct PaymentOffer {
     QString quote;  // empty: the free balance does not cover it
     quint64 fee=0, largest=0;
+    quint64 waiting=0;  // free again with the next block, for example change
 };
 // Only an offer for exactly this address and amount.
 inline std::optional<PaymentOffer> ParsePaymentOffer(const QJsonValue& v, const QString& address, quint64 amount) {
     if (InBandError(v) || !v.isObject()) return {};
     const auto o=v.toObject();const auto largest=ReadUna(o.value("largest_payment_una"));
-    if (!o.value("active").isBool() || !largest) return {};
-    if (!o.value("active").toBool() || !o.contains("quote")) return PaymentOffer{{},0,*largest};
+    const auto waiting=o.contains("waiting_una")?ReadUna(o.value("waiting_una")):std::optional<quint64>(0);
+    if (!o.value("active").isBool() || !largest || !waiting) return {};
+    if (!o.value("active").toBool() || !o.contains("quote")) return PaymentOffer{{},0,*largest,*waiting};
     const auto fee=ReadUna(o.value("fee_una"));
     if (!ValidBinding(o.value("quote").toString()) || !fee || !ReadUna(o.value("change_una")) ||
         o.value("receiver").toString()!=address || ReadUna(o.value("amount_una"))!=amount) return {};
-    return PaymentOffer{o.value("quote").toString(),*fee,*largest};
+    return PaymentOffer{o.value("quote").toString(),*fee,*largest,*waiting};
 }
 // The transaction, only when the node says that it is in the mempool or in a block.
 inline std::optional<QString> ParseSent(const QJsonValue& v) {

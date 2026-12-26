@@ -244,6 +244,38 @@ private Q_SLOTS:
         rawReply(last("wallet.orchard.getbalance"),balanceAfterSwitch(0,0));
         QVERIFY(!button->isVisible() && !hint->isVisible());
     }
+    void aPaymentThatMissedTheSwitchDoesNotHoldUpTheUpdate() {
+        ready();fillSend();confirmNextDialog();Find<QPushButton>(tab_,"orchardReview")->click();
+        reply(last("wallet.orchard.queuespend"),R"({"durable_state":"signed"})");
+        reply(last("wallet.orchard.finishspend"),R"({"durable_state":"signed","txid":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","admitted":true})");
+        QCOMPARE(*tab_->paymentState(),OrchardFlow::State::Submitted);
+        const auto id=last("wallet.orchard.queuespend").params.value("request_id").toString();
+        tab_->setTipHeight(21);openPool(300000000);  // the page stayed open over the switch
+        auto* button=Find<QPushButton>(tab_,"privateUpdate");
+        QVERIFY(button->isVisible() && !button->isEnabled());
+        QMetaObject::invokeMethod(tab_,"onPoll");tab_->setTipHeight(22);
+        rawReply(last("wallet.orchard.listoperations"),operationsAfterSwitch({},{},{QJsonObject{{"operation_id",id},{"durable_state","signed"},
+            {"txid",QString(64,'f')},{"missed_switch",true},{"chain_observation",QJsonValue(QJsonValue::Null)}}}));
+        QVERIFY(button->isEnabled() && !Find<QPushButton>(tab_,"orchardRetry")->isVisible());
+        QVERIFY(Find<QLabel>(tab_,"orchardPaymentDetail")->text().contains("still yours"));
+        button->click();QCOMPARE(calls("wallet.orchard.migrationinfo"),1);
+    }
+    void coinsThatWaitOrAreTooSmallAreExplained() {
+        readyAfterSwitch();
+        auto* status=Find<QLabel>(tab_,"orchardStatus");auto* hint=Find<QLabel>(tab_,"privateUpdateHint");
+        fillSend();Find<QLineEdit>(tab_,"orchardRecipient")->setText("rdinsh1qqqqrecipient");
+        Find<QPushButton>(tab_,"orchardReview")->click();
+        rawReply(last("wallet.orchard.dineropaymentinfo"),QJsonObject{{"active",true},{"largest_payment_una",0},{"waiting_una",400000000}});
+        QVERIFY2(status->text().contains("after the next block"),qPrintable(status->text()));
+        Find<QPushButton>(tab_,"orchardReview")->click();
+        rawReply(last("wallet.orchard.dineropaymentinfo"),QJsonObject{{"active",true},{"largest_payment_una",0},{"waiting_una",0}});
+        QVERIFY2(!status->text().contains("next block"),qPrintable(status->text()));
+        QMetaObject::invokeMethod(tab_,"onPoll");tab_->setTipHeight(21);
+        auto balance=balanceAfterSwitch(0,0);balance["too_small_una"]=1234;
+        rawReply(last("wallet.orchard.getbalance"),balance);
+        QVERIFY(hint->isVisible() && hint->text().contains("0.00001234") && !Find<QPushButton>(tab_,"privateUpdate")->isVisible());
+        balance["too_small_una"]=600000000;QVERIFY(!OrchardContract::ParseBalance(balance));
+    }
     void updateNeverSpendsMoreFeeThanReviewed() {
         readyAfterSwitch(300000000);
         Find<QPushButton>(tab_,"privateUpdate")->click();

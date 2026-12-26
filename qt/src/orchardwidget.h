@@ -146,7 +146,7 @@ private:
     // several transactions; the user reviews the total fee once.
     QPushButton* update_;
     QLabel* updateHint_;
-    quint64 needsUpdate_ = 0, updating_ = 0;
+    quint64 needsUpdate_ = 0, updating_ = 0, tooSmall_ = 0;
     struct CoinUpdate {
         bool approved = false;
         quint64 feeLeft = 0;  // of the reviewed total

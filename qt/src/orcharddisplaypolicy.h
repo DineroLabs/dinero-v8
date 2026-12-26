@@ -56,7 +56,8 @@ inline bool stillCatchingUp(const QString& error) {
 // The account's own transactions in the Dinero pool, in the list of operations.
 inline QString transactionKind(const OrchardContract::PrivateTransaction& t) {
     return t.kind == "update" ? QString("Update of private coins")
-         : t.kind == "withdrawal" ? QString("Sent to a public address") : QString("Sent privately");
+         : t.kind == "withdrawal" ? QString("Sent to a public address")
+         : t.amount ? QString("Sent privately") : QString("Sent to yourself");
 }
 inline QString transactionState(const OrchardContract::PrivateTransaction& t) {
     return t.height ? QString("Confirmed (block %1)").arg(t.height) : QString("Waiting for a block");

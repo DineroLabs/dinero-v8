@@ -501,7 +501,7 @@ bool OrchardWidget::paymentOpen() const {
     return (payment_ && !OF::IsFinal(payment_->state())) || (quoted_ && quoted_->open()) || offer_;
 }
 void OrchardWidget::forgetPoolActions() {
-    coinUpdate_.reset();offer_.reset();quoted_.reset();needsUpdate_=updating_=0;
+    coinUpdate_.reset();offer_.reset();quoted_.reset();needsUpdate_=updating_=tooSmall_=0;
 }
 void OrchardWidget::clearAccountView() {
     forgetPoolActions();
@@ -735,10 +735,15 @@ void OrchardWidget::updateForm() {
     const bool walletReady = unlocked_ && accountKnown() && OC::ValidBinding(walletBinding_);
     update_->setVisible(poolOpen_ && (needsUpdate_ || coinUpdate_));
     update_->setEnabled(walletReady && !coinUpdate_ && !paymentOpen());
-    updateHint_->setText(needsUpdate_
-        ? tr("%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.").arg(OF::FormatDin(needsUpdate_))
-        : tr("%1 DIN of it is being updated. You can spend it after the next block.").arg(OF::FormatDin(updating_)));
-    updateHint_->setVisible(poolOpen_ && (needsUpdate_ || updating_));
+    QStringList hints;
+    if (needsUpdate_)
+        hints << tr("%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.").arg(OF::FormatDin(needsUpdate_));
+    else if (updating_)
+        hints << tr("%1 DIN of it is being updated. You can spend it after the next block.").arg(OF::FormatDin(updating_));
+    if (tooSmall_)
+        hints << tr("%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.").arg(OF::FormatDin(tooSmall_));
+    updateHint_->setText(hints.join(" "));
+    updateHint_->setVisible(poolOpen_ && !hints.isEmpty());
     const QString mode = mode_->currentData().toString();
     const QString to = recipient_->text().trimmed();
     // From the switch on the wallet picks the fee of what it sends privately.
@@ -889,7 +894,7 @@ void OrchardWidget::onPaymentOffer(const QJsonValue& result) {
         QString text = offer->largest ? tr("You can send at most %1 DIN in one payment now.").arg(OF::FormatDin(offer->largest))
                                       : tr("There is nothing to spend in this account now.");
         if (needsUpdate_) text += " " + tr("Update your private coins to use the rest.");
-        else if (updating_) text += " " + tr("More can be spent after the next block.");
+        if (offer->waiting || updating_) text += " " + tr("More can be spent after the next block.");
         showStatus(text, true);
         return;
     }
@@ -1469,7 +1474,7 @@ void OrchardWidget::handle(const QString& shortName, const QJsonValue& result) {
         }
         if(b) {
             refusedSince_.invalidate();
-            needsUpdate_=b->needsUpdate;updating_=b->updating;updateForm();
+            needsUpdate_=b->needsUpdate;updating_=b->updating;tooSmall_=b->tooSmall;updateForm();
             lastBalance_=OrchardDisplay::KnownBalance{b->confirmed,b->height,b->caughtUp,true};
             showBalance();
             balance_->setToolTip(QString("At the wallet checkpoint: %1 DIN reserved; %2 DIN unreserved. This is not a spendability guarantee.")

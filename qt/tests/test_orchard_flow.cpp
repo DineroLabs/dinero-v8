@@ -233,6 +233,36 @@ private Q_SLOTS:
         QCOMPARE(pay.state(), State::Confirmed);
     }
 
+    void aPaymentThatMissedTheSwitchIsOver() {
+        const QString id(64,'a'), txid(64,'f');
+        const auto submitted = [&] {
+            OrchardPayment pay(Spend());
+            pay.onQueueReply(J(R"({"operation_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","durable_state":"reserved","account":0,"account_revision":5,"proof_queued":true,"existing_request":false,"archived":false})"));
+            pay.onFinishReply(J(R"({"operation_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","durable_state":"signed","txid":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","admitted":true,"account":0,"already_in_mempool":false,"submission_code":"accepted","submission_message":""})"));
+            return pay;
+        };
+        auto pay = submitted();
+        QCOMPARE(pay.state(), State::Submitted);
+        OperationsReply listed;
+        listed.operations = {{id, "signed", txid, "", 0}};
+        listed.operations[0].missedSwitch = true;
+        pay.onOperations(listed);
+        QVERIFY(IsFinal(pay.state()) && !pay.canRetry() && pay.detail().contains("still yours"));
+        // The chain went back before the switch: it can be sent again, but only when asked.
+        listed.operations[0].missedSwitch = false;
+        pay.onOperations(listed);
+        QVERIFY(!IsFinal(pay.state()) && pay.canRetry());
+        // A few blocks later the wallet drops it from the list and only names it.
+        auto dropped = submitted();
+        OperationsReply gone;
+        gone.expired = {{QString(64,'b'), "spend", {}}};
+        dropped.onOperations(gone);
+        QCOMPARE(dropped.state(), State::Submitted);
+        gone.expired = {{id, "spend", txid}};
+        dropped.onOperations(gone);
+        QVERIFY(IsFinal(dropped.state()) && !dropped.canRetry());
+    }
+
     void alreadyInMempoolCountsAsSubmittedAndConflictAsRejected() {
         OrchardPayment a(Spend());
         a.onFinishReply(J(R"({"durable_state":"signed","txid":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","admitted":false,"already_in_mempool":true,"operation_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","account":0,"submission_code":"rejected","submission_message":""})"));

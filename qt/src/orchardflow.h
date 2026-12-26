@@ -193,6 +193,7 @@ public:
             const bool mine = !operationId_.isEmpty() ? op.operationId==operationId_
                 : (!txid_.isEmpty() && op.txid==txid_);
             if (!mine) continue;
+            if (op.missedSwitch) return missedTheSwitch();
             const bool rolledBack=state_==State::Confirmed || chainConflict_ || state_==State::Archived;
             if (op.outcome=="confirmed") {
                 state_=State::Confirmed;chainConflict_=false;detail_=QString("Block %1 at the wallet checkpoint").arg(op.height);
@@ -207,11 +208,20 @@ public:
             }
             return;
         }
+        for (const auto& gone : ops.expired) if (gone.operationId==requestId_) return missedTheSwitch();
         // Absence alone does not prove completion, cancellation or release.
     }
 
 private:
     void retry(const QString& why) { state_ = State::NeedsRetry; detail_ = why; }
+    // No block can take it any more, so it must not hold up the update of the coins or a
+    // new payment. Should the chain go back before the switch, the list offers it again.
+    void missedTheSwitch() {
+        if (state_==State::FeeTooLow) return;
+        state_=State::Archived;chainConflict_=requiresExplicitRetry_=false;
+        detail_="No block took this payment before private DIN changed to its new form, so it did not happen. "
+                "The coins are still yours. Start the payment again.";
+    }
 
     OrchardPayment(quint64 account,QString id,QString method)
         : account_(account),requestId_(std::move(id)),completionMethod_(std::move(method)) {}
