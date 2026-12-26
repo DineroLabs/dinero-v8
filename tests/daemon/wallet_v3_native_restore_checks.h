@@ -8,6 +8,7 @@
 #include "external/bech32/bech32.hpp"
 #include "consensus/coin_type.h"
 #include "crypto/hd_keychain.h"
+#include "daemon/runtime_replay_cancellation.h"
 
 namespace dinero {
 
@@ -324,6 +325,110 @@ TEST(WalletV3NativeRestore, RestoredSeedRecoversOrchardAccount0OnV3) {
     // The transparent side of the restored wallet stays certified.
     const auto balance=rpc_context_wallet_getbalance(ctx,din::obj());
     EXPECT_FALSE(balance.isMember("error")) << balance.toStyledString();
+}
+
+// The first pass makes twenty addresses, each in its own transaction. A stop
+// request ends it at the next one, and the pass after the start goes on there.
+TEST(WalletV3NativeRestore, AStopRequestEndsThePreparationOfAddresses) {
+    CanonicalRecoveryFixture f(true);
+    f.MineEmpty();
+    NativeV3IndexScope v3(f,"v3-native-restore-stop-index");
+    ExpectRestoredOnV3(f,RestoreOnV3(f,"restored-stopped",kV3RestoreMnemonic),"restored-stopped");
+    auto use=WalletService::AcquireWalletUse(f.wallet);
+    use->Wallet().unlockWallet("restore-pass",0);
+    auto index=ChainstateService::AcquireWalletIndexUse(f.f.service);
+    const auto session=use->Wallet().AcquireDatabaseLease()->Session();
+    const auto missing=[&]{return use->Wallet().AcquireDatabaseLease()->NativeP2MRTargetMissing().size();};
+    const auto pass=[&]{
+        bool at_once=false;
+        const auto done=f.f.service->resumeRuntimeWalletRecoveryV3IfNeeded(
+            use->Wallet(),index->Index(),session,128*1024*1024,8192,&at_once);
+        return done.ok()&&bool(*done);
+    };
+    size_t all=0;
+    {
+        const RuntimeReplayCancellationScope cancel([&]{all=std::max(all,missing());return all&&missing()+3<=all;});
+        EXPECT_FALSE(pass());
+    }
+    ASSERT_GT(all,5u);
+    EXPECT_EQ(missing()+3,all) << "it went on after the request";
+    for(int i=0;i<8&&!pass();++i){}
+    EXPECT_EQ(missing(),0u);
+}
+
+// A wallet restored while the node still reads the chain: its public coins do
+// not wait for the private account, which takes a pass over its own history
+// for every 32 public blocks otherwise. The worker comes back at once as long
+// as there are private blocks to take.
+TEST(WalletV3NativeRestore, PublicCoinsDoNotWaitForThePrivateAccount) {
+    CanonicalRecoveryFixture f(true);
+    std::vector<uint8_t> seed;
+    ASSERT_TRUE(bip39::MnemonicToSeed(kV3RestoreMnemonic,"",seed));
+    const auto [body,bundle]=f.Shield(orchard::WalletKeys::FromSeed(seed,0));(void)bundle;
+    (void)f.Mine(body);
+    for(int i=0;i<99;++i)f.MineEmpty();
+    NativeV3IndexScope v3(f,"v3-native-restore-order-index");
+    ExpectRestoredOnV3(f,RestoreOnV3(f,"restored-in-order",kV3RestoreMnemonic,""),"restored-in-order");
+    auto use=WalletService::AcquireWalletUse(f.wallet);
+    use->Wallet().encryptWallet("restore-pass");use->Wallet().unlockWallet("restore-pass",0);
+    auto index=ChainstateService::AcquireWalletIndexUse(f.f.service);
+    const auto session=use->Wallet().AcquireDatabaseLease()->Session();
+    const auto saved=[&]{
+        auto lease=use->Wallet().AcquireDatabaseLease();sqlite3_stmt* row=nullptr;int64_t revision=0;
+        if(sqlite3_prepare_v2(lease->Database(),"SELECT revision FROM orchard_recovery_snapshots",-1,&row,nullptr)==SQLITE_OK&&
+           sqlite3_step(row)==SQLITE_ROW)revision=sqlite3_column_int64(row,0);
+        sqlite3_finalize(row);return revision;
+    };
+    bool at_once=false;
+    const auto pass=[&]{
+        at_once=false;
+        const auto done=f.f.service->resumeRuntimeWalletRecoveryV3IfNeeded(
+            use->Wallet(),index->Index(),session,128*1024*1024,8192,&at_once);
+        EXPECT_TRUE(done.ok());return done.ok()&&bool(*done);
+    };
+    const auto pending=[&]{return use->Wallet().getSetting(WalletManager::kOrchardAccount0RestorePendingSetting)=="1";};
+    EXPECT_FALSE(pass());EXPECT_TRUE(at_once) << "private blocks are left";
+    ASSERT_TRUE(pending());
+    const auto before=saved();ASSERT_GT(before,0);
+    for(int i=0;i<40;++i)f.MineEmpty();
+    EXPECT_FALSE(pass());EXPECT_TRUE(at_once);
+    EXPECT_LT(use->Wallet().getBlockchainHeight(),f.f.service->GetActiveTip()->height);
+    EXPECT_EQ(saved(),before) << "the private account took a turn before the public blocks";
+    EXPECT_FALSE(pass());
+    EXPECT_EQ(use->Wallet().getBlockchainHeight(),f.f.service->GetActiveTip()->height);
+    EXPECT_GT(saved(),before);
+    // A header is known whose block is still missing: the account reaches the
+    // last block and waits there. The worker must wait too, not come back at once.
+    const auto selected=[&](bool one_ahead){
+        auto headers=std::make_shared<consensus::HeaderChainSelector>();BlockHeader last;
+        for(int h=0;h<=f.f.service->GetActiveTip()->height;++h){
+            last=f.f.db.getHeader(f.f.db.getBlockHashByHeight(h).value()).value();
+            OrchardAdmissionFixture::Require(headers->AddHeader(last));
+        }
+        if(one_ahead){
+            const auto parent=headers->GetHeaderValue(last.GetHash());auto next=last;
+            next.prev_block_hash=last.GetHash();next.timestamp+=120;next.merkle_root.begin()[0]^=1;
+            next.difficulty=GetNextWorkRequiredForCandidate(parent->height+1,next.timestamp,
+                GetConsensusForNetwork(dinero::Params()),static_cast<const CBlockIndex*>(nullptr),
+                &*parent,static_cast<NoChainDb*>(nullptr));
+            OrchardAdmissionFixture::Require(headers->AddHeader(OrchardAdmissionFixture::SolveHeader(next)));
+        }
+        f.f.service->setHeaderChainSelector(headers);
+    };
+    selected(true);ASSERT_FALSE(f.f.service->GetSyncSnapshot().IsConverged());
+    for(int i=0;i<8&&at_once;++i)(void)pass();
+    EXPECT_FALSE(at_once) << "it came back at once with nothing to take";
+    const auto waiting=saved();(void)pass();
+    EXPECT_FALSE(at_once);EXPECT_TRUE(pending());EXPECT_EQ(saved(),waiting);
+    selected(false);ASSERT_TRUE(f.f.service->GetSyncSnapshot().IsConverged());
+    for(int i=0;i<8&&pending();++i)(void)pass();
+    EXPECT_FALSE(pending());EXPECT_FALSE(at_once) << "nothing is left to come back for";
+    EXPECT_TRUE(pass());
+    ExecutionContext ctx;ctx.daemon=&f.context;ctx.walletName="restored-in-order";
+    din::Json account;account["account"]=Json::UInt64(0);
+    const auto shown=rpc_context_wallet_orchard_getbalance(ctx,account);
+    ASSERT_FALSE(shown.isMember("error")) << shown.toStyledString();
+    EXPECT_EQ(shown["confirmed_una"].asUInt64(),500000u) << shown.toStyledString();
 }
 
 // v8.2.4 (#939): the ordinary desktop restore on a v2 (full-archive) node

@@ -7445,7 +7445,7 @@ ChainstateService::resumeRuntimeWalletRecoveryIfNeeded(WalletManager& wallet, UT
     return result;
 }
 
-void ChainstateService::continueRestoredOrchardAccount0(WalletManager& wallet,uint64_t expected_session) {
+bool ChainstateService::continueRestoredOrchardAccount0(WalletManager& wallet,uint64_t expected_session) {
     // Every marker/status read and write happens under a database lease held
     // for the original session: WalletManager::open cannot switch wallets
     // while a lease exists, so nothing lands in a newly selected wallet.
@@ -7466,16 +7466,16 @@ void ChainstateService::continueRestoredOrchardAccount0(WalletManager& wallet,ui
         });
     };
     try {
-        if(activation_mutex_.HeldByCurrentThread() || !wallet.hasActiveWallet() || wallet.isWalletLocked())return;
+        if(activation_mutex_.HeldByCurrentThread() || !wallet.hasActiveWallet() || wallet.isWalletLocked())return false;
         bool pending=false;
         {
             auto lease=wallet.AcquireDatabaseLease();
-            if(!wallet.SoleDatabaseLeaseHeld() || !lease->Database())return;
+            if(!wallet.SoleDatabaseLeaseHeld() || !lease->Database())return false;
             session=lease->Session();
-            if(expected_session && session!=expected_session)return;
+            if(expected_session && session!=expected_session)return false;
             pending=wallet.getSetting(WalletManager::kOrchardAccount0RestorePendingSetting)=="1";
         }
-        if(!pending)return;
+        if(!pending)return false;
         const auto progress=recoverOrchardAccount0(wallet,session,false);
         // A refusal is retried on the next pass, but never silently.
         if(!progress.ok()) {
@@ -7492,11 +7492,16 @@ void ChainstateService::continueRestoredOrchardAccount0(WalletManager& wallet,ui
             record("downloading Orchard history");
         } else {
             record("");
+            // At its target it only waits for the node to be in sync.
+            return progress->applied<progress->target;
         }
+    } catch(const RuntimeReplayCancelled&) {
+        // The node stops. What was saved is taken up again after the next start.
     } catch(const std::exception& e) {
         std::cerr << "[ChainstateService] Restored wallet Orchard account 0 recovery failed: " << e.what() << "\n";
         try { if(session)record(std::string("recovery failed: ")+e.what()+"; retrying on the next block"); } catch(...) {}
     }
+    return false;
 }
 
 StatusOr<std::shared_ptr<const RuntimeEnrolledWalletRecoveryResult>>
@@ -7708,6 +7713,7 @@ StatusOr<bool> ChainstateService::resumeRuntimeOrchardDeliveryV3(WalletManager& 
 // issuance is repaired first (AuthenticateP2MRInventory adopts its row).
 void FillNativeP2MRTargetsV3(WalletManager& wallet,uint64_t session) {
     for(int guard=0;guard<4*WalletManager::kNativeV3ReceivePool+8;++guard) {
+        RuntimeReplayCancellationScope::ThrowIfCancelled();
         auto lease=wallet.AcquireDatabaseLease();
         if(lease->Session()!=session)throw std::runtime_error("Native P2MR pool wallet changed");
         if(lease->NativeP2MRTargetMissing().empty())return;
@@ -7792,8 +7798,15 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
         // account 0 without a manual RPC. Each pass advances the bounded,
         // resumable recovery (needs the unlocked seed and an enrolled wallet)
         // and clears the marker once it is complete. A refusal only retries.
-        const auto continue_restored_account0=[&] { continueRestoredOrchardAccount0(wallet,session); };
-        if(native && state==WalletManager::LegacyTransparentState::Complete)continue_restored_account0();
+        // It comes after the public coins: they must not wait for it. True if
+        // the worker should come back at once to go on with it.
+        const auto continue_restored_account0=[&] {
+            const bool more=continueRestoredOrchardAccount0(wallet,session);
+            RuntimeReplayCancellationScope::ThrowIfCancelled();
+            if(!more || !advanced_partial)return false;
+            *advanced_partial=true;
+            return true;
+        };
         // Startup and explicit callers bypass the runtime worker's cheap
         // preflight. An absent/pending v3 wallet cannot reconcile coverage
         // without its encrypted seed, so refuse before any origin replay.
@@ -7946,7 +7959,7 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
                     if(advanced_partial)*advanced_partial=true;
                     return std::shared_ptr<const RuntimeEnrolledWalletRecoveryResult>{};
                 }
-                continue_restored_account0();
+                if(continue_restored_account0())return std::shared_ptr<const RuntimeEnrolledWalletRecoveryResult>{};
             }
             return std::make_shared<const RuntimeEnrolledWalletRecoveryResult>(
                 RuntimeEnrolledWalletRecoveryResult{applied,{},*observed_head,std::nullopt});
@@ -8018,6 +8031,7 @@ ChainstateService::resumeRuntimeWalletRecoveryV3IfNeeded(WalletManager& wallet,U
                 if(advanced_partial)*advanced_partial=true;
                 return std::shared_ptr<const RuntimeEnrolledWalletRecoveryResult>{};
             }
+            if(continue_restored_account0())return std::shared_ptr<const RuntimeEnrolledWalletRecoveryResult>{};
         }
         return std::make_shared<const RuntimeEnrolledWalletRecoveryResult>(
             RuntimeEnrolledWalletRecoveryResult{applied,{},(*page)->head,std::nullopt});
@@ -8135,6 +8149,7 @@ StatusOr<wallet::OrchardAccount0RecoveryProgress> ChainstateService::recoverOrch
     for(unsigned tries=0;;++tries){
         try{return recoverOrchardAccount0Once(wallet,expected_session,restart&&tries==0);}
         catch(const wallet::OrchardAccountDelivery::CatalogChanged&){if(tries==3)return Status::Invalid;}
+        catch(const RuntimeReplayCancelled&){throw;}
         catch(...){return Status::Invalid;}
     }
 #else
@@ -8148,6 +8163,7 @@ StatusOr<wallet::OrchardAccount0RecoveryProgress> ChainstateService::recoverOrch
     try {
         const auto captured=getRuntimeAccountReplayForWallet(wallet,expected_session);
         if(!captured.ok()){
+            RuntimeReplayCancellationScope::ThrowIfCancelled();
             // A late v6 snapshot is a selected state, NOT an activation-origin
             // wallet history. Request a separate untrusted full-body source;
             // never fabricate canonical events/cursors or publish an account.
@@ -8238,6 +8254,7 @@ StatusOr<wallet::OrchardAccount0RecoveryProgress> ChainstateService::recoverOrch
         wallet::OrchardAccountDelivery::CommitRecoveredAccount0(wallet,expected_session,std::move(prepared));
         return result;
     }catch(const wallet::OrchardAccountDelivery::CatalogChanged&){throw;
+    }catch(const RuntimeReplayCancelled&){throw;
     }catch(...){return Status::Invalid;}
 #else
     (void)wallet;(void)expected_session;(void)restart;return Status::Internal;

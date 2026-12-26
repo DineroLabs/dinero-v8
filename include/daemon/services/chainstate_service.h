@@ -1366,7 +1366,8 @@ public:
     // bounded, resumable recovery once while the wallet is unlocked and
     // clears the mark when it completes. Best effort: a refusal only retries
     // on the next pass. Caller holds the wallet-index use and no lease/lock.
-    void continueRestoredOrchardAccount0(WalletManager&, uint64_t expected_session);
+    // True if blocks are left that the next pass can take at once.
+    bool continueRestoredOrchardAccount0(WalletManager&, uint64_t expected_session);
     // The v2 worker body; the public entry adds the restored-wallet step.
     StatusOr<std::shared_ptr<const RuntimeEnrolledWalletRecoveryResult>>
         resumeRuntimeWalletRecoveryIfNeededImpl(WalletManager&, UTXOIndex&, uint64_t expected_session,

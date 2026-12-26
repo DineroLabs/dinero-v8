@@ -5,6 +5,7 @@
 #include "wallet/runtime_replay_authorization_retention.h"
 #include "wallet/runtime_replay_index.h"
 #include "consensus/undo.h"
+#include "daemon/runtime_replay_cancellation.h"
 #include "consensus/orchard_validated_block.h"
 #include "consensus/orchard_header.h"
 #include "storage/orchard_catalog_state.h"
@@ -274,6 +275,7 @@ std::shared_ptr<RuntimeAccountReplay::Data> RuntimeAccountReplay::ReadSource(con
     // and EOF is accepted only at the original captured, source-checked head.
     auto data=std::make_shared<Data>();RuntimeOutboxCursor after;
     for(;;){
+        RuntimeReplayCancellationScope::ThrowIfCancelled();
         auto page=source(after,128);
         if(!after.sequence){data->head=page.head;Require(data->head.sequence&&data->head.sequence<UINT64_MAX);}
         Require(page.head==data->head&&!page.events.empty()&&page.events.size()<=128);
@@ -364,6 +366,7 @@ std::shared_ptr<const RuntimeAccountReplay> RuntimeAccountReplay::BuildWithActiv
 std::shared_ptr<const RuntimeAccountReplay> RuntimeAccountReplay::BuildTail(std::shared_ptr<Data> data,uint64_t first){
     Require(first>=1&&first<=data->head.sequence+1);
     for(uint64_t sequence=first;sequence<=data->head.sequence;++sequence){
+        RuntimeReplayCancellationScope::ThrowIfCancelled(); // Minutes on a long chain.
         const auto event=data->ReadEvent(sequence);const auto& e=*event;
         Require(e.context.height>0&&e.context.activation_height==data->activation&&Domain(e.context.domain,data->domain)&&
             (e.direction==RuntimeBlockDirection::Connect||e.direction==RuntimeBlockDirection::Disconnect));

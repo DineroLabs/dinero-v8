@@ -69,8 +69,9 @@ public:
     static CheckedStates& Instance(){static CheckedStates states;return states;}
     static orchard::Hash Key(const orchard::WalletStorageIdentity& owner,const OrchardAccountDelivery::Profile& p,
             const orchard::FullViewingKeyBytes& viewing,const uint256& origin,const storage::OrchardStoredState& at,
-            const orchard::LoadedWalletState& saved){
-        std::vector<uint8_t> facts{'D','N','O','W','S','C','0','1'};
+            const orchard::LoadedWalletState& saved,bool recovery=false){
+        // A recovery also requires its states to hold no operations.
+        std::vector<uint8_t> facts{'D','N','O','W','S','C','0',uint8_t(recovery?'2':'1')};
         const auto put=[&](const auto& bytes){facts.insert(facts.end(),bytes.begin(),bytes.end());};
         const auto num=[&](uint64_t value){for(int i=0;i<8;++i)facts.push_back(uint8_t(value>>(8*i)));};
         num(uint64_t(owner.network));put(owner.genesis);put(owner.wallet_id);num(owner.account);
@@ -858,8 +859,10 @@ std::unique_ptr<OrchardAccount0RecoveryPlan> OrchardAccountDelivery::PrepareReco
             data->stamp=before;return std::move(inventory.accounts.front().state);
         };
         auto current=read_complete();
-        for(size_t work=0;work<64&&current.account.Delivery().sequence<head.sequence;++work)
+        for(size_t work=0;work<64&&current.account.Delivery().sequence<head.sequence;++work){
+            RuntimeReplayCancellationScope::ThrowIfCancelled();
             current=ApplyForReplay(w,session,p,current.revision,view,current.account.Delivery().sequence+1);
+        }
         current=read_complete();data->revision=current.revision;data->state_digest=RecoveryDigest(current.account.Encode());
         const auto receipt=current.account.Delivery();const auto checkpoint=current.account.Scan().Checkpoint();
         data->observation={receipt.sequence==head.sequence,true,receipt.sequence,head.sequence,checkpoint.height,checkpoint.block_hash};
@@ -879,16 +882,30 @@ std::unique_ptr<OrchardAccount0RecoveryPlan> OrchardAccountDelivery::PrepareReco
         Store::InitializeSchemaUnderTransaction(lease->Database(),scope);Store store(lease->Database(),data->identity,seed->Bytes(),scope);
         Check(store.StageReplaceRetaining(0,bytes)==1);saved=store.Read();Check(saved.has_value());tx.Commit();
     }
-    const auto restore=[&](const orchard::LoadedWalletState& row){
+    const auto point_of=[&](const orchard::LoadedWalletState& row){
         const auto receipt=OrchardAccountState::ReadDeliveryMetadata(row.state,p.domain,viewing->bytes,p.activation,origin.block_hash);
-        const auto point=[&]{
-            if(receipt.sequence)return view.Point({receipt.sequence,receipt.digest});
-            Check(receipt.digest.IsNull());
-            const auto [height,hash]=OrchardAccountState::ReadScanLocator(row.state,p.domain,viewing->bytes,p.activation);
-            return view.UnappliedPrefixPoint(height,hash);
-        }();
+        if(receipt.sequence)return view.Point({receipt.sequence,receipt.digest});
+        Check(receipt.digest.IsNull());
+        const auto [height,hash]=OrchardAccountState::ReadScanLocator(row.state,p.domain,viewing->bytes,p.activation);
+        return view.UnappliedPrefixPoint(height,hash);
+    };
+    const auto restore=[&](const orchard::LoadedWalletState& row){
+        const auto point=point_of(row);
         auto account=OrchardAccountState::Restore(row.state,p.domain,viewing->bytes,p.activation,point.checkpoint,point.lookups);
         Check(account.ParentSnapshotRevision()<row.revision&&account.Operations().Entries().empty());return account;
+    };
+    // Every pass goes through all saved states. As in CapturedCatalog::Restore,
+    // the same bytes at the same place in the chain are proved in full once.
+    const auto parent_of=[&](const orchard::LoadedWalletState& row){
+        RuntimeReplayCancellationScope::ThrowIfCancelled();
+        const auto key=CheckedStates::Key(data->identity,p,viewing->bytes,origin.block_hash,point_of(row).checkpoint,row,true);
+        auto parent=CheckedStates::Instance().Parent(key);
+        if(!parent){
+            parent=restore(row).ParentSnapshotRevision();
+            Owner::old_states_restored.fetch_add(1,std::memory_order_relaxed);
+            CheckedStates::Instance().Remember(key,*parent);
+        }
+        return *parent;
     };
     auto current=restore(*saved);
     const auto read_parent=[&](uint64_t revision){
@@ -897,26 +914,49 @@ std::unique_ptr<OrchardAccount0RecoveryPlan> OrchardAccountDelivery::PrepareReco
         const auto now=store.Read();Check(now&&now->revision==saved->revision&&RecoveryDigest(now->state)==RecoveryDigest(saved->state));
         auto parent=store.ReadRetained(revision);tx.Commit();return parent;
     };
-    size_t work=0;
-    for(;work<64&&!current.Delivery().sequence&&current.Scan().Checkpoint().height<view.ActivationPrefixHeight();++work){
-        const auto step=view.PrefixStep(current.Scan().Checkpoint().height+1);
-        auto next=current.Advance(step.context,*step.block,*step.state,*step.authorizations);
+    const auto stage=[&](OrchardAccountState next){
+        const auto bytes=next.Encode();
+        auto lease=w.AcquireDatabaseLease();RequireShieldFullSync(lease->Database());Transaction tx(lease->Database());
+        auto seed=lease->CopyRecoverySeed(session);unknown(lease,seed);Store store(lease->Database(),data->identity,seed->Bytes(),scope);
+        const auto now=store.Read();Check(now&&now->revision==saved->revision&&RecoveryDigest(now->state)==RecoveryDigest(saved->state));
+        const auto revision=store.StageReplaceRetaining(saved->revision,bytes);saved=store.Read();Check(saved&&saved->revision==revision);tx.Commit();
+        current=std::move(next);
+    };
+    // One pass takes a bounded number of blocks, and a stop request ends it early.
+    constexpr uint64_t far_blocks=1024,near_blocks=64;
+    if(!current.Delivery().sequence&&current.Scan().Checkpoint().height<view.ActivationPrefixHeight()){
         // This is an uncertified scan, not delivery. A fresh v6 source cannot
         // undo below its real import floor, so no pre-floor state links a
-        // parent row (parent links require a delivered event).
-        next=next.WithParentSnapshotRevision(0);
-        const auto bytes=next.Encode();
-        {
-            auto lease=w.AcquireDatabaseLease();RequireShieldFullSync(lease->Database());Transaction tx(lease->Database());
-            auto seed=lease->CopyRecoverySeed(session);unknown(lease,seed);Store store(lease->Database(),data->identity,seed->Bytes(),scope);
-            const auto now=store.Read();Check(now&&now->revision==saved->revision&&RecoveryDigest(now->state)==RecoveryDigest(saved->state));
-            const auto revision=store.StageReplaceRetaining(saved->revision,bytes);saved=store.Read();Check(saved&&saved->revision==revision);tx.Commit();
+        // parent row (parent links require a delivered event), and only the
+        // last one of a pass is saved.
+        auto next=current;
+        for(uint64_t work=0;work<far_blocks&&next.Scan().Checkpoint().height<view.ActivationPrefixHeight();++work){
+            RuntimeReplayCancellationScope::ThrowIfCancelled();
+            const auto step=view.PrefixStep(next.Scan().Checkpoint().height+1);
+            next=next.Advance(step.context,*step.block,*step.state,*step.authorizations);
         }
-        current=std::move(next);
+        stage(next.WithParentSnapshotRevision(0));
     }
-    for(;work<64&&current.Scan().Checkpoint().height>=view.ActivationPrefixHeight()&&current.Delivery().sequence<head.sequence;++work){
-        const auto sequence=current.Delivery().sequence+1;const auto event=view.Event(sequence);
-        auto next=[&]{
+    // As in ordinary delivery, only the last events get a revision each, for
+    // the rewinds near the tip. All events before them are taken in one scan.
+    bool followed=false;
+    for(uint64_t work=0;work<near_blocks&&current.Scan().Checkpoint().height>=view.ActivationPrefixHeight()&&current.Delivery().sequence<head.sequence;++work){
+        RuntimeReplayCancellationScope::ThrowIfCancelled();
+        const auto done=current.Delivery().sequence,sequence=done+1;const auto event=view.Event(sequence);
+        RuntimeOutboxCursor far;
+        if(head.sequence-done>kRetainedWindow){
+            if(followed)break;
+            far=view.Event(std::min(head.sequence-kRetainedWindow,done+far_blocks))->cursor;
+        }
+        // The saved states do not reach below this block any more: scan to the
+        // end of the rewind instead of taking the block back.
+        if(event->direction==RuntimeBlockDirection::Disconnect&&event->IsOrchardProfile()&&!current.ParentSnapshotRevision()){
+            const auto end=Owner::EndOfRewind(view,sequence);if(end.sequence>far.sequence)far=end;
+        }
+        if(far.sequence)if(auto later=Owner::Follow(current,view,far,p,*viewing)){
+            stage(std::move(*later));followed=true;continue;
+        }
+        stage([&]{
             if(!event->IsOrchardProfile())return current.ApplyHistoricalDelivery(*event);
             const auto block=view.Block(sequence);
             if(event->direction==RuntimeBlockDirection::Connect){
@@ -926,31 +966,23 @@ std::unique_ptr<OrchardAccount0RecoveryPlan> OrchardAccountDelivery::PrepareReco
             const auto revision=current.ParentSnapshotRevision();Check(revision&&revision<saved->revision);
             const auto parent=restore(read_parent(revision));
             return current.RewindDelivery(*event,*block,parent).WithParentSnapshotRevision(parent.ParentSnapshotRevision());
-        }();
-        const auto bytes=next.Encode();
-        {
-            auto lease=w.AcquireDatabaseLease();RequireShieldFullSync(lease->Database());Transaction tx(lease->Database());
-            auto seed=lease->CopyRecoverySeed(session);unknown(lease,seed);Store store(lease->Database(),data->identity,seed->Bytes(),scope);
-            const auto now=store.Read();Check(now&&now->revision==saved->revision&&RecoveryDigest(now->state)==RecoveryDigest(saved->state));
-            const auto revision=store.StageReplaceRetaining(saved->revision,bytes);saved=store.Read();Check(saved&&saved->revision==revision);tx.Commit();
-        }
-        current=std::move(next);
+        }());
     }
     const auto receipt=current.Delivery();const auto checkpoint=current.Scan().Checkpoint();
     data->observation={receipt.sequence==head.sequence,false,receipt.sequence,head.sequence,checkpoint.height,checkpoint.block_hash};
     {
         // Bound uncertified disk retention after EVERY chunk, not only at final
-        // publication. A chunk can temporarily add at most 64 snapshots to this
+        // publication. A chunk can temporarily add at most 65 snapshots to this
         // 256-parent window. Older cache is not active/pending ownership. Deep
         // source/wallet rewinds refuse; never invent a missing parent or cursor.
         std::vector<uint64_t> keep;auto parent=current.ParentSnapshotRevision();
         std::optional<orchard::WalletStateBytes> cut;uint64_t cut_revision=0;
         while(parent&&keep.size()<256){
-            const auto row=read_parent(parent);auto prior=restore(row);keep.push_back(parent);
-            if(keep.size()==256&&prior.ParentSnapshotRevision()){
-                cut_revision=parent;cut=prior.WithParentSnapshotRevision(0).Encode();
+            const auto row=read_parent(parent);const auto prior=parent_of(row);keep.push_back(parent);
+            if(keep.size()==256&&prior){
+                cut_revision=parent;cut=restore(row).WithParentSnapshotRevision(0).Encode();
             }
-            parent=prior.ParentSnapshotRevision();
+            parent=prior;
         }
         {
             auto lease=w.AcquireDatabaseLease();RequireShieldFullSync(lease->Database());Transaction tx(lease->Database());
@@ -970,7 +1002,7 @@ std::unique_ptr<OrchardAccount0RecoveryPlan> OrchardAccountDelivery::PrepareReco
             auto lease=w.AcquireDatabaseLease();data->stamp=RecoveryStamp(lease->Database());
             Check(RecoveryNumber(lease->Database(),"SELECT count(*) FROM orchard_recovery_retained")==int64_t(keep.size()));
         }
-        for(const auto revision:keep){(void)restore(read_parent(revision));auto lease=w.AcquireDatabaseLease();Check(RecoveryStamp(lease->Database())==data->stamp);}
+        for(const auto revision:keep){(void)parent_of(read_parent(revision));auto lease=w.AcquireDatabaseLease();Check(RecoveryStamp(lease->Database())==data->stamp);}
         data->revision=saved->revision;data->state_digest=RecoveryDigest(saved->state);
         auto& proof=data->proof;proof.origin={uint8_t(p.domain.network_code),p.domain.genesis_wire,p.domain.branch_id,p.activation,origin.height,{}};
         std::copy(origin.block_hash.begin(),origin.block_hash.end(),proof.origin.block.begin());
