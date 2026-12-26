@@ -115,6 +115,33 @@ TEST(P2PServiceRateLimits, IndependentPeerAndMessageBudgetsReset) {
     EXPECT_TRUE(P2PServiceRateTestAccess::Headers(service, "a"));
 }
 
+// The real dispatch: replies to getheaders we sent reach OnHeaders even when
+// the peer answers faster than the limit. A fresh node lost its download peer
+// to this limit after 32 batches (2026-12-26). Other messages stay limited.
+TEST(P2PServiceRateLimits, RepliesToOurHeaderRequestsPassTheLimit) {
+    using Access = P2PServiceRateTestAccess;
+    NullLogger logger;
+    P2PService service;
+    Access::InstallLogger(service, logger);
+    ::P2PMessage headers{};
+    headers.command = "headers";
+    unsigned delivered = 0;
+    service.OnHeaders = [&](const std::string&, const ::P2PMessage&) { ++delivered; };
+
+    for (int i = 0; i < 100; ++i) {
+        service.NoteHeadersRequested("near");
+        Access::Receive(service, "near", headers);
+    }
+    EXPECT_EQ(delivered, 100u);
+
+    for (int i = 0; i < 100; ++i) Access::Receive(service, "near", headers);
+    EXPECT_EQ(delivered, 132u) << "32 a second for messages nobody asked for";
+
+    service.NoteHeadersRequested("other");
+    Access::Receive(service, "near", headers);
+    EXPECT_EQ(delivered, 132u) << "a request to one peer frees nothing for another";
+}
+
 TEST(P2PServiceRateLimits, ConcurrentMessagesShareOnePeerBudget) {
     P2PService service;
     std::barrier start(8);

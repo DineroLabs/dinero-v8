@@ -5625,6 +5625,22 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/services/test_header_refresh_coalescer.cpp)
   set_tests_properties(HeaderRefreshCoalescer PROPERTIES LABELS "p2p;unit")
 endif()
 
+if(EXISTS ${CMAKE_SOURCE_DIR}/tests/services/test_headers_receive_limit.cpp)
+  add_executable(test_headers_receive_limit
+    tests/services/test_headers_receive_limit.cpp
+  )
+  add_dependencies(test_headers_receive_limit gtest gtest_main)
+  target_include_directories(test_headers_receive_limit BEFORE PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+  )
+  target_link_libraries(test_headers_receive_limit PRIVATE
+    gtest gtest_main
+  )
+  add_test(NAME HeadersReceiveLimit COMMAND test_headers_receive_limit)
+  set_tests_properties(HeadersReceiveLimit PROPERTIES LABELS "p2p;unit")
+endif()
+
 # services-boundary-smoke: PeerScoringService boundary contract.
 # Service owns a unique_ptr<p2p::PeerScoringManager>; tests verify Name(),
 # getManager() identity preservation, Init/Start/Stop safety, and that
@@ -13268,6 +13284,46 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_header_sync_probe_hardening.c
   set_tests_properties(HeaderSyncProbeHardening PROPERTIES
     LABELS "consensus;headers-sync;p2p;staleness-recovery;smoke"
     TIMEOUT 30
+  )
+endif()
+
+# ============================================================================
+# One getheaders request has one reply (2026-12-26): the peer's push on connect
+# must not start a second request chain. gtest, like the probe-hardening test.
+# ============================================================================
+if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_header_sync_one_request_chain.cpp)
+  add_executable(test_header_sync_one_request_chain
+    tests/consensus/test_header_sync_one_request_chain.cpp
+    src/consensus/header_chain.cpp
+    src/consensus/header_store.cpp
+    src/consensus/header_sync.cpp
+    src/consensus/header_sync_p2p.cpp
+  )
+  add_dependencies(test_header_sync_one_request_chain gtest gtest_main)
+  target_link_libraries(test_header_sync_one_request_chain PRIVATE
+    dinero_consensus
+    dinero_wallet
+    dinero_crypto
+    secp256k1
+    RocksDB::rocksdb
+    GTest::gtest_main
+  )
+  link_zstd_if_needed(test_header_sync_one_request_chain)
+  target_include_directories(test_header_sync_one_request_chain BEFORE PRIVATE
+    ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+  )
+  if(APPLE)
+    target_link_libraries(test_header_sync_one_request_chain PRIVATE
+      "-framework Security"
+      "-framework CoreFoundation"
+    )
+  endif()
+  add_test(NAME HeaderSyncOneRequestChain COMMAND test_header_sync_one_request_chain)
+  set_tests_properties(HeaderSyncOneRequestChain PROPERTIES
+    LABELS "consensus;headers-sync;p2p;smoke"
+    TIMEOUT 60
   )
 endif()
 

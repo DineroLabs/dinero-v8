@@ -280,7 +280,12 @@ HeaderSyncManager::ProcessResult HeaderSyncManager::ProcessHeadersWithResult(
     uint64_t peer_id, const std::vector<BlockHeader>& headers) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     ProcessResult result;
-    const bool owns_request = active_sync_peer_ == peer_id;
+    // The peer in flight can also send headers nobody asked for: its push on
+    // connect, a block announcement, a late reply to an earlier request. Only
+    // the message that answers the request in flight may release it and ask
+    // for more. A fresh node took the push for the reply, asked again, and
+    // from then on downloaded every batch twice (2026-12-26).
+    const bool owns_request = active_sync_peer_ == peer_id && AnswersActiveRequest(headers);
     const bool may_drive_state = owns_request || active_sync_peer_ == 0;
     // Consuming this peer's response supersedes its previous continuation.
     // A late response must not redirect another peer's outstanding request.
@@ -474,6 +479,25 @@ HeaderSyncManager::ProcessResult HeaderSyncManager::ProcessHeadersWithResult(
     return result;
 }
 
+bool HeaderSyncManager::AnswersActiveRequest(const std::vector<BlockHeader>& headers) const {
+    // An empty message is the answer "nothing after your locator".
+    if (headers.empty()) return true;
+    // A reply starts right after the newest locator hash the peer has.
+    const auto begin = active_request_locator_.begin();
+    const auto start = std::find(begin, active_request_locator_.end(),
+                                 headers.front().prev_block_hash);
+    if (start == active_request_locator_.end()) {
+        // Headers that build on nothing we have keep the local-gap handling,
+        // which releases the request so that it can be sent again (#712).
+        return !chain_selector_->ContainsHeader(headers.front().prev_block_hash);
+    }
+    // So it cannot itself carry a locator hash newer than the one it starts after.
+    return start == begin ||
+           std::none_of(headers.begin(), headers.end(), [&](const BlockHeader& header) {
+               return std::find(begin, start, header.GetHash()) != start;
+           });
+}
+
 std::vector<uint256> HeaderSyncManager::GetHeaderLocator() const {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     // #441: built entirely under the selector's lock.
@@ -585,6 +609,7 @@ std::optional<std::vector<uint256>> HeaderSyncManager::BeginHeadersRequest(
 
     peer_it->second.last_request_time = GetCurrentTimeMs();
     active_sync_peer_ = peer_id;
+    active_request_locator_ = locator;
     UpdateSyncTimeout(peer_id);
     if (mode == HeaderRequestMode::STALE_TIP_RECOVERY) {
         // #738 follow-up (audit 2026-09-14, HIGH-2): a stale-tip probe has
