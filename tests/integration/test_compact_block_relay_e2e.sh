@@ -198,19 +198,44 @@ wait_condition "[[ \$(rpc_call \"${NODE_B_RPC}\" \"${DATA_B}\" \"getconnectionco
     "Node B did not disconnect from node A"
 pass "Node B disconnected to create a mempool split"
 
-SEND_RESULT="$(rpc_call "${NODE_A_RPC}" "${DATA_A}" "wallet.sendtoaddress" "[\"${ADDR_B}\",1.0,\"\",\"\",true]")"
-jq -e '.error == null' <<<"${SEND_RESULT}" >/dev/null || fail "Node A failed to create hidden mempool transaction: ${SEND_RESULT}"
+# Nodes offer their waiting payments to every peer that connects. So node B
+# gets another payment with the same coin first: it then refuses the one of
+# node A, and does not have it when the block comes, however long that takes.
+COIN="$(rpc_call "${NODE_A_RPC}" "${DATA_A}" "wallet.listunspent" '[]' \
+    | jq -c '[.result | (.utxos? // .)[] | select(.spendable and .confirmations > 101)] | max_by(.confirmations) // empty')"
+[[ -n "${COIN}" ]] || fail "Node A has no spendable coin"
+signed_payment() {
+    local amount="$1" params raw signed
+    params="$(jq -c --arg to "${ADDR_B}" --arg back "${ADDR_A}" --argjson amount "${amount}" \
+        '[[{txid,vout}],[{($to):$amount},{($back):(.amount-$amount-0.01)}]]' <<<"${COIN}")"
+    raw="$(rpc_call "${NODE_A_RPC}" "${DATA_A}" "wallet.createrawtransaction" "${params}" | jq -r '.result.hex // empty')"
+    [[ -n "${raw}" ]] || return 1
+    signed="$(rpc_call "${NODE_A_RPC}" "${DATA_A}" "wallet.signrawtransaction" "[\"${raw}\"]")"
+    jq -er '.result | select(.complete) | .hex' <<<"${signed}"
+}
+PAYMENT_A="$(signed_payment 1)" || fail "Node A could not sign the payment for its own mempool"
+PAYMENT_B="$(signed_payment 2)" || fail "Node A could not sign the payment for node B"
+mempool_ids() { rpc_call "$1" "$2" "getrawmempool" '[]' | jq -c '.result | if type == "object" then (.transactions // .txids) else . end'; }
 
-wait_condition "[[ \$(rpc_call \"${NODE_A_RPC}\" \"${DATA_A}\" \"getmempoolinfo\" '[]' | jq -r '.result.size // .result.tx_count // 0') -ge 1 ]]" \
-    "Node A never recorded the hidden transaction in mempool"
-wait_condition "[[ \$(rpc_call \"${NODE_B_RPC}\" \"${DATA_B}\" \"getmempoolinfo\" '[]' | jq -r '.result.size // .result.tx_count // 0') -eq 0 ]]" \
-    "Node B unexpectedly learned the hidden transaction before reconnect"
+SEND_RESULT="$(rpc_call "${NODE_A_RPC}" "${DATA_A}" "sendrawtransaction" "[\"${PAYMENT_A}\"]")"
+jq -e '.error == null' <<<"${SEND_RESULT}" >/dev/null || fail "Node A refused the hidden transaction: ${SEND_RESULT}"
+SEND_RESULT="$(rpc_call "${NODE_B_RPC}" "${DATA_B}" "sendrawtransaction" "[\"${PAYMENT_B}\"]")"
+jq -e '.error == null' <<<"${SEND_RESULT}" >/dev/null || fail "Node B refused the other transaction: ${SEND_RESULT}"
+
+ONLY_A="$(mempool_ids "${NODE_A_RPC}" "${DATA_A}")"
+ONLY_B="$(mempool_ids "${NODE_B_RPC}" "${DATA_B}")"
+[[ "$(jq length <<<"${ONLY_A}")" == 1 && "$(jq length <<<"${ONLY_B}")" == 1 && "${ONLY_A}" != "${ONLY_B}" ]] ||
+    fail "The two mempools are not split: A ${ONLY_A}, B ${ONLY_B}"
 pass "Hidden transaction exists only in node A mempool"
 
 rpc_call "${NODE_B_RPC}" "${DATA_B}" "addnode" "[\"127.0.0.1:${NODE_A_P2P}\",\"onetry\"]" >/dev/null
 wait_condition "[[ \$(rpc_call \"${NODE_B_RPC}\" \"${DATA_B}\" \"getconnectioncount\" '[]' | jq -r '.result // 0') -ge 1 ]]" \
     "Node B did not reconnect to node A"
 pass "Node B reconnected before the compact-relayed block"
+wait_log_contains "${LOG_B}" "Double spend rejected (RBF not signaled): $(jq -r '.[0]' <<<"${ONLY_A}")" \
+    "Node B was not offered the hidden transaction"
+[[ "$(mempool_ids "${NODE_B_RPC}" "${DATA_B}")" == "${ONLY_B}" ]] || fail "Node B took the hidden transaction"
+pass "Node B was offered the hidden transaction and does not have it"
 
 BASE_GETBLOCKTXN_A="$(grep -Fc "cmd='getblocktxn'" "${LOG_A}" 2>/dev/null || true)"
 BASE_BLOCKTXN_B="$(grep -Fc "cmd='blocktxn'" "${LOG_B}" 2>/dev/null || true)"
@@ -224,6 +249,10 @@ wait_condition "[[ \$(grep -Fc \"cmd='getblocktxn'\" \"${LOG_A}\" 2>/dev/null ||
     "Node A never received a getblocktxn request for the missing transaction"
 wait_condition "[[ \$(grep -Fc \"cmd='blocktxn'\" \"${LOG_B}\" 2>/dev/null || true) -gt ${BASE_BLOCKTXN_B} ]]" \
     "Node B never received the blocktxn response"
+TIP_B="$(rpc_call "${NODE_B_RPC}" "${DATA_B}" "getbestblockhash" '[]' | jq -r '.result')"
+rpc_call "${NODE_B_RPC}" "${DATA_B}" "getblock" "[\"${TIP_B}\",1]" |
+    jq -e --argjson hidden "${ONLY_A}" '.result.tx | index($hidden[0])' >/dev/null || fail "The block of node B lacks the hidden transaction"
+[[ "$(mempool_ids "${NODE_B_RPC}" "${DATA_B}")" == "[]" ]] || fail "Node B still holds a payment whose coin the block spent"
 pass "Compact block fallback round trip succeeded end-to-end"
 
 STATS_B="$(rpc_call "${NODE_B_RPC}" "${DATA_B}" "compactblocks.stats" '[]')"

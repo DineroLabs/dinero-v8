@@ -197,8 +197,14 @@ class ProfileContract(unittest.TestCase):
                    "consensus_checksum": self.checksum, "network": "regtest",
                    "genesis_hash": "b" * 64, "genesis_bits": 0x1d31ffce,
                    "genesis_time": 1776384000, "pow_limit_bits": "0x207fffff"}
-        self.node.rpc = Mock(side_effect=[height, profile])
+        self.node.rpc = Mock(side_effect=[height, profile, height])
         return profile
+
+    def test_a_block_between_the_answers_asks_again(self):
+        profile = self.arrange(101, 60, True)
+        self.node.rpc = Mock(side_effect=[100, profile, 101, 101, profile, 101])
+        self.assertEqual(self.node.check_profile(), (101, 60))
+        self.assertEqual(self.node.rpc.call_count, 6)
 
     def test_transition_rewind_and_reactivation_use_next_height(self):
         for height, spacing, compact in ((0, 120, False), (100, 120, False),
