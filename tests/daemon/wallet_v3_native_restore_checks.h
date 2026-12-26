@@ -59,6 +59,34 @@ TEST(WalletV3NativeRestore, RestoredSeedRecoversTransparentHistoryOnV3) {
     EXPECT_NEAR(balance["breakdown"]["unspendable"].asDouble(),100.0,1e-9) << balance.toStyledString();
 }
 
+// Checking a wallet reads its addresses a fixed number of times, however many
+// there are: ten times the addresses are ten times the rows read.
+TEST(WalletV3NativeRestore, CheckingTheWalletReadsEachAddressAFixedNumberOfTimes) {
+    CanonicalRecoveryFixture f(true,true);
+    const auto rows_read=[&]{
+        auto use=WalletService::AcquireWalletUse(f.wallet);auto lease=use->Wallet().AcquireDatabaseLease();
+        auto* db=lease->Database();auto seed=lease->CopyRecoverySeed(lease->Session());
+        OrchardAdmissionFixture::Require(sqlite3_exec(db,"BEGIN",nullptr,nullptr,nullptr)==SQLITE_OK);
+        uint64_t rows=0;
+        OrchardAdmissionFixture::Require(sqlite3_trace_v2(db,SQLITE_TRACE_PROFILE,[](unsigned,void* sum,void* statement,void*){
+            *static_cast<uint64_t*>(sum)+=uint64_t(sqlite3_stmt_status(static_cast<sqlite3_stmt*>(statement),SQLITE_STMTSTATUS_FULLSCAN_STEP,1));
+            return 0;},&rows)==SQLITE_OK);
+        lease->ValidateRecoveryInventoryInTransaction(*seed);
+        (void)sqlite3_trace_v2(db,0,nullptr,nullptr);
+        OrchardAdmissionFixture::Require(sqlite3_exec(db,"ROLLBACK",nullptr,nullptr,nullptr)==SQLITE_OK);
+        return rows;
+    };
+    const auto grow_to=[&](int count){
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        while(NativeReceiveRows(use->Wallet())<count)(void)use->Wallet().getNewAddress();
+    };
+    grow_to(20);const auto few=rows_read();
+    grow_to(200);const auto many=rows_read();
+    EXPECT_GT(few,0u) << "nothing was measured";
+    EXPECT_LE(many,12*few) << few << " rows for 20 addresses, " << many << " for 200";
+    f.wallet->Stop();
+}
+
 // An Orchard note was paid to the seed's account 0 before the node went v3.
 // After restoring that seed on v3, Orchard account-0 recovery finds it from
 // the authenticated v3 source.

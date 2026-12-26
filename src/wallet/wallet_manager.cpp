@@ -3466,10 +3466,19 @@ DerivedTaprootRow DeriveBip86Row(const std::vector<uint8_t>& seed,int change,int
         std::to_string(change)+"/"+std::to_string(index);
     return row;
 }
+} // namespace
+// What AuthenticateHdInventory found for all addresses. In the same transaction
+// it answers for each of them, without reading all of them again each time.
+struct WalletManager::CheckedHdAddresses {
+    std::map<std::vector<uint8_t>,std::array<uint32_t,5>> paths;
+    bool imported=false;  // There are address rows of imports (account -1).
+};
+namespace {
 // Validate explicit BIP84/BIP86 ownership claims without repairing records or
 // publishing derived secrets. The caller owns the wallet transaction and seed.
 std::optional<std::array<uint32_t,5>> AuthenticateHdInventory(
-    sqlite3* db,const std::vector<uint8_t>& seed,const std::vector<uint8_t>* requested_script=nullptr) {
+    sqlite3* db,const std::vector<uint8_t>& seed,const std::vector<uint8_t>* requested_script=nullptr,
+    std::map<std::vector<uint8_t>,std::array<uint32_t,5>>* paths=nullptr) {
     const auto text=[](sqlite3_stmt* q,int col) {
         if(sqlite3_column_type(q,col)!=SQLITE_TEXT)throw std::runtime_error("HD inventory text type invalid");
         const auto* p=static_cast<const char*>(sqlite3_column_blob(q,col));
@@ -3563,6 +3572,7 @@ std::optional<std::array<uint32_t,5>> AuthenticateHdInventory(
         watch.Done();
         const auto [owner,inserted]=authenticated.emplace(script,path);
         if(!inserted && owner->second!=path)throw std::runtime_error("HD inventory conflicting script owner");
+        if(paths)paths->insert_or_assign(script,parts);
         if(requested_script) {
             if(script!=*requested_script || (requested_path && *requested_path!=parts))
                 throw std::runtime_error("HD signing script owner mismatch");
@@ -5754,7 +5764,7 @@ std::optional<SigningKey> WalletManager::DatabaseLease::ResolveSigningKey(
 }
 
 std::optional<SigningKey> WalletManager::DatabaseLease::ResolveSigningKeyInTransaction(
-    const std::string& script_pubkey,const RecoverySeed& pin) {
+    const std::string& script_pubkey,const RecoverySeed& pin,const CheckedHdAddresses* checked) {
     if(thread_!=std::this_thread::get_id() || pin.thread_!=thread_ ||
        &pin.owner_!=&owner_ || !db_ || db_!=owner_.db_ ||
        session_!=owner_.database_session_ || owner_.recovery_seeds_!=1 ||
@@ -5764,7 +5774,7 @@ std::optional<SigningKey> WalletManager::DatabaseLease::ResolveSigningKeyInTrans
     if(!util::unhex(script_pubkey,script) || script.empty())return std::nullopt;
     auto policy=script.size()==34 && script[0]==0x51 && script[1]==0x20
         ?SigningKeyPolicy::TaprootCanonical:SigningKeyPolicy::Untweaked;
-    auto key=owner_.deriveKeyForScriptPubKeyOwned(script_pubkey,&policy,true,true);
+    auto key=owner_.deriveKeyForScriptPubKeyOwned(script_pubkey,&policy,true,true,checked);
     if(!key)return std::nullopt;
     return SigningKey(std::move(*key),std::move(script),policy);
 }
@@ -6356,7 +6366,11 @@ void WalletManager::DatabaseLease::ValidateRecoveryInventoryInTransaction(
     std::map<std::vector<uint8_t>,std::string>* authenticated_pq_scripts) {
     // This also checks this lease, session, seed pin and active transaction.
     (void)ReadPendingPaymentsInTransaction(pin);
-    AuthenticateHdInventory(db_,owner_.master_seed_);
+    CheckedHdAddresses checked;
+    AuthenticateHdInventory(db_,owner_.master_seed_,nullptr,&checked.paths);
+    { IssuedStatement imported(db_,"SELECT EXISTS(SELECT 1 FROM addresses WHERE account=-1)");
+      IssuanceCheck(db_,sqlite3_step(imported.value.get()),SQLITE_ROW);
+      checked.imported=sqlite3_column_int(imported.value.get(),0)!=0;imported.Done(); }
     const auto text=[](sqlite3_stmt* row,int col) {
         if(sqlite3_column_type(row,col)!=SQLITE_TEXT)throw std::runtime_error("Recovery inventory text type invalid");
         const auto* bytes=static_cast<const char*>(sqlite3_column_blob(row,col));const int n=sqlite3_column_bytes(row,col);
@@ -6375,7 +6389,7 @@ void WalletManager::DatabaseLease::ValidateRecoveryInventoryInTransaction(
             throw std::runtime_error("Recovery address wallet mismatch");
         std::vector<uint8_t> script;
         if(!util::unhex(encoded,script)||script.empty())throw std::runtime_error("Recovery address script invalid");
-        const auto key=ResolveSigningKeyInTransaction(util::hex(script),pin);
+        const auto key=ResolveSigningKeyInTransaction(util::hex(script),pin,&checked);
         if(!key||key->script!=script||!signing.emplace(script,address).second)
             throw std::runtime_error("Recovery address signing owner unavailable or ambiguous");
         signing_addresses.insert(address);
@@ -11358,7 +11372,8 @@ std::optional<SigningKey> WalletManager::resolveSigningKeyForScriptPubKey(const 
 }
 
 std::optional<std::vector<uint8_t>> WalletManager::deriveKeyForScriptPubKeyOwned(
-    const std::string& script_pubkey,SigningKeyPolicy* policy,bool pinned_signing,bool owned_transaction) {
+    const std::string& script_pubkey,SigningKeyPolicy* policy,bool pinned_signing,bool owned_transaction,
+    const CheckedHdAddresses* checked) {
     std::lock_guard<std::recursive_mutex> key_ownership(database_lifecycle_mutex_);
     // ⚠️ OWNERSHIP LOGIC - Uses scriptPubKey (consensus data), NOT address (display string)
     // Check if wallet is active and unlocked
@@ -11402,8 +11417,13 @@ std::optional<std::vector<uint8_t>> WalletManager::deriveKeyForScriptPubKeyOwned
             const auto address=TaprootKeys::CreateTaprootAddress(output,network=="regtest"?"rdin":network=="testnet"?"tdin":"din");
             const auto canonical_script=util::hex(imported_script);
             bool imported=false,has_keys=false;
-            { IssuedStatement candidate(db_,"SELECT 1 FROM addresses WHERE (address=? OR script_pubkey=?) AND account=-1 UNION ALL SELECT 1 FROM watch_scripts WHERE script_pubkey=? AND path LIKE 'tr(%'");
-              candidate.Text(1,address);candidate.Text(2,canonical_script);candidate.Blob(3,imported_script.data(),34);
+            if(!checked || checked->imported) {
+              IssuedStatement candidate(db_,"SELECT 1 FROM addresses WHERE (address=? OR script_pubkey=?) AND account=-1");
+              candidate.Text(1,address);candidate.Text(2,canonical_script);
+              int rc;while((rc=sqlite3_step(candidate.value.get()))==SQLITE_ROW)imported=true;
+              IssuanceCheck(db_,rc,SQLITE_DONE); }
+            { IssuedStatement candidate(db_,"SELECT 1 FROM watch_scripts WHERE script_pubkey=? AND path LIKE 'tr(%'");
+              candidate.Blob(1,imported_script.data(),34);
               int rc;while((rc=sqlite3_step(candidate.value.get()))==SQLITE_ROW)imported=true;
               IssuanceCheck(db_,rc,SQLITE_DONE); }
             { IssuedStatement tables(db_,"SELECT 1 FROM sqlite_schema WHERE type='table' AND name='taproot_keys'");
@@ -11543,7 +11563,9 @@ std::optional<std::vector<uint8_t>> WalletManager::deriveKeyForScriptPubKeyOwned
         if(!util::unhex(script_pubkey,script) || script.empty())return std::nullopt;
         std::optional<IssuedAddressTransaction> read;
         if(!owned_transaction)read.emplace(db_);
-        const auto path=AuthenticateHdInventory(db_,master_seed_,&script);
+        std::optional<std::array<uint32_t,5>> path;
+        if(!checked)path=AuthenticateHdInventory(db_,master_seed_,&script);
+        else if(const auto found=checked->paths.find(script);found!=checked->paths.end())path=found->second;
         if(!path)return std::nullopt;
         BIP32Deriver deriver(master_seed_.data(),master_seed_.size());
         for(size_t i=0;i<3;++i)deriver.deriveHardened((*path)[i]);
