@@ -5625,6 +5625,22 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/services/test_header_refresh_coalescer.cpp)
   set_tests_properties(HeaderRefreshCoalescer PROPERTIES LABELS "p2p;unit")
 endif()
 
+if(EXISTS ${CMAKE_SOURCE_DIR}/tests/services/test_headers_receive_limit.cpp)
+  add_executable(test_headers_receive_limit
+    tests/services/test_headers_receive_limit.cpp
+  )
+  add_dependencies(test_headers_receive_limit gtest gtest_main)
+  target_include_directories(test_headers_receive_limit BEFORE PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+  )
+  target_link_libraries(test_headers_receive_limit PRIVATE
+    gtest gtest_main
+  )
+  add_test(NAME HeadersReceiveLimit COMMAND test_headers_receive_limit)
+  set_tests_properties(HeadersReceiveLimit PROPERTIES LABELS "p2p;unit")
+endif()
+
 # services-boundary-smoke: PeerScoringService boundary contract.
 # Service owns a unique_ptr<p2p::PeerScoringManager>; tests verify Name(),
 # getManager() identity preservation, Init/Start/Stop safety, and that

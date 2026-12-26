@@ -6763,6 +6763,8 @@ bool DaemonApp::Init(int argc, char** argv) {
                 }
 
                 ::P2PMessage msg = ::P2PMessage::create_getheaders(locator_hex);
+                // Before sending: the reply must not meet the receive limit.
+                p2p_service->NoteHeadersRequested(peer_addr);
                 bool sent = p2p_service->get().send_to_peer(peer_addr, msg);
 
                 if (sent) {
