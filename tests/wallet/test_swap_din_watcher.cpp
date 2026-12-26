@@ -11,6 +11,11 @@
 #include <secp256k1.h>
 #include <secp256k1_extrakeys.h>
 
+#ifdef DINERO_HAS_ORCHARD_SWAP_READER
+#include "orchard_transaction.h"
+#include <fstream>
+#include <iterator>
+#endif
 #include <map>
 
 namespace {
@@ -82,7 +87,7 @@ std::string Hex(const std::vector<uint8_t>& b) {
 
 // A Dinero node with blocks of raw transactions and per-method call counts.
 struct FakeNode {
-    struct Block { std::vector<Transaction> txs; int gen{0}; };
+    struct Block { std::vector<Transaction> txs; int gen{0}; std::vector<uint8_t> last{}; };  // last: a raw transaction
     std::vector<Block> chain;
     std::optional<std::pair<std::string, uint32_t>> funding;  // txid hex, height
     TxOutPoint funding_outpoint;
@@ -144,11 +149,12 @@ struct FakeNode {
                 if (HashAt(h) != p[0].asString()) continue;
                 if (h == 0 && odd_genesis) return Json::Value("00");
                 std::vector<uint8_t> raw(128, 0);
-                raw.push_back(static_cast<uint8_t>(chain[h].txs.size()));
+                raw.push_back(static_cast<uint8_t>(chain[h].txs.size() + !chain[h].last.empty()));
                 for (const auto& tx : chain[h].txs) {
                     const auto t = tx.Serialize(TxSerializationMode::WithWitness);
                     raw.insert(raw.end(), t.begin(), t.end());
                 }
+                raw.insert(raw.end(), chain[h].last.begin(), chain[h].last.end());
                 raw.push_back(0x00);
                 return Json::Value(Hex(raw));
             }
@@ -403,6 +409,64 @@ TEST(SwapDinWatcher, TheGenesisBlockIsNeverScanned) {
     EXPECT_TRUE(r.ok);
     EXPECT_TRUE(r.funding.has_value());
 }
+
+#ifdef DINERO_HAS_ORCHARD_SWAP_READER
+std::vector<uint8_t> Fixed(const char* name) {
+    std::ifstream file(std::string(ORCHARD_FIXTURE_DIR) + "/" + name, std::ios::binary);
+    EXPECT_TRUE(file.good()) << name;
+    return {std::istreambuf_iterator<char>(file), {}};
+}
+
+TEST(SwapDinWatcher, PrivatePaymentsInABlockDoNotStopTheScan) {
+    Fixture f;
+    const auto payment = Fixed("candidate-envelope.bin");
+    f.node.Mine();
+    f.node.Mine();
+    f.node.chain.back().last = payment;
+    f.node.Mine({f.funding_tx});
+    f.node.chain.back().last = payment;
+    f.node.Mine();
+    f.node.chain.back().last = payment;
+    DinWatcher w([&](const std::string& m, const Json::Value& p) { return f.node.Call(m, p); }, Target(f));
+    auto r = w.Observe();
+    ASSERT_TRUE(r.ok);
+    EXPECT_TRUE(r.funding.has_value());
+    EXPECT_EQ(r.htlc.output_confirmations, 2u);
+    EXPECT_FALSE(r.htlc.spent);
+    f.node.Mine({f.claim_tx});
+    f.node.chain.back().last = payment;
+    r = w.Observe();
+    ASSERT_TRUE(r.ok);
+    EXPECT_TRUE(r.htlc.spent_by_claim);
+    EXPECT_EQ(r.htlc.revealed_preimage, kSecret);
+}
+
+TEST(SwapDinWatcher, TheLockAndItsClaimAreFoundInsidePrivatePayments) {
+    Fixture f;
+    const auto bundle = Fixed("candidate-spend.bundle");
+    const auto lock = orchard::TransactionEnvelope::Create(
+        0, {}, {{f.funding.value.GetUna(), f.htlc.script_pubkey}}, 1000, bundle);
+    f.node.Mine();
+    f.node.Mine();
+    f.node.chain.back().last = lock.CanonicalBytes();
+    orchard::EnvelopeInput in;
+    in.txid_wire = lock.Txid();
+    in.sequence = f.claim_tx.vin.at(0).sequence;
+    in.witness = f.claim_tx.vin.at(0).witness;
+    f.node.Mine();
+    f.node.chain.back().last =
+        orchard::TransactionEnvelope::Create(0, {in}, {{5, f.bob.din_payout_script}}, 1000, bundle).CanonicalBytes();
+    auto target = Target(f);
+    target.expected_funding_txid.clear();
+    DinWatcher w([&](const std::string& m, const Json::Value& p) { return f.node.Call(m, p); }, target);
+    const auto r = w.Observe();
+    ASSERT_TRUE(r.ok);
+    ASSERT_TRUE(r.funding.has_value());
+    EXPECT_EQ(r.funding->vout, 0u);
+    EXPECT_TRUE(r.htlc.spent_by_claim);
+    EXPECT_EQ(r.htlc.revealed_preimage, kSecret);
+}
+#endif
 
 TEST(SwapDinWatcher, APinnedFundingIgnoresAnExactAmountDecoy) {
     Fixture f;
