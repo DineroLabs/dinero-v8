@@ -53,7 +53,11 @@ HeaderSyncManager::ProcessResult HeaderSyncP2P::ProcessHeaders(
     }
 
     if (result.request_more) {
-        RequestHeadersFromPeer(peer_id);
+        // A slow sender hands the download to request_from; if that request
+        // cannot be made, the sender carries on.
+        if (result.request_from == 0 || !RequestHeadersFromPeer(result.request_from)) {
+            RequestHeadersFromPeer(peer_id);
+        }
     }
     return result;
 }
