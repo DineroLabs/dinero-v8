@@ -259,6 +259,20 @@ class SnapshotWiring(unittest.TestCase):
         self.assertIn('verify_publisher(staged_manifest, source_manifest, source_signature,', fetcher)
         self.assertIn('--recent-fallback', step)
 
+    def test_oldest_recovery_bases_come_from_the_docker_recovery_release(self):
+        # GitHub no longer has the releases below v8.2.0. The bases they first
+        # shipped with are published again with RECOVERY_SNAPSHOT_RELEASE.
+        docker = (ROOT / 'Dockerfile').read_text(encoding='utf-8')
+        recovery = re.search(r'^ARG RECOVERY_SNAPSHOT_RELEASE=(\S+)$', docker, re.M)[1]
+        for path, steps in [('desktop-release.yml', 2), ('macos-desktop-candidate.yml', 1)]:
+            source = (ROOT / '.github/workflows' / path).read_text(encoding='utf-8')
+            commands = re.findall(r'gh release download (\S+) \\\n((?:\s+--.*\n)+)', source)
+            for name in self.names[9:]:
+                with self.subTest(path=path, name=name):
+                    tags = [tag for tag, arguments in commands
+                            if '--pattern ' + name + ' \\\n' in arguments]
+                    self.assertEqual(tags, [recovery] * steps)
+
     def test_full_v6_fallbacks_precede_older_bases_in_every_runtime(self):
         for path in ('qt/src/main.cpp', 'docker-entrypoint.sh'):
             source = (ROOT / path).read_text(encoding='utf-8')
