@@ -904,9 +904,15 @@ public:
                    observed, peer_height, std::memory_order_relaxed)) {}
     }
     // A peer has shown every header it has, and the headers carry the minimum
-    // work of this network. From then on they say how high the network is.
-    void NoteHeadersComplete() { network_headers_known_.store(true, std::memory_order_relaxed); }
-    bool NetworkHeadersKnown() const { return network_headers_known_.load(std::memory_order_relaxed); }
+    // work of this network. From then on they say how high the network is. That
+    // peer may be behind itself, so others that report more have a minute to
+    // show it.
+    void NoteHeadersComplete(std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now()) {
+        auto first = headers_complete_since_.load(std::memory_order_relaxed);
+        while (now < first &&
+               !headers_complete_since_.compare_exchange_weak(first, now, std::memory_order_relaxed)) {}
+    }
+    bool NetworkHeadersKnown() const;
     // The best valid header, or before that the height that peers reported.
     // 0 if nothing is known.
     uint32_t GetNetworkHeight() const;
@@ -2765,7 +2771,11 @@ private:
     // Phase 45: IBD state (snapshot-accelerated initial block download)
     std::atomic<IBDStatus> ibd_status_{IBDStatus::NotInIBD};  // Current IBD status
     std::atomic<uint32_t> ibd_network_height_{0};             // Highest height that a peer reported
-    std::atomic<bool> network_headers_known_{false};          // See NoteHeadersComplete
+    // The wallet session in which a v3 wallet was last certified again because
+    // its file and its index did not fit: once is enough for each.
+    std::atomic<uint64_t> v3_renewed_session_{0};
+    std::atomic<std::chrono::steady_clock::time_point> headers_complete_since_{
+        std::chrono::steady_clock::time_point::max()};        // See NoteHeadersComplete
     std::chrono::steady_clock::time_point ibd_last_update_; // Last time we checked IBD status
     std::atomic<bool> services_ready_{false};       // True if services can be used
     // IBD_THRESHOLD_BLOCKS: how many blocks behind the estimated network tip

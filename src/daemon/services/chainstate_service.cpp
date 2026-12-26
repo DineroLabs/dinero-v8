@@ -31949,6 +31949,16 @@ ChainstateService::SyncSnapshot ChainstateService::GetSyncSnapshot() const {
     return snap;
 }
 
+bool ChainstateService::NetworkHeadersKnown() const {
+    const auto since = headers_complete_since_.load(std::memory_order_relaxed);
+    const auto now = std::chrono::steady_clock::now();
+    if (since > now) return false;
+    if (now - since >= std::chrono::minutes(1)) return true;
+    const auto headers = GetSyncSnapshot();
+    return headers.has_best_header &&
+        int64_t(headers.best_header_height) >= int64_t(ibd_network_height_.load(std::memory_order_relaxed));
+}
+
 uint32_t ChainstateService::GetNetworkHeight() const {
     if (NetworkHeadersKnown()) {
         if (const auto headers = GetSyncSnapshot(); headers.has_best_header) return headers.best_header_height;

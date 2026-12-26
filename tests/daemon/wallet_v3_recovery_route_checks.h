@@ -3103,12 +3103,21 @@ TEST(WalletV3RecoveryRoute, NetworkHeightFollowsTheHeadersOnceTheyAreKnown) {
     const auto headers=chain.GetSyncSnapshot();
     ASSERT_TRUE(headers.has_best_header);
     ASSERT_EQ(headers.best_header_height,tip);
+    chain.UpdateNetworkHeight(tip);
+    EXPECT_FALSE(chain.NetworkHeadersKnown());
+    chain.NoteHeadersComplete();
+    EXPECT_TRUE(chain.NetworkHeadersKnown());
+    // The peer that had no more headers can be behind. Another one reports more.
     chain.UpdateNetworkHeight(tip+48);
+    EXPECT_FALSE(chain.NetworkHeadersKnown());
     EXPECT_TRUE(chain.IsInIBD());
     EXPECT_EQ(chain.GetIBDProgress().network_height,tip+48);
-    chain.NoteHeadersComplete();
+    // It had a minute to show them.
+    chain.NoteHeadersComplete(std::chrono::steady_clock::now()-std::chrono::seconds(61));
+    chain.NoteHeadersComplete(); // Only the first time counts.
     for(const uint32_t reported:{tip+48,tip+5000}) {
         chain.UpdateNetworkHeight(reported);
+        EXPECT_TRUE(chain.NetworkHeadersKnown());
         EXPECT_FALSE(chain.IsInIBD());
         EXPECT_EQ(chain.GetNetworkHeight(),tip);
         EXPECT_EQ(chain.GetIBDProgress().network_height,tip);
