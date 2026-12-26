@@ -35,6 +35,7 @@
 #include "consensus/shielded/shielded_epoch.h"
 #include <algorithm>
 #include <chrono>
+#include <filesystem>
 #include <numeric>
 #include <map>
 #include <set>
