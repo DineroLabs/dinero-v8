@@ -13328,6 +13328,46 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_header_sync_one_request_chain
 endif()
 
 # ============================================================================
+# A slow peer hands the header download to a faster one (2026-12-26). Several
+# simulated peers on a simulated clock. gtest, like the probe-hardening test.
+# ============================================================================
+if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_header_sync_slow_peer_yields.cpp)
+  add_executable(test_header_sync_slow_peer_yields
+    tests/consensus/test_header_sync_slow_peer_yields.cpp
+    src/consensus/header_chain.cpp
+    src/consensus/header_store.cpp
+    src/consensus/header_sync.cpp
+    src/consensus/header_sync_p2p.cpp
+  )
+  add_dependencies(test_header_sync_slow_peer_yields gtest gtest_main)
+  target_link_libraries(test_header_sync_slow_peer_yields PRIVATE
+    dinero_consensus
+    dinero_wallet
+    dinero_crypto
+    secp256k1
+    RocksDB::rocksdb
+    GTest::gtest_main
+  )
+  link_zstd_if_needed(test_header_sync_slow_peer_yields)
+  target_include_directories(test_header_sync_slow_peer_yields BEFORE PRIVATE
+    ${CMAKE_SOURCE_DIR}/third_party/googletest/googletest/include
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+  )
+  if(APPLE)
+    target_link_libraries(test_header_sync_slow_peer_yields PRIVATE
+      "-framework Security"
+      "-framework CoreFoundation"
+    )
+  endif()
+  add_test(NAME HeaderSyncSlowPeerYields COMMAND test_header_sync_slow_peer_yields)
+  set_tests_properties(HeaderSyncSlowPeerYields PROPERTIES
+    LABELS "consensus;headers-sync;p2p;smoke"
+    TIMEOUT 60
+  )
+endif()
+
+# ============================================================================
 # Phase N.2 Step 2C: Header Sync P2P Integration Tests
 # ============================================================================
 if(EXISTS ${CMAKE_SOURCE_DIR}/tests/consensus/test_header_sync_p2p_integration.cpp)
