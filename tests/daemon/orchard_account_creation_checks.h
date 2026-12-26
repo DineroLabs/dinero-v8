@@ -467,7 +467,9 @@ TEST(OrchardAccount0Recovery, LaterRestoreFindsEarlierFundsAndMemoAndSurvivesReo
     const auto result=(*method)(f.RequestContext(),OrchardBoundParamsForTest(f.RequestContext(),din::obj()));
     ASSERT_FALSE(result.isMember("error"))<<result.toStyledString();ASSERT_TRUE(result["complete"].asBool())<<result.toStyledString();
     const auto catalog=f.Catalog();ASSERT_TRUE(catalog&&catalog->recovered);EXPECT_FALSE(catalog->generated);
-    EXPECT_EQ(catalog->accounts.size(),1u);EXPECT_EQ(catalog->accounts.front().account,0u);EXPECT_TRUE(f.Call(1).isMember("error"));
+    EXPECT_EQ(catalog->accounts.size(),1u);EXPECT_EQ(catalog->accounts.front().account,0u);
+    const auto other=f.Call(1);ASSERT_TRUE(other.isMember("error"));
+    EXPECT_NE(other.toStyledString().find("brings back private account 0 only"),std::string::npos)<<other.toStyledString();
     for(int reopen=0;reopen<2;++reopen){
         const auto account=f.Account(0);EXPECT_EQ(account.account.Scan().BalanceUna(),500000u);
         ASSERT_EQ(account.account.Scan().CompleteReceipts().size(),1u);

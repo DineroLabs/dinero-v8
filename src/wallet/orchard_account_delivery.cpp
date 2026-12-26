@@ -731,6 +731,9 @@ struct OrchardAccountDelivery::Owner {
         auto seed=lease->CopyRecoverySeed(session);
         auto result=std::make_unique<CapturedCatalog>(
             OrchardOwnershipInventory::Read(lease->Database(),seed->Bytes()),lease->InstanceToken());
+        if(result->ownership.catalog.recovered&&profile.account!=0)
+            throw std::runtime_error("This wallet was restored from its words, which brings back private account 0 only. "
+                "Other private accounts need the wallet file they were created in.");
         Check(result->ownership.catalog.Covers({profile.account,static_cast<uint8_t>(profile.domain.network_code),
             profile.domain.genesis_wire,profile.domain.branch_id,profile.activation}));
         // A confirmed shield stays in every later revision's queue, so the
