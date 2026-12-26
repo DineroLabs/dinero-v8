@@ -47,6 +47,7 @@ struct AdoptionWallet {
     bool encrypted = false;       // needs one unlock on the new node (read from the wallet file)
     bool has_p2mr_store = false;
     bool has_notes_store = false;   // retired shielded pool notes (older wallets)
+    bool has_private_accounts = false;  // current private (Orchard) accounts in the wallet file
     uint64_t bytes = 0;
 };
 
@@ -64,7 +65,9 @@ struct AdoptionReport {
     //   target_not_writable, target_insufficient_space,
     //   copy_failed, verify_failed
     // and, from the command line wrapper only: bad_arguments, source_in_use,
-    //   target_in_use, target_is_snapshot
+    //   target_in_use, target_is_snapshot, source_private_accounts (the old
+    //   folder was started from an Orchard snapshot: its private accounts
+    //   follow that node's own event history and cannot be read elsewhere)
     std::string reason;
     std::string detail;           // file or wallet the reason is about; may be empty
     std::vector<AdoptionWallet> wallets;

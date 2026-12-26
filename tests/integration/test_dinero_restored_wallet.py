@@ -169,6 +169,15 @@ def recover(node):
     node.wait(complete, f"{node.name}: the private coins from the words", 180)
 
 
+def copy_status(node):
+    """What the node says about copying this wallet folder into a new one."""
+    done = subprocess.run([node.binary, "--adopt-wallets-status", f"--from={node.datadir}",
+                           f"--datadir={node.root / 'copied'}"], capture_output=True, text=True, timeout=60)
+    assert done.stdout.startswith("adopt_wallets_status_version=1\n"), done
+    assert not (node.root / "copied").exists()
+    return "reason=source_private_accounts\n" in done.stdout
+
+
 def rescan_is_refused(node, owner, public):
     """The scan button on a node without the older blocks gives the reason and leaves the coins alone."""
     node.wait(lambda: node.tip() == owner.tip(), "the owner's block", 120)
@@ -230,6 +239,8 @@ def run(args, stack):
         assert balance(owner, ACCOUNT)[1:] == (0, 0, 0)
         print(f"PASS {case}: it spends, and both wallets agree ({time.monotonic() - began:.0f} s)", flush=True)
         node.stop()
+        # Its private accounts can be read in another folder only if this node has every block.
+        assert copy_status(node) == bool(node.snapshot)
         if case == "after":
             node = begin(Node(args, "scan", [owner], after, owner))
             rescan_is_refused(node, owner, public)

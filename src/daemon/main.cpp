@@ -29,6 +29,7 @@
 #endif
 #include "consensus/shielded/pedersen_generators.h"
 #include "version_config.h"
+#include <algorithm>
 #include <iostream>
 #include <csignal>
 #include <atomic>
@@ -351,6 +352,33 @@ int RunLegacySnapshotStatus(const dinero::daemon::DatadirGuard& guard, int argc,
     }
 }
 
+// A node started from an Orchard snapshot keeps its own event history, and the
+// private accounts of its wallets follow that history. Copied elsewhere they
+// cannot be read, so such a copy is refused; the recovery words bring all coins
+// back in the new folder. A folder whose chain cannot be examined is not held
+// up: this command is how wallets are rescued from damaged folders.
+dinero::daemon::AdoptionReport InspectAdoption(const std::string& from, const std::string& target) {
+    auto report = dinero::daemon::InspectWalletAdoption(from, target);
+    if (report.already_adopted || (!report.Ok() && report.reason != "target_insufficient_space")) return report;
+    const auto wallet = std::find_if(report.wallets.begin(), report.wallets.end(),
+        [](const auto& candidate) { return candidate.has_private_accounts; });
+    const auto chain_path = std::filesystem::path(from) / "blockchain" / "chaindb";
+    std::error_code error;
+    if (wallet == report.wallets.end() || !std::filesystem::exists(chain_path / "CURRENT", error)) return report;
+    try {
+        dinero::ChainDB chain;
+        if (chain.initReadOnlyForWalletIndexMaintenance(chain_path) != dinero::Status::Ok ||
+            !dinero::storage::ReadOrchardSnapshotBase(chain)) return report;
+    } catch (const std::exception&) {
+        return report;
+    }
+    report.reason = "source_private_accounts";
+    report.detail = wallet->name;
+    std::cerr << "The old folder was started from a snapshot, and its private accounts cannot be read in another "
+                 "folder. Nothing was copied. Restore the wallet from its recovery words in the new folder instead.\n";
+    return report;
+}
+
 // --adopt-wallets-status / --adopt-wallets: carry the wallets of an older data
 // folder (--from) into a full-history folder (--datadir). See
 // daemon/wallet_adoption.h. Both folders are locked for the whole command, so
@@ -430,12 +458,12 @@ int RunWalletAdoption(int argc, char* argv[]) {
         if (status) {
             if (std::filesystem::is_directory(target, error) && !target_guard.Acquire(target, lock_error))
                 return refuse("target_in_use", lock_error);
-            const auto report = dinero::daemon::InspectWalletAdoption(from, target);
+            const auto report = InspectAdoption(from, target);
             dinero::daemon::PrintAdoptionReport(std::cout, report, false);
             return report.Ok() ? 0 : 1;
         }
         // Decide everything that can be decided before the new folder exists.
-        const auto preview = dinero::daemon::InspectWalletAdoption(from, target);
+        const auto preview = InspectAdoption(from, target);
         if (!preview.Ok()) { dinero::daemon::PrintAdoptionReport(std::cout, preview, false); return 1; }
         std::filesystem::create_directories(target, error);
         if (error) return refuse("target_not_writable");
