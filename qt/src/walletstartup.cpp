@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
 
 namespace dinero::qt {
 namespace {
@@ -68,6 +69,36 @@ std::optional<RecoveryMarker> ReadWalletRecoveryMarker(const QString& folder) {
     return ParseRecoveryMarker(std::string_view(contents.constData(), size_t(contents.size())));
 }
 
+QString SelectNewFullHistoryFolder(QSettings& settings, const QString& original, quint64 freeBytes) {
+    const auto selected = settings.value(kActiveDirAfterLegacySnapshotKey);
+    const auto useOld = settings.value(kUsePreservedLegacyDirKey);
+    if (settings.status() != QSettings::NoError) return "settings_failed";
+    // Two wallet folders are already in use, and one of them has every block.
+    if (!settings.value(kRecoveredWalletDirKey).toString().isEmpty()) return "already_recovered";
+    if (freeBytes < kFullHistoryFolderBytes) return "target_insufficient_space";
+    const auto source = QFileInfo(original).absoluteFilePath();
+    const auto folder = NewDesktopWalletFolder(QFileInfo(original).absolutePath(), QStringLiteral("Dinero-full-history-"));
+    if (folder.isEmpty() || source.contains('\n') || !QDir().mkdir(folder)) return "target_not_writable";
+    QSaveFile marker(QDir(folder).filePath(QString::fromLatin1(kWalletRecoveryTargetMarker)));
+    const auto contents = "wallet_recovery_target_version=1\nstate=complete\nsource=" + source.toUtf8() + "\nwallets=0\n";
+    if (!marker.open(QIODevice::WriteOnly) || marker.write(contents) != contents.size() || !marker.commit()) {
+        QDir().rmdir(folder);
+        return "target_not_writable";
+    }
+    settings.setValue(kActiveDirAfterLegacySnapshotKey, folder);
+    settings.setValue(kUsePreservedLegacyDirKey, false);
+    settings.sync();
+    if (settings.status() == QSettings::NoError) return {};
+    selected.isValid() ? settings.setValue(kActiveDirAfterLegacySnapshotKey, selected)
+                       : settings.remove(kActiveDirAfterLegacySnapshotKey);
+    useOld.isValid() ? settings.setValue(kUsePreservedLegacyDirKey, useOld)
+                     : settings.remove(kUsePreservedLegacyDirKey);
+    settings.sync();
+    QFile::remove(marker.fileName());
+    QDir().rmdir(folder);
+    return "settings_failed";
+}
+
 WalletStartup CopyDesktopWallets(QSettings& settings, const QString& source, const QString& target,
                                  const AdoptWalletsCommand& command) {
     const auto preview = command(false);
@@ -121,6 +152,7 @@ WalletStartup SelectDesktopWallet(QSettings& settings, const QString& original,
     if (!selected.isEmpty()) {
         const auto marker = ReadWalletRecoveryMarker(selected);
         if (marker && marker->state == RecoveryMarkerState::Complete) {
+            if (marker->wallets == 0) return {selected}; // SelectNewFullHistoryFolder: nothing was copied
             if (!CompleteCopy(selected, original)) return {{}, "recovery_missing", selected};
             return {selected};
         }

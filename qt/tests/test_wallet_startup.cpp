@@ -109,6 +109,54 @@ void tests() {
         return r;
     });
     check(changed.problem == "source_changed" && changed.directory.isEmpty(), "wallet changed");
+
+    // A new folder that reads the whole chain, for wallets restored from their words.
+    prefs.clear();
+    const auto folders = [&] { return QDir(root.path()).entryList({"Dinero-full-history-*"}, QDir::Dirs); };
+    check(SelectNewFullHistoryFolder(prefs, original, kFullHistoryFolderBytes - 1) == "target_insufficient_space" &&
+          folders().isEmpty() && prefs.allKeys().isEmpty(), "a full disk changes nothing");
+    prefs.setValue(kRecoveredWalletDirKey, target);
+    check(SelectNewFullHistoryFolder(prefs, original, kFullHistoryFolderBytes) == "already_recovered" &&
+          folders().isEmpty(), "a recovered folder already has every block");
+    prefs.clear();
+    check(SelectNewFullHistoryFolder(prefs, original, kFullHistoryFolderBytes).isEmpty() && folders().size() == 1,
+          "whole-chain folder");
+    const auto whole = root.filePath(folders().first());
+    const auto made = ReadWalletRecoveryMarker(whole);
+    check(made && made->state == RecoveryMarkerState::Complete && made->wallets == 0u &&
+          QString::fromStdString(made->source) == QFileInfo(original).absoluteFilePath(), "its marker");
+    // It opens at every later start, whatever the first folder holds and
+    // before and after its node has written a wallet registry.
+    const auto opens = [&] {
+        return SelectDesktopWallet(prefs, original, [](const QString&) -> std::optional<WalletFolderStatus> {
+            throw std::runtime_error("unexpected inspection");
+        }, noCopy);
+    };
+    check(opens().directory == whole, "opens without a wallet");
+    write(QDir(whole).filePath("wallet_registry.db"), "test");
+    check(opens().directory == whole, "opens with its wallets");
+    check(QFile::remove(QDir(whole).filePath("wallet_registry.db")), "fixture");
+    // Only that exact marker excuses a folder without copied wallets.
+    const auto complete = "state=complete\nsource=" + original.toUtf8() + "\n";
+    for (const QByteArray& contents : {complete, complete + "wallets=\n", complete + "wallets=1\n",
+                                       complete + "wallets=0\nwallets=0\n",
+                                       "state=unfinished\nsource=" + original.toUtf8() + "\nwallets=0\n"}) {
+        write(QDir(whole).filePath(kWalletRecoveryTargetMarker), contents);
+        const auto refused = opens();
+        check(refused.directory.isEmpty() && refused.problem == "recovery_missing", "an incomplete copy must stop");
+    }
+#ifndef Q_OS_WIN
+    // Preferences that cannot be saved: nothing is selected and no folder is left behind.
+    const auto locked = root.filePath("locked");
+    check(QDir().mkdir(locked), "fixture");
+    QSettings unsaved(QDir(locked).filePath("prefs.ini"), QSettings::IniFormat);
+    const auto readOnly = QFile::ReadOwner | QFile::ExeOwner;
+    check(QFile::setPermissions(locked, readOnly), "fixture");
+    const auto failed = SelectNewFullHistoryFolder(unsaved, original, kFullHistoryFolderBytes);
+    check(QFile::setPermissions(locked, readOnly | QFile::WriteOwner), "fixture");
+    check(failed == "settings_failed" && folders().size() == 1 &&
+          !unsaved.contains(kActiveDirAfterLegacySnapshotKey), "unsaved selection");
+#endif
 }
 
 int live(const QString& daemon, const QString& base, const QString& mode) {

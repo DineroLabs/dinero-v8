@@ -1649,6 +1649,21 @@ offerFullArchiveWalletIndexUpgrade(const QString& datadir, bool recoveryTarget, 
   return std::nullopt;
 }
 
+// Takes a desktop instance lock. After an in-app restart the process being
+// replaced may still be exiting, so wait for it instead of refusing.
+static bool lockForThisStart(QLockFile& lock, const QStringList& args) {
+  bool acquired = lock.tryLock(0);
+  if (!acquired && dinero::qt::apprestart::StartedAwaitingRestart(args)) {
+    QElapsedTimer wait;
+    wait.start();
+    while (!acquired && wait.elapsed() < dinero::qt::apprestart::LockWaitMilliseconds()) {
+      QThread::msleep(200);
+      acquired = lock.tryLock(0);
+    }
+  }
+  return acquired;
+}
+
 int main(int argc, char** argv) {
   // This package inspection must precede QApplication and daemon discovery.
   // --version is accepted as a safe fallback for package checks of old builds.
@@ -1709,13 +1724,15 @@ int main(int argc, char** argv) {
     defaultDataDirLock = std::make_unique<QLockFile>(
         QFileInfo(datadir).dir().filePath(QStringLiteral(".dinero-qt-default.lock")));
     defaultDataDirLock->setStaleLockTime(0);
-    if (!defaultDataDirLock->tryLock(0)) {
+    if (!lockForThisStart(*defaultDataDirLock, args)) {
       QMessageBox::information(nullptr, QStringLiteral("Dinero is already running"),
           QStringLiteral("Another Dinero wallet is already open for this account."));
       return 0;
     }
     const auto selected = selectLegacySnapshotDataDir(datadir);
     if (!selected) return 1;
+    // The wallet wizard may select another folder for the next start.
+    app.setProperty("desktopDataDir", datadir);
     datadir = *selected;
   }
   // The early recovery UI uses the saved language too.
@@ -1738,18 +1755,7 @@ int main(int argc, char** argv) {
   static QLockFile* singleInstanceLock =
       new QLockFile(QDir(datadir).filePath(QStringLiteral(".dinero-qt.lock")));
   singleInstanceLock->setStaleLockTime(0);
-  bool acquiredSingleInstanceLock = singleInstanceLock->tryLock(0);
-  if (!acquiredSingleInstanceLock &&
-      dinero::qt::apprestart::StartedAwaitingRestart(args)) {
-    QElapsedTimer restartLockWait;
-    restartLockWait.start();
-    while (!acquiredSingleInstanceLock &&
-           restartLockWait.elapsed() < dinero::qt::apprestart::LockWaitMilliseconds()) {
-      QThread::msleep(200);
-      acquiredSingleInstanceLock = singleInstanceLock->tryLock(0);
-    }
-  }
-  if (!acquiredSingleInstanceLock) {
+  if (!lockForThisStart(*singleInstanceLock, args)) {
     qWarning() << "Another dinero-qt instance already holds the lock for"
                << datadir << "- refusing to start a second instance";
     QMessageBox box;
