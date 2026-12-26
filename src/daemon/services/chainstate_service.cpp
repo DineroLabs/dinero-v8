@@ -8397,11 +8397,15 @@ bool ChainstateService::RecordEndsAtSyncedTipUnderLock(const RuntimeOutboxCursor
 }
 
 bool ChainstateService::RecordEndsAtSyncedTip(){
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     std::lock_guard<std::mutex> snapshot(snapshot_load_mutex_);
     std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
     const auto page=getRuntimeDeliveryPage({},1);
     return !safe_mode_active_ && active_tip_ && page.ok() &&
         RecordEndsAtSyncedTipUnderLock((*page)->head,active_tip_->hash,active_tip_->height);
+#else
+    return false;
+#endif
 }
 
 namespace {
