@@ -13106,9 +13106,11 @@ void ChainstateService::PumpActivationParentRetry(std::chrono::steady_clock::tim
     // retry, and refuse new work after shutdown closes admission.
     std::optional<SelectedReadUse> use;
     try { use.emplace(weak_from_this().lock()); } catch (...) { return; }
+    std::string work_before;
     {
         std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
         if(!activation_parent_retry_candidate_ || now<activation_parent_retry_after_) return;
+        if(active_tip_) work_before=active_tip_->chainwork;
         std::lock_guard<std::recursive_mutex> graph(dinero::g_block_index_mutex);
         const auto wanted=*activation_parent_retry_candidate_;
         const auto* candidate=candidates_.Best([&](const CBlockIndex* n) {
@@ -13131,6 +13133,12 @@ void ChainstateService::PumpActivationParentRetry(std::chrono::steady_clock::tim
     // Keep the request through operational failure and activation cooldown;
     // the next tick retires it only after selection/removal/invalidity above.
     ActivateBestChain();
+    // The wait is for attempts that lead nowhere. One that brought more work
+    // must not hold back the next switch, which can come within seconds.
+    std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+    if(active_tip_ && chainwork::CompareWork(active_tip_->chainwork,work_before)>0) {
+        activation_parent_retry_after_={};
+    }
 }
 
 void ChainstateService::ActivateBestChain() {
