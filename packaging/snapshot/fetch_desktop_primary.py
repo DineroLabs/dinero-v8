@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Stage an exact pinned full-v6 desktop primary from qualified HTTPS inputs.
 
-The publisher serves snapshot.dat/manifest.json/manifest.sig. Production
+Without URLs the input comes from the snapshot store the catalog names. A
+snapshot that is not in the store yet is given by URL: the publisher serves
+snapshot.dat/manifest.json/manifest.sig. Production
 staging requires a valid detached signature under the pinned fleet public key,
 then stages the payload under the release filename and adjusts only the
 manifest's snapshot_file field. The catalog pin, payload profile, internal
@@ -49,12 +51,24 @@ def _download(url: str, destination: Path, limit: int) -> None:
             stream.write(chunk)
 
 
-def fetch(payload_url: str, manifest_url: str, catalog_path: Path, destination: Path,
+def store_url(catalog_path: Path, filename: str) -> str:
+    store = json.loads(catalog_path.read_text(encoding="utf-8")).get("store")
+    if not isinstance(store, str) or not store:
+        raise ValueError("snapshot catalog names no snapshot store")
+    return store.rstrip("/") + "/" + filename
+
+
+def fetch(payload_url: str | None, manifest_url: str | None, catalog_path: Path, destination: Path,
           *, signature_url: str | None = None, publisher_key: Path | None = None,
           allow_file: bool = False, allow_unsigned_fixture: bool = False,
           fallback_height: int | None = None) -> tuple[Path, Path]:
     if allow_unsigned_fixture and not allow_file:
         raise ValueError("unsigned fixture mode requires local file inputs")
+    if payload_url is None and manifest_url is None:
+        payload_url = store_url(catalog_path, full_v6_pin(catalog_path, fallback_height)["filename"])
+        manifest_url = payload_url + ".publisher.manifest.json"
+    elif payload_url is None or manifest_url is None:
+        raise ValueError("snapshot payload and manifest URLs must be given together")
     if signature_url is None:
         if not manifest_url.endswith(".json"):
             raise ValueError("publisher manifest URL must end in .json")
@@ -129,8 +143,8 @@ def fetch(payload_url: str, manifest_url: str, catalog_path: Path, destination: 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--payload-url", required=True)
-    parser.add_argument("--manifest-url", required=True)
+    parser.add_argument("--payload-url", help="default: the pinned file in the catalog's snapshot store")
+    parser.add_argument("--manifest-url", help="default: the publisher manifest beside the stored payload")
     parser.add_argument("--signature-url", help="publisher detached signature URL; inferred from manifest URL if absent")
     parser.add_argument("--destination", type=Path, required=True)
     parser.add_argument("--catalog", type=Path, default=Path(__file__).with_name("desktop-inputs-candidate.json"))
