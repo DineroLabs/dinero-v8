@@ -34,13 +34,10 @@ jobs:
           persist-credentials: false
       - name: Fetch signed, pinned H210111 full-v6 snapshot
         run: |
-          # Use the immutable staged candidate while the public full-v6
-          # primary alias still serves H153578. The publisher signature and
-          # exact catalog identity are checked before the Windows build.
+          # The primary comes from the snapshot store named in the catalog.
+          # The publisher signature and exact catalog identity are checked
+          # before the Windows build.
           python packaging/snapshot/fetch_desktop_primary.py \
-            --payload-url 'https://seed3.dinerolabs.org/v823-candidate/v8211/h210111-079f8b96/snapshot.dat' \
-            --manifest-url 'https://seed3.dinerolabs.org/v823-candidate/v8211/h210111-079f8b96/manifest.json' \
-            --signature-url 'https://seed3.dinerolabs.org/v823-candidate/v8211/h210111-079f8b96/manifest.sig' \
             --destination snapshot-inputs
           python packaging/snapshot/check_desktop_primary.py \
             --payload snapshot-inputs/dinero-assumeutxo-210111-v6-full.dat \
@@ -162,7 +159,6 @@ jobs:
             -VcpkgRoot "$env:VCPKG_INSTALLATION_ROOT" `
             -VcpkgBin "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin" `
             -SnapshotFileName 'dinero-assumeutxo-210111-v6-full.dat' `
-            -SnapshotReleaseTag 'v8.2.11' `
             -SnapshotPath 'packaging\windows\dist\dinero-assumeutxo-210111-v6-full.dat' `
             -SnapshotManifestPath 'packaging\windows\dist\dinero-assumeutxo-210111-v6-full.dat.manifest.json'
 

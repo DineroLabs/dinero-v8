@@ -8,6 +8,7 @@
 !packaging/snapshot/
 !packaging/snapshot/check_desktop_primary.py
 !packaging/snapshot/fetch_desktop_primary.py
+!packaging/snapshot/fetch_desktop_inputs.py
 !packaging/snapshot/snapshot_transport.py
 !packaging/snapshot/fleet-publisher-ed25519.pub.pem
 !packaging/snapshot/desktop-inputs-candidate.json
