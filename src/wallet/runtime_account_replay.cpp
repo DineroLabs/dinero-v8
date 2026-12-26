@@ -521,20 +521,24 @@ RuntimeAccountReplay::ActivationPrefixStep RuntimeAccountReplay::PrefixStep(uint
 std::function<StatusOr<uint256>(uint32_t)> RuntimeAccountReplay::SelectedHashes(RuntimeOutboxCursor cursor) const {
     (void)Point(cursor); // Validate cursor/digest before publishing a callback.
     const auto tip=data_->Position(cursor.sequence);const auto data=data_;
-    return [data,tip](uint32_t height)->StatusOr<uint256>{
-        auto hash=tip;auto expected=data->At(tip).height;
-        if(height>expected)return Status::NotFound;
+    // A caller with many heights asks downwards: go on from the last one.
+    return [data,tip,last=std::pair(tip,data_->At(tip).height)](uint32_t height) mutable->StatusOr<uint256>{
+        const auto top=data->At(tip).height;
+        if(height>top)return Status::NotFound;
+        auto [hash,expected]=height<=last.second?last:std::pair(tip,top);
         for(;;){
             const auto node=data->Find(hash);
             if(!node)return Status::NotFound;
             if(node->height!=expected)return Status::Corruption;
-            if(expected==height)return hash;
+            if(expected==height){last={hash,height};return hash;}
             hash=node->parent;--expected;
         }
     };
 }
 uint32_t RuntimeAccountReplay::ForkHeight(RuntimeOutboxCursor cursor,const uint256& block,uint32_t height) const {
     const auto checkpoint=Point(cursor).checkpoint;
+    // A log that was made again later knows only the chain of today.
+    if(!data_->Find(block))return Point({}).checkpoint.height;
     auto left=checkpoint.block_hash,right=block;auto lh=checkpoint.height,rh=height;
     const auto parent=[&](uint256& hash,uint32_t& h){
         const auto& node=data_->At(hash);Require(h>0&&node.height==h);

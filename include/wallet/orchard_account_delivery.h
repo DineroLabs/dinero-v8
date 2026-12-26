@@ -53,6 +53,13 @@ private:
     }
     Kind kind_;
 };
+// The list of payments that still wait for a block, or for blocks on top of
+// theirs, is full. Nothing was reserved.
+class OrchardTooManyPending final : public std::runtime_error {
+public:
+    OrchardTooManyPending() : std::runtime_error(
+        "Too many payments of this account are still waiting to be confirmed. Try again after the next blocks.") {}
+};
 // A request that names an Orchard account this wallet does not have.
 class OrchardAccountNotFound final : public std::runtime_error {
 public:
@@ -464,11 +471,19 @@ public:
         const Profile&,const RuntimeAccountReplay&,const orchard::Hash&,
         const consensus::VerifiedOrchardAuthorizations&,OrchardProofJobs&);
 
+    // A confirmed payment that ArchiveFinished took off the list of waiting ones.
+    struct FinishedOperation {
+        orchard::Hash id;
+        OrchardAccountState::OperationObservation observation;
+        bool shield_request,spend_request;
+        std::optional<unsigned> saved_plan_version;
+    };
     struct Enrolled {
         uint32_t number; Applied state;
         // Reached, authenticated archive identities/revisions in head order.
         // Recovery compares these again before effects and final completion.
         std::vector<std::pair<orchard::Hash,uint64_t>> archive_revisions;
+        std::vector<FinishedOperation> finished; // The same records, in the same order.
     };
     // Discover current rows, then authenticate and fully restore every account
     // in one SQLite snapshot under key ownership. Row locators are not an
@@ -547,6 +562,8 @@ public:
     static uint64_t CatalogRecoveryGeneration();
     // Complete catalog captures taken by any path, since start.
     static uint64_t CatalogCaptures() noexcept;
+    // Old states of accounts restored in full by catalog readings, since start.
+    static uint64_t OldStatesRestored() noexcept;
     // Tests: on every reuse, also restore and require an identical catalog.
     static void VerifyCatalogRecoveryReuseForTest(bool);
     // Same complete catalog/current/reached/retained validation inside the
@@ -604,6 +621,13 @@ public:
     // with no slack, so a test can drive the prune transaction directly.
     static size_t BoundRetainedHistory(WalletManager&,uint64_t session,const RuntimeAccountReplay&,
         size_t window_for_test=0);
+    // Moves payments that are buried deep from the list of waiting ones, which is
+    // small and part of every state of the account, to the encrypted archive. If
+    // such a block is replaced after all, reconciling brings its payments back.
+    // Only for a catalog that is at the head of this view. True if any moved: the
+    // catalog must be read again then. `fence` runs before the commit.
+    static bool ArchiveFinished(WalletManager&,uint64_t session,const RuntimeAccountReplay&,
+        const CatalogEnrolled&,const std::function<void()>& fence={});
     static Applied ReconcileForReplay(WalletManager&,uint64_t session,const Profile&,
         uint64_t expected_revision,const RuntimeAccountReplay&);
     static Applied Connect(WalletManager&, uint64_t session, const Profile&,

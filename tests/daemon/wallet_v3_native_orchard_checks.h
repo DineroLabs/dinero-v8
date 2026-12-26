@@ -563,6 +563,36 @@ TEST(WalletV3NativeOrchard, ActiveRetainedHistoryIsBoundedAndStillRewinds) {
     EXPECT_LE(RetainedRows(f,0),kWindow+kSlack);
 }
 
+// An account keeps hundreds of old states, and each has a proof for every
+// private coin. They never change: a new address, and so every other request
+// to the wallet, must not prove them all again.
+TEST(WalletV3NativeOrchard, OldStatesAreProvedOnceNotWithEveryRequest) {
+    OrchardCreationFixture f;
+    NativeV3IndexScope v3(f,"v3-native-orchard-old-states-index");
+    std::string error;
+    const auto deliver=[&]{
+        EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),WalletService::CanonicalRecovery::AppliedPrefix)<<error;
+        EXPECT_EQ(f.Account(0).account.Delivery().sequence,NativeOrchardHead(f));
+    };
+    const auto proved=[&]{
+        const auto before=wallet::OrchardAccountDelivery::OldStatesRestored();
+        const auto issued=f.Issue(0);EXPECT_FALSE(issued.isMember("error"))<<issued.toStyledString();
+        return wallet::OrchardAccountDelivery::OldStatesRestored()-before;
+    };
+    EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),WalletService::CanonicalRecovery::AppliedPrefix)<<error;
+    ASSERT_FALSE(f.Call(0).isMember("error"));
+    constexpr int kBlocks=30;
+    for(int i=0;i<kBlocks;++i)(void)f.MineEmpty();
+    deliver();const auto rows=uint64_t(RetainedRows(f,0));ASSERT_GE(rows,uint64_t(kBlocks));
+    EXPECT_GE(proved(),rows)<<"the first request proves each of them";
+    for(int i=0;i<3;++i)EXPECT_LE(proved(),4u)<<"only what is new since the last request";
+    (void)f.MineEmpty();deliver();EXPECT_LE(proved(),4u)<<"after one more block";
+    // Nothing is taken on trust after a lock: everything is proved again, once.
+    wallet::OrchardAccountDelivery::ForgetCatalogRecovery();
+    EXPECT_GE(proved(),rows)<<"after a lock";
+    EXPECT_LE(proved(),4u);
+}
+
 // The prune transaction itself authenticates every retained row of the owner
 // before deleting: a tampered old ciphertext OUTSIDE the kept window refuses
 // (and nothing is deleted) instead of being silently erased. Driven directly

@@ -77,7 +77,9 @@ public:
     if (order_.size() > kCapacity) { keys_.erase(order_.front()); order_.pop_front(); }
   }
 private:
-  static constexpr size_t kCapacity = 4096;
+  // More than a wallet can archive (OrchardArchiveReader::kMaxCapturedRecords):
+  // with less, every reading of a larger one would check all its proofs again.
+  static constexpr size_t kCapacity = 131072;
   std::mutex mutex_;
   std::set<Hash> keys_;
   std::deque<Hash> order_;

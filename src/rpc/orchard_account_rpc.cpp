@@ -95,6 +95,9 @@ void OrchardRpcFailure(din::Json& result,const std::exception& error) {
             refusal->Reason()==Kind::NewAddress?"new_private_address_early":"private_coins_need_update";
         result["retryable"]=false;
     }
+    if(dynamic_cast<const dinero::wallet::OrchardTooManyPending*>(&error)) {
+        result["error_code"]="too_many_pending";result["retryable"]=true;
+    }
     if(dynamic_cast<const dinero::wallet::OrchardAccountNotFound*>(&error)) {
         result["error_code"]="account_not_found";result["retryable"]=false;
     }
@@ -767,6 +770,24 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
             }
             operations.append(std::move(operation));
         }
+        // Payments that were confirmed long ago, newest first. They are kept
+        // apart from the ones above, which can still change.
+        constexpr size_t kFinishedRows=1000;
+        const auto& finished=found->finished;
+        for(size_t i=0;i<finished.size()&&i<kFinishedRows;++i) {
+            const auto& entry=finished[i];
+            if(found->state.account.Operations().Entries().contains(entry.id))continue; // It is back among them.
+            din::Json operation,observation;dinero::uint256 txid;
+            std::copy(entry.observation.transaction_id.begin(),entry.observation.transaction_id.end(),txid.begin());
+            operation["operation_id"]=util::hex(std::vector<unsigned char>(entry.id.begin(),entry.id.end()));
+            if(entry.saved_plan_version)operation["saved_plan_version"]=Json::UInt(*entry.saved_plan_version);
+            if(entry.shield_request||entry.spend_request)operation["completion_method"]=entry.shield_request
+                ? "wallet.orchard.finishshield" : "wallet.orchard.finishspend";
+            operation["durable_state"]="signed";operation["may_have_left"]=true;operation["txid"]=txid.GetHex();
+            observation["outcome"]="confirmed";observation["height"]=Json::UInt(entry.observation.height);
+            observation["block_hash"]=entry.observation.block_hash.GetHex();observation["transaction_id"]=txid.GetHex();
+            operation["chain_observation"]=std::move(observation);operations.append(std::move(operation));
+        }
         const auto checkpoint=found->state.account.Delivery();
         result["account"]=Json::UInt64(found->number);
         result["account_revision"]=Json::UInt64(found->state.revision);
@@ -775,6 +796,7 @@ din::Json OrchardAccountRead(const ExecutionContext& ctx,const din::Json& params
         result["captured_source_sequence"]=Json::UInt64(view->Head().sequence);
         result["captured_source_digest"]=view->Head().digest.GetHex();
         result["operations"]=std::move(operations);
+        result["older_operations_not_listed"]=Json::UInt64(finished.size()>kFinishedRows?finished.size()-kFinishedRows:0);
         // Payments that missed the switch to the Dinero pool. Nothing was sent
         // and nothing is reserved for them; the owner only needs to know.
         result["expired"]=din::arr();

@@ -340,6 +340,7 @@ RuntimeEnrolledWalletRecoveryResult RuntimeWalletRecovery::ResumePreparedCatalog
     transparent(target.sequence);
     Require(current.indexed.cursor==target&&current.ordinary.cursor==target&&Same(current.indexed,current.ordinary),"Wallet recovery captured head mismatch");
     for(const auto& entry:current.catalog.accounts)Require(cursor(entry)==target,"Wallet recovery captured head mismatch");
+    if(Account::ArchiveFinished(wallet,session,view,current.catalog))current=prepare(Action::Observe,0).first;
     auto reconciled=prepare(Action::Reconcile,0);Require(equal(current,reconciled.first),"Wallet recovery catalog changed before reconciliation");
     {
         const auto lease=wallet.AcquireDatabaseLease();recheck(current,*reconciled.second);
@@ -482,6 +483,9 @@ std::optional<RuntimeOrchardCatalogRecoveryResult> RuntimeWalletRecovery::Resume
     // report the captured head until every account actually reaches it.
     if(sequence<target.sequence)return std::nullopt;
     for(const auto& entry:current.accounts)Require(cursor(entry)==target,"Orchard recovery captured head mismatch");
+    bool archived=false;
+    bind([&](const auto& fence){archived=Account::ArchiveFinished(wallet,session,view,current,fence);});
+    if(archived)current=prepare(Action::Observe,0).first;
     auto reconciled=prepare(Action::Reconcile,0);
     Require(equal(current,reconciled.first),"Orchard recovery catalog changed before reconciliation");
     bind([&](const auto& fence){
