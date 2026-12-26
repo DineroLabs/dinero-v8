@@ -164,7 +164,9 @@ def recover(node):
             step = node.rpc("wallet.orchard.recoveraccount0", {})
             return step["complete"] and step["checkpoint_height"] == node.rpc("getblockcount")
         except RpcError as error:
-            assert "Recovery requires" in error.rpc_message, error.rpc_message
+            # Either its private history is being read, or the wallet is still being set up.
+            assert any(x in error.rpc_message for x in ("Recovery requires", "is not available on this node yet")), \
+                error.rpc_message
             return False
     node.wait(complete, f"{node.name}: the private coins from the words", 180)
 
