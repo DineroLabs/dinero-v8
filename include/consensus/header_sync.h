@@ -90,6 +90,9 @@ struct PeerHeaderInfo {
     // #738 follow-up (audit 2026-09-14, MEDIUM-1): when is_stalled /
     // is_misbehaving lapse (ms, manager clock); 0 = no penalty armed.
     uint64_t penalty_expires_at_ms;
+    // Time the last full batch took to arrive after its request (ms). 0 = not
+    // measured; UINT64_MAX = took the download over and has not answered.
+    uint64_t batch_reply_ms;
 
     PeerHeaderInfo()
         : best_height(0)
@@ -102,6 +105,7 @@ struct PeerHeaderInfo {
         , is_misbehaving(false)
         , is_outbound(false)
         , penalty_expires_at_ms(0)
+        , batch_reply_ms(0)
     {
         best_hash.SetNull();
     }
@@ -118,6 +122,9 @@ public:
         size_t inserted{0};
         size_t duplicates{0};
         bool request_more{false};
+        // With request_more: the peer to ask instead of the sender, because
+        // the sender is slow and this one is ahead. 0 = ask the sender.
+        uint64_t request_from{0};
         // Highest exact header accepted from this complete batch, including duplicates.
         // Empty/rejected batches do not authorize a peer-height update.
         std::optional<uint32_t> accepted_height;
@@ -274,6 +281,14 @@ public:
     // A flight owner silent this long yields to a peer that is ahead, even if
     // the owner is credited as ahead (SJ fork, 2026-10-25).
     static constexpr uint64_t HEADERS_SILENT_FLIGHT_TAKEOVER_MS = 60 * 1000;
+    // A peer that needs longer than this for a full batch hands the download
+    // to a connected peer that is ahead and was faster or has not been tried.
+    // A fresh node stayed on a relayed link that needed seconds per batch
+    // while four direct peers were refused (2026-12-26).
+    static constexpr uint64_t HEADERS_SLOW_BATCH_MS = 1000;
+    // The peer that takes over must answer within this time, or the download
+    // goes back (Tick) and the peer is not chosen this way again.
+    static constexpr uint64_t HEADERS_HANDOVER_REPLY_TIMEOUT_MS = 30 * 1000;
     void SetStaleTipProbeTimeoutMs(uint64_t timeout_ms);
 
     // #738 follow-up (audit 2026-09-14, MEDIUM-1): how long a MarkPeerStalled /
@@ -338,6 +353,12 @@ private:
 
     // Active sync peer (who we're currently requesting from)
     uint64_t active_sync_peer_;
+    // Locator of the request in flight; meaningful while active_sync_peer_ != 0.
+    std::vector<uint256> active_request_locator_;
+    // Peer chosen to take the download over from a slow one, until its request
+    // starts; and when that request must be answered (0 = no such request).
+    uint64_t handover_peer_{0};
+    uint64_t handover_deadline_ms_{0};
 
     // Peer switch callback (signals to P2P layer)
     PeerSwitchCallback peer_switch_callback_;
@@ -405,6 +426,19 @@ private:
      * mutex_. Run from Tick() and BeginHeadersRequest().
      */
     void ExpirePeerPenalties(uint64_t now_ms);
+
+    /**
+     * True if `headers` can be the reply to the request in flight: they start
+     * right after a hash of its locator. Caller holds mutex_.
+     */
+    bool AnswersActiveRequest(const std::vector<BlockHeader>& headers) const;
+
+    /**
+     * Peer to hand the download to when the peer in flight took
+     * `slow_reply_ms` for a full batch: ahead of us, and never asked for a
+     * full batch or measured faster. 0 if there is none. Caller holds mutex_.
+     */
+    uint64_t FasterPeer(uint64_t slow_reply_ms) const;
 
     /**
      * Request peer switch (signals to P2P layer via callback).

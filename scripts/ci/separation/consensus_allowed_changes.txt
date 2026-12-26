@@ -100,3 +100,23 @@
 6 sha256 src/consensus/orchard_snapshot.cpp 60f4e1d262c13596b96f687ca3b73d4d8e0d4e71525722841534885df5a3ac21
 6 sha256 src/consensus/orchard_snapshot_catalog.cpp f2e8c47b0cf1ef94129c126cacc06b32a88d45094e336278e64619d83de92c49
 6 sha256 src/consensus/orchard_snapshot_file.cpp f4154c3cf6b2b3fa8e6b878084b62829193a58b1568046c4174fb2266a6eec08
+
+# Owner approval 2026-12-26: a headers message releases the request in flight
+# and asks for more only if it can be the reply to that request, that is, it
+# starts right after a hash of the request's locator. A fresh node took the
+# peer's push on connect for the reply and downloaded every batch of the first
+# download twice. Which headers are stored and which chain is selected is
+# unchanged; block validity is unchanged.
+6 sha256 include/consensus/header_sync.h fa6a768bd9d66ed2e6c57cc92ab3585d35920473b106d2d7d7bd90cb966d5bbf
+6 sha256 src/consensus/header_sync.cpp e7163888e8d0b1783084ee4e4f9971eaf0a79945eea8e2d138230bb88fe5fd27
+
+# Owner approval 2026-12-26: a peer that needs more than a second for a full
+# batch of headers hands the download to a connected peer that is ahead and
+# was faster or has not been tried; a peer that takes over and stays silent
+# gives it back after 30 seconds. A continuation hash that our best chain
+# already contains is no longer sent, so that a peer is not asked again for
+# what others delivered. Which headers are stored and which chain is selected
+# is unchanged; block validity is unchanged.
+6 sha256 include/consensus/header_sync.h fa6a768bd9d66ed2e6c57cc92ab3585d35920473b106d2d7d7bd90cb966d5bbf
+6 sha256 src/consensus/header_sync.cpp e7163888e8d0b1783084ee4e4f9971eaf0a79945eea8e2d138230bb88fe5fd27
+6 sha256 src/consensus/header_sync_p2p.cpp b882074bc9a4940652ddbfcbdaa6a04f10b40e3b5ae2efa09b8429fcb2abca81

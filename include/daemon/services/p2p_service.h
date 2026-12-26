@@ -5,6 +5,7 @@
 #include "daemon/p2p_manager.h"
 #include "daemon/services/prune_service.h"
 #include "daemon/services/header_refresh_coalescer.h"
+#include "daemon/services/headers_receive_limit.h"
 #include "daemon/services/stale_tip_recovery.h"  // issue #214: StaleTipState + decision
 #include "daemon/services/anchor_reconnect_policy.h"  // 2026-09-16: connect-only gap fix
 #include "daemon/services/block_ingress_gate.h"
@@ -293,6 +294,9 @@ public:
     bool RequestHeaders(const std::string& peer_addr,
                         consensus::HeaderRequestMode mode,
                         const char* reason);
+    // Called for every getheaders sent to `peer_addr`: its reply is let through
+    // the headers receive limit uncounted.
+    void NoteHeadersRequested(const std::string& peer_addr);
     // #738 follow-up (audit 2026-09-14, HIGH-1): peer evidence for the stale-tip
     // clock. Called by the OnHeaders handler only when a `headers` message
     // inserted new headers (headersMessageResetsStaleClock), never for the
@@ -596,7 +600,8 @@ private:
         uint32_t headers_count{0};       // Headers messages in current window
         int64_t window_start{0};         // Start of current 1-second window
     };
-    std::unordered_map<std::string, HeadersRateState> headers_rate_tracker_;
+    // Replies to our own getheaders are not counted (headers_receive_limit.h).
+    std::unordered_map<std::string, daemon::HeadersReceiveState> headers_rate_tracker_;
     static constexpr uint32_t MAX_HEADERS_PER_SECOND = 32;  // Max headers msgs/sec/peer
 
     /**

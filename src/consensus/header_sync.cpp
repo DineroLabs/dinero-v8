@@ -54,6 +54,18 @@ void HeaderSyncManager::Tick(uint64_t now_ms) {
 
     ExpirePeerPenalties(now);  // #738 follow-up (audit 2026-09-14, MEDIUM-1)
 
+    // A peer that took the download over from a slow one and does not answer
+    // gives it back: a short pause for that peer, no disconnect.
+    if (active_sync_peer_ != 0 && handover_deadline_ms_ != 0 && now >= handover_deadline_ms_) {
+        const auto owner = peers_.find(active_sync_peer_);
+        if (owner != peers_.end()) {
+            owner->second.is_stalled = true;
+            owner->second.penalty_expires_at_ms = now + 30'000;
+        }
+        active_sync_peer_ = 0;
+        TransitionTo(HeaderSyncState::IDLE);
+    }
+
     // Check for stalls in all states except IDLE
     if (state_ != HeaderSyncState::IDLE && state_ != HeaderSyncState::CAUGHT_UP) {
         if (CheckForStall(now)) {
@@ -280,7 +292,12 @@ HeaderSyncManager::ProcessResult HeaderSyncManager::ProcessHeadersWithResult(
     uint64_t peer_id, const std::vector<BlockHeader>& headers) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     ProcessResult result;
-    const bool owns_request = active_sync_peer_ == peer_id;
+    // The peer in flight can also send headers nobody asked for: its push on
+    // connect, a block announcement, a late reply to an earlier request. Only
+    // the message that answers the request in flight may release it and ask
+    // for more. A fresh node took the push for the reply, asked again, and
+    // from then on downloaded every batch twice (2026-12-26).
+    const bool owns_request = active_sync_peer_ == peer_id && AnswersActiveRequest(headers);
     const bool may_drive_state = owns_request || active_sync_peer_ == 0;
     // Consuming this peer's response supersedes its previous continuation.
     // A late response must not redirect another peer's outstanding request.
@@ -432,6 +449,16 @@ HeaderSyncManager::ProcessResult HeaderSyncManager::ProcessHeadersWithResult(
         if (may_drive_state) {
             TransitionTo(HeaderSyncState::IDLE);
         }
+        if (owns_request && peer_it != peers_.end()) {
+            // How long this full batch took decides who is asked for the next.
+            PeerHeaderInfo& info = peer_it->second;
+            info.batch_reply_ms = info.last_response_time > info.last_request_time ?
+                info.last_response_time - info.last_request_time : 0;
+            if (info.batch_reply_ms > HEADERS_SLOW_BATCH_MS) {
+                handover_peer_ = FasterPeer(info.batch_reply_ms);
+                result.request_from = handover_peer_;
+            }
+        }
     } else {
         // Partial batch (< 2000 headers) - check if we're truly caught up with this peer
         // #441: copy under the selector's lock — GetBestHeader() returns a raw
@@ -472,6 +499,51 @@ HeaderSyncManager::ProcessResult HeaderSyncManager::ProcessHeadersWithResult(
     if (have_all_heights) result.accepted_height = accepted_height;
     result.accepted = true;
     return result;
+}
+
+bool HeaderSyncManager::AnswersActiveRequest(const std::vector<BlockHeader>& headers) const {
+    // An empty message is the answer "nothing after your locator".
+    if (headers.empty()) return true;
+    // A reply starts right after the newest locator hash the peer has.
+    const auto begin = active_request_locator_.begin();
+    const auto start = std::find(begin, active_request_locator_.end(),
+                                 headers.front().prev_block_hash);
+    if (start == active_request_locator_.end()) {
+        // Headers that build on nothing we have keep the local-gap handling,
+        // which releases the request so that it can be sent again (#712).
+        return !chain_selector_->ContainsHeader(headers.front().prev_block_hash);
+    }
+    // So it cannot itself carry a locator hash newer than the one it starts after.
+    return start == begin ||
+           std::none_of(headers.begin(), headers.end(), [&](const BlockHeader& header) {
+               return std::find(begin, start, header.GetHash()) != start;
+           });
+}
+
+uint64_t HeaderSyncManager::FasterPeer(uint64_t slow_reply_ms) const {
+    HeaderIndexEntry best_copy{};
+    const uint32_t our_height =
+        chain_selector_->GetBestHeaderCopy(best_copy) ? best_copy.height : 0;
+    uint64_t choice = 0;
+    uint64_t choice_ms = slow_reply_ms;  // 0 once an untried peer is chosen
+    uint32_t choice_height = 0;
+    for (const auto& [id, info] : peers_) {
+        if (info.is_stalled || info.is_misbehaving || info.best_height <= our_height) {
+            continue;
+        }
+        // Untried peers go first, the highest of them; then the measured peer
+        // that was fastest. That way every peer is measured once and the
+        // download ends up with the fastest.
+        const bool better = info.batch_reply_ms == 0 ?
+            (choice_ms != 0 || info.best_height > choice_height) :
+            (choice_ms != 0 && info.batch_reply_ms < choice_ms);
+        if (better) {
+            choice = id;
+            choice_ms = info.batch_reply_ms;
+            choice_height = info.best_height;
+        }
+    }
+    return choice;
 }
 
 std::vector<uint256> HeaderSyncManager::GetHeaderLocator() const {
@@ -577,14 +649,30 @@ std::optional<std::vector<uint256>> HeaderSyncManager::BeginHeadersRequest(
         return std::nullopt;
     }
 
+    // The continuation keeps our place on a branch of the peer that is not
+    // our best chain yet. One that our best chain already contains is behind
+    // the tip, and would make the peer send again what others delivered since.
+    HeaderIndexEntry on_best_chain{};
     if (peer_it->second.continuation_hash &&
         chain_selector_->ContainsHeader(*peer_it->second.continuation_hash) &&
-        locator.front() != *peer_it->second.continuation_hash) {
+        locator.front() != *peer_it->second.continuation_hash &&
+        !chain_selector_->GetEligibleAncestorCopy(*peer_it->second.continuation_hash,
+                                                  on_best_chain)) {
         locator.insert(locator.begin(), *peer_it->second.continuation_hash);
     }
 
     peer_it->second.last_request_time = GetCurrentTimeMs();
     active_sync_peer_ = peer_id;
+    active_request_locator_ = locator;
+    // A peer that takes over from a slow one must answer soon (Tick) and
+    // counts as tried from here on, whatever becomes of this request.
+    handover_deadline_ms_ = 0;
+    if (peer_id == handover_peer_) {
+        handover_deadline_ms_ =
+            peer_it->second.last_request_time + HEADERS_HANDOVER_REPLY_TIMEOUT_MS;
+        peer_it->second.batch_reply_ms = UINT64_MAX;
+    }
+    handover_peer_ = 0;
     UpdateSyncTimeout(peer_id);
     if (mode == HeaderRequestMode::STALE_TIP_RECOVERY) {
         // #738 follow-up (audit 2026-09-14, HIGH-2): a stale-tip probe has
