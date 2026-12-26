@@ -369,6 +369,14 @@ public:
     // again, so it leaves only after UNUSABLE_ORCHARD_BLOCKS such blocks.
     static constexpr uint32_t UNUSABLE_ORCHARD_BLOCKS = 6;
     size_t removeUnusableOrchard();
+
+    // Private payments that a chain switch undid, or that the chain refused
+    // after a start, until the pool takes them again. The wallet counts their
+    // coins as used: otherwise a new payment could take them, and only one of
+    // the two could be mined. The rule for letting go is the one above.
+    void expectReturn(const std::vector<MempoolTransaction>& undone);
+    void didNotReturn(const MempoolTransaction& body);
+    std::vector<MempoolTransaction> expectedToReturn() const;
     void limitMempoolSize();
     void clear();
 
@@ -770,6 +778,15 @@ private:
     void keepRefused(std::vector<MempoolEntry> refused);
     TxAcceptResult savedIfOwn(TxAcceptResult result, bool own);
     mutable std::shared_mutex m_mutex;
+    // Taken last, and never while anything else is called.
+    mutable std::mutex m_expected_mutex;
+    struct ExpectedReturn {
+        MempoolTransaction body;
+        std::optional<uint64_t> refused_at; // Height of the first tip that did not take it.
+    };
+    static constexpr size_t MAX_EXPECTED_RETURNS = 1000;
+    std::unordered_map<uint256, ExpectedReturn> m_expected;
+    std::optional<uint64_t> tipHeight() const;
     
     // Configuration
     size_t m_max_size;                    // Maximum mempool size (bytes)

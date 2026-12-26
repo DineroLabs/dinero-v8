@@ -837,6 +837,7 @@ TxAcceptResult Mempool::submitOrchardBody(const MempoolTransaction& body,
     entry.vwu=std::max<uint64_t>(body.GetSize(),1);
     entry.adjusted_fee_rate=static_cast<double>(entry.fee)/entry.vwu;
     insertAdmittedEntryLocked(std::move(entry),ancestors);
+    { std::lock_guard<std::mutex> returned(m_expected_mutex); m_expected.erase(id); }
     MPLOG_INFO("["+source+"] Added Orchard transaction to mempool: "+id.GetHex());
     m_total_tx_added.fetch_add(1);
     if(getTotalSizeLocked()>m_max_size)evictTransactionsLocked();
@@ -3045,6 +3046,44 @@ size_t Mempool::removeUnusableOrchard() {
     return branch.size();
 }
 
+std::optional<uint64_t> Mempool::tipHeight() const {
+    if (chain_view_)
+        if (const auto tip = chain_view_->GetTip(); tip.status() == Status::Ok) return tip.value().height;
+    return std::nullopt;
+}
+
+void Mempool::expectReturn(const std::vector<MempoolTransaction>& undone) {
+    std::lock_guard<std::mutex> lock(m_expected_mutex);
+    for (const auto& body : undone)
+        if (body.IsOrchard() && m_expected.size() < MAX_EXPECTED_RETURNS)
+            m_expected.insert_or_assign(body.GetTxid().AsUint256(), ExpectedReturn{body, std::nullopt});
+}
+
+void Mempool::didNotReturn(const MempoolTransaction& body) {
+    if (!body.IsOrchard()) return;
+    const auto height = tipHeight();
+    if (!height) return;
+    std::lock_guard<std::mutex> lock(m_expected_mutex);
+    // By then nothing tries to bring them back any more.
+    std::erase_if(m_expected, [&](const auto& item) {
+        return item.second.refused_at && *height > *item.second.refused_at + 2 * KEEP_REFUSED_BLOCKS;
+    });
+    const auto id = body.GetTxid().AsUint256();
+    if (!m_expected.contains(id) && m_expected.size() >= MAX_EXPECTED_RETURNS) return;
+    auto& expected = m_expected.try_emplace(id, ExpectedReturn{body, height}).first->second;
+    if (!expected.refused_at || *expected.refused_at > *height) expected.refused_at = height;
+}
+
+std::vector<MempoolTransaction> Mempool::expectedToReturn() const {
+    const auto height = tipHeight();
+    std::vector<MempoolTransaction> result;
+    std::lock_guard<std::mutex> lock(m_expected_mutex);
+    for (const auto& [txid, expected] : m_expected)
+        if (!expected.refused_at || !height || *height < *expected.refused_at + UNUSABLE_ORCHARD_BLOCKS)
+            result.push_back(expected.body);
+    return result;
+}
+
 void Mempool::limitMempoolSize() {
     std::unique_lock<std::shared_mutex> lock(m_mutex);
     
@@ -4313,12 +4352,11 @@ TxAcceptResult Mempool::savedIfOwn(TxAcceptResult result, bool own) {
 }
 
 void Mempool::keepRefused(std::vector<MempoolEntry> refused) {
-    uint64_t height = 0;
-    if (chain_view_)
-        if (const auto tip = chain_view_->GetTip(); tip.status() == Status::Ok) height = tip.value().height;
+    const uint64_t height = tipHeight().value_or(0);
     std::erase_if(refused, [&](const MempoolEntry& entry) {
         return height > uint64_t(entry.height) + KEEP_REFUSED_BLOCKS;
     });
+    for (const auto& entry : refused) didNotReturn(entry.tx);
     m_persistence_refused.swap(refused);
 }
 

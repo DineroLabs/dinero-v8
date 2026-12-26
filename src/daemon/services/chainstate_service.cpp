@@ -7417,6 +7417,7 @@ StatusOr<std::shared_ptr<const RuntimeReorgReadmission>> ChainstateService::read
                     const auto present=pool->Pool().getMempoolEntry(entry.body.GetTxid().AsUint256());
                     entry.present_after_attempt=present && present->tx.Serialize()==entry.body.Serialize();
                 }
+                if (!entry.present_after_attempt) pool->Pool().didNotReturn(entry.body);
             } catch (...) {
                 entry.result=TxAcceptResult::Rejected(TxRejectCode::UNAVAILABLE,
                     "Readmission interrupted; retained source unchanged",entry.body.GetTxid().AsUint256());
@@ -21301,6 +21302,9 @@ bool ChainstateService::DisconnectOrchardTip(CBlockIndex* tip) {
         std::unique_ptr<PreparedPoolTip> pool_tip;
         if (pool_use) pool_tip=PreparedPoolTip::DisconnectToParent(pool_use->Pool(),bridge_node_,relay,
             tip->height,{parent->utreexo_root.begin(),parent->utreexo_root.end()});
+        std::vector<MempoolTransaction> undone;
+        for (const auto& tx:body->Orchard().Transactions())
+            if (tx.IsOrchard()) undone.push_back(MempoolTransaction::FromOrchard(tx.Orchard()));
         if (context && (DaemonContext::instance()!=context || context->chainstate.get()!=this ||
             context->mempool!=pool_service || context->tx_relay!=relay)) return false;
         // Prepare is trusted read-only consumer work. Recheck the selected
@@ -21318,6 +21322,8 @@ bool ChainstateService::DisconnectOrchardTip(CBlockIndex* tip) {
         invalidate_positions();
         PublishActiveTipLocked(parent_index,TipPublishReason::kRollback);
         if (pool_tip) pool_tip->PublishAfterCommit();
+        // Under the same lock as the tip, so that no wallet sees their coins as free.
+        if (pool_use) try { pool_use->Pool().expectReturn(undone); } catch (...) {}
         notifications->PublishAfterCommit();
         if (pool_tip) try { pool_tip->RequestRefresh(); } catch (...) {
             try { if (logger_) logger_->warning("[OrchardDisconnect] proof refresh delivery unavailable after commit"); }

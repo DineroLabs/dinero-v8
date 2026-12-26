@@ -320,24 +320,31 @@ din::Json rpc_context_wallet_orchard_recoveraccount0(const ExecutionContext& ctx
 
 namespace {
 #if DINERO_WALLET_RAW_ORCHARD && defined(DINERO_SHIELDED_POOL)
-// The private transactions in the mempool and the notes that they spend. Read it
-// before the replay is captured: a block that arrives in between then shows the
-// notes as spent instead of making them look free.
+// The private transactions that wait for a block and the notes that they spend.
+// Read it before the replay is captured: a block that arrives in between then
+// shows the notes as spent instead of making them look free.
 struct WaitingShielded {
     std::vector<dinero::orchard::TransactionEnvelope> transactions;
     std::set<dinero::orchard::Hash> nullifiers;
     double relay_rate=0;
+    void Add(const dinero::orchard::TransactionEnvelope& tx) {
+        const auto id=tx.Txid();
+        if(std::any_of(transactions.begin(),transactions.end(),[&](const auto& known){return known.Txid()==id;}))return;
+        transactions.push_back(tx);
+        for(const auto& nullifier:tx.Nullifiers())nullifiers.insert(nullifier);
+    }
 };
 WaitingShielded ReadWaitingShielded(const ExecutionContext& ctx) {
     WaitingShielded result;
     const auto pool=std::dynamic_pointer_cast<dinero::MempoolService>(ctx.daemon->mempool);
     if(!pool)throw std::runtime_error("Mempool unavailable");
     result.relay_rate=pool->mempool().getMinFeeRate();
+    // Payments on their way back into the pool first: one that returns
+    // meanwhile is then in at least one of the two.
+    for(const auto& body:pool->mempool().expectedToReturn())result.Add(body.Orchard());
     pool->mempool().forEachEntry([&](const dinero::MempoolEntry& entry) {
-        if(entry.tx.HasBody()&&entry.tx.IsOrchard())result.transactions.push_back(entry.tx.Orchard());
+        if(entry.tx.HasBody()&&entry.tx.IsOrchard())result.Add(entry.tx.Orchard());
     });
-    for(const auto& tx:result.transactions)
-        for(const auto& nullifier:tx.Nullifiers())result.nullifiers.insert(nullifier);
     return result;
 }
 std::unique_ptr<dinero::wallet::DineroViewingKey> ReadDineroViewingKey(const ExecutionContext& ctx,
@@ -1587,10 +1594,13 @@ din::Json DineroWalletRpc(const ExecutionContext& ctx,const din::Json& params,bo
             CheckOrchardRequestWallet(ctx, *lease);
             session = lease->Session();
         }
-        const auto waiting = ReadWaitingShielded(ctx);
+        auto waiting = ReadWaitingShielded(ctx);
         auto captured = source->getRuntimeAccountReplayForWallet(use->Wallet(), session);
         if (!captured.ok())
             throw std::runtime_error("Authenticated Orchard history unavailable");
+        // Once more: a block that was undone meanwhile left its payments waiting.
+        for (const auto &tx : ReadWaitingShielded(ctx).transactions)
+            waiting.Add(tx);
         const auto &replay = **captured;
         auto catalog = wallet::OrchardAccountDelivery::ObserveCatalogForReplay(use->Wallet(), session, replay);
         if (GetConfig().utreexo_stateless) {

@@ -91,6 +91,16 @@ TEST(OrchardDiskReadmission, ARefusedPaymentIsTriedAgainWithTheSlowRepeat) {
     f.f.service->setOwnedChainDB(f.f.database);ASSERT_TRUE(pool.refreshSaved());EXPECT_TRUE(pool.hasTransaction(id));
     EXPECT_EQ(SavedPoolBodies(path),std::vector<std::vector<uint8_t>>{shield.Serialize()});std::filesystem::remove(path);
 }
+TEST(OrchardDiskReadmission, ARefusedPaymentKeepsItsCoinsInUse) {
+    CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);auto& pool=f.f.ingress->mempool();
+    const auto shield=block->Transactions()[1];const auto entry=pool.getMempoolEntry(shield.GetTxid().AsUint256());ASSERT_TRUE(entry);
+    const auto path=f.f.path/"refused-recovery.dat";ASSERT_TRUE(MempoolPersistence::save({*entry},path.string()));
+    pool.clear();const auto rate=pool.getMinFeeRate();pool.setMinFeeRate(1e6);EXPECT_TRUE(pool.expectedToReturn().empty());
+    EXPECT_FALSE(pool.loadFromDisk(path.string()));EXPECT_EQ(pool.size(),0u);
+    ASSERT_EQ(pool.expectedToReturn().size(),1u);EXPECT_EQ(pool.expectedToReturn()[0].Serialize(),shield.Serialize());
+    pool.setMinFeeRate(rate);pool.keepSavedAt(path.string());ASSERT_TRUE(pool.refreshSaved());
+    EXPECT_EQ(pool.size(),1u);EXPECT_TRUE(pool.expectedToReturn().empty());std::filesystem::remove(path);
+}
 TEST(OrchardDiskReadmission, AnOwnPaymentIsSavedWhenItIsSent) {
     CanonicalPoolFixture f;const auto block=f.Build();ASSERT_TRUE(block);auto& pool=f.f.ingress->mempool();
     const auto shield=block->Transactions()[1];const auto id=shield.GetTxid().AsUint256();

@@ -311,7 +311,54 @@ def lost(owner, miner):
     print("PASS a payment that lost its notes for good gives its coins back, and they can be spent", flush=True)
 
 
-CASES = {"wallet": wallet, "floor": floor, "lost": lost}
+def undone(owner, miner):
+    """Two payments in a row are undone. They stay the owner's payments, and their coins stay in use."""
+    public, old = start(owner)
+    owner.ready("shield", request(owner, 3, 1, [(old[3], 900000)]), check_restart=False)
+    owner.mine(public)
+    owner.generate(FORK - 1 - owner.rpc("getblockcount"), public)
+    _, quote = migrate(owner, 3)
+    owner.mine(public)
+    have = 900000 - quote["fee_una"]  # One coin, so the second payment spends the change of the first.
+    target = info(owner, 17)["address"]
+
+    def review(amount):
+        return {"account": 3, "address": target, "amount_una": amount}
+    paid, blocks, fees = [], [], 0
+    for amount in (100000, 200000):
+        owner.synced(3)
+        offer = owner.rpc("wallet.orchard.dineropaymentinfo", review(amount))
+        paid.append(owner.rpc("wallet.orchard.senddinero", {**review(amount), "quote": offer["quote"]})["txid"])
+        fees += offer["fee_una"]
+        blocks.append(owner.mine(public))
+        assert owner.rpc("getblock", [blocks[-1], 1])["tx"][1:] == paid[-1:]
+
+    def waits(count):
+        """The last COUNT payments are shown as waiting, and none of their coins is offered again."""
+        owner.synced(3)
+        view = owner.rpc("wallet.orchard.dineropaymentinfo", review(50000))
+        assert "quote" not in view and view["available_una"] == 0, view
+        rows = {row[4]: (row[2], row[1] is None) for row in made(owner, 3)[1:]}
+        assert rows == {txid: (100000 * (place + 1), place >= 2 - count) for place, txid in enumerate(paid)}, rows
+    owner.rpc("blockchain.invalidateblock", [blocks[0]])
+    looks = 0
+    while owner.rpc("getrawmempool") != paid[:1]:
+        waits(2)
+        looks += 1
+        assert looks < 200, "the first payment did not return"
+    waits(2)
+    assert owner.rpc("getblock", [owner.mine(public), 1])["tx"][1:] == paid[:1]
+    while owner.rpc("getrawmempool") != paid[1:]:
+        waits(1)
+        looks += 1
+        assert looks < 400, "the second payment did not return"
+    waits(1)
+    assert owner.rpc("getblock", [owner.mine(public), 1])["tx"][1:] == paid[1:]
+    assert balance(owner, 3) == (have - 300000 - fees, 0, 0, 0) and balance(owner, 17) == (300000, 0, 0, 0)
+    print(f"PASS undone payments keep their coins and their place in the list until they are mined again ({looks} looks)", flush=True)
+
+
+CASES = {"wallet": wallet, "floor": floor, "lost": lost, "undone": undone}
 
 
 def main():

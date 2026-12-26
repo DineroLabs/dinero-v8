@@ -101,7 +101,11 @@ std::optional<DineroOwnTransaction> Describe(const orchard::TransactionEnvelope 
     }
     const auto fee = envelope.ExplicitFee();
     if (spent) {
-        Check(spent >= received && spent - received >= fee, "Invalid Dinero spend value");
+        const bool complete = spent >= received && spent - received >= fee;
+        // While it waits, it can also spend a coin that no longer exists.
+        if (!complete && !height)
+            return std::nullopt;
+        Check(complete, "Invalid Dinero spend value");
         return DineroOwnTransaction{envelope.Txid(), height,
                                     envelope.IsDineroWithdrawal() ? Kind::Withdrawal : Kind::Payment,
                                     spent - received - fee, fee};
@@ -176,19 +180,29 @@ uint64_t DineroPoolScan::BalanceUna() const {
 std::vector<DineroOwnTransaction>
 DineroPoolScan::Pending(std::span<const uint8_t> key,
                         std::span<const orchard::TransactionEnvelope> pending) const {
-    std::vector<DineroOwnTransaction> result;
+    std::vector<std::pair<const orchard::TransactionEnvelope *, Opened>> waiting;
+    // After a chain switch one payment can wait for the change of another.
+    std::map<Hash, uint64_t> coming;
     for (const auto &envelope : pending) {
         if (!envelope.IsDinero())
             continue;
-        uint64_t spent = 0;
-        for (const auto &nullifier : envelope.Nullifiers())
-            if (const auto found = by_nullifier.find(nullifier); found != by_nullifier.end())
-                spent += notes[found->second].amount;
         // Already in a block of this scan: not waiting any more.
         const auto id = envelope.Txid();
         if (std::any_of(transactions.begin(), transactions.end(), [&](const auto &own) { return own.txid == id; }))
             continue;
-        if (auto own = Describe(envelope, Opened(envelope, key), spent, 0))
+        for (const auto &row : waiting.emplace_back(&envelope, Opened(envelope, key)).second.Rows())
+            coming.emplace(Key(row.nullifier), row.amount);
+    }
+    std::vector<DineroOwnTransaction> result;
+    for (const auto &[envelope, opened] : waiting) {
+        uint64_t spent = 0;
+        for (const auto &nullifier : envelope->Nullifiers()) {
+            if (const auto found = by_nullifier.find(nullifier); found != by_nullifier.end())
+                spent += notes[found->second].amount;
+            else if (const auto change = coming.find(nullifier); change != coming.end())
+                spent += change->second;
+        }
+        if (auto own = Describe(*envelope, opened, spent, 0))
             result.push_back(std::move(*own));
     }
     return result;
