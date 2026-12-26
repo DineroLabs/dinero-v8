@@ -503,13 +503,13 @@ Mempool::~Mempool() {
 
 TxAcceptResult Mempool::submitTransaction(const Transaction& tx, const std::string& source, bool relay) {
     // Public API - delegates to internal implementation
-    return submitTransactionInternal(tx, source, relay);
+    return savedIfOwn(submitTransactionInternal(tx, source, relay), relay);
 }
 
 bool Mempool::addTransaction(const Transaction& tx, bool relay) {
     // Legacy adapter - delegates to internal and returns bool only
     // WARNING: This discards rejection reason. Use submitTransaction() for new code.
-    auto result = submitTransactionInternal(tx, "legacy", relay);
+    auto result = savedIfOwn(submitTransactionInternal(tx, "legacy", relay), relay);
     return result.accepted();
 }
 
@@ -759,14 +759,14 @@ TxAcceptResult Mempool::submitBody(const MempoolTransaction& incoming,
     const std::string& source,bool relay,bool test_only) {
     if(!incoming.HasBody())return TxAcceptResult::Rejected(TxRejectCode::UNAVAILABLE,"Transaction body unavailable");
     const MempoolTransaction body=incoming;
-    if(!body.IsOrchard())return submitTransactionInternal(body.Historical(),source,relay,test_only);
-    return submitOrchardBody(body,{},source,relay,test_only);
+    return savedIfOwn(body.IsOrchard()?submitOrchardBody(body,{},source,relay,test_only):
+        submitTransactionInternal(body.Historical(),source,relay,test_only),relay&&!test_only);
 }
 TxAcceptResult Mempool::submitProofBody(const UtreexoTransactionPayload& payload,
     const std::string& source,bool relay,bool test_only) {
     if(!payload.Body().IsOrchard())return TxAcceptResult::Rejected(
         TxRejectCode::UNAVAILABLE,"Proof-bearing admission requires Orchard body");
-    return submitOrchardBody(payload.Body(),payload.Wire(),source,relay,test_only);
+    return savedIfOwn(submitOrchardBody(payload.Body(),payload.Wire(),source,relay,test_only),relay&&!test_only);
 }
 TxAcceptResult Mempool::submitOrchardBody(const MempoolTransaction& body,
     std::span<const uint8_t> proof,const std::string& source,bool relay,bool test_only) {
@@ -4251,30 +4251,87 @@ bool Mempool::saveToDisk(const std::string& filepath) {
     // - Atomic write (.tmp → rename)
 
     try {
-        std::unique_lock<std::recursive_mutex> operation(m_persistence_mutex, std::try_to_lock);
-        if (!operation.owns_lock() || m_persistence_operation_active || m_persistence_recovery_incomplete) return false;
+        // Another save is waited for: it may have copied the pool before the
+        // payment came in that this one is about.
+        std::lock_guard<std::recursive_mutex> operation(m_persistence_mutex);
+        if (m_persistence_operation_active) return false;
         m_persistence_operation_active = true;
         struct ReleaseOperation { bool& active; ~ReleaseOperation() { active = false; } } release{m_persistence_operation_active};
-        std::lock_guard<std::shared_mutex> lock(m_mutex);
+        const bool recovering = m_persistence_recovery_incomplete && filepath == m_persistence_recovery_path;
+        if (recovering && m_persistence_unreadable) {
+            // Nothing in it can be kept by writing it again: it is put aside whole.
+            std::error_code error;
+            std::filesystem::rename(filepath, filepath + ".unreadable", error);
+            if (error && std::filesystem::exists(filepath)) return false;
+            MPLOG_WARN("The saved mempool could not be read and was put aside as " + filepath + ".unreadable");
+        }
 
-        // Convert m_transactions map to vector for MempoolPersistence
         std::vector<MempoolEntry> entries;
-        entries.reserve(m_transactions.size());
-
-        for (const auto& pair : m_transactions) {
-            entries.push_back(pair.second);
+        {
+            // Copied under the lock, written without it: the disk may be slow.
+            std::shared_lock<std::shared_mutex> lock(m_mutex);
+            entries.reserve(m_transactions.size() + m_persistence_refused.size());
+            for (const auto& pair : m_transactions) entries.push_back(pair.second);
+            for (const auto& refused : m_persistence_refused)
+                if (!m_transactions.contains(refused.tx.GetTxid().AsUint256())) entries.push_back(refused);
         }
 
         MPLOG_INFO("Saving mempool with " + std::to_string(entries.size()) + " transactions");
 
         // Delegate to MempoolPersistence (defined in Step A)
-        return MempoolPersistence::save(entries, filepath);
+        if (!MempoolPersistence::save(entries, filepath)) return false;
+        if (recovering) {
+            // The file holds everything that is known again.
+            m_persistence_recovery_bodies.clear();
+            m_persistence_recovery_path.clear();
+            m_persistence_recovery_incomplete = m_persistence_unreadable = false;
+        }
+        return true;
 
     } catch (const std::exception& e) {
         // Never throw - best effort only
         MPLOG_ERR("Exception saving mempool: " + std::string(e.what()));
         return false;
     }
+}
+
+void Mempool::keepSavedAt(const std::string& filepath) {
+    std::lock_guard<std::recursive_mutex> operation(m_persistence_mutex);
+    m_persistence_kept_path = filepath;
+}
+
+TxAcceptResult Mempool::savedIfOwn(TxAcceptResult result, bool own) {
+    if (!own || !result.accepted()) return result;
+    try {
+        std::lock_guard<std::recursive_mutex> operation(m_persistence_mutex);
+        // It is sent already, whatever happens to the file.
+        if (!m_persistence_kept_path.empty() && getTotalSize() <= MAX_SAVED_AT_ONCE_BYTES &&
+            !saveToDisk(m_persistence_kept_path))
+            MPLOG_WARN("A sent payment was not saved to " + m_persistence_kept_path);
+    } catch (...) {}
+    return result;
+}
+
+void Mempool::keepRefused(std::vector<MempoolEntry> refused) {
+    uint64_t height = 0;
+    if (chain_view_)
+        if (const auto tip = chain_view_->GetTip(); tip.status() == Status::Ok) height = tip.value().height;
+    std::erase_if(refused, [&](const MempoolEntry& entry) {
+        return height > uint64_t(entry.height) + KEEP_REFUSED_BLOCKS;
+    });
+    m_persistence_refused.swap(refused);
+}
+
+bool Mempool::refreshSaved() {
+    std::lock_guard<std::recursive_mutex> operation(m_persistence_mutex);
+    if (m_persistence_kept_path.empty() || m_persistence_operation_active) return false;
+    std::vector<MempoolEntry> refused;
+    for (const auto& entry : m_persistence_refused) {
+        if (hasTransaction(entry.tx.GetTxid().AsUint256())) continue;
+        if (!submitBody(entry.tx, "disk-retry", false).accepted()) refused.push_back(entry);
+    }
+    keepRefused(std::move(refused));
+    return saveToDisk(m_persistence_kept_path);
 }
 
 bool Mempool::loadFromDisk(const std::string& filepath) {
@@ -4285,21 +4342,22 @@ bool Mempool::loadFromDisk(const std::string& filepath) {
     if (m_persistence_recovery_incomplete && m_persistence_recovery_path != filepath)
         return false; // Another file cannot discharge this retained recovery.
     const bool retrying = m_persistence_recovery_incomplete;
-    m_persistence_recovery_incomplete = true; // Before reads, allocations or admission.
+    m_persistence_recovery_incomplete = m_persistence_unreadable = true; // Before reads, allocations or admission.
     try {
         m_persistence_recovery_path = filepath;
         const auto persisted = MempoolPersistence::load(filepath);
         std::vector<MempoolTransaction> pending;
         pending.reserve(persisted.size());
-        std::unordered_set<uint256> identities;
+        std::unordered_map<uint256, uint32_t> identities; // and the height each was sent at
         // Decode the complete file before any admission. Stored metadata is
         // never authority for fee, height, expiry or transaction validity.
         for (const auto& entry : persisted) {
             auto body = DecodeRelayTransaction(entry.tx_bytes, RelayTransactionReadMode::AvailableFamilies);
-            if (!identities.insert(body.GetTxid().AsUint256()).second)
+            if (!identities.emplace(body.GetTxid().AsUint256(), entry.height).second)
                 throw std::runtime_error("Duplicate mempool file transaction");
             pending.push_back(std::move(body));
         }
+        m_persistence_unreadable = false;
         if (!m_persistence_recovery_bodies.empty()) {
             if (pending.size() != m_persistence_recovery_bodies.size()) return false;
             for (size_t i = 0; i < pending.size(); ++i)
@@ -4309,6 +4367,15 @@ bool Mempool::loadFromDisk(const std::string& filepath) {
             // changed retry file cannot erase a known unresolved inventory.
             m_persistence_recovery_bodies = pending;
         }
+        const auto keep = [&](const std::vector<MempoolTransaction>& bodies) {
+            std::vector<MempoolEntry> refused;
+            refused.reserve(bodies.size());
+            for (const auto& body : bodies)
+                refused.emplace_back(body, body.IsOrchard() ? body.ExplicitFee().value_or(0) : 0,
+                    identities.at(body.GetTxid().AsUint256()));
+            keepRefused(std::move(refused));
+        };
+        keep(pending); // Until it is known which of them come back.
         while (!pending.empty()) {
             size_t resolved = 0;
             std::vector<MempoolTransaction> retry;
@@ -4339,9 +4406,14 @@ bool Mempool::loadFromDisk(const std::string& filepath) {
                 }
             }
             if (retry.empty()) break;
-            if (resolved == 0) return false; // Original file retained for retry.
+            if (resolved == 0) {
+                keep(retry);
+                if (!m_persistence_refused.empty()) return false; // Original file retained for retry.
+                break; // All of them are too old to come back.
+            }
             pending = std::move(retry);
         }
+        m_persistence_refused.clear();
         m_persistence_recovery_bodies.clear();
         m_persistence_recovery_path.clear();
         m_persistence_recovery_incomplete = false;
@@ -4350,7 +4422,7 @@ bool Mempool::loadFromDisk(const std::string& filepath) {
         if (retrying) return false;
         m_persistence_recovery_bodies.clear();
         m_persistence_recovery_path.clear();
-        m_persistence_recovery_incomplete = false;
+        m_persistence_recovery_incomplete = m_persistence_unreadable = false;
         return true; // Initial absent file only; no pending owner to discharge.
     } catch (const std::exception& e) {
         try { MPLOG_ERR("Mempool recovery incomplete; original file retained: " + std::string(e.what())); }

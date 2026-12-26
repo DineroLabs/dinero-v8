@@ -618,6 +618,12 @@ public:
     bool saveToDisk(const std::string& filepath);
     bool loadFromDisk(const std::string& filepath);
     std::string getDefaultMempoolPath() const;
+    // From this call on, a payment that this node sends is saved at once: a crash
+    // must not forget it. Call it after loadFromDisk, when nothing is lost by it.
+    void keepSavedAt(const std::string& filepath);
+    // The slow repeat of the owner: tries again what the chain refused when the
+    // file was read, and saves the payments of others too.
+    bool refreshSaved();
 
     // Fee estimation (v0.13.0.3 - Bitcoin Core conservative approach)
     // Access to fee estimator for RPC queries
@@ -744,13 +750,25 @@ private:
     uint32_t current_block_height_ = 0;              // Updated on each block connect
 
     // Thread safety
-    // Serializes disk recovery and overwrite permission. Reentrant/concurrent
-    // load/save refuses via try_lock; canonical admission takes its own locks.
+    // Serializes disk recovery and overwrite permission. A reentrant load/save
+    // refuses, a concurrent save waits; canonical admission takes its own locks.
     mutable std::recursive_mutex m_persistence_mutex;
     bool m_persistence_operation_active = false;
     bool m_persistence_recovery_incomplete = false;
+    bool m_persistence_unreadable = false;  // The file could not be decoded.
     std::string m_persistence_recovery_path;
     std::vector<MempoolTransaction> m_persistence_recovery_bodies;
+    // Saved payments that the chain refused when they were read, for example
+    // because they were mined meanwhile. Every save writes them again, so they
+    // are not lost and do not keep others out. They leave once they are accepted,
+    // or when the chain is this much longer than it was when they were sent.
+    static constexpr uint32_t KEEP_REFUSED_BLOCKS = 100;
+    // A larger pool is not written with every payment, only by refreshSaved().
+    static constexpr size_t MAX_SAVED_AT_ONCE_BYTES = size_t{8} * 1024 * 1024;
+    std::vector<MempoolEntry> m_persistence_refused;
+    std::string m_persistence_kept_path;
+    void keepRefused(std::vector<MempoolEntry> refused);
+    TxAcceptResult savedIfOwn(TxAcceptResult result, bool own);
     mutable std::shared_mutex m_mutex;
     
     // Configuration

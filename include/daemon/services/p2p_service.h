@@ -539,6 +539,9 @@ private:
     std::chrono::seconds staleness_threshold_{std::chrono::seconds(600)};
     std::chrono::seconds staleness_getheaders_interval_{std::chrono::seconds(60)};
     void MaybeRecoverStaleTip(std::chrono::steady_clock::time_point now);
+    // Offers the waiting payments to all peers again, and saves them.
+    void MaybeRepeatWaitingPayments(std::chrono::steady_clock::time_point now);
+    std::chrono::steady_clock::time_point last_payment_repeat_{std::chrono::steady_clock::now()};
 
     // Event-driven catch-up: if a peer later advertises or validates to a
     // height above our current header view, ask that peer immediately instead

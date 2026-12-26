@@ -1523,6 +1523,14 @@ if(BUILD_TESTING AND DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod AND TARGET 
     set_tests_properties(DineroPrivateWallet_${case} PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
       LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
   endforeach()
+  # A sent payment stays sent: after a crash, next to a refused one, and for later peers.
+  foreach(case crash mined offer)
+    add_test(NAME DineroWaitingPayments_${case} COMMAND python3 -B
+      "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_waiting_payments.py"
+      $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> --case ${case})
+    set_tests_properties(DineroWaitingPayments_${case} PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
+      LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
+  endforeach()
   # A node that is updated after the switch. The old side is this build with the old rules.
   foreach(case before refused branch pending snapshot light long deep ahead reindex)
     add_test(NAME DineroLateUpdate_${case} COMMAND python3 -B

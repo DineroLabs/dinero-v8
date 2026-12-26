@@ -6729,6 +6729,9 @@ bool DaemonApp::Init(int argc, char** argv) {
                             return std::nullopt;
                         }
                     });
+                    tx_relay->SetWaitingTxsCallback([mempool] {
+                        return MempoolService::AcquirePoolUse(mempool)->Pool().getTransactionIds();
+                    });
                 }
 
                 std::cout << "[DaemonApp] ✅ Phase G.3 TxRelayManager callbacks wired" << std::endl;
@@ -7839,8 +7842,11 @@ bool DaemonApp::Start() {
             if (mempool.loadFromDisk(mempool_path)) {
                 std::cout << "[DaemonApp] ✅ Mempool loaded from " << mempool_path << std::endl;
             } else {
-                std::cout << "[DaemonApp] ℹ️  Mempool recovery incomplete; original file retained and overwrite disabled" << std::endl;
+                std::cout << "[DaemonApp] ℹ️  Some saved payments were refused for now; they stay saved and are tried again" << std::endl;
             }
+            mempool.keepSavedAt(mempool_path);
+            // Peers that connected before the load were offered an empty list.
+            if (ctx_.tx_relay) ctx_.tx_relay->OfferWaitingTxs("");
         }
     }
 

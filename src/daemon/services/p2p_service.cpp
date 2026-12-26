@@ -9,6 +9,7 @@
 #include "daemon/services/config_service.h"
 #include "daemon/services/chainstate_service.h"
 #include "daemon/services/mempool_service.h"
+#include "daemon/tx_relay_manager.h"
 #include "daemon/services/address_manager_service.h"
 #include "daemon/services/peer_scoring_service.h"
 #include "daemon/daemon_context.h"
@@ -1310,6 +1311,8 @@ void P2PService::StartSchedulerTickLoop() {
                 // stale connections) and recover in-daemon (re-getheaders /
                 // rotate stalest peer) instead of relying on an external restart.
                 MaybeRecoverStaleTip(now);
+
+                MaybeRepeatWaitingPayments(now);
             }
             std::this_thread::sleep_for(scheduler_tick_interval_);
         }
@@ -1465,6 +1468,22 @@ void P2PService::FlushTrailingHeaderRefreshes(
 
         std::lock_guard<std::mutex> lock(header_refresh_mutex_);
         header_refresh_states_[peer_addr].trailing_request_pending = true;
+    }
+}
+
+void P2PService::MaybeRepeatWaitingPayments(std::chrono::steady_clock::time_point now) {
+    // Slow on a real network: every peer answers for every payment it lacks.
+    const std::chrono::seconds every(Params().name == "regtest" ? 60 : 600);
+    if (now - last_payment_repeat_ < every) return;
+    last_payment_repeat_ = now;
+    try {
+        auto* ctx = DaemonContext::instance();
+        if (!ctx || !ctx->mempool) return;
+        MempoolService::AcquirePoolUse(ctx->mempool)->Pool().refreshSaved();
+        if (ctx->tx_relay) ctx->tx_relay->OfferWaitingTxs("");
+    } catch (const std::exception& error) { // For example while the node stops.
+        if (logger_interface_)
+            logger_interface_->warning(std::string("[P2PService] Waiting payments not repeated: ") + error.what());
     }
 }
 
@@ -2587,6 +2606,14 @@ bool P2PService::Start() {
         // P2P sync fix: Trigger header sync when peer with higher height connects
         p2p_mgr_->set_peer_connected_handler([this](const std::string& peer_addr) {
             logger_interface_->info("[P2PService] Peer connected: " + peer_addr);
+
+            // It was not there when the waiting payments were announced.
+            if (auto* ctx = DaemonContext::instance(); ctx && ctx->tx_relay) {
+                try { ctx->tx_relay->OfferWaitingTxs(peer_addr); }
+                catch (const std::exception& error) {
+                    logger_interface_->warning(std::string("[P2PService] Waiting payments not offered: ") + error.what());
+                }
+            }
 
             if (auto* ctx = DaemonContext::instance(); ctx && ctx->parallel_block_download) {
                 ctx->parallel_block_download->registerPeers({peer_addr});

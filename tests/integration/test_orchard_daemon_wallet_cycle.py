@@ -253,9 +253,12 @@ class Node:
         self.check_profile()
 
     def check_profile(self):
-        height = self.rpc("getblockcount")
-        assert type(height) is int and height >= 0
-        profile = self.rpc("getconsensusinfo")
+        while True:  # A connected node may take blocks between the answers.
+            height = self.rpc("getblockcount")
+            assert type(height) is int and height >= 0
+            profile = self.rpc("getconsensusinfo")
+            if self.rpc("getblockcount") == height:
+                break
         assert profile["regtest_pow_enforced"] is True
         activation = 102 if self.coupled_release else 1
         next_height = height + 1
