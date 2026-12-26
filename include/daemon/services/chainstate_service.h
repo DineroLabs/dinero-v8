@@ -1774,6 +1774,10 @@ public:
     // Side bodies use their own header ancestry and return STORED_NOT_VALIDATED
     // until canonical application; active-tip coins never validate other parents.
     std::optional<BlockAcceptResult> TryAcceptOrchardBlockFromRPC(const std::string& hex);
+    // The answer to a block whose header is new to this node and does not pass
+    // the header rules. The header alone decides it, before the body is read.
+    // nullopt: nothing speaks against it yet, or this node cannot tell.
+    std::optional<BlockAcceptResult> RefuseNewOrchardHeader(const BlockHeader& header, uint32_t height);
 
     // Verify one Orchard-funded wallet envelope against the actual selected
     // persisted/live/validated state under activation ownership. Caller holds

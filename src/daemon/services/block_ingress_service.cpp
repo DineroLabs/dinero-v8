@@ -183,6 +183,9 @@ BlockAcceptResult BlockIngressService::SubmitHex(const std::string& hex_block, B
                 return BlockAcceptResult::Rejected(BlockRejectCode::CONNECT_FAILED, "Queued block parent height unavailable", header->GetHash());
             height = uint64_t(*parent) + 1;
             orchard = consensus::OrchardActiveForHeight(Params(), static_cast<uint32_t>(height));
+            if (orchard)
+                if (auto refused = chainstate->RefuseNewOrchardHeader(*header, static_cast<uint32_t>(height)))
+                    return *refused;
         }
         if (orchard) {
             const auto queue = ctx_->validation_queue;

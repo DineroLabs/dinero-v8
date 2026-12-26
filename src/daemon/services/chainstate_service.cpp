@@ -26585,6 +26585,31 @@ std::unique_ptr<MiningChainstateReadGuard> ChainstateService::AcquireMiningReadG
     catch(const SelectedReadUse::Unavailable&){return {};}
 }
 
+std::optional<BlockAcceptResult> ChainstateService::RefuseNewOrchardHeader(const BlockHeader& header, uint32_t height) {
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    using namespace consensus;
+    std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+    const auto hash = header.GetHash();
+    if (!chain_db_ || !header_chain_selector_ || header_chain_selector_->ContainsHeader(hash)) return std::nullopt;
+    try {
+        const auto parent = chain_db_->getHeader(header.prev_block_hash);
+        const auto context = SelectedOrchardBlockContext(header, height);
+        if (!parent.ok() || !context) return std::nullopt;
+        const auto now = std::chrono::duration_cast<std::chrono::seconds>(
+            std::chrono::system_clock::now().time_since_epoch()).count();
+        CheckOrchardHeaderUnderChainstateLock(header, *parent, *context, *header_chain_selector_,
+            now > 0 ? uint64_t(now) : 0);
+    } catch (const OrchardHeaderError& e) {
+        const bool temporary = e.Code() == OrchardHeaderErrorCode::Context || e.Code() == OrchardHeaderErrorCode::TimeTooNew;
+        return BlockAcceptResult::Rejected(temporary ? BlockRejectCode::CONNECT_FAILED : BlockRejectCode::INVALID_HEADER,
+            "Orchard incoming header rejected", hash, height);
+    } catch (const std::exception&) {} // A gap in this node's own headers.
+#else
+    (void)header; (void)height;
+#endif
+    return std::nullopt;
+}
+
 std::optional<BlockAcceptResult> ChainstateService::TryAcceptOrchardBlockFromRPC(
     const std::string& hex) {
     using namespace consensus;
@@ -26640,7 +26665,16 @@ std::optional<BlockAcceptResult> ChainstateService::TryAcceptOrchardBlockFromRPC
         std::vector<uint8_t> wire;
         if (!util::unhex(hex, wire))
             return reject(BlockRejectCode::PARSE_ERROR, "Invalid Orchard block encoding", hash, height);
-        const auto body = OrchardBlockCandidate::DecodeExact(wire);
+        std::optional<OrchardBlockCandidate> decoded;
+        // Bytes that are no block stay so: only a fault of this node is worth another try.
+        const auto malformed = [&] { return reject(BlockRejectCode::PARSE_ERROR, "Malformed Orchard block", hash, height); };
+        try { decoded.emplace(OrchardBlockCandidate::DecodeExact(wire)); }
+        catch (const std::invalid_argument&) { return malformed(); }
+        catch (const orchard::BackendError& e) {
+            if (e.Status() == DINERO_ORCHARD_PANIC) throw;
+            return malformed();
+        }
+        const auto& body = *decoded;
         std::string error;
         if (!body.CheckSizeLimits(error) || !body.CheckCoinbaseHeight(height, error) ||
             !body.CheckIdentityCommitments(Params().enforce_witness_commitment &&
