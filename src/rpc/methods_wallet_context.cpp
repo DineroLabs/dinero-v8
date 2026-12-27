@@ -9613,16 +9613,10 @@ din::Json rpc_context_wallet_consolidate(const ExecutionContext& ctx, const din:
         const size_t n_in   = selected.size();
         const size_t n_p2mr = (family == "p2mr") ? n_in : 0;
         const size_t vsize  = dinero::UnsignedTxBuilder::EstimateTransactionSize(n_in, 1, n_p2mr);
-        // Safety margin: the builder's no-change branch reports final_fee = (inputs - output -
-        // est_fee). With output = total - fee exactly, that residual is 0, tripping the signer's
-        // "Fee is zero" guard. Add a small FIXED constant (must NOT scale with fee_rate — a scaling
-        // margin reaches the 546-una dust threshold at high fee_rate and arms a 2nd, dust change
-        // output) so the residual — hence the reported fee — is strictly positive, while the actual
-        // on-chain fee stays at/above min-relay.
+        // A small FIXED margin keeps the fee above min-relay. It must NOT scale with fee_rate:
+        // it would reach the 546-una dust threshold and arm a 2nd, dust change output.
         const int64_t fee_una = static_cast<int64_t>(
             dinero::UnsignedTxBuilder::CalculateFee(vsize, static_cast<uint64_t>(fee_rate)))
-            // +10 una keeps the builder's no-change residual strictly positive (signer rejects
-            // fee==0) while staying far below the 546-una dust threshold so we never get a change output.
             + 10;
         const int64_t output_una = total_una - fee_una;
         const double  fee_din = static_cast<double>(fee_una) / 1e8;
@@ -9726,7 +9720,6 @@ din::Json rpc_context_wallet_consolidate(const ExecutionContext& ctx, const din:
         result["selected_inputs"] = static_cast<int>(n_in);
         result["input_value"]  = static_cast<double>(total_una) / 1e8;
         // Real on-chain fee = inputs - output = fee_una; matches dry-run's estimated_fee.
-        // (sr.signed_tx.fee carries the builder's no-change residual, not the true fee.)
         result["fee"]          = fee_din;
         result["output_value"] = static_cast<double>(output_una) / 1e8;
 

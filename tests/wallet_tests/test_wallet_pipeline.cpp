@@ -297,6 +297,37 @@ TEST(unsigned_builder_size_estimation_matches_coin_selector) {
               CoinSelector::EstimateTransactionSize(5, 2));
 }
 
+// Called by main(): the network of the addresses is not set up before it.
+void test_unsigned_builder_fee_is_what_the_outputs_leave() {
+    // The wallet refuses to sign a payment whose stated fee is another one.
+    // So a payment without a change output must state its whole fee as well.
+    const std::string address = "din1pxttmnpze5s0mwzeewnvddjejnxpeayy5uxsetvnsxe6serry5sxqz5z3qg";
+    for (size_t inputs = 1; inputs <= 3; ++inputs) {
+        std::vector<CanonicalWalletUTXO> coins;
+        for (size_t i = 0; i < inputs; ++i) {
+            coins.push_back(makeUTXO(100000000, std::string(63, 'a') + std::to_string(i), 0));
+        }
+        const uint64_t total = inputs * 100000000;
+        for (const uint64_t fee_rate : {1, 7}) {
+            const auto fee_for = [&](size_t outputs) {
+                return UnsignedTxBuilder::CalculateFee(UnsignedTxBuilder::EstimateTransactionSize(inputs, outputs), fee_rate);
+            };
+            BuildOptions options;
+            options.fee_rate = fee_rate;
+            options.change_address = address;
+            for (const uint64_t left : {0, 1, 43, 139, 545, 546, 547, 1000, 5000000}) {
+                const auto built = UnsignedTxBuilder::Build(coins, {TxOutputRequest(address, total - fee_for(1) - left)}, options);
+                ASSERT_TRUE(built.success);
+                uint64_t paid = 0;
+                for (const auto& output : built.unsigned_tx.tx.vout) paid += output.value.GetUna();
+                ASSERT_EQ(static_cast<uint64_t>(built.unsigned_tx.fee), total - paid);
+                ASSERT_TRUE(static_cast<uint64_t>(built.unsigned_tx.fee) >= fee_for(built.unsigned_tx.tx.vout.size()));
+                ASSERT_TRUE(left >= 546 || built.unsigned_tx.tx.vout.size() == 1);
+            }
+        }
+    }
+}
+
 TEST(unsigned_builder_fee_calculation_matches_coin_selector) {
     // Fee calculation should be consistent
     size_t tx_size = 250;
@@ -347,7 +378,10 @@ int main() {
               << "  D. Builder Consistency (size/fee formulas match)\n"
               << "  E. Architectural Invariants (dust threshold, RBF constants)\n" << std::endl;
 
-    // Tests run via static initialization
+    // Tests run via static initialization, but for this one
+    std::cout << "Running: unsigned_builder_fee_is_what_the_outputs_leave..." << std::flush;
+    test_unsigned_builder_fee_is_what_the_outputs_leave();
+    std::cout << " ✅" << std::endl;
 
     std::cout << "\n✅ All wallet pipeline tests passed!" << std::endl;
     std::cout << "═══════════════════════════════════════════════════════════\n" << std::endl;
