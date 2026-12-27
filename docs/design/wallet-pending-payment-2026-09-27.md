@@ -14,7 +14,11 @@ The first stage adds and populates the column in its transaction. An installed c
 
 ## Submission and remaining lifecycle
 
-The wallet lease ends before admission/relay. Rejection, missing service, exception, or an already-known result retains the original body and reservations. The RPC exposes its retained txid once staging succeeds. There is no blanket release on non-OK admission. Existing chain confirmation updates do not replace the retained origin.
+`wallet.sendtoaddress` and `wallet.sendmany` sign and test the payment against the mempool before they stage it. A refused test stores nothing and reserves nothing. Coin selection keeps a payment below the transaction size limit, so a wallet with very many coins pays a large amount in several payments.
+
+The wallet lease ends before admission/relay. Once a payment is staged, a rejection, missing service, exception, or an already-known result retains the original body and reservations. The RPC exposes its retained txid once staging succeeds. There is no blanket release on non-OK admission. Existing chain confirmation updates do not replace the retained origin.
+
+The delivery worker releases a retained payment that is finished: mined 100 blocks deep, or impossible to mine. Impossible means that another transaction spent one of its coins 100 blocks deep, that it needs a coin of such a payment or of a replaced mining reward, or that its body is above the transaction size limit. The history then shows it as expired. Payments that belong to a pool, swap or vault request stay with their request.
 
 This change covers the actual new `sendtoaddress` stage and shared reservation readers. Generic raw signing preserves its existing contract. `sendmany` replacement lineage, wallet-funded consolidation, explicit safe abandonment, selected-source confirmation/conflict/disconnect reconciliation, readmission, cross-account/Orchard reservations and all notification consumers still require integration. There is no automatic rebroadcast or claim of complete historical pending recovery, complete wallet inventory, readiness or release qualification.
 
