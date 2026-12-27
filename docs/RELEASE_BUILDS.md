@@ -40,6 +40,25 @@ independent node and with your own download, then sign those exact bytes:
 openssl pkeyutl -sign -inkey PRIVATE_KEY -rawin -in manifest.json -out manifest.sig
 ```
 
+Every package build takes its snapshots from the snapshot store, the `store`
+release of `DineroLabs/dinero-snapshots`, and from nowhere else. Before the
+release tag is pushed:
+
+1. Upload the signed primary to the store under the four names given in
+   `packaging/snapshot/README.md` ("Snapshot store for package builds").
+2. Make it the `primary` in `packaging/snapshot/desktop-inputs-candidate.json`.
+   A primary that shipped in a release moves to `fallbacks`.
+3. Fetch everything the catalog names, as the builds will:
+
+```sh
+python3 packaging/snapshot/fetch_desktop_inputs.py --destination EMPTY_DIRECTORY
+```
+
+The Windows release build starts on the tag and stops if the primary is not in
+the store by then. Files in the store are never replaced or removed, and the
+store repository is never deleted, renamed or made private: published releases
+are rebuilt from it.
+
 After the release, publish the same payload and manifest as `full-v6/latest` on
 every mirror, with that signature as `manifest.release.sig`. New servers download
 it by default.
