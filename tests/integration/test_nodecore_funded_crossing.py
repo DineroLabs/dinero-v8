@@ -509,8 +509,10 @@ try:
         # Candidate DATA stays byte-identical. The ordinary existing mempool
         # input-spent filter must hide it after real admission, not resurrect
         # an already-reserved input merely because it came from a snapshot.
+        # Until then the coin that the request holds is shown as locked.
         after_coins=rpc('wallet.listunspent',[])
-        assert after_coins==([] if ready_only else before_coins),after_coins
+        assert len(before_coins)==1 and not before_coins[0]['locked'],before_coins
+        assert after_coins==([] if ready_only else [{**before_coins[0],'locked':True}]),after_coins
         assert not future.is_set() and not (datadir/'blockchain/.orchard-handoff-selected-v1.done').exists()
         assert any(b['hash']==fixture['parent'] and b['kind']==2 for b in body_requests),body_requests
         assert call('stop')==0;success=True
