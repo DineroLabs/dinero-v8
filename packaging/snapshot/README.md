@@ -160,6 +160,15 @@ A manual run can still take a primary that is not in the store yet by URL
 Files in the store are never replaced or removed, so a published release
 stays rebuildable from its own catalog.
 
+A release page carries only that release's primary snapshot: its four files,
+`SHA256SUMS-assumeutxo-<height>` and
+`snapshot-native-qualification-<height>.json`. The website's install script
+and download links take the primary from the release page. The older recovery
+snapshots that installers bundle stay in the store and are not repeated on
+the page; pages up to v8.2.11 list them all and are left as published.
+`release-assets-v<version>.json` and the release notes template follow this
+rule, and `scripts/ci/test_snapshot_wiring.py` enforces it.
+
 ## Future discovery constraints
 
 Advertisements are untrusted availability hints. Never vote on provider counts
