@@ -211,7 +211,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Orchard MSVC bridge contracts failed' }
           .\scripts\ci\test_windows_ci_qualification.ps1
 
-      - name: Install and verify CUDA Toolkit 12.2 for the embedded solo miner
+      - name: Install and verify CUDA Toolkit 12.2 for solo and pool mining
         timeout-minutes: 35
         shell: powershell
         run: |
@@ -301,7 +301,17 @@ jobs:
         # Git Bash resolves `link.exe` to its Unix /usr/bin/link shim even
         # after msvc-dev-cmd. PowerShell preserves MSVC's linker precedence.
         shell: powershell
-        run: cargo build --release --locked
+        run: |
+          git apply ../tools/patches/sv2-qt-samples.patch
+          if ($LASTEXITCODE -ne 0) { throw 'SV2 Qt sample patch does not match the pinned worker' }
+          cargo build --release --locked --features dinero-sv2-gpu-miner/cuda
+          if ($LASTEXITCODE -ne 0) { throw 'SV2 worker build with CUDA failed' }
+          $imports = (& dumpbin /dependents 'target\release\dinero-sv2-gpu-miner.exe') -join "`n"
+          if ($imports -notmatch '(?im)^\s*nvcuda\.dll\s*$' -or
+              $imports -notmatch '(?im)^\s*nvrtc64_.*\.dll\s*$' -or
+              $imports -notmatch '(?im)^\s*OpenCL\.dll\s*$') {
+            throw 'SV2 GPU worker must include CUDA, NVRTC and OpenCL'
+          }
 
       - name: Cache vendored OpenSSL
         uses: actions/cache@v4

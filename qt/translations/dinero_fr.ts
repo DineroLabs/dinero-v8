@@ -3999,6 +3999,98 @@ Saisissez l’adresse de destination :</translation>
         <translation>Supplément</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>Solo</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 caractères hexadécimaux</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Chemin du mineur</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Choisir le CPU solo</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Arrête les tentatives et sélectionne le CPU solo sans démarrer le minage.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>Aucun mineur GPU compatible disponible.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Parts acceptées</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Parts rejetées</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>Pool indisponible. Nouvelle tentative automatique.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Pool déconnecté. Consultez le journal.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>Mineur du pool arrêté. Consultez le journal.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Vérifier les paramètres du pool</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 utilise une connexion non chiffrée.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Gains</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Non classés</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Marquer comme</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Effacer le libellé</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Importer les blocs du pool…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manuel</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Vérification des blocs…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Seules les récompenses confirmées pour cette adresse sont affichées. Importez une liste de blocs d’un pool de confiance ou identifiez les récompenses non classées.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>Limité aux %1 dernières récompenses du portefeuille.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>Aucun bloc de pool valide trouvé.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>Minage en solo (par défaut)</translation>
     </message>
@@ -6730,6 +6822,10 @@ Veuillez réessayer.</translation>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>PARTS ACCEPTÉES</translation>
     </message>
 </context>
 <context>

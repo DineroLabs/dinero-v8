@@ -3999,6 +3999,98 @@ Anna kohdeosoite:</translation>
         <translation>Lisätiedot</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>Solo</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 heksadesimaalimerkkiä</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Louhintaohjelman polku</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Valitse soolo-CPU</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Lopettaa yhteysyritykset ja valitsee soolo-CPU:n aloittamatta louhintaa.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>Yhteensopivaa GPU-louhintaohjelmaa ei ole.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Hyväksytyt osuudet</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Hylätyt osuudet</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>Pooli ei ole käytettävissä. Yritetään automaattisesti uudelleen.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Pooliyhteys katkesi. Katso loki.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>Poolilouhinta pysähtyi. Katso loki.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Tarkista poolin asetukset</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 käyttää salaamatonta yhteyttä.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Tuotot</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Luokittelematon</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Merkitse</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Poista merkintä</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Tuo poolin lohkot…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manuaalinen</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Tarkistetaan lohkoja…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Vain tämän osoitteen vahvistetut palkkiot näytetään. Tuo luotettava poolin lohkoluettelo tai merkitse luokittelemattomat palkkiot.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>Näytetään enintään %1 uusinta lompakon palkkiota.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>Kelvollisia poolin lohkoja ei löytynyt.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>Yksinlouhinta (oletus)</translation>
     </message>
@@ -6730,6 +6822,10 @@ Yritä uudelleen.</translation>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>HYVÄKSYTYT OSUUDET</translation>
     </message>
 </context>
 <context>

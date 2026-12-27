@@ -14,6 +14,7 @@
 #include <QPlainTextEdit>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenuBar>
 #include <QPushButton>
 #include <QTabWidget>
@@ -89,11 +90,87 @@ private Q_SLOTS:
                 QCOMPARE(center(x).alpha(), 0);
         }
     }
-    void dineroWordmark(){
-        auto* brand=item<QLabel>("desktopBrand");
+    void headerNavigation(){
+        auto* bar=item<QFrame>("desktopBar");
+        auto* title=bar->findChild<QLabel*>("desktopTitle");
+        auto* sidebar=item<QPushButton>("desktopSidebar");
+        auto* picker=item<QComboBox>("desktopPagePicker");
+        auto* rail=item<QScrollArea>("desktopNavigation");
+        auto* notices=item<QPushButton>("desktopNotices");
+        auto* privacy=item<QPushButton>("desktopPrivacy");
+        QVERIFY(!bar->findChild<QLabel*>("desktopBrand"));
+        QVERIFY(title && title->isVisible());
+        QVERIFY(bar->height() <= 36);
+        QVERIFY(sidebar->text().isEmpty() && !sidebar->icon().isNull());
+        QCOMPARE(sidebar->accessibleName(), "Collapse navigation");
+        QCOMPARE(sidebar->toolTip(), sidebar->accessibleName());
+        click("desktopNav_Mining");
+        QCOMPARE(title->text(), "Mining");
+        const auto pageIcon = [title] {
+            return title->grab(QRect(0, (title->height()-22)/2, 22, 22)).toImage();
+        };
+        const auto miningIcon = pageIcon();
+        click("desktopNav_Wallet");
+        QCOMPARE(title->text(), "Wallet");
+        const auto walletIcon = pageIcon();
+        QVERIFY(miningIcon != walletIcon);
+        click("desktopNav_Receive");
+        QVERIFY(pageIcon() != walletIcon && pageIcon() != miningIcon);
+        click("desktopNav_Overview");
+        const auto overviewIcon = pageIcon();
+        click("desktopNav_Send");
+        QCOMPARE(title->text(), "Send");
+        QVERIFY(pageIcon() != overviewIcon);
+        click("desktopNav_Mining");
+        QCOMPARE(pageIcon(), miningIcon);
+        const auto collapse=sidebar->icon().pixmap(24).toImage();
+        click("desktopSidebar");
+        QVERIFY(!rail->isVisible() && picker->isVisible() && !title->isVisible());
+        QCOMPARE(picker->currentData().toString(), "Mining");
+        QCOMPARE(picker->toolTip(), picker->currentText());
+        QCOMPARE(picker->currentData(Qt::DecorationRole).value<QIcon>().cacheKey(),
+                 window->mainTabs_->tabIcon(window->mainTabs_->currentIndex()).cacheKey());
+        QCOMPARE(sidebar->accessibleName(), "Expand navigation");
+        QVERIFY(sidebar->icon().pixmap(24).toImage()!=collapse);
+        click("desktopSidebar");
+        QVERIFY(rail->isVisible() && !picker->isVisible() && title->isVisible());
+        QVERIFY(!privacy->icon().isNull());
+        QVERIFY(!notices->icon().isNull());
+        QVERIFY(notices->text().isEmpty());
+        window->desktop_->notify("Test event");
+        QCOMPARE(notices->text(), "1");
+        QCOMPARE(notices->accessibleName(), "Notices (1)");
+        QCOMPARE(notices->toolTip(), notices->accessibleName());
+        click("desktopNotices");
+        QVERIFY(notices->text().isEmpty());
+        QCOMPARE(notices->accessibleName(), "Notices");
+        QListWidget* history=nullptr;
+        const auto dialogs=window->findChildren<QDialog*>();
+        for(auto* dialog:dialogs)
+            if(dialog->windowTitle()=="Notification history")history=dialog->findChild<QListWidget*>();
+        QVERIFY(history && history->isVisible());
+        QVERIFY(history->item(0) && history->item(0)->text().endsWith("Test event"));
+        history->window()->close();
+        auto* identity=item<QLabel>("desktopWalletIdentity");
+        const auto wallet=window->currentWalletName_;
+        window->currentWalletName_=QString(350, 'w') + " & November";
+        window->desktop_->refreshed();
+        QCoreApplication::processEvents();
+        QCOMPARE(identity->text(),window->currentWalletName_);
+        QCOMPARE(identity->toolTip(),window->currentWalletName_);
+        QVERIFY(identity->geometry().right()<notices->geometry().left());
+        QVERIFY(privacy->geometry().right()<bar->width());
+        window->desktop_->walletChanged();
+        QVERIFY(identity->text().isEmpty() && identity->toolTip().isEmpty());
+        window->currentWalletName_=wallet;
+        window->desktop_->refreshed();
+        click("desktopNav_Overview");
+    }
+    void miningWordmark(){
+        auto* brand=item<QLabel>("miningBrand");
         QCOMPARE(brand->text(), QStringLiteral("DINERO"));
         QCOMPARE(brand->accessibleName(), QStringLiteral("Dinero"));
-        QVERIFY(brand->isVisible());
+        QVERIFY(!brand->isVisible());
         auto* theme=item<QComboBox>("desktopTheme");
         const int before=theme->currentIndex();
         for(const QString& mode : {QStringLiteral("graphite"), QStringLiteral("light")}){
@@ -127,6 +204,16 @@ private Q_SLOTS:
         }
         theme->setCurrentIndex(before);
     }
+    void explorerIcon(){
+        auto* picker=item<QComboBox>("desktopPagePicker");
+        const auto explorer=item<QPushButton>("desktopNav_explorer")->icon().pixmap(32).toImage();
+        const auto utxos=item<QPushButton>("desktopNav_UTXOs")->icon().pixmap(32).toImage();
+        QVERIFY(!explorer.isNull());
+        QVERIFY(!utxos.isNull());
+        QVERIFY(explorer!=utxos);
+        QCOMPARE(picker->itemIcon(picker->findData("explorer")).pixmap(32).toImage(),explorer);
+        QCOMPARE(window->explorerWindow_->windowIcon().pixmap(32).toImage(),explorer);
+    }
     void navigation(){
         auto* rail=item<QScrollArea>("desktopNavigation");
         auto* pick=item<QComboBox>("desktopPagePicker");
@@ -142,7 +229,11 @@ private Q_SLOTS:
             QVERIFY2(pick->findData(name)>=0,qPrintable(name));
             click("desktopNav_"+name);
             QCOMPARE(window->mainTabs_->currentIndex(),i);
-            QVERIFY(item<QLabel>("desktopBrand")->isVisible());
+            QCOMPARE(item<QLabel>("desktopTitle")->text(),pick->currentText());
+            const auto icon=window->mainTabs_->tabIcon(i);
+            QVERIFY2(!icon.isNull(),qPrintable(name));
+            QCOMPARE(icon.cacheKey(),item<QPushButton>("desktopNav_"+name)->icon().cacheKey());
+            QCOMPARE(icon.cacheKey(),pick->itemIcon(pick->currentIndex()).cacheKey());
             capture(name.replace('/','-'));
         }
         QVERIFY(pick->findData("Template")<0);
@@ -153,7 +244,7 @@ private Q_SLOTS:
         QTRY_VERIFY(pick->isVisible()&&!rail->isVisible());
         Q_EMIT pick->activated(pick->findData("Receive"));
         QCOMPARE(pick->currentData().toString(),"Receive");
-        QVERIFY(item<QLabel>("desktopBrand")->isVisible());
+        QVERIFY(!item<QLabel>("desktopTitle")->isVisible());
         capture("compact");
         window->resize(1450,940);
     }

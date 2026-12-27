@@ -3999,6 +3999,98 @@ Enter destination address:</source>
         <translation>追加情報</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>ソロ</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 桁の 16 進数</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>マイナーのパス</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>CPU ソロを選択</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>再試行を停止して CPU ソロを選びます。採掘は開始しません。</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>互換性のある GPU マイナーがありません。</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>承認されたシェア</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>拒否されたシェア</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>プールを利用できません。自動で再試行します。</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>プールから切断されました。ログを確認してください。</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>プールマイナーが停止しました。ログを確認してください。</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>プール設定を確認</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 は暗号化されていない接続を使用します。</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>収益</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>未分類</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>分類先</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>ラベルを削除</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>プールのブロックを読み込む…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>手動</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>ブロックを確認中…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>このアドレスの承認済み報酬のみを表示します。信頼できるプールのブロック一覧を読み込むか、未分類の報酬にラベルを付けてください。</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>ウォレットの直近 %1 件の報酬に限定されています。</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>有効なプールのブロックが見つかりません。</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>ソロマイニング（既定）</translation>
     </message>
@@ -6730,6 +6822,10 @@ Please try again.</source>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>承認されたシェア</translation>
     </message>
 </context>
 <context>

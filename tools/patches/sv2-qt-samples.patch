@@ -1,0 +1,235 @@
+diff --git a/crates/dinero-miner-ux/src/fx.rs b/crates/dinero-miner-ux/src/fx.rs
+index 67f4098..54b3b26 100644
+--- a/crates/dinero-miner-ux/src/fx.rs
++++ b/crates/dinero-miner-ux/src/fx.rs
+@@ -19,6 +19,42 @@ pub struct CandidateSample {
+ /// between jobs. Provided by each miner's main.rs.
+ pub type HashSampler = Arc<dyn Fn() -> Option<CandidateSample> + Send + Sync>;
+
++/// Qt opt-in. The desktop renders the same sampled work as the terminal and
++/// handles acknowledgements independently. Never treat a sample as a share.
++pub fn spawn_json_samples(sampler: HashSampler) {
++    thread::spawn(move || loop {
++        if let Some(sample) = sampler() {
++            println!("{}", sample_event(&sample));
++        }
++        thread::sleep(Duration::from_millis(100));
++    });
++}
++
++fn sample_event(sample: &CandidateSample) -> serde_json::Value {
++    let line = header_story_line(
++        FeedKind::Candidate, sample.nonce, &sample.hash, &sample.header, 1024, false,
++    );
++    serde_json::json!({
++        "event": "hash_sample",
++        "nonce": sample.nonce,
++        "hash": hex::encode(sample.hash),
++        "fields": line.trim_end_matches(" ✗"),
++    })
++}
++
++#[test]
++fn qt_sample_matches_terminal() {
++    let sample = CandidateSample { nonce: 7, hash: [0xab; 32], header: [0; 128] };
++    let event = sample_event(&sample);
++    assert_eq!(event["event"], "hash_sample");
++    assert_eq!(event["nonce"], 7);
++    assert_eq!(event["hash"], "ab".repeat(32));
++    let fields = event["fields"].as_str().unwrap();
++    assert!(fields.starts_with("nonce=0x00000007 hash=abab"));
++    assert!(fields.contains(" reserved="));
++    assert!(!fields.contains('✗'));
++}
++
+ pub struct FxConfig {
+     pub width: usize,
+     pub colors: bool,
+diff --git a/crates/dinero-sv2-gpu-miner/src/main.rs b/crates/dinero-sv2-gpu-miner/src/main.rs
+index ea7a7cd..ec3299b 100644
+--- a/crates/dinero-sv2-gpu-miner/src/main.rs
++++ b/crates/dinero-sv2-gpu-miner/src/main.rs
+@@ -495,6 +495,27 @@ async fn async_main() -> Result<()> {
+     // directly) — reconnects reuse the same screen/ticker.
+     let stop_flag = Arc::new(AtomicBool::new(false));
+
++    // Share the terminal sampler with Qt, without changing ordinary JSON output.
++    let sampler_state2 = Arc::clone(&sampler_state);
++    let sampler: dinero_miner_ux::fx::HashSampler = Arc::new(move || {
++        let job = sampler_state2.job.lock().ok()?.clone()?;
++        let hint = sampler_state2.nonce_hint.load(Ordering::Relaxed);
++        let share = SubmitSharesDinero {
++            channel_id: 0,
++            sequence_number: 0,
++            job_id: 0,
++            nonce: hint as u32,
++            timestamp: job.timestamp + (hint >> 32),
++            version: job.version,
++        };
++        let header = HeaderAssembly::bytes(&job, &share);
++        Some(dinero_miner_ux::fx::CandidateSample {
++            nonce: hint as u32,
++            hash: HeaderAssembly::hash(&job, &share),
++            header,
++        })
++    });
++
+     let emitter = if matches!(mode, ModeChoice::Fx) {
+         let fx = dinero_miner_ux::fx::FxScreen::new(
+             Box::new(std::io::stdout()),
+@@ -515,29 +536,12 @@ async fn async_main() -> Result<()> {
+         fx.set_software_versions(env!("CARGO_PKG_VERSION"), "pending");
+         fx.print_banner();
+
+-        // Build the real-hash sampler and spawn the ticker below the logo.
+-        let sampler_state2 = Arc::clone(&sampler_state);
+-        let sampler: dinero_miner_ux::fx::HashSampler = Arc::new(move || {
+-            let job = sampler_state2.job.lock().ok()?.clone()?;
+-            let hint = sampler_state2.nonce_hint.load(Ordering::Relaxed);
+-            let share = SubmitSharesDinero {
+-                channel_id: 0,
+-                sequence_number: 0,
+-                job_id: 0,
+-                nonce: hint as u32,
+-                timestamp: job.timestamp + (hint >> 32),
+-                version: job.version,
+-            };
+-            let header = HeaderAssembly::bytes(&job, &share);
+-            Some(dinero_miner_ux::fx::CandidateSample {
+-                nonce: hint as u32,
+-                hash: HeaderAssembly::hash(&job, &share),
+-                header,
+-            })
+-        });
+         fx.spawn_ticker(sampler, Arc::clone(&stop_flag));
+         Emitter::new_fx(fx)
+     } else {
++        if args.json && std::env::var("DINERO_QT_HASH_SAMPLES").as_deref() == Ok("1") {
++            dinero_miner_ux::fx::spawn_json_samples(sampler);
++        }
+         Emitter::new(args.json, human, reward_mode.as_str())
+     };
+     emitter.spawn_ctrlc_summary_handler();
+@@ -568,7 +572,7 @@ async fn async_main() -> Result<()> {
+
+     let mut blocks_found: u64 = 0;
+     loop {
+-        match run_session(
++        let result = run_session(
+             &args,
+             &pool,
+             reward_mode,
+@@ -580,8 +584,9 @@ async fn async_main() -> Result<()> {
+             Arc::clone(&sampler_state),
+             &emitter,
+         )
+-        .await
+-        {
++        .await;
++        *sampler_state.job.lock().unwrap() = None;
++        match result {
+             Ok(found) => {
+                 blocks_found += found;
+                 if args.max_blocks > 0 && blocks_found >= args.max_blocks {
+@@ -935,6 +940,7 @@ async fn run_session(
+                         // start_hashing_gpu could clear the flag before
+                         // the old thread observed it.
+                         generation.fetch_add(1, Ordering::SeqCst);
++                        *sampler_state.job.lock().unwrap() = None;
+                         pre_block_state = None;
+                         coinbase_ctx = None;
+                         immutable_coinbase = None;
+diff --git a/crates/dinero-sv2-miner/src/main.rs b/crates/dinero-sv2-miner/src/main.rs
+index 832c0dd..2c0c1c7 100644
+--- a/crates/dinero-sv2-miner/src/main.rs
++++ b/crates/dinero-sv2-miner/src/main.rs
+@@ -278,6 +278,27 @@ async fn async_main() -> Result<()> {
+     // directly) — reconnects reuse the same screen/ticker.
+     let stop_flag = Arc::new(AtomicBool::new(false));
+
++    // Share the terminal sampler with Qt, without changing ordinary JSON output.
++    let sampler_state2 = Arc::clone(&sampler_state);
++    let sampler: dinero_miner_ux::fx::HashSampler = Arc::new(move || {
++        let job = sampler_state2.job.lock().ok()?.clone()?;
++        let hint = sampler_state2.nonce_hint.load(Ordering::Relaxed);
++        let share = SubmitSharesDinero {
++            channel_id: 0,
++            sequence_number: 0,
++            job_id: 0,
++            nonce: hint as u32,
++            timestamp: job.timestamp + (hint >> 32),
++            version: job.version,
++        };
++        let header = HeaderAssembly::bytes(&job, &share);
++        Some(dinero_miner_ux::fx::CandidateSample {
++            nonce: hint as u32,
++            hash: HeaderAssembly::hash(&job, &share),
++            header,
++        })
++    });
++
+     let emitter = if matches!(mode, ModeChoice::Fx) {
+         let fx = dinero_miner_ux::fx::FxScreen::new(
+             Box::new(std::io::stdout()),
+@@ -300,29 +321,12 @@ async fn async_main() -> Result<()> {
+         // creates a race where the cursor origin is captured above the logo.
+         fx.print_banner();
+
+-        // Build the real-hash sampler and spawn the ticker below the logo.
+-        let sampler_state2 = Arc::clone(&sampler_state);
+-        let sampler: dinero_miner_ux::fx::HashSampler = Arc::new(move || {
+-            let job = sampler_state2.job.lock().ok()?.clone()?;
+-            let hint = sampler_state2.nonce_hint.load(Ordering::Relaxed);
+-            let share = SubmitSharesDinero {
+-                channel_id: 0,
+-                sequence_number: 0,
+-                job_id: 0,
+-                nonce: hint as u32,
+-                timestamp: job.timestamp + (hint >> 32),
+-                version: job.version,
+-            };
+-            let header = HeaderAssembly::bytes(&job, &share);
+-            Some(dinero_miner_ux::fx::CandidateSample {
+-                nonce: hint as u32,
+-                hash: HeaderAssembly::hash(&job, &share),
+-                header,
+-            })
+-        });
+         fx.spawn_ticker(sampler, Arc::clone(&stop_flag));
+         Emitter::new_fx(fx)
+     } else {
++        if args.json && std::env::var("DINERO_QT_HASH_SAMPLES").as_deref() == Ok("1") {
++            dinero_miner_ux::fx::spawn_json_samples(sampler);
++        }
+         Emitter::new(args.json, human)
+     };
+     emitter.spawn_ctrlc_summary_handler();
+@@ -345,7 +349,7 @@ async fn async_main() -> Result<()> {
+
+     let mut blocks_found: u64 = 0;
+     loop {
+-        match run_session(
++        let result = run_session(
+             &args,
+             &pool,
+             reward_mode,
+@@ -357,8 +361,9 @@ async fn async_main() -> Result<()> {
+             Arc::clone(&sampler_state),
+             &emitter,
+         )
+-        .await
+-        {
++        .await;
++        *sampler_state.job.lock().unwrap() = None;
++        match result {
+             Ok(round_blocks) => {
+                 blocks_found += round_blocks;
+                 if args.max_blocks > 0 && blocks_found >= args.max_blocks {
+@@ -748,6 +753,7 @@ async fn run_session(
+                         // generation, not the legacy cancel flag. Invalidate
+                         // immediately even if the next job is delayed.
+                         generation.fetch_add(1, Ordering::SeqCst);
++                        *sampler_state.job.lock().unwrap() = None;
+                         // New prev hash invalidates pre-block state until
+                         // the pool re-sends it with the next job cycle.
+                         pre_block_state = None;

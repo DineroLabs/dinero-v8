@@ -144,7 +144,8 @@ info "dinero-sv2=${EXPECTED_SV2_HEAD}"
 info "release_tag=${RELEASE_TAG}"
 info "artifacts=${ARTIFACT_ROOT}"
 
-info "building pinned SV2 miners"
+info "building pinned SV2 miners with the Qt sample patch from the frozen desktop source"
+git -C "${WORKTREE_ROOT}/dinero-sv2" apply "${WORKTREE_ROOT}/dinero/tools/patches/sv2-qt-samples.patch"
 cargo build --manifest-path "${WORKTREE_ROOT}/dinero-sv2/Cargo.toml" --release --locked
 SV2_BUILD="${WORKTREE_ROOT}/dinero-sv2/target/release"
 for name in dinero-sv2-miner dinero-sv2-gpu-miner; do

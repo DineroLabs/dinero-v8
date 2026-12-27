@@ -3999,6 +3999,98 @@ Masukkan alamat destinasi:</translation>
         <translation>Tambahan</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>Solo</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 aksara heksadesimal</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Laluan pelombong</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Pilih CPU solo</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Hentikan percubaan semula dan pilih CPU solo tanpa memulakan perlombongan.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>Tiada pelombong GPU yang serasi.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Syer diterima</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Syer ditolak</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>Kolam tidak tersedia. Mencuba semula secara automatik.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Sambungan kolam terputus. Lihat log.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>Pelombong kolam dihentikan. Lihat log.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Semak tetapan kolam</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 menggunakan sambungan tanpa penyulitan.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Pendapatan</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Belum dikelaskan</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Label sebagai</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Buang label</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Import blok kumpulan…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manual</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Menyemak blok…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Hanya ganjaran yang disahkan untuk alamat ini dipaparkan. Import senarai blok kumpulan yang dipercayai atau labelkan ganjaran yang belum dikelaskan.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>Terhad kepada %1 ganjaran terkini dompet.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>Tiada blok kumpulan yang sah ditemui.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>Perlombongan solo (lalai)</translation>
     </message>
@@ -6730,6 +6822,10 @@ Sila cuba lagi.</translation>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>SYER DITERIMA</translation>
     </message>
 </context>
 <context>

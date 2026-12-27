@@ -3999,6 +3999,98 @@ Masukkan alamat tujuan:</translation>
         <translation>Tambahan</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>Solo</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 karakter heksadesimal</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Lokasi penambang</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Pilih CPU solo</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Berhenti mencoba dan pilih CPU solo tanpa memulai penambangan.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>Penambang GPU yang kompatibel tidak tersedia.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Share diterima</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Share ditolak</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>Pool tidak tersedia. Mencoba lagi secara otomatis.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Pool terputus. Lihat log.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>Penambang pool berhenti. Lihat log.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Periksa pengaturan pool</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 memakai koneksi tanpa enkripsi.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Penghasilan</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Belum berlabel</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Tandai sebagai</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Hapus label</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Impor blok pool…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manual</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Memeriksa blok…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Hanya imbalan terkonfirmasi untuk alamat ini yang ditampilkan. Impor daftar blok pool tepercaya atau beri label pada imbalan yang belum berlabel.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>Terbatas pada %1 imbalan terbaru di dompet.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>Tidak ada blok pool yang valid.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>Penambangan solo (default)</translation>
     </message>
@@ -6730,6 +6822,10 @@ Coba lagi.</translation>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>SHARE DITERIMA</translation>
     </message>
 </context>
 <context>

@@ -312,6 +312,33 @@ private Q_SLOTS:
         QVERIFY(maturing->text().startsWith("Maturing: "));
         QCOMPARE(period->text(), QString("found in the last 24 hours"));
 
+        // Both regtest rewards pay one address. Simulate the two worker
+        // records with real hashes and let Qt independently resolve both
+        // heights and verify the coinbase transaction IDs through the daemon.
+        const auto address = firstRows.first().toObject().value("address").toString();
+        QVERIFY(!address.isEmpty());
+        window.edtMiningAddress_->setText(address);
+        QCOMPARE(window.miningPayouts_.size(), 2);
+        for (int i = 0; i < 2; ++i) {
+            const auto row = firstRows.at(i).toObject();
+            QCOMPARE(row.value("address").toString(), address);
+            const int height = row.value("height").toInt();
+            QVERIFY(height > 0);
+            const auto alias = QString("fixture.source.%1").arg(i);
+            rpc->callAs("blockchain.getblockhash", {height}, alias);
+            auto reportedHash = [&]() -> QString {
+                for (const auto& args : replies)
+                    if (args.at(0).toString() == alias) return args.at(1).toJsonValue().toString();
+                return {};
+            };
+            QTRY_COMPARE_WITH_TIMEOUT(reportedHash().size(), 64, 15000);
+            window.rememberMiningBlock(height, reportedHash(), i ? RewardOrigin::Solo : RewardOrigin::Pool);
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(window.pendingPayoutChecks_.isEmpty(), 15000);
+        QCOMPARE(window.miningPayouts_.size(), 2);
+        QCOMPARE(window.miningPayouts_[0].origin, RewardOrigin::Pool);
+        QCOMPARE(window.miningPayouts_[1].origin, RewardOrigin::Solo);
+
         // Switch through the real UI route. The request and response must now
         // belong to the second named wallet; a late first-wallet reply is stale.
         auto* selector = window.cmbWalletSelector_;
@@ -325,6 +352,7 @@ private Q_SLOTS:
         QVERIFY(firstAlias != secondAlias);
         Q_EMIT rpc->rpcResult(firstAlias, firstRows);
         QCOMPARE(headline->text(), QString("Mining rewards unavailable"));
+        QVERIFY(window.miningPayouts_.isEmpty());
         replies.clear();
         window.requestMiningRewards(true);
         QTRY_VERIFY_WITH_TIMEOUT(headline->text().startsWith("1 block · "), 15000);

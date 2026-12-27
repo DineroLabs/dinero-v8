@@ -3999,6 +3999,98 @@ Enter destination address:</source>
         <translation>اضافی</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>تکی</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>۶۴ نویسهٔ شانزده‌شانزدهی</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>مسیر استخراج‌گر</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>انتخاب استخراج تکی با CPU</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>تلاش مجدد را متوقف می‌کند و استخراج تکی با CPU را بدون شروع انتخاب می‌کند.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>استخراج‌گر سازگار با GPU در دسترس نیست.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>سهم‌های پذیرفته‌شده</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>سهم‌های ردشده</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>استخر در دسترس نیست. تلاش مجدد خودکار انجام می‌شود.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>اتصال استخر قطع شد. گزارش را ببینید.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>استخراج‌گر استخر متوقف شد. گزارش را ببینید.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>تنظیمات استخر را بررسی کنید</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 از اتصال رمزگذاری‌نشده استفاده می‌کند.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>درآمد</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>دسته‌بندی نشده</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>برچسب</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>حذف برچسب</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>درون‌ریزی بلوک‌های استخر…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>دستی</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>در حال بررسی بلوک‌ها…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>فقط پاداش‌های تأییدشدهٔ این نشانی نمایش داده می‌شوند. فهرست بلوک‌های یک استخر معتبر را وارد کنید یا پاداش‌های بدون دسته را برچسب بزنید.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>فقط %1 پاداش اخیر کیف پول نمایش داده می‌شود.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>هیچ بلوک معتبر استخر یافت نشد.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>استخراج انفرادی (پیش‌فرض)</translation>
     </message>
@@ -6730,6 +6822,10 @@ Please try again.</source>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>سهم‌های پذیرفته‌شده</translation>
     </message>
 </context>
 <context>

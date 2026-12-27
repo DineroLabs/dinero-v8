@@ -3999,6 +3999,98 @@ Indtast destinationsadresse:</translation>
         <translation>Ekstra</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>Solo</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 hexadecimale tegn</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Sti til miner</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Vælg solo-CPU</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Stopper nye forsøg og vælger solo-CPU uden at starte.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>Ingen kompatibel GPU-miner tilgængelig.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Godkendte shares</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Afviste shares</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>Pool ikke tilgængelig. Prøver igen automatisk.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Forbindelsen til poolen er afbrudt. Se loggen.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>Poolmineren er stoppet. Se loggen.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Kontrollér poolindstillinger</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 bruger en ukrypteret forbindelse.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Indtjening</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Ikke tildelt</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Markér som</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Fjern mærke</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Importér poolblokke…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manuel</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Kontrollerer blokke…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Kun bekræftede belønninger for denne adresse vises. Importér en pålidelig liste over poolblokke, eller mærk belønninger uden kategori.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>Begrænset til de seneste %1 belønninger i tegnebogen.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>Ingen gyldige poolblokke fundet.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>Solomining (standard)</translation>
     </message>
@@ -6730,6 +6822,10 @@ Prøv igen.</translation>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>GODKENDTE SHARES</translation>
     </message>
 </context>
 <context>

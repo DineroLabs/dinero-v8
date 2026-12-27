@@ -3999,6 +3999,98 @@ Add meg a célcímet:</translation>
         <translation>Egyéb</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>Szóló</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 hexadecimális karakter</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Bányász elérési útja</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Szóló CPU kiválasztása</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Leállítja a próbálkozásokat, és indítás nélkül választja ki a szóló CPU-t.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>Nincs kompatibilis GPU-bányász.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Elfogadott részek</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Elutasított részek</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>A pool nem érhető el. Automatikus újrapróbálkozás.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Megszakadt a kapcsolat a poollal. Lásd a naplót.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>A pool bányásza leállt. Lásd a naplót.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Ellenőrizze a pool beállításait</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>A Stratum V1 titkosítatlan kapcsolatot használ.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Bevétel</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Besorolatlan</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Megjelölés</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Címke törlése</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Poolblokkok importálása…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Kézi</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Blokkok ellenőrzése…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Csak a címhez tartozó megerősített jutalmak láthatók. Importáljon megbízható poolblokklistát, vagy címkézze a besorolatlan jutalmakat.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>A tárca legutóbbi %1 jutalmára korlátozva.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>Nem található érvényes poolblokk.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>Egyéni bányászat (alapértelmezett)</translation>
     </message>
@@ -6730,6 +6822,10 @@ Próbáld újra.</translation>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>ELFOGADOTT RÉSZEK</translation>
     </message>
 </context>
 <context>

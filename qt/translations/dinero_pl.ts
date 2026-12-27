@@ -6624,6 +6624,98 @@ Wpisz adres docelowy:</translation>
         <translation>Dodatkowe</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>Solo</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 znaki szesnastkowe</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Ścieżka programu</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Wybierz CPU solo</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Kończy próby i wybiera CPU solo bez uruchamiania wydobycia.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>Brak zgodnej koparki GPU.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Przyjęte udziały</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Odrzucone udziały</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>Pula niedostępna. Ponawianie automatyczne.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Utracono połączenie z pulą. Sprawdź dziennik.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>Koparka puli zatrzymana. Sprawdź dziennik.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Sprawdź ustawienia puli</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 korzysta z nieszyfrowanego połączenia.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Zarobki</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Bez kategorii</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Oznacz jako</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Usuń etykietę</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Importuj bloki puli…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Ręcznie</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Sprawdzanie bloków…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Pokazano tylko potwierdzone nagrody dla tego adresu. Zaimportuj listę bloków z zaufanej puli lub oznacz nagrody bez kategorii.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>Ograniczono do %1 ostatnich nagród portfela.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>Nie znaleziono prawidłowych bloków puli.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>Kopanie solo (domyślne)</translation>
     </message>
@@ -11859,6 +11951,10 @@ Kod: %1</translation>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>PRZYJĘTE UDZIAŁY</translation>
     </message>
 </context>
 <context>

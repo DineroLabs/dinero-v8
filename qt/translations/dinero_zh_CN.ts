@@ -6624,6 +6624,98 @@ Enter destination address:</source>
         <translation>其他</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>单挖</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 个十六进制字符</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>矿工程序路径</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>选择 CPU 单挖</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>停止重试并选择 CPU 单挖，不会自动开始挖矿。</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>没有兼容的 GPU 矿工程序。</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>已接受份额</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>已拒绝份额</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>矿池不可用。正在自动重试。</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>矿池连接已断开。请查看日志。</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>矿池矿工程序已停止。请查看日志。</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>检查矿池设置</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 使用未加密的连接。</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>收益</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>未分类</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>标记为</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>清除标签</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>导入矿池区块…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>手动</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>正在核对区块…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>仅显示此地址已确认的奖励。请导入可信矿池的区块列表，或手动标记未分类的奖励。</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>仅显示钱包最近的 %1 笔奖励。</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>未找到有效的矿池区块。</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>独立挖矿（默认）</translation>
     </message>
@@ -11859,6 +11951,10 @@ Code: %1</source>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>已接受份额</translation>
     </message>
 </context>
 <context>

@@ -6631,6 +6631,98 @@ Introduce la dirección de destino:</translation>
         <translation>Adicional</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>Solo</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 caracteres hexadecimales</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Ruta del minero</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Elegir CPU en solitario</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Detiene los reintentos y selecciona la CPU en solitario sin iniciar la minería.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>No hay un minero de GPU compatible.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Participaciones aceptadas</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Participaciones rechazadas</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>Pool no disponible. Reintentando automáticamente.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Pool desconectado. Consulta el registro.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>El minero del pool se detuvo. Consulta el registro.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Revisa la configuración del pool</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 utiliza una conexión sin cifrar.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Ganancias</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Sin clasificar</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Marcar como</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Quitar etiqueta</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Importar bloques del pool…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manual</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Verificando bloques…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Solo se muestran recompensas confirmadas para esta dirección. Importa una lista de bloques de un pool de confianza o etiqueta las recompensas sin clasificar.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>Se muestran las últimas %1 recompensas de la cartera.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>No se encontraron bloques de pool válidos.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>Minería en solitario (predeterminada)</translation>
     </message>
@@ -11875,6 +11967,10 @@ Código: %1</translation>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>PARTICIPACIONES ACEPTADAS</translation>
     </message>
 </context>
 <context>
