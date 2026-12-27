@@ -305,13 +305,15 @@ def lost(owner, miner):
     assert balance(owner, 3) == (have, 0, 0, 0) and owner.rpc("getrawmempool") == []
     print("PASS a payment waits through a chain switch and is mined after the notes that it needs", flush=True)
 
+    # The node drops it six blocks after the first look that finds it unusable.
+    # That look can come before or after the two blocks of the switch.
     deposit, payment, _ = switch(3, 150000)
-    for _ in range(4):
+    for _ in range(3):
         miner.mine(public)
     follow(owner, miner, miner.rpc("getblockcount"))
     time.sleep(3)  # The node looks once a second.
     assert payment in owner.rpc("getrawmempool")
-    for _ in range(2):
+    for _ in range(3):
         miner.mine(public)
     follow(owner, miner, miner.rpc("getblockcount"))
     owner.wait(lambda: owner.rpc("getrawmempool") == [deposit], "the end of the lost payment")
