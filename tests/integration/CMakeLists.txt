@@ -2020,7 +2020,7 @@ endif()
 
 if(UNIX)
     add_test(NAME IntegrationPortRange COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/test_port_alloc.sh)
-    set_tests_properties(IntegrationPortRange PROPERTIES LABELS "integration;harness" TIMEOUT 120)
+    set_tests_properties(IntegrationPortRange PROPERTIES LABELS "harness" TIMEOUT 120)
 endif()
 
 # CSN shielded REORG invertibility (the e2e teeth). A stateless node must survive
