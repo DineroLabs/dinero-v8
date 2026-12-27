@@ -1970,11 +1970,11 @@ TEST(WalletOutgoingHistory, ExpiredPrivatePaymentIsNotWaiting) {
     exec("CREATE TABLE transactions(wallet_id INTEGER,txid TEXT,category TEXT,height INTEGER)");
     exec("INSERT INTO transactions VALUES(1,'old','shield',0),(1,'mined','send',7),(1,'in','receive',0)");
     EXPECT_TRUE(Wallet::HasUnminedOutgoing(raw));EXPECT_TRUE(Wallet::HasUnminedOutgoing(raw,1));
-    EXPECT_FALSE(Wallet::HasUnminedOutgoing(raw,2));EXPECT_TRUE(Wallet::ExpiredPrivateTransactions(raw).empty());
+    EXPECT_FALSE(Wallet::HasUnminedOutgoing(raw,2));EXPECT_TRUE(Wallet::ExpiredTransactions(raw).empty());
     exec("CREATE TABLE orchard_expired_v1(operation_id BLOB,account INTEGER,shield INTEGER,txid TEXT)");
     exec("INSERT INTO orchard_expired_v1 VALUES(x'01',3,1,'old'),(x'02',3,0,'')");
     EXPECT_FALSE(Wallet::HasUnminedOutgoing(raw));EXPECT_FALSE(Wallet::HasUnminedOutgoing(raw,1));
-    EXPECT_EQ(Wallet::ExpiredPrivateTransactions(raw),std::set<std::string>{"old"});
+    EXPECT_EQ(Wallet::ExpiredTransactions(raw),std::set<std::string>{"old"});
     exec("INSERT INTO transactions VALUES(1,'new','shield',0)");
     EXPECT_TRUE(Wallet::HasUnminedOutgoing(raw));EXPECT_TRUE(Wallet::HasUnminedOutgoing(raw,1));
 }

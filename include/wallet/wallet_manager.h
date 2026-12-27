@@ -933,7 +933,7 @@ public:
     static constexpr const char* kExpiredPaymentTable=
         "CREATE TABLE IF NOT EXISTS orchard_expired_v1(operation_id BLOB PRIMARY KEY CHECK(length(operation_id)=32),"
         "account INTEGER NOT NULL,shield INTEGER NOT NULL,txid TEXT NOT NULL) WITHOUT ROWID"; // No txid: never signed.
-    static std::set<std::string> ExpiredPrivateTransactions(sqlite3*);
+    static std::set<std::string> ExpiredTransactions(sqlite3*, bool private_ones = true);
     // Whether an outgoing payment still waits for a block. An expired one does not.
     static bool HasUnminedOutgoing(sqlite3*, std::optional<int> wallet_id = std::nullopt);
     std::vector<TransactionInfo> getTransactionHistory(int limit = 100, int offset = 0) const;

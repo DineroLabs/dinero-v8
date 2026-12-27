@@ -129,3 +129,33 @@ TEST_F(WalletFinishedPayments, AFailedWriteChangesNothing) {
     EXPECT_EQ(envelope(db()),stored);EXPECT_EQ(list().size(),1u);EXPECT_FALSE(history(Id(lost)).expired);
     sql(db(),"DROP TRIGGER refuse_expired");EXPECT_EQ(release(),1u);
 }
+TEST_F(WalletFinishedPayments, APaymentTooLargeForABlockFreesItsCoins) {
+    // Nothing refused such a payment before it was stored. No block can take it.
+    struct Restore {dinero::ChainParams before=dinero::Params();~Restore(){dinero::MutableParams()=before;}} restore;
+    auto large=coins('1');const auto small=coins('2');const auto coin=large.selected_utxos[1];
+    for(uint32_t vout=100;vout<1040;++vout) {
+        large.selected_utxos.push_back(coin);large.selected_utxos.back().vout=vout;
+        large.tx.vin.push_back(large.tx.vin[1]);large.tx.vin.back().prevout.vout=vout;
+    }
+    large.tx.vout[0].value=dinero::AmountUna::Una(large.tx.vout[0].value.GetUna()+940*coin.value.GetUna());
+    listed(large);listed(small);
+    ASSERT_GT(service->get().getPendingPayments()[0].signed_body.size(),100000u);
+    dinero::SelectParams(dinero::Chain::REGTEST);
+    dinero::MutableParams().orchard_activation_height=101;dinero::MutableParams().orchard_branch_id=0x12345678;
+    at(199);EXPECT_EQ(release(),0u);EXPECT_TRUE(held(coin));EXPECT_EQ(list().size(),2u); // The limit is 99 blocks old.
+    at(200);EXPECT_EQ(release(),1u);EXPECT_EQ(dead,std::set<std::string>{Id(large)});EXPECT_EQ(list(),std::vector<std::string>{Id(small)});
+    EXPECT_FALSE(held(coin));EXPECT_FALSE(held(large.selected_utxos.back()));EXPECT_TRUE(held(small.selected_utxos[0]));
+    EXPECT_TRUE(history(Id(large)).expired);EXPECT_FALSE(history(Id(small)).expired);
+}
+TEST_F(WalletFinishedPayments, ThePrivateFindingsCountOnceTheSwitchIsDeep) {
+    // The private side lets go of an old-format deposit ten blocks after the
+    // switch. A shorter branch may still mine it, and then what it paid back.
+    struct Restore {dinero::ChainParams before=dinero::Params();~Restore(){dinero::MutableParams()=before;}} restore;
+    const auto waiting=coins('1');listed(waiting);const auto deposit=waiting.selected_utxos[0].GetTxIdHex();missing(deposit);at(0);
+    sql(db(),dinero::WalletManager::kExpiredPaymentTable);
+    sql(db(),"INSERT INTO orchard_expired_v1(operation_id,account,shield,txid) VALUES(X'"+std::string(64,'7')+"',0,1,'"+deposit+"')");
+    dinero::SelectParams(dinero::Chain::MAINNET);
+    const int start=int(dinero::consensus::kDineroMainnetHeight);
+    for(const int height:{start-1,start+10,start+98}){at(height);EXPECT_EQ(release(),0u)<<height;EXPECT_EQ(list().size(),1u);EXPECT_TRUE(held(waiting.selected_utxos[1]));}
+    at(start+99);EXPECT_EQ(release(),1u);EXPECT_TRUE(list().empty());EXPECT_FALSE(held(waiting.selected_utxos[1]));
+}

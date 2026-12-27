@@ -18,6 +18,9 @@
 #include "wallet/hd_paths.h"
 #include "common/address_script_builder.h" // For BuildScriptPubKeyFromAddress
 #include "consensus/chainparams.h"       // For GetActiveChain
+#include "consensus/dinero_shielded_release.h"
+#include "consensus/limits.h"
+#include "consensus/orchard_profile.h"
 #include "wallet/descriptor_store.h"  // Phase 3C: For descriptor-based address generation
 // #include "lightning/lightning_service.h"  // DISABLED: Lightning is standalone
 #include "sqlite_open.h"
@@ -6372,7 +6375,14 @@ size_t WalletManager::DatabaseLease::ReleaseFinishedPayments(
     };
     // Payments that no block can take any more. What they would have paid back
     // does not exist either, so a payment that uses it is dead as well.
-    auto gone=ExpiredPrivateTransactions(db_);std::set<std::string> dead;
+    // The private side lets go of an old-format payment sooner than kDepth
+    // after the switch. Its findings count here once the switch is that deep.
+    const bool findings=consensus::DineroShieldedHeight(Params())==consensus::kDineroUnscheduled ||
+        (height>=kDepth && consensus::DineroShieldedActive(consensus::ShieldedNetworkCode(Params()),uint32_t(height-kDepth+1)));
+    auto gone=ExpiredTransactions(db_,findings);std::set<std::string> dead;
+    // Since Orchard a transaction above this size makes its block invalid.
+    const bool size_limit=height>=kDepth && consensus::OrchardActiveForHeight(Params(),uint32_t(height-kDepth+1));
+    const auto too_large=[&](const PendingPayment& p){return size_limit && p.signed_body.size()>consensus::MAX_TX_SIZE;};
     const auto lost=[&](const PendingPayment& p,const PendingPaymentInput& in) {
         IssuedStatement q(db_,"SELECT is_spent,COALESCE(spent_txid,''),COALESCE(spent_height,0) FROM utxos WHERE wallet_id=? AND txid=? AND vout=?");
         q.Int(1,owner_.current_wallet_id_);q.Text(2,in.txid);q.Int(3,in.vout);
@@ -6390,8 +6400,8 @@ size_t WalletManager::DatabaseLease::ReleaseFinishedPayments(
     for(bool again=true;again;) {
         again=false;
         for(const auto& p:records)
-            if(!gone.contains(p.txid) && mined_at(p)<=0 &&
-               std::any_of(p.inputs.begin(),p.inputs.end(),[&](const auto& in){return lost(p,in);})) {
+            if(!gone.contains(p.txid) && mined_at(p)<=0 && (too_large(p) ||
+               std::any_of(p.inputs.begin(),p.inputs.end(),[&](const auto& in){return lost(p,in);}))) {
                 gone.insert(p.txid);dead.insert(p.txid);again=true;
             }
     }
@@ -8861,11 +8871,12 @@ WalletManager::Balance WalletManager::getScriptPubKeyBalance(const std::string& 
 }
 
 // Transaction history methods - uses wallet transaction table with real data
-std::set<std::string> WalletManager::ExpiredPrivateTransactions(sqlite3* db) {
+std::set<std::string> WalletManager::ExpiredTransactions(sqlite3* db, bool private_ones) {
     std::set<std::string> result;
     if (!tableExists(db, "orchard_expired_v1")) return result;
     sqlite3_stmt* raw = nullptr;
-    if (sqlite3_prepare_v2(db, "SELECT txid FROM orchard_expired_v1 WHERE txid<>''", -1, &raw, nullptr) != SQLITE_OK)
+    if (sqlite3_prepare_v2(db, private_ones ? "SELECT txid FROM orchard_expired_v1 WHERE txid<>''"
+            : "SELECT txid FROM orchard_expired_v1 WHERE txid<>'' AND account<0", -1, &raw, nullptr) != SQLITE_OK)
         throw std::runtime_error("Expired payment record unavailable");
     std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> rows(raw, sqlite3_finalize);
     int rc;
@@ -8876,7 +8887,7 @@ std::set<std::string> WalletManager::ExpiredPrivateTransactions(sqlite3* db) {
 }
 
 bool WalletManager::HasUnminedOutgoing(sqlite3* db, std::optional<int> wallet_id) {
-    const auto expired = ExpiredPrivateTransactions(db);
+    const auto expired = ExpiredTransactions(db);
     sqlite3_stmt* raw = nullptr;
     if (sqlite3_prepare_v2(db, "SELECT txid FROM transactions WHERE height=0 AND category IN ('send','shield','unshield')"
             " AND (?1 IS NULL OR wallet_id=?1)", -1, &raw, nullptr) != SQLITE_OK)
@@ -8921,7 +8932,7 @@ std::vector<WalletManager::TransactionInfo> WalletManager::getTransactionHistory
         LIMIT ? OFFSET ?
     )";
 
-    const auto expired = ExpiredPrivateTransactions(db_);
+    const auto expired = ExpiredTransactions(db_);
     if (!SqlLog::prepare(&stmt, db_, sql, "tx-history-get-real"))
         throw std::runtime_error("Transaction history query unavailable");
     std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> statement(stmt, sqlite3_finalize);

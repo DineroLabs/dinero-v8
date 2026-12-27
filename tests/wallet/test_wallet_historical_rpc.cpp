@@ -1,3 +1,4 @@
+#include "consensus/dinero_shielded_profile.h"
 #include "vault/wallet_withdrawal_dispatch.h"
 #include "vault/state_snapshot.h"
 #include "rpc/wallet_request_dispatch.h"
