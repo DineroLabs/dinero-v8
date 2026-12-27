@@ -25,8 +25,8 @@ def reviewed_defaults(root=ROOT, private_regtest=False):
                 evidence='reviewed source defaults, NOT runtime attestation', source_sha256=actual,
                 dnorst02_activation_height=dict(mainnet=150000, testnet=4294967295, regtest=4294967295),
                 orchard_activation_height=dict(mainnet=150000, testnet=4294967295, regtest=102 if private_regtest else 4294967295),
-                private_migration_height=dict(mainnet=230000, testnet=4294967295, regtest=120 if private_regtest else 4294967295),
-                private_withdrawal_height=dict(mainnet=230002, testnet=4294967295, regtest=122 if private_regtest else 4294967295),
+                private_migration_height=dict(mainnet=250000, testnet=4294967295, regtest=120 if private_regtest else 4294967295),
+                private_withdrawal_height=dict(mainnet=250002, testnet=4294967295, regtest=122 if private_regtest else 4294967295),
                 coinbase_structure_activation_height=dict(mainnet=1, testnet=4294967295, regtest=1),
                 never_activation_height=4294967295)
     if private_regtest:

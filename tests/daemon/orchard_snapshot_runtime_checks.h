@@ -3595,7 +3595,7 @@ TEST(OrchardSnapshotRuntime, QueuedDownloadedHeaderIsRevalidatedWithoutSelectedP
     EXPECT_EQ(source.f.db.getTip()->hash,tip->hash);EXPECT_EQ(source.f.db.getValidatedTip()->hash,tip->hash);
 }
 
-TEST(OrchardSnapshotRuntime, CompactPreloadedHeadersDeferImportUntilStart) {
+inline void CheckCompactPreloadedHeaders(bool below_minimum_work) {
     using namespace consensus;
     struct ConfigScope {
         std::string profile=GetConfig().sync_profile;
@@ -3613,6 +3613,7 @@ TEST(OrchardSnapshotRuntime, CompactPreloadedHeadersDeferImportUntilStart) {
     for(const auto& historical:source.f.blocks)ASSERT_TRUE(headers->AddHeader(historical.header));
     ASSERT_TRUE(headers->AddHeader(block->Header()));
     source.f.service->setHeaderChainSelector(headers);
+    const auto child=SolveCatalogTemplate(assembler.CreateOrchardBlock(OrchardMiningPayout));ASSERT_TRUE(child);
     shielded_store_fixture::TempDir directory;
     const auto snapshot=directory.path/"compact.v6";
     const auto exported=source.f.service->ExportSnapshot(snapshot,true);
@@ -3646,13 +3647,35 @@ TEST(OrchardSnapshotRuntime, CompactPreloadedHeadersDeferImportUntilStart) {
     service->TryDeferredSnapshotBootstrap();
     EXPECT_TRUE(service->IsSnapshotBootstrapPending());
     EXPECT_EQ(service->GetActiveTip(),nullptr);
+    if(below_minimum_work) // Exactly the work that the next block brings.
+        MutableParams().nMinimumChainWork=(headers->GetBestHeaderValue()->chainwork+GetBlockProof(child->Header().difficulty)).GetHex();
     ASSERT_TRUE(service->Start());
-    ASSERT_FALSE(service->IsSnapshotBootstrapPending());
+    if(below_minimum_work) {
+        // The base is known and buried, but this chain has too little work so
+        // far: the snapshot waits. Nothing gives it up, a manual load neither.
+        const std::string reason="minimum chain work";
+        for(unsigned i=0;i<2;++i) {
+            service->TryDeferredSnapshotBootstrap();
+            ASSERT_TRUE(service->IsSnapshotBootstrapPending());ASSERT_FALSE(service->IsInSafeMode());
+            ASSERT_EQ(service->GetActiveTip()->height,0u);
+            const auto manual=i?service->LoadSnapshotFromRpc(snapshot):service->LoadSnapshot(snapshot);
+            EXPECT_FALSE(manual.success);EXPECT_NE(manual.error_message.find(reason),std::string::npos)<<manual.error_message;
+        }
+        // A base that was accepted before is read again whatever the headers say.
+        const auto damaged=directory.path/"damaged";{std::ofstream out(damaged);out<<"x";}
+        const auto again=service->LoadSnapshot(damaged,true);
+        EXPECT_FALSE(again.success);EXPECT_EQ(again.error_message.find(reason),std::string::npos)<<again.error_message;
+        ASSERT_TRUE(headers->AddHeader(child->Header()));
+        service->TryDeferredSnapshotBootstrap();
+    }
+    ASSERT_FALSE(service->IsSnapshotBootstrapPending());ASSERT_FALSE(service->IsInSafeMode());
     ASSERT_NE(service->GetActiveTip(),nullptr);
     EXPECT_EQ(service->GetActiveTip()->hash,block->Header().GetHash());
     const auto selected=service->getUtreexoRpcSnapshot();ASSERT_TRUE(selected.ok());
     EXPECT_TRUE(selected->compact);
 }
+TEST(OrchardSnapshotRuntime, CompactPreloadedHeadersDeferImportUntilStart) {CheckCompactPreloadedHeaders(false);}
+TEST(OrchardSnapshotRuntime, ASnapshotWaitsForTheMinimumChainWork) {CheckCompactPreloadedHeaders(true);}
 
 TEST(OrchardSnapshotRuntime, ActualServiceBootstrapExportAndRestartBothProfiles) {
     using namespace consensus;using Access=OrchardSnapshotStoreTestAccess;

@@ -4,7 +4,7 @@ Start here. This file says what to review, at which revision, what is already
 known and what is not. No independent cryptographer has reviewed this protocol.
 The code was written with AI assistants, and so were the internal reviews in this
 folder. Every build with the Orchard backend contains the pool. A network uses it only
-from the block that `DineroShieldedHeight` names: 230,000 on mainnet, none on public
+from the block that `DineroShieldedHeight` names: 250,000 on mainnet, none on public
 testnet. A separate test build starts it on regtest.
 
 ## 1. What is being asked
@@ -261,7 +261,7 @@ Tests with chosen inputs cannot show soundness. We know of these gaps:
 ## 9. What starts the pool on a network
 
 `DineroShieldedHeight` in `include/consensus/dinero_shielded_profile.h` is the only
-source of the first block, and withdrawals start two blocks later. It returns 230,000
+source of the first block, and withdrawals start two blocks later. It returns 250,000
 for mainnet. The start follows from the height, not from a build option, so every
 program with the pool changes over at the same block.
 

@@ -2,7 +2,7 @@
 #include <cstdint>
 namespace dinero::consensus {
 inline constexpr uint32_t kDineroShieldedUpgrade=0x32304e44; // DN02 in wire order
-inline constexpr uint32_t kDineroMainnetHeight=230000;
+inline constexpr uint32_t kDineroMainnetHeight=250000;
 inline constexpr uint32_t kDineroRegtestHeight=120;
 inline constexpr uint32_t kDineroUnscheduled=UINT32_MAX;
 // The only source of the first block of the pool, by network code (0 mainnet,

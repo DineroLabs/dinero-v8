@@ -973,6 +973,9 @@ public:
     // chain; give up (→ full IBD) if headers passed the base height without it.
     // Safe no-op when no bootstrap is pending.
     void TryDeferredSnapshotBootstrap();
+    // False while the best header chain has less work than Params().nMinimumChainWork.
+    // No snapshot is loaded then: a chain with little work may not hand over its coins.
+    bool HeadersReachMinimumWork() const;
 
     // Check if node services are ready (RPC, mining, wallets)
     bool AreServicesReady() const;

@@ -201,11 +201,12 @@ static ChainParams g_mainnet = {
     //
     // ENFORCEMENT: See src/daemon/block_acceptor.cpp:1048-1061
     // ───────────────────────────────────────────────────────────────────────────
-    // 4d-1: set to the cumulative chainwork at height 13000 (== assumeValidHeight),
-    // well behind the live tip (h~32600+), so the real chain far exceeds it while
-    // an adversarial low-work chain cannot reach it. Gated on the best HEADER
+    // Set to the cumulative chainwork at height 210111, block
+    // 0000001509aec43c7d13a2db60c9089fac31c2f3ce34c3e944083068b89691da (the base
+    // of the published snapshot), well behind the live tip. Gated on the best HEADER
     // chain's total work (header-sync download/activation trigger), NOT per-block,
-    // so the real chain's early sub-threshold blocks still connect. Also satisfies
+    // so the real chain's early sub-threshold blocks still connect. A snapshot is
+    // loaded only once that chain reaches it. Also satisfies
     // the AssumeValid safety precondition (assumeValidHeight=13000).
     //
     // FORMAT: bare 64-char hex, NO "0x" prefix. CompareChainwork() requires exactly
@@ -213,7 +214,7 @@ static ChainParams g_mainnet = {
     // "0x"-prefixed value is 66 chars and makes CompareChainwork return 0 (invalid),
     // silently disabling the gate. (This was the prior latent bug — the value was
     // both zero AND 0x-prefixed.)
-    .nMinimumChainWork = "000000000000000000000000000000000000000000000000000001198ed06efa",  // chainwork@13000 (bare 64-hex)
+    .nMinimumChainWork = "0000000000000000000000000000000000000000000000000001c687584dfd0e",  // chainwork@210111 (bare 64-hex)
 
     // ───────────────────────────────────────────────────────────────────────────
     // F.10.9: AssumeValid Optimization (IBD Performance)

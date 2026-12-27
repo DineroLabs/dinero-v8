@@ -132,6 +132,6 @@ These packages are licensed under MIT or Apache-2.0. Their copyright notices nam
 
 ## Status
 
-On mainnet the Dinero protocol starts at block 230,000. Public testnet has no first block for it.
+On mainnet the Dinero protocol starts at block 250,000. Public testnet has no first block for it.
 
 No independent cryptographer has reviewed the new composition of two circuits. The review package is [audit/EXTERNAL_REVIEW.md](audit/EXTERNAL_REVIEW.md), and findings are welcome. Watch-only wallets and external signers are not supported for private coins.

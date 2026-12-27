@@ -18071,6 +18071,19 @@ bool ChainstateService::HasPersistedActiveSnapshotBase(
            lifecycle.snapshot_base_height == base_height;
 }
 
+namespace {
+constexpr const char* kBelowMinimumWork =
+    "Block headers do not reach the minimum chain work of this release yet; retry after they are downloaded";
+}
+
+bool ChainstateService::HeadersReachMinimumWork() const {
+    const auto& minimum = Params().nMinimumChainWork;
+    if (minimum.empty()) return true;
+    if (!header_chain_selector_) return false;
+    const auto best = header_chain_selector_->GetBestHeaderValue();
+    return best && CompareChainwork(best->chainwork.GetHex(), minimum) >= 0;
+}
+
 consensus::SnapshotImportResult ChainstateService::LoadSnapshotFromRpc(
     const std::filesystem::path& snapshot_path) {
     using State = SnapshotBootstrapState;
@@ -18116,6 +18129,10 @@ consensus::SnapshotImportResult ChainstateService::LoadSnapshotFromRpc(
         preview.block_height != snapshot_bootstrap_base_height_ ||
         preview.block_hash != snapshot_bootstrap_base_hash_)
         return refuse("Manual snapshot differs from the configured bootstrap base");
+
+    // A refusal after the claim would give the configured snapshot up for good.
+    if (!HeadersReachMinimumWork())
+        return refuse(kBelowMinimumWork);
 
     State expected = State::Pending;
     if (!snapshot_bootstrap_state_.compare_exchange_strong(expected, State::Loading))
@@ -18174,6 +18191,13 @@ consensus::SnapshotImportResult ChainstateService::LoadSnapshot(
         result.error_message =
             "node is in assumeutxo fatal_mismatch state; operator reset required "
             "(blockchain.resetassumeutxofatal or wipe datadir)";
+        logger_->error("[LoadSnapshot] " + result.error_message);
+        return result;
+    }
+
+    // A base that this node accepted before is only read again: never refuse it.
+    if (!persisted_base_rehydrate && !HeadersReachMinimumWork()) {
+        result.error_message = kBelowMinimumWork;
         logger_->error("[LoadSnapshot] " + result.error_message);
         return result;
     }
@@ -32511,6 +32535,7 @@ void ChainstateService::TryDeferredSnapshotBootstrap() {
     if (snapshot_bootstrap_state_.load() != SnapshotBootstrapState::Pending) {
         return;  // inactive / already loading / loaded / fell back — safe no-op
     }
+    if (!HeadersReachMinimumWork()) return; // Keep downloading headers.
 
     const bool base_header_known = header_chain_selector_ &&
         header_chain_selector_->ContainsHeader(snapshot_bootstrap_base_hash_);
