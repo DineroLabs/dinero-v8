@@ -2003,9 +2003,15 @@ std::optional<uint64_t> ShieldVirtualSizeBound(std::span<const orchard::Resolved
     const std::vector<orchard::TransparentOutput> transparent(outputs.begin(),outputs.end());
     // A bundle has at least two actions; a shield spends no note.
     const auto actions=static_cast<uint32_t>(std::max<size_t>(payments,2));
-    const uint64_t weight=3*uint64_t(orchard::EnvelopeBytesForActions(bare,transparent,fee,actions))+
-        uint64_t(orchard::EnvelopeBytesForActions(signed_inputs,transparent,fee,actions));
-    return (weight+3)/4;
+    try{
+        const uint64_t weight=3*uint64_t(orchard::EnvelopeBytesForActions(bare,transparent,fee,actions))+
+            uint64_t(orchard::EnvelopeBytesForActions(signed_inputs,transparent,fee,actions));
+        return (weight+3)/4;
+    }catch(const std::invalid_argument&){
+        // Above the size of a transaction, which is about 780 coins.
+        if(inputs.size()<700)throw;
+        throw std::runtime_error("Too many coins for one deposit. Nothing was sent. Deposit a smaller amount, and the rest with another deposit.");
+    }
 }
 void RequireShieldFeeRateBeforeChange(std::span<const orchard::ResolvedInput> inputs,bool has_change,
         size_t payments,uint64_t fee,double min_fee_rate){

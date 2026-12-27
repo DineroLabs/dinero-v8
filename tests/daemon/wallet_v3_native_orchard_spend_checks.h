@@ -1899,6 +1899,14 @@ TEST(WalletV3NativeOrchardSpend, ShieldSizeBoundKnowsOnlyTheCoinsTheSignerSigns)
     EXPECT_EQ(wallet::ShieldVirtualSizeBound(one,change,2,10000),a);     // two actions either way
     EXPECT_GT(*wallet::ShieldVirtualSizeBound(one,change,3,10000),*a);
     EXPECT_FALSE(wallet::ShieldVirtualSizeBound(unknown,change,1,10000));
+    // More coins than one transaction can take are refused, before anything is reserved.
+    std::vector<orchard::ResolvedInput> many;
+    for(uint32_t n=0;n<900;++n){many.push_back(coin(1,taproot));many.back().output_index=n;}
+    const auto refusal=[&](size_t count)->std::string{
+        try{const auto size=wallet::ShieldVirtualSizeBound(std::span(many).first(count),change,1,10000);return size?"":"unknown";}
+        catch(const std::exception& e){return e.what();}
+    };
+    EXPECT_EQ(refusal(750),"");EXPECT_EQ(refusal(900).rfind("Too many coins for one deposit. Nothing was sent.",0),0u)<<refusal(900);
 }
 
 } // namespace dinero
