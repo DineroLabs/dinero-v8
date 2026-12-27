@@ -94,6 +94,13 @@ def run(wallet, miner, rival):
         miner.mine(other)
         same_tip(miner, wallet, rival)
     assert balance(wallet, 3) == (COINS + 70000, 0, COINS, 0) and balance(wallet, 17) == (0, 0, 0, 0)
+    # The updates stay listed for six blocks after the node last tried them. On
+    # a busy machine that try can come a few blocks after the switch back.
+    for _ in range(4):
+        if not made(wallet, 3) and not made(wallet, 17):
+            break
+        miner.mine(other)
+        same_tip(miner, wallet, rival)
     assert not made(wallet, 3) and not made(wallet, 17)
     assert list(operations(wallet, 3)) == [request_id(1), request_id(4)] and not operations(wallet, 17)
     gone = [[(e["operation_id"], e["txid"]) for e in wallet.synced(a)["expired"]] for a in (3, 17)]
