@@ -905,7 +905,9 @@ public:
         uint64_t pq_confirmed_una = 0;
         std::map<std::string, double> available_by_script;
     };
-    BalanceSummary getBalanceSummary(const std::string& expected_wallet = {}) const;
+    // `held`: coins ("txid:vout") that something outside of this list of payments reserves.
+    BalanceSummary getBalanceSummary(const std::string& expected_wallet = {},
+                                     const std::set<std::string>& held = {}) const;
     Balance getBalance(const void* mempool_ptr = nullptr) const;
     Balance getAddressBalance(const std::string& address, const void* mempool_ptr = nullptr) const;
     Balance getScriptPubKeyBalance(const std::string& script_pubkey, const void* mempool_ptr = nullptr) const;

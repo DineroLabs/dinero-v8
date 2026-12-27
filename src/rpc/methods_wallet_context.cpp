@@ -42,6 +42,7 @@
 #include "wallet/runtime_wallet_balance.h"
 #if DINERO_WALLET_RAW_ORCHARD
 #include "wallet/runtime_ordinary_tip.h"
+#include "wallet/orchard_held_coins.h"
 #include "orchard_transaction.h"
 #endif
 #include "wallet/hd_wallet.h"
@@ -889,11 +890,22 @@ static auto ReadWithCurrentLegacyTransparentTip(
 #endif
 }
 
+// The coins of deposits into private accounts that wait. They are read once for
+// a request: a payment takes other coins, and the balance shows them as locked.
+static std::set<std::string> HeldByDeposits(dinero::WalletManager& wallet) {
+#if DINERO_WALLET_RAW_ORCHARD
+    return dinero::wallet::CoinsHeldByDeposits(wallet);
+#else
+    (void)wallet;
+    return {};
+#endif
+}
+
 static dinero::WalletManager::BalanceSummary ReadCurrentWalletBalanceSummary(
     const ExecutionContext& ctx, const std::shared_ptr<dinero::WalletService>& service) {
     return ReadWithCurrentLegacyTransparentTip(ctx, service,
         [](dinero::WalletManager& wallet, const std::string& name) {
-            return wallet.getBalanceSummary(name);
+            return wallet.getBalanceSummary(name, HeldByDeposits(wallet));
         });
 }
 
@@ -2756,11 +2768,13 @@ din::Json rpc_context_wallet_listunspent(const ExecutionContext& ctx, const din:
             for(auto& coin:utxos){coin.confirmations=0;coin.is_mature=false;coin.spendable=false;}
         }
         din::Json utxo_array = din::arr();
+        const auto held = HeldByDeposits(mgr);
 
         for (const auto& utxo : utxos) {
             din::Json utxo_obj;
             const bool solvable = mgr.hasSigningMaterialForScriptPubKey(utxo.script_pubkey);
-            const bool locked = mgr.isUTXOLocked(utxo.txid, utxo.vout);
+            const bool locked = mgr.isUTXOLocked(utxo.txid, utxo.vout) ||
+                                held.contains(utxo.txid + ":" + std::to_string(utxo.vout));
             const bool spendable = !transparent_only && utxo.spendable && solvable && !locked;
 
             // Phase 35: Enhanced UTXO metadata
@@ -3756,10 +3770,12 @@ din::Json rpc_context_wallet_sendtoaddress(const ExecutionContext& ctx, const di
             );
 
             // Phase 35.3: Remove locked UTXOs from selection
+            const auto held = HeldByDeposits(wallet_service->get());
             utxos.erase(
                 std::remove_if(utxos.begin(), utxos.end(),
-                    [&wallet_service, &locked_filtered](const dinero::WalletManager::WalletUTXO& utxo) {  // Phase M.3: WalletUTXO
-                        const bool locked = wallet_service->get().isUTXOLocked(utxo.txid, utxo.vout);
+                    [&wallet_service, &locked_filtered, &held](const dinero::WalletManager::WalletUTXO& utxo) {  // Phase M.3: WalletUTXO
+                        const bool locked = wallet_service->get().isUTXOLocked(utxo.txid, utxo.vout) ||
+                                            held.contains(utxo.txid + ":" + std::to_string(utxo.vout));
                         if (locked) {
                             ++locked_filtered;
                         }
@@ -4496,10 +4512,12 @@ static din::Json SendManyWithWalletOwner(const ExecutionContext& ctx, const din:
                     }),
                 utxos.end()
             );
+            const auto held = HeldByDeposits(wallet_service->get());
             utxos.erase(
                 std::remove_if(utxos.begin(), utxos.end(),
-                    [&wallet_service, &sendmany_locked_filtered](const dinero::WalletManager::WalletUTXO& u) {
-                        const bool locked = wallet_service->get().isUTXOLocked(u.txid, u.vout);
+                    [&wallet_service, &sendmany_locked_filtered, &held](const dinero::WalletManager::WalletUTXO& u) {
+                        const bool locked = wallet_service->get().isUTXOLocked(u.txid, u.vout) ||
+                                            held.contains(u.txid + ":" + std::to_string(u.vout));
                         if (locked) {
                             ++sendmany_locked_filtered;
                         }
@@ -9558,11 +9576,13 @@ din::Json rpc_context_wallet_consolidate(const ExecutionContext& ctx, const din:
         auto raw = wallet_service->get().listUnspentUTXOs(floor_conf, 9999999);
         auto mps = std::dynamic_pointer_cast<dinero::MempoolService>(ctx.daemon->mempool);
 
+        const auto held = HeldByDeposits(wallet_service->get());
         std::vector<dinero::WalletManager::WalletUTXO> eligible;
         for (const auto& u : raw) {
             if (!u.spendable || !u.is_mature || u.is_confidential) continue;
             if (u.derivation_path.empty() || u.script_pubkey.empty()) continue;
-            if (wallet_service->get().isUTXOLocked(u.txid, u.vout)) continue;
+            if (wallet_service->get().isUTXOLocked(u.txid, u.vout) ||
+                held.contains(u.txid + ":" + std::to_string(u.vout))) continue;
             if (mps) {
                 OutPoint op(dinero::TxId(dinero::uint256::FromHexUnsafe(u.txid)), u.vout);
                 if (mps->mempool().isOutputSpentInMempool(op)) continue;

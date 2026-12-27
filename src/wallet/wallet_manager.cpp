@@ -9444,7 +9444,8 @@ size_t WalletManager::unlockAllUTXOs() {
     const auto count=locked_utxos_.size();locked_utxos_.clear();return count;
 }
 
-WalletManager::BalanceSummary WalletManager::getBalanceSummary(const std::string& expected_wallet) const {
+WalletManager::BalanceSummary WalletManager::getBalanceSummary(const std::string& expected_wallet,
+        const std::set<std::string>& held) const {
     auto& self = const_cast<WalletManager&>(*this);
     auto lease = self.AcquireDatabaseLease();
     lease->RequireLegacyTransparentFinancialReady();
@@ -9452,7 +9453,7 @@ WalletManager::BalanceSummary WalletManager::getBalanceSummary(const std::string
         (!expected_wallet.empty() && lease->WalletName() != expected_wallet))
         throw std::runtime_error("Balance wallet ownership unavailable");
     IssuedAddressTransaction transaction(db_);
-    auto result=ReadBalanceSummaryInTransaction(*lease,getBlockchainHeight(),{});
+    auto result=ReadBalanceSummaryInTransaction(*lease,getBlockchainHeight(),held);
     transaction.Commit();
     return result;
 }

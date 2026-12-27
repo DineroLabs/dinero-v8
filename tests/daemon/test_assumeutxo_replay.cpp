@@ -115,6 +115,7 @@ din::Json rpc_context_wallet_decoderawtransaction(const ExecutionContext&, const
 #include "wallet/runtime_index_delivery.h"
 #include "wallet/runtime_wallet_recovery.h"
 #include "wallet/orchard_account_delivery.h"
+#include "wallet/orchard_held_coins.h"
 #endif
 #include <sqlite3.h>
 #include <filesystem>

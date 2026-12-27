@@ -1367,11 +1367,19 @@ TEST(WalletV3NativeOrchardSpend, ADepositThatLostACoinFreesItsOtherCoinsOnlyWhen
         const auto signing=orchard::SigningContext::Create(f.Domain(),0,inputs,outputs,1000);
         return account.Reserve(t.Op(0xd3),orchard::WalletBundlePlan::PrepareShield(keys,payments).Intent(signing));
     });
-    const auto held=[&]{
+    const auto count=[&]{
         auto use=WalletService::AcquireWalletUse(f.wallet);auto lease=use->Wallet().AcquireDatabaseLease();
         const auto seed=lease->CopyRecoverySeed(lease->Session());f.Sql("BEGIN");
         const auto inputs=wallet::OrchardOwnershipInventory::Read(lease->Database(),seed->Bytes()).current_inputs.size();
         f.Sql("COMMIT");return inputs;
+    };
+    // The same coins that the balance and every public payment leave out.
+    const auto held=[&]{
+        const auto inputs=count();auto use=WalletService::AcquireWalletUse(f.wallet);
+        const auto name=[](const OutPoint& at){return at.txid.AsUint256().GetHex()+":"+std::to_string(at.vout);};
+        EXPECT_EQ(wallet::CoinsHeldByDeposits(use->Wallet()),
+            inputs?std::set<std::string>({name(taken),name(kept)}):std::set<std::string>{});
+        return inputs;
     };
     ASSERT_EQ(held(),2u);
     ASSERT_TRUE(f.Mine(MempoolTransaction(SelectionSpend(f.f,taken,coin,200000))));t.Deliver();

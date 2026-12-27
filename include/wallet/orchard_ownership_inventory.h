@@ -39,5 +39,9 @@ public:
   };
   static constexpr size_t kMaxRows=65536;
   [[nodiscard]] static Snapshot Read(sqlite3*,std::span<const uint8_t> seed);
+  // The public coins of current operations only: nothing is proved about older
+  // rows. To choose coins and to show a balance; signing still reads all of it.
+  // Empty without a known catalog. Same caller duties as Read.
+  [[nodiscard]] static std::vector<CurrentInput> ReadCurrentInputs(sqlite3*,std::span<const uint8_t> seed);
 };
 } // namespace dinero::wallet

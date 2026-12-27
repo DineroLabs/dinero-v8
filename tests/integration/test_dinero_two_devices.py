@@ -8,6 +8,8 @@ Then it lets go of them, and the wallet pays with all of them again.
 
   payment   The device that made the wallet is the offline one.
   restored  The device that restored it from the words is the offline one.
+  deposit   The offline device deposits into its private account instead. Until
+            that is given up, it pays with the coins the deposit does not hold.
   rewards   One device: its payment also uses mining rewards of blocks that a
             longer branch replaced. Those coins do not exist any more.
 """
@@ -16,14 +18,14 @@ from contextlib import ExitStack
 import shutil
 import time
 
-from test_dinero_private_funding import FORK
+from test_dinero_private_funding import FORK, balances, info, request
 from test_dinero_restored_wallet import Node, restored, upgrade_index
 from test_orchard_daemon_wallet_cycle import RpcError
 
 if not __debug__:
     raise RuntimeError("Regtest assertions require unoptimized Python")
 
-CASES = ("payment", "restored", "rewards")
+CASES = ("payment", "restored", "deposit", "rewards")
 COIN, DEEP = 100 * 10**8, 100
 ELSEWHERE = "rdin1pxttmnpze5s0mwzeewnvddjejnxpeayy5uxsetvnsxe6serry5sxqnz6h64"
 OTHER_MINER = "rdin1pzuexyzg0kl8j3lv3gldgykjftzm57dx8rhcjev9ydn7r2l9asnfsv7ts0m"
@@ -164,6 +166,53 @@ def two_devices(args, begin, case):
         converted(first, second, args.index_upgrade)
 
 
+def deposit(args, begin):
+    first = begin(Node(args, "first"))
+    words, mine = new_wallet(first)
+    first.generate(5, mine)
+    first.generate(FORK, ELSEWHERE)
+    second = begin(Node(args, "second", [first], None, first))
+    restored(second, first, words, args.index_upgrade)
+    first.rpc("wallet.orchard.createaccount", {"account": 0})
+    reconnect(second, [])
+    reconnect(first, [])
+    assert public(first) == public(second) == {"total": 5 * COIN, "spendable": 5 * COIN, "locked": 0}
+    other = second.rpc("wallet.sendtoaddress", [ELSEWHERE, 50.0])["txid"]
+    taken = [coin["txid"] for coin in second.rpc("getrawtransaction", [other, True])["vin"]]
+    second.mine(ELSEWHERE)
+    assert len(taken) == 1, taken
+    # The deposit takes this coin and three others. One stays free.
+    free = next(coin for coin in first.rpc("wallet.listunspent", []) if coin["txid"] not in taken)
+    free = [{key: free[key] for key in ("txid", "vout")}]
+    first.rpc("wallet.lockunspent", [False, free])
+    wanted = request(first, 0, 1, [(info(first, 0)["address"], 350 * 10**8)])
+    assert first.rpc("wallet.orchard.queueshield", wanted)["durable_state"] == "reserved"
+    first.rpc("wallet.lockunspent", [True, free])
+    shows(first, 5 * COIN, 4 * COIN, "its deposit is prepared")
+    listed = first.rpc("wallet.listunspent", [])
+    assert len(listed) == 5 and [coin["txid"] for coin in listed if coin["spendable"] and not coin["locked"]] == [free[0]["txid"]], listed
+    paid = first.rpc("wallet.sendtoaddress", [ELSEWHERE, 10.0])["txid"]
+    lost = first.ready("shield", wanted, check_restart=False)
+    reconnect(first, [second])
+    follow(first, second)
+    second.wait(lambda: paid in second.rpc("getrawmempool"), "the payment of the first device at the second", 120)
+    second.mine(ELSEWHERE)
+    follow(first, second)
+    first.wait(lambda: public(first)["total"] == public(second)["total"], "the same balance on both devices", 60)
+    total = public(first)["total"]
+    assert 439 * 10**8 < total < 440 * 10**8, total
+    shows(first, total, 3 * COIN, "a coin of the deposit is spent, 2 blocks deep")
+    second.generate(DEEP - 3, ELSEWHERE)
+    follow(first, second)
+    time.sleep(1)
+    shows(first, total, 3 * COIN, f"{DEEP - 1} blocks deep")
+    second.mine(ELSEWHERE)
+    follow(first, second)
+    shows(first, total, 0, f"{DEEP} blocks deep")
+    pays_with_everything(first, second, lost, total)
+    assert balances(first, 0) == (0, 0)
+
+
 def rewards(args, begin):
     node = begin(Node(args, "node"))
     _, mine = new_wallet(node)
@@ -214,8 +263,8 @@ def main():
                 stack.callback(node.stop)
                 node.start()
                 return node
-            if case == "rewards":
-                rewards(args, begin)
+            if case in ("deposit", "rewards"):
+                {"deposit": deposit, "rewards": rewards}[case](args, begin)
             else:
                 two_devices(args, begin, case)
         print(f"PASS {case}: the coins of a payment that cannot be mined are free again "

@@ -1,6 +1,7 @@
 #include "wallet/orchard_ownership_inventory.h"
 #include "wallet/orchard_account_catalog.h"
 #include "wallet/orchard_account_delivery.h"
+#include "wallet/orchard_held_coins.h"
 #include "consensus/dinero_shielded_profile.h"
 #include "daemon/runtime_replay_cancellation.h"
 #include "wallet/authenticated_shield_inputs.h"
@@ -2282,6 +2283,20 @@ std::vector<OrchardAccountDelivery::ExpiredOperation> OrchardAccountDelivery::Re
         row.txid=reinterpret_cast<const char*>(sqlite3_column_text(q.p,2));
     }
     Check(rc==SQLITE_DONE);return result;
+}
+std::set<std::string> CoinsHeldByDeposits(WalletManager& w) noexcept {
+    try{
+        auto lease=w.AcquireDatabaseLease();auto* db=lease->Database();
+        std::set<std::string> result;
+        if(!db||w.isWalletLocked())return result;
+        Transaction tx(db);
+        const auto seed=lease->CopyRecoverySeed(lease->Session());
+        for(const auto& held:OrchardOwnershipInventory::ReadCurrentInputs(db,seed->Bytes())){
+            uint256 id;std::copy(held.input.txid_wire.begin(),held.input.txid_wire.end(),id.begin());
+            result.insert(id.GetHex()+":"+std::to_string(held.input.output_index));
+        }
+        tx.Commit();return result;
+    }catch(...){return {};}
 }
 uint64_t OrchardAccountDelivery::CancelReservedForReplay(
         WalletManager& w,uint64_t session,const Profile& p,const RuntimeAccountReplay& view,

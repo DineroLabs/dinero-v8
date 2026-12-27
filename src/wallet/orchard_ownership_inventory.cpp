@@ -45,14 +45,34 @@ std::pair<uint32_t,uint64_t> Numbers(sqlite3_stmt* q) {
   Check(account>=0&&account<0x80000000LL&&revision>0);
   return {static_cast<uint32_t>(account),static_cast<uint64_t>(revision)};
 }
+Hash WalletId(sqlite3* db) {
+  Statement q(db,"SELECT runtime_delivery_id FROM wallet_meta WHERE id=1");
+  Check(sqlite3_step(q.p)==SQLITE_ROW);
+  const auto id=BlobIdentity(q.p,0);Check(sqlite3_step(q.p)==SQLITE_DONE);return id;
+}
 } // namespace
+std::vector<OrchardOwnershipInventory::CurrentInput> OrchardOwnershipInventory::ReadCurrentInputs(
+    sqlite3* db,std::span<const uint8_t> seed) {
+  Check(db&&!sqlite3_get_autocommit(db)&&seed.size()==64);
+  std::vector<CurrentInput> result;
+  const auto catalog=OrchardAccountCatalog::Read(db,seed);
+  if(!catalog||!catalog->KnownInventory()||catalog->accounts.empty())return result;
+  const auto wallet_id=WalletId(db);
+  for(const auto& entry:catalog->accounts) {
+    const ViewingKey fvk(WalletKeys::FromSeed(seed,entry.account));
+    const auto saved=WalletSnapshotStore(db,{static_cast<WalletNetwork>(entry.network),entry.genesis,wallet_id,entry.account},seed).Read();
+    Check(saved.has_value());
+    const auto metadata=OrchardAccountMetadata::Read(saved->state,{entry.network,entry.genesis,entry.branch},fvk.bytes,entry.activation);
+    for(const auto& [operation,pending]:metadata.Operations().Entries())
+      for(const auto& input:pending.inputs)result.push_back({entry.account,operation,input});
+  }
+  return result;
+}
 OrchardOwnershipInventory::Snapshot OrchardOwnershipInventory::Read(
     sqlite3* db,std::span<const uint8_t> seed) {
   Check(db&&!sqlite3_get_autocommit(db)&&seed.size()==64);
   auto catalog=OrchardAccountCatalog::Read(db,seed);Check(catalog&&catalog->KnownInventory());
-  Statement identity_row(db,"SELECT runtime_delivery_id FROM wallet_meta WHERE id=1");
-  Check(sqlite3_step(identity_row.p)==SQLITE_ROW);
-  const auto wallet_id=BlobIdentity(identity_row.p,0);Check(sqlite3_step(identity_row.p)==SQLITE_DONE);
+  const auto wallet_id=WalletId(db);
   Snapshot result{wallet_id,std::move(*catalog),{},{},0,0};
   const bool schema=Exists(db,"orchard_wallet_schema"),current=Exists(db,"orchard_wallet_snapshots"),
              retained=Exists(db,"orchard_wallet_retained");
