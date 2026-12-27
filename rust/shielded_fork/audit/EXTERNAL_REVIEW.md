@@ -31,7 +31,7 @@ and the counter alone would not show it.
 | Item | Value |
 | --- | --- |
 | Repository | `https://github.com/DineroLabs/dinero-v8`, branch `claude/option-b-v830` (draft PR #1107) |
-| Code revision under review | `7bdfcfb194b8659e4778b176f2c5abb2ce5535e2` |
+| Code revision under review | `a40e83772f9febf22ef8d8f4a912bbffc3b21fcb` |
 | Published crate archive | `dinero-rust-sources.tar.gz` from release v8.2.10, also inside `rust/owned_sources/dinero-shielded-stack.tar`, SHA-256 `99724230d5e1d43fe1a5df14f2a5a0258b441daa5a78a33c2e7d2f186e7d7167` |
 | Rust toolchain | 1.91.1 (`rust/orchard_backend/rust-toolchain.toml`) |
 
@@ -39,7 +39,7 @@ Later commits on the branch may change documents and tests. This must print
 nothing. If it prints a file, ask for a new revision before you continue.
 
 ```sh
-git diff --stat 7bdfcfb194b8659e4778b176f2c5abb2ce5535e2 HEAD -- \
+git diff --stat a40e83772f9febf22ef8d8f4a912bbffc3b21fcb HEAD -- \
   rust src include ':!*.md' ':!rust/shielded_fork/audit' ':!rust/shielded_fork/tests'
 ```
 
