@@ -216,6 +216,22 @@ TEST(WalletSharedReservations, ActualSendToAddressRetainsSameCanonicalAcceptedBo
     ASSERT_TRUE(f.f.ingress->HasTransaction(txid));const auto admitted=f.f.ingress->GetTransaction(txid);ASSERT_TRUE(admitted);
     EXPECT_EQ(admitted->Serialize(TxSerializationMode::WithWitness),pending[0].signed_body);
 }
+// A stored payment keeps its coins until it is mined. One that the node itself
+// refuses would keep them for nothing, and be offered again later.
+TEST(WalletSharedReservations, ARefusedPaymentIsNotStored){
+    SharedPaymentFixture f;f.Create(3);f.Create(17);f.PrepareRpc();auto& pool=f.f.ingress->mempool();
+    din::Json request;request["address"]=f.address;request["amount"]="0.00020000";request["fee_rate"]=2.0;request["broadcast"]=true;
+    const double usual=pool.getMinFeeRate();pool.setMinFeeRate(50);
+    const auto refused=::rpc_context_wallet_sendtoaddress(f.execution,request);
+    ASSERT_TRUE(refused.isMember("error"))<<refused.toStyledString();EXPECT_EQ(refused["error"].asString().rfind("Nothing was sent: ",0),0u)<<refused.toStyledString();
+    EXPECT_TRUE(refused.isMember("reject_code"));EXPECT_TRUE(refused.isMember("reject_reason"));
+    EXPECT_FALSE(refused.isMember("txid"));EXPECT_FALSE(refused.isMember("payment_retained"));
+    EXPECT_TRUE(f.wallet->get().getPendingPayments().empty());EXPECT_TRUE(f.wallet->get().getTransactionHistory().empty());
+    EXPECT_FALSE(f.wallet->get().isUTXOLocked(f.funding.GetTxIdHex(),f.funding.vout));EXPECT_EQ(pool.size(),0u);
+    pool.setMinFeeRate(usual);
+    const auto sent=::rpc_context_wallet_sendtoaddress(f.execution,request);
+    ASSERT_FALSE(sent.isMember("error"))<<sent.toStyledString();EXPECT_TRUE(sent["accepted"].asBool());EXPECT_EQ(f.wallet->get().getPendingPayments().size(),1u);
+}
 // A payment that has to wait for the private accounts must not leave a new
 // change address behind: each one makes the wallet's whole history be checked
 // again, so repeated attempts would keep the accounts from ever catching up.

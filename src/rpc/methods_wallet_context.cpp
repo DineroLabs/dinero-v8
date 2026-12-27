@@ -4118,6 +4118,36 @@ din::Json rpc_context_wallet_sendtoaddress(const ExecutionContext& ctx, const di
             } else if (RefuseIfLegacyTransparentSpendUnavailable(ctx, wallet_service, result)) {
                 return result;
             }
+            // A stored payment keeps its coins reserved until it is mined. So ask
+            // first whether the node takes it: a refused one is not stored.
+            if (!ctx.daemon->mempool) {
+                result["error"] = "Mempool service not available";
+                return result;
+            }
+            auto mempool_service = std::dynamic_pointer_cast<dinero::MempoolService>(ctx.daemon->mempool);
+            if (!mempool_service) {
+                result["error"] = "Mempool service unavailable";
+                return result;
+            }
+            {
+                const auto preview = dinero::SignWalletTransaction(
+                    wallet_service->get(), signing_identity, build_result.unsigned_tx);
+                if (!preview.success) {
+                    result["error"] = "Failed to sign transaction: " + preview.error;
+                    return result;
+                }
+                const auto preflight = mempool_service->Test(preview.signed_tx.tx, dinero::TxOrigin::WALLET);
+                if (!preflight) {
+                    result["error"] = "Transaction preflight unavailable";
+                    return result;
+                }
+                if (preflight->rejected()) {
+                    result["error"] = "Nothing was sent: " + preflight->message;
+                    result["reject_code"] = TxRejectCodeToString(preflight->code);
+                    result["reject_reason"] = preflight->message;
+                    return result;
+                }
+            }
             auto sign_result=chainstate_service->signAndStageWalletPayment(
                 wallet_use->Wallet(),signing_identity,build_result.unsigned_tx,
                 dinero::PendingPaymentIntent{address,parsed_amount_una,""});
@@ -4130,17 +4160,6 @@ din::Json rpc_context_wallet_sendtoaddress(const ExecutionContext& ctx, const di
             result["txid"] = sign_result.signed_tx.tx.GetTxid().AsUint256().GetHex();
             result["payment_retained"] = true;
             // Step 3: Submit to mempool
-            if (!ctx.daemon->mempool) {
-                result["error"] = "Mempool service not available";
-                return result;
-            }
-
-            auto mempool_service = std::dynamic_pointer_cast<dinero::MempoolService>(ctx.daemon->mempool);
-            if (!mempool_service) {
-                result["error"] = "Mempool service unavailable";
-                return result;
-            }
-
             const dinero::Transaction& signed_tx = sign_result.signed_tx.tx;
 
             if (ctx.logger) {
