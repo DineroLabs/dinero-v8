@@ -18,6 +18,13 @@ struct RuntimeReorgReadmission {
     uint32_t blocks_above_plan = 0;
     // Mining rewards of the blocks it undid that are not on the chain now.
     std::vector<uint256> dropped_rewards;
+    // Payments of those blocks that no block can take any more: another one
+    // spent their coin or note, or the tree root that they prove a note from is
+    // gone with the replaced blocks. Named only once the plan and that other
+    // payment are as deep as the caller asked for.
+    std::vector<uint256> lost_payments;
+    // Such another payment is not that deep yet. Read this plan again.
+    bool undecided = false;
     struct Entry {
         MempoolTransaction body;
         TxAcceptResult result;

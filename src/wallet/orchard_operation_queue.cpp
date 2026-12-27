@@ -390,6 +390,14 @@ OrchardOperationQueue::CancelUnsentSpend(const Hash &id) const {
   next.entries_.erase(id);
   return next;
 }
+OrchardOperationQueue
+OrchardOperationQueue::ReleaseLostDeposit(const Hash &id) const {
+  auto it = entries_.find(id);
+  Check(it != entries_.end() && !it->second.inputs.empty());
+  auto next = *this;
+  next.entries_.erase(id);
+  return next;
+}
 bool OrchardOperationQueue::IsOldFormat(const Entry &entry) {
   if (entry.phase == Phase::Ready)
     return !TransactionEnvelope::DecodeExact(entry.transaction).IsDinero();

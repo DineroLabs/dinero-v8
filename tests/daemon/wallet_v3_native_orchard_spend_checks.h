@@ -1391,6 +1391,48 @@ TEST(WalletV3OldPrivatePayments, ADepositThatLostACoinFreesItsOtherCoinsOnlyWhen
     EXPECT_EQ(WaitingOperations(f),0u);EXPECT_EQ(held(),0u);
     EXPECT_EQ(ExpiredPayments(f),std::set<std::string>{""})<<"it was never signed";
 }
+// The chain drops a private payment. It is lost for good once another payment has
+// spent its note for long enough, or once the root it was made for is gone.
+TEST(WalletV3OldPrivatePayments, ADroppedPaymentIsLostWithItsNoteOrItsRootOnceThatIsDeep) {
+    enum class Case{Note,Root,Returns};
+    for(const auto which:{Case::Note,Case::Root,Case::Returns}){
+        const bool note=which==Case::Note;
+        SCOPED_TRACE(note?"another payment spent its note":which==Case::Root?"its root is gone":"its root returns");
+        SignedSpendCancel t("v3-native-orchard-dropped-index");auto& f=t.f;
+        const auto tip=[&]{return f.f.service->GetActiveTip();};
+        const auto decoded=[](const std::vector<uint8_t>& bytes){return MempoolTransaction::FromOrchard(orchard::TransactionEnvelope::DecodeExact(bytes));};
+        const OutPoint funding(f.f.blocks[1].vtx.front().GetTxid(),0); // Of the three notes.
+        const MempoolTransaction taken(SelectionSpend(f.f,funding,f.f.replay->ProvenUtxos().at(funding),200000));
+        const auto other=decoded(t.SignElsewhere(0xd2,100000));
+        ASSERT_FALSE(t.Queue(0xd1,20000).isMember("error"));const auto dropped=decoded(t.SignOnly(0xd1));
+        std::vector<CBlockIndex*> undone{tip()};ASSERT_TRUE(f.Mine(dropped));undone.insert(undone.begin(),tip());
+        if(note)undone.pop_back(); // The block with the notes stays.
+        {
+            auto selected=f.f.service->AcquireBlockIngressActivationLock();
+            const auto plan=ReadRuntimeReorgPlanUnderLock(f.f.db,f.files.get(),undone,{});ASSERT_TRUE(plan);
+            (void)PersistRuntimeReorgIntentUnderLock(f.f.db,ChainWriteToken::CreateForTesting(),*plan);
+        }
+        for(auto* block:undone)ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,block));
+        std::string error;ASSERT_TRUE(f.f.service->InvalidateBlock(undone.back()->hash,error,false))<<error;
+        const auto top=undone.front()->height;
+        if(which==Case::Root)ASSERT_TRUE(f.Mine(taken));
+        while(tip()->height<top+1)(void)f.MineEmpty();
+        if(note)ASSERT_TRUE(f.Mine(other));else (void)f.MineEmpty();
+        const auto finds=[&](const std::vector<uint256>& lost,bool undecided,bool waits=false){
+            const auto read=f.f.service->readmitRuntimeReorg({},2048,64*1024*1024,3);ASSERT_TRUE(read.ok());ASSERT_EQ((*read)->entries.size(),undone.size());
+            const auto& entry=(*read)->entries.back();ASSERT_EQ(entry.body.GetTxid(),dropped.GetTxid());
+            EXPECT_EQ(entry.present_after_attempt,waits)<<entry.result.message;
+            EXPECT_EQ((*read)->lost_payments,lost)<<tip()->height;EXPECT_EQ((*read)->undecided,undecided)<<tip()->height;
+        };
+        const std::vector<uint256> none;std::vector<uint256> all{dropped.GetTxid().AsUint256()};
+        finds(none,false); // The chain change itself is not that deep.
+        (void)f.MineEmpty(); // With what waits: the deposit of the notes, where its coin is still there.
+        if(which==Case::Returns){finds(none,false,true);EXPECT_TRUE(f.Mine(dropped));continue;}
+        if(note){finds(none,true);(void)f.MineEmpty();finds(all,false);continue;}
+        const auto read=f.f.service->readmitRuntimeReorg({},2048,64*1024*1024,3);ASSERT_TRUE(read.ok());
+        all.insert(all.begin(),(*read)->entries.front().body.GetTxid().AsUint256());finds(all,false);
+    }
+}
 // The blocks of two finished payments are replaced. One payment is mined again;
 // a few blocks later another device spends the note of the other one. The wallet
 // was closed until that is 100 deep: the payment does not come back. Less deep it

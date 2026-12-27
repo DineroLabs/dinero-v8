@@ -175,6 +175,29 @@ TEST(RuntimeDeliveryWorker, SettledPlansAreNotReadAgain) {
     const auto slices=worker.Snapshot().slices;std::this_thread::sleep_for(std::chrono::milliseconds(300));
     EXPECT_EQ(worker.Snapshot().slices,slices);worker.Stop();
 }
+// One of its payments lost its coin to a payment that is not deep yet: the plan
+// is read until that is decided, by whichever worker runs then.
+TEST(RuntimeDeliveryWorker, APlanIsNotSettledBeforeItsLostPaymentsAreKnown) {
+    ReorgReadmissionFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    auto* tip=f.f.service->GetActiveTip();f.Prepare({tip});
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,tip));
+    std::string error;ASSERT_TRUE(f.f.service->InvalidateBlock(tip->hash,error,false))<<error;
+    const OutPoint point(f.f.blocks[1].vtx.front().GetTxid(),0);
+    BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+    const auto mine=[&]{const auto next=assembler.CreateOrchardBlock(OrchardMiningPayout);return next&&f.Submit(next->WireBytes()).accepted();};
+    ASSERT_TRUE(mine());ASSERT_TRUE(mine());
+    ASSERT_TRUE(f.f.ingress->SubmitBody(MempoolTransaction(SelectionSpend(f.f,point,f.f.replay->ProvenUtxos().at(point),200000)),TxOrigin::INTERNAL).accepted());
+    ASSERT_TRUE(mine());
+    auto limits=DeliveryWorkerFixtureLimits();limits.settled_after_blocks=2;
+    DeliveryWorker worker(f.f.service,{},limits);worker.Start();
+    auto report=WaitDeliveryWorker(worker,[](const auto& r){return r.reorg_eof;});EXPECT_EQ(report.intents,1u);
+    const auto pass=[&]{
+        const auto before=worker.Snapshot().slices;worker.RequestReplay();
+        return WaitDeliveryWorker(worker,[&](const auto& r){return r.reorg_eof&&r.slices>before;}).intents;
+    };
+    EXPECT_EQ(pass(),1u);EXPECT_EQ(pass(),1u);
+    ASSERT_TRUE(mine());EXPECT_EQ(pass(),1u);EXPECT_EQ(pass(),0u);worker.Stop();
+}
 // A plan that is not settled is read again, but never for most of the time.
 TEST(RuntimeDeliveryWorker, UnsettledPlansTakeASmallPartOfTheTime) {
     ReorgReadmissionFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());

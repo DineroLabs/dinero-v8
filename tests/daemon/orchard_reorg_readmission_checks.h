@@ -163,6 +163,54 @@ TEST(OrchardReorgReadmission, RewardOfAReplacedBlockIsReportedUnlessTheBlockIsBa
     ASSERT_NE(other->Header().GetHash(),block->Header().GetHash());ASSERT_TRUE(f.Submit(other->WireBytes()).accepted());
     EXPECT_EQ(reported(),std::vector<uint256>{block->Transactions().front().GetTxid().AsUint256()});
 }
+// An undone payment can still return until the payment that spent its coin
+// instead is as deep as the plan must be. What spends from it is lost with it.
+TEST(OrchardReorgReadmission, APaymentWhoseCoinAnotherOneSpentIsLostOnceThatIsDeep) {
+    for(const bool shielded:{false,true}) {
+        SCOPED_TRACE(shielded?"a deposit took the coin":"a public payment took the coin");
+        ReorgReadmissionFixture f;const OutPoint point(f.f.blocks[1].vtx.front().GetTxid(),0);
+        const auto shield=f.f.Shield(1);
+        const MempoolTransaction plain(SelectionSpend(f.f,point,f.f.replay->ProvenUtxos().at(point),200000));
+        const auto& undone=shielded?plain:shield;const auto& other=shielded?shield:plain;
+        BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+        const auto tip=[&]{return f.f.service->GetActiveTip();};
+        const auto mine=[&](const MempoolTransaction* payment=nullptr) {
+            if(payment&&!f.f.ingress->SubmitBody(*payment,TxOrigin::INTERNAL).accepted())return false;
+            const auto next=assembler.CreateOrchardBlock(OrchardMiningPayout);
+            return next&&next->Transactions().size()==(payment?2u:1u)&&f.Submit(next->WireBytes()).accepted();
+        };
+        ASSERT_TRUE(mine(&undone));auto* lower=tip();
+        const MempoolTransaction child(SelectionSpend(f.f,OutPoint(undone.GetTxid(),0),undone.OutputCoin(0,102),100000));
+        ASSERT_TRUE(mine(&child));auto* upper=tip();ASSERT_EQ(upper->height,103u);
+        f.Prepare({upper,lower});for(auto* block:{upper,lower})ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,block));
+        std::string error;ASSERT_TRUE(f.f.service->InvalidateBlock(lower->hash,error,false))<<error;
+        ASSERT_TRUE(mine());ASSERT_TRUE(mine());ASSERT_TRUE(mine());ASSERT_TRUE(mine(&other));const auto taken=tip()->hash;ASSERT_EQ(tip()->height,105u);
+        using Lost=std::vector<uint256>;const Lost none,both{undone.GetTxid().AsUint256(),child.GetTxid().AsUint256()};
+        const auto finds=[&](const Lost& lost,bool undecided) {
+            const auto read=f.f.service->readmitRuntimeReorg({},2048,64*1024*1024,3);ASSERT_TRUE(read.ok());ASSERT_EQ((*read)->entries.size(),2u);
+            for(const auto& entry:(*read)->entries)EXPECT_FALSE(entry.present_after_attempt);
+            EXPECT_EQ((*read)->lost_payments,lost)<<tip()->height;EXPECT_EQ((*read)->undecided,undecided)<<tip()->height;
+        };
+        finds(none,false); // The plan itself is not that deep.
+        ASSERT_TRUE(mine());finds(none,true);
+        ASSERT_TRUE(mine());finds(both,false);
+        // A block that cannot be read proves nothing.
+        const auto saved=f.f.db.getHeaderMetadata(taken);ASSERT_TRUE(saved.ok());auto missing=*saved;missing.data_size=0;
+        const auto token=ChainWriteToken::CreateForTesting();
+        ASSERT_EQ(f.f.db.putHeaderMetadata(token,taken,missing),Status::Ok);finds(none,false);
+        ASSERT_EQ(f.f.db.putHeaderMetadata(token,taken,*saved),Status::Ok);finds(both,false);
+    }
+}
+TEST(OrchardReorgReadmission, APaymentThatIsMinedAgainIsNotLost) {
+    ReorgReadmissionFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    auto* tip=f.f.service->GetActiveTip();f.Prepare({tip});
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,tip));ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+    for(int i=0;i<2;++i){const auto next=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(next);ASSERT_TRUE(f.Submit(next->WireBytes()).accepted());}
+    const auto read=f.f.service->readmitRuntimeReorg({},2048,64*1024*1024,1);ASSERT_TRUE(read.ok());ASSERT_EQ((*read)->entries.size(),1u);
+    EXPECT_EQ((*read)->blocks_above_plan,2u);EXPECT_FALSE((*read)->entries[0].present_after_attempt);
+    EXPECT_TRUE((*read)->lost_payments.empty());EXPECT_FALSE((*read)->undecided);
+}
 TEST(OrchardReorgReadmission, InterruptedTwoBlockPlanUsesOnlyCommittedPrefix) {
     ReorgReadmissionFixture f;const auto first=f.Build();ASSERT_TRUE(first);ASSERT_TRUE(f.Submit(first->WireBytes()).accepted());
     auto* lower=f.f.service->GetActiveTip();BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);

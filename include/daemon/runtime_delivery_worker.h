@@ -119,14 +119,15 @@ private:
     void RecoverWallet(Report&,std::optional<uint64_t>& resource_blocked_session,
         uint64_t& recovery_attempts,OtherRecordCheck&) const;
     void RestoreRetiredLegacyPendingNotes() const;
-    bool ReconcileSlice(Report&,RuntimeOutboxCursor& settled,std::set<std::string>& dropped_rewards) const;
+    // `lost`: the transactions of undone blocks that no block can take any more.
+    bool ReconcileSlice(Report&,RuntimeOutboxCursor& settled,std::set<std::string>& lost) const;
     // What the last search for finished public payments was made with.
     struct FinishedPayments {
         uint64_t session=0;
         std::string rows;
-        size_t rewards=0;
+        size_t lost=0;
     };
-    void ReleaseFinishedPayments(const std::set<std::string>& dropped_rewards,FinishedPayments&) const;
+    void ReleaseFinishedPayments(const std::set<std::string>& lost,FinishedPayments&) const;
     void SignalStop() noexcept;
     std::shared_ptr<ChainstateService> source_;
     // Null is an explicit absence supplied by the composition owner.

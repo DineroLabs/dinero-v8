@@ -257,7 +257,7 @@ void RuntimeDeliveryWorker::RestoreRetiredLegacyPendingNotes() const {
     if (!wallet::shielded_ops::RestorePendingSpentAfterRetirement(use->Wallet(), &error))
         throw std::runtime_error(error.empty() ? "shielded retirement restore failed" : error);
 }
-void RuntimeDeliveryWorker::ReleaseFinishedPayments(const std::set<std::string>& dropped_rewards,
+void RuntimeDeliveryWorker::ReleaseFinishedPayments(const std::set<std::string>& lost,
         FinishedPayments& last) const {
     if (!wallet_) return;
     std::vector<uint256> dead;
@@ -269,11 +269,25 @@ void RuntimeDeliveryWorker::ReleaseFinishedPayments(const std::set<std::string>&
         // The wallet's rows can reach a block some passes after the block came.
         auto rows=lease->PublicRowsReceipt();
         if (rows.empty() ||
-            (last.session==session && last.rows==rows && last.rewards==dropped_rewards.size())) return;
+            (last.session==session && last.rows==rows && last.lost==lost.size())) return;
         // A failure is tried again after the next block, not with every pass.
-        last={session,std::move(rows),dropped_rewards.size()};
+        last={session,std::move(rows),lost.size()};
+        // Deposits first: a payment can spend what one of them paid back.
+        if (!lost.empty()) {
+            lease.reset();
+            try {
+                const ChainstateService::PreferReplayRetryScope prefer_retry;
+                const RuntimeReplayCancellationScope cancellation([this] {return Stopping();});
+                auto index=ChainstateService::AcquireWalletIndexUse(source_);
+                dead=source_->releaseLostDeposits(wallet,session,lost);
+            } catch (const std::exception& e) {
+                std::cerr << "[RuntimeDeliveryWorker] Lost deposits stay listed: " << e.what() << "\n";
+            }
+            lease=wallet.AcquireDatabaseLease();
+            if (lease->Session()!=session || wallet.isWalletLocked()) return;
+        }
         const auto seed=lease->CopyRecoverySeed(session);
-        if (const auto finished=lease->ReleaseFinishedPayments(*seed,dropped_rewards,&dead))
+        if (const auto finished=lease->ReleaseFinishedPayments(*seed,lost,&dead))
             std::cout << "[RuntimeDeliveryWorker] " << finished << " finished public payments dropped from the wallet's list\n";
     }
     // A coin that no longer exists does not take its payment out of the pool,
@@ -281,11 +295,11 @@ void RuntimeDeliveryWorker::ReleaseFinishedPayments(const std::set<std::string>&
     if (!dead.empty()) source_->dropPendingTransactions(dead);
 }
 bool RuntimeDeliveryWorker::ReconcileSlice(Report& report,RuntimeOutboxCursor& settled,
-        std::set<std::string>& dropped_rewards) const {
+        std::set<std::string>& lost) const {
     report.source_deferred=true;
     for(size_t i=0;i<limits_.intents_per_slice;++i) {
         if (Stopping()) return false;
-        const auto result=source_->readmitRuntimeReorg(report.after_intent);
+        const auto result=source_->readmitRuntimeReorg(report.after_intent,2048,64*1024*1024,limits_.settled_after_blocks);
         if (!result.ok() || !*result) return false;
         const auto& read=**result;
         if (report.reorg_head && *report.reorg_head!=read.observed_head) return false;
@@ -301,8 +315,9 @@ bool RuntimeDeliveryWorker::ReconcileSlice(Report& report,RuntimeOutboxCursor& s
         ++report.intents;report.admission_attempts+=read.entries.size();
         for(const auto& entry:read.entries) if(entry.present_after_attempt) ++report.present_after_attempt;
         if (read.blocks_above_plan>=limits_.settled_after_blocks) {
-            for(const auto& reward:read.dropped_rewards) dropped_rewards.insert(reward.GetHex());
-            if (report.after_intent==settled) settled=*read.intent;
+            for(const auto& reward:read.dropped_rewards) lost.insert(reward.GetHex());
+            for(const auto& payment:read.lost_payments) lost.insert(payment.GetHex());
+            if (!read.undecided && report.after_intent==settled) settled=*read.intent;
         }
         report.after_intent=*read.intent;
     }
@@ -315,7 +330,7 @@ void RuntimeDeliveryWorker::Run() noexcept {
     uint64_t recovery_attempts=0;
     OtherRecordCheck other_record;
     RuntimeOutboxCursor settled; // Plans up to here need no other pass in this run.
-    std::set<std::string> dropped_rewards; // Of the blocks that settled plans undid.
+    std::set<std::string> lost; // Of the blocks that settled plans undid.
     FinishedPayments finished;
     // A plan can hold thousands of blocks. The next pass waits 20 times as long
     // as the last one took, so they never take more than a small part of the time.
@@ -352,7 +367,7 @@ void RuntimeDeliveryWorker::Run() noexcept {
                 catch (...) { /* Keep the durable note state for the next retry. */ }
                 stage_.store(Stage::Vault);
                 ObserveVault(pass,vault_observation);
-                try { ReleaseFinishedPayments(dropped_rewards,finished); }
+                try { ReleaseFinishedPayments(lost,finished); }
                 catch (const std::exception& e) {
                     std::cerr << "[RuntimeDeliveryWorker] Finished public payments stay listed: " << e.what() << "\n";
                 }
@@ -364,7 +379,7 @@ void RuntimeDeliveryWorker::Run() noexcept {
                 try {source_->reviewPendingOrchard();} catch(...) {}
             } else {
                 if (restart) changed=false;
-                try {continue_pass=ReconcileSlice(pass,settled,dropped_rewards);}
+                try {continue_pass=ReconcileSlice(pass,settled,lost);}
                 catch (...) {pass.source_deferred=true;pass.reorg_eof=false;continue_pass=false;}
                 const auto ended=Clock::now();reorg_pass+=ended-began;reorg_work+=ended-began;
                 if (!continue_pass) {reorg_ended=ended;reorg_took=std::exchange(reorg_pass,{});}

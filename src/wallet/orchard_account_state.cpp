@@ -420,6 +420,12 @@ OrchardAccountState OrchardAccountState::CancelUnsentSpend(const Hash &id) const
   next->operations = data_->operations.CancelUnsentSpend(id);
   return OrchardAccountState(std::move(next));
 }
+OrchardAccountState OrchardAccountState::ReleaseLostDeposit(const Hash &id) const {
+  Check(!data_->observations.contains(id));
+  auto next = std::make_shared<Data>(*data_);
+  next->operations = data_->operations.ReleaseLostDeposit(id);
+  return OrchardAccountState(std::move(next));
+}
 const OrchardWalletScanState &OrchardAccountState::Scan() const noexcept {
   return data_->scan;
 }

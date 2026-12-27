@@ -6353,7 +6353,7 @@ std::string WalletManager::DatabaseLease::PublicRowsReceipt() const {
 }
 
 size_t WalletManager::DatabaseLease::ReleaseFinishedPayments(
-    const RecoverySeed& pin,const std::set<std::string>& dropped_rewards,std::vector<uint256>* dead_ids) {
+    const RecoverySeed& pin,const std::set<std::string>& lost,std::vector<uint256>* dead_ids) {
     if(thread_!=std::this_thread::get_id() || pin.thread_!=thread_ || &pin.owner_!=&owner_ ||
        !db_ || db_!=owner_.db_ || session_!=owner_.database_session_ || owner_.recovery_seeds_!=1)
         throw std::runtime_error("Payment release owner does not match wallet lease");
@@ -6383,13 +6383,13 @@ size_t WalletManager::DatabaseLease::ReleaseFinishedPayments(
     // Since Orchard a transaction above this size makes its block invalid.
     const bool size_limit=height>=kDepth && consensus::OrchardActiveForHeight(Params(),uint32_t(height-kDepth+1));
     const auto too_large=[&](const PendingPayment& p){return size_limit && p.signed_body.size()>consensus::MAX_TX_SIZE;};
-    const auto lost=[&](const PendingPayment& p,const PendingPaymentInput& in) {
+    const auto without=[&](const PendingPayment& p,const PendingPaymentInput& in) {
         IssuedStatement q(db_,"SELECT is_spent,COALESCE(spent_txid,''),COALESCE(spent_height,0) FROM utxos WHERE wallet_id=? AND txid=? AND vout=?");
         q.Int(1,owner_.current_wallet_id_);q.Text(2,in.txid);q.Int(3,in.vout);
         const int rc=sqlite3_step(q.value.get());
         // Not being there proves nothing by itself: the block that has the
         // coin may still be read, or its transaction may be mined again.
-        if(rc==SQLITE_DONE)return dropped_rewards.contains(in.txid) || gone.contains(in.txid);
+        if(rc==SQLITE_DONE)return lost.contains(in.txid) || gone.contains(in.txid);
         IssuanceCheck(db_,rc,SQLITE_ROW);
         const auto* by=reinterpret_cast<const char*>(sqlite3_column_text(q.value.get(),1));
         const std::string spender(by?by:"");
@@ -6401,7 +6401,7 @@ size_t WalletManager::DatabaseLease::ReleaseFinishedPayments(
         again=false;
         for(const auto& p:records)
             if(!gone.contains(p.txid) && mined_at(p)<=0 && (too_large(p) ||
-               std::any_of(p.inputs.begin(),p.inputs.end(),[&](const auto& in){return lost(p,in);}))) {
+               std::any_of(p.inputs.begin(),p.inputs.end(),[&](const auto& in){return without(p,in);}))) {
                 gone.insert(p.txid);dead.insert(p.txid);again=true;
             }
     }

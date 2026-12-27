@@ -12,6 +12,11 @@ Then it lets go of them, and the wallet pays with all of them again.
             that is given up, it pays with the coins the deposit does not hold.
   rewards   One device: its payment also uses mining rewards of blocks that a
             longer branch replaced. Those coins do not exist any more.
+  received  One device: its payment also uses a coin that it was paid. A longer
+            branch undoes that, and there the payer has spent the money elsewhere.
+  received-private  The same, and the payer paid with private coins.
+  received-deposit  The same with a deposit into its private account.
+  received-deposit-mined  That deposit was in a block already.
 """
 import argparse
 from contextlib import ExitStack
@@ -19,13 +24,14 @@ import shutil
 import time
 
 from test_dinero_private_funding import FORK, balances, info, request
-from test_dinero_restored_wallet import Node, restored, upgrade_index
+from test_dinero_restored_wallet import Node, pay, restored, upgrade_index
 from test_orchard_daemon_wallet_cycle import RpcError
 
 if not __debug__:
     raise RuntimeError("Regtest assertions require unoptimized Python")
 
-CASES = ("payment", "restored", "deposit", "rewards")
+CASES = ("payment", "restored", "deposit", "rewards", "received", "received-private",
+         "received-deposit", "received-deposit-mined")
 COIN, DEEP = 100 * 10**8, 100
 ELSEWHERE = "rdin1pxttmnpze5s0mwzeewnvddjejnxpeayy5uxsetvnsxe6serry5sxqnz6h64"
 OTHER_MINER = "rdin1pzuexyzg0kl8j3lv3gldgykjftzm57dx8rhcjev9ydn7r2l9asnfsv7ts0m"
@@ -108,6 +114,14 @@ def joins_its_coins(node, miner):
     miner.mine(ELSEWHERE)
     follow(node, miner)
     shows(node, total - round(joined["fee"] * 10**8), 0, "its coins joined")
+
+
+def deposits(node, miner, number, amount):
+    """Public coins into its private account 0. Returns the transaction ID."""
+    wanted = request(node, 0, number, [(info(node, 0)["address"], round(amount * 10**8))])
+    txid = node.ready("shield", wanted, check_restart=False)
+    miner.wait(lambda: txid in miner.rpc("getrawmempool"), "the deposit at the miner")
+    return txid
 
 
 def converted(node, miner, index_upgrade):
@@ -245,6 +259,79 @@ def rewards(args, begin):
     pays_with_everything(node, other, lost, COIN)
 
 
+def received(args, begin, case):
+    private, deposited = case == "received-private", case.startswith("received-deposit")
+    node = begin(Node(args, "node"))
+    _, mine = new_wallet(node)
+    payer = begin(Node(args, "payer", [node], None, node))
+    _, coin = new_wallet(payer)
+    node.generate(2 if private else 1, coin)
+    node.generate(2, mine)
+    node.generate(FORK, ELSEWHERE)
+    follow(payer, node)
+    if deposited:
+        node.rpc("wallet.orchard.createaccount", {"account": 0})
+    if private:
+        payer.rpc("wallet.orchard.createaccount", {"account": 0})
+        deposits(payer, node, 1, 60)
+        node.mine(ELSEWHERE)
+        follow(payer, node)
+    have = public(payer)["spendable"]
+    payer.stop()
+    twin = Node(args, "twin", [], None, node)
+    shutil.rmtree(twin.root)
+    shutil.copytree(payer.root, twin.root)
+    twin.wallet, twin.password = payer.wallet, payer.password
+    begin(twin)
+    twin.rpc("wallet.unlock", [twin.password, 3600])
+    # On the longer branch the payer spends the same coins elsewhere.
+    twin.rpc("wallet.sendtoaddress", [ELSEWHERE, have / 10**8 - 1])
+    reconnect(payer, [node])
+    if private:
+        # The payment proves its coin from the block before it, which holds a private payment that never returns.
+        deposits(payer, node, 2, have / 10**8 - 1)
+        node.mine(ELSEWHERE)
+        follow(payer, node)
+        paid = pay(payer, 50 * 10**8, address=mine, public=True)
+    else:
+        paid = payer.rpc("wallet.sendtoaddress", [mine, 50.0])["txid"]
+    node.wait(lambda: paid in node.rpc("getrawmempool"), "the payment to this wallet")
+    node.mine(ELSEWHERE)
+    shows(node, 5 * COIN // 2, 0, "it was paid")
+    if deposited:
+        lost = deposits(node, node, 1, 249)
+    else:
+        lost = node.rpc("wallet.sendtoaddress", [ELSEWHERE, 249.0])["txid"]
+    shows(node, 5 * COIN // 2, 5 * COIN // 2, "all of it waits in one transaction")
+    if case == "received-deposit-mined":
+        node.mine(ELSEWHERE)
+        node.wait(lambda: public(node)["total"] < COIN, "the deposit in a block", 60)
+        assert public(node)["locked"] == 0
+    payer.stop()
+    top = node.tip()[0]
+    twin.generate(top + 1 - twin.tip()[0], OTHER_MINER)
+    reconnect(node, [twin])
+    follow(node, twin)
+    shows(node, 2 * COIN, 2 * COIN, "what it was paid is gone, its own coins are there")
+    twin.generate(top + DEEP - 1 - twin.tip()[0], OTHER_MINER)
+    follow(node, twin)
+    time.sleep(1)
+    shows(node, 2 * COIN, 2 * COIN, f"the replaced blocks are {DEEP - 1} blocks below")
+    if case == "received":  # Its wallet stays closed until that is settled, over two starts of the node.
+        node.stop()
+        twin.mine(OTHER_MINER)
+        node.start()
+        follow(node, twin)
+        reconnect(node, [twin])
+    else:
+        twin.mine(OTHER_MINER)
+        follow(node, twin)
+    shows(node, 2 * COIN, 0, f"{DEEP} blocks below")
+    pays_with_everything(node, twin, lost, 2 * COIN)
+    if deposited:
+        assert balances(node, 0) == (0, 0)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("daemon")
@@ -263,7 +350,9 @@ def main():
                 stack.callback(node.stop)
                 node.start()
                 return node
-            if case in ("deposit", "rewards"):
+            if case.startswith("received"):
+                received(args, begin, case)
+            elif case in ("deposit", "rewards"):
                 {"deposit": deposit, "rewards": rewards}[case](args, begin)
             else:
                 two_devices(args, begin, case)

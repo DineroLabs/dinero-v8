@@ -7325,8 +7325,80 @@ StatusOr<std::shared_ptr<const RuntimeOutboxPage>> ChainstateService::getRuntime
 #endif
 }
 
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+void ChainstateService::FindLostPayments(RuntimeReorgReadmission& report,uint32_t first,uint32_t last,
+        uint32_t settled_after_blocks) const {
+    std::set<OutPoint> wanted;
+    for (const auto& entry:report.entries) if (!entry.present_after_attempt)
+        wanted.insert(entry.body.Inputs().begin(),entry.body.Inputs().end());
+    struct Block {uint32_t height;uint256 hash;};
+    std::map<OutPoint,Block> spent;
+    // One block at a time, so that the chain does not wait for the search. A
+    // block that cannot be read proves nothing.
+    for (uint32_t height=first;height<=last && !wanted.empty();++height) {
+        std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+        if (!active_tip_ || height>active_tip_->height) break;
+        const auto hash=chain_db_->getBlockHashByHeight(int(height));
+        if (!hash.ok()) continue;
+        const auto body=ReadRuntimeBlockUnderLock(*chain_db_,block_storage_.get(),*hash,height);
+        if (!body.ok()) continue;
+        const auto spends=[&](const OutPoint& point) {
+            if (wanted.erase(point)) spent.emplace(point,Block{height,*hash});
+        };
+        const auto spends_all=[&](const Transaction& tx) {for (const auto& in:tx.vin) spends(OutPoint(in.prevout.txid,in.prevout.vout));};
+        if (body->IsOrchardProfile()) {
+            for (const auto& tx:body->Orchard().Transactions()) {
+                if (!tx.IsOrchard()) {spends_all(tx.Historical());continue;}
+                const auto shielded=MempoolTransaction::FromOrchard(tx.Orchard());
+                for (const auto& point:shielded.Inputs()) spends(point);
+            }
+        } else for (const auto& tx:body->Historical().vtx) spends_all(tx);
+    }
+    std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
+    if (!active_tip_) return;
+    const uint32_t tip=active_tip_->height;
+    // What the first block of that depth, and with it every later one, decides.
+    const uint32_t settled=tip>=settled_after_blocks?tip-settled_after_blocks+1:0;
+    // They hold no coin any more, so what spends from them is lost as well.
+    std::set<uint256> gone(report.dropped_rewards.begin(),report.dropped_rewards.end());
+    const auto wire=[](const auto& bytes) {uint256 value;std::copy(std::begin(bytes),std::end(bytes),value.begin());return value;};
+    for (const auto& entry:report.entries) {
+        const auto txid=entry.body.GetTxid().AsUint256();
+        // Only a transaction that is certainly not on the chain can be lost.
+        if (entry.present_after_attempt || chain_db_->getTxLocation(txid).status()!=Status::NotFound) continue;
+        bool lost=false,young=false;
+        const auto by=[&](const Block& block) {
+            const auto now=chain_db_->getBlockHashByHeight(int(block.height));
+            if (now.ok() && *now==block.hash) (block.height<=settled?lost:young)=true;
+        };
+        for (const auto& point:entry.body.Inputs()) {
+            if (gone.contains(point.txid.AsUint256())) lost=true;
+            if (const auto other=spent.find(point);other!=spent.end()) by(other->second);
+        }
+        if (entry.body.IsOrchard()) {
+            for (const auto& bytes:entry.body.OrchardNullifiers()) {
+                const auto owner=chain_db_->getOrchardNullifierOwner(wire(bytes));
+                if (!owner.ok()) continue;
+                const auto height=chain_db_->getBlockHeight(*owner);
+                if (height.ok() && *height>=0) by({uint32_t(*height),*owner});
+            }
+            const auto& body=entry.body.Orchard();
+            // The old format ended with the switch.
+            if (!body.IsDinero() && consensus::DineroShieldedActive(consensus::ShieldedNetworkCode(Params()),settled)) lost=true;
+            // The same exceptions as CheckOrchardAnchorPolicy.
+            const auto anchor=wire(body.UnverifiedFacts().anchor);
+            if (!body.IsDineroFunding() && (body.IsDinero() || anchor!=wire(orchard::OrchardFrontier::Empty().Root()))) {
+                const auto references=chain_db_->getOrchardAnchorReferences(anchor);
+                if (references.status()==Status::NotFound || (references.ok() && *references==0)) lost=true;
+            }
+        }
+        if (lost) {gone.insert(txid);report.lost_payments.push_back(txid);}
+        else if (young) report.undecided=true;
+    }
+}
+#endif
 StatusOr<std::shared_ptr<const RuntimeReorgReadmission>> ChainstateService::readmitRuntimeReorg(
-        const RuntimeOutboxCursor& after,size_t maximum_blocks,size_t maximum_bytes) const {
+        const RuntimeOutboxCursor& after,size_t maximum_blocks,size_t maximum_bytes,uint32_t settled_after_blocks) const {
     if (activation_mutex_.HeldByCurrentThread()) return Status::Invalid;
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
     if (!maximum_blocks || maximum_blocks>2048 || !maximum_bytes || maximum_bytes>64*1024*1024)
@@ -7339,6 +7411,7 @@ StatusOr<std::shared_ptr<const RuntimeReorgReadmission>> ChainstateService::read
         std::shared_ptr<ChainstateService> source;
         std::shared_ptr<MempoolService> service;
         std::unique_ptr<MempoolService::PoolUse> pool;
+        uint32_t lowest=0,highest=0;
         {
             std::lock_guard<AnnotatedRecursiveMutex> selected(activation_mutex_);
             const auto* context=DaemonContext::instance();
@@ -7392,6 +7465,9 @@ StatusOr<std::shared_ptr<const RuntimeReorgReadmission>> ChainstateService::read
                     ++report->matched_disconnects;cursor=event.cursor;
                     if (report->matched_disconnects==plan.disconnect.size()) break;
                 }
+            }
+            if (report->matched_disconnects) {
+                lowest=plan.disconnect[report->matched_disconnects-1].height;highest=plan.disconnect.front().height;
             }
             auto append=[&](const MempoolTransaction& body) {
                 if (report->entries.size()==100000) throw std::length_error("Readmission transaction bound");
@@ -7447,11 +7523,16 @@ StatusOr<std::shared_ptr<const RuntimeReorgReadmission>> ChainstateService::read
                     "Readmission interrupted; retained source unchanged",entry.body.GetTxid().AsUint256());
             }
         }
+        // What took their place came soon after them: until then they were
+        // waiting to be mined again. A start asks this for every old plan.
+        constexpr uint32_t kSearchBlocks=1000;
+        if (lowest && report->blocks_above_plan>=settled_after_blocks)
+            FindLostPayments(*report,lowest,highest+kSearchBlocks,settled_after_blocks);
         return std::shared_ptr<const RuntimeReorgReadmission>(report);
     } catch (const consensus::OrchardStateLookupError& e) { return e.SourceStatus(); }
       catch (...) { return Status::Internal; }
 #else
-    (void)after;(void)maximum_blocks;(void)maximum_bytes;return Status::Internal;
+    (void)after;(void)maximum_blocks;(void)maximum_bytes;(void)settled_after_blocks;return Status::Internal;
 #endif
 }
 
@@ -8450,6 +8531,28 @@ namespace {
 thread_local bool t_replay_only_if_free=false;
 // This delivery pass was refused only because another reader had the replay.
 thread_local bool t_replay_was_held=false;
+}
+std::vector<uint256> ChainstateService::releaseLostDeposits(WalletManager& wallet,uint64_t session,
+        const std::set<std::string>& lost) const {
+    std::vector<uint256> released;
+#ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
+    using Account=wallet::OrchardAccountDelivery;
+    const auto deposits=Account::ReadDepositsSpending(wallet,session,lost);
+    if(deposits.empty())return released;
+    const auto view=getRuntimeAccountReplayForWallet(wallet,session);
+    if(!view.ok())throw std::runtime_error("Private accounts cannot be read now");
+    const auto context=(*view)->Profile();
+    for(const auto& [account,id]:deposits) {
+        try {
+            Account::ReleaseLostDepositForReplay(wallet,session,{context.domain,context.activation_height,account},**view,id,lost);
+        } catch(const wallet::OrchardOperationNotCancellable&) {continue;} // A block has it: its coins existed after all.
+        for(const auto& row:Account::ReadExpired(wallet,session,account))
+            if(row.id==id&&!row.txid.empty())released.push_back(uint256::FromHexUnsafe(row.txid));
+    }
+#else
+    (void)wallet;(void)session;(void)lost;
+#endif
+    return released;
 }
 std::optional<size_t> ChainstateService::rescanOtherRecordOrchardAccounts(WalletManager& wallet,uint64_t session){
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER

@@ -76,6 +76,10 @@ public:
   // did not, that it is not in the mempool, and that the chain has not seen it.
   [[nodiscard]] OrchardOperationQueue
   CancelUnsentSpend(const orchard::Hash &) const;
+  // Remove a deposit, whatever its phase. The wallet host must have established
+  // that one of its public coins does not exist any more and will not return.
+  [[nodiscard]] OrchardOperationQueue
+  ReleaseLostDeposit(const orchard::Hash &) const;
   // Whether the entry's transaction, saved or signed, has the format that
   // blocks stop accepting when the Dinero pool starts.
   [[nodiscard]] static bool IsOldFormat(const Entry &);

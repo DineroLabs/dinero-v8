@@ -35,9 +35,9 @@ protected:
             " WHERE txid='"+c.GetTxIdHex()+"' AND vout="+std::to_string(c.vout));
     }
     void missing(const std::string& txid) {sql(db(),"DELETE FROM utxos WHERE txid='"+txid+"'");}
-    size_t release(const std::set<std::string>& dropped_rewards={}) {
+    size_t release(const std::set<std::string>& lost={}) {
         auto lease=service->get().AcquireDatabaseLease();const auto pin=lease->CopyRecoverySeed(lease->Session());
-        std::vector<dinero::uint256> ids;const auto count=lease->ReleaseFinishedPayments(*pin,dropped_rewards,&ids);
+        std::vector<dinero::uint256> ids;const auto count=lease->ReleaseFinishedPayments(*pin,lost,&ids);
         dead.clear();for(const auto& id:ids)dead.insert(id.GetHex());return count;
     }
     std::vector<std::string> list() {

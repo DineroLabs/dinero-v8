@@ -643,14 +643,14 @@ public:
             const RecoverySeed&,const std::set<std::string>& txids);
         // Drops the stored payments that are finished: 100 blocks deep in the
         // chain, or never to be mined, because another transaction that deep
-        // spent one of their coins, or a coin came from a mining reward that
-        // the chain dropped. The caller knows those rewards (transaction IDs)
-        // to be that far in the past. The other coins of a dead payment become
+        // spent one of their coins, or a coin came from a mining reward or a
+        // payment that the chain dropped for good. The caller knows those
+        // `lost` ones (transaction IDs). The other coins of a dead payment become
         // spendable, and the history shows it as expired. A payment made for a
         // request stays: its owner looks it up. Uses its own transaction and
         // returns how many it dropped; none while the wallet's rows are not
         // checked against the chain. `dead` gets the ones that can never be mined.
-        size_t ReleaseFinishedPayments(const RecoverySeed&,const std::set<std::string>& dropped_rewards,
+        size_t ReleaseFinishedPayments(const RecoverySeed&,const std::set<std::string>& lost,
             std::vector<uint256>* dead=nullptr);
         // Names the state of the chain that the wallet's public rows were last
         // checked against. Empty while they are not checked.

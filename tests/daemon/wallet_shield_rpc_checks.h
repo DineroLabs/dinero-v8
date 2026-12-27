@@ -206,6 +206,38 @@ TEST(WalletShieldRpc, LowFeeRefusalRetainsExactReadyAcrossReopenAndRetry){
     EXPECT_EQ(f.Account(3).account.Operations().Entries().at(orchard::Hash{81}).transaction,entry.transaction);
     EXPECT_EQ(f.Snapshot(),ready);EXPECT_EQ(f.broadcasts,0u);EXPECT_EQ(f.f.ingress->mempool().size(),0u);
 }
+// A deposit of a coin that is gone for good gives back its other coins, signed
+// and sent or not. One that a block has is left alone.
+TEST(WalletShieldRpc, ADepositOfALostCoinIsReleasedUnlessABlockHasIt){
+    enum class Stage{Reserved,Sent,Mined};
+    for(const auto stage:{Stage::Reserved,Stage::Sent,Stage::Mined}){
+        SCOPED_TRACE(int(stage));ShieldRpcFixture f;const auto request=f.Request();std::string txid;
+        ASSERT_FALSE(f.QueueRpc(request).isMember("error"));f.Complete();
+        if(stage!=Stage::Reserved){
+            const auto sent=f.FinishRpc(request);ASSERT_TRUE(sent["admitted"].asBool())<<sent.toStyledString();txid=sent["txid"].asString();
+        }
+        if(stage==Stage::Mined){
+            ASSERT_TRUE(f.Mine(MempoolTransaction::FromOrchard(orchard::TransactionEnvelope::DecodeExact(f.broadcast_body))));
+            ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),Recovery::AppliedPrefix);
+        }
+        const auto release=[&](const std::set<std::string>& lost){
+            auto use=WalletService::AcquireWalletUse(f.wallet);auto index=ChainstateService::AcquireWalletIndexUse(f.f.service);
+            return f.f.service->releaseLostDeposits(use->Wallet(),f.Selected().session,lost);
+        };
+        const auto held=[&]{auto use=WalletService::AcquireWalletUse(f.wallet);return wallet::CoinsHeldByDeposits(use->Wallet());};
+        const auto coin=f.funding.txid.GetHex();const auto before=f.Snapshot();const auto coins=held();ASSERT_EQ(coins.size(),1u);
+        EXPECT_TRUE(release({}).empty());EXPECT_TRUE(release({std::string(64,'1')}).empty());
+        EXPECT_EQ(f.Snapshot(),before);EXPECT_EQ(held(),coins);
+        const auto released=release({coin});
+        if(stage==Stage::Mined){EXPECT_TRUE(released.empty());EXPECT_EQ(f.Snapshot(),before);EXPECT_EQ(held(),coins);continue;}
+        EXPECT_EQ(released,txid.empty()?std::vector<uint256>{}:std::vector<uint256>{uint256::FromHexUnsafe(txid)});
+        EXPECT_TRUE(f.Account(3).account.Operations().Entries().empty());EXPECT_TRUE(held().empty());
+        const auto rows=[&]{auto use=WalletService::AcquireWalletUse(f.wallet);
+            return wallet::OrchardAccountDelivery::ReadExpired(use->Wallet(),f.Selected().session,3);};
+        ASSERT_EQ(rows().size(),1u);EXPECT_EQ(rows()[0].id,orchard::Hash{81});EXPECT_EQ(rows()[0].txid,txid);
+        const auto after=f.Snapshot();EXPECT_TRUE(release({coin}).empty());EXPECT_EQ(f.Snapshot(),after);EXPECT_EQ(rows().size(),1u);
+    }
+}
 // Whether a signed operation's transaction may have left this node. Unknown
 // never reads as safe: only an operation signed under this record, never
 // admitted, and with no attempt in flight is known not to have left.

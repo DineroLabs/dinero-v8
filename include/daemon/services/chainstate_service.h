@@ -1435,7 +1435,12 @@ public:
     void dropPendingTransactions(const std::vector<uint256>& txids);
     StatusOr<std::shared_ptr<const RuntimeReorgReadmission>> readmitRuntimeReorg(
         const RuntimeOutboxCursor& after, size_t maximum_blocks = 2048,
-        size_t maximum_bytes = 64 * 1024 * 1024) const;
+        size_t maximum_bytes = 64 * 1024 * 1024, uint32_t settled_after_blocks = 100) const;
+    // Lets go of the open wallet's deposits that spend from one of these lost
+    // transactions, so that their other coins are free again. Returns the
+    // signed ones. Caller holds the wallet and wallet-index use and no lease.
+    std::vector<uint256> releaseLostDeposits(WalletManager&, uint64_t expected_session,
+        const std::set<std::string>& lost) const;
 
     // Checked outbox-origin facts for the ordinary and optional index domains.
     // Captures wallet identity briefly, releases it before all chain reads,
@@ -2171,6 +2176,9 @@ private:
     MempoolSelectionValidation ValidateOrchardSelectionProofsUnderLock(
         std::span<const MempoolProofView>, uint32_t);
     MempoolOrchardReview ReviewOrchardPoolProofsUnderLock(std::span<const MempoolProofView>);
+    // Fills in which refused payments of an undone plan are lost. Looks for the
+    // other payment in the blocks from `first` to `last`.
+    void FindLostPayments(RuntimeReorgReadmission&, uint32_t first, uint32_t last, uint32_t settled_after_blocks) const;
     // Pool policy only, under activation_mutex_: private bodies whose proofs
     // passed. Holds at most the waiting bodies and the newest one.
     struct CheckedOrchardPoolBodies;

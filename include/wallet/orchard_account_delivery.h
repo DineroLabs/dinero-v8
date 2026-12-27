@@ -302,10 +302,20 @@ public:
     static uint64_t CancelSignedSpendForReplay(WalletManager&,uint64_t session,
         const Profile&,const RuntimeAccountReplay&,const orchard::Hash& operation_id,
         const std::function<bool(const std::vector<uint8_t>& transaction)>& in_mempool);
+    // The waiting deposits (account, operation) that spend a coin of one of
+    // these transactions (IDs as text). None while the wallet is locked.
+    [[nodiscard]] static std::vector<std::pair<uint32_t,orchard::Hash>> ReadDepositsSpending(
+        WalletManager&,uint64_t session,const std::set<std::string>& lost);
+    // Remove one of them, whatever its phase, and release its other coins. The
+    // caller knows that no block can take those transactions any more, so none
+    // can take the deposit, wherever it was sent. It is listed as expired.
+    static uint64_t ReleaseLostDepositForReplay(WalletManager&,uint64_t session,
+        const Profile&,const RuntimeAccountReplay&,const orchard::Hash& operation_id,const std::set<std::string>& lost);
 private:
     static uint64_t CancelOperationForReplay(WalletManager&,uint64_t session,
         const Profile&,const RuntimeAccountReplay&,const orchard::Hash& operation_id,OrchardProofJobs*,
-        const std::function<bool(const std::vector<uint8_t>&)>* signed_in_mempool);
+        const std::function<bool(const std::vector<uint8_t>&)>* signed_in_mempool,
+        const std::set<std::string>* lost=nullptr);
 public:
 
     // Text form of an existing account's full viewing key, for an auditor.

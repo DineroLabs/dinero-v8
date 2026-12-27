@@ -70,6 +70,8 @@ public:
   [[nodiscard]] OrchardAccountState CancelReserved(const orchard::Hash &) const;
   // A signed spend the chain has not observed. See the queue's method.
   [[nodiscard]] OrchardAccountState CancelUnsentSpend(const orchard::Hash &) const;
+  // A deposit the chain has not observed. See the queue's method.
+  [[nodiscard]] OrchardAccountState ReleaseLostDeposit(const orchard::Hash &) const;
   // An operation that lost a coin or a note to another transaction this many
   // blocks ago is dropped with the next block. The rest it holds is free then.
   static constexpr uint32_t kLostDepth = 100;

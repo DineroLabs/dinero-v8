@@ -2291,6 +2291,22 @@ std::vector<OrchardAccountDelivery::ExpiredOperation> OrchardAccountDelivery::Re
     }
     Check(rc==SQLITE_DONE);return result;
 }
+static std::string TxidText(const orchard::ResolvedInput& input){
+    uint256 id;std::copy(input.txid_wire.begin(),input.txid_wire.end(),id.begin());return id.GetHex();
+}
+std::vector<std::pair<uint32_t,orchard::Hash>> OrchardAccountDelivery::ReadDepositsSpending(
+        WalletManager& w,uint64_t session,const std::set<std::string>& lost){
+    std::vector<std::pair<uint32_t,orchard::Hash>> result;
+    if(lost.empty()||w.isWalletLocked())return result;
+    auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session&&lease->Database());
+    Transaction tx(lease->Database());
+    const auto seed=lease->CopyRecoverySeed(session);
+    for(const auto& held:OrchardOwnershipInventory::ReadCurrentInputs(lease->Database(),seed->Bytes())){
+        const std::pair deposit(held.account,held.operation);
+        if(lost.contains(TxidText(held.input))&&(result.empty()||result.back()!=deposit))result.push_back(deposit);
+    }
+    tx.Commit();return result;
+}
 std::set<std::string> CoinsHeldByDeposits(WalletManager& w) noexcept {
     try{
         auto lease=w.AcquireDatabaseLease();auto* db=lease->Database();
@@ -2298,10 +2314,8 @@ std::set<std::string> CoinsHeldByDeposits(WalletManager& w) noexcept {
         if(!db||w.isWalletLocked())return result;
         Transaction tx(db);
         const auto seed=lease->CopyRecoverySeed(lease->Session());
-        for(const auto& held:OrchardOwnershipInventory::ReadCurrentInputs(db,seed->Bytes())){
-            uint256 id;std::copy(held.input.txid_wire.begin(),held.input.txid_wire.end(),id.begin());
-            result.insert(id.GetHex()+":"+std::to_string(held.input.output_index));
-        }
+        for(const auto& held:OrchardOwnershipInventory::ReadCurrentInputs(db,seed->Bytes()))
+            result.insert(TxidText(held.input)+":"+std::to_string(held.input.output_index));
         tx.Commit();return result;
     }catch(...){return {};}
 }
@@ -2316,10 +2330,15 @@ uint64_t OrchardAccountDelivery::CancelSignedSpendForReplay(
     Check(bool(in_mempool));
     return CancelOperationForReplay(w,session,p,view,id,nullptr,&in_mempool);
 }
+uint64_t OrchardAccountDelivery::ReleaseLostDepositForReplay(
+        WalletManager& w,uint64_t session,const Profile& p,const RuntimeAccountReplay& view,
+        const orchard::Hash& id,const std::set<std::string>& lost){
+    return CancelOperationForReplay(w,session,p,view,id,nullptr,nullptr,&lost);
+}
 uint64_t OrchardAccountDelivery::CancelOperationForReplay(
         WalletManager& w,uint64_t session,const Profile& p,const RuntimeAccountReplay& view,
         const orchard::Hash& id,OrchardProofJobs* jobs,
-        const std::function<bool(const std::vector<uint8_t>&)>* signed_in_mempool){
+        const std::function<bool(const std::vector<uint8_t>&)>* signed_in_mempool,const std::set<std::string>* lost){
     using Refusal=OrchardOperationNotCancellable;
     Check(p.domain.network_code<=2&&p.account<0x80000000&&p.activation>0);
     const auto context=view.Profile();
@@ -2342,7 +2361,13 @@ uint64_t OrchardAccountDelivery::CancelOperationForReplay(
         throw OrchardOperationNotCancellable(std::any_of(found->finished.begin(),found->finished.end(),
             [&](const auto& finished){return finished.id==id;})?OrchardOperationNotCancellable::Code::Observed:
             OrchardOperationNotCancellable::Code::NotFound);
-    if(signed_in_mempool){
+    if(lost){
+        // It may have been sent, and undone together with the coin. Only a
+        // block that has it now would show that the coin exists.
+        if(found->state.account.Observations().contains(id))throw Refusal(Refusal::Code::Observed);
+        Check(std::any_of(entry->second.inputs.begin(),entry->second.inputs.end(),
+            [&](const auto& input){return lost->contains(TxidText(input));}));
+    }else if(signed_in_mempool){
         if(entry->second.phase!=OrchardOperationQueue::Phase::Ready)throw Refusal(Refusal::Code::NotSigned);
         if(entry->second.shield_request||entry->second.shield_ready_time)throw Refusal(Refusal::Code::Shield);
         if(found->state.account.Observations().contains(id))throw Refusal(Refusal::Code::Observed);
@@ -2352,7 +2377,8 @@ uint64_t OrchardAccountDelivery::CancelOperationForReplay(
         throw Refusal(Refusal::Code::Signed);
     // The entry is the whole reservation: its notes, or a shield's transparent
     // inputs and change, are held only by it (CommitShieldReservation).
-    auto encoded=(signed_in_mempool?found->state.account.CancelUnsentSpend(id):
+    auto encoded=(lost?found->state.account.ReleaseLostDeposit(id):
+        signed_in_mempool?found->state.account.CancelUnsentSpend(id):
         found->state.account.CancelReserved(id)).Encode();
     const auto expected_revision=found->state.revision;
     Check(expected_revision<uint64_t(INT64_MAX));
@@ -2378,6 +2404,7 @@ uint64_t OrchardAccountDelivery::CancelOperationForReplay(
             SubmissionStatement mark(db,"UPDATE orchard_submission_v1 SET sent=2 WHERE operation_id=? AND sent=0 AND attempts=0");
             mark.Id(id);mark.Done();Check(sqlite3_changes(db)==1);
         }
+        if(lost)RecordExpiredInTransaction(lease->Database(),p.account,{ExpiredRow(id,entry->second)});
         {
             Owner owner(w,session,p,true,false);
             Check(owner.store.StageReplaceRetaining(expected_revision,encoded)==revision);
