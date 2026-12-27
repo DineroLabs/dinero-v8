@@ -9,8 +9,7 @@ be complete, with the proof for the coins that the payment spends.
 import argparse
 from contextlib import ExitStack
 import shutil
-import threading
-import time
+import signal
 
 from test_dinero_unupgraded_miner import PeerNode
 from test_orchard_daemon_wallet_cycle import RpcError
@@ -29,6 +28,10 @@ def same_tip(leader, node, seconds):
     node.wait(lambda: node.tip() == want, f"{node.name} at {want} of {leader.name} ({node.tip()})", seconds)
 
 
+def logs(node):
+    return "".join(path.read_text(errors="replace") for path in sorted(node.root.glob("process-*.log")))
+
+
 def pay(payer):
     """The wallet answers "not yet" for a moment after each block."""
     sent = []
@@ -43,13 +46,15 @@ def pay(payer):
     return sent[0]
 
 
-def hand_in(node, found, gate, late):
-    gate.wait()
-    time.sleep(late)
+def hand_in(node, others, blocks):
+    """Hand in both blocks while nobody can hear of the other one, on a machine of any speed."""
+    node.process.send_signal(signal.SIGSTOP)
     try:
-        node.rpc("mining.submit", found)
-    except RpcError:
-        pass  # The other block was here first.
+        for other, (_, found, block) in zip(others, blocks):
+            assert other.rpc("mining.submit", found) == {}
+            assert other.tip()[1] == block
+    finally:
+        node.process.send_signal(signal.SIGCONT)
 
 
 def run(payer, middle, miner):
@@ -65,20 +70,20 @@ def run(payer, middle, miner):
         middle.stop()
         middle.start()
         same_tip(middle, miner, 120)
-        without = miner.solve(OTHER)[1]
+        # Equal tips do not show that the miner has found the middle again.
+        middle.wait(lambda: [node.rpc("getconnectioncount") for node in (middle, payer, miner)] == [2, 1, 1],
+                    "both neighbours at the middle", 60)
+        without = miner.solve(OTHER)
         payment = pay(payer)
         middle.wait(lambda: payment in middle.rpc("getrawmempool"), "the payment in the middle", 90)
-        gate = threading.Barrier(2)
-        # The block without the payment needs a step more on its way to the middle. How
-        # long that takes depends on the machine, so its head start is another each time.
-        both = [threading.Thread(target=hand_in, args=(node, found, gate, late))
-                for node, found, late in ((miner, without, 0), (payer, payer.solve(ONE)[1], turn % 8 * 0.05))]
-        for one in both:
-            one.start()
-        for one in both:
-            one.join()
+        with_payment = payer.solve(ONE)
+        short = "Broadcast cmpctblock to 1 near-tip peer(s)"
+        before = logs(payer).count(short)
+        hand_in(middle, (miner, payer), (without, with_payment))
         middle.wait(lambda: middle.tip() in (payer.tip(), miner.tip()), "one of the two blocks in the middle", 40)
         print(turn, *(f"{node.name} {node.tip()[1][:12]}" for node in (payer, middle, miner)), flush=True)
+        # The short form follows within seconds. The next block of a real network comes later.
+        payer.wait(lambda: logs(payer).count(short) > before, "the block with the payment in its short form", 60)
         if payer.tip() != middle.tip() == miner.tip():
             break
         payer.mine(ONE)
@@ -86,12 +91,11 @@ def run(payer, middle, miner):
         raise AssertionError("the middle never took the block without the payment")
     assert payment in payer.rpc("getblock", [payer.tip()[1], 1])["tx"]
     payer.mine(ONE)
-    # The next maintenance step is at most five seconds away.
-    same_tip(payer, middle, 15)
-    same_tip(payer, miner, 15)
+    # Two maintenance steps of five seconds each, and time for a slow machine.
+    same_tip(payer, middle, 30)
+    same_tip(payer, miner, 30)
     for node in (payer, middle, miner):
-        log = (node.root / f"process-{node.starts}.log").read_text(errors="replace")
-        unusable = [line for line in log.splitlines()
+        unusable = [line for line in logs(node).splitlines()
                     if "Discarded a damaged copy" in line or "The proof attached to this copy" in line]
         assert not unusable, (node.name, unusable)
     print("PASS a block was replaced at once by another one of the same moment", flush=True)
