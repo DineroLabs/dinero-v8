@@ -2018,6 +2018,11 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_csn_recovery_shielded_apply.sh)
     message(STATUS "  ✓ CSNRecoveryShieldedApply registered")
 endif()
 
+if(UNIX)
+    add_test(NAME IntegrationPortRange COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/test_port_alloc.sh)
+    set_tests_properties(IntegrationPortRange PROPERTIES LABELS "integration;harness" TIMEOUT 120)
+endif()
+
 # CSN shielded REORG invertibility (the e2e teeth). A stateless node must survive
 # a reorg whose disconnected AND replayed branches carry real shielded spends and
 # end byte-identical to a full node. Leg A: reorg invertibility (CSN sh==bridge);

@@ -44,10 +44,11 @@ alloc_port_base() {
     local count="${1:-8}"
     local attempt base port busy
     for attempt in $(seq 1 200); do
-        # 30000-49999 keeps clear of the ephemeral range on Linux
-        # (net.ipv4.ip_local_port_range typically starts at 32768, but the
-        # lsof/connect check below is what actually guarantees availability).
-        base=$((30000 + RANDOM % 20000))
+        # 22000-31999, and up to 700 ports above, stays below the ports that the
+        # system gives to outgoing connections (from 32768 on Linux). One of
+        # those cannot be opened for a minute after its connection ended, and
+        # the check below, which finds listeners only, does not see that.
+        base=$((22000 + RANDOM % 10000))
         busy=0
         for ((port = base; port < base + count; port++)); do
             if _port_in_use "${port}"; then
