@@ -22,6 +22,7 @@
 #include <memory>
 #include <QTableWidget>
 #include "mainwindow.h"
+#include "changeaddressmanager.h"
 #include "rpcclient.h"
 #include "desktopshell.h"
 #include "i18n.h"
@@ -352,6 +353,20 @@ private Q_SLOTS:
         QVERIFY(line->isHidden());
         balance(true);QVERIFY(shown());
         balance(false);QVERIFY(line->isHidden());
+    }
+    void aRefusedPaymentIsNoLongerInProgress(){
+        // The wallet can be changed again, and the next payment can be made.
+        auto* addresses=window->changeAddrMgr_;const auto before=addresses->walletIdentityKey();
+        addresses->setWalletIdentityKey("refused:0");
+        window->activeReservationId_=addresses->reserve().reservationId;window->sendSubmissionPending_=true;
+        window->btnSend_->setText("Processing...");
+        QVERIFY(!window->activeReservationId_.isEmpty());
+        window->onRpcError("wallet.sendtoaddress",-32603,"Nothing was sent: Fee rate too low");
+        QVERIFY(window->activeReservationId_.isEmpty());QVERIFY(!window->sendSubmissionPending_);
+        QVERIFY(window->lblSendStatus_->text().contains("Nothing was sent: Fee rate too low"));
+        QVERIFY(window->btnSend_->text()!="Processing...");
+        addresses->setWalletIdentityKey(before);
+        window->onRpcResult("wallet.sendtoaddress",QJsonObject{{"error",""}});
     }
     void diagnosticsAreLocal(){
         click("desktopNav_Settings");

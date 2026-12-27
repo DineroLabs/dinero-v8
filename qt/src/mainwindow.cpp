@@ -9974,6 +9974,11 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
       method == "wallet.covenant.ctvfund" ||
       method == "wallet.transfer" || method == "wallet.unshield" || method == "wallet.shield" ||
       method == "wallet.sendrawtransaction" || method == "sendrawtransaction") {
+    // Only a public payment reserves a change address. While it is reserved, a send counts as in progress.
+    if (method.endsWith("sendtoaddress") && changeAddrMgr_ && !activeReservationId_.isEmpty()) {
+      changeAddrMgr_->release(activeReservationId_);
+      activeReservationId_.clear();
+    }
     if (btnSend_) {
       btnSend_->setEnabled(true);
       updateSendModeUi();
