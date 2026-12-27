@@ -229,7 +229,9 @@ def pending(owner, miner):
     owner.generate(RELEASE - 1 - owner.rpc("getblockcount"), public)
     assert waiting() == (shields, spends) and not expired(3) and not expired(17)
     # The four shields hold 100 DIN each: this deposit needs at least three of them.
-    most = round(owner.rpc("wallet.getbalance")["spendable"] * 100_000_000) - 15_000_000_000
+    shown = owner.rpc("wallet.getbalance")
+    assert shown["locked"] == 400, shown
+    most = round((shown["spendable"] + shown["locked"]) * 100_000_000) - 15_000_000_000
     try:
         queue(owner, "shield", 3, 20, [(new[3], most)])
         raise AssertionError("the coins of the old payments were free too early")
