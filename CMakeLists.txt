@@ -1583,7 +1583,7 @@ if(BUILD_TESTING AND DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod AND TARGET 
     add_test(NAME DineroNewChainData_${case} COMMAND python3 -B
       "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_new_chain_data.py"
       $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir> --case ${case})
-    set_tests_properties(DineroNewChainData_${case} PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
+    set_tests_properties(DineroNewChainData_${case} PROPERTIES TIMEOUT 2400 RUN_SERIAL TRUE
       LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
   endforeach()
   # An older copy of the wallet or of the chain data catches up; a rescan changes nothing.

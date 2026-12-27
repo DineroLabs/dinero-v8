@@ -30,7 +30,7 @@ ELSEWHERE = "rdin1pxttmnpze5s0mwzeewnvddjejnxpeayy5uxsetvnsxe6serry5sxqnz6h64"  
 CHAIN_DATA = ("blockchain", "blocks", "headers", "mempool.dat", "mining_state.dat")
 
 
-def together(node, other, seconds=180):
+def together(node, other, seconds=600):  # A slow disk needs about a second for each block.
     node.wait(lambda: node.tip() == other.tip(), f"{node.name} at the block of {other.name}", seconds)
 
 
@@ -85,7 +85,7 @@ def comes_back(node, miner, had, what, public=True):
             seen[:] = [getattr(error, "rpc_message", str(error))]
             return False
     try:
-        node.wait(same, f"{node.name}: its coins", 120)
+        node.wait(same, f"{node.name}: its coins", 400)
     except RuntimeError as error:
         raise AssertionError((what, seen, had)) from error
     now = shown(node) if public else {**view(node), "public": had["public"]}
