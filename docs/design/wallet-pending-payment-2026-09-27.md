@@ -14,7 +14,7 @@ The first stage adds and populates the column in its transaction. An installed c
 
 ## Submission and remaining lifecycle
 
-`wallet.sendtoaddress` and `wallet.sendmany` sign and test the payment against the mempool before they stage it. A refused test stores nothing and reserves nothing. Coin selection keeps a payment below the transaction size limit, so a wallet with very many coins pays a large amount in several payments.
+`wallet.sendtoaddress` and `wallet.sendmany` sign and test the payment against the mempool before they stage it. A refused test stores nothing and reserves nothing. The coin selection of `wallet.sendtoaddress` keeps a payment below the transaction size limit, so a wallet with very many coins pays a large amount in several payments. It leaves out coins that are worth less than the fee for spending them. `wallet.sendmany` takes the largest coins first and refuses a payment above the limit. Both, the coin list and `wallet.consolidate` read the reservations once for a request, not once for every coin.
 
 The wallet lease ends before admission/relay. Once a payment is staged, a rejection, missing service, exception, or an already-known result retains the original body and reservations. The RPC exposes its retained txid once staging succeeds. There is no blanket release on non-OK admission. Existing chain confirmation updates do not replace the retained origin.
 

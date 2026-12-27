@@ -4,6 +4,8 @@
 #ifdef DINERO_TEST_ORCHARD_ORIGIN
 din::Json rpc_context_wallet_sendmany(const ExecutionContext&,const din::Json&);
 din::Json rpc_context_wallet_sendtoaddress(const ExecutionContext&,const din::Json&);
+din::Json rpc_context_wallet_listunspent(const ExecutionContext&,const din::Json&);
+din::Json rpc_context_wallet_consolidate(const ExecutionContext&,const din::Json&);
 namespace dinero {
 namespace {
 // The funding transaction is genuinely signed, mined and observed by the
@@ -231,6 +233,37 @@ TEST(WalletSharedReservations, ARefusedPaymentIsNotStored){
     pool.setMinFeeRate(usual);
     const auto sent=::rpc_context_wallet_sendtoaddress(f.execution,request);
     ASSERT_FALSE(sent.isMember("error"))<<sent.toStyledString();EXPECT_TRUE(sent["accepted"].asBool());EXPECT_EQ(f.wallet->get().getPendingPayments().size(),1u);
+}
+// The stored payments are unsealed and checked each time they are read. Once for
+// a request is enough, however many coins the wallet has.
+TEST(WalletSharedReservations, ManyCoinsDoNotReadTheStoredPaymentsAgain){
+    SharedPaymentFixture f;f.PrepareRpc();{const auto paid=f.Pay();ASSERT_TRUE(paid.success)<<paid.error;}
+    const auto more=[&](uint32_t from,uint32_t to){auto use=ChainstateService::AcquireWalletIndexUse(f.f.service);
+        for(uint32_t n=from;n<to;++n)EXPECT_TRUE(use->Index().AddUTXO(WalletUTXO(TxId(f.funding.txid),f.funding.vout+n,f.funding.value,f.funding.spk,f.funding.path,f.funding.height)));
+        const auto vout=std::to_string(f.funding.vout);
+        f.Sql(("WITH RECURSIVE n(i) AS (SELECT "+std::to_string(from)+" UNION ALL SELECT i+1 FROM n WHERE i+1<"+std::to_string(to)+") "
+            "INSERT INTO utxos(wallet_id,txid,vout,address,amount,script_pubkey,height,is_coinbase,is_mature,is_spent) "
+            "SELECT wallet_id,txid,vout+i,address,amount,script_pubkey,height,is_coinbase,is_mature,is_spent FROM utxos,n WHERE txid='"+f.funding.GetTxIdHex()+"' AND vout="+vout).c_str());};
+    din::Json one;one["address"]=f.address;one["amount"]="0.00020000";one["fee_rate"]=2.0;one["broadcast"]=true;
+    din::Json join;join["min_confirmations"]=1;size_t listed=0;
+    const auto reads=[&]{
+        std::vector<int> counts;auto* db=f.wallet->get().getCurrentDatabase();
+        const std::vector<std::function<din::Json()>> calls{
+            [&]{const auto r=::rpc_context_wallet_listunspent(f.execution,din::Json());listed=r.size();return r;},
+            [&]{return ::rpc_context_wallet_sendtoaddress(f.execution,one);},
+            [&]{return ::rpc_context_wallet_sendmany(f.execution,f.BatchRequest());},
+            [&]{return ::rpc_context_wallet_consolidate(f.execution,join);}};
+        for(const auto& call:calls){
+            int count=0;
+            sqlite3_trace_v2(db,SQLITE_TRACE_STMT,[](unsigned,void* n,void*,void* text){
+                if(std::string_view(static_cast<const char*>(text)).starts_with("SELECT pending_payment_owner"))++*static_cast<int*>(n);return 0;},&count);
+            (void)call();sqlite3_trace_v2(db,0,nullptr,nullptr);counts.push_back(count);
+        }
+        return counts;
+    };
+    more(1,3);const auto few=reads();EXPECT_EQ(listed,3u);for(const int n:few)EXPECT_GT(n,0);
+    more(3,43);const auto many=reads();EXPECT_EQ(listed,43u);
+    EXPECT_EQ(few,many);
 }
 // A payment that has to wait for the private accounts must not leave a new
 // change address behind: each one makes the wallet's whole history be checked
