@@ -9,6 +9,7 @@ namespace dinero {
 
 // Forward declarations
 class ILogger;
+namespace consensus {class ValidationQueue;}
 
 /**
  * BlockIngressService - IBlockIngress interface implementation
@@ -60,6 +61,14 @@ public:
      * @return Structured result with accept/reject code, reason, and chain state
      */
     BlockAcceptResult SubmitHex(const std::string& hex_block, BlockOrigin origin) override;
+
+    /**
+     * The thread that hands in a block also reads what its peer sends next. It
+     * may wait for the check of that block, never for another block. So Submit
+     * answers MISSING_PARENT at once, and the queue holds nothing back when a
+     * parent is taken away after that: the acceptor deals with such a block.
+     */
+    static void PrepareQueue(consensus::ValidationQueue& queue);
 
 private:
     BlockAcceptResult SubmitViaValidationQueue(const Block& block);

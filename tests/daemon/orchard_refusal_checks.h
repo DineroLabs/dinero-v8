@@ -298,6 +298,24 @@ TEST(OrchardRefusal, DamagedCopyInAStoredBranchIsFetchedAgain) {
     EXPECT_EQ(f.f.service->GetActiveTip()->hash,branch.hash);
     EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
 }
+// While another copy is on its way, the next block comes in its short form. The
+// thread that hands it in reads the other copy too, so it may not be kept.
+TEST(OrchardRefusal, AChildOfABlockThatIsFetchedAgainIsAnsweredAtOnce) {
+    QueuedIngressFixture f;RefusalSwitch branch;ASSERT_NO_FATAL_FAILURE(branch.Build(f));
+    std::vector<uint256> queued;
+    f.queue->setBlockApplyCallback([&](const Block& block){queued.push_back(block.GetHash());
+        return BlockAcceptResult::Accepted(block.GetHash(),104);});
+    const auto hand_in=[&](const uint256& parent){Block block;block.header=branch.second->Header();block.header.prev_block_hash=parent;
+        return std::make_pair(f.ingress.Submit(block,BlockOrigin::P2P),block.GetHash());};
+    (void)f.Submit(branch.damaged);f.f.service->ActivateBestChain();
+    ASSERT_TRUE(f.f.db.getBlockHeight(branch.hash).ok());ASSERT_FALSE(f.f.service->hasBlockByHash(branch.hash));
+    const auto [early,early_hash]=hand_in(branch.hash);
+    EXPECT_EQ(early.code,BlockRejectCode::MISSING_PARENT)<<early.reason;EXPECT_EQ(early.block_hash,early_hash);
+    EXPECT_EQ(queued,std::vector<uint256>{});
+    (void)f.Submit(branch.second->WireBytes());ASSERT_TRUE(f.f.service->hasBlockByHash(branch.hash));
+    const auto [later,later_hash]=hand_in(branch.hash);
+    EXPECT_TRUE(later.accepted())<<later.reason;EXPECT_EQ(queued,std::vector<uint256>{later_hash});
+}
 // The maintenance step throws the damaged copy away. As soon as the good one is
 // there the next step switches: that attempt was no reason to wait.
 TEST(OrchardRefusal, AGoodCopyIsTriedAtTheNextMaintenanceStep) {

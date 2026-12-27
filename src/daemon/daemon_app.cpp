@@ -7705,12 +7705,7 @@ bool DaemonApp::Start() {
                     queue_config
                 );
 
-                ctx_.validation_queue->setParentReadyCallback([chainstate](const uint256& prev_hash) -> bool {
-                    if (prev_hash.IsNull()) {
-                        return true;
-                    }
-                    return chainstate && chainstate->hasBlockByHash(prev_hash);
-                });
+                BlockIngressService::PrepareQueue(*ctx_.validation_queue);
 
                 ctx_.validation_queue->setBlockApplyCallback([](const Block& block) -> BlockAcceptResult {
                     return BlockAcceptor::AcceptBlockFromPeer(block, "validation-queue");

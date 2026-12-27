@@ -1559,6 +1559,12 @@ if(BUILD_TESTING AND DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod AND TARGET 
     $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir>)
   set_tests_properties(DineroOneBlockRace PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
     LABELS "integration;e2e-daemon;wallet;p2p;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
+  # The only neighbour sends a block in its short form, then the block below it.
+  add_test(NAME DineroChildBeforeParent COMMAND python3 -B
+    "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_child_before_parent.py"
+    $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir>)
+  set_tests_properties(DineroChildBeforeParent PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE
+    LABELS "integration;e2e-daemon;p2p" ENVIRONMENT "RAYON_NUM_THREADS=2")
   # What a dishonest or outdated peer could try. Name, script and extra arguments.
   set(saved_pair "${CMAKE_SOURCE_DIR}/rust/shielded_fork/audit/evidence/one-extra-una")
   foreach(row IN ITEMS

@@ -204,6 +204,10 @@ BlockAcceptResult BlockIngressService::SubmitHex(const std::string& hex_block, B
     return BlockAcceptor::AcceptBlockFromRPC(hex_block, source);
 }
 
+void BlockIngressService::PrepareQueue(consensus::ValidationQueue& queue) {
+    queue.setParentReadyCallback([](const uint256&) { return true; });
+}
+
 BlockAcceptResult BlockIngressService::SubmitViaValidationQueue(const Block& block) {
     if (!ctx_ || !ctx_->validation_queue || !ctx_->validation_queue->isRunning()) {
         return BlockAcceptor::AcceptBlockFromPeer(block, "p2p");
@@ -231,6 +235,14 @@ BlockAcceptResult BlockIngressService::SubmitViaValidationQueue(const Block& blo
             );
         }
         height = static_cast<uint64_t>(parent_height.value()) + 1;
+        if (!chainstate->hasBlockByHash(prev_hash)) {
+            return BlockAcceptResult::Rejected(
+                BlockRejectCode::MISSING_PARENT,
+                "Only the header of the parent block is here",
+                block.GetHash(),
+                height
+            );
+        }
     }
 
     return ctx_->validation_queue->submitAndWait(block, height, prev_hash);
