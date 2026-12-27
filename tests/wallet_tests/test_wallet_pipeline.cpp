@@ -22,7 +22,9 @@
 #include "wallet/canonical_wallet_utxo.h"  // Phase M.3: Canonical UTXO type
 #include "wallet/taproot_keys.h"  // For real Taproot key generation
 #include "address/addr_codec.h"   // For CreateP2TRScriptPubKey
+#include "../../qt/src/sendmaxpolicy.h"  // "Max" in the desktop wallet
 #include <cassert>
+#include <cmath>
 #include <iostream>
 #include <iomanip>
 
@@ -328,6 +330,45 @@ void test_unsigned_builder_fee_is_what_the_outputs_leave() {
     }
 }
 
+void test_the_app_offers_the_whole_balance() {
+    // "Max" in the desktop wallet: the node must be able to make this payment.
+    const std::string address = "din1pxttmnpze5s0mwzeewnvddjejnxpeayy5uxsetvnsxe6serry5sxqz5z3qg";
+    for (const size_t inputs : {1, 2, 3, 4, 5, 17, 100, 255, 256, 257, 501, 900}) {
+        for (const size_t quantum_safe : {size_t(0), size_t(1), inputs / 2, inputs}) {
+            if (quantum_safe > inputs) continue;
+            std::vector<CanonicalWalletUTXO> coins;
+            SendMaxPolicy::Coins offered;
+            for (size_t i = 0; i < inputs; ++i) {
+                const auto digits = std::to_string(i);
+                coins.push_back(makeUTXO(200000 + (i % 7) * 12345678, std::string(64 - digits.size(), 'a') + digits, 0));
+                if (i < quantum_safe) {
+                    coins.back().spk.assign(34, 0x20);
+                    coins.back().spk[0] = 0x53;
+                }
+                offered.totalUna += coins.back().value.GetUna();
+            }
+            offered.count = inputs;
+            offered.quantumSafe = quantum_safe;
+            for (const double rate : {1.0, 1.2, 7.0, 30.0}) {
+                const auto whole_rate = static_cast<uint64_t>(std::ceil(rate));
+                const auto amount = SendMaxPolicy::amountUna(offered, rate);
+                ASSERT_EQ(static_cast<uint64_t>(offered.totalUna - amount), UnsignedTxBuilder::CalculateFee(
+                    UnsignedTxBuilder::EstimateTransactionSize(inputs, 2, quantum_safe), whole_rate));
+                const auto chosen = CoinSelector::SelectCoins(coins, amount, whole_rate, 2);
+                ASSERT_TRUE(chosen.success);
+                ASSERT_EQ(chosen.selected_coins.size(), inputs);
+                BuildOptions options;
+                options.fee_rate = whole_rate;
+                options.change_address = address;
+                const auto built = UnsignedTxBuilder::Build(chosen.selected_coins,
+                    {TxOutputRequest(address, static_cast<uint64_t>(amount))}, options);
+                ASSERT_TRUE(built.success);
+                ASSERT_EQ(built.unsigned_tx.tx.vout.size(), size_t(1));
+            }
+        }
+    }
+}
+
 TEST(unsigned_builder_fee_calculation_matches_coin_selector) {
     // Fee calculation should be consistent
     size_t tx_size = 250;
@@ -378,9 +419,12 @@ int main() {
               << "  D. Builder Consistency (size/fee formulas match)\n"
               << "  E. Architectural Invariants (dust threshold, RBF constants)\n" << std::endl;
 
-    // Tests run via static initialization, but for this one
+    // Tests run via static initialization, but for these
     std::cout << "Running: unsigned_builder_fee_is_what_the_outputs_leave..." << std::flush;
     test_unsigned_builder_fee_is_what_the_outputs_leave();
+    std::cout << " ✅" << std::endl;
+    std::cout << "Running: the_app_offers_the_whole_balance..." << std::flush;
+    test_the_app_offers_the_whole_balance();
     std::cout << " ✅" << std::endl;
 
     std::cout << "\n✅ All wallet pipeline tests passed!" << std::endl;

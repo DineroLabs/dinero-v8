@@ -667,6 +667,7 @@ set(GUI_SOURCES
   src/overviewconnectivitycard.cpp
   src/overviewconnectivitycard.h
   src/responsiveuipolicy.h
+  src/sendmaxpolicy.h
   src/transactiontypedisplay.h
   src/peerssection.cpp
   src/peerssection.h

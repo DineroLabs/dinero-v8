@@ -125,6 +125,7 @@
 #include <QTimeZone>
 #include <QDesktopServices>
 #include "swaplaunchpolicy.h"
+#include "sendmaxpolicy.h"
 #include "portmappolicy.h"
 #include <QSettings>
 #include <QShortcut>
@@ -7069,7 +7070,7 @@ void MainWindow::updateWalletBalanceDisplay() {
   const double total = transparent + shielded + privateView.countedDin;
   const QString lockedNote = cachedShieldedRetired_ && shielded > 0.0
       ? " (includes retired, locked shielded funds)" : QString();
-  // Thousands separators, as on the Overview. onUseMaxAmount() strips them again.
+  // Thousands separators, as on the Overview.
   const QLocale grouped(QLocale::English);
   auto din = [&grouped](double value) { return grouped.toString(value, 'f', 8) + " DIN"; };
 
@@ -7576,6 +7577,10 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
   if (shouldIgnoreWalletScopedResult(method)) {
     qDebug() << "Ignoring wallet-scoped RPC result during wallet switch:" << method
              << "pending=" << pendingWalletOpenName_;
+    return;
+  }
+  if (method == QLatin1String("sendmax.coins")) {
+    fillMaxAmount(result);
     return;
   }
 
@@ -9772,6 +9777,10 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
   // The Swap tab owns its routes and says in its own words what went wrong.
   // It asks for the swap list every few seconds, and a node with swaps off
   // (the default) refuses each time: that is not an error to raise here.
+  if (method == QLatin1String("sendmax.coins")) {
+    if (!walletSwitchInFlight_) fillMaxAmount(QJsonObject{{"error", message}});
+    return;
+  }
   if (method.startsWith(QStringLiteral("swaptab.")) || method.startsWith(QStringLiteral("portfolio."))) return;
 
   if (method.startsWith(QLatin1String("overview.miningrewards:"))) {
@@ -16444,6 +16453,7 @@ bool MainWindow::shouldIgnoreWalletScopedResult(const QString& method) const {
     QStringLiteral("wallet.shieldedbalance"),
     QStringLiteral("wallet.listaddresses"),
     QStringLiteral("wallet.listunspent"),
+    QStringLiteral("sendmax.coins"),
     QStringLiteral("wallet.listtransactions"),
     QStringLiteral("wallet.getsyncstatus"),
     QStringLiteral("wallet.getreorginfo"),
@@ -17915,29 +17925,31 @@ void MainWindow::onListUTXOs() {
 }
 
 void MainWindow::onUseMaxAmount() {
-  // Get current balance and set it as amount (minus estimated fee)
-  // The label groups thousands ("636,799.99999731 DIN"); read the plain number.
-  QString balanceStr = lblBalance_->text().remove(',');
+  // The balance on the page also has private, maturing and locked coins. Only
+  // the node knows which coins a public payment can take now, and the fee
+  // depends on how many they are.
+  maxAmountScopeGeneration_ = miningRewardsScopeGeneration_;
+  rpc_->callAs("wallet.listunspent", {}, "sendmax.coins");
+}
 
-  // Extract numeric value from "X.XXXXXXXX DIN" format
-  QRegularExpression re("([0-9]+\\.[0-9]+)");
-  QRegularExpressionMatch match = re.match(balanceStr);
-
-  if (match.hasMatch()) {
-    double balance = match.captured(1).toDouble();
-    double estimatedFee = 0.00001; // 0.00001 DIN conservative default fee
-
-    if (!edtFee_->text().isEmpty()) {
-      estimatedFee = estimatedFeeDin(edtFee_->text().toDouble(), kPublicSendEstimateVbytes);
-    } else if (currentEstimatedFeeRate_ > 0.0) {
-      estimatedFee = estimatedFeeDin(currentEstimatedFeeRate_, kPublicSendEstimateVbytes);
-    }
-
-    double maxAmount = balance - estimatedFee;
-    if (maxAmount < 0) maxAmount = 0;
-
-    edtAmount_->setText(QString::number(maxAmount, 'f', 8));
+void MainWindow::fillMaxAmount(const QJsonValue& result) {
+  if (!edtAmount_ || maxAmountScopeGeneration_ != miningRewardsScopeGeneration_) return;
+  if (!result.isArray()) {
+    if (lblSendStatus_) lblSendStatus_->setText(result.toObject().value("error").toString());
+    return;
   }
+  SendMaxPolicy::Coins coins;
+  for (const QJsonValue& value : result.toArray()) {
+    const QJsonObject coin = value.toObject();
+    // "spendable" is false for every coin of a wallet that was recovered on
+    // the newer index, although its public payments work.
+    if (!coin.value("safe").toBool() || !coin.value("is_mature").toBool() || coin.value("locked").toBool()) continue;
+    coins.totalUna += coin.value("amount_una").toInteger();
+    ++coins.count;
+    if (coin.value("scriptPubKey").toString().startsWith("5320")) ++coins.quantumSafe;
+  }
+  const double rate = edtFee_ && !edtFee_->text().isEmpty() ? edtFee_->text().toDouble() : currentEstimatedFeeRate_;
+  edtAmount_->setText(QString::number(SendMaxPolicy::amountUna(coins, rate) / 1e8, 'f', 8));
 }
 
 // === Fee Estimation (Phase 35) ===

@@ -145,6 +145,7 @@ private Q_SLOTS:
   void onCreatePSBT();  // Create PSBT for hardware wallet
   void onListUTXOs();
   void onUseMaxAmount();
+  void fillMaxAmount(const QJsonValue& coins);
   void onFeePresetChanged(int index);  // Phase 35: Handle fee preset selection
   void updateFeeEstimate();            // Phase 35: Fetch and display fee estimate
   void onConsolidateUTXOs();           // Consolidate wallet UTXOs via RPC
@@ -461,6 +462,7 @@ private:
   QString miningRewardsVerifiedMaturing_;
   QString miningRewardsVerifiedLastFound_;
   quint64 miningRewardsScopeGeneration_ = 0;
+  quint64 maxAmountScopeGeneration_ = 0;  // the wallet that "Max" was pressed for
   class UpgradeBanner* upgradeBanner_ = nullptr;
   class UpdateChecker* updateChecker_ = nullptr;
   QString latestReleaseTag_;
