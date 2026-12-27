@@ -231,7 +231,13 @@ private Q_SLOTS:
     }
 
 #ifdef Q_OS_UNIX
+    void poolWorkerOutput_data() {
+        QTest::addColumn<bool>("savedGpu");
+        QTest::newRow("gpu-override") << false;
+        QTest::newRow("saved-gpu-worker") << true;
+    }
     void poolWorkerOutput() {
+        QFETCH(bool, savedGpu);
         // Exercise the real QProcess path without contacting a pool or running a miner.
         const auto cpu = dir_.filePath("dinero-sv2-miner");
         const auto gpu = dir_.filePath("dinero-sv2-gpu-miner");
@@ -269,7 +275,18 @@ exec sleep 30
             else qputenv("DINERO_SV2_GPU_MINER_PATH", oldGpu);
         });
         qputenv("DINERO_SV2_MINER_PATH", cpu.toUtf8());
-        qputenv("DINERO_SV2_GPU_MINER_PATH", gpu.toUtf8());
+        if (savedGpu) {
+            qunsetenv("DINERO_SV2_GPU_MINER_PATH");
+            const auto app = QCoreApplication::applicationDirPath();
+            if (QFileInfo(app + "/dinero-sv2-gpu-miner").isExecutable()
+#ifdef Q_OS_MAC
+                || QFileInfo(app + "/../Resources/dinero-sv2-gpu-miner").isExecutable()
+#endif
+            ) QSKIP("A bundled GPU worker takes precedence over a saved one.");
+            QSettings().setValue("mining/sv2_gpu_miner_path", cpu);
+        } else {
+            qputenv("DINERO_SV2_GPU_MINER_PATH", gpu.toUtf8());
+        }
         auto window = makeWindow();
         QVERIFY(window);
         auto& w = *window;
@@ -279,6 +296,14 @@ exec sleep 30
         auto* height = w.findChild<QLabel*>("cinemaHeight");
         QVERIFY(mode && log && shares && height);
         w.miningSource_->setCurrentIndex(1);
+        if (savedGpu) {
+            // A CPU executable saved under the GPU key must never be probed.
+            QVERIFY(!w.poolBackendProbe_);
+            QCOMPARE(w.cmbSv2Backend_->count(), 1);
+            QSettings().setValue("mining/sv2_gpu_miner_path", gpu);
+            w.miningSource_->setCurrentIndex(0);
+            w.miningSource_->setCurrentIndex(1);
+        }
         QTRY_COMPARE(w.cmbSv2Backend_->count(), 4);
         w.edtMiningAddress_->setText("din1pqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0shg7l3c");
         for (const QString backend : {"cpu", "metal", "cuda", "opencl"}) {

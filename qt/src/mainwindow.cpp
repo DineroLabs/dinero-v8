@@ -766,40 +766,40 @@ bool sv2PathMatchesBackend(const QString& path, bool useGpu) {
   return QFileInfo(path).fileName() == sv2MinerBinaryNameForBackend(useGpu);
 }
 
-QString discoverSv2MinerPath(bool useGpu, bool allowSavedPath, bool persistDiscovered) {
-  const QString binaryName = sv2MinerBinaryNameForBackend(useGpu);
-  const QString settingsKey = sv2MinerSettingsKeyForBackend(useGpu);
-  const QString envVarName = sv2MinerEnvVarForBackend(useGpu);
+// Probing happens as soon as Pool opens. Only use configured or bundled
+// executables here, in the same order as the worker we will actually launch.
+QString configuredSv2MinerPath(bool useGpu, bool includeSaved = true) {
+  const QString name = sv2MinerBinaryNameForBackend(useGpu);
+  const QDir app(QCoreApplication::applicationDirPath());
+  QStringList paths{qEnvironmentVariable(sv2MinerEnvVarForBackend(useGpu).toUtf8().constData()),
+                    app.absoluteFilePath(name)};
+#ifdef Q_OS_MAC
+  paths << app.absoluteFilePath("../Resources/" + name);
+#endif
+  if (includeSaved) {
+    const QString saved = QSettings().value(sv2MinerSettingsKeyForBackend(useGpu)).toString().trimmed();
+    if (sv2PathMatchesBackend(saved, useGpu)) paths << saved;
+  }
+  for (const auto& path : paths) {
+    const QFileInfo file(path);
+    if (file.isAbsolute() && file.isFile() && file.isExecutable()) return file.absoluteFilePath();
+  }
+  return {};
+}
 
+QString discoverSv2MinerPath(bool useGpu) {
+  const QString configured = configuredSv2MinerPath(useGpu);
+  if (!configured.isEmpty()) return configured;
+
+  // A development tree or PATH match can prefill the field, but must
+  // never become a saved choice that is auto-probed on the next visit.
+  const QString binaryName = sv2MinerBinaryNameForBackend(useGpu);
   const QString appDir = QCoreApplication::applicationDirPath();
   QStringList candidates;
-  auto add = [&candidates](const QString& p) {
-    if (p.isEmpty()) return;
-    const QString abs = QFileInfo(p).absoluteFilePath();
-    if (QFile::exists(abs) && !candidates.contains(abs)) candidates << abs;
+  auto add = [&candidates](const QString& path) {
+    const QFileInfo file(path);
+    if (file.isFile() && file.isExecutable()) candidates << file.absoluteFilePath();
   };
-
-  add(qEnvironmentVariable(envVarName.toUtf8().constData()));
-  add(QDir(appDir).absoluteFilePath(binaryName));
-#if defined(Q_OS_MAC)
-  add(QDir(appDir).absoluteFilePath("../Resources/" + binaryName));
-#endif
-
-  if (!candidates.isEmpty()) {
-    if (persistDiscovered) {
-      QSettings().remove(settingsKey);
-    }
-    return candidates.first();
-  }
-
-  if (allowSavedPath) {
-    const QString savedPath = QSettings().value(settingsKey).toString().trimmed();
-    if (!savedPath.isEmpty() &&
-        QFile::exists(savedPath) &&
-        sv2PathMatchesBackend(savedPath, useGpu)) {
-      return QFileInfo(savedPath).absoluteFilePath();
-    }
-  }
 
 #if defined(Q_OS_MAC)
   add(QDir(appDir).absoluteFilePath("../../../" + binaryName));
@@ -816,14 +816,7 @@ QString discoverSv2MinerPath(bool useGpu, bool allowSavedPath, bool persistDisco
   add(QDir::homePath() + "/src/dinero-sv2/target/release/" + binaryName);
   add(QStandardPaths::findExecutable(binaryName));
 
-  if (candidates.isEmpty()) {
-    return QString();
-  }
-
-  if (persistDiscovered) {
-    QSettings().setValue(settingsKey, candidates.first());
-  }
-  return candidates.first();
+  return candidates.value(0);
 }
 
 // `din1p…` (Taproot) or `din1r…` (P2MR) address -> scriptPubKey hex for the
@@ -11909,23 +11902,27 @@ void MainWindow::onBrowseMinerBinary() {
     }
   }
 
-  QString filter;
-#ifdef Q_OS_WIN
-  filter = QString("Executables (%1);;All Files (*)").arg(binaryName);
-#else
-  filter = QString("Executables (%1);;All Files (*)").arg(binaryName);
-#endif
+  // A custom installation may have no GPU selector until we probe its worker.
+  const bool canAddGpu = poolSv2 && !sv2UseGpu && cmbSv2Backend_->count() == 1 &&
+                         !poolBackendProbe_ && configuredSv2MinerPath(true, false).isEmpty();
+  const QString names = canAddGpu ? binaryName + " " + sv2GpuMinerBinaryName() : binaryName;
+  const QString filter = QString("Executables (%1);;All Files (*)").arg(names);
 
   QString path = QFileDialog::getOpenFileName(
     this,
     poolSv2
-      ? QString("Select %1 Binary").arg(displayName)
+      ? QString("Select %1 Binary").arg(canAddGpu ? "SV2 CPU / GPU" : displayName)
       : poolMode ? "Select Dinero Stratum Worker Binary" : "Select Dinero External Miner Binary",
     defaultPath,
     filter
   );
 
   if (!path.isEmpty()) {
+    if (canAddGpu && sv2PathMatchesBackend(path, true) && QFileInfo(path).isExecutable()) {
+      QSettings().setValue(sv2GpuMinerSettingsKey(), path);
+      discoverPoolBackends();
+      return;  // Keep the CPU field intact until a GPU backend is selected.
+    }
     if (poolSv2 && !sv2PathMatchesBackend(path, sv2UseGpu)) {
       QMessageBox::warning(this, tr("Wrong SV2 Miner"),
         QString("The selected file does not match the current backend.\n\n"
@@ -12134,19 +12131,10 @@ QString MainWindow::selectedPoolKey() const {
 }
 
 void MainWindow::discoverPoolBackends() {
-  // Only query a bundled worker or an explicit GPU override. Never launch
-  // arbitrary PATH matches when the user opens the Pool tab.
   if (poolBackendProbe_ || isMining_ || cmbSv2Backend_->count() > 1) return;
-  QString binary = qEnvironmentVariable("DINERO_SV2_GPU_MINER_PATH");
-  if (binary.isEmpty()) {
-    const QDir dir(QCoreApplication::applicationDirPath());
-    binary = dir.filePath(sv2GpuMinerBinaryName());
-#ifdef Q_OS_MAC
-    if (!QFileInfo(binary).isExecutable()) binary = dir.filePath("../Resources/" + sv2GpuMinerBinaryName());
-#endif
-  }
+  const QString binary = configuredSv2MinerPath(true);
   cmbSv2Backend_->setToolTip(tr("No compatible GPU worker available."));
-  if (!QFileInfo(binary).isAbsolute() || !QFileInfo(binary).isExecutable()) return;
+  if (binary.isEmpty()) return;
 
   auto* probe = poolBackendProbe_ = new QProcess(this);
   connect(probe, &QProcess::errorOccurred, this, [this, probe](QProcess::ProcessError error) {
@@ -12277,7 +12265,7 @@ void MainWindow::onMinerTypeChanged(int index) {
       : externalMinerSettingsKey(poolV1);
     const QString savedPath = QSettings().value(key).toString().trimmed();
     if (poolSv2) {
-      const QString minerPath = discoverSv2MinerPath(sv2UseGpu, true, true);
+      const QString minerPath = discoverSv2MinerPath(sv2UseGpu);
       if (!minerPath.isEmpty()) {
         edtMinerPath_->setText(minerPath);
       } else {
@@ -14796,7 +14784,7 @@ void MainWindow::startSv2Miner() {
   const QString humanName = sv2MinerDisplayNameForBackend(useGpu);
   const QString cargoBinName = sv2MinerCargoPackageForBackend(useGpu);
   QString minerPath = edtMinerPath_->text().trimmed();
-  if (minerPath.isEmpty()) minerPath = discoverSv2MinerPath(useGpu, true, true);
+  if (minerPath.isEmpty()) minerPath = discoverSv2MinerPath(useGpu);
 
   if (minerPath.isEmpty() || !QFile::exists(minerPath)) {
     QMessageBox::critical(this, QString("%1 Not Found").arg(humanName),
