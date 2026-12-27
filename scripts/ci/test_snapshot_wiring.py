@@ -7,6 +7,23 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def is_snapshot_asset(name):
+    return 'assumeutxo' in name or 'snapshot' in name
+
+
+def lists_only_its_primary_snapshot(required_assets):
+    """A release list names one full-v6 snapshot with its receipts, none older."""
+    names = {name for name in required_assets if is_snapshot_asset(name)}
+    payloads = [name for name in names if name.endswith('.dat')]
+    match = len(payloads) == 1 and re.fullmatch(r'dinero-assumeutxo-(\d+)-v6-full\.dat', payloads[0])
+    return bool(match) and names == {
+        payloads[0], payloads[0] + '.manifest.json',
+        payloads[0] + '.publisher.manifest.json', payloads[0] + '.publisher.manifest.sig',
+        f'SHA256SUMS-assumeutxo-{match[1]}',
+        f'snapshot-native-qualification-{match[1]}.json',
+    }
+
+
 class SnapshotWiring(unittest.TestCase):
     def setUp(self):
         catalog = json.loads((ROOT / 'packaging/snapshot/desktop-inputs-candidate.json').read_text(encoding='utf-8'))
@@ -16,6 +33,7 @@ class SnapshotWiring(unittest.TestCase):
         self.names = pinned
         self.primary_height = catalog['primary']['height']
         self.primary_sha256 = catalog['primary']['sha256']
+        self.store = catalog['store']
         self.assertEqual(len(self.names), 12)
         self.assertEqual(self.primary_height, 210111)
         self.assertEqual(self.primary_sha256,
@@ -64,13 +82,47 @@ class SnapshotWiring(unittest.TestCase):
             f'snapshot-native-qualification-{self.primary_height}.json',
         })
 
-    def test_release_notes_name_the_pinned_primary_height(self):
+    def test_release_after_v8_2_11_lists_only_its_primary_snapshot(self):
+        # Up to v8.2.11 a release page repeated every bundled snapshot. They
+        # are all in the snapshot store now, so a later page carries its own
+        # primary, with its receipts, and no older snapshot.
+        def required(path):
+            return json.loads(path.read_text(encoding='utf-8'))['required_assets']
+
+        def version(path):
+            return tuple(int(part) for part in re.fullmatch(
+                r'release-assets-v(\d+)\.(\d+)\.(\d+)\.json', path.name).groups())
+
+        last_full = required(ROOT / 'packaging/release-assets-v8.2.11.json')
+        own = sorted(name for name in last_full if '210111' in name)
+        others = [name for name in last_full if not is_snapshot_asset(name)]
+        self.assertEqual(len(own), 6)
+        self.assertFalse(lists_only_its_primary_snapshot(last_full))
+        self.assertTrue(lists_only_its_primary_snapshot(others + own))
+        for missing in own:
+            self.assertFalse(lists_only_its_primary_snapshot(
+                others + [name for name in own if name != missing]), missing)
+        self.assertFalse(lists_only_its_primary_snapshot(
+            others + own + ['dinero-assumeutxo-206275-v6-full.dat.manifest.json']))
+        self.assertFalse(lists_only_its_primary_snapshot(others))
+
+        lists = sorted((ROOT / 'packaging').glob('release-assets-v*.json'), key=version)
+        for path in lists:
+            if version(path) > (8, 2, 11):
+                self.assertTrue(lists_only_its_primary_snapshot(required(path)), path.name)
+        if version(lists[-1]) > (8, 2, 11):
+            self.assertIn(self.names[0], required(lists[-1]))
+
+    def test_release_notes_link_the_primary_and_the_store_only(self):
         notes = (ROOT / 'packaging/RELEASE-NOTES-TEMPLATE.md').read_text(encoding='utf-8')
         self.assertIn(f'| {self.primary_height:,} (preferred full-v6) |', notes)
-        self.assertIn(self.names[0], notes)
-        self.assertIn(f'SHA256SUMS-assumeutxo-{self.primary_height}', notes)
-        self.assertIn('SHA256SUMS-assumeutxo-153051', notes)
-        self.assertIn(self.names[1] + '.publisher.manifest.sig', notes)
+        for suffix in ('', '.manifest.json', '.publisher.manifest.json', '.publisher.manifest.sig'):
+            self.assertIn(f'/v{{VERSION}}/{self.names[0]}{suffix})', notes)
+        self.assertEqual(set(re.findall(r'SHA256SUMS-assumeutxo-(\d+)', notes)),
+                         {str(self.primary_height)})
+        for name in self.names[1:]:
+            self.assertNotIn(name, notes)
+        self.assertIn(f'({self.store.replace("/releases/download/", "/releases/tag/")})', notes)
 
     def test_gui_selection_and_windows_derivation_cover_all_twelve(self):
         source = (ROOT / 'qt/src/main.cpp').read_text(encoding='utf-8')
