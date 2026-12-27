@@ -115,7 +115,7 @@ struct AnnouncementFixture : ::testing::Test {
     unsigned asked = 0;
 
     static BlockHeader Child(const uint256& parent, uint32_t time) {
-        BlockHeader header;
+        BlockHeader header{};
         header.version = 1;
         header.prev_block_hash = parent;
         header.merkle_root = uint256();
@@ -123,6 +123,12 @@ struct AnnouncementFixture : ::testing::Test {
         header.difficulty = 0x1d00ffff;
         header.nonce = 1;
         header.utreexo_root = uint256();
+        return header;
+    }
+    // Of two headers with the same work the one with the smaller hash is best.
+    static BlockHeader Beside(const BlockHeader& ours, bool best) {
+        auto header = Child(ours.prev_block_hash, 1000002);
+        while ((header.GetHash() < ours.GetHash()) != best) ++header.nonce;
         return header;
     }
     void SetUp() override {
@@ -157,7 +163,7 @@ struct AnnouncementFixture : ::testing::Test {
 
 TEST_F(AnnouncementFixture, PeerWithABlockBesideOursIsAskedAgain) {
     const auto genesis = Child(uint256{}, 1000000);
-    const auto ours = Child(genesis.GetHash(), 1000001), beside = Child(genesis.GetHash(), 1000002);
+    const auto ours = Child(genesis.GetHash(), 1000001), beside = Beside(ours, false);
     ASSERT_TRUE(context.header_chain->AddHeader(genesis));
     ASSERT_TRUE(context.header_chain->AddHeader(ours));
 
@@ -178,7 +184,7 @@ TEST_F(AnnouncementFixture, PeerWithABlockBesideOursIsAskedAgain) {
 // first one already sent.
 TEST_F(AnnouncementFixture, SecondPeerWithTheSameBlockIsAskedAgain) {
     const auto genesis = Child(uint256{}, 1000000);
-    const auto ours = Child(genesis.GetHash(), 1000001), beside = Child(genesis.GetHash(), 1000002);
+    const auto ours = Child(genesis.GetHash(), 1000001), beside = Beside(ours, false);
     ASSERT_TRUE(context.header_chain->AddHeader(genesis));
     ASSERT_TRUE(context.header_chain->AddHeader(ours));
 
@@ -198,11 +204,29 @@ TEST_F(AnnouncementFixture, SecondPeerWithTheSameBlockIsAskedAgain) {
     EXPECT_TRUE(Ask("b")) << "an honest peer must not wait out a penalty";
 }
 
+// The same when that block is the better one of the two: the question names it
+// then, and the second peer has nothing to add.
+TEST_F(AnnouncementFixture, SecondPeerWithTheNewBestBlockIsAskedAgain) {
+    const auto genesis = Child(uint256{}, 1000000);
+    const auto ours = Child(genesis.GetHash(), 1000001), beside = Beside(ours, true);
+    ASSERT_TRUE(context.header_chain->AddHeader(genesis));
+    ASSERT_TRUE(context.header_chain->AddHeader(ours));
+
+    for (const char* peer : {"a", "b"}) service.NoteBlockAnnouncement(peer, beside.GetHash());
+    ASSERT_TRUE(Ask("a"));
+    Answer("a", {beside});
+    Answer("a", {});
+    ASSERT_TRUE(Ask("b"));
+    Answer("b", {});
+    EXPECT_EQ(HeightOf("b"), 1u);
+    EXPECT_TRUE(Ask("b")) << "an honest peer must not wait out a penalty";
+}
+
 // A peer that never shows the block it announced keeps its short penalty, and
 // the height another message proved is not lowered.
 TEST_F(AnnouncementFixture, UnprovenAnnouncementAndProvenHeightStay) {
     const auto genesis = Child(uint256{}, 1000000);
-    const auto ours = Child(genesis.GetHash(), 1000001), beside = Child(genesis.GetHash(), 1000002);
+    const auto ours = Child(genesis.GetHash(), 1000001), beside = Beside(ours, false);
     ASSERT_TRUE(context.header_chain->AddHeader(genesis));
     ASSERT_TRUE(context.header_chain->AddHeader(ours));
 
