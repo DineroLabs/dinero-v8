@@ -7441,7 +7441,7 @@ StatusOr<std::shared_ptr<const RuntimeReorgReadmission>> ChainstateService::read
                     const auto present=pool->Pool().getMempoolEntry(entry.body.GetTxid().AsUint256());
                     entry.present_after_attempt=present && present->tx.Serialize()==entry.body.Serialize();
                 }
-                if (!entry.present_after_attempt) pool->Pool().didNotReturn(entry.body);
+                if (!entry.present_after_attempt) pool->Pool().didNotReturn(entry.body,report->blocks_above_plan);
             } catch (...) {
                 entry.result=TxAcceptResult::Rejected(TxRejectCode::UNAVAILABLE,
                     "Readmission interrupted; retained source unchanged",entry.body.GetTxid().AsUint256());

@@ -3068,7 +3068,7 @@ void Mempool::expectReturn(const std::vector<MempoolTransaction>& undone) {
             m_expected.insert_or_assign(body.GetTxid().AsUint256(), ExpectedReturn{body, std::nullopt});
 }
 
-void Mempool::didNotReturn(const MempoolTransaction& body) {
+void Mempool::didNotReturn(const MempoolTransaction& body, uint64_t blocks_ago) {
     if (!body.IsOrchard()) return;
     const auto height = tipHeight();
     if (!height) return;
@@ -3079,7 +3079,8 @@ void Mempool::didNotReturn(const MempoolTransaction& body) {
     });
     const auto id = body.GetTxid().AsUint256();
     if (!m_expected.contains(id) && m_expected.size() >= MAX_EXPECTED_RETURNS) return;
-    auto& expected = m_expected.try_emplace(id, ExpectedReturn{body, height}).first->second;
+    auto& expected = m_expected.try_emplace(id,
+        ExpectedReturn{body, *height - std::min(*height, blocks_ago)}).first->second;
     if (!expected.refused_at || *expected.refused_at > *height) expected.refused_at = height;
 }
 

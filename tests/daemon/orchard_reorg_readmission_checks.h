@@ -118,6 +118,35 @@ TEST(OrchardReorgReadmission, UndonePaymentIsLetGoSixBlocksAfterItsFirstRefusal)
     pool.setMinFeeRate(rate);const auto back=f.f.service->readmitRuntimeReorg({});ASSERT_TRUE(back.ok());
     EXPECT_TRUE((*back)->entries[0].present_after_attempt);EXPECT_TRUE(pool.expectedToReturn().empty());
 }
+// A start reads every old chain switch again. A payment that was given up before
+// must not wait, and hold its coins, for six blocks after each of them.
+TEST(OrchardReorgReadmission, AStartCountsTheSixBlocksFromTheChainSwitch) {
+    ReorgReadmissionFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    auto* tip=f.f.service->GetActiveTip();f.Prepare({tip});auto& pool=f.f.ingress->mempool();
+    // Without its pool the undone payment is not remembered, as after a start.
+    f.context.mempool.reset();
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,tip));
+    f.context.mempool=f.f.ingress;ASSERT_TRUE(pool.expectedToReturn().empty());
+    std::string error;ASSERT_TRUE(f.f.service->InvalidateBlock(tip->hash,error,false))<<error;
+    BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+    const auto mine=[&](uint32_t count){
+        for(;count;--count){const auto next=assembler.CreateOrchardBlock(OrchardMiningPayout);if(!next||!f.Submit(next->WireBytes()).accepted())return false;}
+        return true;
+    };
+    ASSERT_TRUE(mine(2)); // The first one takes the place of the undone block.
+    const auto rate=pool.getMinFeeRate();pool.setMinFeeRate(1e6);
+    const auto refused=[&]{const auto r=f.f.service->readmitRuntimeReorg({});return r.ok()&&(*r)->entries.size()==1&&!(*r)->entries[0].present_after_attempt;};
+    // One block after the switch it can still return.
+    ASSERT_TRUE(refused());EXPECT_EQ(pool.expectedToReturn().size(),1u);
+    ASSERT_TRUE(mine(Mempool::UNUSABLE_ORCHARD_BLOCKS-2));ASSERT_TRUE(refused());EXPECT_EQ(pool.expectedToReturn().size(),1u);
+    ASSERT_TRUE(mine(1));ASSERT_TRUE(refused());EXPECT_TRUE(pool.expectedToReturn().empty());
+    // Another start, now that it was given up.
+    auto later=std::make_shared<MempoolService>();ASSERT_TRUE(later->Init(f.context));f.context.mempool=later;
+    later->mempool().setMinFeeRate(1e6);ASSERT_TRUE(refused());EXPECT_TRUE(later->mempool().expectedToReturn().empty());
+    // It is tried all the same, and still accepted when that becomes possible.
+    later->mempool().setMinFeeRate(rate);const auto back=f.f.service->readmitRuntimeReorg({});ASSERT_TRUE(back.ok());
+    EXPECT_TRUE((*back)->entries[0].present_after_attempt);f.context.mempool=f.f.ingress;
+}
 // What an undone block paid its miner is gone once another block has its place.
 TEST(OrchardReorgReadmission, RewardOfAReplacedBlockIsReportedUnlessTheBlockIsBack) {
     ReorgReadmissionFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());

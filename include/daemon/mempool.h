@@ -378,7 +378,9 @@ public:
     // coins as used: otherwise a new payment could take them, and only one of
     // the two could be mined. The rule for letting go is the one above.
     void expectReturn(const std::vector<MempoolTransaction>& undone);
-    void didNotReturn(const MempoolTransaction& body);
+    // BLOCKS_AGO: when the chain switched. A start tries the payments of every old
+    // switch again; one that was given up by then is not expected once more.
+    void didNotReturn(const MempoolTransaction& body, uint64_t blocks_ago = 0);
     std::vector<MempoolTransaction> expectedToReturn() const;
     void limitMempoolSize();
     void clear();
