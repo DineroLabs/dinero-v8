@@ -30,7 +30,7 @@ headers=[bytes.fromhex(h) for h in fixture['headers']]+[bytes.fromhex(fixture['l
 assert len(headers)==105,len(headers)
 bodies={bytes.fromhex(fixture[name+'_hash'])[::-1]:Path(fixture[name]).read_bytes()
     for name in ('first','second','late_tip')}
-stop=threading.Event();packets=[];requests=[];failures=[];connections=[];history_phase=False
+stop=threading.Event();packets=[];requests=[];failures=[];connections=[];history_phase=False;history_held=False
 listener=socket.socket();listener.bind(('127.0.0.1',0));listener.listen(4);listener.settimeout(.5)
 port=listener.getsockname()[1]
 def digest(data):return hashlib.sha256(hashlib.sha256(data).digest()).digest()
@@ -38,13 +38,13 @@ def record(direction,command,payload):
     path=root/f'packet-{len(packets):05d}-{direction}-{command}.bin';path.write_bytes(payload)
     packets.append(dict(direction=direction,command=command,file=path.name,size=len(payload),sha256=hashlib.sha256(payload).hexdigest()))
     (root/'packets.json').write_text(json.dumps(packets,indent=2)+'\n')
-def exact(conn,size):
+def exact(conn,size,idle=lambda:None):
     out=bytearray()
     while len(out)<size:
         try:part=conn.recv(size-len(out))
         except socket.timeout:
             if stop.is_set():raise EOFError()
-            continue
+            idle();continue
         if not part:raise EOFError()
         out.extend(part)
     return bytes(out)
@@ -64,10 +64,15 @@ def serve():
             except OSError:
                 if stop.is_set():return
                 raise
-            connections.append(conn);conn.settimeout(.5);transfer=None
+            connections.append(conn);conn.settimeout(.5);transfer=None;asked=[]
+            def describe():
+                nonlocal transfer
+                while asked and not history_held:
+                    description=asked.pop(0)+struct.pack('<QI',len(proof),65536)+hashlib.sha256(proof).digest()
+                    transfer=hashlib.sha256(description).digest();send(conn,'ocatmeta',description)
             with conn:
                 while not stop.is_set():
-                    try:raw=exact(conn,24)
+                    try:raw=exact(conn,24,describe)
                     except (EOFError,ConnectionResetError):break
                     received,command,size,checksum=struct.unpack('<I12sI4s',raw)
                     assert received==magic and size<=2*1024*1024
@@ -80,8 +85,7 @@ def serve():
                         assert history_phase,'history must be explicitly requested by a bound recovered wallet'
                         assert len(payload)==151 and payload[:6]==b'DNOCT\x01'
                         assert payload[87:119]==bytes.fromhex(fixture['parent'])[::-1]
-                        description=payload+struct.pack('<QI',len(proof),65536)+hashlib.sha256(proof).digest()
-                        transfer=hashlib.sha256(description).digest();send(conn,'ocatmeta',description)
+                        asked.append(payload);describe()
                     elif command=='getocatpg':
                         assert transfer and len(payload)==42 and payload[:6]==b'DNOPG\x01' and payload[6:38]==transfer
                         index=struct.unpack_from('<I',payload,38)[0];page=proof[index*65536:(index+1)*65536]
@@ -176,6 +180,9 @@ try:
     # The completed account must still report itself, never refuse.
     (datadir/'dinero.conf').write_text('listen=0\nrpc.port=0\nwallet.socket.enable=0\nassumeutxo_bg_stall_timeout=3600\n')
     headers.append(bytes.fromhex(fixture['unserved_header']))
+    # The node asks for the history by itself after its start. The peer keeps it
+    # back until the account has answered once, or that answer depends on speed.
+    history_held=True
     reply.close();replies=root/'online-replies.jsonl';replies.touch();reply=replies.open()
     output.close();output=(root/'online-nodecore.log').open('xb')
     process=subprocess.Popen([str(driver),str(replies)],stdin=subprocess.PIPE,text=True,stdout=output,stderr=subprocess.STDOUT)
@@ -207,6 +214,7 @@ try:
         if len(online)==1:
             assert progress.get('history_requested') is False and progress.get('history_ready') is False,progress
             assert progress.get('phase')=='awaiting_history_source',progress
+            history_held=False
         time.sleep(.5)
     time.sleep(3)
     reads_after=call('sdk_activation_state')['phone_replay']['source_reads']

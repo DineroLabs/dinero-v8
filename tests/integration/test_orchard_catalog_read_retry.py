@@ -11,6 +11,8 @@ REPLAY_HELD = "Authenticated Orchard replay source unavailable"
 
 
 class ReadSequence:
+    catch_up_seconds = Node.catch_up_seconds
+
     def __init__(self, replies):
         self.replies = iter(replies)
         self.calls = 0
@@ -24,8 +26,8 @@ class ReadSequence:
             raise reply
         return reply
 
-    def wait(self, predicate, label):
-        assert label == "account 3 actual provider delivery"
+    def wait(self, predicate, label, seconds):
+        assert label == "account 3 actual provider delivery" and seconds == self.catch_up_seconds
         for _ in range(4):
             if predicate():
                 return

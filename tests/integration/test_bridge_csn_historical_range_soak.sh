@@ -98,11 +98,19 @@ rpc_call() {
             json_params="[${params}]"
         fi
     fi
-    curl -s --connect-timeout 2 --max-time 30 \
-        -u "${cookie}" \
-        -H "Content-Type: application/json" \
-        -d "{\"jsonrpc\":\"2.0\",\"method\":\"${method}\",\"params\":${json_params},\"id\":1}" \
-        "http://127.0.0.1:${port}" 2>/dev/null
+    # A fast machine mines more than the 50 blocks a second that the daemon takes
+    # requests for. It refuses the rest before it reads them: ask those again.
+    local reply
+    for _ in $(seq 1 50); do
+        reply=$(curl -s --connect-timeout 2 --max-time 30 \
+            -u "${cookie}" \
+            -H "Content-Type: application/json" \
+            -d "{\"jsonrpc\":\"2.0\",\"method\":\"${method}\",\"params\":${json_params},\"id\":1}" \
+            "http://127.0.0.1:${port}" 2>/dev/null) || return
+        [[ "${reply}" == *"Rate limit exceeded. Try again shortly."* ]] || break
+        sleep 0.1
+    done
+    printf '%s\n' "${reply}"
 }
 
 rpc_has_error() {
@@ -169,7 +177,7 @@ mine_blocks_to_address() {
     local address=$4
     local result
     result=$(rpc_call "${port}" "${datadir}" "generatetoaddress" "${total}, \"${address}\"")
-    rpc_has_error "${result}" && return 1
+    rpc_has_error "${result}" && { echo "${result}"; return 1; }
     return 0
 }
 
@@ -270,7 +278,7 @@ for ((height=111; height<=TOTAL_BLOCKS; height++)); do
             [[ -n "${RECIPIENT_ADDRESS}" ]] || fail "Failed to derive recipient address"
             amount=$(awk "BEGIN { printf \"%.2f\", 0.20 + (${n} * 0.05) }")
             SEND_RESULT=$(rpc_call "${RPC_PORT_BRIDGE}" "${DATADIR_BRIDGE}" "wallet.sendtoaddress" "[\"${RECIPIENT_ADDRESS}\",${amount}]")
-            rpc_has_error "${SEND_RESULT}" && fail "wallet.sendtoaddress failed while building historical range"
+            rpc_has_error "${SEND_RESULT}" && fail "wallet.sendtoaddress failed while building historical range: ${SEND_RESULT}"
             TXS_CREATED=$((TXS_CREATED + 1))
         done
     fi

@@ -10,6 +10,7 @@ import argparse
 from contextlib import ExitStack
 import shutil
 import threading
+import time
 
 from test_dinero_unupgraded_miner import PeerNode
 from test_orchard_daemon_wallet_cycle import RpcError
@@ -42,8 +43,9 @@ def pay(payer):
     return sent[0]
 
 
-def hand_in(node, found, gate):
+def hand_in(node, found, gate, late):
     gate.wait()
+    time.sleep(late)
     try:
         node.rpc("mining.submit", found)
     except RpcError:
@@ -56,7 +58,7 @@ def run(payer, middle, miner):
     payer.generate(101, payer.rpc("wallet.getnewaddress", ["taproot", "regtest"])["address"])
     while payer.tip()[0] < BASE:
         payer.mine(ONE)
-    for _ in range(20):
+    for turn in range(24):
         # Nodes that have just met know each other's height, as neighbours in a
         # network at rest do. They then send a new block in its short form too.
         same_tip(payer, middle, 120)
@@ -67,13 +69,16 @@ def run(payer, middle, miner):
         payment = pay(payer)
         middle.wait(lambda: payment in middle.rpc("getrawmempool"), "the payment in the middle", 90)
         gate = threading.Barrier(2)
-        both = [threading.Thread(target=hand_in, args=(node, found, gate))
-                for node, found in ((miner, without), (payer, payer.solve(ONE)[1]))]
+        # The block without the payment needs a step more on its way to the middle. How
+        # long that takes depends on the machine, so its head start is another each time.
+        both = [threading.Thread(target=hand_in, args=(node, found, gate, late))
+                for node, found, late in ((miner, without, 0), (payer, payer.solve(ONE)[1], turn % 8 * 0.05))]
         for one in both:
             one.start()
         for one in both:
             one.join()
         middle.wait(lambda: middle.tip() in (payer.tip(), miner.tip()), "one of the two blocks in the middle", 40)
+        print(turn, *(f"{node.name} {node.tip()[1][:12]}" for node in (payer, middle, miner)), flush=True)
         if payer.tip() != middle.tip() == miner.tip():
             break
         payer.mine(ONE)
