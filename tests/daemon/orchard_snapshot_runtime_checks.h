@@ -2308,6 +2308,17 @@ TEST(OrchardHistoryCache, FreshGuardReadsExactPublicBytesAndNeverOverwritesOrAdo
     {daemon::DatadirGuard guard;ASSERT_TRUE(guard.Acquire(root,error))<<error;Cache cache(guard);
         EXPECT_EQ(history_cache_test::Read(cache,id),bytes);}
 }
+// The name that v8.2.11 gave these files on mainnet. With another one a node
+// would leave its saved history unused and download all of it again.
+TEST(OrchardHistoryCache, AMainnetFolderOfV8211KeepsItsSavedHistory){
+    struct Restore {Chain chain=GetActiveChain();~Restore(){SelectParams(chain);}} restore;SelectParams(Chain::MAINNET);
+    using Cache=p2p::OrchardHistoryCache;const auto root=history_cache_test::Root("v8211");std::string error;
+    daemon::DatadirGuard guard;ASSERT_TRUE(guard.Acquire(root,error))<<error;Cache cache(guard);
+    uint256 id;id.data[0]=79;const std::vector<uint8_t> body(16,7);
+    cache.Put('b',id,body.size(),body.size(),[&](const auto& sink){sink(body);});
+    EXPECT_EQ(history_cache_test::Cell(root).filename().string(),
+        "b-74e9569e7deef856bb6143f048ac6f4d9a3c9642887cc9beaab5327cf41f46eb-"+id.GetHex()+".raw");
+}
 #if defined(__APPLE__)
 TEST(OrchardHistoryCache, IOSContainerVolumeMoveRetainsPublicDataButNotAnotherRoot){
     using Cache=p2p::OrchardHistoryCache;
