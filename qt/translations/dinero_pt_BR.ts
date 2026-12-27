@@ -6971,6 +6971,10 @@ Insira o endereço de destino:</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>Podem faltar moedas públicas neste saldo.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Um único pagamento só pode incluir parte das suas moedas. Envie o restante em outro pagamento.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

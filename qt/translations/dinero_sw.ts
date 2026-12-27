@@ -4350,6 +4350,10 @@ Weka anwani lengwa:</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>Huenda sarafu za umma hazimo kwenye salio hili.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Malipo moja yanaweza kubeba sehemu tu ya sarafu zako. Tuma zilizobaki kwa malipo mengine.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

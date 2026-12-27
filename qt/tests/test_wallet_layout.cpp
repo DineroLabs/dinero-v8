@@ -1114,6 +1114,17 @@ private Q_SLOTS:
         coins.append(coin(10000000000, "5320"));
         press(coins);
         QCOMPARE(amount->text(), QString("599.99996512"));
+        // One payment takes at most 924 ordinary coins. The page says that some are left.
+        const QString part = "One payment can take only part of your coins. Send the rest with another payment.";
+        QVERIFY(status->text() != part);
+        QJsonArray many;
+        for (int i = 0; i < 930; ++i) many.append(coin(10000000000));
+        press(many);
+        QCOMPARE(amount->text(), QString("92399.99893542"));
+        QCOMPARE(status->text(), part);
+        press(coins);
+        QCOMPARE(amount->text(), QString("599.99996512"));
+        QVERIFY(status->text() != part);
         press(QJsonArray{coin(300)});
         QCOMPARE(amount->text(), QString("0.00000000"));
         press(QJsonArray{});

@@ -4350,6 +4350,10 @@ Masukkan alamat destinasi:</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>Syiling awam mungkin tiada dalam baki ini.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Satu bayaran hanya boleh memuatkan sebahagian daripada syiling anda. Hantar bakinya dengan bayaran lain.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

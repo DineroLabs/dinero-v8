@@ -6971,6 +6971,10 @@ Enter destination address:</source>
         <source>Public coins may be missing from this balance.</source>
         <translation>В этом балансе могут отсутствовать публичные монеты.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>В один платёж помещается только часть ваших монет. Отправьте остальное другим платежом.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

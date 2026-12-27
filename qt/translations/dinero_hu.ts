@@ -4350,6 +4350,10 @@ Add meg a célcímet:</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>Ebből az egyenlegből hiányozhatnak nyilvános érmék.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Egy fizetésbe az érméidnek csak egy része fér bele. A többit küldd el egy másik fizetéssel.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

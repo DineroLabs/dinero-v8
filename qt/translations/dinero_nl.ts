@@ -4350,6 +4350,10 @@ Voer het bestemmingsadres in:</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>Mogelijk ontbreken er openbare munten in dit saldo.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Eén betaling kan maar een deel van uw munten bevatten. Verstuur de rest met een andere betaling.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

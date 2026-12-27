@@ -4350,6 +4350,10 @@ Indtast destinationsadresse:</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>Der mangler muligvis offentlige mønter i denne saldo.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Én betaling kan kun tage en del af dine mønter. Send resten med en ny betaling.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

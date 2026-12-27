@@ -4350,6 +4350,10 @@ Enter destination address:</source>
         <source>Public coins may be missing from this balance.</source>
         <translation>この残高には公開コインが含まれていない可能性があります。</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>1回の支払いで送れるのはコインの一部だけです。残りは別の支払いで送ってください。</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

@@ -9623,8 +9623,10 @@ din::Json rpc_context_wallet_consolidate(const ExecutionContext& ctx, const din:
         std::sort(pool->begin(), pool->end(),
                   [](const dinero::WalletManager::WalletUTXO& a, const dinero::WalletManager::WalletUTXO& b){
                       return a.amount_una < b.amount_una; });
-        std::vector<dinero::WalletManager::WalletUTXO> selected(
-            pool->begin(), pool->begin() + std::min<size_t>(pool->size(), static_cast<size_t>(max_inputs)));
+        size_t take = std::min<size_t>(pool->size(), static_cast<size_t>(max_inputs));
+        while (take > 0 && dinero::CoinSelector::EstimateSerializedSize(take, 1, family == "p2mr" ? take : 0) >
+                dinero::CoinSelector::MAX_PAYMENT_BYTES) --take;
+        std::vector<dinero::WalletManager::WalletUTXO> selected(pool->begin(), pool->begin() + take);
 
         int64_t total_una = 0;
         for (const auto& u : selected) total_una += static_cast<int64_t>(u.amount_una);

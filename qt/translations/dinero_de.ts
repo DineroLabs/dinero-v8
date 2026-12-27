@@ -6971,6 +6971,10 @@ Zieladresse eingeben:</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>In diesem Guthaben fehlen möglicherweise öffentliche Münzen.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Eine Zahlung kann nur einen Teil Ihrer Münzen aufnehmen. Senden Sie den Rest mit einer weiteren Zahlung.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

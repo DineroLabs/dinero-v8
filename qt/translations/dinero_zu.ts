@@ -4350,6 +4350,10 @@ Faka ikheli lalapho iya khona:</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>Kungenzeka ukuthi izinhlamvu zomphakathi azikho kule bhalansi.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Inkokhelo eyodwa ingathatha kuphela ingxenye yezinhlamvu zakho. Thumela okusele ngenye inkokhelo.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

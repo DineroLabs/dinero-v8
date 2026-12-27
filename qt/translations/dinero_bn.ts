@@ -4350,6 +4350,10 @@ Enter destination address:</source>
         <source>Public coins may be missing from this balance.</source>
         <translation>এই ব্যালেন্সে কিছু পাবলিক কয়েন নাও থাকতে পারে।</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>একটি পেমেন্টে আপনার কয়েনের কেবল একটি অংশ পাঠানো যায়। বাকিটা আরেকটি পেমেন্টে পাঠান।</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

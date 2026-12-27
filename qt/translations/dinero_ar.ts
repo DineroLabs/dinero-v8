@@ -4350,6 +4350,10 @@ Enter destination address:</source>
         <source>Public coins may be missing from this balance.</source>
         <translation>قد تكون بعض العملات العامة ناقصة من هذا الرصيد.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>لا يمكن لدفعة واحدة أن تشمل سوى جزء من عملاتك. أرسل الباقي في دفعة أخرى.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

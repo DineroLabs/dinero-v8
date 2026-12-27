@@ -4350,6 +4350,10 @@ Enter destination address:</source>
         <source>Public coins may be missing from this balance.</source>
         <translation>ممکن است برخی سکه‌های عمومی در این موجودی نباشند.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>یک پرداخت فقط می‌تواند بخشی از سکه‌های شما را در بر بگیرد. باقی را با پرداخت دیگری بفرستید.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

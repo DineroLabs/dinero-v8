@@ -4350,6 +4350,10 @@ Anna kohdeosoite:</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>Tästä saldosta saattaa puuttua julkisia kolikoita.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Yhteen maksuun mahtuu vain osa kolikoistasi. Lähetä loput toisella maksulla.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

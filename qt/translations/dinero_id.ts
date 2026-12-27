@@ -4350,6 +4350,10 @@ Masukkan alamat tujuan:</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>Koin publik mungkin tidak tercantum dalam saldo ini.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Satu pembayaran hanya dapat memuat sebagian koin Anda. Kirim sisanya dengan pembayaran lain.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

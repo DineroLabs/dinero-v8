@@ -6978,6 +6978,10 @@ Introduce la dirección de destino:</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>Es posible que falten monedas públicas en este saldo.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Un solo pago solo puede incluir una parte de tus monedas. Envía el resto con otro pago.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

@@ -6971,6 +6971,10 @@ Unesite odredišnu adresu:</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>U ovom saldu možda nedostaju javni novčići.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Jedno plaćanje može uzeti samo dio vaših novčića. Ostatak pošaljite drugim plaćanjem.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

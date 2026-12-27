@@ -5765,6 +5765,10 @@ Vnesite ciljni naslov:</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>V tem stanju morda manjkajo javni kovanci.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Eno plačilo lahko zajame le del vaših kovancev. Preostanek pošljite z drugim plačilom.</translation>
+    </message>
 </context>
 
 

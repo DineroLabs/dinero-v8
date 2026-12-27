@@ -6971,6 +6971,10 @@ Wpisz adres docelowy:</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>W tym saldzie może brakować publicznych monet.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Jedna płatność może objąć tylko część Twoich monet. Resztę wyślij kolejną płatnością.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

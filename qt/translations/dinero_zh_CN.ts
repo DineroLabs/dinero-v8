@@ -6971,6 +6971,10 @@ Enter destination address:</source>
         <source>Public coins may be missing from this balance.</source>
         <translation>此余额中可能缺少公开币。</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>一次付款只能包含您的一部分币。请通过另一笔付款发送其余部分。</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

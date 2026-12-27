@@ -6971,6 +6971,10 @@ Hedef adresi girin:</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>Bu bakiyede herkese açık coinler eksik olabilir.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Tek bir ödeme coinlerinizin yalnızca bir bölümünü alabilir. Kalanını başka bir ödemeyle gönderin.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

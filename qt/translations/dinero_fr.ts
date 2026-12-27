@@ -4350,6 +4350,10 @@ Saisissez l’adresse de destination :</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>Des pièces publiques manquent peut-être dans ce solde.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Un seul paiement ne peut contenir qu’une partie de vos pièces. Envoyez le reste avec un autre paiement.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>

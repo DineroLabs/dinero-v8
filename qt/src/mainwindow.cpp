@@ -17944,12 +17944,20 @@ void MainWindow::fillMaxAmount(const QJsonValue& result) {
     // "spendable" is false for every coin of a wallet that was recovered on
     // the newer index, although its public payments work.
     if (!coin.value("safe").toBool() || !coin.value("is_mature").toBool() || coin.value("locked").toBool()) continue;
-    coins.totalUna += coin.value("amount_una").toInteger();
-    ++coins.count;
-    if (coin.value("scriptPubKey").toString().startsWith("5320")) ++coins.quantumSafe;
+    (coin.value("scriptPubKey").toString().startsWith("5320") ? coins.quantumSafe : coins.taproot)
+        .push_back(coin.value("amount_una").toInteger());
   }
   const double rate = edtFee_ && !edtFee_->text().isEmpty() ? edtFee_->text().toDouble() : currentEstimatedFeeRate_;
-  edtAmount_->setText(QString::number(SendMaxPolicy::amountUna(coins, rate) / 1e8, 'f', 8));
+  const auto offer = SendMaxPolicy::offer(std::move(coins), rate);
+  edtAmount_->setText(QString::number(offer.una / 1e8, 'f', 8));
+  if (!lblSendStatus_) return;
+  const QString part = tr("One payment can take only part of your coins. Send the rest with another payment.");
+  if (!offer.all) {
+    lblSendStatus_->setText(part);
+  } else if (lblSendStatus_->text() == part) {
+    lblSendStatus_->clear();
+    updateSendModeUi();
+  }
 }
 
 // === Fee Estimation (Phase 35) ===

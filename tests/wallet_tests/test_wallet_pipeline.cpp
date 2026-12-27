@@ -23,6 +23,7 @@
 #include "wallet/taproot_keys.h"  // For real Taproot key generation
 #include "address/addr_codec.h"   // For CreateP2TRScriptPubKey
 #include "../../qt/src/sendmaxpolicy.h"  // "Max" in the desktop wallet
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -330,41 +331,146 @@ void test_unsigned_builder_fee_is_what_the_outputs_leave() {
     }
 }
 
+// Coins of different values, the first of them quantum-safe.
+static std::vector<CanonicalWalletUTXO> many_coins(size_t count, size_t quantum_safe) {
+    std::vector<CanonicalWalletUTXO> coins;
+    for (size_t i = 0; i < count; ++i) {
+        const auto digits = std::to_string(i);
+        coins.push_back(makeUTXO(200000 + (i % 7) * 12345678, std::string(64 - digits.size(), 'a') + digits, 0));
+        if (i < quantum_safe) {
+            coins.back().spk.assign(34, 0x20);
+            coins.back().spk[0] = 0x53;
+        }
+    }
+    return coins;
+}
+static bool quantum_safe_coin(const CanonicalWalletUTXO& coin) { return coin.spk.size() == 34 && coin.spk[0] == 0x53; }
+static SendMaxPolicy::Coins as_the_app_sees(const std::vector<CanonicalWalletUTXO>& coins) {
+    SendMaxPolicy::Coins result;
+    for (const auto& coin : coins) (quantum_safe_coin(coin) ? result.quantumSafe : result.taproot).push_back(coin.value.GetUna());
+    return result;
+}
+static uint64_t total_of(const std::vector<CanonicalWalletUTXO>& coins) {
+    uint64_t total = 0;
+    for (const auto& coin : coins) total += coin.value.GetUna();
+    return total;
+}
+static size_t bytes_of(const std::vector<CanonicalWalletUTXO>& coins) {
+    return CoinSelector::EstimateSerializedSize(coins.size(), 2, std::count_if(coins.begin(), coins.end(), quantum_safe_coin));
+}
+
 void test_the_app_offers_the_whole_balance() {
     // "Max" in the desktop wallet: the node must be able to make this payment.
     const std::string address = "din1pxttmnpze5s0mwzeewnvddjejnxpeayy5uxsetvnsxe6serry5sxqz5z3qg";
     for (const size_t inputs : {1, 2, 3, 4, 5, 17, 100, 255, 256, 257, 501, 900}) {
         for (const size_t quantum_safe : {size_t(0), size_t(1), inputs / 2, inputs}) {
-            if (quantum_safe > inputs) continue;
-            std::vector<CanonicalWalletUTXO> coins;
-            SendMaxPolicy::Coins offered;
-            for (size_t i = 0; i < inputs; ++i) {
-                const auto digits = std::to_string(i);
-                coins.push_back(makeUTXO(200000 + (i % 7) * 12345678, std::string(64 - digits.size(), 'a') + digits, 0));
-                if (i < quantum_safe) {
-                    coins.back().spk.assign(34, 0x20);
-                    coins.back().spk[0] = 0x53;
-                }
-                offered.totalUna += coins.back().value.GetUna();
-            }
-            offered.count = inputs;
-            offered.quantumSafe = quantum_safe;
+            if (quantum_safe > 18 || quantum_safe * 50 + inputs > 924) continue; // Too many for one payment: the next test.
+            const auto coins = many_coins(inputs, quantum_safe);
             for (const double rate : {1.0, 1.2, 7.0, 30.0}) {
                 const auto whole_rate = static_cast<uint64_t>(std::ceil(rate));
-                const auto amount = SendMaxPolicy::amountUna(offered, rate);
-                ASSERT_EQ(static_cast<uint64_t>(offered.totalUna - amount), UnsignedTxBuilder::CalculateFee(
+                const auto offer = SendMaxPolicy::offer(as_the_app_sees(coins), rate);
+                ASSERT_TRUE(offer.all);
+                ASSERT_EQ(total_of(coins) - static_cast<uint64_t>(offer.una), UnsignedTxBuilder::CalculateFee(
                     UnsignedTxBuilder::EstimateTransactionSize(inputs, 2, quantum_safe), whole_rate));
-                const auto chosen = CoinSelector::SelectCoins(coins, amount, whole_rate, 2);
+                const auto chosen = CoinSelector::SelectCoins(coins, offer.una, whole_rate, 2);
                 ASSERT_TRUE(chosen.success);
                 ASSERT_EQ(chosen.selected_coins.size(), inputs);
                 BuildOptions options;
                 options.fee_rate = whole_rate;
                 options.change_address = address;
                 const auto built = UnsignedTxBuilder::Build(chosen.selected_coins,
-                    {TxOutputRequest(address, static_cast<uint64_t>(amount))}, options);
+                    {TxOutputRequest(address, static_cast<uint64_t>(offer.una))}, options);
                 ASSERT_TRUE(built.success);
                 ASSERT_EQ(built.unsigned_tx.tx.vout.size(), size_t(1));
             }
+        }
+    }
+}
+
+void test_a_payment_never_takes_more_coins_than_fit() {
+    // A block with a larger transaction is invalid, so such a payment would
+    // wait for good and keep its coins.
+    struct Case { size_t count, quantum_safe, fit_taproot, fit_quantum_safe; };
+    // The coins of both kinds have the same values. So the last case takes no
+    // quantum-safe one: each needs the room of about 50 Taproot coins.
+    for (const Case c : {Case{925, 0, 924, 0}, Case{4000, 0, 924, 0}, Case{19, 19, 0, 18}, Case{300, 300, 0, 18}, Case{2000, 40, 924, 0}}) {
+        const auto coins = many_coins(c.count, c.quantum_safe);
+        const auto fitting = CoinSelector::MostThatFits(coins, 2);
+        const size_t safe = std::count_if(fitting.begin(), fitting.end(), quantum_safe_coin);
+        ASSERT_EQ(safe, c.fit_quantum_safe);
+        ASSERT_EQ(fitting.size() - safe, c.fit_taproot);
+        ASSERT_TRUE(bytes_of(fitting) <= CoinSelector::MAX_PAYMENT_BYTES);
+        for (const double rate : {1.0, 30.0}) {
+            const auto offer = SendMaxPolicy::offer(as_the_app_sees(coins), rate);
+            ASSERT_TRUE(!offer.all);
+            const auto whole_rate = static_cast<uint64_t>(rate);
+            ASSERT_EQ(total_of(fitting) - static_cast<uint64_t>(offer.una), CoinSelector::CalculateFee(
+                CoinSelector::EstimateTransactionSize(fitting.size(), 2, safe), whole_rate));
+            // The node can pay what the app offers, in one transaction, and not one more.
+            const auto most = CoinSelector::SelectCoins(coins, offer.una, whole_rate, 2);
+            ASSERT_TRUE(most.success);
+            ASSERT_TRUE(bytes_of(most.selected_coins) <= CoinSelector::MAX_PAYMENT_BYTES);
+            const auto more = CoinSelector::SelectCoins(coins, offer.una + 1, whole_rate, 2);
+            ASSERT_TRUE(!more.success);
+            const auto whole = std::to_string(offer.una / 100000000), part = std::to_string(offer.una % 100000000);
+            ASSERT_TRUE(more.error.find(" " + whole + "." + std::string(8 - part.size(), '0') + part + " DIN") != std::string::npos);
+        }
+    }
+    // One large quantum-safe coin is worth more than the 50 small ones it displaces.
+    auto coins = many_coins(1000, 1);
+    coins[0].value = AmountUna::Una(100000000000);
+    const auto fitting = CoinSelector::MostThatFits(coins, 2);
+    ASSERT_EQ(std::count_if(fitting.begin(), fitting.end(), quantum_safe_coin), 1);
+    const auto offer = SendMaxPolicy::offer(as_the_app_sees(coins), 1.0);
+    ASSERT_EQ(total_of(fitting) - static_cast<uint64_t>(offer.una), CoinSelector::CalculateFee(
+        CoinSelector::EstimateTransactionSize(fitting.size(), 2, 1), 1));
+    // With many small coins a payment takes larger ones where those are needed to fit.
+    coins = many_coins(3000, 0);
+    for (size_t i = 0; i < coins.size(); ++i) coins[i].value = AmountUna::Una(i < 2990 ? 1000 : 100000000);
+    const auto paid = CoinSelector::SelectCoins(coins, 250000000, 1, 2);
+    ASSERT_TRUE(paid.success);
+    ASSERT_TRUE(bytes_of(paid.selected_coins) <= CoinSelector::MAX_PAYMENT_BYTES);
+}
+
+void test_the_chosen_coins_cover_their_own_fee() {
+    // Every further coin raises the fee, here by almost its own value.
+    for (const size_t count : {40, 300, 600}) {
+        std::vector<CanonicalWalletUTXO> coins = many_coins(count, 0);
+        for (auto& coin : coins) coin.value = AmountUna::Una(700);
+        for (uint64_t target = 1000; target < 700 * count; target += 700) {
+            const auto chosen = CoinSelector::SelectCoins(coins, target, 10, 2);
+            if (!chosen.success) continue;
+            ASSERT_EQ(chosen.total_value, total_of(chosen.selected_coins));
+            ASSERT_TRUE(chosen.fee >= CoinSelector::CalculateFee(CoinSelector::EstimateTransactionSize(chosen.selected_coins.size(), 2), 10));
+            ASSERT_EQ(chosen.total_value, target + chosen.fee + chosen.change_amount);
+        }
+    }
+    // A sum that matches the fee of one coin exactly is not enough for two.
+    auto coins = many_coins(3, 0);
+    coins[0].value = AmountUna::Una(60000);
+    coins[1].value = AmountUna::Una(40000);
+    coins[2].value = AmountUna::Una(500000);
+    const uint64_t fee = CoinSelector::CalculateFee(CoinSelector::EstimateTransactionSize(1, 2), 5);
+    const auto chosen = CoinSelector::SelectCoins(coins, 100000 - fee, 5, 2);
+    ASSERT_TRUE(chosen.success);
+    ASSERT_EQ(chosen.total_value, 100000 - fee + chosen.fee + chosen.change_amount);
+}
+
+void test_the_size_estimate_covers_the_signed_payment() {
+    // At the lowest fee rate the node refuses a payment that is one byte short.
+    for (const size_t inputs : {1, 2, 252, 253, 254, 500, 924}) {
+        for (const size_t outputs : {1, 2, 252, 253}) {
+            Transaction tx;
+            tx.version = 2;
+            tx.witness_version = 1;
+            for (size_t i = 0; i < inputs; ++i) {
+                tx.vin.emplace_back();
+                tx.vin.back().witness = {std::vector<uint8_t>(64, 7)};
+            }
+            for (size_t i = 0; i < outputs; ++i) tx.vout.emplace_back(AmountUna::Una(1000), std::vector<uint8_t>(34, 0x51));
+            const size_t size = tx.GetVirtualSize(), estimate = CoinSelector::EstimateTransactionSize(inputs, outputs);
+            ASSERT_TRUE(size <= estimate && estimate <= size + 1);
+            ASSERT_TRUE(tx.GetSize() <= CoinSelector::EstimateSerializedSize(inputs, outputs, 0));
         }
     }
 }
@@ -425,6 +531,15 @@ int main() {
     std::cout << " ✅" << std::endl;
     std::cout << "Running: the_app_offers_the_whole_balance..." << std::flush;
     test_the_app_offers_the_whole_balance();
+    std::cout << " ✅" << std::endl;
+    std::cout << "Running: a_payment_never_takes_more_coins_than_fit..." << std::flush;
+    test_a_payment_never_takes_more_coins_than_fit();
+    std::cout << " ✅" << std::endl;
+    std::cout << "Running: the_size_estimate_covers_the_signed_payment..." << std::flush;
+    test_the_size_estimate_covers_the_signed_payment();
+    std::cout << " ✅" << std::endl;
+    std::cout << "Running: the_chosen_coins_cover_their_own_fee..." << std::flush;
+    test_the_chosen_coins_cover_their_own_fee();
     std::cout << " ✅" << std::endl;
 
     std::cout << "\n✅ All wallet pipeline tests passed!" << std::endl;

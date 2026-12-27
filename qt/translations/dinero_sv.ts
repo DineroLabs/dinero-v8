@@ -6971,6 +6971,10 @@ Ange destinationsadress:</translation>
         <source>Public coins may be missing from this balance.</source>
         <translation>Offentliga mynt kan saknas i det här saldot.</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>En betalning kan bara ta en del av dina mynt. Skicka resten med en annan betalning.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>

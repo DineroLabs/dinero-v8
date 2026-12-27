@@ -4350,6 +4350,10 @@ Enter destination address:</source>
         <source>Public coins may be missing from this balance.</source>
         <translation>በዚህ ቀሪ ሂሳብ ውስጥ ይፋዊ ሳንቲሞች ሊጎድሉ ይችላሉ።</translation>
     </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>አንድ ክፍያ ከሳንቲሞችዎ የተወሰኑትን ብቻ መውሰድ ይችላል። ቀሪውን በሌላ ክፍያ ይላኩ።</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
