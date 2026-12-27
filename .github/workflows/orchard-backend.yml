@@ -191,6 +191,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           submodules: recursive
+      - name: Keep the ports of the tests free
+        run: sudo bash scripts/ci/reserve_test_ports.sh
       - name: Install root build dependencies
         run: |
           # The runner image sometimes includes a Microsoft feed that returns

@@ -30,6 +30,8 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
+      - name: Keep the ports of the tests free
+        run: sudo bash scripts/ci/reserve_test_ports.sh
       - name: Free disk space for every test program
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
