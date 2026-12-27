@@ -3999,6 +3999,98 @@ Enter destination address:</source>
         <translation>إضافي</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>منفرد</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 محرفًا سداسيًا عشريًا</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>مسار برنامج التعدين</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>اختيار التعدين المنفرد بالمعالج</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>يوقف محاولات الاتصال ويختار التعدين المنفرد بالمعالج دون بدء التعدين.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>لا يتوفر برنامج تعدين متوافق مع معالج الرسوميات.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>الحصص المقبولة</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>الحصص المرفوضة</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>المجمّع غير متاح. تتم إعادة المحاولة تلقائيًا.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>انقطع الاتصال بالمجمّع. راجع السجل.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>توقف برنامج تعدين المجمّع. راجع السجل.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>تحقق من إعدادات المجمّع</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>يستخدم Stratum V1 اتصالًا غير مشفّر.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>الأرباح</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>غير مصنّفة</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>تصنيف باسم</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>إزالة التصنيف</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>استيراد كتل المجمّع…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>يدوي</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>جارٍ التحقق من الكتل…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>تُعرض المكافآت المؤكدة لهذا العنوان فقط. استورد قائمة كتل من مجمّع موثوق أو صنّف المكافآت غير المصنّفة.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>يقتصر العرض على آخر %1 مكافأة للمحفظة.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>لم يُعثر على كتل مجمّع صالحة.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>التعدين الفردي (الافتراضي)</translation>
     </message>
@@ -6738,6 +6830,10 @@ Please try again.</source>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>الحصص المقبولة</translation>
     </message>
 </context>
 <context>

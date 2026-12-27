@@ -7,6 +7,10 @@
 #include <QMessageBox>
 #include <QSettings>
 #include <QTabWidget>
+#include <QTabBar>
+#include <QProcess>
+#include <QScrollArea>
+#include "poolmining.h"
 #include <QTableWidget>
 #include <QTcpServer>
 #include <QTemporaryDir>
@@ -20,6 +24,7 @@
 #include <cstdio>
 #include <limits>
 #include "mainwindow.h"
+#include "desktopshell.h"
 #include "miningcinema.h"
 #include "i18n.h"
 #include <QTranslator>
@@ -70,7 +75,41 @@ private Q_SLOTS:
         QSettings().remove("mining");
         QSettings().setValue("desktop/reducedMotion", false);
     }
-    void compactRateBarsTrackLocalMining() {
+    void compactMiningToolbar() {
+        QSettings().setValue("mining/immersive", true);
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto* bar = window->findChild<QWidget*>("miningToolbar");
+        auto* mode = window->findChild<QComboBox*>("miningDisplayMode");
+        auto* effects = window->findChild<QPushButton*>("miningEffects");
+        auto* sensors = window->findChild<QLabel*>("desktopThermal");
+        auto* rewards = window->findChild<QLabel*>("miningMaturity");
+        QVERIFY(bar && mode && effects && sensors && rewards);
+        window->updateOverviewCpuTelemetry({{"cpu_temp_c", 50.0}, {"battery_percent", 100}});
+        window->updateOverviewGpuTelemetry({});
+        window->lblRewardsMaturing_->setText("Maturing: 1,200 DIN · next unlock in 36 blocks (~36 min)");
+        window->desktop_->refreshed();
+        for (int width : {956, 740}) {
+            bar->setFixedWidth(width);
+            QCoreApplication::processEvents();
+            // The old two-row header was 72 logical pixels at desktop width.
+            QVERIFY(bar->height() <= 57);
+            QVERIFY(sensors->isVisible() && rewards->isVisible());
+            QVERIFY(sensors->text().contains("50.0"));
+            QVERIFY(!sensors->text().contains("unavailable"));
+            QCOMPARE(rewards->toolTip(), window->lblRewardsMaturing_->text());
+            QCOMPARE(mode->height(), effects->height());
+            QCOMPARE(mode->y(), effects->y());
+            QVERIFY(mode->width() >= mode->fontMetrics().horizontalAdvance(mode->currentText()) + 28);
+            QVERIFY(effects->width() >= effects->fontMetrics().horizontalAdvance(effects->text()) + 28);
+            for (auto* name : {"desktopDetach", "desktopFullScreen"}) {
+                auto* action = bar->findChild<QPushButton*>(name);
+                QVERIFY(action && bar->rect().contains(action->geometry()));
+                QVERIFY(!action->icon().isNull() && !action->accessibleName().isEmpty());
+            }
+        }
+    }
+    void compactRateLineTracksLocalMining() {
         QSettings().setValue("mining/immersive", true);
         auto window = makeWindow();
         QVERIFY(window);
@@ -110,6 +149,381 @@ private Q_SLOTS:
         QCOMPARE(plot->grab().toImage(), empty);
         QVERIFY(!window->minerCtrl_->running());
     }
+    void miningPoolProfiles() {
+        using namespace dinero::qt::pool;
+        QVERIFY(validEndpoint("eu.pool.example:4444"));
+        QVERIFY(validEndpoint("[::1]:65535"));
+        QVERIFY(validEndpoint("127.0.0.1:3333"));
+        QCOMPARE(stratumSocket("stratum+tcp://pool.example:3333/"), "pool.example:3333");
+        QVERIFY(!validEndpoint(stratumSocket("https://pool.example:443/")));
+        for (const auto* invalid : {"", "pool", "pool:0", "pool:65536", "bad..host:33", "x:12:3",
+                                    "256.1.2.3:443", "user@pool:4", "pool:4/path", "-flag:2",
+                                    "pool: 44", "https://pool.example:44", "pool:44\n", "[bad]:43"})
+            QVERIFY2(!validEndpoint(invalid), invalid);
+        QVERIFY(!validServerKey(QString(63, 'a')));
+        QVERIFY(!validServerKey(QString(64, 'z')));
+        QVERIFY(!validServerKey(QString(64, '0')));
+        QVERIFY(validServerKey(QString(64, 'A')));
+        QCOMPARE(availableBackends({{"compiled", QJsonArray{"cuda", "opencl"}},
+                                    {"available", QJsonArray{"opencl", "extra", "opencl"}}}),
+                 QStringList{"opencl"});
+        QVERIFY(availableBackends({{"compiled", QJsonArray{"metal"}}}).isEmpty());
+
+        QSettings().setValue("mining/sv2_backend", "metal");
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto& w = *window;
+        const auto checkRow = [&] {
+            QVERIFY(w.btnStartMining_->isVisible());
+            QVERIFY(w.miningSource_->isVisible());
+            QCOMPARE(w.miningSource_->geometry().center().y(), w.btnStartMining_->geometry().center().y());
+            QVERIFY(w.btnStartMining_->geometry().right() < w.miningControlsGroup_->width());
+        };
+        QCOMPARE(w.currentMiningMode(), "solo");
+        QCOMPARE(w.cmbMinerType_->currentData().toString(), "internal");
+        QCOMPARE(w.edtMiningThreads_->text(), "2");
+        w.miningTabWidget_->setFixedSize(738, 520);
+        QCoreApplication::processEvents();
+        QVERIFY(w.soloStats_->isVisible());
+        QVERIFY(!w.cmbMiningMode_->isVisible());
+        checkRow();
+        w.miningSource_->setCurrentIndex(1);
+        QCoreApplication::processEvents();
+        checkRow();
+        QCOMPARE(w.currentMiningMode(), "sv2_pool");
+        auto* viewport = qobject_cast<QScrollArea*>(w.miningTabWidget_)->viewport();
+        QVERIFY(w.btnStartMining_->mapTo(viewport, w.btnStartMining_->rect().bottomRight()).x() < viewport->width());
+        for (auto* box : {w.cmbMiningMode_, w.cmbSv2RewardMode_})
+            QVERIFY(box->width() >= box->fontMetrics().horizontalAdvance(box->currentText()) + 32);
+        QVERIFY(w.btnStartMining_->isEnabled());
+        QVERIFY(!w.soloStats_->isVisible());
+        QVERIFY(w.cmbSv2Backend_->isVisible());
+        QVERIFY(!w.edtSv2Endpoint_->isVisible());
+        const auto endpoint = w.selectedPoolEndpoint();
+        const auto key = w.selectedPoolKey();
+        QVERIFY(validEndpoint(endpoint) && validServerKey(key));
+        w.cmbMiningMode_->setCurrentIndex(w.cmbMiningMode_->findData("sv2_custom"));
+        QVERIFY(w.edtSv2Endpoint_->isVisible() && w.edtSv2Pubkey_->isVisible());
+        QVERIFY(w.selectedPoolEndpoint().isEmpty() && w.selectedPoolKey().isEmpty());
+        w.edtSv2Endpoint_->setText("pool.example:9999");
+        w.edtSv2Pubkey_->setText(QString(64, 'b'));
+        w.cmbMiningMode_->setCurrentIndex(0);
+        QCOMPARE(w.selectedPoolEndpoint(), endpoint);
+        QCOMPARE(w.selectedPoolKey(), key);
+        w.cmbMiningMode_->setCurrentIndex(w.cmbMiningMode_->findData("pool"));
+        QCOMPARE(w.currentMiningMode(), "pool");
+        checkRow();
+        QVERIFY(w.edtStratumEndpoint_->isVisible() && !w.cmbSv2Backend_->isVisible());
+        QVERIFY(w.edtMiningThreads_->isVisible());
+        w.isMining_ = true;
+        w.activeMinerType_ = "stratum_worker";
+        w.parseMiningOutput("1.2 MH/s | Shares accepted: 16 | Shares rejected: 2");
+        w.parseMiningOutput("1.3 MH/s | Shares accepted: 17 | Shares rejected: 2");
+        QCOMPARE(w.mining_stats_.pool_shares_accepted, 17);
+        QCOMPARE(w.mining_stats_.pool_shares_rejected, 2);
+        QVERIFY(w.lblPoolReadout_->text().contains("17"));
+        w.parseMiningOutput("Stratum connect failed: example");
+        QVERIFY(w.poolNotice_->isVisible());
+        w.parseMiningOutput("Authorized as example");
+        QVERIFY(!w.poolNotice_->isVisible());
+        w.isMining_ = false;
+        w.activeMinerType_ = "none";
+    }
+
+#ifdef Q_OS_UNIX
+    void poolWorkerOutput_data() {
+        QTest::addColumn<bool>("savedGpu");
+        QTest::newRow("gpu-override") << false;
+        QTest::newRow("saved-gpu-worker") << true;
+    }
+    void poolWorkerOutput() {
+        QFETCH(bool, savedGpu);
+        // Exercise the real QProcess path without contacting a pool or running a miner.
+        const auto cpu = dir_.filePath("dinero-sv2-miner");
+        const auto gpu = dir_.filePath("dinero-sv2-gpu-miner");
+        for (const auto& path : {cpu, gpu}) {
+            QFile worker(path);
+            QVERIFY(worker.open(QIODevice::WriteOnly));
+            worker.write(R"SH(#!/bin/sh
+if [ "$1" = "--print-backends" ]; then
+  echo '{"available":["metal","cuda","opencl"]}'
+  exit
+fi
+[ "$DINERO_QT_HASH_SAMPLES" = 1 ] || exit 1
+echo '{"event":"channel_open","channel_id":1}'
+echo '{"event":"job_height","height":345678}'
+echo '{"event":"new_job","template_id":1}'
+echo '{"event":"hashrate","mhs":12.34}'
+echo '{"event":"share_accepted","accepted_count":3}'
+printf '%s' '{"event":"share_accepted","accepted_'
+sleep 0.05
+echo 'count":24}'
+echo '{"event":"share_rejected","sequence_number":1}'
+echo '{"event":"window_status","window_bps":123,"window_shares":800}'
+echo '{"event":"hash_sample","nonce":7,"hash":"abababababababababababababababababababababababababababababababab","fields":"nonce=0x00000007 hash=abab..."}'
+exec sleep 30
+)SH");
+            worker.close();
+            QVERIFY(worker.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        }
+        const auto oldCpu = qgetenv("DINERO_SV2_MINER_PATH");
+        const auto oldGpu = qgetenv("DINERO_SV2_GPU_MINER_PATH");
+        const auto restore = qScopeGuard([&] {
+            if (oldCpu.isNull()) qunsetenv("DINERO_SV2_MINER_PATH");
+            else qputenv("DINERO_SV2_MINER_PATH", oldCpu);
+            if (oldGpu.isNull()) qunsetenv("DINERO_SV2_GPU_MINER_PATH");
+            else qputenv("DINERO_SV2_GPU_MINER_PATH", oldGpu);
+        });
+        qputenv("DINERO_SV2_MINER_PATH", cpu.toUtf8());
+        if (savedGpu) {
+            qunsetenv("DINERO_SV2_GPU_MINER_PATH");
+            const auto app = QCoreApplication::applicationDirPath();
+            if (QFileInfo(app + "/dinero-sv2-gpu-miner").isExecutable()
+#ifdef Q_OS_MAC
+                || QFileInfo(app + "/../Resources/dinero-sv2-gpu-miner").isExecutable()
+#endif
+            ) QSKIP("A bundled GPU worker takes precedence over a saved one.");
+            QSettings().setValue("mining/sv2_gpu_miner_path", cpu);
+        } else {
+            qputenv("DINERO_SV2_GPU_MINER_PATH", gpu.toUtf8());
+        }
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto& w = *window;
+        auto* mode = w.findChild<QComboBox*>("miningDisplayMode");
+        auto* log = w.findChild<QPushButton*>("miningLogToggle");
+        auto* shares = w.findChild<QLabel*>("cinemaShares");
+        auto* height = w.findChild<QLabel*>("cinemaHeight");
+        QVERIFY(mode && log && shares && height);
+        w.miningSource_->setCurrentIndex(1);
+        if (savedGpu) {
+            // A CPU executable saved under the GPU key must never be probed.
+            QVERIFY(!w.poolBackendProbe_);
+            QCOMPARE(w.cmbSv2Backend_->count(), 1);
+            QSettings().setValue("mining/sv2_gpu_miner_path", gpu);
+            w.miningSource_->setCurrentIndex(0);
+            w.miningSource_->setCurrentIndex(1);
+        }
+        QTRY_COMPARE(w.cmbSv2Backend_->count(), 4);
+        w.edtMiningAddress_->setText("din1pqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0shg7l3c");
+        for (const QString backend : {"cpu", "metal", "cuda", "opencl"}) {
+            const bool isGpu = backend != "cpu";
+            w.cmbSv2Backend_->setCurrentIndex(w.cmbSv2Backend_->findData(backend));
+            QCOMPARE(w.edtMiningThreads_->isVisible(), !isGpu);
+            QCOMPARE(w.lblThreads_->isVisible(), !isGpu);
+            QCOMPARE(w.edtMinerPath_->text(), isGpu ? gpu : cpu);
+            if (backend == "cuda") {
+                w.cmbMiningMode_->setCurrentIndex(1);
+                w.edtSv2Endpoint_->setText("pool.example:4321");
+                w.edtSv2Pubkey_->setText(QString(64, 'f'));
+            }
+            mode->setCurrentIndex(0);
+            QVERIFY(w.btnStartMining_->isEnabled());
+            w.btnStartMining_->click();
+            QVERIFY(w.isMining_ && !w.minerCtrl_->running());
+            QVERIFY(!w.miningSource_->isEnabled());
+            QVERIFY(w.btnStartMining_->isVisible() && w.btnStartMining_->isEnabled());
+            const auto args = w.miningProcess_->arguments();
+            QCOMPARE(args.at(args.indexOf("--pool") + 1), w.selectedPoolEndpoint());
+            QCOMPARE(args.at(args.indexOf("--server-pubkey") + 1), w.selectedPoolKey());
+            QCOMPARE(args.contains("--threads"), !isGpu);
+            QCOMPARE(args.contains("--backend"), isGpu);
+            if (isGpu) QCOMPARE(args.at(args.indexOf("--backend") + 1), backend);
+            else QCOMPARE(args.at(args.indexOf("--threads") + 1), "2");
+            QTRY_COMPARE(w.mining_stats_.pool_shares_accepted, 27);
+            QTRY_VERIFY(!w.miningHashSamples_.isEmpty());
+            QTRY_VERIFY(w.miningHashOverlay_->isVisible());
+            QCOMPARE(w.miningHashSamples_.last().nonce, 7u);
+            QCOMPARE(w.mining_stats_.pool_shares_rejected, 1);
+            QCOMPARE(w.currentHashrate(), 12340000.);
+            QCOMPARE(w.poolRewardSummary(), "PPLNS  1.23%");
+            QVERIFY(w.lblPoolReadout_->isVisible());
+            for (const QString text : {"Connected", "Accepted shares  27", "Rejected shares  1",
+                                       "345678", "12.34 MH/s", "Session"})
+                QVERIFY2(w.lblPoolReadout_->text().contains(text), qPrintable(text));
+            QVERIFY(!output(w)->toPlainText().contains("hash_sample"));
+            mode->setCurrentIndex(1);
+            QTRY_VERIFY(shares->isVisible() && !w.lblPoolReadout_->isVisible());
+            QCOMPARE(shares->text(), "27");
+            QCOMPARE(height->text(), "345678");
+            QVERIFY(height->geometry().right() < shares->geometry().left());
+            w.updateSv2Display("share_accepted", {});
+            w.updateSv2Display("share_accepted", {{"accepted_count", 0}});
+            w.updateSv2Display("share_accepted", {{"accepted_count", -10}});
+            QCOMPARE(shares->text(), "28");
+            QVERIFY(!w.miningCinema_->celebrating());
+            log->click();
+            QVERIFY(w.lblPoolReadout_->isVisible() && w.lblPoolReadout_->text().contains("28"));
+            QVERIFY(output(w)->isVisible() && !w.miningHashOverlay_->isVisible());
+            log->click();
+            w.updateSv2Display("reconnect_wait", {{"seconds", 3}});
+            QVERIFY(w.poolNotice_->isVisible());
+            log->click();
+            QVERIFY(w.lblPoolReadout_->text().contains("Reconnecting"));
+            QVERIFY(!w.lblPoolReadout_->text().contains("12.34 MH/s"));
+            log->click();
+            QCOMPARE(height->text(), QStringLiteral("—"));
+            QCOMPARE(shares->text(), "28");
+            w.updateSv2Display("channel_open", {});
+            QVERIFY(!w.poolNotice_->isVisible());
+            w.updateSv2Display("new_job", {{"height", 345679}});
+            QCOMPARE(height->text(), "345679");
+            if (backend == "opencl") {
+                w.updateSv2Display("session_end", {});
+                w.findChild<QPushButton*>("selectSoloCpu")->click();
+                QCOMPARE(w.currentMiningMode(), "solo");
+                QCOMPARE(w.cmbMinerType_->currentData().toString(), "internal");
+                QCOMPARE(w.edtMiningThreads_->text(), "2");
+                QVERIFY(w.soloStats_->isVisible());
+            } else {
+                w.btnStartMining_->click();
+            }
+            QVERIFY(!w.isMining_ && !w.minerCtrl_->running());
+            QVERIFY(w.miningSource_->isEnabled() && !w.poolNotice_->isVisible());
+            QVERIFY(!shares->isVisible() && !w.lblPoolReadout_->isVisible());
+        }
+        window.reset();
+        auto reopened = makeWindow();
+        QVERIFY(reopened && !reopened->isMining_);
+        QCOMPARE(reopened->currentMiningMode(), "solo");
+        QCOMPARE(reopened->cmbMinerType_->currentData().toString(), "internal");
+        QCOMPARE(reopened->edtMiningThreads_->text(), "2");
+        QCOMPARE(reopened->selectedPoolEndpoint(), "pool.example:4321");
+    }
+#endif
+
+    void poolPayoutUsesOnlyConfirmedAddressRewards() {
+        auto w = makeWindow();
+        QVERIFY(w);
+        w->isMining_ = true;
+        w->activeMinerType_ = "sv2_pool";
+        w->edtMiningAddress_->setText("test-address");
+        w->resetPoolSession();
+        w->updateSv2Display("share_accepted", {{"accepted_count", 100}});
+        QVERIFY(w->lblAddressRewards_->isHidden());
+        auto reward = [](QString address, double amount, int confirmations, QString category) {
+            return QJsonObject{{"type", "mined"}, {"category", category}, {"address", address},
+                               {"amount", amount}, {"confirmations", confirmations},
+                               {"time", double(QDateTime::currentSecsSinceEpoch()) - 60}};
+        };
+        QJsonArray history{reward("another-address", 123., 50, "generate"),
+                           reward("test-address", 10., 0, "immature"),
+                           reward("test-address", 12., 8, "orphan")};
+        w->updateMiningRewards(history);
+        QVERIFY(w->lblAddressRewards_->isHidden());
+        auto pool1 = reward("test-address", 1.25, 99, "immature");
+        auto pool2 = reward("test-address", 0.5, 100, "generate");
+        auto solo = reward("test-address", 100., 101, "generate");
+        auto other = reward("test-address", 2.2, 102, "generate");
+        const QString a(64, 'a'), b(64, 'b'), c(64, 'c'), d(64, 'd');
+        pool1["txid"] = a; pool1["height"] = 500;
+        pool2["txid"] = b; pool2["height"] = 499;
+        solo["txid"] = c; solo["height"] = 498;
+        other["txid"] = d; other["height"] = 497;
+        history.append(pool1);
+        history.append(pool2);
+        history.append(solo);
+        history.append(other);
+        w->updateMiningRewards(history);
+        QVERIFY(w->lblAddressRewards_->isHidden());  // the active mode proves nothing
+        w->updateSv2Display("job_height", {{"height",500}});
+        w->updateSv2Display("share_submitted", {{"meets_block_target",true},{"hash", d}});
+        w->rememberMiningBlock(498, a, RewardOrigin::Solo);
+        QVERIFY(w->importPoolBlocks(QString(R"([{"height":499,"hash":"%1","status":"accepted","reward_una":999}])").arg(c).toUtf8()));
+        auto check = [&](int height, QString hash, QString id) {
+            QVERIFY(!w->payoutCheckAlias_.isEmpty());
+            w->onRpcResult(w->payoutCheckAlias_, hash);
+            w->onRpcResult(w->payoutCheckAlias_, QJsonObject{{"hash",hash},{"height",height},{"tx",QJsonArray{id}}});
+        };
+        check(500, d, a);
+        check(499, c, b);
+        check(498, a, c);
+        QVERIFY(w->pendingPayoutChecks_.isEmpty());
+        QCOMPARE(w->miningPayouts_.size(), 4);
+        QCOMPARE(w->miningPayouts_.at(2).origin, RewardOrigin::Solo);
+        QCOMPARE(w->miningPayouts_.at(3).origin, RewardOrigin::Unclassified);
+        QVERIFY(w->lblAddressRewards_->isVisible());
+        QVERIFY(w->lblAddressRewards_->text().contains("1.75 DIN"));
+        QVERIFY(w->lblAddressRewards_->toolTip().contains("1.25 DIN"));
+        QVERIFY(w->lblAddressRewards_->toolTip().contains("1 block"));
+        w->showMiningEarnings();
+        auto* dialog = w->findChild<QDialog*>("miningEarningsDialog");
+        QVERIFY(dialog);
+        auto* table = dialog->findChild<QTableWidget*>("miningPayouts");
+        auto* summary = dialog->findChild<QLabel*>("earningsSummary");
+        auto click = [dialog](const char* id) {
+            auto* button = dialog->findChild<QPushButton*>(id);
+            QVERIFY(button && button->isEnabled());
+            button->click();
+        };
+        QCOMPARE(table->rowCount(), 2);
+        QVERIFY(summary->text().contains("1.75 DIN"));
+        QVERIFY(summary->text().contains("1.25 DIN"));
+        pool1["confirmations"] = 100;
+        history[3] = pool1;
+        w->updateMiningRewards(history);
+        QVERIFY(summary->text().contains("1.75 DIN"));
+        QVERIFY(!summary->text().contains("1.25 DIN"));
+        click("rewardSource1");
+        QCOMPARE(table->rowCount(), 1);
+        QCOMPARE(table->item(0,5)->text(), "100 DIN");
+        click("rewardSource2");
+        QCOMPARE(table->rowCount(), 1);
+        table->selectRow(0);
+        click("labelPool");
+        click("rewardSource0");
+        QCOMPARE(table->rowCount(), 3);
+        QVERIFY(summary->text().contains("3.95 DIN"));
+        QCOMPARE(table->item(2,3)->text(), "Manual");
+        w->currentWalletName_ = "other-wallet";
+        w->refreshMiningEarnings();
+        QCOMPARE(table->rowCount(), 2);
+        w->currentWalletName_.clear();
+        w->refreshMiningEarnings();
+        QCOMPARE(table->rowCount(), 3);
+        table->selectRow(2);
+        click("clearRewardLabel");
+        QCOMPARE(table->rowCount(), 2);
+        w->showMiningRewardsWaiting();
+        QCOMPARE(table->rowCount(), 0);
+        dialog->close();
+        QVERIFY(w->lblAddressRewards_->isHidden());
+        w->updateMiningRewards(history);
+        w->showMiningRewardsUnavailable();
+        QVERIFY(w->lblAddressRewards_->isHidden());
+        w->isMining_ = false;
+    }
+
+    void rewardEvidenceRejectsForksAndStaleChecks() {
+        auto w = makeWindow();
+        QVERIFY(w);
+        w->edtMiningAddress_->setText("same");
+        const QString a(64, 'a'), b(64, 'b');
+        const QJsonArray rows{QJsonObject{{"address","same"},{"type","mined"},{"amount",1.},
+            {"height",40},{"txid",a},{"confirmations",9}}};
+        w->rememberMiningBlock(40, b, RewardOrigin::Pool);
+        w->updateMiningRewards(rows);
+        const auto old = w->payoutCheckAlias_;
+        QVERIFY(!old.isEmpty());
+        w->onRpcResult(old, a);
+        QCOMPARE(w->miningPayouts_.first().origin, RewardOrigin::Unclassified);
+        w->updateMiningRewards(rows);
+        w->onRpcResult(w->payoutCheckAlias_, b);
+        w->onRpcResult(w->payoutCheckAlias_, QJsonObject{{"hash",b},{"height",40},{"tx",QJsonArray{b,a}}});
+        QCOMPARE(w->miningPayouts_.first().origin, RewardOrigin::Unclassified);
+        w->updateMiningRewards(rows);
+        w->onRpcResult(w->payoutCheckAlias_, b);
+        const auto stale = w->payoutCheckAlias_;
+        w->showMiningRewardsUnavailable();
+        w->updateMiningRewards(rows);
+        w->onRpcResult(stale, QJsonObject{{"hash",b},{"height",40},{"tx",QJsonArray{a}}});
+        QCOMPARE(w->miningPayouts_.first().origin, RewardOrigin::Unclassified);
+        w->onRpcError(w->payoutCheckAlias_, -1, "error");
+        QVERIFY(w->pendingPayoutChecks_.isEmpty());
+        w->edtMiningAddress_->setText("different");
+        QVERIFY(w->miningPayouts_.isEmpty());
+    }
+
     void immersiveSettingsAndLog() {
         QSettings().setValue("mining/cinemaFps", 0);
         QSettings().setValue("mining/rainDensity", 101);
@@ -301,23 +715,27 @@ private Q_SLOTS:
             MiningCinema::Readings sample;
             sample.running = true;
             sample.hashesPerSecond = 5000000;
-            display.setReadings(sample);
-            int captions = 0;
-            for (auto* label : display.findChildren<QLabel*>()) {
-                if (!label->buddy()) continue;
-                ++captions;
-                QVERIFY(!label->text().isEmpty());
-                const auto metrics = label->fontMetrics();
-                const auto room = label->contentsRect();
-                const QSize need = label->wordWrap()
-                    ? metrics.boundingRect(room, Qt::AlignCenter | Qt::TextWordWrap, label->text()).size()
-                    : QSize(metrics.horizontalAdvance(label->text()), metrics.height());
-                QVERIFY2(need.width() <= room.width() && need.height() <= room.height(),
-                         qPrintable(QString("%1 / %2 (%3x%4 in %5x%6, %7)")
-                             .arg(language.code, label->text()).arg(need.width()).arg(need.height())
-                             .arg(room.width()).arg(room.height()).arg(label->fontInfo().family())));
+            for (const int columns : {3, 4}) {
+                sample.acceptedShares = columns == 4 ? 123 : -1;
+                display.setReadings(sample);
+                int captions = 0;
+                for (auto* label : display.findChildren<QLabel*>()) {
+                    if (!label->buddy() || label->isHidden()) continue;
+                    ++captions;
+                    QVERIFY(!label->text().isEmpty());
+                    const auto metrics = label->fontMetrics();
+                    const auto room = label->contentsRect();
+                    const QSize need = label->wordWrap()
+                        ? metrics.boundingRect(room, Qt::AlignCenter | Qt::TextWordWrap, label->text()).size()
+                        : QSize(metrics.horizontalAdvance(label->text()), metrics.height());
+                    QVERIFY2(need.width() <= room.width() && need.height() <= room.height(),
+                             qPrintable(QString("%1 / %2 (%3x%4 in %5x%6, %7)")
+                                 .arg(language.code, label->text()).arg(need.width()).arg(need.height())
+                                 .arg(room.width()).arg(room.height()).arg(label->fontInfo().family())));
+                }
+                QCOMPARE(captions, columns);
             }
-            QCOMPARE(captions, 3);
+
         }
     }
 

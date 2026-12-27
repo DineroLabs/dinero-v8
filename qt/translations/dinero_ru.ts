@@ -6624,6 +6624,98 @@ Enter destination address:</source>
         <translation>Дополнительно</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>Соло</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 шестнадцатеричных символа</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Путь к майнеру</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Выбрать соло на CPU</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Прекратить попытки подключения и выбрать соло на CPU без запуска майнинга.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>Нет совместимого GPU-майнера.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Принятые шары</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Отклонённые шары</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>Пул недоступен. Повторяем попытку автоматически.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Связь с пулом прервана. См. журнал.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>Майнер пула остановлен. См. журнал.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Проверьте настройки пула</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 использует незашифрованное соединение.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Доход</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Без категории</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Отметить как</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Снять метку</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Импорт блоков пула…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Вручную</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Проверка блоков…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Показаны только подтверждённые награды для этого адреса. Импортируйте список блоков надёжного пула или отметьте награды без категории.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>Показано до %1 последних наград кошелька.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>Подходящие блоки пула не найдены.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>Соло-майнинг (по умолчанию)</translation>
     </message>
@@ -11903,6 +11995,10 @@ Code: %1</source>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>ПРИНЯТЫЕ ШАРЫ</translation>
     </message>
 </context>
 <context>

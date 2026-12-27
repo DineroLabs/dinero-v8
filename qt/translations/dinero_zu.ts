@@ -3999,6 +3999,98 @@ Faka ikheli lalapho iya khona:</translation>
         <translation>Okwengeziwe</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>Wedwa</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>Izinhlamvu ze-hexadecimal ezingu-64</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Indlela yomvukuzi</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Khetha i-CPU eyodwa</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Misa ukuzama futhi ukhethe i-CPU eyodwa ngaphandle kokuqala ukumba.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>Akukho mvukuzi we-GPU osebenzisanayo.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Amasheya amukelwe</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Amasheya enqatshiwe</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>Iqembu alitholakali. Kuzanywa futhi ngokuzenzakalelayo.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Iqembu linqanyuliwe. Bheka ilogu.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>Umvukuzi weqembu umile. Bheka ilogu.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Hlola izilungiselelo zeqembu</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>I-Stratum V1 isebenzisa uxhumano olungabethelwe.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Imali etholiwe</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Akuhlukanisiwe</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Lebula ngokuthi</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Susa ilebula</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Ngenisa amabhulokhi eqembu…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Ngesandla</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Kuhlolwa amabhulokhi…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Kuboniswa kuphela imiklomelo eqinisekisiwe yaleli kheli. Ngenisa uhlu lwamabhulokhi eqembu elithembekile noma ulebule imiklomelo engahlukanisiwe.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>Kuboniswa imiklomelo yokugcina engu-%1 yesikhwama kuphela.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>Awekho amabhulokhi eqembu avumelekile atholakele.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>Ukumayina wedwa (okuzenzakalelayo)</translation>
     </message>
@@ -6738,6 +6830,10 @@ Sicela uzame futhi.</translation>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>AMASHEYA AMUKELWE</translation>
     </message>
 </context>
 <context>

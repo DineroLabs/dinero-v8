@@ -1,7 +1,13 @@
 #pragma once
 #include <QJsonArray>
+#include <QMap>
+#include <QVector>
 #include <QString>
 #include <optional>
+
+// A full day even at one block per minute.
+inline constexpr int kMiningRewardsPage = 1600;
+inline constexpr int kMiningRewardMaturity = 100;
 
 // Summary of this wallet's mining rewards for the Overview panel, built from
 // wallet.listtransactions {type:"mined"} (newest first).
@@ -16,7 +22,7 @@ struct MiningRewardsSummary {
 };
 
 MiningRewardsSummary summarizeMiningRewards(const QJsonArray& transactions, qint64 nowSecs,
-                                            int requestedCount, int maturity = 100);
+                                            int requestedCount, int maturity = kMiningRewardMaturity);
 
 // "31,200 DIN", "0.5 DIN": grouped whole part, trailing zeros trimmed, dot decimal.
 QString formatDinAmount(qint64 una);
@@ -31,3 +37,33 @@ struct MiningRewardsText {
     QString lastFound;  // "Last block found ~3 min ago"
 };
 MiningRewardsText miningRewardsText(const MiningRewardsSummary& s, const ChainTiming& timing);
+
+// Only wallet history supplies amounts. A worker find or an SV2 block log
+// supplies a possible origin, never a credit.
+enum class RewardOrigin { Pool, Solo, Unclassified };
+
+struct MiningPayout {
+    QString txid;
+    int height = 0;
+    int confirmations = 0;
+    qint64 time = 0;
+    qint64 una = 0;
+    RewardOrigin origin = RewardOrigin::Unclassified;
+    bool manual = false;
+};
+
+QVector<MiningPayout> confirmedMiningPayouts(const QJsonArray& history, const QString& address);
+
+class MiningBlockSources {
+public:
+    bool remember(int height, const QString& hash, RewardOrigin origin);
+    bool hasHeight(int height) const { return blocks_.contains(height); }
+    RewardOrigin lookup(int height, const QString& hash) const;
+    // Accept the public /api/blocks array or the pool's JSON Lines journal.
+    // Invalid input never partially changes the index.
+    bool importPoolBlocks(const QByteArray& bytes);
+    QByteArray save() const;
+    void restore(const QByteArray& bytes);
+private:
+    QMap<int, QMap<QString, RewardOrigin>> blocks_;
+};

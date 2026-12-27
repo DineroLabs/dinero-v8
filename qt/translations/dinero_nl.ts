@@ -3999,6 +3999,98 @@ Voer het bestemmingsadres in:</translation>
         <translation>Extra</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>Solo</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 hexadecimale tekens</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Pad naar miner</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Solo-CPU kiezen</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Stopt de pogingen en kiest solo-CPU zonder te starten.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>Geen compatibele GPU-miner beschikbaar.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Geaccepteerde shares</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Geweigerde shares</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>Pool niet beschikbaar. Automatische nieuwe poging.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Verbinding met pool verbroken. Zie logboek.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>Poolminer gestopt. Zie logboek.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Controleer de poolinstellingen</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 gebruikt een onversleutelde verbinding.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Opbrengst</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Niet ingedeeld</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Markeer als</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Label wissen</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Poolblokken importeren…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Handmatig</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Blokken controleren…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Alleen bevestigde beloningen voor dit adres worden getoond. Importeer een betrouwbare lijst met poolblokken of label niet-ingedeelde beloningen.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>Beperkt tot de laatste %1 walletbeloningen.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>Geen geldige poolblokken gevonden.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>Solomining (standaard)</translation>
     </message>
@@ -6738,6 +6830,10 @@ Probeer het opnieuw.</translation>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>GEACCEPTEERDE SHARES</translation>
     </message>
 </context>
 <context>

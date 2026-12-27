@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include "topologysection.h"
+#include "dinerosign.h"
 
 #include <QBrush>
 #include <QFont>
@@ -31,6 +32,23 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr double kNodeRadius = 16.0;
 constexpr double kSceneHalfWidth = 260.0;
 constexpr double kSceneHalfHeight = 170.0;
+
+class TopologyDot final : public QGraphicsEllipseItem {
+public:
+    TopologyDot(const QPointF& center, const QColor& color)
+        : QGraphicsEllipseItem(-kNodeRadius, -kNodeRadius, 2 * kNodeRadius, 2 * kNodeRadius) {
+        setPos(center);
+        // Keep the node color on the rim and give the orange mark a contrasting fill.
+        setPen(QPen(color, 2.5));
+        setBrush(color.darker(280));
+        setZValue(1);  // Long neighboring labels must not cover the mark.
+    }
+
+    void paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget) override {
+        QGraphicsEllipseItem::paint(painter, option, widget);
+        paintDineroSign(*painter, rect().adjusted(5, 5, -5, -5));
+    }
+};
 
 QVector<TopologyNode> nodesOfKind(const TopologySnapshot& snapshot,
                                   std::initializer_list<QString> kinds) {
@@ -159,13 +177,8 @@ void TopologySection::setTopologySnapshot(const TopologySnapshot& snapshot) {
 
     for (const auto& node : snapshot.nodes) {
         const QPointF p = positions.value(node.id, center);
-        const QColor c = colorForNode(node);
-        auto* dot = scene_->addEllipse(p.x() - kNodeRadius,
-                                       p.y() - kNodeRadius,
-                                       kNodeRadius * 2.0,
-                                       kNodeRadius * 2.0,
-                                       QPen(c.darker(135), 1.4),
-                                       QBrush(c));
+        auto* dot = new TopologyDot(p, colorForNode(node));
+        scene_->addItem(dot);
         dot->setToolTip(nodeTooltip(node));
         dot->setData(0, QVariant::fromValue(node));
 

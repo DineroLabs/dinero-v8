@@ -23,7 +23,10 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenuBar>
-#include "dinerosign.h"
+#include <QIconEngine>
+#include <QPainter>
+#include <QPainterPath>
+#include <QStylePainter>
 #include "miningcinema.h"
 #include <QTextEdit>
 #include <QPushButton>
@@ -38,6 +41,163 @@
 #include <QDateTime>
 
 namespace {
+// Draw in logical coordinates so the header stays sharp across monitors.
+class HeaderIcon final : public QIconEngine {
+public:
+    enum Symbol { Collapse, Expand, Bell, Hide };
+    explicit HeaderIcon(Symbol symbol) : symbol_(symbol) {}
+    QIconEngine* clone() const override { return new HeaderIcon(symbol_); }
+    QPixmap pixmap(const QSize& size, QIcon::Mode mode, QIcon::State state) override {
+        QPixmap image(size);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        paint(&painter, image.rect(), mode, state);
+        return image;
+    }
+    void paint(QPainter* p, const QRect& rect, QIcon::Mode, QIcon::State) override {
+        p->save();
+        p->setRenderHint(QPainter::Antialiasing);
+        p->translate(QRectF(rect).center());
+        p->scale(rect.width()/24., rect.height()/24.);
+        p->translate(-12, -12);
+        p->setPen(QPen(QColor(DesktopStyle::light() ? "#445668" : "#c1cfdb"),
+                       1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p->setBrush(Qt::NoBrush);
+        QPainterPath path;
+        if (symbol_ == Bell) {
+            path.moveTo(3.5, 17);
+            path.cubicTo(6, 14, 5.5, 12, 5.5, 9.5);
+            path.cubicTo(5.5, 1, 18.5, 1, 18.5, 9.5);
+            path.cubicTo(18.5, 12, 18, 14, 20.5, 17);
+            path.closeSubpath();
+            path.moveTo(10, 20);
+            path.quadTo(12, 22.8, 14, 20);
+        } else if (symbol_ == Hide) {
+            path.moveTo(3, 3);
+            path.lineTo(21, 21);
+            path.moveTo(9, 5.5);
+            path.cubicTo(14, 4, 19, 7, 22, 12);
+            path.quadTo(21, 14, 19, 15.5);
+            path.moveTo(6, 7);
+            path.quadTo(3.5, 9, 2, 12);
+            path.quadTo(8, 21.5, 17, 17.5);
+            path.moveTo(9.9, 9.9);
+            path.cubicTo(7, 12.8, 11.2, 17, 14.1, 14.1);
+        } else {
+            if (QApplication::isRightToLeft()) {
+                p->translate(24, 0);
+                p->scale(-1, 1);
+            }
+            p->drawRoundedRect(QRectF(2, 3.5, 20, 17), 3, 3);
+            p->drawLine(9, 4, 9, 20);
+            const bool open = symbol_ == Collapse;
+            path.moveTo(open ? 17 : 14, 9);
+            path.lineTo(open ? 14 : 17, 12);
+            path.lineTo(open ? 17 : 14, 15);
+        }
+        p->drawPath(path);
+        p->restore();
+    }
+private:
+    Symbol symbol_;
+};
+
+// The sidebar, the page heading and the compact selector all use the
+// same tab icon. Tint only the active heading, leaving the source untouched.
+void paintPageIcon(QPainter& painter, const QIcon& icon, const QRect& box) {
+    if (icon.isNull()) return;
+    auto glyph = icon.pixmap(QSize(40, 40), 1.0);
+    if (glyph.isNull()) return;
+    QPainter tint(&glyph);
+    tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
+    tint.fillRect(glyph.rect(), QColor(DesktopStyle::light() ? "#995215" : "#ffad58"));
+    tint.end();
+    painter.save();
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    painter.drawPixmap(box, glyph);
+    painter.restore();
+}
+
+class PageTitle final : public QLabel {
+public:
+    explicit PageTitle(QTabWidget* tabs) : pages_(tabs) {
+        setObjectName("desktopTitle");
+        setTextFormat(Qt::PlainText);
+        reserveIcon();
+    }
+private:
+    void reserveIcon() {
+        setContentsMargins(isRightToLeft() ? 0 : 27, 0, isRightToLeft() ? 27 : 0, 0);
+    }
+    void changeEvent(QEvent* event) override {
+        QLabel::changeEvent(event);
+        if (event->type() == QEvent::LayoutDirectionChange) reserveIcon();
+    }
+    void paintEvent(QPaintEvent* event) override {
+        QLabel::paintEvent(event);
+        QPainter p(this);
+        const QRect box(0, (height()-22)/2, 22, 22);
+        paintPageIcon(p, pages_->tabIcon(pages_->currentIndex()),
+                      QStyle::visualRect(layoutDirection(), rect(), box));
+    }
+    QTabWidget* pages_;
+};
+
+// Native combo boxes reserve different amounts of space for the arrow.
+// Keep a single chevron and reserve both ends when eliding a long page title.
+class PagePicker final : public QComboBox {
+    void paintEvent(QPaintEvent*) override {
+        QStylePainter p(this);
+        QStyleOptionComboBox opt;
+        initStyleOption(&opt);
+        p.drawComplexControl(QStyle::CC_ComboBox, opt);
+        const auto leading = [this](const QRect& r) {
+            return QStyle::visualRect(layoutDirection(), rect(), r);
+        };
+        const int mid = height()/2;
+        paintPageIcon(p, opt.currentIcon, leading(QRect(7, mid-10, 20, 20)));
+        const auto area = leading(rect().adjusted(31, 0, -26, 0));
+        p.setPen(opt.palette.buttonText().color());
+        p.setLayoutDirection(layoutDirection());
+        p.drawText(area, Qt::AlignLeading | Qt::AlignVCenter,
+                   fontMetrics().elidedText(opt.currentText, Qt::ElideRight, area.width()));
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(p.pen().color(), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.translate(isRightToLeft() ? 13 : width()-13, mid);
+        p.drawPolyline(QPolygonF{{-3.5, -1.5}, {0, 2}, {3.5, -1.5}});
+    }
+};
+
+// Keep the complete wallet name in the label for accessibility. Only the
+// painted text is shortened, retaining both ends of similarly named wallets.
+class WalletIdentity final : public QLabel {
+public:
+    WalletIdentity() {
+        setObjectName("desktopWalletIdentity");
+        setTextFormat(Qt::PlainText);
+        setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    }
+    void paintEvent(QPaintEvent*) override {
+        if (text().isEmpty() || width() < 32) return;
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.save();
+        if (isRightToLeft()) {
+            p.translate(width(), 0);
+            p.scale(-1, 1);
+        }
+        p.translate(0, height()/2.);
+        p.setPen(QColor(DesktopStyle::light() ? "#c2ccd6" : "#3b4651"));
+        p.drawLine(QPointF(.5, -8), QPointF(.5, 8));
+        p.restore();
+        p.setPen(palette().color(QPalette::WindowText));
+        p.setLayoutDirection(layoutDirection());
+        const QRect space = QStyle::visualRect(layoutDirection(), rect(), rect().adjusted(14,0,0,0));
+        p.drawText(space, Qt::AlignLeading | Qt::AlignVCenter,
+                   fontMetrics().elidedText(text(), Qt::ElideMiddle, space.width()));
+    }
+};
+
 // A fixed minimum would prevent the window ever reaching its compact
 // breakpoint when a wide page and the sidebar both demand their full width.
 class NavigationRail final : public QScrollArea {
@@ -88,35 +248,43 @@ DesktopShell::DesktopShell(MainWindow* owner,QVBoxLayout* main,QHBoxLayout* cont
     classic=prefs.value("desktop/classicTabs",false).toBool();
     pinned=prefs.value("desktop/sidebar",true).toBool();
     advanced=prefs.value("desktop/advanced",true).toBool();
-    main->setContentsMargins(9,8,9,5);
+    main->setContentsMargins(9,4,9,5);
     main->setSpacing(7);
     auto* bar=card("desktopBar");
     auto* top=new QHBoxLayout(bar);
-    top->setContentsMargins(12,7,10,7);
-    railToggle=button(tr("Menu"),"desktopSidebar",[this]{
+    top->setContentsMargins(0,2,0,2);
+    top->setSpacing(10);
+    railToggle=button({},"desktopSidebar",[this]{
         pinned=!pinned;
         QSettings().setValue("desktop/sidebar",pinned);
         layoutShell();
     });
+    railToggle->setIconSize(QSize(21,21));
+    railToggle->setFixedSize(32,30);
     top->addWidget(railToggle);
-    top->addWidget(new DineroWordmark);
-    picker=new QComboBox;
+    picker=new PagePicker;
     picker->setObjectName("desktopPagePicker");
     picker->setAccessibleName(tr("Go to page"));
     picker->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-    picker->setMinimumContentsLength(10);
+    picker->setMinimumContentsLength(13);
     top->addWidget(picker);
-    title=label({},"desktopTitle");
+    title=new PageTitle(pages);
     top->addWidget(title);
-    top->addStretch();
-    identity=label({},"desktopWalletIdentity");
-    identity->setProperty("muted",true);
-    identity->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
-    top->addWidget(identity,2);
-    events=button(tr("Notices"),"desktopNotices",[this]{showHistory();});
+    identity=new WalletIdentity;
+    top->addWidget(identity,1);
+    events=button({},"desktopNotices",[this]{showHistory();});
+    events->setIcon(QIcon(new HeaderIcon(HeaderIcon::Bell)));
+    events->setIconSize(QSize(19,19));
+    DesktopStyle::name(events,tr("Notices"));
     top->addWidget(events);
     privacy=button(tr("Hide data"),"desktopPrivacy",[this]{setPrivacy(true);});
+    privacy->setIcon(QIcon(new HeaderIcon(HeaderIcon::Hide)));
+    privacy->setIconSize(QSize(18,18));
     DesktopStyle::name(privacy,tr("Hide wallet data in all Dinero windows"));
+    for(auto* action : {railToggle, events, privacy}) {
+        action->setCursor(Qt::PointingHandCursor);
+        action->setFocusPolicy(Qt::StrongFocus);
+    }
     top->addWidget(privacy);
     main->insertWidget(0,bar);
     buildRail(content);
@@ -200,7 +368,7 @@ void DesktopShell::buildRail(QHBoxLayout* content) {
             b->setCheckable(true);
             b->setIcon(pages->tabIcon(i));
         }else if(key=="node")b->setIcon(nodeIcon());
-        else b->setIcon(pages->tabIcon(indexes.value("UTXOs",-1)));
+        else if(key=="explorer")b->setIcon(win->explorerWindow_->windowIcon());
         b->setToolTip(name);
         stack->addWidget(b);
         picker->addItem(b->icon(),name,key);
@@ -246,12 +414,14 @@ void DesktopShell::navigate(const QString& key) {
 void DesktopShell::syncNavigation(){
     const int index=pages->currentIndex();
     title->setText(titles.value(index));
+    title->update();
     for(auto it=buttons.cbegin();it!=buttons.cend();++it)it.value()->setChecked(index==it.key());
     for(auto* b:extra)b->setVisible(advanced||b==buttons.value(index));
     more->setText(advanced?tr("Fewer tools"):tr("More tools"));
     more->setAccessibleName(more->text());
     const QSignalBlocker guard(picker);
     picker->setCurrentIndex(picker->findData(indexes.key(index)));
+    picker->setToolTip(picker->currentText());
 }
 void DesktopShell::layoutShell() {
     const int available=win->width()-(win->cmdKPanel_->isPanelOpen()?520:0);
@@ -264,8 +434,11 @@ void DesktopShell::layoutShell() {
     picker->setVisible(!classic&&(!pinned||!wide));
     title->setVisible(classic||(pinned&&wide));
     identity->setVisible(win->width()>=810);
-    railToggle->setText(pinned?tr("Collapse"):tr("Expand"));
-    railToggle->setAccessibleName(pinned ? tr("Collapse navigation") : tr("Expand navigation"));
+    if (railToggle->icon().isNull() || railToggle->property("expanded").toBool() != pinned) {
+        railToggle->setProperty("expanded", pinned);
+        railToggle->setIcon(QIcon(new HeaderIcon(pinned ? HeaderIcon::Collapse : HeaderIcon::Expand)));
+        DesktopStyle::name(railToggle,pinned ? tr("Collapse navigation") : tr("Expand navigation"));
+    }
     if(win->isVisible())win->updateCompactTabs();
 }
 
@@ -277,7 +450,10 @@ void DesktopShell::notify(const QString& kind) {
     QSettings().setValue("desktop/notices",notifications);
     if(history){
         if(auto* list=history->findChild<QListWidget*>())list->insertItem(0,notifications.first());
-    }else events->setText(tr("Notices (%1)").arg(++unread));
+    }else{
+        events->setText(QString::number(++unread));
+        DesktopStyle::name(events,tr("Notices (%1)").arg(unread));
+    }
 }
 void DesktopShell::showHistory() {
     if(history){history->raise();history->activateWindow();return;}
@@ -299,7 +475,9 @@ void DesktopShell::showHistory() {
         list->clear();notifications.clear();QSettings().remove("desktop/notices");
     });
     layout->addWidget(footer);
-    unread=0;events->setText(tr("Notices"));
+    unread=0;
+    events->setText({});
+    DesktopStyle::name(events,tr("Notices"));
     history->show();
 }
 

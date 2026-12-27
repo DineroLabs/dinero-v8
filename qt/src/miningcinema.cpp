@@ -63,8 +63,8 @@ MiningCinema::MiningCinema(QWidget* parent) : QWidget(parent) {
     setAttribute(Qt::WA_OpaquePaintEvent);
     setMinimumSize(320, 250);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    const char* ids[] = {"cinemaHashrate", "cinemaHeight", "cinemaSession"};
-    for (int i = 0; i < 3; ++i) {
+    const char* ids[] = {"cinemaHashrate", "cinemaHeight", "cinemaSession", "cinemaShares"};
+    for (int i = 0; i < 4; ++i) {
         auto* caption = captions_[i] = new QLabel(this);
         auto* value = values_[i] = new MiningScoreboardLabel({}, this);
         value->setObjectName(ids[i]);
@@ -77,10 +77,14 @@ MiningCinema::MiningCinema(QWidget* parent) : QWidget(parent) {
     }
     captions_[1]->setText(tr("BLOCK HEIGHT"));
     captions_[2]->setText(tr("SESSION TIME"));
+    captions_[3]->setText(tr("ACCEPTED SHARES"));
+    captions_[3]->hide();
+    values_[3]->hide();
     setReadings({});
 }
 
 void MiningCinema::setReadings(const Readings& input) {
+    const int previous = columns();
     readings_ = input;
     if (!input.running || input.reducedMotion) discoveryMs_ = -1;
     const auto rate = input.hashesPerSecond;
@@ -92,13 +96,16 @@ void MiningCinema::setReadings(const Readings& input) {
     else if (rate >= 1e6) { divisor = 1e6; unit = QStringLiteral("MH/s"); }
     else if (rate >= 1e3) { divisor = 1e3; unit = QStringLiteral("kH/s"); }
     const auto rateLabel = measured ? tr("HASHRATE  ·  %1").arg(unit) : tr("HASHRATE");
-    if (captions_[0]->text() != rateLabel) {
+    if (columns() != previous || captions_[0]->text() != rateLabel) {
+        captions_[3]->setVisible(columns() == 4);
+        values_[3]->setVisible(columns() == 4);
         captions_[0]->setText(rateLabel);
         layoutHud();
     }
     text(values_[0], measured ? QString::number(rate / divisor, 'f', 2) : QStringLiteral("—"));
     text(values_[1], input.running && input.height > 0 ? QString::number(input.height) : QStringLiteral("—"));
     text(values_[2], duration(input.running ? input.sessionSeconds : -1));
+    text(values_[3], columns() == 4 ? QString::number(input.acceptedShares) : QString());
     update();
 }
 
@@ -131,9 +138,12 @@ void MiningCinema::resizeEvent(QResizeEvent*) {
 void MiningCinema::layoutHud() {
     hudHeight_ = qBound(72, height() / 6, 126);
     const int labelHeight = hudHeight_ / 4;
-    for (int i = 0; i < 3; ++i) {
-        const int x = i * width() / 3;
-        const int w = width() / 3;
+    const int count = columns();
+    for (int col = 0; col < count; ++col) {
+        // Keep session time at the right edge when pool shares are present.
+        const int i = count == 4 && col >= 2 ? 5 - col : col;
+        const int x = col * width() / count;
+        const int w = (col + 1) * width() / count - x;
         const int y = height() - hudHeight_;
         auto* value = values_[i];
         auto* caption = captions_[i];
@@ -316,7 +326,7 @@ void MiningCinema::paintEvent(QPaintEvent*) {
 
     const int margin = width() < 640 ? 12 : 23;
     const bool active = readings_.running;
-    const QColor accent(active ? "#57f798" : "#899b94");
+    const QColor accent(readings_.awaitingPool ? "#ffb466" : active ? "#57f798" : "#899b94");
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(Qt::NoPen);
     p.setBrush(accent);
@@ -329,7 +339,8 @@ void MiningCinema::paintEvent(QPaintEvent*) {
     p.setFont(fittedFace(source, labelWidth, labelSize, 1.4));
     p.drawText(QRect(margin + 18, 8, labelWidth, 26), Qt::AlignVCenter, source);
     p.setPen(QColor("#97cbb0"));
-    const QString info = readings_.reducedMotion ? tr("REDUCED MOTION") : tr("DIGITAL RAIN");
+    const QString info = !readings_.poolRewards.isEmpty() ? readings_.poolRewards
+        : readings_.reducedMotion ? tr("REDUCED MOTION") : tr("DIGITAL RAIN");
     p.setFont(fittedFace(info, labelWidth, labelSize, 1.4));
     p.drawText(QRect(width() - margin - labelWidth, 8, labelWidth, 26),
                Qt::AlignVCenter | Qt::AlignRight, info);
@@ -353,8 +364,8 @@ void MiningCinema::paintEvent(QPaintEvent*) {
     p.fillRect(QRect(0, y, width(), hudHeight_), hud);
     p.setPen(QColor("#1f503d"));
     p.drawLine(0, y, width(), y);
-    for (int i = 1; i < 3; ++i) {
-        const int x = width() * i / 3;
+    for (int i = 1; i < columns(); ++i) {
+        const int x = width() * i / columns();
         p.drawLine(x, y + 18, x, height() - 18);
     }
     p.setPen(QColor("#21503d"));

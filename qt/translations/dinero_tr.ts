@@ -6624,6 +6624,98 @@ Hedef adresi girin:</translation>
         <translation>Ek</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>Tekli</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 onaltılık karakter</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Madenci yolu</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Tekli CPU seç</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Yeniden denemeyi durdurur ve madenciliği başlatmadan tekli CPU seçer.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>Uyumlu GPU madencisi bulunamadı.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Kabul edilen paylar</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Reddedilen paylar</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>Havuza ulaşılamıyor. Otomatik olarak yeniden deneniyor.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Havuz bağlantısı kesildi. Günlüğe bakın.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>Havuz madencisi durdu. Günlüğe bakın.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Havuz ayarlarını kontrol edin</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 şifrelenmemiş bağlantı kullanır.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Kazanç</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Sınıflandırılmamış</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Etiketle</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Etiketi kaldır</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Havuz bloklarını içe aktar…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Elle</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Bloklar denetleniyor…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Yalnızca bu adrese ait onaylanmış ödüller gösterilir. Güvenilir bir havuz blok listesi içe aktarın veya sınıflandırılmamış ödülleri etiketleyin.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>Cüzdanın son %1 ödülüyle sınırlıdır.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>Geçerli bir havuz bloku bulunamadı.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>Tek başına madencilik (varsayılan)</translation>
     </message>
@@ -11903,6 +11995,10 @@ Kod: %1</translation>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>KABUL EDİLEN PAYLAR</translation>
     </message>
 </context>
 <context>

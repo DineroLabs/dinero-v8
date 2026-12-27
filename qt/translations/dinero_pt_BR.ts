@@ -6624,6 +6624,98 @@ Insira o endereço de destino:</translation>
         <translation>Extra</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>Solo</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 caracteres hexadecimais</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Caminho do minerador</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Escolher CPU solo</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Interrompe as tentativas e seleciona CPU solo sem iniciar a mineração.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>Nenhum minerador de GPU compatível disponível.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Shares aceitas</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Shares rejeitadas</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>Pool indisponível. Tentando novamente automaticamente.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Pool desconectado. Consulte o registro.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>Minerador do pool parado. Consulte o registro.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Verifique as configurações do pool</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>O Stratum V1 usa uma conexão sem criptografia.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Ganhos</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Sem classificação</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Marcar como</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Remover rótulo</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Importar blocos do pool…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manual</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Verificando blocos…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Apenas recompensas confirmadas deste endereço são exibidas. Importe uma lista de blocos de um pool confiável ou rotule as recompensas sem classificação.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>Limite de %1 recompensas mais recentes da carteira.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>Nenhum bloco válido de pool encontrado.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>Mineração solo (padrão)</translation>
     </message>
@@ -11903,6 +11995,10 @@ Código: %1</translation>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>SHARES ACEITAS</translation>
     </message>
 </context>
 <context>

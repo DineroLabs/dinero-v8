@@ -21,6 +21,8 @@
 #include "desktopstyle.h"
 #include "desktopshell.h"
 #include "miningcinema.h"
+#include "miningdropdown.h"
+#include "poolmining.h"
 #include "daemonoutput.h"
 #if defined(DIN_ENABLE_ORCHARD_UI) && DIN_ENABLE_ORCHARD_UI
 #include "orchardwidget.h"
@@ -139,6 +141,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
+#include <QPolygonF>
 #include <QRandomGenerator>
 #include <QScrollBar>
 #include <QFontDatabase>
@@ -255,6 +258,7 @@ enum class NavigationGlyph {
   Transactions,
   Mempool,
   Link,
+  Explorer,
   Hardware,
   Card,
   Pool,
@@ -337,6 +341,15 @@ QPixmap drawNavigationGlyph(NavigationGlyph glyph, const QColor& color) {
       painter.drawArc(QRectF(5, 12, 18, 16), 45 * 16, 270 * 16);
       painter.drawArc(QRectF(17, 12, 18, 16), 225 * 16, 270 * 16);
       line(14, 20, 26, 20);
+      break;
+    case NavigationGlyph::Explorer:
+      // A block under a magnifying glass.
+      painter.drawEllipse(QPointF(17, 17), 12, 12);
+      line(25.5, 25.5, 35, 35);
+      painter.setPen(QPen(color, 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+      painter.drawPolygon(QPolygonF{{17, 10}, {23, 13.5}, {23, 20.5},
+                                    {17, 24}, {11, 20.5}, {11, 13.5}});
+      line(11, 13.5, 17, 17); line(23, 13.5, 17, 17); line(17, 17, 17, 24);
       break;
     case NavigationGlyph::Hardware:
       rect(10, 9, 20, 22, 3); line(15, 5, 15, 9); line(25, 5, 25, 9);
@@ -754,40 +767,40 @@ bool sv2PathMatchesBackend(const QString& path, bool useGpu) {
   return QFileInfo(path).fileName() == sv2MinerBinaryNameForBackend(useGpu);
 }
 
-QString discoverSv2MinerPath(bool useGpu, bool allowSavedPath, bool persistDiscovered) {
-  const QString binaryName = sv2MinerBinaryNameForBackend(useGpu);
-  const QString settingsKey = sv2MinerSettingsKeyForBackend(useGpu);
-  const QString envVarName = sv2MinerEnvVarForBackend(useGpu);
+// Probing happens as soon as Pool opens. Only use configured or bundled
+// executables here, in the same order as the worker we will actually launch.
+QString configuredSv2MinerPath(bool useGpu, bool includeSaved = true) {
+  const QString name = sv2MinerBinaryNameForBackend(useGpu);
+  const QDir app(QCoreApplication::applicationDirPath());
+  QStringList paths{qEnvironmentVariable(sv2MinerEnvVarForBackend(useGpu).toUtf8().constData()),
+                    app.absoluteFilePath(name)};
+#ifdef Q_OS_MAC
+  paths << app.absoluteFilePath("../Resources/" + name);
+#endif
+  if (includeSaved) {
+    const QString saved = QSettings().value(sv2MinerSettingsKeyForBackend(useGpu)).toString().trimmed();
+    if (sv2PathMatchesBackend(saved, useGpu)) paths << saved;
+  }
+  for (const auto& path : paths) {
+    const QFileInfo file(path);
+    if (file.isAbsolute() && file.isFile() && file.isExecutable()) return file.absoluteFilePath();
+  }
+  return {};
+}
 
+QString discoverSv2MinerPath(bool useGpu) {
+  const QString configured = configuredSv2MinerPath(useGpu);
+  if (!configured.isEmpty()) return configured;
+
+  // A development tree or PATH match can prefill the field, but must
+  // never become a saved choice that is auto-probed on the next visit.
+  const QString binaryName = sv2MinerBinaryNameForBackend(useGpu);
   const QString appDir = QCoreApplication::applicationDirPath();
   QStringList candidates;
-  auto add = [&candidates](const QString& p) {
-    if (p.isEmpty()) return;
-    const QString abs = QFileInfo(p).absoluteFilePath();
-    if (QFile::exists(abs) && !candidates.contains(abs)) candidates << abs;
+  auto add = [&candidates](const QString& path) {
+    const QFileInfo file(path);
+    if (file.isFile() && file.isExecutable()) candidates << file.absoluteFilePath();
   };
-
-  add(qEnvironmentVariable(envVarName.toUtf8().constData()));
-#if defined(Q_OS_MAC)
-  add(QDir(appDir).absoluteFilePath(binaryName));
-  add(QDir(appDir).absoluteFilePath("../Resources/" + binaryName));
-#endif
-
-  if (!candidates.isEmpty()) {
-    if (persistDiscovered) {
-      QSettings().remove(settingsKey);
-    }
-    return candidates.first();
-  }
-
-  if (allowSavedPath) {
-    const QString savedPath = QSettings().value(settingsKey).toString().trimmed();
-    if (!savedPath.isEmpty() &&
-        QFile::exists(savedPath) &&
-        sv2PathMatchesBackend(savedPath, useGpu)) {
-      return QFileInfo(savedPath).absoluteFilePath();
-    }
-  }
 
 #if defined(Q_OS_MAC)
   add(QDir(appDir).absoluteFilePath("../../../" + binaryName));
@@ -804,14 +817,7 @@ QString discoverSv2MinerPath(bool useGpu, bool allowSavedPath, bool persistDisco
   add(QDir::homePath() + "/src/dinero-sv2/target/release/" + binaryName);
   add(QStandardPaths::findExecutable(binaryName));
 
-  if (candidates.isEmpty()) {
-    return QString();
-  }
-
-  if (persistDiscovered) {
-    QSettings().setValue(settingsKey, candidates.first());
-  }
-  return candidates.first();
+  return candidates.value(0);
 }
 
 // `din1p…` (Taproot) or `din1r…` (P2MR) address -> scriptPubKey hex for the
@@ -941,20 +947,20 @@ QString chromePillStyle() {
 }
 
 QString miningStatusStyle() {
-  return QStringLiteral(
-    "QLabel { padding: 5px 10px; background: #000000; color: #bec8d0; "
-    "border: 1px solid #293138; border-radius: 6px; font-weight: 600; }");
+  return QStringLiteral("QLabel { padding: 0; background: transparent; color: #afbdcb; "
+                        "border: none; font-size: 12px; font-weight: 500; }");
 }
 
 QString miningButtonStyle() {
   return QStringLiteral(
-    "QPushButton { min-height: 30px; max-height: 30px; padding: 0 10px; "
-    "background: #000000; color: #c2cbd2; border: 1px solid #303940; "
-    "border-radius: 8px; font-size: 12px; font-weight: 600; } "
-    "QPushButton:hover { background: #10161a; border-color: #48525a; } "
-    "QPushButton:pressed { background: #182127; } "
-    "QPushButton:disabled { background: #000000; color: #747e86; "
-    "border-color: #252c31; }");
+    "QPushButton { padding: 0 10px; background: #272f39; color: #dbe3eb; "
+    "border: 1px solid #394451; border-radius: 6px; font-size: 12px; font-weight: 600; } "
+    "QPushButton:hover, QPushButton:checked { background: #333d49; border-color: #607182; } "
+    "QPushButton:focus { border-color: #edaa64; } "
+    "QPushButton:pressed { background: #1a2026; } "
+    "QPushButton#miningStart:enabled { background: #ffac58; color: #21170f; border-color: #ffba71; } "
+    "QPushButton#miningStart:enabled:hover { background: #ffbd7a; } "
+    "QPushButton:disabled { background: #20262f; color: #8e9dad; border-color: #333d48; }");
 }
 
 QString miningStatStyle(const char* color = "#bec8d0", bool strong = false,
@@ -969,18 +975,14 @@ QString miningStatStyle(const char* color = "#bec8d0", bool strong = false,
 
 QString miningComboStyle() {
   return QStringLiteral(
-    "QComboBox { background: #000000; color: #c2cbd2; border: 1px solid #303940; "
-    "border-radius: 8px; padding: 0 8px; font-size: 12px; } "
-    "QComboBox:disabled { color: #747e86; border-color: #252c31; } "
-    "QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: center right; "
-    "width: 22px; border-left: 1px solid #303940; background: #000000; "
-    "border-top-right-radius: 8px; border-bottom-right-radius: 8px; } "
-    "QComboBox::down-arrow { width: 0; height: 0; margin-right: 7px; "
-    "border-left: 5px solid transparent; border-right: 5px solid transparent; "
-    "border-top: 6px solid #aebac3; } "
-    "QComboBox::down-arrow:disabled { border-top: 6px solid #5d6870; } "
-    "QComboBox QAbstractItemView { background: #050505; color: #c2cbd2; "
-    "selection-background-color: #1b262b; selection-color: #d4dce2; }");
+    "QComboBox { background: #12181f; color: #e1e8f0; border: 1px solid #394552; "
+    "border-radius: 6px; padding: 0 26px 0 9px; font-size: 12px; } "
+    "QComboBox:hover { border-color: #627283; } QComboBox:focus { border-color: #edaa64; } "
+    "QComboBox:disabled { color: #a4b1bf; border-color: #303946; background: #192029; } "
+    "QComboBox::drop-down { width: 0; border: none; background: transparent; } "
+    "QComboBox::down-arrow { image: none; width: 0; height: 0; } "
+    "QComboBox QAbstractItemView { background: #192029; color: #d9e2eb; "
+    "selection-background-color: #374452; selection-color: #ffffff; }");
 }
 
 QString chromeSectionLabelStyle() {
@@ -1028,9 +1030,10 @@ QScrollArea* makeScrollableTab(QWidget* page) {
 
 QString miningControlFieldStyle() {
   return QStringLiteral(
-    "QLineEdit { min-height: 30px; max-height: 30px; background: #000000; color: #c2cbd2; "
-    "border: 1px solid #303940; border-radius: 8px; padding: 0 10px; font-size: 13px; } "
-    "QLineEdit:disabled { color: #747e86; border-color: #252c31; }");
+    "QLineEdit { background: #12181f; color: #e1e8f0; border: 1px solid #394552; "
+    "border-radius: 6px; padding: 0 9px; font-size: 12px; } "
+    "QLineEdit:focus { border-color: #edaa64; } "
+    "QLineEdit:disabled { color: #a4b1bf; border-color: #303946; }");
 }
 
 QString miningConsoleFontFamily() {
@@ -4766,6 +4769,7 @@ void MainWindow::setupUI() {
     explorerWindow_->setParent(this);
     explorerWindow_->setWindowFlags(Qt::Window);
     explorerWindow_->setWindowTitle(tr("Dinero Chain Explorer"));
+    explorerWindow_->setWindowIcon(navigationIcon(NavigationGlyph::Explorer));
     explorerWindow_->resize(1100, 820);
     explorerWindow_->hide();
   }
@@ -4852,45 +4856,71 @@ void MainWindow::setupUI() {
     auto *layout = new QVBoxLayout(mining);
     layout->setSpacing(6); // Compact spacing
 
-    // Quick Start Mining - SUPER COMPACT
-    auto *quickMineGroup = new QGroupBox("");
+    const int miningControlHeight = 27;
+    auto* quickMineGroup = new QFrame;
+    quickMineGroup->setObjectName("miningSetup");
     miningControlsGroup_ = quickMineGroup;
+    quickMineGroup->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     quickMineGroup->setStyleSheet(
-      "QGroupBox { border: 1px solid #293138; border-radius: 10px; margin-top: 0px; "
-      "padding-top: 8px; background: #000000; } "
-      "QGroupBox QLabel { background: transparent; color: #bec8d0; }");
-    quickMineGroup->setMaximumHeight(150); // Increased height for miner type row
-    auto *quickMineLayout = new QVBoxLayout(quickMineGroup);
-    quickMineLayout->setSpacing(6);
-    quickMineLayout->setContentsMargins(8, 8, 8, 8);
+      "QFrame#miningSetup { border: 1px solid #323b45; border-radius: 8px; background: #1b2027; } "
+      "QFrame#miningSetup QLabel { background: transparent; color: #b5c3d1; font-size: 12px; } "
+      "QTabBar#miningSource { background: transparent; border: none; } "
+      "QTabBar#miningSource::tab { background: #12181f; color: #b5c3d1; font-size: 12px; "
+      "font-weight: 600; border: 1px solid #394552; padding: 0 16px; height: 25px; } "
+      "QTabBar#miningSource::tab:first { border-top-left-radius: 6px; border-bottom-left-radius: 6px; } "
+      "QTabBar#miningSource::tab:last { border-top-right-radius: 6px; border-bottom-right-radius: 6px; } "
+      "QTabBar#miningSource::tab:hover { background: #293440; } "
+      "QTabBar#miningSource::tab:selected { background: #442f20; color: #ffb96e; border-color: #b47c44; } "
+      "QTabBar#miningSource::tab:disabled:!selected { color: #788696; }");
+    auto* quickMineLayout = new QVBoxLayout(quickMineGroup);
+    quickMineLayout->setSpacing(5);
+    quickMineLayout->setContentsMargins(9, 6, 9, 6);
 
-    // Row 0: Mining mode selection (solo default, pool optional)
-    auto *modeRow = new QHBoxLayout;
+    auto* modeRow = new QHBoxLayout;
     modeRow->setSpacing(6);
-    modeRow->addWidget(new QLabel(tr("Mode:")));
-    cmbMiningMode_ = new QComboBox;
-    cmbMiningMode_->addItem(tr("Solo Mining (Default)"), "solo");
-    cmbMiningMode_->addItem(tr("Pool Mining (Stratum V1)"), "pool");
-    cmbMiningMode_->addItem(tr("Pool Mining (SV2)"), "sv2_pool");
-    cmbMiningMode_->setCurrentIndex(0);
-    cmbMiningMode_->setFixedHeight(30);
-    cmbMiningMode_->setStyleSheet(miningComboStyle());
-    cmbMiningMode_->setToolTip(tr(
-      "Solo = mine directly with your node.\n"
-      "Pool (Stratum V1) = submit shares to a V1 pool (legacy, cleartext).\n"
-      "Pool (SV2) = Noise-encrypted pool mining. Choose Shared rewards\n"
-      "for PPLNS payouts or Solo rewards for a miner-owned coinbase."));
-    modeRow->addWidget(cmbMiningMode_);
+    quickMineLayout->addLayout(modeRow);
+    miningSource_ = new QTabBar;
+    miningSource_->setObjectName("miningSource");
+    miningSource_->setAccessibleName(tr("Mode:"));
+    miningSource_->setDrawBase(false);
+    miningSource_->setExpanding(false);
+    miningSource_->setUsesScrollButtons(false);
+    miningSource_->addTab(tr("Solo"));
+    miningSource_->addTab(tr("Pool"));
+    miningSource_->setCurrentIndex(0);
+    miningSource_->setFixedHeight(miningControlHeight);
+    miningSource_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    modeRow->addWidget(miningSource_);
+
+    const auto selector = [](const QString& name) {
+      auto* combo = new MiningDropdown<QComboBox>;
+      combo->setAccessibleName(name);
+      combo->setFixedHeight(miningControlHeight);
+      combo->setStyleSheet(miningComboStyle());
+      combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+      combo->setMinimumContentsLength(2);
+      return combo;
+    };
+    cmbMiningMode_ = selector(tr("Pool"));
+    cmbMiningMode_->addItem(QStringLiteral("Dinero · SV2"), "sv2_pool");
+    cmbMiningMode_->addItem(tr("Custom") + " · SV2", "sv2_custom");
+    cmbMiningMode_->addItem(QStringLiteral("Stratum V1"), "pool");
+    cmbMiningMode_->setItemData(0, sv2PoolEndpointDefault(), Qt::ToolTipRole);
+    cmbMiningMode_->setItemData(2, tr("Legacy Stratum V1 uses an unencrypted connection."), Qt::ToolTipRole);
+    modeRow->addWidget(cmbMiningMode_, 3);
+    auto* poolRow = new QHBoxLayout;
+    poolRow->setSpacing(7);
+    quickMineLayout->addLayout(poolRow);
 
     lblStratumEndpoint_ = new QLabel(tr("Pool Endpoint:"));
     lblStratumEndpoint_->setVisible(false);
-    modeRow->addWidget(lblStratumEndpoint_);
+    poolRow->addWidget(lblStratumEndpoint_);
 
     edtStratumEndpoint_ = new QLineEdit;
     edtStratumEndpoint_->setLayoutDirection(Qt::LeftToRight);
     edtStratumEndpoint_->setPlaceholderText("127.0.0.1:3333");
     edtStratumEndpoint_->setStyleSheet(miningControlFieldStyle());
-    edtStratumEndpoint_->setFixedHeight(30);
+    edtStratumEndpoint_->setFixedHeight(miningControlHeight);
     edtStratumEndpoint_->setVisible(false);
     const QString savedOrEnvEndpoint = explicitStratumEndpoint();
     if (!savedOrEnvEndpoint.isEmpty()) {
@@ -4905,108 +4935,66 @@ void MainWindow::setupUI() {
         return;
       }
       const QString endpoint = edtStratumEndpoint_->text().trimmed();
-      QSettings().setValue("mining/stratum_endpoint", endpoint);
+      if (dinero::qt::pool::validEndpoint(dinero::qt::pool::stratumSocket(endpoint)))
+        QSettings().setValue("mining/stratum_endpoint", endpoint);
       updateStratumIdentityLabel();
     });
-    modeRow->addWidget(edtStratumEndpoint_, 2);
+    poolRow->addWidget(edtStratumEndpoint_, 2);
 
     btnLocalStratum_ = new QPushButton(tr("Start Local"));
     btnLocalStratum_->setStyleSheet(miningButtonStyle());
-    btnLocalStratum_->setFixedSize(104, 30);
+    btnLocalStratum_->setFixedSize(104, miningControlHeight);
     btnLocalStratum_->setVisible(false);
     btnLocalStratum_->setToolTip(tr(
       "Start a localhost dinero-stratum server and use it as this pool endpoint."));
     connect(btnLocalStratum_, &QPushButton::clicked,
             this, &MainWindow::onToggleLocalStratumServer);
-    modeRow->addWidget(btnLocalStratum_);
+    poolRow->addWidget(btnLocalStratum_);
 
     // ── SV2 pool endpoint (separate from V1, own settings keys) ──
     lblSv2Endpoint_ = new QLabel(tr("SV2 Pool:"));
     lblSv2Endpoint_->setVisible(false);
-    modeRow->addWidget(lblSv2Endpoint_);
+    poolRow->addWidget(lblSv2Endpoint_);
 
     edtSv2Endpoint_ = new QLineEdit;
     edtSv2Endpoint_->setLayoutDirection(Qt::LeftToRight);
-    edtSv2Endpoint_->setPlaceholderText(sv2PoolEndpointDefault());
+    edtSv2Endpoint_->setPlaceholderText(QStringLiteral("host:port"));
     edtSv2Endpoint_->setStyleSheet(miningControlFieldStyle());
-    edtSv2Endpoint_->setFixedHeight(30);
-    edtSv2Endpoint_->setVisible(false);
-    edtSv2Endpoint_->setText(sv2PoolEndpoint());
-    if (qEnvironmentVariableIsSet("DINERO_SV2_POOL")) {
-      edtSv2Endpoint_->setToolTip(tr(
-        "SV2 endpoint currently overridden by DINERO_SV2_POOL environment variable."));
-    }
-    connect(edtSv2Endpoint_, &QLineEdit::editingFinished, this, [this]() {
-      if (!edtSv2Endpoint_) return;
-      QSettings().setValue("mining/sv2_endpoint", edtSv2Endpoint_->text().trimmed());
-    });
-    modeRow->addWidget(edtSv2Endpoint_, 2);
-    quickMineLayout->addLayout(modeRow);
-
-    // SV2 noise pubkey lives on its own row to avoid crowding the endpoint row.
-    auto *sv2PubkeyRow = new QHBoxLayout;
-    sv2PubkeyRow->setSpacing(6);
+    edtSv2Endpoint_->setFixedHeight(miningControlHeight);
+    poolRow->addWidget(edtSv2Endpoint_, 1);
     lblSv2Pubkey_ = new QLabel(tr("SV2 Pubkey:"));
-    lblSv2Pubkey_->setVisible(false);
-    sv2PubkeyRow->addWidget(lblSv2Pubkey_);
-
+    poolRow->addWidget(lblSv2Pubkey_);
     edtSv2Pubkey_ = new QLineEdit;
     edtSv2Pubkey_->setLayoutDirection(Qt::LeftToRight);
-    edtSv2Pubkey_->setPlaceholderText(sv2PoolServerPubkeyDefault());
+    edtSv2Pubkey_->setPlaceholderText(tr("64 hexadecimal characters"));
     edtSv2Pubkey_->setStyleSheet(miningControlFieldStyle());
-    edtSv2Pubkey_->setFixedHeight(30);
-    edtSv2Pubkey_->setVisible(false);
-    edtSv2Pubkey_->setText(sv2PoolServerPubkey());
-    edtSv2Pubkey_->setToolTip(tr(
-      "64-hex-char static public key of the SV2 pool. Pinned on connect — "
-      "leave blank only for first-contact TOFU (not recommended)."));
-    if (qEnvironmentVariableIsSet("DINERO_SV2_SERVER_PUBKEY")) {
-      edtSv2Pubkey_->setToolTip(edtSv2Pubkey_->toolTip() +
-        "\nCurrently overridden by DINERO_SV2_SERVER_PUBKEY environment variable.");
+    edtSv2Pubkey_->setFixedHeight(miningControlHeight);
+    edtSv2Pubkey_->setToolTip(tr("64 hexadecimal characters"));
+    poolRow->addWidget(edtSv2Pubkey_, 3);
+
+    // Keep a custom endpoint and pin together. Never mix a custom host with
+    // the reference pool's key when the input is incomplete.
+    const auto endpoint = sv2PoolEndpoint();
+    const auto key = sv2PoolServerPubkey();
+    const bool hasCustom = endpoint != sv2PoolEndpointDefault() || key != sv2PoolServerPubkeyDefault();
+    if (hasCustom) {
+      edtSv2Endpoint_->setText(endpoint);
+      if (key != sv2PoolServerPubkeyDefault() || !qEnvironmentVariableIsEmpty("DINERO_SV2_SERVER_PUBKEY")
+          || QSettings().contains("mining/sv2_server_pubkey")) edtSv2Pubkey_->setText(key);
+      if (!qEnvironmentVariableIsEmpty("DINERO_SV2_POOL") || !qEnvironmentVariableIsEmpty("DINERO_SV2_SERVER_PUBKEY")
+          || QSettings().value("mining/sv2_use_custom", true).toBool()) cmbMiningMode_->setCurrentIndex(1);
     }
-    connect(edtSv2Pubkey_, &QLineEdit::editingFinished, this, [this]() {
-      if (!edtSv2Pubkey_) return;
-      QSettings().setValue("mining/sv2_server_pubkey", edtSv2Pubkey_->text().trimmed());
+
+    cmbSv2Backend_ = selector(tr("Miner:"));
+    cmbSv2Backend_->addItem("CPU", "cpu");
+    connect(cmbSv2Backend_, &QComboBox::currentIndexChanged, this, [this](int) {
+      QSettings().setValue("mining/sv2_backend", cmbSv2Backend_->currentData());
+      onMinerTypeChanged(cmbMinerType_->currentIndex());
     });
-    sv2PubkeyRow->addWidget(edtSv2Pubkey_, 2);
+    modeRow->addWidget(cmbSv2Backend_, 2);
 
-    // Backend: CPU multi-thread or GPU (Metal on Apple Silicon).
-    lblSv2Backend_ = new QLabel(tr("Backend:"));
-    lblSv2Backend_->setVisible(false);
-    sv2PubkeyRow->addWidget(lblSv2Backend_);
 
-    cmbSv2Backend_ = new QComboBox;
-    cmbSv2Backend_->addItem(tr("CPU (multi-thread)"), "cpu");
-#ifdef Q_OS_MAC
-    cmbSv2Backend_->addItem(tr("GPU (Metal)"), "metal");
-#endif
-    {
-      const QString saved =
-        QSettings().value("mining/sv2_backend").toString();
-      const int idx = cmbSv2Backend_->findData(saved);
-      cmbSv2Backend_->setCurrentIndex(idx >= 0 ? idx : 0);
-    }
-    cmbSv2Backend_->setFixedHeight(30);
-    cmbSv2Backend_->setStyleSheet(miningComboStyle());
-    cmbSv2Backend_->setToolTip(tr(
-      "CPU = dinero-sv2-miner (all cores hashing).\n"
-      "GPU (Metal) = dinero-sv2-gpu-miner (Apple Silicon, ~500 MH/s)."));
-    cmbSv2Backend_->setVisible(false);
-    connect(cmbSv2Backend_, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, [this](int) {
-      if (!cmbSv2Backend_) return;
-      QSettings().setValue(
-        "mining/sv2_backend",
-        cmbSv2Backend_->currentData().toString());
-      onMinerTypeChanged(cmbMinerType_ ? cmbMinerType_->currentIndex() : 0);
-    });
-    sv2PubkeyRow->addWidget(cmbSv2Backend_);
-
-    lblSv2RewardMode_ = new QLabel(tr("Rewards:"));
-    lblSv2RewardMode_->setVisible(false);
-    sv2PubkeyRow->addWidget(lblSv2RewardMode_);
-
-    cmbSv2RewardMode_ = new QComboBox;
+    cmbSv2RewardMode_ = selector(tr("Rewards:"));
     cmbSv2RewardMode_->addItem(tr("Pool Shared"), "shared");
     cmbSv2RewardMode_->addItem(tr("Pool Solo"), "solo");
     {
@@ -5015,8 +5003,6 @@ void MainWindow::setupUI() {
       const int idx = cmbSv2RewardMode_->findData(saved);
       cmbSv2RewardMode_->setCurrentIndex(idx >= 0 ? idx : 0);
     }
-    cmbSv2RewardMode_->setFixedHeight(30);
-    cmbSv2RewardMode_->setStyleSheet(cmbSv2Backend_->styleSheet());
     cmbSv2RewardMode_->setToolTip(tr(
       "Pool Shared = each accepted share contributes to the pool's PPLNS window.\n"
       "Pool Solo = the miner owns the block coinbase, but receives nothing unless it finds a block."));
@@ -5028,15 +5014,14 @@ void MainWindow::setupUI() {
         "mining/sv2_reward_mode",
         cmbSv2RewardMode_->currentData().toString());
     });
-    sv2PubkeyRow->addWidget(cmbSv2RewardMode_);
-    quickMineLayout->addLayout(sv2PubkeyRow);
+    modeRow->addWidget(cmbSv2RewardMode_, 3);
 
     // Row 1: Solo miner engine, or pool worker binary when Pool mode is selected.
     auto *row0 = new QHBoxLayout;
     row0->setSpacing(6);
     lblMinerType_ = new QLabel(tr("Miner:"));
-    row0->addWidget(lblMinerType_);
-    cmbMinerType_ = new QComboBox;
+    modeRow->addWidget(lblMinerType_);
+    cmbMinerType_ = selector(tr("Miner:"));
     cmbMinerType_->addItem(tr("Solo CPU"), "internal");
 #ifdef Q_OS_WIN
     cmbMinerType_->addItem(tr("Solo GPU (NVIDIA CUDA)"), "internal_gpu");
@@ -5056,12 +5041,10 @@ void MainWindow::setupUI() {
     // cleanup slice. The "external" value cannot be produced from the UI
     // anymore and the setting isn't persisted between launches.
     cmbMinerType_->setCurrentIndex(0); // Default to internal
-    cmbMinerType_->setFixedHeight(30);
-    cmbMinerType_->setStyleSheet(miningComboStyle());
     cmbMinerType_->setToolTip(tr("Choose the solo mining engine"));
     connect(cmbMinerType_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &MainWindow::onMinerTypeChanged);
-    row0->addWidget(cmbMinerType_);
+    modeRow->addWidget(cmbMinerType_, 3);
 
     lblMinerPath_ = new QLabel(tr("Worker:"));
     lblMinerPath_->setVisible(false);
@@ -5071,13 +5054,13 @@ void MainWindow::setupUI() {
     edtMinerPath_->setLayoutDirection(Qt::LeftToRight);
     edtMinerPath_->setPlaceholderText(tr("Path to dinero-stratum-worker binary..."));
     edtMinerPath_->setStyleSheet(miningControlFieldStyle());
-    edtMinerPath_->setFixedHeight(30);
+    edtMinerPath_->setFixedHeight(miningControlHeight);
     edtMinerPath_->setVisible(false); // Hidden by default (solo built-in miner)
     row0->addWidget(edtMinerPath_, 2);
 
     btnBrowseMiner_ = new QPushButton(tr("Browse..."));
     btnBrowseMiner_->setStyleSheet(miningButtonStyle());
-    btnBrowseMiner_->setFixedSize(84, 30);
+    btnBrowseMiner_->setFixedSize(84, miningControlHeight);
     btnBrowseMiner_->setVisible(false); // Hidden by default
     connect(btnBrowseMiner_, &QPushButton::clicked, this, &MainWindow::onBrowseMinerBinary);
     row0->addWidget(btnBrowseMiner_);
@@ -5091,26 +5074,62 @@ void MainWindow::setupUI() {
     edtMiningAddress_->setLayoutDirection(Qt::LeftToRight);
     edtMiningAddress_->setPlaceholderText(tr("din1p... (Taproot only)"));
     edtMiningAddress_->setStyleSheet(miningControlFieldStyle());
-    edtMiningAddress_->setFixedHeight(30);
+    edtMiningAddress_->setFixedHeight(miningControlHeight);
     row1->addWidget(edtMiningAddress_, 2);
+    lblAddressRewards_ = new QLabel;
+    lblAddressRewards_->setObjectName("miningAddressRewards");
+    lblAddressRewards_->setTextFormat(Qt::PlainText);
+    lblAddressRewards_->setStyleSheet(
+        "QLabel { color: #ffc07a; font-size: 12px; font-weight: 600; padding: 0 5px; }");
+    lblAddressRewards_->hide();
+    row1->addWidget(lblAddressRewards_);
+    miningBlockSources_.restore(QSettings().value("mining/blockSources").toByteArray());
+    auto* earnings = new QPushButton(tr("Earnings"));
+    earnings->setObjectName("miningEarnings");
+    auto updateEarningsButton = [this, earnings] {
+      const bool hasAddress = !earningsAddress().isEmpty();
+      earnings->setEnabled(hasAddress);
+      earnings->setToolTip(hasAddress ? tr("My mining rewards") : tr("Mining Address Required"));
+    };
+    updateEarningsButton();
+    connect(edtMiningAddress_, &QLineEdit::textChanged, earnings, updateEarningsButton);
+    earnings->setStyleSheet(miningButtonStyle());
+    earnings->setFixedHeight(miningControlHeight);
+    connect(earnings, &QPushButton::clicked, this, &MainWindow::showMiningEarnings);
+    connect(edtMiningAddress_, &QLineEdit::textChanged, this, &MainWindow::refreshMiningEarnings);
+    row1->addWidget(earnings);
     btnUseWalletAddr_ = new QPushButton(tr("Use Wallet"));
     btnUseWalletAddr_->setStyleSheet(miningButtonStyle());
-    btnUseWalletAddr_->setFixedSize(100, 30);
+    btnUseWalletAddr_->setFixedSize(100, miningControlHeight);
     btnUseWalletAddr_->setToolTip(tr("Use your wallet's first Taproot receive address (requires unlock)"));
     connect(btnUseWalletAddr_, &QPushButton::clicked, this, &MainWindow::onSetMiningAddress);
     row1->addWidget(btnUseWalletAddr_);
-    row1->addWidget(new QLabel(tr("Threads:")));
+    btnWorkerOptions_ = new QPushButton(tr("Worker:").remove(':'));
+    btnWorkerOptions_->setToolTip(tr("Worker path"));
+    btnWorkerOptions_->setStyleSheet(miningButtonStyle());
+    btnWorkerOptions_->setCheckable(true);
+    btnWorkerOptions_->setFixedHeight(miningControlHeight);
+    row1->addWidget(btnWorkerOptions_);
+    connect(btnWorkerOptions_, &QPushButton::toggled, this, [this](bool show) {
+      lblMinerPath_->setVisible(show);
+      edtMinerPath_->setVisible(show);
+      btnBrowseMiner_->setVisible(show);
+    });
+    lblThreads_ = new QLabel(tr("Threads:"));
+    modeRow->addWidget(lblThreads_);
     auto* threadsEdit = new ScoreboardNumberEdit(QString::number(kDefaultMiningThreads));
     edtMiningThreads_ = threadsEdit;
     edtMiningThreads_->setObjectName("miningThreads");
     threadsEdit->setControlStyleSheet(miningControlFieldStyle());
     edtMiningThreads_->setAlignment(Qt::AlignCenter);
-    edtMiningThreads_->setFixedSize(56, 30);
-    row1->addWidget(edtMiningThreads_);
+    edtMiningThreads_->setFixedSize(50, miningControlHeight);
+    modeRow->addWidget(edtMiningThreads_);
     quickMineLayout->addLayout(row1);
 
     lblStratumIdentity_ = new QLabel;
     lblStratumIdentity_->setStyleSheet("QLabel { font-size: 10px; color: #6e7781; }");
+    lblStratumIdentity_->setWordWrap(true);
+    lblStratumIdentity_->setTextFormat(Qt::PlainText);
     lblStratumIdentity_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     lblStratumIdentity_->setVisible(false);
     quickMineLayout->addWidget(lblStratumIdentity_);
@@ -5118,23 +5137,24 @@ void MainWindow::setupUI() {
     connect(edtMiningAddress_, &QLineEdit::textChanged, this, [this](const QString&) {
       updateStratumIdentityLabel();
     });
-    updateStratumIdentityLabel();
-    onMiningModeChanged(cmbMiningMode_ ? cmbMiningMode_->currentIndex() : 0);
-    
-    auto *row2 = new QHBoxLayout;
-    row2->setSpacing(3);
+    soloStats_ = new QWidget;
+    soloStats_->setObjectName("soloStats");
+    soloStats_->setStyleSheet("QWidget#soloStats { background: transparent; }");
+    auto* row2 = new QHBoxLayout(soloStats_);
+    row2->setContentsMargins(0, 0, 0, 0);
+    row2->setSpacing(5);
     // v0.14.0.4: Single toggle button for Start/Stop mining
     btnStartMining_ = new QPushButton(tr("Start Mining"));
+    btnStartMining_->setObjectName("miningStart");
     btnStartMining_->setStyleSheet(miningButtonStyle());
     // CRITICAL: Start disabled - will be enabled when daemon connects
     btnStartMining_->setEnabled(false);
     btnStartMining_->setToolTip(tr("Start daemon first to enable mining"));
-    const int miningControlHeight = 30;
     btnStartMining_->setFixedHeight(miningControlHeight);
-    btnStartMining_->setMinimumWidth(125);
+    btnStartMining_->setMinimumWidth(110);
     // v0.14.0.4: Toggle button handler - toggles between start and stop
     connect(btnStartMining_, &QPushButton::clicked, this, &MainWindow::onToggleMining);
-    row2->addWidget(btnStartMining_);
+    modeRow->addWidget(btnStartMining_);
     // Legacy stop button - hidden but kept for internal use
     btnStopMining_ = new QPushButton(tr("Stop"));
     btnStopMining_->setVisible(false);  // Hidden - we use toggle button instead
@@ -5150,11 +5170,11 @@ void MainWindow::setupUI() {
     lblMiningStatus_->setFont(miningStatusFont);
     lblMiningStatus_->setStyleSheet(miningStatusStyle());
     lblMiningStatus_->setFixedHeight(miningControlHeight);
-    lblMiningStatus_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    lblMiningStatus_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     lblMiningStatus_->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
     row2->addWidget(lblMiningStatus_, 1);
 
-    // Connect mining mode AFTER all dependent widgets exist
+    connect(miningSource_, &QTabBar::currentChanged, this, &MainWindow::onMiningModeChanged);
     connect(cmbMiningMode_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &MainWindow::onMiningModeChanged);
 
@@ -5163,17 +5183,14 @@ void MainWindow::setupUI() {
     blocksScoreboard->setFitToWidth(true);
     lblBlocksFound_ = blocksScoreboard;
     lblBlocksFound_->setStyleSheet(miningStatStyle("#bec8d0", true));
-    lblBlocksCaption_ = new QLabel(currentMiningMode() == QStringLiteral("sv2_pool")
-      ? tr("Block candidates:") : tr("Blocks:"));
+    lblBlocksCaption_ = new QLabel(tr("Blocks:"));
     lblBlocksCaption_->setStyleSheet(miningStatStyle());
-    if (currentMiningMode() == QStringLiteral("sv2_pool")) {
-      lblBlocksCaption_->setToolTip(tr("Local block-target submissions. Pool and node acceptance is not confirmed here."));
-    }
     row2->addWidget(lblBlocksCaption_);
     row2->addWidget(lblBlocksFound_);
 
     auto* lblHeightCaption = new QLabel(tr("Height:"));
     lblHeightCaption->setStyleSheet(miningStatStyle());
+    row2->addSpacing(5);
     row2->addWidget(lblHeightCaption);
     auto* heightScoreboard = new MiningScoreboardLabel("-");
     heightScoreboard->setFitToWidth(true);
@@ -5185,6 +5202,7 @@ void MainWindow::setupUI() {
     lblTargetBitsCaption->setStyleSheet(miningStatStyle());
     lblTargetBitsCaption->setToolTip(tr(
       "Compact proof-of-work target (nBits); this can stay at the network's easiest allowed target."));
+    row2->addSpacing(5);
     row2->addWidget(lblTargetBitsCaption);
     constexpr qreal kTargetMiningStatScale = 0.7;
     constexpr qreal kSecondaryMiningStatScale = 0.75;
@@ -5202,6 +5220,7 @@ void MainWindow::setupUI() {
     lblCurrentHash_->setStyleSheet(miningStatStyle("#bec8d0", true));
     auto* lblHashrateCaption = new QLabel(tr("MH/s:"));
     lblHashrateCaption->setStyleSheet(miningStatStyle());
+    row2->addSpacing(5);
     row2->addWidget(lblHashrateCaption);
     row2->addWidget(lblCurrentHash_);
     
@@ -5212,6 +5231,7 @@ void MainWindow::setupUI() {
     lblMiningUptime_->setStyleSheet(miningStatStyle("#bec8d0", true));
     lblMiningUptimeCaption_ = new QLabel(tr("Run:"));
     lblMiningUptimeCaption_->setStyleSheet(miningStatStyle());
+    row2->addSpacing(5);
     row2->addWidget(lblMiningUptimeCaption_);
     row2->addWidget(lblMiningUptime_);
 
@@ -5297,18 +5317,51 @@ void MainWindow::setupUI() {
     lblHashrate_ = new QLabel("-");
     lblHashrate_->setStyleSheet("QLabel { font-size: 10px; }");
 
-    // SV2-only: live share counter. Updated in place so we never spam
-    // the mining-output panel with one line per accept.
-    lblSv2Shares_ = new QLabel(tr("Shares: 0"));
-    lblSv2Shares_->setStyleSheet(miningStatStyle("#bec8d0", true));
-    lblSv2Shares_->setVisible(false);
-    row2->addWidget(lblSv2Shares_);
-
-    quickMineLayout->addLayout(row2);
+    quickMineLayout->addWidget(soloStats_);
     // Mining readiness is surfaced only when it is actionable. The previous
     // permanent placeholder contradicted a visibly running embedded miner.
     lblMiningReadiness_ = nullptr;
     layout->addWidget(quickMineGroup);
+
+    // Keep share telemetry visible above the log even in detached full screen.
+    lblPoolReadout_ = new QLabel;
+    lblPoolReadout_->setObjectName("poolReadout");
+    lblPoolReadout_->setTextFormat(Qt::PlainText);
+    lblPoolReadout_->setStyleSheet(
+      "QLabel { color: #c4e8da; background: #142522; padding: 5px 10px; "
+      "border: 1px solid #2a4840; border-radius: 6px; font-size: 12px; font-weight: 600; }");
+    lblPoolReadout_->setWordWrap(true);
+    lblPoolReadout_->hide();
+    layout->addWidget(lblPoolReadout_);
+
+    poolNotice_ = new QFrame;
+    poolNotice_->setObjectName("poolNotice");
+    poolNotice_->setStyleSheet(
+      "QFrame#poolNotice { background: #32271d; border: 1px solid #694928; border-radius: 7px; } "
+      "QFrame#poolNotice QLabel { background: transparent; color: #ffd29e; font-size: 12px; }");
+    auto* noticeRow = new QHBoxLayout(poolNotice_);
+    noticeRow->setContentsMargins(10, 4, 6, 4);
+    lblPoolNotice_ = new QLabel;
+    lblPoolNotice_->setWordWrap(true);
+    noticeRow->addWidget(lblPoolNotice_, 1);
+    auto* solo = new QPushButton(tr("Select Solo CPU"));
+    solo->setObjectName("selectSoloCpu");
+    solo->setToolTip(tr("Stop retrying and select Solo CPU without starting it."));
+    solo->setStyleSheet(miningButtonStyle());
+    solo->setFixedHeight(miningControlHeight);
+    noticeRow->addWidget(solo);
+    connect(solo, &QPushButton::clicked, this, [this] {
+      if (isMining_ && isPoolProcessMinerType(activeMinerType_)) stopExternalMiner();
+      if (isMining_) return;
+      if (desktop_ && miningControlsGroup_->isHidden()) desktop_->exitMiningFullscreen();
+      miningSource_->setCurrentIndex(0);
+      cmbMinerType_->setCurrentIndex(cmbMinerType_->findData("internal"));
+      edtMiningThreads_->setText(QString::number(kDefaultMiningThreads));
+      btnStartMining_->setFocus();
+    });
+    poolNotice_->hide();
+    layout->addWidget(poolNotice_);
+    onMiningModeChanged(0);
     
     // Mining output (label intentionally removed for cleaner layout)
     
@@ -5600,6 +5653,7 @@ void MainWindow::setupUI() {
                    const QString& merkleRoot, const QString& utreexoRoot,
                    quint32 version, quint64 timestamp,
                    quint32 difficultyBits) {
+      rememberMiningBlock(height, hash, RewardOrigin::Solo);
       miningSessionFinds_.append(
         {height, hash, merkleRoot, utreexoRoot, nonce, difficultyBits});
       showMiningCandidate(height);
@@ -7457,6 +7511,10 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
   // Guard: if RPC client has been destroyed (app shutting down), bail out
   if (!rpc_) return;
 
+  if (method.startsWith(QLatin1String("mining.payout:"))) {
+    handlePayoutCheck(method, result);
+    return;
+  }
   // A node replaying the chain can return a perfectly valid zero for
   // yesterday's tip. Wait for the scheduler, then request a new named
   // balance. Never accept a response sent before that checkpoint.
@@ -9709,6 +9767,10 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
 }
 
 void MainWindow::onRpcError(const QString& method, int code, const QString& message) {
+  if (method.startsWith(QLatin1String("mining.payout:"))) {
+    handlePayoutCheck(method, {});
+    return;
+  }
   // The restore status is optional (older daemons do not have it): never an error bar.
   if (method == QStringLiteral("wallet.getrestorestatus")) return;
   if (method == "wallet.sendtoaddress" || method == "sendtoaddress" || method == "wallet.covenant.ctvfund")
@@ -10411,11 +10473,6 @@ void MainWindow::evaluateUpgradeBanner() {
   upgradeBanner_->present(r, release, chainTiming_.approxDuration(qMax<qint64>(0, r.blocksLeft)));
 }
 
-namespace {
-// One page covers a full day of rewards even with 1-minute blocks (1440/day).
-constexpr int kMiningRewardsPage = 1600;
-}
-
 void MainWindow::requestMiningRewards(bool force) {
   if (!rpc_ || !lblRewardsHeadline_ || walletSwitchInFlight_) return;
   const qint64 now = QDateTime::currentMSecsSinceEpoch();
@@ -10450,6 +10507,59 @@ void MainWindow::updateMiningRewards(const QJsonArray& rewards) {
   lblRewardsMaturing_->setVisible(!text.maturing.isEmpty());
   lblRewardsLastFound_->setText(text.lastFound);
   lblRewardsLastFound_->setVisible(!text.lastFound.isEmpty());
+
+  // Forget cached matches as soon as a payment leaves the selected
+  // history, changes height or loses confirmations during a reorg.
+  if (!verifiedMiningBlocks_.isEmpty()) {
+    QHash<QString, QPair<int, int>> before;
+    for (const auto& tx : std::as_const(miningHistory_)) {
+      const auto row = tx.toObject();
+      before.insert(row.value("txid").toString().toLower(),
+                    {row.value("height").toInt(), row.value("confirmations").toInt()});
+    }
+    QHash<QString, QString> continuous;
+    for (const auto& tx : rewards) {
+      const auto row = tx.toObject();
+      const auto id = row.value("txid").toString().toLower();
+      const auto prior = before.value(id);
+      if (verifiedMiningBlocks_.contains(id) && prior.first == row.value("height").toInt() &&
+          prior.second <= row.value("confirmations").toInt() && row.value("category") != "orphan")
+        continuous.insert(id, verifiedMiningBlocks_.value(id));
+    }
+    verifiedMiningBlocks_.swap(continuous);
+  }
+  miningHistory_ = rewards;
+  miningHistoryReady_ = true;
+  refreshMiningEarnings();
+}
+
+void MainWindow::publishMiningEarnings() {
+  if (!lblAddressRewards_) return;
+  lblAddressRewards_->hide();
+  if (isMining_ && isPoolProcessMinerType(activeMinerType_) && pendingPayoutChecks_.isEmpty() &&
+      poolPayoutAddress_ == earningsAddress() && !miningPayouts_.isEmpty()) {
+    const auto now = QDateTime::currentSecsSinceEpoch();
+    MiningRewardsSummary pool;
+    for (const auto& p : std::as_const(miningPayouts_)) {
+      if (p.origin != RewardOrigin::Pool) continue;
+      pool.any = true;
+      if (p.time > 0 && now - p.time <= 86400) pool.una24h += p.una;
+      if (p.confirmations < kMiningRewardMaturity) {
+        pool.maturingUna += p.una;
+        pool.nextUnlockBlocks = qMin(kMiningRewardMaturity - p.confirmations,
+                                     pool.nextUnlockBlocks.value_or(kMiningRewardMaturity));
+      }
+    }
+    const bool incomplete = summarizeMiningRewards(miningHistory_, now, kMiningRewardsPage).truncated;
+    if (pool.any && !incomplete) {
+      lblAddressRewards_->setText(tr("Pool") + "  ·  24h  " + formatDinAmount(pool.una24h));
+      lblAddressRewards_->setToolTip(tr("Address:") + " " + poolPayoutAddress_ + "\n" +
+          miningRewardsText(pool, chainTiming_).maturing + "\n" +
+          tr("Each mining reward becomes available after 100 confirmations."));
+      lblAddressRewards_->show();
+    }
+  }
+  Q_EMIT miningEarningsChanged();
 }
 
 void MainWindow::showMiningRewardsWaiting() {
@@ -10459,6 +10569,7 @@ void MainWindow::showMiningRewardsWaiting() {
     lblRewardsPeriod_->setText(QStringLiteral("Waiting for current wallet history"));
     return;
   }
+  resetMiningEarnings();
   const QString verifiedAt = QDateTime::fromMSecsSinceEpoch(miningRewardsVerifiedAtMs_)
                                  .toUTC().toString("yyyy-MM-dd HH:mm:ss 'UTC'");
   lblRewardsPeriod_->setText(
@@ -10477,6 +10588,7 @@ void MainWindow::showMiningRewardsWaiting() {
 }
 
 void MainWindow::showMiningRewardsUnavailable() {
+  resetMiningEarnings();
   if (!lblRewardsHeadline_) return;
   miningRewardsVerifiedAtMs_ = 0;
   miningRewardsVerifiedAny_ = false;
@@ -11772,7 +11884,7 @@ void MainWindow::onBrowseMinerBinary() {
   const bool poolSv2 = (mode == "sv2_pool");
   const bool sv2UseGpu = poolSv2 &&
     cmbSv2Backend_ &&
-    cmbSv2Backend_->currentData().toString() == QStringLiteral("metal");
+    cmbSv2Backend_->currentData().toString() != QStringLiteral("cpu");
   const QString binaryName = poolSv2
     ? sv2MinerBinaryNameForBackend(sv2UseGpu)
     : externalMinerBinaryName(poolV1);
@@ -11821,28 +11933,32 @@ void MainWindow::onBrowseMinerBinary() {
     }
   }
 
-  QString filter;
-#ifdef Q_OS_WIN
-  filter = QString("Executables (%1);;All Files (*)").arg(binaryName);
-#else
-  filter = QString("Executables (%1);;All Files (*)").arg(binaryName);
-#endif
+  // A custom installation may have no GPU selector until we probe its worker.
+  const bool canAddGpu = poolSv2 && !sv2UseGpu && cmbSv2Backend_->count() == 1 &&
+                         !poolBackendProbe_ && configuredSv2MinerPath(true, false).isEmpty();
+  const QString names = canAddGpu ? binaryName + " " + sv2GpuMinerBinaryName() : binaryName;
+  const QString filter = QString("Executables (%1);;All Files (*)").arg(names);
 
   QString path = QFileDialog::getOpenFileName(
     this,
     poolSv2
-      ? QString("Select %1 Binary").arg(displayName)
+      ? QString("Select %1 Binary").arg(canAddGpu ? "SV2 CPU / GPU" : displayName)
       : poolMode ? "Select Dinero Stratum Worker Binary" : "Select Dinero External Miner Binary",
     defaultPath,
     filter
   );
 
   if (!path.isEmpty()) {
+    if (canAddGpu && sv2PathMatchesBackend(path, true) && QFileInfo(path).isExecutable()) {
+      QSettings().setValue(sv2GpuMinerSettingsKey(), path);
+      discoverPoolBackends();
+      return;  // Keep the CPU field intact until a GPU backend is selected.
+    }
     if (poolSv2 && !sv2PathMatchesBackend(path, sv2UseGpu)) {
       QMessageBox::warning(this, tr("Wrong SV2 Miner"),
         QString("The selected file does not match the current backend.\n\n"
                 "Backend: %1\nExpected binary: %2\nSelected: %3")
-          .arg(sv2UseGpu ? "GPU (Metal)" : "CPU",
+          .arg(cmbSv2Backend_->currentText(),
                binaryName,
                QFileInfo(path).fileName()));
       return;
@@ -11851,6 +11967,7 @@ void MainWindow::onBrowseMinerBinary() {
     // Save to settings for next time
     QSettings().setValue(settingsKey, path);
     qDebug() << displayName << "path set to:" << path;
+    if (poolSv2) return;
 
     QString helpText;
     QString probeError;
@@ -11957,6 +12074,7 @@ void MainWindow::onToggleLocalStratumServer() {
     QSettings().setValue("mining/stratum_endpoint", localStratumEndpoint());
   }
   if (cmbMiningMode_ && currentMiningMode() != "pool") {
+    miningSource_->setCurrentIndex(1);
     const int poolIndex = cmbMiningMode_->findData("pool");
     if (poolIndex >= 0) {
       cmbMiningMode_->setCurrentIndex(poolIndex);
@@ -12027,14 +12145,57 @@ void MainWindow::stopLocalStratumServer() {
 }
 
 QString MainWindow::currentMiningMode() const {
-  if (!cmbMiningMode_) {
-    return "solo";
-  }
-  QString mode = cmbMiningMode_->currentData().toString();
-  if (mode.isEmpty()) {
-    mode = "solo";
-  }
-  return mode;
+  if (!miningSource_ || miningSource_->currentIndex() == 0) return "solo";
+  return cmbMiningMode_->currentData() == "pool" ? "pool" : "sv2_pool";
+}
+
+bool MainWindow::customPoolSelected() const {
+  return cmbMiningMode_ && cmbMiningMode_->currentData() == "sv2_custom";
+}
+
+QString MainWindow::selectedPoolEndpoint() const {
+  return customPoolSelected() ? edtSv2Endpoint_->text().trimmed() : sv2PoolEndpointDefault();
+}
+
+QString MainWindow::selectedPoolKey() const {
+  return customPoolSelected() ? edtSv2Pubkey_->text().trimmed() : sv2PoolServerPubkeyDefault();
+}
+
+void MainWindow::discoverPoolBackends() {
+  if (poolBackendProbe_ || isMining_ || cmbSv2Backend_->count() > 1) return;
+  const QString binary = configuredSv2MinerPath(true);
+  cmbSv2Backend_->setToolTip(tr("No compatible GPU worker available."));
+  if (binary.isEmpty()) return;
+
+  auto* probe = poolBackendProbe_ = new QProcess(this);
+  connect(probe, &QProcess::errorOccurred, this, [this, probe](QProcess::ProcessError error) {
+    if (error != QProcess::FailedToStart) return;
+    poolBackendProbe_ = nullptr;
+    probe->deleteLater();
+  });
+  connect(probe, &QProcess::finished, this, [this, probe](int code, QProcess::ExitStatus status) {
+    poolBackendProbe_ = nullptr;
+    probe->deleteLater();
+    if (code || status != QProcess::NormalExit || isMining_ || shuttingDown_) return;
+    const auto report = QJsonDocument::fromJson(probe->readAllStandardOutput()).object();
+    const auto backends = dinero::qt::pool::availableBackends(report);
+    if (backends.isEmpty()) return;
+    for (const auto& id : backends)
+      cmbSv2Backend_->addItem(QString("GPU (%1)").arg(dinero::qt::pool::backendName(id)), id);
+    const int saved = cmbSv2Backend_->findData(QSettings().value("mining/sv2_backend", "cpu"));
+    if (saved > 0) cmbSv2Backend_->setCurrentIndex(saved);
+    cmbSv2Backend_->setToolTip(QStringLiteral("CPU / GPU"));
+  });
+  QTimer::singleShot(5000, probe, [probe] {
+    if (probe->state() != QProcess::NotRunning) probe->kill();
+  });
+  probe->start(binary, {"--print-backends"});
+}
+
+void MainWindow::setPoolNotice(const QString& message) {
+  if (!poolNotice_) return;
+  lblPoolNotice_->setText(message);
+  poolNotice_->setVisible(!message.isEmpty());
 }
 
 void MainWindow::onMiningModeChanged(int index) {
@@ -12044,15 +12205,16 @@ void MainWindow::onMiningModeChanged(int index) {
   const bool poolSv2 = (mode == "sv2_pool");
   const bool anyPool = poolV1 || poolSv2;
 
-  if (lblBlocksCaption_) {
-    lblBlocksCaption_->setText(poolSv2 ? tr("Block candidates:") : tr("Blocks:"));
-    lblBlocksCaption_->setToolTip(poolSv2
-      ? tr("Local block-target submissions. Pool and node acceptance is not confirmed here.")
-      : QString());
-  }
-  if (lblBlocksFound_ && !isMining_) {
-    lblBlocksFound_->setText(QString::number(poolSv2
-      ? mining_stats_.sv2_candidates_submitted : mining_stats_.blocks_found));
+  const bool custom = poolSv2 && customPoolSelected();
+  cmbMiningMode_->setVisible(anyPool);
+  cmbMiningMode_->setToolTip(cmbMiningMode_->currentData(Qt::ToolTipRole).toString());
+  soloStats_->setVisible(!anyPool);
+  setPoolNotice({});
+  if (poolSv2) discoverPoolBackends();
+  if (!isMining_) {
+    const bool ready = anyPool || (connectionMgr_ && connectionMgr_->isConnected());
+    btnStartMining_->setEnabled(ready);
+    btnStartMining_->setToolTip(ready ? tr("Click to start mining") : tr("Start daemon first to enable mining"));
   }
 
   if (lblMinerType_) {
@@ -12075,15 +12237,12 @@ void MainWindow::onMiningModeChanged(int index) {
       localStratumProcess_->state() == QProcess::Running;
     btnLocalStratum_->setText(localRunning ? "Stop Local" : "Start Local");
   }
-  if (lblSv2Endpoint_)  lblSv2Endpoint_->setVisible(poolSv2);
-  if (edtSv2Endpoint_)  edtSv2Endpoint_->setVisible(poolSv2);
-  if (lblSv2Pubkey_)    lblSv2Pubkey_->setVisible(poolSv2);
-  if (edtSv2Pubkey_)    edtSv2Pubkey_->setVisible(poolSv2);
-  if (lblSv2Backend_)   lblSv2Backend_->setVisible(poolSv2);
+  if (lblSv2Endpoint_)  lblSv2Endpoint_->setVisible(custom);
+  if (edtSv2Endpoint_)  edtSv2Endpoint_->setVisible(custom);
+  if (lblSv2Pubkey_)    lblSv2Pubkey_->setVisible(custom);
+  if (edtSv2Pubkey_)    edtSv2Pubkey_->setVisible(custom);
   if (cmbSv2Backend_)   cmbSv2Backend_->setVisible(poolSv2);
-  if (lblSv2RewardMode_) lblSv2RewardMode_->setVisible(poolSv2);
   if (cmbSv2RewardMode_) cmbSv2RewardMode_->setVisible(poolSv2);
-  if (lblSv2Shares_)    lblSv2Shares_->setVisible(poolSv2);
   if (lblMiningUptimeCaption_) lblMiningUptimeCaption_->setVisible(true);
   if (lblMiningUptime_) lblMiningUptime_->setVisible(true);
   // The "Readiness: waiting for daemon mining state" row tracks local
@@ -12096,28 +12255,7 @@ void MainWindow::onMiningModeChanged(int index) {
   }
 
   if (!isMining_ && lblMiningStatus_) {
-    if (poolV1) {
-      QString endpoint = explicitStratumEndpoint();
-      if (edtStratumEndpoint_) {
-        const QString uiEndpoint = edtStratumEndpoint_->text().trimmed();
-        if (!uiEndpoint.isEmpty()) endpoint = uiEndpoint;
-      }
-      const bool localRunning = localStratumProcess_ &&
-        localStratumProcess_->state() == QProcess::Running;
-      lblMiningStatus_->setText(localRunning
-        ? "Local Stratum ready"
-        : endpoint.isEmpty()
-        ? "Pool mode ready (set endpoint)"
-        : "Pool mode ready (Stratum V1)");
-    } else if (poolSv2) {
-      const QString endpoint =
-        edtSv2Endpoint_ && !edtSv2Endpoint_->text().trimmed().isEmpty()
-          ? edtSv2Endpoint_->text().trimmed()
-          : sv2PoolEndpoint();
-      lblMiningStatus_->setText(QString("SV2 pool ready (%1)").arg(endpoint));
-    } else {
-      lblMiningStatus_->setText(miningStatusInactiveText());
-    }
+    lblMiningStatus_->setText(miningStatusInactiveText());
     lblMiningStatus_->setStyleSheet(miningStatusStyle());
   }
 
@@ -12134,30 +12272,31 @@ void MainWindow::onMinerTypeChanged(int index) {
   const bool anyPool = poolV1 || poolSv2;
   QString minerType = cmbMinerType_ ? cmbMinerType_->currentData().toString() : "internal";
   const bool isExternal = anyPool || (minerType == "external") || (minerType == "stratum_worker");
-  const bool isGPU = !anyPool && (minerType == "gpu" || minerType == "internal_gpu");
+  const bool sv2UseGpu = poolSv2 && cmbSv2Backend_->currentData() != "cpu";
+  const bool isGPU = sv2UseGpu || (!anyPool && (minerType == "gpu" || minerType == "internal_gpu"));
+  btnWorkerOptions_->setVisible(isExternal);
+  const bool showPath = isExternal && btnWorkerOptions_->isChecked();
+  lblThreads_->setVisible(!isGPU);
 
   if (lblMinerType_) lblMinerType_->setVisible(!anyPool);
   if (cmbMinerType_) cmbMinerType_->setVisible(!anyPool);
   if (lblMinerPath_) {
     lblMinerPath_->setText(poolSv2 ? "SV2 Miner:" : anyPool ? "Worker:" : "Miner:");
-    lblMinerPath_->setVisible(isExternal);
+    lblMinerPath_->setVisible(showPath);
   }
-  if (edtMinerPath_) edtMinerPath_->setVisible(isExternal);
-  if (btnBrowseMiner_) btnBrowseMiner_->setVisible(isExternal);
+  if (edtMinerPath_) edtMinerPath_->setVisible(showPath);
+  if (btnBrowseMiner_) btnBrowseMiner_->setVisible(showPath);
   if (lblStratumIdentity_) lblStratumIdentity_->setVisible(poolV1);
   if (edtMiningThreads_) edtMiningThreads_->setVisible(!isGPU);
 
   // Load saved path for the right binary based on mode.
   if (isExternal && edtMinerPath_) {
-    const bool sv2UseGpu = poolSv2 &&
-      cmbSv2Backend_ &&
-      cmbSv2Backend_->currentData().toString() == QStringLiteral("metal");
     const QString key = poolSv2
       ? sv2MinerSettingsKeyForBackend(sv2UseGpu)
       : externalMinerSettingsKey(poolV1);
     const QString savedPath = QSettings().value(key).toString().trimmed();
     if (poolSv2) {
-      const QString minerPath = discoverSv2MinerPath(sv2UseGpu, true, true);
+      const QString minerPath = discoverSv2MinerPath(sv2UseGpu);
       if (!minerPath.isEmpty()) {
         edtMinerPath_->setText(minerPath);
       } else {
@@ -12187,6 +12326,15 @@ void MainWindow::onMinerTypeChanged(int index) {
 }
 
 void MainWindow::setMiningModeControlsLocked(bool locked) {
+  if (miningSource_) miningSource_->setEnabled(!locked);
+  const bool poolLocked = locked && !miningModeNeedsDaemon(currentMiningMode());
+  if (poolLocked && connectionMgr_ && connectionMgr_->isConnected()) requestMiningRewards(true);
+  if (edtMiningThreads_) edtMiningThreads_->setReadOnly(poolLocked);
+  if (edtMiningAddress_) edtMiningAddress_->setReadOnly(poolLocked);
+  if (btnUseWalletAddr_) {
+    if (poolLocked) btnUseWalletAddr_->setEnabled(false);
+    else if (!locked && !miningModeNeedsDaemon(currentMiningMode())) updateWalletUIState();
+  }
   if (cmbMiningMode_) {
     cmbMiningMode_->setEnabled(!locked);
   }
@@ -12313,17 +12461,21 @@ void MainWindow::updateMiningCinemaReadings() {
     if (embedded) {
       data.source = tr("SOLO MINING");
       data.height = minerCtrl_->currentHeight();
-      if (!miningHashSamples_.isEmpty() && !data.reducedMotion) {
-        const auto& sample = miningHashSamples_.last();
-        data.hash = sample.hash;
-        data.nonce = sample.nonce;
-      }
-    } else if (activeMinerType_.startsWith("sv2_pool")) {
-      data.source = tr("POOL  /  SV2");
+    } else if (isPoolProcessMinerType(activeMinerType_)) {
+      data.source = poolSource();
       data.height = sv2JobHeight_;
+      data.acceptedShares = mining_stats_.pool_shares_accepted;
+      data.awaitingPool = !poolChannelOpen_;
+      data.poolRewards = data.awaitingPool
+          ? (poolNotice_->isHidden() ? tr("Connecting...") : tr("Reconnecting..."))
+          : poolRewardSummary();
     } else {
-      data.source = activeMinerType_ == "daemon" ? tr("DAEMON MINING")
-          : currentMiningMode() == "pool" ? tr("POOL MINING") : tr("MINING");
+      data.source = activeMinerType_ == "daemon" ? tr("DAEMON MINING") : tr("MINING");
+    }
+    if (!miningHashSamples_.isEmpty() && !data.reducedMotion) {
+      const auto& sample = miningHashSamples_.last();
+      data.hash = sample.hash;
+      data.nonce = sample.nonce;
     }
     // A miner discovered by polling may have started before the app.
     if (activeMinerType_ != "daemon" && mining_stats_.mining_started > 0) {
@@ -12334,19 +12486,137 @@ void MainWindow::updateMiningCinemaReadings() {
   miningCinema_->setReadings(data);
 }
 
-void MainWindow::updateSv2Display(const QString& event, const QJsonObject& data) {
-  if (event == "new_job") {
-    // Shared jobs can omit the height. A missing value supersedes the last job.
-    sv2JobHeight_ = data.value("height").toVariant().toLongLong();
-  } else if (event == "session_end" || event == "reconnect_wait") {
-    sv2JobHeight_ = 0;
-    mining_stats_.current_hashrate = 0;
-    if (lblCurrentHash_) lblCurrentHash_->setText(QStringLiteral("-"));
-  } else if (event == "share_submitted" && data.value("meets_block_target").toBool()) {
-    // A concurrent job change could make the newest height unrelated to
-    // this submission. Only show the height if present on this event.
-    showMiningCandidate(data.value("height").toVariant().toLongLong());
+QString MainWindow::poolSource() const {
+  if (activeMinerType_ == "stratum_worker") return tr("Pool").toUpper() + "  /  V1  ·  CPU";
+  return tr("POOL  /  SV2") + (activeMinerType_ == "sv2_pool_gpu" ? "  ·  GPU" : "  ·  CPU");
+}
+
+QString MainWindow::poolRewardSummary() const {
+  if (activeMinerType_ == "stratum_worker") return QStringLiteral("Stratum V1");
+  if (cmbSv2RewardMode_->currentData() == "solo") return tr("Pool Solo");
+  if (mining_stats_.sv2_window_bps < 0) return tr("Pool Shared");
+  return QStringLiteral("PPLNS  %1%").arg(mining_stats_.sv2_window_bps / 100., 0, 'f', 2);
+}
+
+void MainWindow::updatePoolReadout() {
+  if (!lblPoolReadout_) return;
+  const bool pool = isMining_ && isPoolProcessMinerType(activeMinerType_);
+  const bool classic = !miningCinema_ || miningCinema_->isHidden();
+  lblPoolReadout_->setVisible(pool && classic);
+  if (!pool) {
+    lblAddressRewards_->hide();
+    return;
   }
+  if (!classic) {
+    updateMiningCinemaReadings();
+    return;
+  }
+  const QString height = sv2JobHeight_ > 0 ? QString::number(sv2JobHeight_) : QStringLiteral("—");
+  const auto link = poolChannelOpen_ ? tr("Connected") :
+      poolNotice_->isHidden() ? tr("Connecting...") : tr("Reconnecting...");
+  QStringList fields{poolSource(), link, tr("Accepted shares") + "  " +
+                     QLocale().toString(mining_stats_.pool_shares_accepted)};
+  if (mining_stats_.pool_shares_rejected > 0)
+    fields << tr("Rejected shares") + "  " + QLocale().toString(mining_stats_.pool_shares_rejected);
+  if (activeMinerType_ != "stratum_worker") fields << tr("Height") + "  " + height;
+  if (currentHashrate() > 0) fields << formatHashrateText(currentHashrate());
+  fields << tr("Session") + "  " + lblMiningUptime_->text();
+  if (miningControlsGroup_->isHidden()) fields << poolRewardSummary();
+  lblPoolReadout_->setToolTip(poolRewardSummary());
+  lblPoolReadout_->setText(fields.join(QStringLiteral("   ·   ")));
+}
+
+void MainWindow::resetPoolSession() {
+  setPoolNotice({});
+  poolPayoutAddress_ = edtMiningAddress_->text().trimmed();
+  refreshMiningEarnings();
+  poolChannelOpen_ = false;
+  sv2JobHeight_ = 0;
+  sv2SeparateHeight_ = false;
+  mining_stats_.pool_shares_accepted = 0;
+  mining_stats_.pool_shares_rejected = 0;
+  miningHashSamples_.clear();
+  mining_stats_.sv2_candidates_submitted = 0;
+  mining_stats_.sv2_hashrate_updates = 0;
+  mining_stats_.sv2_window_bps = -1;
+  mining_stats_.sv2_window_shares = 0;
+  mining_stats_.current_hashrate = 0;
+  if (lblMiningHeight_) lblMiningHeight_->setText("-");
+}
+
+void MainWindow::updateSv2Display(const QString& event, const QJsonObject& data) {
+  if (event == "hash_sample") {
+    if (!poolChannelOpen_) return;
+    // Samples are display-only. Don't put 10 records/second in the miner log.
+    if (!miningCinematicTimer_->isActive()) return;
+    const auto hash = data.value("hash").toString();
+    const auto fields = data.value("fields").toString();
+    const auto nonce = data.value("nonce").toVariant().toLongLong();
+    static const QRegularExpression hex(QStringLiteral(R"(\A[0-9a-fA-F]{64}\z)"));
+    if (data.value("nonce").isDouble() && nonce >= 0 && nonce <= std::numeric_limits<quint32>::max() && hex.match(hash).hasMatch()
+        && !fields.isEmpty() && fields.size() <= 1024)
+      addMiningSample(quint32(nonce), hash, fields);
+    return;
+  }
+  if (event == "channel_open") {
+    poolChannelOpen_ = true;
+    setPoolNotice({});
+  } else if (event == "new_job" || event == "job_height") {
+    poolChannelOpen_ = true;
+    setPoolNotice({});
+    // Current SV2 workers send job_height BEFORE a shared new_job which
+    // omits height. Older workers only provide a height on new_job itself.
+    if (event == "job_height") sv2SeparateHeight_ = true;
+    if (!sv2SeparateHeight_ || data.contains("height") || event == "job_height")
+      sv2JobHeight_ = data.value("height").toVariant().toLongLong();
+  } else if (event == "set_new_prev_hash") {
+    miningHashSamples_.clear();
+    sv2JobHeight_ = 0;
+  } else if (event == "session_end" || event == "reconnect_wait") {
+    miningHashSamples_.clear();
+    if (!externalMinerStopRequested_ && !shuttingDown_) {
+      setPoolNotice(event == "reconnect_wait"
+        ? tr("Pool unavailable. Retrying automatically.")
+        : tr("Pool disconnected. See Log for details."));
+    }
+    poolChannelOpen_ = false;
+    sv2JobHeight_ = 0;
+    sv2SeparateHeight_ = false;
+    mining_stats_.current_hashrate = 0;
+    mining_stats_.sv2_window_bps = -1;
+    if (lblCurrentHash_) lblCurrentHash_->setText(QStringLiteral("-"));
+  } else if (event == "share_accepted") {
+    // Current workers coalesce acknowledgements. Older workers sent one
+    // event per share with no count. Reconnects keep the session total.
+    const auto count = data.value("accepted_count");
+    const qint64 batch = count.isUndefined() ? 1 : count.toVariant().toLongLong();
+    if (batch <= 0 || batch > std::numeric_limits<qint64>::max() - mining_stats_.pool_shares_accepted) return;
+    mining_stats_.pool_shares_accepted += batch;
+  } else if (event == "share_rejected") {
+    ++mining_stats_.pool_shares_rejected;
+  } else if (event == "window_status") {
+    mining_stats_.sv2_window_bps = data.value("window_bps").toVariant().toLongLong();
+    mining_stats_.sv2_window_shares = data.value("window_shares").toVariant().toLongLong();
+  } else if (event == "hashrate") {
+    const double hps = data.value("mhs").toDouble() * 1e6;
+    mining_stats_.sv2_hashrate_updates += 1;
+    mining_stats_.current_hashrate = hps;
+    if (lblCurrentHash_) lblCurrentHash_->setText(formatHashrateText(hps));
+    setOverviewLocalHashrate(hps, poolSource());
+  } else if (event == "share_submitted" && data.value("meets_block_target").toBool()) {
+    const qint64 height = data.value("height").toInteger(sv2JobHeight_);
+    if (height > 0 && height <= std::numeric_limits<int>::max())
+      rememberMiningBlock(int(height), data.value("hash").toString(), RewardOrigin::Pool);
+    ++mining_stats_.sv2_candidates_submitted;
+    showMiningCandidate(data.value("height").toVariant().toLongLong());
+    return;
+  } else {
+    return;
+  }
+  if (lblMiningHeight_) {
+    lblMiningHeight_->setText(sv2JobHeight_ > 0 ? QString::number(sv2JobHeight_) : QStringLiteral("-"));
+  }
+  updatePoolReadout();
 }
 
 void MainWindow::showMiningCandidate(qint64 height) {
@@ -12361,6 +12631,7 @@ void MainWindow::showMiningCandidate(qint64 height) {
 void MainWindow::setMiningOutputCinematicEnabled(bool enabled) {
   if (!txtMiningOutput_ || !miningCinematicTimer_ || shuttingDown_) return;
   updateMiningFocusDimState();
+  updatePoolReadout();
   const bool immersive = miningCinema_ && !miningCinema_->isHidden();
   const bool visible = miningOutputVisible();
   const bool run = dinero::qt::shouldRunHashEngine(
@@ -12422,6 +12693,21 @@ void MainWindow::applyMiningOutputFontSize(int px) {
   QSettings().setValue("mining/outputFontPx", miningOutputFontPx_);
 }
 
+void MainWindow::addMiningSample(quint32 nonce, const QString& hash, const QString& fields) {
+  if (!miningHashSamples_.isEmpty() && miningHashSamples_.last().nonce == nonce &&
+      miningHashSamples_.last().hash == hash) return;
+  // Worker samples can arrive faster than the redraw timer.
+  if (miningHashSamples_.size() >= 256) miningHashSamples_.removeFirst();
+  MiningHashSample sample;
+  sample.nonce = nonce;
+  sample.hash = hash;
+  sample.headerFields = fields;
+  sample.renderedLine.setTextFormat(Qt::PlainText);
+  sample.renderedLine.setText(fields);
+  sample.renderedLine.setPerformanceHint(QStaticText::AggressiveCaching);
+  miningHashSamples_.append(std::move(sample));
+}
+
 void MainWindow::updateMiningOutputCinematicFrame() {
   if (!miningCinematicTimer_->isActive()) return;
   if (!isMining_ || !miningOutputVisible() || miningLogOnly_ || DesktopStyle::reducedMotion()) {
@@ -12447,11 +12733,9 @@ void MainWindow::updateMiningOutputCinematicFrame() {
     return;
   }
 
-  // Embedded solo mining exposes an inexpensive, genuine sample from its
-  // active header. Build the living field from those candidates rather than
-  // decorative random glyphs. Other miner modes retain the legacy cinematic
-  // fallback below until their protocol supplies candidate samples.
-  if (minerCtrl_ && minerCtrl_->running()) {
+  const bool pool = isPoolProcessMinerType(activeMinerType_);
+  const bool embedded = minerCtrl_ && minerCtrl_->running();
+  if (embedded) {
     quint32 nonce = 0;
     quint32 difficultyBits = 0;
     int height = 0;
@@ -12468,17 +12752,7 @@ void MainWindow::updateMiningOutputCinematicFrame() {
         if (!miningSessionHeader_.isEmpty())
           replaceMiningOutputFirstLine(txtMiningOutput_, miningSessionHeader_);
       }
-      if (miningHashSamples_.isEmpty() ||
-          miningHashSamples_.constLast().nonce != nonce ||
-          miningHashSamples_.constLast().hash != hash) {
-        MiningHashSample liveSample;
-        liveSample.nonce = nonce;
-        liveSample.hash = hash;
-        liveSample.headerFields = headerFields;
-        liveSample.renderedLine.setText(headerFields);
-        liveSample.renderedLine.setPerformanceHint(QStaticText::AggressiveCaching);
-        miningHashSamples_.append(std::move(liveSample));
-      }
+      addMiningSample(nonce, hash, headerFields);
       if (lblMiningHeight_) lblMiningHeight_->setText(QString::number(height));
       if (lblMiningDifficulty_) {
         lblMiningDifficulty_->setText(dinero::qt::compactDifficultyText(difficultyBits));
@@ -12488,6 +12762,10 @@ void MainWindow::updateMiningOutputCinematicFrame() {
       miningHashSamples_.clear();
     }
 
+  }
+
+  // Use the same header stream for solo and for SV2's terminal samples.
+  if (embedded || (pool && !miningHashSamples_.isEmpty())) {
     if (immersive) {
       if (miningHashSamples_.size() > 1) miningHashSamples_.remove(0, miningHashSamples_.size() - 1);
       updateMiningCinemaReadings();
@@ -12496,7 +12774,9 @@ void MainWindow::updateMiningOutputCinematicFrame() {
     const qreal dpr = viewport->devicePixelRatioF();
     QPixmap frame(frameSize * dpr);
     frame.setDevicePixelRatio(dpr);
-    frame.fill(Qt::transparent);
+    // Pool logs include executable paths and addresses. Cover the entire
+    // viewport until Log is explicitly selected.
+    frame.fill(pool ? QColor("#020b08") : QColor(Qt::transparent));
     QPainter painter(&frame);
     painter.setRenderHint(QPainter::TextAntialiasing, true);
     const QFont font = miningConsoleFont(miningOutputFontPx_, QFont::Medium);
@@ -12504,7 +12784,7 @@ void MainWindow::updateMiningOutputCinematicFrame() {
     const QFontMetrics metrics(font);
     const int rowHeight = qMax(12, metrics.height() + 2);
     // Reserve one unobscured line for the startup/status record at the top.
-    const int rows = dinero::qt::hashSampleCapacity(frameSize.height() - 32, rowHeight);
+    const int rows = dinero::qt::hashSampleCapacity(frameSize.height() - (pool ? 8 : 32), rowHeight);
     const int capacity = rows;
     if (miningHashSamples_.size() > capacity) {
       miningHashSamples_.remove(0, miningHashSamples_.size() - capacity);
@@ -12561,9 +12841,7 @@ void MainWindow::updateMiningOutputCinematicFrame() {
     updateMiningCinemaReadings();
     return;
   }
-  if (miningHashOverlay_) {
-    miningHashOverlay_->hide();
-  }
+  if (miningHashOverlay_ && !pool) miningHashOverlay_->hide();
   const qreal dpr = viewport->devicePixelRatioF();
   QPixmap frame(frameSize * dpr);
   frame.setDevicePixelRatio(dpr);
@@ -12626,11 +12904,23 @@ void MainWindow::updateMiningOutputCinematicFrame() {
     const QString line = lineForRow(rowIndex);
     const quint64 rowTintSeed = static_cast<quint64>(rowIndex) * 0xBF58476D1CE4E5B9ULL;
     // Pool mode uses the same session color as the embedded miner.
-    const int alpha = 175 + static_cast<int>((rowTintSeed >> 19) % 25ULL);
+    const int alpha = (pool && !poolChannelOpen_ ? 23 : 175) + static_cast<int>((rowTintSeed >> 19) % 25ULL);
     QColor rowColor = QColor::fromRgb(miningHashColorRgb_);
     rowColor.setAlpha(alpha);
     painter.setPen(rowColor);
     painter.drawText(0, y, line);
+  }
+
+  // Before the first sample, or for a legacy worker, use the decorative
+  // background alone. Connection and job details live in the strip above.
+  if (pool && miningHashOverlay_) {
+    painter.end();
+    miningHashOverlay_->setGeometry(viewport->rect());
+    miningHashOverlay_->setPixmap(frame);
+    miningHashOverlay_->show();
+    miningHashOverlay_->raise();
+    ++miningCinematicFrame_;
+    return;
   }
 
   // Comet/spark effects are intentionally disabled. They were barely visible
@@ -12923,6 +13213,7 @@ void MainWindow::updateMiningStats() {
   }
 
   updateMiningRuntimeLabel();
+  updatePoolReadout();
 
   // Query daemon for verifiable Stratum V1 external miner activity.
   // SV2 has its own stdout/JSON telemetry and can run without daemon-side
@@ -13094,9 +13385,34 @@ void MainWindow::parseMiningOutput(const QString& line) {
     mining_stats_.current_hashrate = parseHashrateToHps(match.captured(1), match.captured(2));
     // Display miner-reported hashrate (clearly labeled as miner output)
     lblCurrentHash_->setText(hashStr);
+    lblHashrate_->setText(hashStr);
     lblCurrentHash_->setToolTip(tr("Hashrate reported by external miner (self-reported)"));
     setOverviewLocalHashrate(mining_stats_.current_hashrate,
                              "Local hashrate reported by the active miner process");
+  }
+
+  if (activeMinerType_ == "stratum_worker" || (currentMiningMode() == "pool" && miningProcess_)) {
+    if (line.contains("Stratum connect failed:") || line.contains("Stratum connection lost:") ||
+        line.contains("Stratum authorize failed:")) {
+      poolChannelOpen_ = false;
+      mining_stats_.current_hashrate = 0;
+      setPoolNotice(tr("Pool unavailable. Retrying automatically."));
+      updatePoolReadout();
+    } else if (line.contains("Authorized as ")) {
+      poolChannelOpen_ = true;
+      setPoolNotice({});
+      updatePoolReadout();
+    }
+    // V1 worker status lines contain a cumulative count, unlike SV2 batches.
+    static const QRegularExpression rejected(R"(\bShares rejected[:=]\s*(\d+))");
+    const auto rejectedTotal = rejected.match(line);
+    if (rejectedTotal.hasMatch()) mining_stats_.pool_shares_rejected = rejectedTotal.captured(1).toLongLong();
+    static const QRegularExpression accepted(R"(\bShares accepted[:=]\s*(\d+))");
+    const auto total = accepted.match(line);
+    if (total.hasMatch()) {
+      mining_stats_.pool_shares_accepted = total.captured(1).toLongLong();
+    }
+    if (total.hasMatch() || rejectedTotal.hasMatch() || match.hasMatch()) updatePoolReadout();
   }
 
   // GPU miner session blocks-found (from stats line: "... | Blocks: 5")
@@ -14070,6 +14386,15 @@ void MainWindow::startGPUMiner() {
 void MainWindow::startExternalMiner() {
   QString addr = edtMiningAddress_->text().trimmed();
   const bool poolMode = (currentMiningMode() == "pool");
+  const auto stratumEndpoint = dinero::qt::pool::stratumSocket(edtStratumEndpoint_->text().trimmed());
+  if (poolMode && !dinero::qt::pool::validEndpoint(stratumEndpoint)) {
+    QMessageBox::warning(this, tr("Check pool settings"), tr("Pool Endpoint:") + " host:port");
+    return;
+  }
+  if (poolMode) {
+    QSettings().setValue("mining/stratum_endpoint", stratumEndpoint);
+    setPoolNotice({});
+  }
   const QString binaryName = externalMinerBinaryName(poolMode);
   const QString displayName = externalMinerDisplayName(poolMode);
   const QString settingsKey = externalMinerSettingsKey(poolMode);
@@ -14166,6 +14491,7 @@ void MainWindow::startExternalMiner() {
   }
   
   // Reset mining stats
+  resetPoolSession();
   mining_stats_.blocks_found = 0;
   mining_stats_.mining_started = QDateTime::currentMSecsSinceEpoch();
   mining_stats_.current_hashrate = 0.0;
@@ -14179,8 +14505,10 @@ void MainWindow::startExternalMiner() {
   lblTotalHashes_->setText(tr("0 hashes"));
   lblHashrate_->setText(tr("⛏️ Initializing..."));
   
-  // Create process if needed
-  if (!miningProcess_) {
+  externalMinerStopRequested_ = false;
+  // A stopped SV2 process has a different output parser.
+  if (miningProcess_) miningProcess_->deleteLater();
+  {
     miningProcess_ = new QProcess(this);
     miningProcess_->setProcessChannelMode(QProcess::MergedChannels);
     
@@ -14190,13 +14518,13 @@ void MainWindow::startExternalMiner() {
         return;
       }
       
-      QString output = QString::fromUtf8(miningProcess_->readAllStandardOutput());
-      
-      // Parse each line for stats
-      QStringList lines = output.split('\n', Qt::SkipEmptyParts);
-      for (const QString& line : lines) {
+      while (miningProcess_->canReadLine()) {
+        const QString line = QString::fromUtf8(miningProcess_->readLine()).trimmed();
+        if (line.isEmpty()) continue;
         parseMiningOutput(line);
-        
+        if (activeMinerType_ == "external" && (line.contains("accepted") || line.contains("BLOCK FOUND")))
+          QTimer::singleShot(1000, this, [this] { requestWalletBalance(); });
+
         // Append to output window (check again in case widgets were deleted during parsing)
         if (txtMiningOutput_) {
           appendMiningOutputLine(txtMiningOutput_, line);
@@ -14210,22 +14538,6 @@ void MainWindow::startExternalMiner() {
         txtMiningOutput_->setTextCursor(cursor);
       }
       
-      // Parse hashrate from output (look for patterns like "1234.56 H/s" or "1.23 MH/s")
-      if (lblHashrate_) {
-        QRegularExpression hashRateRegex(R"((\d+\.?\d*)\s*(K?M?G?)H/s)");
-        QRegularExpressionMatch match = hashRateRegex.match(output);
-        if (match.hasMatch()) {
-          QString rate = match.captured(1);
-          QString unit = match.captured(2);
-          lblHashrate_->setText(QString("⛏️ %1 %2H/s").arg(rate).arg(unit));
-        }
-      }
-      
-      // Parse accepted blocks
-      if (output.contains("accepted") || output.contains("BLOCK FOUND")) {
-        // Trigger balance refresh
-        QTimer::singleShot(1000, this, [this]() { requestWalletBalance(); });
-      }
     });
     
     connect(miningProcess_, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
@@ -14235,6 +14547,8 @@ void MainWindow::startExternalMiner() {
         return;
       }
       // v0.14.0.4: Reset mining state and toggle button
+      if (activeMinerType_ == "stratum_worker" && !externalMinerStopRequested_ && !shuttingDown_)
+        setPoolNotice(tr("Pool worker stopped. See Log for details."));
       isMining_ = false;
       activeMinerType_ = "none";
       setMiningModeControlsLocked(false);
@@ -14264,37 +14578,12 @@ void MainWindow::startExternalMiner() {
   QString helpText;
   QString probeError;
   const QString detectedProfile = probeExternalMinerProfile(minerPath, &helpText, &probeError);
-  QString stratumEndpoint = explicitStratumEndpoint();
-  if (edtStratumEndpoint_) {
-    const QString uiEndpoint = edtStratumEndpoint_->text().trimmed();
-    if (!uiEndpoint.isEmpty()) {
-      stratumEndpoint = uiEndpoint;
-      QSettings().setValue("mining/stratum_endpoint", stratumEndpoint);
-    }
-  }
 
   QStringList profileOrder;
   if (poolMode) {
     profileOrder << "stratum";
   } else {
     profileOrder << "rpc";
-  }
-
-  if (poolMode && stratumEndpoint.isEmpty()) {
-    QMessageBox::warning(this, tr("Pool Endpoint Required"),
-      tr("Pool mode requires a Stratum endpoint.\n\n"
-      "Set it in the Mining tab (Pool Endpoint), for example:\n"
-      "127.0.0.1:3333"));
-    setMiningModeControlsLocked(false);
-    setMiningOutputCinematicEnabled(false);
-    if (miningStatsTimer_) {
-      miningStatsTimer_->stop();
-    }
-    if (lblMiningStatus_) {
-      lblMiningStatus_->setText(tr("Pool mode ready (set endpoint)"));
-      lblMiningStatus_->setStyleSheet(miningStatusStyle());
-    }
-    return;
   }
 
   if (txtMiningOutput_) {
@@ -14524,11 +14813,12 @@ void MainWindow::startSv2Miner() {
   const QString backend = cmbSv2Backend_
     ? cmbSv2Backend_->currentData().toString()
     : QStringLiteral("cpu");
-  const bool useGpu = (backend == "metal");
+  const bool useGpu = !dinero::qt::pool::backendName(backend).isEmpty();
   const QString envVarName = sv2MinerEnvVarForBackend(useGpu);
   const QString humanName = sv2MinerDisplayNameForBackend(useGpu);
   const QString cargoBinName = sv2MinerCargoPackageForBackend(useGpu);
-  QString minerPath = discoverSv2MinerPath(useGpu, true, true);
+  QString minerPath = edtMinerPath_->text().trimmed();
+  if (minerPath.isEmpty()) minerPath = discoverSv2MinerPath(useGpu);
 
   if (minerPath.isEmpty() || !QFile::exists(minerPath)) {
     QMessageBox::critical(this, QString("%1 Not Found").arg(humanName),
@@ -14548,11 +14838,13 @@ void MainWindow::startSv2Miner() {
     if (!ok || threads < 0) threads = 0;
   }
 
-  // Prefer live UI values over settings, with defaults as last resort.
-  QString endpoint = edtSv2Endpoint_ ? edtSv2Endpoint_->text().trimmed() : QString();
-  if (endpoint.isEmpty()) endpoint = sv2PoolEndpoint();
-  QString pubkey = edtSv2Pubkey_ ? edtSv2Pubkey_->text().trimmed() : QString();
-  if (pubkey.isEmpty()) pubkey = sv2PoolServerPubkey();
+  const QString endpoint = selectedPoolEndpoint();
+  const QString pubkey = selectedPoolKey();
+  if (!dinero::qt::pool::validEndpoint(endpoint) || !dinero::qt::pool::validServerKey(pubkey)) {
+    QMessageBox::warning(this, tr("Check pool settings"),
+      tr("SV2 Pool:") + " host:port\n" + tr("SV2 Pubkey:") + " " + tr("64 hexadecimal characters"));
+    return;
+  }
 
   QStringList args;
   args << "--pool" << endpoint
@@ -14560,11 +14852,11 @@ void MainWindow::startSv2Miner() {
        << "--payout-script-hex" << payoutScript
        << "--reward-mode" << rewardMode
        << "--user-agent" << "dinero-qt"
-       << "--json";
+       << "--no-save" << "--json";
   if (useGpu) {
     // GPU batch-size: 1M nonces per dispatch (~2ms on M4 Max). Small
     // enough to respond to SetNewPrevHash within one dispatch.
-    args << "--batch-size" << QString::number(1 << 20);
+    args << "--backend" << backend << "--batch-size" << QString::number(1 << 20);
   } else {
     if (threads > 0) args << "--threads" << QString::number(threads);
   }
@@ -14575,13 +14867,16 @@ void MainWindow::startSv2Miner() {
   }
   miningProcess_ = new QProcess(this);
   miningProcess_->setProcessChannelMode(QProcess::MergedChannels);
+  auto environment = QProcessEnvironment::systemEnvironment();
+  environment.insert("DINERO_QT_HASH_SAMPLES", "1");
+  miningProcess_->setProcessEnvironment(environment);
 
   connect(miningProcess_, &QProcess::readyReadStandardOutput, this, [this]() {
     if (!miningProcess_ || !txtMiningOutput_) return;
-    const QString chunk = QString::fromUtf8(miningProcess_->readAllStandardOutput());
-    const QStringList lines = chunk.split('\n', Qt::SkipEmptyParts);
-    for (const QString& raw : lines) {
-      const QByteArray bytes = raw.trimmed().toUtf8();
+    // QProcess buffers incomplete JSON records across readyRead signals.
+    while (miningProcess_->canReadLine()) {
+      const QByteArray bytes = miningProcess_->readLine().trimmed();
+      const QString raw = QString::fromUtf8(bytes);
       if (bytes.isEmpty()) continue;
       QJsonParseError err{};
       const QJsonDocument doc = QJsonDocument::fromJson(bytes, &err);
@@ -14591,32 +14886,12 @@ void MainWindow::startSv2Miner() {
       }
       const QJsonObject obj = doc.object();
       const QString event = obj.value("event").toString();
+      const qint64 previousTotal = mining_stats_.pool_shares_accepted;
       updateSv2Display(event, obj);
+      if (event == "hash_sample") continue;
       if (event == "share_accepted") {
-        // The miner now coalesces per-ack pool messages into 1-second
-        // windows and reports `accepted_count` as the count *for that
-        // window*. Older miner builds (per-event) still send 1 per
-        // ack; we treat both identically by adding the count.
-        const qint64 batchCount =
-          obj.value("accepted_count").toVariant().toLongLong();
-        mining_stats_.sv2_shares_accepted +=
-          (batchCount > 0 ? batchCount : 1);
-        if (lblSv2Shares_) {
-          const QString window = mining_stats_.sv2_window_bps >= 0
-            ? QString("  PPLNS=%1%").arg(
-                mining_stats_.sv2_window_bps / 100.0, 0, 'f', 2)
-            : QString();
-          lblSv2Shares_->setText(QString("Shares: seq=%1  total=%2%3")
-            .arg(obj.value("last_seq").toVariant().toLongLong())
-            .arg(mining_stats_.sv2_shares_accepted)
-            .arg(window));
-        }
-        // Output panel: log only on early shares (so the user sees
-        // confirmation that mining started) and once every 1000 shares
-        // thereafter as a heartbeat. At GPU rates we'd otherwise scroll
-        // hundreds of lines a second.
-        const qint64 total = mining_stats_.sv2_shares_accepted;
-        if (total <= 3 || (total % 1000) == 0) {
+        const qint64 total = mining_stats_.pool_shares_accepted;
+        if (total > previousTotal && (previousTotal < 3 || total / 1000 > previousTotal / 1000)) {
           appendSv2EventLine(txtMiningOutput_, "share",
             QString("accepted seq=%1 total=%2")
               .arg(obj.value("last_seq").toVariant().toLongLong())
@@ -14625,16 +14900,6 @@ void MainWindow::startSv2Miner() {
             QString::number(total));
         }
       } else if (event == "window_status") {
-        mining_stats_.sv2_window_bps =
-          obj.value("window_bps").toVariant().toLongLong();
-        mining_stats_.sv2_window_shares =
-          obj.value("window_shares").toVariant().toLongLong();
-        if (lblSv2Shares_) {
-          lblSv2Shares_->setText(QString("PPLNS: %1%  accepted=%2  window=%3")
-            .arg(mining_stats_.sv2_window_bps / 100.0, 0, 'f', 2)
-            .arg(mining_stats_.sv2_shares_accepted)
-            .arg(mining_stats_.sv2_window_shares));
-        }
         appendSv2EventLine(txtMiningOutput_, "pplns",
           QString("your share=%1% window=%2")
             .arg(mining_stats_.sv2_window_bps / 100.0, 0, 'f', 2)
@@ -14645,23 +14910,6 @@ void MainWindow::startSv2Miner() {
         // Backend-agnostic hashrate event from dinero-sv2-miner and
         // dinero-sv2-gpu-miner. Feeds the top-of-panel MH/s widget.
         const double mhs = obj.value("mhs").toDouble();
-        const double hps = mhs * 1e6;
-        mining_stats_.sv2_hashrate_updates += 1;
-        mining_stats_.current_hashrate = hps;
-        if (lblCurrentHash_) {
-          if (hps >= 1e9) {
-            lblCurrentHash_->setText(QString::number(hps / 1e9, 'f', 2) + " GH/s");
-          } else if (hps >= 1e6) {
-            lblCurrentHash_->setText(QString::number(hps / 1e6, 'f', 2) + " MH/s");
-          } else if (hps >= 1e3) {
-            lblCurrentHash_->setText(QString::number(hps / 1e3, 'f', 2) + " KH/s");
-          } else {
-            lblCurrentHash_->setText(QString::number(hps, 'f', 2) + " H/s");
-          }
-        }
-        setOverviewLocalHashrate(hps,
-          QString("SV2 %1 miner hashrate")
-            .arg(obj.value("backend").toString() == "metal" ? "GPU (Metal)" : "CPU"));
         if (mining_stats_.sv2_hashrate_updates == 1 ||
             (mining_stats_.sv2_hashrate_updates % 12) == 0) {
           const QString dispatch = obj.contains("dispatch_ms")
@@ -14672,7 +14920,7 @@ void MainWindow::startSv2Miner() {
               .arg(mhs, 0, 'f', 2)
               .arg(dispatch)
               .arg(obj.value("nonce_start").toString(QStringLiteral("-"))),
-            obj.value("backend").toString() == "metal" ? "#6ee7f2" : "#95d66b",
+            activeMinerType_ == "sv2_pool_gpu" ? "#6ee7f2" : "#95d66b",
             QString::number(mhs, 'f', 2));
         }
       } else if (event == "share_rejected") {
@@ -14684,8 +14932,6 @@ void MainWindow::startSv2Miner() {
           obj.value("error").toString());
       } else if (event == "share_submitted") {
         if (obj.value("meets_block_target").toBool()) {
-          mining_stats_.sv2_candidates_submitted += 1;
-          if (lblBlocksFound_) lblBlocksFound_->setText(QString::number(mining_stats_.sv2_candidates_submitted));
           appendSv2EventLine(txtMiningOutput_, "candidate",
             QString("SUBMITTED hash=%1 nonce=%2 (node result unconfirmed)")
               .arg(obj.value("hash").toString())
@@ -14714,7 +14960,7 @@ void MainWindow::startSv2Miner() {
           "#78d6c6",
           obj.value("pool").toString());
       } else if (event == "gpu_ready") {
-        appendSv2EventLine(txtMiningOutput_, "metal",
+        appendSv2EventLine(txtMiningOutput_, "gpu",
           QString("%1 threads/group=%2 batch=%3")
             .arg(obj.value("device").toString())
             .arg(obj.value("max_threads_per_group").toVariant().toLongLong())
@@ -14753,7 +14999,7 @@ void MainWindow::startSv2Miner() {
           raw);
       } else if (event == "reconnect_wait") {
         appendSv2EventLine(txtMiningOutput_, "retry",
-          QString("waiting %1s").arg(obj.value("secs").toVariant().toLongLong()),
+          QString("waiting %1s").arg(obj.value("seconds").toVariant().toLongLong()),
           "#ffb86b",
           raw);
       } else {
@@ -14769,6 +15015,7 @@ void MainWindow::startSv2Miner() {
           this, [this](int exitCode, QProcess::ExitStatus exitStatus) {
     const bool expectedStop = externalMinerStopRequested_ || shuttingDown_;
     externalMinerStopRequested_ = false;
+    if (!expectedStop) setPoolNotice(tr("Pool worker stopped. See Log for details."));
     if (txtMiningOutput_ && !shuttingDown_) {
       if (expectedStop) {
         appendSv2EventLine(txtMiningOutput_, "stop",
@@ -14805,9 +15052,9 @@ void MainWindow::startSv2Miner() {
       ? QString("%1 nonces/dispatch").arg(1 << 20)
       : (threads > 0 ? QString("%1 CPU threads").arg(threads) : QStringLiteral("auto CPU threads"));
     appendSv2SessionHeader(txtMiningOutput_,
-      useGpu ? QStringLiteral("GPU / Metal") : QStringLiteral("CPU"),
+      useGpu ? QString("GPU / %1").arg(dinero::qt::pool::backendName(backend)) : QStringLiteral("CPU"),
       endpoint,
-      pubkey.isEmpty() ? QStringLiteral("(none - TOFU)") : pubkey,
+      pubkey,
       addr,
       payoutScript,
       workHint);
@@ -14835,19 +15082,19 @@ void MainWindow::startSv2Miner() {
 
   isMining_ = true;
   activeMinerType_ = useGpu ? "sv2_pool_gpu" : "sv2_pool";
-  sv2JobHeight_ = 0;
+  QSettings settings;
+  if (customPoolSelected() && qEnvironmentVariableIsEmpty("DINERO_SV2_POOL") &&
+      qEnvironmentVariableIsEmpty("DINERO_SV2_SERVER_PUBKEY")) {
+    settings.setValue("mining/sv2_endpoint", endpoint);
+    settings.setValue("mining/sv2_server_pubkey", pubkey);
+  }
+  settings.setValue("mining/sv2_use_custom", customPoolSelected());
+  resetPoolSession();
   mining_stats_.blocks_found = 0;
   mining_stats_.mining_started = QDateTime::currentMSecsSinceEpoch();
-  mining_stats_.current_hashrate = 0.0;
-  mining_stats_.sv2_shares_accepted = 0;
-  mining_stats_.sv2_candidates_submitted = 0;
-  mining_stats_.sv2_hashrate_updates = 0;
-  mining_stats_.sv2_window_bps = -1;
-  mining_stats_.sv2_window_shares = 0;
   if (lblCurrentHash_) lblCurrentHash_->setText("0.00");
   if (lblBlocksFound_) lblBlocksFound_->setText("0");
   updateMiningRuntimeLabel();
-  if (lblSv2Shares_) lblSv2Shares_->setText(tr("Shares: 0"));
   setMiningModeControlsLocked(true);
   updateMiningStats();
   if (miningStatsTimer_) {
@@ -14886,6 +15133,7 @@ void MainWindow::stopInternalMiner() {
 }
 
 void MainWindow::stopExternalMiner() {
+  setPoolNotice({});
   // External miner process stop (reactivated from preserved code)
   // CRITICAL: Check if widgets exist before accessing them
   if (!lblMiningStatus_ || !btnStartMining_ || !btnStopMining_) {
@@ -17051,7 +17299,7 @@ void MainWindow::updateWalletUIState() {
   // Note: Manual address entry and mining still work without wallet (pool mining)
   // =========================================================================
   if (btnUseWalletAddr_) {
-    btnUseWalletAddr_->setEnabled(canUseWalletAddress && !miningWalletAddressPending_);
+    btnUseWalletAddr_->setEnabled(canUseWalletAddress && !miningWalletAddressPending_ && !edtMiningAddress_->isReadOnly());
     if (!hasWallet) {
       btnUseWalletAddr_->setToolTip(tr("Create or load a wallet first"));
       btnUseWalletAddr_->setStyleSheet(miningButtonStyle());

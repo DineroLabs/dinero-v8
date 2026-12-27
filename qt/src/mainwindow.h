@@ -10,6 +10,7 @@
 
 #include "daemonstartuppolicy.h"
 #include "chaintiming.h"
+#include "miningrewards.h"
 #include "upgradepolicy.h"
 #include <optional>
 #include <QHash>
@@ -88,6 +89,9 @@ public:
 
   // Get debug console instance for message handler
   dinero::DebugConsole* getDebugConsole() const { return debugConsole_; }
+
+Q_SIGNALS:
+  void miningEarningsChanged();
 
 private Q_SLOTS:
   void onOrchardBalanceChanged(bool known, quint64 confirmedUna, bool current, quint64 height);
@@ -248,6 +252,13 @@ private:
   void updateMiningCinemaReadings();
   void showMiningCandidate(qint64 height);
   void updateSv2Display(const QString& event, const QJsonObject& data);
+  QString poolSource() const;
+  QString poolRewardSummary() const;
+  void discoverPoolBackends();
+  bool customPoolSelected() const;
+  QString selectedPoolEndpoint() const;
+  QString selectedPoolKey() const;
+  void updatePoolReadout();
   void updateMiningOutputCinematicFrame();
   void updateWalletSwitcherState();
   void updateWalletLockDisplay();
@@ -451,6 +462,25 @@ private:
   void showMiningRewardsWaiting();
   void showMiningRewardsUnavailable();
   QString miningRewardsReplyAlias() const;
+  MiningBlockSources miningBlockSources_;
+  QJsonArray miningHistory_;
+  bool miningHistoryReady_ = false;
+  QVector<MiningPayout> miningPayouts_;
+  QHash<QString, QString> verifiedMiningBlocks_;  // confirmed coinbase txid -> block hash
+  QVector<int> pendingPayoutChecks_;
+  QString payoutCheckAlias_;
+  QString payoutBlockHash_;
+  quint64 payoutCheckSerial_ = 0;
+  QString earningsAddress() const;
+  QString earningsLabelKey(const QString& txid) const;
+  void rememberMiningBlock(int height, const QString& hash, RewardOrigin origin);
+  void resetMiningEarnings();
+  void refreshMiningEarnings();
+  void checkNextPayout();
+  void handlePayoutCheck(const QString& method, const QJsonValue& result);
+  void publishMiningEarnings();
+  void showMiningEarnings();
+  bool importPoolBlocks(const QByteArray& bytes);
   class QLabel* lblRewardsHeadline_ = nullptr;
   class QLabel* lblRewardsPeriod_ = nullptr;
   class QLabel* lblRewardsMaturing_ = nullptr;
@@ -562,7 +592,15 @@ private:
   QTextEdit* txtMiningInfo_;
   
   // Mining controls
-  class QComboBox* cmbMiningMode_ = nullptr; // Solo (default) vs Pool (Stratum)
+  class QTabBar* miningSource_ = nullptr;
+  class QComboBox* cmbMiningMode_ = nullptr;
+  QLabel* lblThreads_ = nullptr;
+  QPushButton* btnWorkerOptions_ = nullptr;
+  QWidget* soloStats_ = nullptr;
+  class QProcess* poolBackendProbe_ = nullptr;
+  QWidget* poolNotice_ = nullptr;
+  QLabel* lblPoolNotice_ = nullptr;
+  void setPoolNotice(const QString& message);
   QLabel* lblMinerType_ = nullptr;
   class QComboBox* cmbMinerType_;  // Solo miner engine selection
   QLabel* lblMinerPath_ = nullptr;
@@ -575,11 +613,11 @@ private:
   QLineEdit* edtSv2Endpoint_ = nullptr;
   QLabel* lblSv2Pubkey_ = nullptr;
   QLineEdit* edtSv2Pubkey_ = nullptr;
-  QLabel* lblSv2Backend_ = nullptr;
   class QComboBox* cmbSv2Backend_ = nullptr;
-  QLabel* lblSv2RewardMode_ = nullptr;
   class QComboBox* cmbSv2RewardMode_ = nullptr;
-  QLabel* lblSv2Shares_ = nullptr;  // Live "Shares: seq=… total=…" in SV2 mode
+  QLabel* lblPoolReadout_ = nullptr;
+  QLabel* lblAddressRewards_ = nullptr;
+  QString poolPayoutAddress_;
   QLineEdit* edtMiningAddress_;
   QLabel* lblStratumIdentity_;
   QLineEdit* edtMiningThreads_;
@@ -697,9 +735,9 @@ private:
     double current_hashrate = 0.0;
     qint64 total_hashes = 0;
     QList<double> hashrate_samples; // Recent samples for averaging
-    // SV2-specific: session-cumulative accepted share count (pool's
-    // per-submit accepted_count field is only 1 per ack).
-    qint64 sv2_shares_accepted = 0;
+    // SV2 sends per-ack or batched counts. V1 reports a cumulative total.
+    qint64 pool_shares_accepted = 0;
+    qint64 pool_shares_rejected = 0;
     qint64 sv2_candidates_submitted = 0;
     qint64 sv2_hashrate_updates = 0;
     qint64 sv2_window_bps = -1;
@@ -728,6 +766,10 @@ private:
   QElapsedTimer miningCinemaClock_;
   qint64 nextMiningSampleMs_ = 0;
   qint64 sv2JobHeight_ = 0;
+  bool sv2SeparateHeight_ = false;
+  bool poolChannelOpen_ = false;
+  void resetPoolSession();
+  void addMiningSample(quint32 nonce, const QString& hash, const QString& fields);
   struct MiningHashSample {
     quint32 nonce = 0;
     QString hash;

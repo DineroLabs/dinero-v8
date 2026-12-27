@@ -385,6 +385,7 @@ void DesktopShell::walletChanged(){
     balance->setText(tr("Awaiting wallet"));
     hint->clear();
     identity->clear();
+    identity->setToolTip({});
     latest->clear();
     if(lookups)lookups->clear();
     if(win->explorerWindow_ && win->explorerWindow_->isVisible())win->explorerWindow_->hide();

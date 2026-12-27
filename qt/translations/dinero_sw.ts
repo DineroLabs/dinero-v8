@@ -3999,6 +3999,98 @@ Weka anwani lengwa:</translation>
         <translation>Ziada</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>Binafsi</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>Herufi 64 za heksadesimali</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Njia ya mchimbaji</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Chagua CPU binafsi</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Acha kujaribu na uchague CPU binafsi bila kuanza uchimbaji.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>Hakuna mchimbaji wa GPU anayefaa.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Hisa zilizokubaliwa</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Hisa zilizokataliwa</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>Kundi halipatikani. Inajaribu tena kiotomatiki.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Muunganisho wa kundi umekatika. Angalia kumbukumbu.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>Mchimbaji wa kundi amesimama. Angalia kumbukumbu.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Kagua mipangilio ya kundi</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 hutumia muunganisho usiosimbwa kwa njia fiche.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Mapato</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Bila kundi</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Weka lebo</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Ondoa lebo</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Leta bloku za kikundi…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Kwa mkono</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Inakagua bloku…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Ni zawadi zilizothibitishwa za anwani hii pekee zinazoonyeshwa. Leta orodha ya bloku za kikundi kinachoaminika au uweke lebo kwenye zawadi zisizo na kundi.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>Zawadi %1 za mwisho za pochi pekee.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>Hakuna bloku halali za kikundi zilizopatikana.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>Uchimbaji binafsi (chaguomsingi)</translation>
     </message>
@@ -6738,6 +6830,10 @@ Jaribu tena.</translation>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>HISA ZILIZOKUBALIWA</translation>
     </message>
 </context>
 <context>

@@ -52,12 +52,29 @@ QString adapt(const QString& source) {
 
 QString chrome() {
     return QString::fromUtf8(R"QSS(
-QWidget#desktopBar, QWidget#desktopRail, QWidget#desktopFoot {
+QFrame#desktopBar { background: transparent; border: none }
+QFrame#desktopBar QPushButton, QComboBox#desktopPagePicker {
+    background:transparent; border:1px solid transparent; border-radius:6px;
+    padding:0 7px; min-height:28px; font-size:13px; color:#d7e1eb; font-weight:500;
+}
+QFrame#desktopBar QPushButton#desktopSidebar {padding:0}
+QFrame#desktopBar QPushButton#desktopNotices {color:#ffb366; font-weight:600}
+QFrame#desktopBar QPushButton#desktopPrivacy, QComboBox#desktopPagePicker {
+    background:#212831; border-color:#35404c; padding:0 10px;
+}
+QComboBox#desktopPagePicker::drop-down {width:0; border:none; background:transparent}
+QComboBox#desktopPagePicker::down-arrow {image:none; width:0; height:0}
+QFrame#desktopBar QPushButton:hover, QComboBox#desktopPagePicker:hover {background:#293440; border-color:#455367}
+QFrame#desktopBar QPushButton:pressed {background:#343e48}
+QFrame#desktopBar QPushButton:focus, QComboBox#desktopPagePicker:focus {border-color:#edaa64}
+QFrame#desktopBar QLabel#desktopTitle {font-size:17px; font-weight:650; padding:0 3px 0 0}
+QFrame#desktopBar QLabel#desktopWalletIdentity {font-size:13px; color:#b6c3cf; font-weight:500}
+QWidget#desktopRail, QWidget#desktopFoot {
     background:#1c2026; border:1px solid #323842; border-radius:10px;
 }
 QWidget#desktopBar QLabel, QWidget#desktopRail QLabel, QWidget#desktopFoot QLabel,
 QFrame#desktopHero QLabel, QFrame#desktopCard QLabel {background:transparent; border:none}
-QLabel#desktopBrand, QLabel#miningBrand {font-size:18px; color:#ff993d; font-weight:650; letter-spacing:2px; margin-right:6px}
+QLabel#miningBrand {font-size:18px; color:#ff993d; font-weight:650; letter-spacing:2px; margin-right:6px}
 QLabel#desktopTitle {font-size:16px; color:#edf1f6; font-weight:600}
 QLabel[muted="true"] {color:#aeb9c6}
 QLabel[eyebrow="true"] {font-size:11px; color:#acb6c3; font-weight:600; letter-spacing:1px}
@@ -69,7 +86,28 @@ QFrame#desktopHero {background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #20252
     border:1px solid #464039; border-radius:13px}
 QFrame#desktopCard {background:#20252c;border:1px solid #343b44; border-radius:10px}
 QLabel#desktopAmount {font-size:25px; font-weight:600; color:#f8f3ee}
-QLabel#desktopRate {font-size:23px; font-weight:600; color:#e9ae69}
+QFrame#miningToolbar {background:#1b2027; border:1px solid #323b45; border-radius:8px}
+QFrame#miningToolbar QLabel, QWidget#miningSummary, QWidget#miningRatePlot {
+    background:transparent; border:none}
+QLabel#miningCaption {font-size:10px; font-weight:600; color:#aebbc9; letter-spacing:1px}
+QLabel#desktopRate {font-size:18px; font-weight:600; color:#ffb362}
+QLabel#desktopThermal {font-size:12px; color:#d5dde7; font-weight:500}
+QLabel#miningMaturity {font-size:12px; color:#aebbc9}
+QFrame#miningToolbar QComboBox, QFrame#miningToolbar QPushButton {
+    background:#262e38; color:#dfe6ee; border:1px solid #3b4654; border-radius:6px;
+    font-size:12px; font-weight:500; padding:0 10px}
+QFrame#miningToolbar #miningDisplayMode, QFrame#miningToolbar #miningEffects {padding:0 26px 0 10px}
+QComboBox#miningDisplayMode::drop-down {width:0; border:none; background:transparent}
+QComboBox#miningDisplayMode::down-arrow, QPushButton#miningEffects::menu-indicator {
+    image:none; width:0; height:0}
+QFrame#miningToolbar #desktopDetach, QFrame#miningToolbar #desktopFullScreen {
+    padding:0; background:transparent; border-color:transparent}
+QFrame#miningToolbar QComboBox:hover, QFrame#miningToolbar QPushButton:hover {
+    background:#303a46; border-color:#506073}
+QFrame#miningToolbar QPushButton:checked, QFrame#miningToolbar QPushButton:pressed {
+    background:#422e20; color:#ffbc79; border-color:#855630}
+QFrame#miningToolbar QPushButton:disabled {color:#82909e; background:#1b2027; border-color:#313944}
+QFrame#miningToolbar QComboBox:focus, QFrame#miningToolbar QPushButton:focus {border-color:#edaa64}
 QWidget QPushButton[primaryAction="true"] {color:#21170d; background:#ecae6a; border:1px solid #f2be82;
     border-radius:7px; padding:7px 14px; font-weight:600}
 QWidget QPushButton[primaryAction="true"]:hover {background:#fac78d}
