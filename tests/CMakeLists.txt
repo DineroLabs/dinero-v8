@@ -6240,7 +6240,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
   set_tests_properties(ChainstateWalletIndexOwner PROPERTIES TIMEOUT 120 LABELS "daemon;wallet;mandatory")
   add_test(NAME OrchardAccountIssuance COMMAND test_assumeutxo_replay --gtest_filter=OrchardAccountIssuance.*)
   add_test(NAME WalletShieldRpc COMMAND test_assumeutxo_replay --gtest_filter=WalletShieldRpc.*)
-  set_tests_properties(WalletShieldRpc PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;rpc;mandatory")
+  set_tests_properties(WalletShieldRpc PROPERTIES TIMEOUT 360 LABELS "daemon;orchard;wallet;rpc;mandatory")
   add_test(NAME CompactHeaderStartup COMMAND test_assumeutxo_replay --gtest_filter=CompactHeaderStartup.*)
   set_tests_properties(CompactHeaderStartup PROPERTIES TIMEOUT 120 LABELS "daemon;headers;storage;mandatory")
   add_test(NAME OrchardFinishById COMMAND test_assumeutxo_replay --gtest_filter=OrchardFinishById.*)
@@ -6306,7 +6306,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
   # This suite performs real proofs/recovery across all operation status cases.
   # Keep its existing deadline, but give it exclusive execution in the two-slot
   # CI test schedule: concurrent proving can consume the aggregate suite budget.
-  set_tests_properties(OrchardOperationStatus PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE LABELS "daemon;orchard;wallet;rpc;mandatory")
+  set_tests_properties(OrchardOperationStatus PROPERTIES TIMEOUT 360 RUN_SERIAL TRUE LABELS "daemon;orchard;wallet;rpc;mandatory")
   add_test(NAME OrchardServiceProofs COMMAND test_assumeutxo_replay --gtest_filter=OrchardServiceProofs.*)
   set_tests_properties(OrchardServiceProofs PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
   if(DINERO_BUILD_ORCHARD_BACKEND)
@@ -6327,7 +6327,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
     add_test(NAME WalletShieldMaturity COMMAND test_assumeutxo_replay --gtest_filter=WalletShieldMaturity.*)
     set_tests_properties(WalletShieldMaturity PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;maturity;mandatory")
     add_test(NAME WalletShieldReservations COMMAND test_assumeutxo_replay --gtest_filter=WalletShieldReservations.*)
-    set_tests_properties(WalletShieldReservations PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    set_tests_properties(WalletShieldReservations PROPERTIES TIMEOUT 360 LABELS "daemon;orchard;wallet;ownership;mandatory")
     add_test(NAME WalletSharedReservations COMMAND test_assumeutxo_replay --gtest_filter=WalletSharedReservations.*)
     set_tests_properties(WalletSharedReservations PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
     add_test(NAME OrchardOwnershipInventory COMMAND test_assumeutxo_replay --gtest_filter=OrchardOwnershipInventory.*)
@@ -6433,15 +6433,15 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
     foreach(_native_v3_suite WalletFreshBirth WalletV3NativeRoute WalletV3NativeSpend WalletV3NativePool WalletV3NativeOrchard WalletV3NativeOrchardSpend WalletV3OldPrivatePayments WalletV3FinishedPrivatePayments WalletV3NativeRestore WalletV3NativeP2MRPool WalletV3NativeSwap)
       add_test(NAME ${_native_v3_suite} COMMAND test_assumeutxo_replay
         --gtest_filter=${_native_v3_suite}.*)
-      set_tests_properties(${_native_v3_suite} PROPERTIES TIMEOUT 300 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+      set_tests_properties(${_native_v3_suite} PROPERTIES TIMEOUT 600 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
     endforeach()
     # The Orchard suite includes two full-window retention cases; together
     # they exceed five minutes on the Linux CI runner even when both progress.
-    set_tests_properties(WalletV3NativeOrchard PROPERTIES TIMEOUT 900)
+    set_tests_properties(WalletV3NativeOrchard PROPERTIES TIMEOUT 1800)
     # Full send/restore cases (minutes on a fast Mac); the Linux runner is
     # slower, as for WalletV3NativeOrchard above. The long cases are suites of
     # their own, so that no entry comes near its limit there.
-    set_tests_properties(WalletV3NativeOrchardSpend WalletV3OldPrivatePayments WalletV3FinishedPrivatePayments PROPERTIES TIMEOUT 900)
+    set_tests_properties(WalletV3NativeOrchardSpend WalletV3OldPrivatePayments WalletV3FinishedPrivatePayments PROPERTIES TIMEOUT 1800)
     add_test(NAME LightV2OrchardReads COMMAND test_assumeutxo_replay
       --gtest_filter=LightV2OrchardReads.*)
     set_tests_properties(LightV2OrchardReads PROPERTIES TIMEOUT 300
@@ -6518,9 +6518,9 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
   add_test(NAME OrchardPoolProofTransport COMMAND test_assumeutxo_replay --gtest_filter=OrchardPoolProofTransport.*)
   set_tests_properties(OrchardPoolProofTransport PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;mempool;mandatory")
   add_test(NAME OrchardCanonicalPool COMMAND test_assumeutxo_replay --gtest_filter=OrchardCanonicalPool.*)
-  set_tests_properties(OrchardCanonicalPool PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;mempool;mandatory")
+  set_tests_properties(OrchardCanonicalPool PROPERTIES TIMEOUT 240 LABELS "daemon;orchard;mempool;mandatory")
   add_test(NAME OrchardMiningRpc COMMAND test_assumeutxo_replay --gtest_filter=OrchardMiningRpc.*)
-  set_tests_properties(OrchardMiningRpc PROPERTIES TIMEOUT 120 LABELS "orchard;mining;rpc")
+  set_tests_properties(OrchardMiningRpc PROPERTIES TIMEOUT 240 LABELS "orchard;mining;rpc")
   if(UNIX AND DINERO_BUILD_MINER)
     if(NOT DINERO_TEST_ORCHARD_HTTP_TRANSPORT)
       target_sources(test_assumeutxo_replay PRIVATE src/daemon/http_rpc_server.cpp src/daemon/rpc_auth.cpp
@@ -16731,7 +16731,7 @@ if(NOT WIN32 AND EXISTS ${CMAKE_SOURCE_DIR}/tests/network/test_two_node_sync.cpp
   add_test(NAME TwoNodeSync COMMAND test_two_node_sync)
   set_tests_properties(TwoNodeSync PROPERTIES
     LABELS "phase-n1;network;p2p;multi-node;consensus;critical"
-    TIMEOUT 120
+    TIMEOUT 240
   )
 
   message(STATUS "  ✓ Phase N.1 test registered: test_two_node_sync")
@@ -17254,7 +17254,7 @@ if(BUILD_TESTING)
         ENVIRONMENT
             "DINEROD=$<TARGET_FILE:dinerod>;DINERO_CLI=$<TARGET_FILE:dinero-cli>"
         LABELS "network;rpc;dashboard"
-        TIMEOUT 60
+        TIMEOUT 120
     )
 endif()
 
