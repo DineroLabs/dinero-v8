@@ -233,7 +233,7 @@ public:
         for(uint32_t height=1;height<=101;++height) {
             Block block;block.header.version=1;block.header.prev_block_hash=parent;
             block.header.timestamp=SelectedGenesis().header.timestamp+height*120;
-            block.header.difficulty=0x1d00ffff;block.header.ZeroReserved();
+            block.header.difficulty=0x1d00ffff;block.header.nonce=0;block.header.ZeroReserved();
             if(real_pow) {
                 block.header.difficulty=GetNextWorkRequiredForCandidate(height,block.header.timestamp,
                     GetConsensusForNetwork(dinero::Params()),static_cast<const CBlockIndex*>(nullptr),
