@@ -641,6 +641,20 @@ public:
         // set aside is never issued again. Returns the removed payments.
         std::vector<PendingPayment> SetAsidePendingPaymentsInTransaction(
             const RecoverySeed&,const std::set<std::string>& txids);
+        // Drops the stored payments that are finished: 100 blocks deep in the
+        // chain, or never to be mined, because another transaction that deep
+        // spent one of their coins, or a coin came from a mining reward that
+        // the chain dropped. The caller knows those rewards (transaction IDs)
+        // to be that far in the past. The other coins of a dead payment become
+        // spendable, and the history shows it as expired. A payment made for a
+        // request stays: its owner looks it up. Uses its own transaction and
+        // returns how many it dropped; none while the wallet's rows are not
+        // checked against the chain. `dead` gets the ones that can never be mined.
+        size_t ReleaseFinishedPayments(const RecoverySeed&,const std::set<std::string>& dropped_rewards,
+            std::vector<uint256>* dead=nullptr);
+        // Names the state of the chain that the wallet's public rows were last
+        // checked against. Empty while they are not checked.
+        [[nodiscard]] std::string PublicRowsReceipt() const;
         // The notice a legacy v3 recovery stored when it set rows aside (JSON:
         // count, payments, file, backup, tip_height); nullopt when none.
         [[nodiscard]] std::optional<std::string> RecoverySetAsideNotice() const;
@@ -907,11 +921,16 @@ public:
         std::string label;
         bool is_coinbase;
         uint32_t height{0};
-        // Signed before the switch to the Dinero pool and never mined: it can
-        // no longer happen, and its coins are free again.
+        // Signed but never mined, and no block can take it any more: it was
+        // made before the switch to the Dinero pool, or a coin it needs is
+        // gone. Its other coins are free again.
         bool expired{false};
     };
-    // Transaction IDs of such payments. Their rows stay in the history.
+    // Transaction IDs of such payments. Their rows stay in the history. The
+    // operation ID of a public payment is its transaction ID, its account -1.
+    static constexpr const char* kExpiredPaymentTable=
+        "CREATE TABLE IF NOT EXISTS orchard_expired_v1(operation_id BLOB PRIMARY KEY CHECK(length(operation_id)=32),"
+        "account INTEGER NOT NULL,shield INTEGER NOT NULL,txid TEXT NOT NULL) WITHOUT ROWID"; // No txid: never signed.
     static std::set<std::string> ExpiredPrivateTransactions(sqlite3*);
     // Whether an outgoing payment still waits for a block. An expired one does not.
     static bool HasUnminedOutgoing(sqlite3*, std::optional<int> wallet_id = std::nullopt);

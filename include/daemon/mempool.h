@@ -370,6 +370,9 @@ public:
     static constexpr uint32_t UNUSABLE_ORCHARD_BLOCKS = 6;
     size_t removeUnusableOrchard();
 
+    // Removes these transactions and everything in the pool that spends from them.
+    size_t removeWithDescendants(const std::vector<uint256>& txids);
+
     // Private payments that a chain switch undid, or that the chain refused
     // after a start, until the pool takes them again. The wallet counts their
     // coins as used: otherwise a new payment could take them, and only one of

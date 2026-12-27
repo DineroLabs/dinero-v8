@@ -16,6 +16,8 @@ struct RuntimeReorgReadmission {
     size_t matched_disconnects = 0;
     // Selected tip above the highest block of the plan that was to be undone.
     uint32_t blocks_above_plan = 0;
+    // Mining rewards of the blocks it undid that are not on the chain now.
+    std::vector<uint256> dropped_rewards;
     struct Entry {
         MempoolTransaction body;
         TxAcceptResult result;

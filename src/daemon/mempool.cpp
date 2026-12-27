@@ -3047,6 +3047,14 @@ size_t Mempool::removeUnusableOrchard() {
     return branch.size();
 }
 
+size_t Mempool::removeWithDescendants(const std::vector<uint256>& txids) {
+    std::unique_lock<std::shared_mutex> lock(m_mutex);
+    const auto branch = GatherRemovalBranch(m_transactions, txids);
+    for (auto it = branch.rbegin(); it != branch.rend(); ++it) removeTransactionLocked(*it);
+    if (!branch.empty()) rebuildCoinsViewLocked();
+    return branch.size();
+}
+
 std::optional<uint64_t> Mempool::tipHeight() const {
     if (chain_view_)
         if (const auto tip = chain_view_->GetTip(); tip.status() == Status::Ok) return tip.value().height;

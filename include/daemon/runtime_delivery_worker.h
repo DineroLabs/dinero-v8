@@ -10,6 +10,8 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
+#include <string>
 #include <thread>
 #include <utility>
 
@@ -117,7 +119,14 @@ private:
     void RecoverWallet(Report&,std::optional<uint64_t>& resource_blocked_session,
         uint64_t& recovery_attempts,OtherRecordCheck&) const;
     void RestoreRetiredLegacyPendingNotes() const;
-    bool ReconcileSlice(Report&,RuntimeOutboxCursor& settled) const;
+    bool ReconcileSlice(Report&,RuntimeOutboxCursor& settled,std::set<std::string>& dropped_rewards) const;
+    // What the last search for finished public payments was made with.
+    struct FinishedPayments {
+        uint64_t session=0;
+        std::string rows;
+        size_t rewards=0;
+    };
+    void ReleaseFinishedPayments(const std::set<std::string>& dropped_rewards,FinishedPayments&) const;
     void SignalStop() noexcept;
     std::shared_ptr<ChainstateService> source_;
     // Null is an explicit absence supplied by the composition owner.

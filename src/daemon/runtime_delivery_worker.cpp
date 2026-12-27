@@ -257,7 +257,31 @@ void RuntimeDeliveryWorker::RestoreRetiredLegacyPendingNotes() const {
     if (!wallet::shielded_ops::RestorePendingSpentAfterRetirement(use->Wallet(), &error))
         throw std::runtime_error(error.empty() ? "shielded retirement restore failed" : error);
 }
-bool RuntimeDeliveryWorker::ReconcileSlice(Report& report,RuntimeOutboxCursor& settled) const {
+void RuntimeDeliveryWorker::ReleaseFinishedPayments(const std::set<std::string>& dropped_rewards,
+        FinishedPayments& last) const {
+    if (!wallet_) return;
+    std::vector<uint256> dead;
+    {
+        auto use=WalletService::AcquireWalletUse(wallet_);auto& wallet=use->Wallet();
+        auto lease=wallet.AcquireDatabaseLease();
+        if (!wallet.hasActiveWallet() || wallet.isWalletLocked()) return;
+        const auto session=lease->Session();
+        // The wallet's rows can reach a block some passes after the block came.
+        auto rows=lease->PublicRowsReceipt();
+        if (rows.empty() ||
+            (last.session==session && last.rows==rows && last.rewards==dropped_rewards.size())) return;
+        // A failure is tried again after the next block, not with every pass.
+        last={session,std::move(rows),dropped_rewards.size()};
+        const auto seed=lease->CopyRecoverySeed(session);
+        if (const auto finished=lease->ReleaseFinishedPayments(*seed,dropped_rewards,&dead))
+            std::cout << "[RuntimeDeliveryWorker] " << finished << " finished public payments dropped from the wallet's list\n";
+    }
+    // A coin that no longer exists does not take its payment out of the pool,
+    // and there the payment would keep the other coins from being used.
+    if (!dead.empty()) source_->dropPendingTransactions(dead);
+}
+bool RuntimeDeliveryWorker::ReconcileSlice(Report& report,RuntimeOutboxCursor& settled,
+        std::set<std::string>& dropped_rewards) const {
     report.source_deferred=true;
     for(size_t i=0;i<limits_.intents_per_slice;++i) {
         if (Stopping()) return false;
@@ -276,7 +300,10 @@ bool RuntimeDeliveryWorker::ReconcileSlice(Report& report,RuntimeOutboxCursor& s
             read.entries.size()>std::numeric_limits<size_t>::max()-report.admission_attempts) return false;
         ++report.intents;report.admission_attempts+=read.entries.size();
         for(const auto& entry:read.entries) if(entry.present_after_attempt) ++report.present_after_attempt;
-        if (report.after_intent==settled && read.blocks_above_plan>=limits_.settled_after_blocks) settled=*read.intent;
+        if (read.blocks_above_plan>=limits_.settled_after_blocks) {
+            for(const auto& reward:read.dropped_rewards) dropped_rewards.insert(reward.GetHex());
+            if (report.after_intent==settled) settled=*read.intent;
+        }
         report.after_intent=*read.intent;
     }
     report.source_deferred=false;
@@ -288,6 +315,8 @@ void RuntimeDeliveryWorker::Run() noexcept {
     uint64_t recovery_attempts=0;
     OtherRecordCheck other_record;
     RuntimeOutboxCursor settled; // Plans up to here need no other pass in this run.
+    std::set<std::string> dropped_rewards; // Of the blocks that settled plans undid.
+    FinishedPayments finished;
     // A plan can hold thousands of blocks. The next pass waits 20 times as long
     // as the last one took, so they never take more than a small part of the time.
     // After a change of the chain it waits only as long: a payment may be able to return.
@@ -323,6 +352,10 @@ void RuntimeDeliveryWorker::Run() noexcept {
                 catch (...) { /* Keep the durable note state for the next retry. */ }
                 stage_.store(Stage::Vault);
                 ObserveVault(pass,vault_observation);
+                try { ReleaseFinishedPayments(dropped_rewards,finished); }
+                catch (const std::exception& e) {
+                    std::cerr << "[RuntimeDeliveryWorker] Finished public payments stay listed: " << e.what() << "\n";
+                }
             }
             stage_.store(Stage::Reorg);
             const auto began=Clock::now();
@@ -331,7 +364,7 @@ void RuntimeDeliveryWorker::Run() noexcept {
                 try {source_->reviewPendingOrchard();} catch(...) {}
             } else {
                 if (restart) changed=false;
-                try {continue_pass=ReconcileSlice(pass,settled);}
+                try {continue_pass=ReconcileSlice(pass,settled,dropped_rewards);}
                 catch (...) {pass.source_deferred=true;pass.reorg_eof=false;continue_pass=false;}
                 const auto ended=Clock::now();reorg_pass+=ended-began;reorg_work+=ended-began;
                 if (!continue_pass) {reorg_ended=ended;reorg_took=std::exchange(reorg_pass,{});}

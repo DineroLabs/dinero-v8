@@ -1614,5 +1614,14 @@ if(BUILD_TESTING AND DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod AND TARGET 
       set_tests_properties(DineroRestoredWallet_${case} PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
         LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
     endforeach()
+    # A payment that can never be mined gives back the other coins it holds.
+    foreach(case payment restored rewards)
+      add_test(NAME DineroTwoDevices_${case} COMMAND python3 -B
+        "${CMAKE_SOURCE_DIR}/tests/integration/test_dinero_two_devices.py"
+        $<TARGET_FILE:dinerod> $<TARGET_FILE:migrate_shielded_datadir>
+        $<TARGET_FILE:test_orchard_wallet_cycle_daemon> --case ${case})
+      set_tests_properties(DineroTwoDevices_${case} PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE
+        LABELS "integration;e2e-daemon;wallet;orchard;reorg" ENVIRONMENT "RAYON_NUM_THREADS=2")
+    endforeach()
   endif()
 endif()

@@ -7398,12 +7398,17 @@ StatusOr<std::shared_ptr<const RuntimeReorgReadmission>> ChainstateService::read
                 report->entries.push_back({body,TxAcceptResult::Rejected(TxRejectCode::UNAVAILABLE,
                     "Readmission not attempted",body.GetTxid().AsUint256()),false});
             };
+            const auto reward=[&](const RuntimeReorgBlock& block,const Transaction& coinbase) {
+                const auto now=chain_db_->getBlockHashByHeight(int(block.height));
+                if (now.ok() && *now!=block.hash) report->dropped_rewards.push_back(coinbase.GetTxid().AsUint256());
+            };
             for (size_t i=report->matched_disconnects;i>0;--i) {
                 const auto& body=plan.disconnect[i-1].body;
                 if (body.IsOrchardProfile()) {
                     const auto& txs=body.Orchard().Transactions();
                     if (txs.empty() || txs.front().IsOrchard() || !txs.front().Historical().IsCoinbase())
                         return Status::Corruption;
+                    reward(plan.disconnect[i-1],txs.front().Historical());
                     for (size_t j=1;j<txs.size();++j) {
                         if (!txs[j].IsOrchard() && txs[j].Historical().IsCoinbase()) return Status::Corruption;
                         append(txs[j].IsOrchard()
@@ -7413,6 +7418,7 @@ StatusOr<std::shared_ptr<const RuntimeReorgReadmission>> ChainstateService::read
                 } else {
                     const auto& txs=body.Historical().vtx;
                     if (txs.empty() || !txs.front().IsCoinbase()) return Status::Corruption;
+                    reward(plan.disconnect[i-1],txs.front());
                     for (size_t j=1;j<txs.size();++j) {
                         if (txs[j].IsCoinbase()) return Status::Corruption;
                         append(MempoolTransaction(txs[j]));
@@ -26549,6 +26555,11 @@ void ChainstateService::reviewPendingOrchard() {
         orchard_pool_reviewed_tip_=active_tip_->hash;pool=MempoolService::AcquirePoolUse(context->mempool);
     }
     if(pool)(void)pool->Pool().removeUnusableOrchard();
+}
+void ChainstateService::dropPendingTransactions(const std::vector<uint256>& txids) {
+    const auto* context=DaemonContext::instance();
+    if(!context || context->chainstate.get()!=this || !context->mempool)return;
+    if(const auto pool=MempoolService::AcquirePoolUse(context->mempool))(void)pool->Pool().removeWithDescendants(txids);
 }
 MempoolSelectionValidation ChainstateService::ValidateOrchardSelectionUnderLock(
     std::span<const MempoolTransaction> bodies, uint32_t height) {

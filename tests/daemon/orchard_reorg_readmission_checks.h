@@ -118,6 +118,22 @@ TEST(OrchardReorgReadmission, UndonePaymentIsLetGoSixBlocksAfterItsFirstRefusal)
     pool.setMinFeeRate(rate);const auto back=f.f.service->readmitRuntimeReorg({});ASSERT_TRUE(back.ok());
     EXPECT_TRUE((*back)->entries[0].present_after_attempt);EXPECT_TRUE(pool.expectedToReturn().empty());
 }
+// What an undone block paid its miner is gone once another block has its place.
+TEST(OrchardReorgReadmission, RewardOfAReplacedBlockIsReportedUnlessTheBlockIsBack) {
+    ReorgReadmissionFixture f;const auto block=f.Build();ASSERT_TRUE(block);ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());
+    auto* tip=f.f.service->GetActiveTip();f.Prepare({tip});
+    const auto reported=[&]{const auto r=f.f.service->readmitRuntimeReorg({});OrchardAdmissionFixture::Require(r.ok());return (*r)->dropped_rewards;};
+    EXPECT_TRUE(reported().empty()); // Not undone yet.
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,tip));
+    EXPECT_TRUE(reported().empty()); // Nothing took its place.
+    ASSERT_TRUE(f.Submit(block->WireBytes()).accepted());EXPECT_TRUE(reported().empty()); // It is back.
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,tip));
+    std::string error;ASSERT_TRUE(f.f.service->InvalidateBlock(tip->hash,error,false))<<error;
+    BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+    const auto other=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(other);
+    ASSERT_NE(other->Header().GetHash(),block->Header().GetHash());ASSERT_TRUE(f.Submit(other->WireBytes()).accepted());
+    EXPECT_EQ(reported(),std::vector<uint256>{block->Transactions().front().GetTxid().AsUint256()});
+}
 TEST(OrchardReorgReadmission, InterruptedTwoBlockPlanUsesOnlyCommittedPrefix) {
     ReorgReadmissionFixture f;const auto first=f.Build();ASSERT_TRUE(first);ASSERT_TRUE(f.Submit(first->WireBytes()).accepted());
     auto* lower=f.f.service->GetActiveTip();BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);

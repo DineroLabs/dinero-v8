@@ -6339,6 +6339,85 @@ std::vector<PendingPayment> WalletManager::DatabaseLease::SetAsidePendingPayment
     return removed;
 }
 
+std::string WalletManager::DatabaseLease::PublicRowsReceipt() const {
+    if(!db_ || !NativeOrdinaryReceiptSealed(db_))return {};
+    IssuedStatement q(db_,"SELECT runtime_ordinary_receipt FROM wallet_meta WHERE id=1");
+    IssuanceCheck(db_,sqlite3_step(q.value.get()),SQLITE_ROW);
+    const auto* bytes=static_cast<const char*>(sqlite3_column_blob(q.value.get(),0));
+    const int size=sqlite3_column_bytes(q.value.get(),0);
+    std::string receipt=bytes&&size>0?std::string(bytes,size_t(size)):std::string();q.Done();
+    return receipt;
+}
+
+size_t WalletManager::DatabaseLease::ReleaseFinishedPayments(
+    const RecoverySeed& pin,const std::set<std::string>& dropped_rewards,std::vector<uint256>* dead_ids) {
+    if(thread_!=std::this_thread::get_id() || pin.thread_!=thread_ || &pin.owner_!=&owner_ ||
+       !db_ || db_!=owner_.db_ || session_!=owner_.database_session_ || owner_.recovery_seeds_!=1)
+        throw std::runtime_error("Payment release owner does not match wallet lease");
+    // A change of the chain of this many blocks stops the node for its owner.
+    constexpr int64_t kDepth=100;
+    IssuedAddressTransaction transaction(db_);
+    if(!PaymentColumn(db_) || !NativeOrdinaryReceiptSealed(db_))return 0;
+    auto records=owner_.ReadPendingPaymentsOwned(pin.Bytes());
+    if(records.empty())return 0;
+    IssuedStatement tip(db_,"SELECT height FROM tip WHERE rowid=1");
+    IssuanceCheck(db_,sqlite3_step(tip.value.get()),SQLITE_ROW);
+    const auto height=sqlite3_column_int64(tip.value.get(),0);tip.Done();
+    const auto deep=[&](int64_t block){return block>0 && height-block+1>=kDepth;};
+    const auto mined_at=[&](const PendingPayment& p) {
+        IssuedStatement q(db_,"SELECT height FROM transactions WHERE wallet_id=? AND txid=?");
+        q.Int(1,owner_.current_wallet_id_);q.Text(2,p.txid);
+        IssuanceCheck(db_,sqlite3_step(q.value.get()),SQLITE_ROW);
+        const auto block=sqlite3_column_int64(q.value.get(),0);q.Done();return block;
+    };
+    // Payments that no block can take any more. What they would have paid back
+    // does not exist either, so a payment that uses it is dead as well.
+    auto gone=ExpiredPrivateTransactions(db_);std::set<std::string> dead;
+    const auto lost=[&](const PendingPayment& p,const PendingPaymentInput& in) {
+        IssuedStatement q(db_,"SELECT is_spent,COALESCE(spent_txid,''),COALESCE(spent_height,0) FROM utxos WHERE wallet_id=? AND txid=? AND vout=?");
+        q.Int(1,owner_.current_wallet_id_);q.Text(2,in.txid);q.Int(3,in.vout);
+        const int rc=sqlite3_step(q.value.get());
+        // Not being there proves nothing by itself: the block that has the
+        // coin may still be read, or its transaction may be mined again.
+        if(rc==SQLITE_DONE)return dropped_rewards.contains(in.txid) || gone.contains(in.txid);
+        IssuanceCheck(db_,rc,SQLITE_ROW);
+        const auto* by=reinterpret_cast<const char*>(sqlite3_column_text(q.value.get(),1));
+        const std::string spender(by?by:"");
+        const bool other=sqlite3_column_int64(q.value.get(),0)==1 && !spender.empty() && spender!=p.txid &&
+            deep(sqlite3_column_int64(q.value.get(),2));
+        q.Done();return other;
+    };
+    for(bool again=true;again;) {
+        again=false;
+        for(const auto& p:records)
+            if(!gone.contains(p.txid) && mined_at(p)<=0 &&
+               std::any_of(p.inputs.begin(),p.inputs.end(),[&](const auto& in){return lost(p,in);})) {
+                gone.insert(p.txid);dead.insert(p.txid);again=true;
+            }
+    }
+    std::vector<PendingPayment> kept;std::vector<std::string> expired;const auto before=records.size();
+    for(auto& p:records) {
+        if(p.intent.request || !(dead.contains(p.txid) || deep(mined_at(p))))kept.push_back(std::move(p));
+        else if(dead.contains(p.txid))expired.push_back(p.txid);
+    }
+    if(kept.size()==before)return 0;
+    const auto identity=PaymentIdentity(db_);
+    PaymentSecret plain{kept.empty()?EmptyPayments(identity):EncodePayments(identity,kept)},key{PaymentKey(pin.Bytes())};
+    const auto sealed=owner_.encryptData(plain.value,key.value);
+    IssuedStatement save(db_,"UPDATE wallet_meta SET pending_payment_owner=? WHERE id=1");
+    save.Blob(1,sealed.data(),int(sealed.size()));save.Done(true);
+    if(!expired.empty())IssuanceCheck(db_,sqlite3_exec(db_,kExpiredPaymentTable,nullptr,nullptr,nullptr),SQLITE_OK);
+    for(const auto& txid:expired) {
+        std::vector<uint8_t> id;
+        if(!util::unhex(txid,id) || id.size()!=32)throw std::runtime_error("Finished payment identity malformed");
+        IssuedStatement row(db_,"INSERT OR IGNORE INTO orchard_expired_v1(operation_id,account,shield,txid) VALUES(?,-1,0,?)");
+        row.Blob(1,id.data(),int(id.size()));row.Text(2,txid);row.Done();
+    }
+    transaction.Commit();
+    if(dead_ids)for(const auto& txid:expired)dead_ids->push_back(uint256::FromHexUnsafe(txid));
+    return before-kept.size();
+}
+
 std::optional<std::string> WalletManager::DatabaseLease::RecoverySetAsideNotice() const {
     if(!db_ || !PaymentColumnNamed(db_,"recovery_set_aside_notice"))return std::nullopt;
     IssuedStatement q(db_,"SELECT recovery_set_aside_notice FROM wallet_meta WHERE id=1");

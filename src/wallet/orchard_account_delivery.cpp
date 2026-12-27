@@ -2147,9 +2147,7 @@ constexpr const char* kSubmissionTable=
 // Operations that were let go of because no block can take them any more. The
 // history row of a signed shield stays (retained snapshots are checked against
 // it), so this is what tells it from a payment that is still waiting.
-constexpr const char* kExpiredTable=
-    "CREATE TABLE IF NOT EXISTS orchard_expired_v1(operation_id BLOB PRIMARY KEY CHECK(length(operation_id)=32),"
-    "account INTEGER NOT NULL,shield INTEGER NOT NULL,txid TEXT NOT NULL) WITHOUT ROWID"; // No txid: never signed.
+constexpr const char* kExpiredTable=WalletManager::kExpiredPaymentTable;
 struct SubmissionStatement {
     sqlite3_stmt* p=nullptr;
     SubmissionStatement(sqlite3* db,const char* sql){Check(sqlite3_prepare_v2(db,sql,-1,&p,nullptr)==SQLITE_OK);}

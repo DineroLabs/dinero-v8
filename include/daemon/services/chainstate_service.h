@@ -1431,6 +1431,8 @@ public:
     // may remain after operational failure; retained source remains retryable.
     // Once per tip: lets the pool drop private payments that no block can take.
     void reviewPendingOrchard();
+    // Takes these transactions, and all that spend from them, out of the pool.
+    void dropPendingTransactions(const std::vector<uint256>& txids);
     StatusOr<std::shared_ptr<const RuntimeReorgReadmission>> readmitRuntimeReorg(
         const RuntimeOutboxCursor& after, size_t maximum_blocks = 2048,
         size_t maximum_bytes = 64 * 1024 * 1024) const;
