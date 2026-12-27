@@ -1199,7 +1199,7 @@ struct OldPayments : SignedSpendCancel {
 // account. A payment that is buried deep leaves it, and nothing else changes:
 // not the balance, not what the wallet shows, not what it answers. If its
 // block is replaced after all, the payment is back with its coins.
-TEST(WalletV3NativeOrchardSpend, OldPaymentsLeaveTheListAndReturnWithTheirBlocks) {
+TEST(WalletV3OldPrivatePayments, OldPaymentsLeaveTheListAndReturnWithTheirBlocks) {
     OldPayments t("v3-native-orchard-old-payments-index");auto& f=t.f;
     EXPECT_EQ(t.Waiting(),8u)<<"one of the eight is not deep enough yet";EXPECT_EQ(t.Archived(),0u);
     const auto shown=t.Rows();ASSERT_EQ(shown.size(),8u);
@@ -1253,7 +1253,7 @@ TEST(WalletV3NativeOrchardSpend, OldPaymentsLeaveTheListAndReturnWithTheirBlocks
     }
     t.ReturnTo(top);EXPECT_EQ(t.Waiting(),4u);same("their blocks are back");
 }
-TEST(WalletV3NativeOrchardSpend, OldPaymentsLeaveTheListOfAnOlderWalletIndexToo) {
+TEST(WalletV3OldPrivatePayments, OldPaymentsLeaveTheListOfAnOlderWalletIndexToo) {
     OldPayments t(nullptr);auto& f=t.f;
     const auto shown=t.Rows();EXPECT_EQ(t.Waiting(),8u);
     const auto same=[&](const char* when){
@@ -1266,7 +1266,7 @@ TEST(WalletV3NativeOrchardSpend, OldPaymentsLeaveTheListOfAnOlderWalletIndexToo)
 // With a full list of waiting payments a new one is refused before anything is
 // saved, and old ones whose blocks were replaced come back when there is room.
 // A public coin that another account uses by then stays with that account.
-TEST(WalletV3NativeOrchardSpend, AFullListRefusesNewPaymentsAndTakesOldOnesBackLater) {
+TEST(WalletV3OldPrivatePayments, AFullListRefusesNewPaymentsAndTakesOldOnesBackLater) {
     OldPayments t("v3-native-orchard-full-list-index");auto& f=t.f;
     constexpr size_t kFull=wallet::OrchardOperationQueue::kMaxPending;
     ASSERT_FALSE(f.Call(17).isMember("error"));(void)f.MineEmpty();t.Deliver();
@@ -1313,7 +1313,7 @@ std::string SignedTxid(const std::vector<uint8_t>& bytes){
 }
 // A payment that lost one of its notes to another device can never be mined.
 // Its other notes are free once the block that took the note is 100 deep.
-TEST(WalletV3NativeOrchardSpend, APaymentThatLostANoteFreesItsOtherNotesOnlyWhenDeep) {
+TEST(WalletV3OldPrivatePayments, APaymentThatLostANoteFreesItsOtherNotesOnlyWhenDeep) {
     for(const char* name:{"v3-native-orchard-lost-note-index",static_cast<const char*>(nullptr)}){
         SCOPED_TRACE(name?name:"older index");
         SignedSpendCancel t(name);auto& f=t.f;
@@ -1349,7 +1349,7 @@ TEST(WalletV3NativeOrchardSpend, APaymentThatLostANoteFreesItsOtherNotesOnlyWhen
     }
 }
 // The same for a deposit: its public coins are free again.
-TEST(WalletV3NativeOrchardSpend, ADepositThatLostACoinFreesItsOtherCoinsOnlyWhenDeep) {
+TEST(WalletV3OldPrivatePayments, ADepositThatLostACoinFreesItsOtherCoinsOnlyWhenDeep) {
     SignedSpendCancel t("v3-native-orchard-lost-coin-index");auto& f=t.f;
     const auto tip=[&]{return f.f.service->GetActiveTip();};
     const OutPoint taken(f.f.blocks[2].vtx.front().GetTxid(),0),kept(f.f.blocks[3].vtx.front().GetTxid(),0);
@@ -1395,7 +1395,7 @@ TEST(WalletV3NativeOrchardSpend, ADepositThatLostACoinFreesItsOtherCoinsOnlyWhen
 // a few blocks later another device spends the note of the other one. The wallet
 // was closed until that is 100 deep: the payment does not come back. Less deep it
 // does, and leaves with the next block.
-TEST(WalletV3NativeOrchardSpend, AFinishedPaymentThatLostItsNoteLaterComesBackOnlyWhileItIsRecent) {
+TEST(WalletV3FinishedPrivatePayments, AFinishedPaymentThatLostItsNoteLaterComesBackOnlyWhileItIsRecent) {
     OldPayments t("v3-native-orchard-lost-later-index",true);auto& f=t.f;
     (void)f.MineEmpty();t.Deliver();ASSERT_EQ(t.Waiting(),0u);ASSERT_EQ(t.Archived(),8u);
     const auto lost=t.Rows().at(t.Id(8))["txid"].asString();ASSERT_NE(SignedTxid(t.rival),lost);
@@ -1425,7 +1425,7 @@ TEST(WalletV3NativeOrchardSpend, AFinishedPaymentThatLostItsNoteLaterComesBackOn
 #ifndef DINERO_SHIELDED_REGTEST_FORK // The switch empties the list of what waits.
 // The same while the list of waiting payments is full: the two payments have no
 // place in it for as long, and are told apart by what the new chain has of them.
-TEST(WalletV3NativeOrchardSpend, FinishedPaymentsWithoutAPlaceAreToldApartByTheNewChain) {
+TEST(WalletV3FinishedPrivatePayments, FinishedPaymentsWithoutAPlaceAreToldApartByTheNewChain) {
     OldPayments t("v3-native-orchard-lost-no-place-index",true);auto& f=t.f;
     (void)f.MineEmpty();t.Deliver();ASSERT_EQ(t.Archived(),8u);
     const auto lost=t.Rows().at(t.Id(8))["txid"].asString();
@@ -1440,7 +1440,7 @@ TEST(WalletV3NativeOrchardSpend, FinishedPaymentsWithoutAPlaceAreToldApartByTheN
 }
 // What was found on one chain does not count for the next one, even if the two
 // differ from the very first block on.
-TEST(WalletV3NativeOrchardSpend, AFinishedPaymentWithoutAPlaceComesBackOnAChainThatHasItsNote) {
+TEST(WalletV3FinishedPrivatePayments, AFinishedPaymentWithoutAPlaceComesBackOnAChainThatHasItsNote) {
     OldPayments t("v3-native-orchard-lost-first-block-index",true);auto& f=t.f;
     (void)f.MineEmpty();t.Deliver();ASSERT_EQ(t.Archived(),8u);
     const auto lost=t.Rows().at(t.Id(8))["txid"].asString();

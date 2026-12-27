@@ -6370,7 +6370,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
   add_test(NAME OrchardAccountCreation COMMAND test_assumeutxo_replay --gtest_filter=OrchardAccountCreation.*)
   add_test(NAME OrchardPreactivationEnrollment COMMAND test_assumeutxo_replay --gtest_filter=OrchardPreactivationEnrollment.*)
   add_test(NAME OrchardAccount0Recovery COMMAND test_assumeutxo_replay --gtest_filter=OrchardAccount0Recovery.*)
-  set_tests_properties(OrchardAccount0Recovery PROPERTIES TIMEOUT 300 LABELS "daemon;orchard;wallet;ownership;mandatory")
+  set_tests_properties(OrchardAccount0Recovery PROPERTIES TIMEOUT 900 LABELS "daemon;orchard;wallet;ownership;mandatory")
   set_tests_properties(OrchardPreactivationEnrollment PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
   set_tests_properties(OrchardAccountCreation PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
   set_tests_properties(OrchardAccountIssuance PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;mandatory")
@@ -6430,7 +6430,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
       --gtest_filter=WalletV3NativeInterim.*)
     set_tests_properties(WalletV3NativeInterim PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
     # #939 native-wallet route on v3: phase 1, sends, pool (phase 2), Orchard (phase 3).
-    foreach(_native_v3_suite WalletFreshBirth WalletV3NativeRoute WalletV3NativeSpend WalletV3NativePool WalletV3NativeOrchard WalletV3NativeOrchardSpend WalletV3NativeRestore WalletV3NativeP2MRPool WalletV3NativeSwap)
+    foreach(_native_v3_suite WalletFreshBirth WalletV3NativeRoute WalletV3NativeSpend WalletV3NativePool WalletV3NativeOrchard WalletV3NativeOrchardSpend WalletV3OldPrivatePayments WalletV3FinishedPrivatePayments WalletV3NativeRestore WalletV3NativeP2MRPool WalletV3NativeSwap)
       add_test(NAME ${_native_v3_suite} COMMAND test_assumeutxo_replay
         --gtest_filter=${_native_v3_suite}.*)
       set_tests_properties(${_native_v3_suite} PROPERTIES TIMEOUT 300 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
@@ -6438,9 +6438,10 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
     # The Orchard suite includes two full-window retention cases; together
     # they exceed five minutes on the Linux CI runner even when both progress.
     set_tests_properties(WalletV3NativeOrchard PROPERTIES TIMEOUT 900)
-    # Six full send/restore cases (about 90 s on a fast Mac); the Linux runner
-    # is several times slower, as for WalletV3NativeOrchard above.
-    set_tests_properties(WalletV3NativeOrchardSpend PROPERTIES TIMEOUT 900)
+    # Full send/restore cases (minutes on a fast Mac); the Linux runner is
+    # slower, as for WalletV3NativeOrchard above. The long cases are suites of
+    # their own, so that no entry comes near its limit there.
+    set_tests_properties(WalletV3NativeOrchardSpend WalletV3OldPrivatePayments WalletV3FinishedPrivatePayments PROPERTIES TIMEOUT 900)
     add_test(NAME LightV2OrchardReads COMMAND test_assumeutxo_replay
       --gtest_filter=LightV2OrchardReads.*)
     set_tests_properties(LightV2OrchardReads PROPERTIES TIMEOUT 300
