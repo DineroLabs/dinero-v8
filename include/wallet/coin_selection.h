@@ -60,9 +60,11 @@ public:
     // The size a payment is kept to, below the limit of 100,000 bytes.
     static constexpr size_t MAX_PAYMENT_BYTES = 99000;
 
-    // The coins with the highest total that fit into one payment.
+    // The coins that fit into one payment and leave the most after their fee,
+    // the most useful first.
     static std::vector<CanonicalWalletUTXO> MostThatFits(
         const std::vector<CanonicalWalletUTXO>& coins,
+        uint64_t fee_rate,
         size_t num_outputs
     );
 

@@ -3,6 +3,7 @@
 #include "crypto/dinero_crypto_minimal.h"
 #include "address/addr_codec.h"            // DecodeAddressAuto, CreateP2TRScriptPubKey
 #include "wallet/p2mr_address.h"           // Phase 10 Commit 1: P2MR (witness v3) address decode
+#include "consensus/limits.h"
 #include <iostream>
 #include <algorithm>
 #include <map>
@@ -185,6 +186,19 @@ TransactionBuilder::BuildResult TransactionBuilder::PreviewTransaction(
         result.change_address,
         options
     );
+
+    // No block can take a larger transaction. Its limit counts the signatures.
+    Transaction with_signatures = result.transaction;
+    for (size_t i = 0; i < with_signatures.vin.size(); ++i) {
+        const auto& spk = result.selected_utxos[i].spk;
+        const bool p2mr = spk.size() == 34 && spk[0] == 0x53 && spk[1] == 0x20;
+        with_signatures.vin[i].witness = {std::vector<uint8_t>(p2mr ? 5270 : 64)};
+    }
+    if (with_signatures.GetSize() > consensus::MAX_TX_SIZE) {
+        result.error = "Too many coins or recipients for one payment. Nothing was sent. "
+                       "Send a smaller amount, or to fewer recipients, and the rest with another payment.";
+        return result;
+    }
 
     // B1a+B1b: Populate timelock/RBF metadata
     result.is_rbf_enabled = options.enable_rbf;

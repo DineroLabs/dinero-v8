@@ -25951,7 +25951,7 @@ std::unique_ptr<wallet::OrchardQueuedSpend> ChainstateService::queueRuntimeWalle
             if(candidate.amount_una>orchard::kMaxMoneyUna-total)throw std::runtime_error("Shield selected value exceeds money range");
             inputs.push_back(candidate);total+=candidate.amount_una;
             if(total>=required)break;
-            if(inputs.size()==1024)throw std::runtime_error("Shield selection input capacity exceeded");
+            if(inputs.size()==1024)throw std::runtime_error("Too many coins for one deposit. Nothing was sent. Deposit a smaller amount, and the rest with another deposit.");
         }
         if(total<required)throw std::runtime_error("Insufficient available mature shield funds");
         // Its coins are chosen: judge the fee before a change address is issued.

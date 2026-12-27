@@ -2008,8 +2008,9 @@ std::optional<uint64_t> ShieldVirtualSizeBound(std::span<const orchard::Resolved
             uint64_t(orchard::EnvelopeBytesForActions(signed_inputs,transparent,fee,actions));
         return (weight+3)/4;
     }catch(const std::invalid_argument&){
-        // Above the size of a transaction, which is about 780 coins.
-        if(inputs.size()<700)throw;
+        // Above the size of a transaction: about 780 coins, fewer for key-hash
+        // coins or with several private recipients.
+        if(inputs.size()<400)throw;
         throw std::runtime_error("Too many coins for one deposit. Nothing was sent. Deposit a smaller amount, and the rest with another deposit.");
     }
 }

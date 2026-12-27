@@ -4738,7 +4738,7 @@ static din::Json SendManyWithWalletOwner(const ExecutionContext& ctx, const din:
 
             if (submit_result.code != dinero::TxRejectCode::INSUFFICIENT_FEE ||
                 fee_attempt + 1 >= kMaxFeeAttempts) {
-                result["error"] = "Transaction preflight refused";
+                result["error"] = "Transaction preflight refused: " + last_reject_reason;
                 result["reject_code"] = TxRejectCodeToString(last_reject_code);
                 result["reject_reason"] = last_reject_reason;
                 return result;

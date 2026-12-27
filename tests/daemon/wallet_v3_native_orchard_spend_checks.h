@@ -1907,6 +1907,9 @@ TEST(WalletV3NativeOrchardSpend, ShieldSizeBoundKnowsOnlyTheCoinsTheSignerSigns)
         catch(const std::exception& e){return e.what();}
     };
     EXPECT_EQ(refusal(750),"");EXPECT_EQ(refusal(900).rfind("Too many coins for one deposit. Nothing was sent.",0),0u)<<refusal(900);
+    // A key-hash coin has a longer signature: fewer of them fit.
+    for(auto& input:many)input.script_pub_key=keyhash;
+    EXPECT_EQ(refusal(550),"");EXPECT_EQ(refusal(600).rfind("Too many coins for one deposit. Nothing was sent.",0),0u)<<refusal(600);
 }
 
 } // namespace dinero
