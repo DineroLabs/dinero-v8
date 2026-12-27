@@ -155,6 +155,7 @@ TEST(OrchardCanonicalPool, DisconnectReopenAndExplicitReadmissionKeepSelectedHei
     const auto shield=f.f.Shield(2);ASSERT_TRUE(f.f.ingress->SubmitBody(shield,TxOrigin::INTERNAL).accepted());
     BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
     const auto built=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(built);ASSERT_EQ(built->Height(),103u);
+    EXPECT_EQ(built->Header().nonce,0u); // Miners start from a defined value.
     const auto first_shield=MempoolTransaction::FromOrchard(first->Transactions()[1].Orchard());
     const auto point=OutPoint(first_shield.GetTxid(),0);
     const MempoolTransaction survivor(SelectionSpend(f.f,point,first_shield.OutputCoin(0,102),200000));

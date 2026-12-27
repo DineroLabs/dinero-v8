@@ -1371,6 +1371,7 @@ std::shared_ptr<const OrchardMiningTemplate> BlockAssembler::CreateOrchardBlock(
     header.timestamp = std::max(uint64_t(now), uint64_t(GetMedianTimePast()) + 1);
     header.difficulty = NextTemplateBits(tip->hash, static_cast<int32_t>(height),
         static_cast<int64_t>(header.timestamp), GetConsensusForNetwork(dinero::Params()));
+    header.nonce = 0;
     header.ZeroReserved();
     const auto capture = pool_use.pool->CaptureTypedBlockSelection(
         max_block_weight_ / 4, max_block_weight_, height);
