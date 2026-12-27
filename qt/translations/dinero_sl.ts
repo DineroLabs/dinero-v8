@@ -5417,6 +5417,98 @@ Vnesite ciljni naslov:</translation>
             <source>Extra</source>
             <translation>Dodatno</translation>
         </message>
+    <message>
+        <source>Solo</source>
+        <translation>Solo</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 šestnajstiških znakov</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Pot do rudarja</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Izberi solo CPU</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Ustavi poskuse in izbere solo CPU brez zagona rudarjenja.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>Združljiv rudar GPU ni na voljo.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Sprejeti deleži</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Zavrnjeni deleži</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>Bazen ni na voljo. Samodejni ponovni poskus.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Povezava z bazenom prekinjena. Glejte dnevnik.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>Rudar bazena je ustavljen. Glejte dnevnik.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Preverite nastavitve bazena</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 uporablja nešifrirano povezavo.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Zaslužek</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Nerazvrščeno</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Označi kot</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Izbriši oznako</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Uvozi bloke skupine…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Ročno</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Preverjanje blokov…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Prikazane so le potrjene nagrade za ta naslov. Uvozite zaupanja vreden seznam blokov skupine ali označite nerazvrščene nagrade.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>Omejeno na zadnjih %1 nagrad denarnice.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>Ni veljavnih blokov skupine.</translation>
+    </message>
         <message>
             <source>Solo Mining (Default)</source>
             <translation>Samostojno rudarjenje (privzeto)</translation>
@@ -9566,7 +9658,11 @@ Koda: %1</translation>
             <source>NONCE  %1     HASH  %2</source>
             <translation>NONCE  %1     HASH  %2</translation>
         </message>
-    </context>
+        <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>SPREJETI DELEŽI</translation>
+    </message>
+</context>
     <context>
         <name>OrchardWidget</name>
         <message>

@@ -15,6 +15,62 @@ QJsonObject reward(double amount, int confirmations, qint64 time) {
 class MiningRewardsTest : public QObject {
     Q_OBJECT
 private Q_SLOTS:
+    void separatedPayoutsRequireConfirmedMiningTransactions() {
+        auto good = reward(1.00000001, 99, 500);
+        good["address"] = "same";
+        good["txid"] = QString(64, 'a');
+        good["height"] = 87;
+        auto other = good;
+        other["address"] = "other";
+        other["amount"] = 900.0;
+        QJsonArray rows{other, good, good};
+        auto invalid = [&](const QString& key, QJsonValue value) {
+            auto item = good;
+            item["txid"] = QString("%1").arg(rows.size(), 64, 16, QChar('0'));
+            item[key] = value;
+            rows.append(item);
+        };
+        invalid("category", "orphan");
+        invalid("confirmations", 0);
+        invalid("confirmations", -1);
+        invalid("txid", "short");
+        invalid("height", 0);
+        invalid("amount", -1.);
+        auto received = good;
+        received["txid"] = QString(64, 'c');
+        received["type"] = "received";
+        received["category"] = "receive";
+        received["is_coinbase"] = false;
+        rows.append(received);
+        const auto payouts = confirmedMiningPayouts(rows, "same");
+        QCOMPARE(payouts.size(), 1);
+        QCOMPARE(payouts.first().una, 100000001);
+        QCOMPARE(payouts.first().origin, RewardOrigin::Unclassified);
+        QVERIFY(confirmedMiningPayouts(rows, {}).isEmpty());
+    }
+
+    void importIsAtomicAndRequiresExactHashes() {
+        MiningBlockSources sources;
+        const QString a(64, 'a'), b(64, 'b');
+        const QByteArray block = QString(R"({"status":"accepted","height":401,"hash":"%1","reward_una":99999})")
+                                    .arg(a).toUtf8();
+        QVERIFY(!sources.importPoolBlocks(block + "\n{}"));
+        QVERIFY(!sources.hasHeight(401));
+        QVERIFY(!sources.importPoolBlocks(QByteArray(block).replace("accepted", "rejected")));
+        QVERIFY(sources.importPoolBlocks("[" + block + "]"));
+        QVERIFY(sources.importPoolBlocks(block + "\n" + block + "\n"));
+        QCOMPARE(sources.lookup(401, a.toUpper()), RewardOrigin::Pool);
+        QCOMPARE(sources.lookup(402, a), RewardOrigin::Unclassified);
+        QCOMPARE(sources.lookup(401, b), RewardOrigin::Unclassified);
+        QVERIFY(sources.remember(401, b, RewardOrigin::Solo));
+        MiningBlockSources restored;
+        restored.restore(sources.save());
+        QCOMPARE(restored.lookup(401, b), RewardOrigin::Solo);
+        QCOMPARE(restored.lookup(401, a), RewardOrigin::Pool);
+        restored.remember(401, a, RewardOrigin::Solo);
+        QCOMPARE(restored.lookup(401, a), RewardOrigin::Unclassified);
+    }
+
     void summarisesLastDayMaturingAndNextUnlock() {
         const qint64 now = 1'790'820'000;
         const QJsonArray txs{

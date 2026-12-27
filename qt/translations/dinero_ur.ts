@@ -3999,6 +3999,98 @@ Enter destination address:</source>
         <translation>اضافی</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>انفرادی</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 ہیکسا ڈیسیمل حروف</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>مائنر کا راستہ</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>انفرادی CPU منتخب کریں</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>دوبارہ کوشش روک کر انفرادی CPU منتخب کریں۔ مائننگ شروع نہیں ہوگی۔</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>کوئی موزوں GPU مائنر دستیاب نہیں۔</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>منظور شدہ شیئرز</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>مسترد شدہ شیئرز</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>پول دستیاب نہیں۔ خودکار طور پر دوبارہ کوشش جاری ہے۔</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>پول کا رابطہ منقطع ہوگیا۔ لاگ دیکھیں۔</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>پول مائنر رک گیا۔ لاگ دیکھیں۔</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>پول کی ترتیبات چیک کریں</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 غیر خفیہ کنکشن استعمال کرتا ہے۔</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>آمدنی</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>غیر درجہ بند</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>لیبل لگائیں</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>لیبل ہٹائیں</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>پول بلاک درآمد کریں…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>دستی</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>بلاکس کی جانچ جاری ہے…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>اس پتے کے صرف تصدیق شدہ انعامات دکھائے گئے ہیں۔ کسی قابل اعتماد پول کے بلاکس کی فہرست درآمد کریں یا غیر درجہ بند انعامات کو لیبل دیں۔</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>صرف والٹ کے آخری %1 انعامات دکھائے جاتے ہیں۔</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>پول کا کوئی درست بلاک نہیں ملا۔</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>انفرادی مائننگ (طے شدہ)</translation>
     </message>
@@ -6730,6 +6822,10 @@ Please try again.</source>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>منظور شدہ شیئرز</translation>
     </message>
 </context>
 <context>

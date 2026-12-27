@@ -34,6 +34,7 @@ public:
     void refreshed();
     void blockFound();
     void miningAlert();
+    void exitMiningFullscreen();
     void notify(const QString& kind);
     bool covered() const {return private_;}
     void recordLookup(const QString& query);
@@ -54,6 +55,7 @@ private:
     QPointer<QDialog> console;
     QPointer<QWidget> nodeWindow;
     QPointer<QDialog> minerWindow;
+    QPointer<QLabel> miningCaption;
     QPointer<QWidget> miningSummary;
     QPointer<QWidget> miningBrand;
     QPointer<QPushButton> detachButton;
@@ -62,6 +64,7 @@ private:
     QPointer<QWidget> viewer;
     QPointer<QLabel> rate;
     QPointer<QLabel> thermal;
+    QPointer<QLabel> maturing;
     QPointer<QLabel> latest;
     QPointer<QLabel> award;
     QPointer<QLabel> awardMark;
@@ -86,7 +89,6 @@ private:
     void diagnostics();
     void detachMining(bool large=false);
     void setMiningFullscreenUi(bool fullscreen);
-    void exitMiningFullscreen();
     void openNode();
     void styleControls();
     void showRecord(QTableWidget*,int,bool receive=false);

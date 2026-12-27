@@ -18,9 +18,12 @@ public:
     struct Readings {
         bool running = false;
         bool reducedMotion = false;
+        bool awaitingPool = false;
         QString source;
+        QString poolRewards;
         double hashesPerSecond = 0;
         qint64 height = 0;
+        qint64 acceptedShares = -1;  // Only pool sessions report shares.
         qint64 sessionSeconds = -1;
         QString hash;
         quint32 nonce = 0;
@@ -55,6 +58,7 @@ private:
     qint64 discoveryMs_ = -1;
     qint64 discoveryHeight_ = 0;
     Readings readings_;
-    std::array<MiningScoreboardLabel*, 3> values_{};
-    std::array<QLabel*, 3> captions_{};
+    int columns() const { return readings_.running && readings_.acceptedShares >= 0 ? 4 : 3; }
+    std::array<MiningScoreboardLabel*, 4> values_{};
+    std::array<QLabel*, 4> captions_{};
 };

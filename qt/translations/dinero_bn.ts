@@ -3999,6 +3999,98 @@ Enter destination address:</source>
         <translation>অতিরিক্ত</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>একক</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>৬৪টি হেক্সাডেসিমাল অক্ষর</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>মাইনারের পাথ</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>একক CPU বাছুন</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>পুনরায় চেষ্টা থামিয়ে একক CPU বাছুন। মাইনিং শুরু হবে না।</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>উপযুক্ত GPU মাইনার নেই।</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>গৃহীত শেয়ার</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>বাতিল শেয়ার</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>পুল উপলব্ধ নয়। স্বয়ংক্রিয়ভাবে আবার চেষ্টা চলছে।</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>পুলের সংযোগ বিচ্ছিন্ন। লগ দেখুন।</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>পুল মাইনার থেমেছে। লগ দেখুন।</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>পুল সেটিংস পরীক্ষা করুন</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 এনক্রিপশনবিহীন সংযোগ ব্যবহার করে।</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>আয়</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>শ্রেণিবিহীন</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>লেবেল দিন</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>লেবেল সরান</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>পুলের ব্লক আমদানি করুন…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>ম্যানুয়াল</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>ব্লক যাচাই চলছে…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>শুধু এই ঠিকানার নিশ্চিত পুরস্কার দেখানো হয়। বিশ্বস্ত পুলের ব্লকের তালিকা আমদানি করুন অথবা শ্রেণিবিহীন পুরস্কারে লেবেল দিন।</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>ওয়ালেটের সর্বশেষ %1টি পুরস্কার পর্যন্ত সীমিত।</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>পুলের কোনো বৈধ ব্লক পাওয়া যায়নি।</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>একক মাইনিং (ডিফল্ট)</translation>
     </message>
@@ -6730,6 +6822,10 @@ Please try again.</source>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>গৃহীত শেয়ার</translation>
     </message>
 </context>
 <context>

@@ -6624,6 +6624,98 @@ Ange destinationsadress:</translation>
         <translation>Övrigt</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>Solo</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 hexadecimala tecken</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Sökväg till miner</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Välj solo-CPU</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Avbryter försöken och väljer solo-CPU utan att starta.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>Ingen kompatibel GPU-miner tillgänglig.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Godkända andelar</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Avvisade andelar</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>Poolen är inte tillgänglig. Försöker igen automatiskt.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Poolen är frånkopplad. Se loggen.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>Poolminern har stoppats. Se loggen.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Kontrollera poolinställningarna</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 använder en okrypterad anslutning.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Intäkter</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Oklassificerade</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Märk som</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Rensa etikett</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Importera poolblock…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manuell</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Kontrollerar block…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Endast bekräftade belöningar för den här adressen visas. Importera en betrodd lista med poolblock eller märk oklassificerade belöningar.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>Begränsat till de senaste %1 belöningarna i plånboken.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>Inga giltiga poolblock hittades.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>Solobrytning (standard)</translation>
     </message>
@@ -11859,6 +11951,10 @@ Kod: %1</translation>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>GODKÄNDA ANDELAR</translation>
     </message>
 </context>
 <context>

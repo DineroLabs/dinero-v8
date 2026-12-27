@@ -6624,6 +6624,98 @@ Zieladresse eingeben:</translation>
         <translation>Zusatz</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>Solo</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 Hexadezimalzeichen</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>Miner-Pfad</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>Solo-CPU wählen</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>Beendet die Verbindungsversuche und wählt Solo-CPU, ohne das Mining zu starten.</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>Kein kompatibler GPU-Miner verfügbar.</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>Akzeptierte Shares</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>Abgelehnte Shares</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>Pool nicht erreichbar. Automatischer Neuversuch.</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>Pool getrennt. Details im Protokoll.</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>Pool-Miner gestoppt. Details im Protokoll.</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>Pool-Einstellungen prüfen</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 verwendet eine unverschlüsselte Verbindung.</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>Erträge</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>Nicht zugeordnet</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>Zuordnen zu</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>Zuordnung löschen</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>Pool-Blöcke importieren…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manuell</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>Blöcke werden geprüft…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>Nur bestätigte Erträge dieser Adresse werden angezeigt. Importieren Sie eine vertrauenswürdige Pool-Blockliste oder ordnen Sie die übrigen Erträge zu.</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>Auf die letzten %1 Wallet-Belohnungen begrenzt.</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>Keine gültigen Pool-Blöcke gefunden.</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>Solo-Mining (Standard)</translation>
     </message>
@@ -11868,6 +11960,10 @@ Code: %1</translation>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>AKZEPTIERTE SHARES</translation>
     </message>
 </context>
 <context>

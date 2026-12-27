@@ -3999,6 +3999,98 @@ Enter destination address:</source>
         <translation>ተጨማሪ</translation>
     </message>
     <message>
+        <source>Solo</source>
+        <translation>ብቻ</translation>
+    </message>
+    <message>
+        <source>64 hexadecimal characters</source>
+        <translation>64 የሄክሳዴሲማል ቁምፊዎች</translation>
+    </message>
+    <message>
+        <source>Worker path</source>
+        <translation>የማዕድን ማውጫ መንገድ</translation>
+    </message>
+    <message>
+        <source>Select Solo CPU</source>
+        <translation>የብቻ CPU ይምረጡ</translation>
+    </message>
+    <message>
+        <source>Stop retrying and select Solo CPU without starting it.</source>
+        <translation>ድጋሚ መሞከር ያቁሙ እና ሳያስጀምሩ የብቻ CPU ይምረጡ።</translation>
+    </message>
+    <message>
+        <source>No compatible GPU worker available.</source>
+        <translation>ተኳሃኝ የGPU ማዕድን ማውጫ የለም።</translation>
+    </message>
+    <message>
+        <source>Accepted shares</source>
+        <translation>ተቀባይነት ያገኙ ድርሻዎች</translation>
+    </message>
+    <message>
+        <source>Rejected shares</source>
+        <translation>ውድቅ የተደረጉ ድርሻዎች</translation>
+    </message>
+    <message>
+        <source>Pool unavailable. Retrying automatically.</source>
+        <translation>ገንዳው አይገኝም። በራስ ሰር እንደገና ይሞከራል።</translation>
+    </message>
+    <message>
+        <source>Pool disconnected. See Log for details.</source>
+        <translation>ገንዳው ተቋርጧል። መዝገቡን ይመልከቱ።</translation>
+    </message>
+    <message>
+        <source>Pool worker stopped. See Log for details.</source>
+        <translation>የገንዳው ማዕድን ማውጫ ቆሟል። መዝገቡን ይመልከቱ።</translation>
+    </message>
+    <message>
+        <source>Check pool settings</source>
+        <translation>የገንዳውን ቅንብሮች ይፈትሹ</translation>
+    </message>
+    <message>
+        <source>Legacy Stratum V1 uses an unencrypted connection.</source>
+        <translation>Stratum V1 ያልተመሰጠረ ግንኙነት ይጠቀማል።</translation>
+    </message>
+    <message>
+        <source>Earnings</source>
+        <translation>ገቢ</translation>
+    </message>
+    <message>
+        <source>Unclassified</source>
+        <translation>ያልተመደበ</translation>
+    </message>
+    <message>
+        <source>Label as</source>
+        <translation>ምድብ ስጥ</translation>
+    </message>
+    <message>
+        <source>Clear label</source>
+        <translation>መለያ አጽዳ</translation>
+    </message>
+    <message>
+        <source>Import pool blocks…</source>
+        <translation>የቡድን ብሎኮችን አስገባ…</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>በእጅ</translation>
+    </message>
+    <message>
+        <source>Checking blocks…</source>
+        <translation>ብሎኮችን በማረጋገጥ ላይ…</translation>
+    </message>
+    <message>
+        <source>Only confirmed rewards for this address are shown. Import a trusted pool block list or label unclassified rewards.</source>
+        <translation>ለዚህ አድራሻ የተረጋገጡ ሽልማቶች ብቻ ይታያሉ። ከታመነ ቡድን የብሎክ ዝርዝር ያስገቡ ወይም ያልተመደቡ ሽልማቶችን ይሰይሙ።</translation>
+    </message>
+    <message>
+        <source>Limited to the latest %1 wallet rewards.</source>
+        <translation>የኪስ ቦርሳው የመጨረሻ %1 ሽልማቶች ብቻ ይታያሉ።</translation>
+    </message>
+    <message>
+        <source>No valid pool blocks found.</source>
+        <translation>ትክክለኛ የቡድን ብሎኮች አልተገኙም።</translation>
+    </message>
+    <message>
         <source>Solo Mining (Default)</source>
         <translation>ለብቻ ማዕድን ማውጣት (ነባሪ)</translation>
     </message>
@@ -6730,6 +6822,10 @@ Please try again.</source>
     <message>
         <source>NONCE  %1     HASH  %2</source>
         <translation>NONCE  %1     HASH  %2</translation>
+    </message>
+    <message>
+        <source>ACCEPTED SHARES</source>
+        <translation>ተቀባይነት ያገኙ ድርሻዎች</translation>
     </message>
 </context>
 <context>

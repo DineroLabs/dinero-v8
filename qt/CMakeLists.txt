@@ -574,6 +574,7 @@ set(GUI_SOURCES
   src/chaintiming.cpp
   src/upgradepolicy.cpp
   src/miningrewards.cpp
+  src/miningearnings.cpp
   src/inforow.cpp
   src/portcheck.cpp
   src/paycollectpolicy.cpp

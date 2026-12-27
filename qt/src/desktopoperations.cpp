@@ -5,6 +5,7 @@
 #include "desktopstyle.h"
 #include "mainwindow.h"
 #include "miningcinema.h"
+#include "miningdropdown.h"
 #include "dinerosign.h"
 #include <QActionGroup>
 #include <QMenu>
@@ -26,6 +27,7 @@
 #include <QLineEdit>
 #include <QLinearGradient>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QTableWidget>
@@ -50,7 +52,8 @@ class RatePlot final : public QWidget {
 public:
     RatePlot() {
         setObjectName("miningRatePlot");
-        setMinimumSize(110, 30);
+        setMinimumSize(68, 30);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         setAccessibleName(DesktopShell::tr("Local hashrate, most recent 90 samples"));
         describe();
     }
@@ -67,7 +70,7 @@ public:
     }
 private:
     void describe() {
-        QString text = DesktopShell::tr("Local mining speed over the last 90 seconds. The bright bar is the latest reading.");
+        QString text = accessibleName();
         if (!data.isEmpty()) {
             const auto average = std::accumulate(data.cbegin(), data.cend(), 0.) / data.size();
             text += QLatin1Char('\n') + DesktopShell::tr("Now %1 · Average %2")
@@ -79,31 +82,81 @@ private:
     void paintEvent(QPaintEvent*) override {
         if (data.isEmpty()) return;
         QPainter p(this);
-        const bool light = DesktopStyle::light();
-        const double high = *std::max_element(data.cbegin(), data.cend());
-        // Zero-based scale. Leave unused time blank during startup. On narrow
-        // windows combine older samples while keeping the newest reading exact.
-        const int columns = std::clamp(width() / 4, 2, capacity);
-        const int start = capacity - int(data.size());
-        const int bottom = height() - 2;
-        for (int i = 0; i < columns; ++i) {
-            const int first = std::max(0, i * (capacity - 1) / (columns - 1) - start);
-            const bool latest = i == columns - 1;
-            const int end = latest ? int(data.size()) : (i + 1) * (capacity - 1) / (columns - 1) - start;
-            if (end <= first) continue;
-            const auto mean = std::accumulate(data.cbegin()+first, data.cbegin()+end, 0.) / (end-first);
-            const int left = i * width() / columns;
-            const int right = (i+1) * width() / columns;
-            const int top = bottom - std::max(2, qRound((bottom - 2) * (mean / high)));
-            QLinearGradient fill(0, top, 0, bottom);
-            fill.setColorAt(0, light ? QColor("#a84908") : QColor(latest ? "#ffdb53" : "#ffa638"));
-            fill.setColorAt(1, light ? QColor(190, 81, 0, 75) : QColor(233, 101, 10, 38));
-            p.fillRect(left, top, right-left-1, bottom-top, fill);
-            if (latest)
-                p.fillRect(left, top, right-left-1, 2, light ? QColor("#652600") : QColor("#ffe470"));
+        p.setRenderHint(QPainter::Antialiasing);
+        const QColor ink(DesktopStyle::light() ? "#a64909" : "#ffab55");
+        const QRectF box = QRectF(rect()).adjusted(1, 5, -6, -5);
+        // Keep the time axis fixed during startup. A minimum 10% range keeps
+        // small fluctuations from looking like large changes in speed.
+        const auto [lo, hi] = std::minmax_element(data.cbegin(), data.cend());
+        const double span = std::max(*hi - *lo, *hi * .10);
+        const double mid = *lo + (*hi - *lo) / 2;
+        const double step = box.width() / (capacity - 1);
+        QPainterPath line;
+        for (int i = 0; i < data.size(); ++i) {
+            const QPointF point(box.right() - (data.size() - 1 - i) * step,
+                                box.center().y() - (data[i] - mid) / span * box.height());
+            if (i == 0) line.moveTo(point);
+            else line.lineTo(point);
         }
+        const auto last = line.currentPosition();
+        auto area = line;
+        area.lineTo(last.x(), height());
+        area.lineTo(line.elementAt(0).x, height());
+        QLinearGradient fade(0, box.top(), 0, height());
+        QColor tint = ink;
+        tint.setAlpha(68);
+        fade.setColorAt(0, tint);
+        tint.setAlpha(0);
+        fade.setColorAt(1, tint);
+        p.fillPath(area, fade);
+        p.setPen(QPen(ink, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPath(line);
+        p.setPen(Qt::NoPen);
+        tint.setAlpha(48);
+        p.setBrush(tint);
+        p.drawEllipse(last, 5, 5);
+        p.setBrush(ink);
+        p.drawEllipse(last, 2.6, 2.6);
     }
 };
+
+class MiningReading final : public QLabel {
+public:
+    QSize minimumSizeHint() const override {
+        return {qMin(96, sizeHint().width()), sizeHint().height()};
+    }
+    void paintEvent(QPaintEvent* event) override {
+        if (width() >= sizeHint().width()) return QLabel::paintEvent(event);
+        QPainter p(this);
+        p.setPen(palette().windowText().color());
+        p.drawText(contentsRect(), Qt::AlignLeading | Qt::AlignVCenter,
+                   fontMetrics().elidedText(text(), Qt::ElideRight, contentsRect().width()));
+    }
+};
+
+QIcon miningWindowIcon(bool fullscreen, bool restore) {
+    QPixmap glyph(48, 48);
+    glyph.fill(Qt::transparent);
+    QPainter p(&glyph);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setWindow(0, 0, 24, 24);
+    p.setPen(QPen(QColor("#96a8ba"), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    if (fullscreen) {
+        p.translate(12, 12);
+        for (int i = 0; i < 4; ++i) {
+            p.drawPolyline(QPolygonF{{3, -9}, restore ? QPointF(3, -3) : QPointF(9, -9), {9, -3}});
+            p.rotate(90);
+        }
+    } else {
+        p.drawPolyline(QPolygonF{{10, 4}, {4, 4}, {4, 20}, {20, 20}, {20, 14}});
+        p.drawLine(11, 13, 21, 3);
+        if (restore) p.drawPolyline(QPolygonF{{11, 6}, {11, 13}, {18, 13}});
+        else p.drawPolyline(QPolygonF{{14, 3}, {21, 3}, {21, 10}});
+    }
+    p.end();
+    return QIcon(glyph);
+}
+
 QString plain(QLabel* l) {
     if(!l)return {};
     auto raw=l->text();
@@ -139,23 +192,37 @@ void DesktopShell::buildOperations(){
     auto* cinema = win->miningCinema_ = new MiningCinema(mining);
     stack->addWidget(cinema, 10);
 
-    auto* bar = card();
+    auto* bar = card("miningToolbar");
+    bar->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     auto* grid = new QGridLayout(bar);
-    grid->setContentsMargins(12, 5, 12, 5);
-    grid->setVerticalSpacing(3);
+    grid->setContentsMargins(11, 5, 7, 5);
+    grid->setSpacing(5);
     auto* summary = new QWidget;
+    summary->setObjectName("miningSummary");
     miningSummary = summary;
     auto* stats = new QGridLayout(summary);
     stats->setContentsMargins(0, 0, 0, 0);
     stats->setVerticalSpacing(0);
-    auto* tag = label(tr("LOCAL MINING"));
-    tag->setProperty("eyebrow", true);
+    stats->setHorizontalSpacing(12);
+    miningCaption = label(tr("LOCAL MINING"), "miningCaption");
     rate = label({}, "desktopRate");
-    stats->addWidget(tag, 0, 0);
+    stats->addWidget(miningCaption, 0, 0);
     stats->addWidget(rate, 1, 0);
     auto* plot = new RatePlot;
     stats->addWidget(plot, 0, 1, 2, 1);
     stats->setColumnStretch(1, 1);
+    auto* readings = new QVBoxLayout;
+    readings->setSpacing(1);
+    readings->setContentsMargins(0, 0, 6, 0);
+    thermal = new MiningReading;
+    thermal->setObjectName("desktopThermal");
+    maturing = new MiningReading;
+    maturing->setObjectName("miningMaturity");
+    for (auto* reading : {thermal.data(), maturing.data()}) {
+        reading->setTextFormat(Qt::PlainText);
+        readings->addWidget(reading);
+    }
+    stats->addLayout(readings, 0, 2, 2, 1);
     auto* sample = new QTimer(plot);
     connect(sample, &QTimer::timeout, plot, [this, plot] {
         plot->sample(win->isMiningLocal() ? win->currentHashrate() : 0.);
@@ -169,15 +236,17 @@ void DesktopShell::buildOperations(){
     grid->addWidget(miningBrand, 0, 0, Qt::AlignLeft);
 
     QSettings prefs;
-    auto* mode = new QComboBox;
+    auto* mode = new MiningDropdown<QComboBox>;
     mode->setObjectName("miningDisplayMode");
     mode->setAccessibleName(tr("Mining display"));
     mode->addItem(tr("Classic Matrix"));
     mode->addItem(tr("Matrix Immersive"));
+    mode->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     mode->setCurrentIndex(prefs.value("mining/immersive", false).toBool() ? 1 : 0);
     grid->addWidget(mode, 0, 1);
 
-    auto* effects = new QPushButton(tr("Effects"));
+    auto* effects = new MiningDropdown<QPushButton>;
+    effects->setText(tr("Effects"));
     effects->setObjectName("miningEffects");
     effects->setAutoDefault(false);
     effects->setToolTip(tr("Digital rain density and frame rate"));
@@ -224,7 +293,6 @@ void DesktopShell::buildOperations(){
     log->setAutoDefault(false);
     log->setCheckable(true);
     log->setObjectName("miningLogToggle");
-    log->setToolTip(tr("Show the original miner log without animation"));
     grid->addWidget(log, 0, 3);
     const auto display = [this, mode, log, effects, cinema] {
         const bool immersive = mode->currentIndex() == 1;
@@ -232,7 +300,8 @@ void DesktopShell::buildOperations(){
         const bool showCinema = immersive && !win->miningLogOnly_;
         effects->setVisible(immersive);
         effects->setEnabled(showCinema);
-        log->setText(win->miningLogOnly_ ? tr("Back to display") : tr("Log"));
+        log->setToolTip(win->miningLogOnly_ ? tr("Back to display")
+                                            : tr("Show the original miner log without animation"));
         win->txtMiningOutput_->setVisible(!showCinema);
         cinema->setVisible(showCinema);
         win->setMiningOutputCinematicEnabled(win->isMining_);
@@ -244,17 +313,21 @@ void DesktopShell::buildOperations(){
     connect(log, &QPushButton::toggled, this, display);
     display();
 
-    detachButton = button(tr("Detach"), "desktopDetach", [this] {
+    detachButton = button({}, "desktopDetach", [this] {
         if (minerWindow) minerWindow->close();
         else detachMining();
     });
     grid->addWidget(detachButton, 0, 4);
-    fullscreenButton = button(tr("Full screen"), "desktopFullScreen", [this] { detachMining(true); });
+    fullscreenButton = button({}, "desktopFullScreen", [this] { detachMining(true); });
     grid->addWidget(fullscreenButton, 0, 5);
-    thermal = label({}, "desktopThermal");
-    thermal->setProperty("muted", true);
-    thermal->setWordWrap(true);
-    grid->addWidget(thermal, 1, 0, 1, 6);
+    for (auto* action : {detachButton.data(), fullscreenButton.data()}) {
+        action->setIconSize(QSize(18, 18));
+        action->setFixedSize(30, 30);
+    }
+    mode->setFixedHeight(30);
+    effects->setFixedHeight(30);
+    log->setFixedHeight(30);
+    setMiningFullscreenUi(false);
     // The same candidate mark is visible in log and reduced-motion modes.
     auto* notice = new QHBoxLayout;
     awardMark = label({}, "desktopAwardMark");
@@ -269,7 +342,7 @@ void DesktopShell::buildOperations(){
     connect(noticeExpiry, &QTimer::timeout, award.data(), &QLabel::hide);
     connect(noticeExpiry, &QTimer::timeout, awardMark.data(), &QLabel::hide);
     notice->addWidget(award, 1);
-    grid->addLayout(notice, 2, 0, 1, 6);
+    grid->addLayout(notice, 1, 0, 1, 6);
     stack->insertWidget(0, bar);
 }
 
@@ -314,6 +387,8 @@ void DesktopShell::refreshed(){
     const bool bound=!changing&&(!win->currentWalletName_.isEmpty()||win->walletBalanceAccepted_);
     const bool ready=bound&&win->walletBalanceAccepted_&&!win->walletBalanceUnavailable_;
     identity->setText(changing?tr("Switching wallet…"):!bound?tr("No wallet selected"):win->currentWalletName_.isEmpty()?tr("Default wallet"):win->currentWalletName_);
+    identity->setToolTip(Qt::mightBeRichText(identity->text())
+        ? Qt::convertFromPlainText(identity->text()) : identity->text());
     if(balance){
         balance->setText(ready || (win->checkingRecoveredHistory_ && !win->walletRecoveryUnlockNeeded_)
             ? plain(win->lblBalance_) : !bound?tr("Awaiting wallet"):win->walletBalanceUnavailable_?tr("Balance unavailable"):tr("Checking balance…"));
@@ -337,16 +412,39 @@ void DesktopShell::refreshed(){
     if(rate){
         const double hashes=win->currentHashrate();
         const bool measured=win->isMiningLocal()&&std::isfinite(hashes)&&hashes>0.;
-        rate->setText(!win->isMiningLocal()?tr("Idle"):!measured?tr("Measuring…"):rateText(hashes));
-        QStringList available;
-        for(auto* sensor:{win->lblCpuTemp_,win->lblPowerStatus_,win->lblGpuThermalsOverview_,win->lblRewardsMaturing_}){
-            const auto value=plain(sensor).simplified();
-            if(!value.isEmpty()&&!value.contains("--"))available<<value;
+        const bool pool = win->isMining_ && (win->activeMinerType_.startsWith("sv2_pool") ||
+                                            win->activeMinerType_ == "stratum_worker");
+        miningCaption->setText(pool ? MainWindow::tr("POOL MINING") : tr("LOCAL MINING"));
+        rate->setText(!win->isMiningLocal() ? tr("Idle")
+            : pool && !win->poolChannelOpen_ ? QStringLiteral("—")
+            : !measured ? tr("Measuring…") : rateText(hashes));
+        QStringList available, details;
+        const auto addSensor = [&](QLabel* sensor, bool valid) {
+            const auto value = plain(sensor).simplified();
+            if (value.isEmpty() || value.contains("--")) return;
+            details << value;
+            if (valid) available << value;
+        };
+        addSensor(win->lblCpuTemp_, plain(win->lblCpuTemp_) != MainWindow::tr("Temp: unavailable"));
+        addSensor(win->lblPowerStatus_, true);
+        const bool gpuSensor = win->overviewGpuTempAvailable_ || win->overviewGpuFanAvailable_;
+        addSensor(win->lblGpuThermalsOverview_, gpuSensor && !pool);
+        thermal->setText(available.join("   ·   "));
+        thermal->setToolTip(details.join('\n'));
+        thermal->setVisible(!available.isEmpty());
+        if (pool) {
+            QStringList readings;
+            if (gpuSensor) readings << plain(win->lblGpuThermalsOverview_).simplified();
+            readings << (win->miningCinema_->isHidden() ? win->poolRewardSummary()
+                                                        : win->cmbMiningMode_->currentText());
+            maturing->setText(readings.join("   ·   "));
+        } else {
+            maturing->setText(plain(win->lblRewardsMaturing_).simplified());
         }
-        thermal->setVisible(!available.isEmpty() && !(minerWindow && minerWindow->isFullScreen()));
+        maturing->setToolTip(maturing->text());
+        maturing->setVisible(!maturing->text().isEmpty());
         if (DesktopStyle::reducedMotion() && win->isMining_ && win->miningOutputVisible())
             win->updateMiningCinemaReadings();
-        thermal->setText(available.join("   ·   "));
     }
 }
 
@@ -378,12 +476,13 @@ void DesktopShell::setMiningFullscreenUi(bool fullscreen) {
     miningSummary->setVisible(!fullscreen);
     miningBrand->setVisible(fullscreen);
     win->miningControlsGroup_->setVisible(!fullscreen);
-    thermal->setVisible(!fullscreen && !thermal->text().isEmpty());
+    win->updatePoolReadout();
     detachButton->setVisible(!fullscreen);
-    detachButton->setText(minerWindow ? tr("Reattach") : tr("Detach"));
-    detachButton->setAccessibleName(detachButton->text());
-    fullscreenButton->setText(fullscreen ? tr("Exit full screen") : tr("Full screen"));
-    fullscreenButton->setAccessibleName(fullscreenButton->text());
+    detachButton->setIcon(miningWindowIcon(false, !minerWindow.isNull()));
+    detachButton->setAccessibleName(minerWindow ? tr("Reattach") : tr("Detach"));
+    detachButton->setToolTip(detachButton->accessibleName());
+    fullscreenButton->setIcon(miningWindowIcon(true, fullscreen));
+    fullscreenButton->setAccessibleName(fullscreen ? tr("Exit full screen") : tr("Full screen"));
     fullscreenButton->setToolTip(fullscreen ? tr("Exit full screen (Esc)") : tr("Full screen"));
 }
 

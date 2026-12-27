@@ -5,7 +5,10 @@
 #include "topologysection.h"
 #include "dashboardtypes.h"
 
+#include <QGraphicsEllipseItem>
+#include <QGraphicsScene>
 #include <QLabel>
+#include <QPainter>
 #include <QtTest/QtTest>
 
 using dinero::qt::dashboard::TopologyEdge;
@@ -57,6 +60,48 @@ private Q_SLOTS:
         s.setTopologySnapshot(snap);
         QCOMPARE(s.renderedNodeCountForTest(), 2);
         QCOMPARE(s.renderedEdgeCountForTest(), 1);
+    }
+
+    void dinero_mark_on_every_node() {
+        TopologySnapshot snap;
+        snap.nodes = {
+            {"self", "This node", {}, "self", {}},
+            {"peer", "Peer", {}, "direct", "hot"},
+            {"demoted", "Demoted", {}, "direct", "demote"},
+            {"fleet", "EU1", {}, "fleet", "hot"},
+            {"relay", "Relay", {}, "relay_virtual", "warm"},
+            {"hint", "Hint", {}, "hint", "relay_candidate"},
+        };
+        TopologySection section;
+        section.setTopologySnapshot(snap);
+        auto* scene = section.findChild<QGraphicsScene*>();
+        QVERIFY(scene);
+        int circles = 0;
+        for (auto* item : scene->items()) {
+            auto* dot = qgraphicsitem_cast<QGraphicsEllipseItem*>(item);
+            if (!dot) continue;
+            ++circles;
+            const auto center = dot->sceneBoundingRect().center();
+            QCOMPARE(scene->itemAt(center, QTransform()), item);
+            QVERIFY(item->data(0).canConvert<TopologyNode>());
+
+            QImage image(64, 64, QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QPainter painter(&image);
+            scene->render(&painter, image.rect(), dot->mapRectToScene(dot->rect()));
+            painter.end();
+
+            // The D's stem, both currency strokes and the curve cross the center line.
+            int bands = 0;
+            bool inside = false;
+            for (int x = 0; x < image.width(); ++x) {
+                const bool orange = image.pixel(x, image.height() / 2) == qRgb(255, 153, 61);
+                if (orange && !inside) ++bands;
+                inside = orange;
+            }
+            QCOMPARE(bands, 4);
+        }
+        QCOMPARE(circles, snap.nodes.size());
     }
 };
 
