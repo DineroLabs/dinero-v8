@@ -119,6 +119,8 @@ def run(miner, between, node):
     want = miner.tip()
     assert want[0] == BASE + 2
     node.wait(lambda: between.sent, "the node's second request for the rival", 60)
+    # Else the block that was held back is no second copy, and nothing is tested here.
+    assert f"Discarded a damaged copy of block {rival[1]}".encode() in log.read_bytes()
     node.wait(lambda: node.tip() == want, f"the node at {want}, not at its own {own}", 40)
     print("PASS a node goes on reading while it waits for a block", flush=True)
 

@@ -316,6 +316,42 @@ TEST(OrchardRefusal, AChildOfABlockThatIsFetchedAgainIsAnsweredAtOnce) {
     const auto [later,later_hash]=hand_in(branch.hash);
     EXPECT_TRUE(later.accepted())<<later.reason;EXPECT_EQ(queued,std::vector<uint256>{later_hash});
 }
+// Its parent is taken away when it is already in the queue. The acceptor keeps it
+// for later, and the node goes on as soon as the good copies are there.
+TEST(OrchardRefusal, AQueuedChildOfABlockThatIsFetchedAgainIsKeptForLater) {
+    struct Copy {BlockHeader header;std::vector<uint8_t> bytes;
+        const BlockHeader& Header()const{return header;} const std::vector<uint8_t>& WireBytes()const{return bytes;}} first,second,third;
+    std::vector<uint8_t> damaged;Block child;
+    {
+        CanonicalPoolFixture f;RefusalSwitch branch;ASSERT_NO_FATAL_FAILURE(branch.Build(f));
+        (void)f.Submit(branch.second->WireBytes());f.f.service->ActivateBestChain();
+        ASSERT_EQ(f.f.service->GetActiveTip()->hash,branch.hash);
+        BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+        const auto next=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(next);
+        ASSERT_TRUE(f.Submit(next->WireBytes()).connected);
+        const auto read=f.f.service->getBlockByHash(next->Header().GetHash());ASSERT_TRUE(read.ok());child=read.value();
+        first={branch.first->Header(),branch.first->WireBytes()};second={branch.second->Header(),branch.second->WireBytes()};
+        third={next->Header(),next->WireBytes()};damaged=branch.damaged;
+    }
+    const auto parent=second.header.GetHash();ASSERT_EQ(child.header.prev_block_hash,parent);ASSERT_EQ(child.GetHash(),third.header.GetHash());
+    QueuedIngressFixture f;f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+    ASSERT_NO_FATAL_FAILURE(BranchReplayHistory(f));ASSERT_TRUE(f.Submit(first.bytes).connected);std::string error;
+    ASSERT_TRUE(f.f.service->InvalidateBlock(first.header.GetHash(),error))<<error;
+    const auto [sibling,sibling_bytes]=ForkSibling(first);ASSERT_TRUE(f.Submit(sibling_bytes).connected);
+    ASSERT_TRUE(f.f.service->ReconsiderBlock(first.header.GetHash(),error))<<error;
+    (void)f.Submit(damaged);f.f.service->ActivateBestChain();ASSERT_FALSE(f.f.service->hasBlockByHash(parent));
+    f.queue->setBlockApplyCallback([](const Block& block){return BlockAcceptor::AcceptBlockFromPeer(block,"validation-queue");});
+    auto answer=std::async(std::launch::async,[&]{return f.queue->submitAndWait(child,104,parent);});
+    EXPECT_EQ(answer.wait_for(std::chrono::seconds(60)),std::future_status::ready)<<"it waits for its parent";
+    f.queue->stop();const auto kept=answer.get();
+    EXPECT_FALSE(kept.connected);EXPECT_TRUE(f.f.service->hasBlockByHash(child.GetHash()))<<kept.reason;
+    EXPECT_EQ(f.f.service->GetActiveTip()->hash,sibling.GetHash());
+    (void)f.Submit(second.bytes);f.f.service->ActivateBestChain();
+    EXPECT_FALSE(f.f.service->OrchardRefusals().IsRefused(child.GetHash()));
+    (void)f.Submit(third.bytes);f.f.service->ActivateBestChain();
+    EXPECT_EQ(f.f.service->GetActiveTip()->hash,child.GetHash());
+    EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
+}
 // The maintenance step throws the damaged copy away. As soon as the good one is
 // there the next step switches: that attempt was no reason to wait.
 TEST(OrchardRefusal, AGoodCopyIsTriedAtTheNextMaintenanceStep) {
