@@ -68,7 +68,7 @@ void RecordExpiredInTransaction(sqlite3* db,uint32_t account,const std::vector<O
 // An archived old-format payment whose block was undone and that no block before
 // the switch took. No later block can take it, so it does not come back once
 // the switch is deep enough, and its coins stay free.
-bool MissedSwitch(const OrchardAccountState& account,uint8_t network,const orchard::Hash& id,
+bool MissedSwitch(const OrchardAccountState& account,uint8_t network,
         const OrchardOperationQueue::Entry& entry,uint32_t fork,const OrchardWalletRestoreLookups& lookups,
         const std::function<StatusOr<uint256>(uint32_t)>& selected){
     if(!consensus::DineroOldFormatReleased(network,account.Scan().Checkpoint().height)||
@@ -80,12 +80,39 @@ bool MissedSwitch(const OrchardAccountState& account,uint8_t network,const orcha
     const auto branch=selected(last);
     if(!branch.ok())throw consensus::OrchardStateLookupError(branch.status());
     static std::mutex mutex;static std::set<std::pair<orchard::Hash,uint256>> searched;
-    const auto key=std::pair(id,*branch);
+    const auto key=std::pair(entry.message,*branch);
     {std::lock_guard<std::mutex> lock(mutex);if(searched.contains(key))return true;}
     if(account.FindOnBranch(entry,fork,last,lookups,selected))return false;
     std::lock_guard<std::mutex> lock(mutex);
     if(searched.size()>=1024)searched.clear();
     searched.insert(key);return true;
+}
+// An archived payment whose block was undone and that has since lost a coin or a
+// note to another one, so long ago that it would be dropped with the next block.
+bool LostForGood(const OrchardAccountState& account,const OrchardOperationQueue::Entry& entry,
+        uint32_t fork,const OrchardWalletRestoreLookups& lookups,const std::function<StatusOr<uint256>(uint32_t)>& selected){
+    const auto tip=account.Scan().Checkpoint().height;
+    if(tip<fork||tip-fork<OrchardAccountState::kLostDepth)return false;
+    const uint32_t last=tip-OrchardAccountState::kLostDepth+1;
+    // This is asked with every block, and the fork can be far below. What was
+    // read of a branch stays true while its last block is on the chain.
+    struct Searched {uint32_t fork,height;uint256 hash;bool lost;};
+    static std::mutex mutex;static std::map<orchard::Hash,Searched> searched;
+    const auto at=[&](uint32_t height){
+        const auto hash=selected(height);
+        if(!hash.ok())throw consensus::OrchardStateLookupError(hash.status());
+        return *hash;
+    };
+    std::optional<Searched> before;
+    {std::lock_guard<std::mutex> lock(mutex);if(const auto found=searched.find(entry.message);found!=searched.end())before=found->second;}
+    if(before&&(before->fork!=fork||before->height>last||at(before->height)!=before->hash))before.reset();
+    if(before&&before->lost)return true;
+    const auto seen=account.FindOnBranch(entry,before?before->height:fork,last,lookups,selected);
+    const bool lost=seen&&seen->outcome==OrchardAccountState::OperationOutcome::Conflicted;
+    const uint32_t height=lost?seen->height:seen?seen->height-1:last;
+    std::lock_guard<std::mutex> lock(mutex);
+    if(searched.size()>=1024)searched.clear();
+    searched.insert_or_assign(entry.message,Searched{fork,height,at(height),lost});return lost;
 }
 // Reading a catalog walks through every old state of an account, only to prove
 // each one and to find the state before it. An old state never changes, so once
@@ -528,7 +555,8 @@ struct OrchardAccountDelivery::Owner {
                 const RuntimeOutboxCursor position{receipt.sequence,receipt.digest};
                 const auto fork=view.ForkHeight(position,record.observation.block_hash,record.observation.height);
                 const auto& entry=record.operation.Entries().at(located.Id());
-                if(MissedSwitch(current.account,p.domain.network_code,located.Id(),entry,fork,view.Point(position).lookups,selected))continue;
+                if(MissedSwitch(current.account,p.domain.network_code,entry,fork,view.Point(position).lookups,selected)||
+                   LostForGood(current.account,entry,fork,view.Point(position).lookups,selected))continue;
                 auto staged=archive.StageReactivate(current.revision,current.account,located,selected);
                 current={staged.revision,std::move(staged.account)};
                 auto observed=current.account.ObserveReactivatedOperation(located.Id(),fork,view.Point(position).lookups,selected);
@@ -1341,7 +1369,8 @@ void OrchardAccountDelivery::CompleteCatalogRecoveryWithPoints(OrchardCatalogRec
                 }
                 const auto& entry=record.operation.Entries().at(id);
                 const auto fork=view.ForkHeight(position,record.observation.block_hash,record.observation.height);
-                if(MissedSwitch(current.account,p.domain.network_code,id,entry,fork,points(position).lookups,selected)){
+                if(MissedSwitch(current.account,p.domain.network_code,entry,fork,points(position).lookups,selected)||
+                   LostForGood(current.account,entry,fork,points(position).lookups,selected)){
                     if(std::none_of(planned.expired.begin(),planned.expired.end(),[&](const auto& gone){return gone.id==id;}))
                         planned.expired.push_back(ExpiredRow(id,entry));
                     continue;
@@ -3473,8 +3502,10 @@ OrchardAccountDelivery::Applied OrchardAccountDelivery::ApplyForReplay(WalletMan
             return owner.Replace(current.revision,std::move(next));
         }
         if(!current.account.ParentSnapshotRevision())
-            if(auto next=Owner::Follow(current.account,view,Owner::EndOfRewind(view,sequence),p,owner.fvk))
+            if(auto next=Owner::Follow(current.account,view,Owner::EndOfRewind(view,sequence),p,owner.fvk)){
+                RecordExpiredInTransaction(owner.lease->Database(),p.account,Expired(current.account,*next));
                 return owner.Replace(current.revision,std::move(*next));
+            }
         return owner.Undo(p,current,event,*view.Block(sequence),view.Point(event.cursor));
     }();
     result=owner.Reconcile(std::move(result),p,view);tx.Commit();return result;

@@ -214,6 +214,15 @@ OrchardAccountState OrchardAccountState::AdvanceScan(
     if (auto observation = observed.Find(entry, context.height))
       next->observations.emplace(id, *observation);
   }
+  // An operation that lost a coin or a note to another transaction can never be
+  // mined, and its entry alone keeps the others set aside. Let go of it once no
+  // change of the chain that goes unnoticed can bring it back.
+  std::erase_if(next->observations, [&](const auto &item) {
+    const auto &[id, seen] = item;
+    return seen.outcome == Outcome::Conflicted &&
+           uint64_t(context.height) + 1 >= uint64_t(seen.height) + kLostDepth &&
+           next->operations.entries_.erase(id) == 1;
+  });
   // An old-format payment still waiting at the switch can never be mined, and
   // its entry alone keeps its coins and notes set aside. Let go of it here, so
   // that they are free again without the owner having to do anything.

@@ -281,7 +281,8 @@ public:
     static void RecordSubmissionAttempt(WalletManager&,uint64_t session,const orchard::Hash& operation);
     static void RecordSubmissionOutcome(WalletManager&,uint64_t session,const orchard::Hash& operation,bool may_have_left);
     [[nodiscard]] static bool SubmissionMayHaveLeft(WalletManager&,uint64_t session,const orchard::Hash& operation);
-    // Operations from before the switch to the Dinero pool that no block took.
+    // Operations that no block can take any more: from before the switch to the
+    // Dinero pool, or because another transaction took a coin or a note.
     // They no longer hold coins or notes; this list is all that is left of them.
     struct ExpiredOperation { orchard::Hash id{}; bool shield=false; std::string txid; };
     [[nodiscard]] static std::vector<ExpiredOperation> ReadExpired(WalletManager&,uint64_t session,uint32_t account);

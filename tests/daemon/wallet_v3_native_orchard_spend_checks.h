@@ -848,12 +848,12 @@ struct SignedSpendCancel {
     static std::string Id(uint8_t tag){std::vector<uint8_t> id(32);id[0]=tag;return util::hex(id);}
     static orchard::Hash Op(uint8_t tag){orchard::Hash op{};op[0]=tag;return op;}
     // Queued as an older node would have: the fee is below today's floor.
-    din::Json Queue(uint8_t tag,uint64_t fee,bool floor=true){
+    din::Json Queue(uint8_t tag,uint64_t fee,bool floor=true,uint64_t amount=400000){
         din::Json request,pay;
         request["account"]=Json::UInt64(3);request["expected_revision"]=Json::UInt64(f.Account().revision);
         request["request_id"]=Id(tag);request["fee_una"]=Json::UInt64(fee);
         request["payments"]=din::arr();request["outputs"]=din::arr();
-        pay["address"]=created["address"];pay["amount_una"]=Json::UInt64(400000);request["payments"].append(pay);
+        pay["address"]=created["address"];pay["amount_una"]=Json::UInt64(amount);request["payments"].append(pay);
         auto& pool=f.f.ingress->mempool();const auto before=pool.getMinFeeRate();if(!floor)pool.setMinFeeRate(0.0);
         auto result=rpc_context_wallet_orchard_queuespend(ctx,request);pool.setMinFeeRate(before);
         if(!result.isMember("error")){
@@ -888,6 +888,23 @@ struct SignedSpendCancel {
         din::Json request;request["account"]=Json::UInt64(3);request["operation_id"]=Id(tag);
         if(accept)request["may_still_confirm"]=*accept;
         return rpc_context_wallet_orchard_cancelsigned(ctx,request);
+    }
+    // What another device with the same words has signed: nothing is left of it here.
+    std::vector<uint8_t> SignElsewhere(uint8_t tag,uint64_t amount){
+        OrchardAdmissionFixture::Require(!Queue(tag,20000,true,amount).isMember("error"));
+        auto signed_there=SignOnly(tag);OrchardAdmissionFixture::Require(!Cancel(tag).isMember("error"));return signed_there;
+    }
+    // Writes the account as `change` makes it, as a request would, without proofs.
+    template<class F> void Store(uint32_t number,F change){
+        const auto current=f.Account(number);auto use=WalletService::AcquireWalletUse(f.wallet);
+        auto lease=use->Wallet().AcquireDatabaseLease();auto seed=lease->CopyRecoverySeed(lease->Session());
+        const auto next=change(current.account,orchard::WalletKeys::FromSeed(seed->Bytes(),number));
+        f.Sql("BEGIN IMMEDIATE");
+        const auto inventory=wallet::OrchardOwnershipInventory::Read(lease->Database(),seed->Bytes());
+        const auto found=std::find_if(inventory.accounts.begin(),inventory.accounts.end(),[&](const auto& a){return a.entry.account==number;});
+        OrchardAdmissionFixture::Require(found!=inventory.accounts.end());
+        orchard::WalletSnapshotStore store(lease->Database(),found->identity,seed->Bytes());
+        (void)store.StageReplaceRetaining(current.revision,next.Encode());f.Sql("COMMIT");
     }
     din::Json Listed(){return rpc_context_wallet_orchard_listoperations(ctx,OrchardOperationListRequest())["operations"];}
     uint64_t Reserved(){return rpc_context_wallet_orchard_getbalance(ctx,OrchardOperationListRequest())["reserved_confirmed_una"].asUInt64();}
@@ -1059,9 +1076,11 @@ namespace {
 struct OldPayments : SignedSpendCancel {
     std::map<std::string,din::Json> requests;
     std::vector<uint256> txids;
+    std::vector<MempoolTransaction> bodies;
     int first=0;                         // The height of the first one.
     std::vector<orchard::EnvelopeInput> deposit_inputs;
-    explicit OldPayments(const char* name):SignedSpendCancel(name){
+    std::vector<uint8_t> rival;          // On request: signed elsewhere, of the coins of the last one.
+    explicit OldPayments(const char* name,bool with_rival=false):SignedSpendCancel(name){
         using Fixture=OrchardAdmissionFixture;
         const auto own=rpc_context_wallet_getnewaddress(ctx,din::obj());
         const auto coin=own.isMember("address")?own["address"].asString():own.asString();
@@ -1069,7 +1088,10 @@ struct OldPayments : SignedSpendCancel {
         first=Tip()->height+1;
         Pay(1,false,"outputs",coin,100000);Fixture::Require(Balance()==330000u);
         Pay(2,true,"payments",keep,20000);Fixture::Require(Balance()==350000u);
-        for(uint8_t tag=3;tag<=8;++tag)Pay(tag,false,"payments",keep,1000);
+        for(uint8_t tag=3;tag<=8;++tag){
+            if(tag==8&&with_rival)rival=SignElsewhere(9,1000);
+            Pay(tag,false,"payments",keep,1000);
+        }
         if(Balance()!=230000u||Waiting()!=8||Tip()->height!=first+7)
             throw std::runtime_error("payments: balance "+std::to_string(Balance())+", waiting "+std::to_string(Waiting())+
                 ", height "+std::to_string(Tip()->height)+" from "+std::to_string(first));
@@ -1105,6 +1127,7 @@ struct OldPayments : SignedSpendCancel {
         txids.push_back(uint256::FromHexUnsafe(sent["txid"].asString()));
         const auto pooled=f.f.ingress->mempool().getMempoolEntry(txids.back());
         OrchardAdmissionFixture::Require(bool(pooled)&&bool(f.Mine(pooled->tx)));Deliver();
+        bodies.push_back(pooled->tx);
     }
     // Every payment once, whatever the order.
     std::map<std::string,din::Json> Rows(){
@@ -1116,6 +1139,23 @@ struct OldPayments : SignedSpendCancel {
         while(Tip()->height>=height)
             OrchardAdmissionFixture::Require(bool(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,Tip())));
     }
+    // The node goes back to below this block and does not take it again.
+    void Replace(int height){
+        auto* block=Tip();while(block->height>height)block=block->pprev;
+        Undo(height);std::string error;OrchardAdmissionFixture::Require(f.f.service->InvalidateBlock(block->hash,error));
+    }
+    // `rival` takes the note of the last payment, in the block of this height.
+    int MineRival(){
+        OrchardAdmissionFixture::Require(bool(f.Mine(MempoolTransaction::FromOrchard(orchard::TransactionEnvelope::DecodeExact(rival)))));
+        return Tip()->height;
+    }
+    // Another chain from the last two payments on. One is mined again, and some
+    // blocks later the other one loses its note.
+    int LoseTheLastOne(){
+        Replace(first+6);(void)f.MineEmpty();OrchardAdmissionFixture::Require(bool(f.Mine(bodies.at(6))));
+        for(int i=0;i<4;++i)(void)f.MineEmpty();
+        return MineRival();
+    }
     // The node still has the blocks and connects them again.
     void ReturnTo(int height){
         while(Tip()->height<height){
@@ -1123,18 +1163,6 @@ struct OldPayments : SignedSpendCancel {
             OrchardAdmissionFixture::Require(Tip()->height>before);
         }
         Deliver();
-    }
-    // Writes the account as `change` makes it, as a request would, without proofs.
-    template<class F> void Store(uint32_t number,F change){
-        const auto current=f.Account(number);auto use=WalletService::AcquireWalletUse(f.wallet);
-        auto lease=use->Wallet().AcquireDatabaseLease();auto seed=lease->CopyRecoverySeed(lease->Session());
-        const auto next=change(current.account,orchard::WalletKeys::FromSeed(seed->Bytes(),number));
-        f.Sql("BEGIN IMMEDIATE");
-        const auto inventory=wallet::OrchardOwnershipInventory::Read(lease->Database(),seed->Bytes());
-        const auto found=std::find_if(inventory.accounts.begin(),inventory.accounts.end(),[&](const auto& a){return a.entry.account==number;});
-        OrchardAdmissionFixture::Require(found!=inventory.accounts.end());
-        orchard::WalletSnapshotStore store(lease->Database(),found->identity,seed->Bytes());
-        (void)store.StageReplaceRetaining(current.revision,next.Encode());f.Sql("COMMIT");
     }
     // Saved deposits that wait for their proof, each from a public coin of its own.
     void Hold(uint32_t number,uint8_t kind,size_t count,std::vector<orchard::EnvelopeInput> coins={}){
@@ -1270,6 +1298,154 @@ TEST(WalletV3NativeOrchardSpend, AFullListRefusesNewPaymentsAndTakesOldOnesBackL
     t.Release(17);t.Deliver();EXPECT_EQ(t.Waiting(),8u);
     t.ReturnTo(top);EXPECT_EQ(t.Rows(),shown);EXPECT_EQ(t.Balance(),230000u);EXPECT_EQ(t.Reserved(),0u);
 }
+
+namespace {
+size_t WaitingOperations(OrchardCreationFixture& f){return f.Account().account.Operations().Entries().size();}
+std::set<std::string> ExpiredPayments(OrchardCreationFixture& f){
+    auto use=WalletService::AcquireWalletUse(f.wallet);const auto session=use->Wallet().AcquireDatabaseLease()->Session();
+    std::set<std::string> txids;
+    for(const auto& row:wallet::OrchardAccountDelivery::ReadExpired(use->Wallet(),session,3))txids.insert(row.txid);
+    return txids;
+}
+std::string SignedTxid(const std::vector<uint8_t>& bytes){
+    return MempoolTransaction::FromOrchard(orchard::TransactionEnvelope::DecodeExact(bytes)).GetTxid().AsUint256().GetHex();
+}
+}
+// A payment that lost one of its notes to another device can never be mined.
+// Its other notes are free once the block that took the note is 100 deep.
+TEST(WalletV3NativeOrchardSpend, APaymentThatLostANoteFreesItsOtherNotesOnlyWhenDeep) {
+    for(const char* name:{"v3-native-orchard-lost-note-index",static_cast<const char*>(nullptr)}){
+        SCOPED_TRACE(name?name:"older index");
+        SignedSpendCancel t(name);auto& f=t.f;
+        const auto tip=[&]{return f.f.service->GetActiveTip();};
+        const auto other=t.SignElsewhere(0xd2,100000);
+        ASSERT_FALSE(t.Queue(0xd1,20000).isMember("error"));const auto lost=SignedTxid(t.SignOnly(0xd1));
+        ASSERT_EQ(t.Reserved(),450000u)<<"it needs all three notes";
+        ASSERT_TRUE(f.Mine(MempoolTransaction::FromOrchard(orchard::TransactionEnvelope::DecodeExact(other))));t.Deliver();
+        const auto height=tip()->height;
+        const auto waits=[&](const char* when,uint64_t held){
+            SCOPED_TRACE(when);ASSERT_EQ(t.Listed().size(),1u);const auto row=t.Listed()[0];
+            EXPECT_EQ(row["txid"].asString(),lost);EXPECT_EQ(row["chain_observation"]["outcome"].asString(),"conflicted")<<row.toStyledString();
+            EXPECT_EQ(WaitingOperations(f),1u);EXPECT_EQ(t.Reserved(),held);EXPECT_TRUE(ExpiredPayments(f).empty());
+        };
+        const auto free=[&](const char* when,uint64_t held=0){
+            SCOPED_TRACE(when);EXPECT_EQ(WaitingOperations(f),0u);EXPECT_EQ(t.Reserved(),held);
+            EXPECT_EQ(ExpiredPayments(f),std::set<std::string>{lost});
+        };
+        waits("1 deep",300000);
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+        constexpr uint64_t kHeld=0; // The switch has passed: no note waits for an old-format payment.
+#else
+        constexpr uint64_t kHeld=300000;
+#endif
+        while(tip()->height<height+98)(void)f.MineEmpty();t.Deliver();waits("99 deep",kHeld);
+        (void)f.MineEmpty();t.Deliver();free("100 deep");
+        EXPECT_EQ(f.Account().account.Scan().BalanceUna(),430000u);
+        // It stays gone when that block is replaced, and with the other payment itself.
+        ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,tip()));t.Deliver();free("99 deep again");
+        while(tip()->height>=height)ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,tip()));
+        t.Deliver();free("the other payment is undone and may return",150000);
+        EXPECT_EQ(f.Account().account.Scan().BalanceUna(),450000u);
+    }
+}
+// The same for a deposit: its public coins are free again.
+TEST(WalletV3NativeOrchardSpend, ADepositThatLostACoinFreesItsOtherCoinsOnlyWhenDeep) {
+    SignedSpendCancel t("v3-native-orchard-lost-coin-index");auto& f=t.f;
+    const auto tip=[&]{return f.f.service->GetActiveTip();};
+    const OutPoint taken(f.f.blocks[2].vtx.front().GetTxid(),0),kept(f.f.blocks[3].vtx.front().GetTxid(),0);
+    const auto coin=f.f.replay->ProvenUtxos().at(taken);
+    t.Store(3,[&](wallet::OrchardAccountState account,const orchard::WalletKeys& keys){
+        std::vector<orchard::ResolvedInput> inputs;
+        for(const auto& point:{taken,kept}){
+            orchard::ResolvedInput input{};const auto& id=point.txid.AsUint256();
+            std::copy(id.begin(),id.end(),input.txid_wire.begin());input.output_index=point.vout;
+            input.sequence=UINT32_MAX;input.amount_una=100000;input.script_pub_key=f.f.script;inputs.push_back(input);
+        }
+        std::sort(inputs.begin(),inputs.end(),[](const auto& a,const auto& b){return a.txid_wire<b.txid_wire;});
+        const std::vector<orchard::WalletPayment> payments{{20000,keys.Receiver(orchard::WalletScope::External,{})}};
+        const std::vector<orchard::TransparentOutput> outputs{{179000,f.f.script}};
+        const auto signing=orchard::SigningContext::Create(f.Domain(),0,inputs,outputs,1000);
+        return account.Reserve(t.Op(0xd3),orchard::WalletBundlePlan::PrepareShield(keys,payments).Intent(signing));
+    });
+    const auto held=[&]{
+        auto use=WalletService::AcquireWalletUse(f.wallet);auto lease=use->Wallet().AcquireDatabaseLease();
+        const auto seed=lease->CopyRecoverySeed(lease->Session());f.Sql("BEGIN");
+        const auto inputs=wallet::OrchardOwnershipInventory::Read(lease->Database(),seed->Bytes()).current_inputs.size();
+        f.Sql("COMMIT");return inputs;
+    };
+    ASSERT_EQ(held(),2u);
+    ASSERT_TRUE(f.Mine(MempoolTransaction(SelectionSpend(f.f,taken,coin,200000))));t.Deliver();
+    const auto height=tip()->height;
+    ASSERT_EQ(t.Listed().size(),1u);ASSERT_EQ(t.Listed()[0]["chain_observation"]["outcome"].asString(),"conflicted")<<t.Listed().toStyledString();
+    while(tip()->height<height+98)(void)f.MineEmpty();t.Deliver();
+    EXPECT_EQ(WaitingOperations(f),1u);EXPECT_EQ(held(),2u);
+    (void)f.MineEmpty();t.Deliver();
+    EXPECT_EQ(WaitingOperations(f),0u);EXPECT_EQ(held(),0u);
+    EXPECT_EQ(ExpiredPayments(f),std::set<std::string>{""})<<"it was never signed";
+}
+// The blocks of two finished payments are replaced. One payment is mined again;
+// a few blocks later another device spends the note of the other one. The wallet
+// was closed until that is 100 deep: the payment does not come back. Less deep it
+// does, and leaves with the next block.
+TEST(WalletV3NativeOrchardSpend, AFinishedPaymentThatLostItsNoteLaterComesBackOnlyWhileItIsRecent) {
+    OldPayments t("v3-native-orchard-lost-later-index",true);auto& f=t.f;
+    (void)f.MineEmpty();t.Deliver();ASSERT_EQ(t.Waiting(),0u);ASSERT_EQ(t.Archived(),8u);
+    const auto lost=t.Rows().at(t.Id(8))["txid"].asString();ASSERT_NE(SignedTxid(t.rival),lost);
+    const auto taken=t.LoseTheLastOne();ASSERT_EQ(taken,t.first+12);
+    while(t.Tip()->height<taken+99)(void)f.MineEmpty();
+    const auto waits=[&]{return f.Account().account.Operations().Entries().contains(t.Op(8));};
+    const auto gone=[&](const char* when){
+        SCOPED_TRACE(when);EXPECT_FALSE(waits());EXPECT_EQ(t.Reserved(),0u);EXPECT_EQ(t.Balance(),230000u);
+        EXPECT_EQ(ExpiredPayments(f),std::set<std::string>{lost});
+        EXPECT_EQ(t.Rows().at(t.Id(7))["chain_observation"]["outcome"].asString(),"confirmed");
+    };
+    t.Deliver();gone("100 deep");
+    for(int i=0;i<2;++i){(void)f.MineEmpty();t.Deliver();gone("one more block");}
+    t.Undo(taken+99);t.Deliver();
+    EXPECT_TRUE(waits())<<"99 deep: the other payment may still be replaced";
+    EXPECT_EQ(t.Rows().at(t.Id(8))["chain_observation"]["outcome"].asString(),"conflicted");
+    t.ReturnTo(taken+99);gone("100 deep again");
+    // The other payment leaves the chain as well, for a longer one without both.
+    t.Replace(taken);while(t.Tip()->height<taken+100)(void)f.MineEmpty();
+    t.Deliver();
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    EXPECT_FALSE(waits())<<"too late: no block after the switch can take it";
+#else
+    EXPECT_TRUE(waits())<<"it can be mined again";EXPECT_GT(t.Reserved(),0u);
+#endif
+}
+#ifndef DINERO_SHIELDED_REGTEST_FORK // The switch empties the list of what waits.
+// The same while the list of waiting payments is full: the two payments have no
+// place in it for as long, and are told apart by what the new chain has of them.
+TEST(WalletV3NativeOrchardSpend, FinishedPaymentsWithoutAPlaceAreToldApartByTheNewChain) {
+    OldPayments t("v3-native-orchard-lost-no-place-index",true);auto& f=t.f;
+    (void)f.MineEmpty();t.Deliver();ASSERT_EQ(t.Archived(),8u);
+    const auto lost=t.Rows().at(t.Id(8))["txid"].asString();
+    const auto waits=[&](uint8_t tag){return f.Account().account.Operations().Entries().contains(t.Op(tag));};
+    const auto fill=[&](uint8_t kind){t.Hold(3,kind,wallet::OrchardOperationQueue::kMaxPending-t.Waiting());};
+    fill(0xe1);
+    const auto taken=t.LoseTheLastOne();while(t.Tip()->height<taken+99)(void)f.MineEmpty();
+    t.Deliver();EXPECT_FALSE(waits(7)||waits(8));
+    EXPECT_EQ(ExpiredPayments(f),std::set<std::string>{lost})<<"the other one was mined again";
+    t.Release(3);t.Deliver();EXPECT_TRUE(waits(7));EXPECT_FALSE(waits(8));
+    EXPECT_EQ(t.Rows().at(t.Id(7))["chain_observation"]["outcome"].asString(),"confirmed");
+}
+// What was found on one chain does not count for the next one, even if the two
+// differ from the very first block on.
+TEST(WalletV3NativeOrchardSpend, AFinishedPaymentWithoutAPlaceComesBackOnAChainThatHasItsNote) {
+    OldPayments t("v3-native-orchard-lost-first-block-index",true);auto& f=t.f;
+    (void)f.MineEmpty();t.Deliver();ASSERT_EQ(t.Archived(),8u);
+    const auto lost=t.Rows().at(t.Id(8))["txid"].asString();
+    const auto waits=[&]{return f.Account().account.Operations().Entries().contains(t.Op(8));};
+    t.Hold(3,0xe1,wallet::OrchardOperationQueue::kMaxPending-t.Waiting());
+    t.Replace(t.first+7);const auto taken=t.MineRival();ASSERT_EQ(taken,t.first+7);
+    while(t.Tip()->height<taken+99)(void)f.MineEmpty();
+    t.Deliver();EXPECT_FALSE(waits());EXPECT_EQ(ExpiredPayments(f),std::set<std::string>{lost});
+    t.Replace(taken);while(t.Tip()->height<taken+100)(void)f.MineEmpty();
+    t.Deliver();EXPECT_FALSE(waits())<<"the list is full";
+    t.Release(3);t.Deliver();EXPECT_TRUE(waits())<<"it can be mined again";
+}
+#endif
 
 // Undoing a block restores the account's notes from an older snapshot. The
 // list of operations is not taken from that snapshot, so a cancelled entry
