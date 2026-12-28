@@ -394,8 +394,11 @@ TEST(WalletV3NativeOrchard, WorkerWaitsForItsNextPassWhileAReaderHoldsTheReplay)
     RuntimeDeliveryWorker worker(f.f.service,f.wallet,
         RuntimeDeliveryWorker::Limits{1,std::chrono::milliseconds(100)});
     worker.Start();
-    // Several passes go by while the reader still holds the view.
-    std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+    // Several passes go by while the reader still holds the view. Each takes
+    // about a third of a second, longer on a busy machine.
+    const auto passes_deadline=std::chrono::steady_clock::now()+std::chrono::seconds(30);
+    while(worker.Snapshot().wallet_recovery_attempts<=3u&&std::chrono::steady_clock::now()<passes_deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
     EXPECT_EQ(f.f.service->FullReplayCaptureCounts().first,before.first)
         << "the worker rebuilt the replay instead of waiting for its next pass";
     // (This thread does not read the account meanwhile: that read takes the
